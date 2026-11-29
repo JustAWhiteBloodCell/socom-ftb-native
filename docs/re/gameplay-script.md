@@ -90,10 +90,9 @@ bits, none on the disc; 0 changes nothing. The next byte: 02 a number; 1A the se
 (confirmed with itself; all 294 on the disc are symbols of their animation). 03 is never true for the variable tried, whatever its tag;
 its variables are not in this mission's table, so it may select another scope (`guess`). A 0 there, which the disc does not have, crashed the game; others were not tried.
 
-AI commands (7B to A1) name who they are for by a pair of 16-bit words, kind and symbol, and then FFFFFFFF: kind 1 a symbol of the
-animation, 0 nobody and FFFF. This holds at one to three places in each of the 17 commands where that word occurs (one-off; not live). What their other operands mean is
-not known, nor the other commands': HUD, sound, light, particles and moving objects, camera and cutscenes, loading of
-files (46 to 48), timers, messages.
+AI commands (7B to A1): how they name a character, and what four of them do, is in [gameplay-ai.md](gameplay-ai.md). What the other
+commands do is not known: HUD, sound, light, particles and moving objects, camera and cutscenes, loading of files (46 to 48), timers,
+messages.
 
 ## Variables
 
