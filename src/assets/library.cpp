@@ -1,5 +1,6 @@
 #include "assets/library.h"
 
+#include <algorithm>
 #include <set>
 
 #include "formats/bytes.h"
@@ -137,6 +138,28 @@ const std::vector<formats::Clip> &Library::clips() {
 		}
 	}
 	return *clips_;
+}
+
+std::optional<std::size_t> Library::clipOf(std::uint32_t number) {
+	const auto found = std::ranges::find(clips(), number, &formats::Clip::number);
+	return found == clips().end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - clips().begin()));
+}
+
+const std::expected<formats::AnimationSet, Error> &Library::animationSet() {
+	if (animationSet_) {
+		return *animationSet_;
+	}
+	for (const std::string &file : files()) {
+		formats::FileSource source(tree_, *tree_.find(file));
+		const auto zdb = formats::Zdb::open(source);
+		for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "ANMS" && !entry.dependency) {
+				const auto data = zdb->load(entry);
+				return animationSet_.emplace(data ? formats::parseAnimationSet(*data) : std::unexpected(data.error()));
+			}
+		}
+	}
+	return animationSet_.emplace(std::unexpected(Error{disc::ErrorCode::Unsupported, "no ANMS entry on the disc"}));
 }
 
 std::set<std::uint32_t> Library::hiddenAtStart(const std::string &file, std::map<std::string, int> &refused) {

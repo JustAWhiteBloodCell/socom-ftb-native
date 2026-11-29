@@ -8,7 +8,7 @@ are from the entry's start.
 
 | Offset | Meaning | Confidence |
 |---|---|---|
-| 00 | List of 14 kinds of character, 16 bytes each, first a hash | likely |
+| 00, 04 | Begin and end of a list of 14 kinds of character, 16 bytes each, first a hash | list confirmed, meaning likely |
 | 18 | Table of uses: where, number of buckets, number of nodes | confirmed |
 | 2C | Another table of 9 nodes | unknown |
 | 40 | Table of actions | confirmed |
@@ -41,7 +41,8 @@ From 170, 16 bytes; 419 are used.
 
 The styles of a record: for each, a byte with the style's number, a byte FF (the file, as at 0D), a byte with the number of clips
 and an unused byte; then for each clip 16 bits of number, FFFF (the place, as at 06) and its weight. The weights of
-a style add up to 1 (confirmed), so they are probably chances (likely).
+a style add up to 1 (confirmed), so they are probably chances (likely). All 36 records with styles have style 0 first, and their own
+clip is one of its clips (confirmed), so it is probably what a style that is not listed gets (likely, not watched).
 
 ## Clip numbers
 
@@ -67,3 +68,11 @@ that has one, 105 share a word with it. With the actions shuffled, 7 do. The oth
 
 A clip's name is who, perhaps how, and what, with underscores between. Names are the game's text, so they are kept out of this
 repository: the tool writes them to a file that the viewer takes with `--names`.
+
+## In the engine
+
+`formats/animset` reads an entry, and `assets` finds the clip of a number. `disc_animsets` prints what all kinds play for all
+actions in all styles: 133,766 lines, the same from ISO and CSO and the same as the checker's reading (one-off). FTB1's
+entry is read without an error too; whether it is read rightly was not checked.
+
+Of the 351 numbers used that are of clips, 61 are of empty ones, for example those of walking forward: how the game moves a character then is unknown.

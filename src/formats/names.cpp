@@ -12,6 +12,10 @@ constexpr std::size_t kLongest = 64;
 
 }  // namespace
 
+std::uint32_t nameHash(std::string_view name) {
+	return static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(name.data()), name.size()));
+}
+
 Names parseNames(std::string_view text) {
 	Names names;
 	while (!text.empty()) {
@@ -24,8 +28,7 @@ Names parseNames(std::string_view text) {
 		if (line.empty() || line.size() > kLongest || !std::ranges::all_of(line, [](char c) { return c > ' ' && c < '\x7f'; })) {
 			continue;
 		}
-		const uLong crc = crc32_z(0, reinterpret_cast<const Bytef *>(line.data()), line.size());
-		names.try_emplace(static_cast<std::uint32_t>(crc), line);
+		names.try_emplace(nameHash(line), line);
 	}
 	return names;
 }

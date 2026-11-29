@@ -30,6 +30,7 @@
 - **O15** What a mission starts without is known from its files (actions.md), but not what it then shows or hides by
   itself. The viewer takes all ACTN entries of a level's directory together, also where each belongs to another kind
   of multiplayer game. The rule was seen in one mission; the test profile could start no other.
-- **O16** Animations: blending, events, clips that do not repeat, and what the game turns by itself are unknown. Which clip an
-  action plays is known ([re/animsets.md](re/animsets.md)) but the engine does not read it yet. 227 of 367 clips, 181 of 317 actions
+- **O16** Animations: blending, events, clips that do not repeat, and what the game turns by itself are unknown. What an
+  action plays is read ([re/animsets.md](re/animsets.md)), but not when the game starts one, how it picks by weight,
+  which of two files with a number it takes, and what it does for the empty clips. 227 of 367 clips, 181 of 317 actions
   and 22 of 39 styles have no name.

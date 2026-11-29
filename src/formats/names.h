@@ -7,7 +7,10 @@
 
 namespace socom::formats {
 
-// Names by the hash the game's files have in their place: the CRC-32 of the name.
+// The hash that the game's files have in a name's place: its CRC-32.
+[[nodiscard]] std::uint32_t nameHash(std::string_view name);
+
+// Names by their hash.
 using Names = std::map<std::uint32_t, std::string>;
 
 // Reads one name a line. Leaves out lines that no name can be: empty, longer than 64, or not of plain visible characters.

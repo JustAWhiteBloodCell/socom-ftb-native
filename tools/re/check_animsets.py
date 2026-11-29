@@ -96,6 +96,8 @@ def main():
         (use, _), (action, _), (style, _) = tables
         claim(len(set(action.values())) == len(action), "actions have different numbers")
         claim(sorted(style.values()) == list(range(len(style))), "styles are numbered from 0")
+        begin, end = struct.unpack_from("<2I", entry)
+        claim((end - begin) // KIND == KINDS and (end - begin) % KIND == 0, "14 kinds, between the offsets at 00 and 04")
         known, used, lists = set(action.values()), set(), {}
         for key, at in use.items():
             claim(key & 0xFFFF < KINDS and key >> 16 in known, "a use is of a kind and an action")
@@ -106,6 +108,9 @@ def main():
             claim(entry[at + 6:at + 8] == b"\xff\xff" and entry[at + 13] == 0xFF, "a record has no clip's place or file yet")
             claim(bool(styles) or n == 1, "a record without styles says 1")
             if styles:
+                found = list(choices(entry, styles, n))
+                claim(found[0][0] == 0 and clip in [c for c, _ in found[0][1]], "style 0 comes first and has the record's own clip")
+                claim(len({s for s, _ in found}) == n, "a record has a style once")
                 lists[styles] = styles
                 for index, picks in choices(entry, styles, n):
                     lists[styles] += 4 + CHOICE * len(picks)

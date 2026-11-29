@@ -3,10 +3,12 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <random>
 #include <string>
 
 #include "convert/pose.h"
+#include "formats/animset.h"
 #include "formats/names.h"
 
 using namespace socom;
@@ -120,6 +122,135 @@ void testParse() {
 		bytes[0x10 + random() % 0xF0] = static_cast<std::byte>(random());
 		bytes.resize(random() % 8 == 0 ? random() % bytes.size() : bytes.size());
 		(void)formats::parseAnimations(bytes);
+	}
+}
+
+// Two kinds, actions A1 (number 5) and A2 (7), styles 50 (0) and 51 (1). Kind 0 has a plain record for A1 and one with
+// both styles for A2; kind 1 shares the second one and has nothing for A1.
+Bytes makeSet() {
+	Bytes out(0x1C0);
+	put(out, 0x00, 0x80);
+	put(out, 0x04, 0xA0);
+	put(out, 0x80, 0xC0DE);
+	put(out, 0x90, 0xC0DF);
+	const auto table = [&out](std::size_t header, std::uint32_t at, std::initializer_list<std::pair<std::uint32_t, std::uint32_t>> nodes) {
+		put(out, header, at);
+		put(out, header + 4, 1);  // one bucket
+		put(out, header + 8, static_cast<std::uint32_t>(nodes.size()));
+		std::size_t node = at + 12;
+		for (const auto &[key, value] : nodes) {
+			put(out, node + 8, key);
+			put(out, node + 12, value);
+			node += 16;
+		}
+	};
+	table(0x18, 0x100, {{5u << 16, 0xA0}, {7u << 16, 0xB0}, {7u << 16 | 1, 0xB0}});  // to 13C
+	table(0x40, 0x13C, {{0xA1, 5}, {0xA2, 7}});                                       // to 168
+	table(0x54, 0x168, {{0x50, 0}, {0x51, 1}});                                       // to 194
+	put(out, 0xA4, 0xFFFF0123);
+	put(out, 0xAC, 0xFF017F6D);  // the count of a record without styles is not read
+	put(out, 0xB0, 0x194);
+	put(out, 0xB4, 0xFFFF0200);
+	put(out, 0xBC, 0xFF82);  // two, and the bit that is not part of it
+	put(out, 0x194, 0x5B02FF00);
+	put(out, 0x198, 0xFFFF0200);
+	putFloat(out, 0x19C, 0.25f);
+	put(out, 0x1A0, 0xFFFF0201);
+	putFloat(out, 0x1A4, 0.75f);
+	put(out, 0x1A8, 0x5B01FF01);
+	put(out, 0x1AC, 0xFFFF0202);
+	putFloat(out, 0x1B0, 1);
+	out.resize(0x1B4);
+	return out;
+}
+
+void testSet() {
+	const auto parsed = formats::parseAnimationSet(makeSet());
+	check(parsed.has_value(), parsed ? "set" : parsed.error().message);
+	if (!parsed) {
+		return;
+	}
+	const formats::AnimationSet &set = *parsed;
+	check(set.kinds == std::vector<std::uint32_t>{0xC0DE, 0xC0DF} && set.records.size() == 2 && set.uses.size() == 3, "set: sizes");
+	const auto *plain = set.find(0, 0xA1), *styled = set.find(0, 0xA2);
+	check(plain != nullptr && plain->clip == 0x123 && plain->styles.empty(), "set: plain record");
+	check(styled != nullptr && styled->clip == 0x200 && styled->styles.size() == 2, "set: record with styles");
+	check(set.find(1, 0xA2) == styled && set.find(1, 0xA1) == nullptr && set.find(2, 0xA1) == nullptr && set.find(0, 0xA3) == nullptr, "set: find");
+	if (plain == nullptr || styled == nullptr) {
+		return;
+	}
+	const auto only = set.choices(*plain, 0x51);
+	check(only.size() == 1 && only[0].clip == 0x123, "set: no styles");
+	const auto first = set.choices(*styled, 0x50), second = set.choices(*styled, 0x51), other = set.choices(*styled, 0x99);
+	check(first.size() == 2 && first[0].clip == 0x200 && first[1].clip == 0x201 && first[1].weight == 0.75f, "set: style");
+	check(second.size() == 1 && second[0].clip == 0x202, "set: second style");
+	check(other.size() == 2 && other[0].clip == 0x200, "set: a style that is missing");
+	check(formats::pick(first, 0) == 0x200 && formats::pick(first, 0.24f) == 0x200 && formats::pick(first, 0.26f) == 0x201 &&
+			  formats::pick(first, 1) == 0x201 && formats::pick(only, 0.5f) == 0x123, "set: pick");
+	// Weights count against their sum.
+	const std::vector<formats::AnimationSet::Choice> heavy{{1, 3}, {2, 1}};
+	check(formats::pick(heavy, 0.7f) == 1 && formats::pick(heavy, 0.8f) == 2, "set: pick by share");
+}
+
+void testSetHostile() {
+	const Bytes good = makeSet();
+	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
+		Bytes bad = good;
+		damage(bad);
+		const auto result = formats::parseAnimationSet(bad);
+		check(!result && result.error().code == formats::ErrorCode::Corrupt && result.error().message.contains(reason),
+			  "set: " + what + (result ? " (parsed)" : ": " + result.error().message));
+	};
+	reject("short", "header", [](Bytes &b) { b.resize(0x7F); });
+	reject("kinds backwards", "kinds", [](Bytes &b) { put(b, 0x00, 0xB0); });
+	reject("kinds outside", "kinds", [](Bytes &b) { put(b, 0x04, 0x1C0); });
+	reject("part of a kind", "kinds", [](Bytes &b) { put(b, 0x04, 0x98); });
+	reject("uses outside", "uses outside", [](Bytes &b) { put(b, 0x18, 0x1B5); });
+	reject("many buckets", "actions outside", [](Bytes &b) { put(b, 0x44, 0xFFFFFFFF); });
+	reject("many nodes", "styles outside", [](Bytes &b) { put(b, 0x5C, 0xFFFFFFFF); });
+	reject("a node too many", "uses outside", [](Bytes &b) { put(b, 0x20, 12); });
+	reject("key twice", "key twice", [](Bytes &b) { put(b, 0x13C + 12 + 16 + 8, 0xA1); });
+	reject("kind", "kind of a use", [](Bytes &b) { put(b, 0x100 + 12 + 8, 5u << 16 | 2); });
+	reject("kind past a byte", "kind of a use", [](Bytes &b) { put(b, 0x100 + 12 + 8, 5u << 16 | 0x100); });
+	reject("record outside", "record outside", [](Bytes &b) { put(b, 0x100 + 12 + 12, 0x1A5); });
+	reject("record far outside", "record outside", [](Bytes &b) { put(b, 0x100 + 12 + 12, 0xFFFFFFF0); });
+	reject("style outside", "style outside", [](Bytes &b) { put(b, 0xB0, 0x1B1); });
+	reject("too many styles", "style outside", [](Bytes &b) { put(b, 0xBC, 3); });
+	reject("style without a name", "style number", [](Bytes &b) { put(b, 0x1A8, 0x5B01FF02); });
+	reject("style twice", "style number", [](Bytes &b) { put(b, 0x1A8, 0x5B01FF00); });
+	reject("no choices", "choices", [](Bytes &b) { put(b, 0x1A8, 0x5B00FF01); });
+	reject("choices outside", "choices", [](Bytes &b) { put(b, 0x1A8, 0x5B02FF01); });
+	for (const float weight : {0.0f, -1.0f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+		reject("weight", "weight", [weight](Bytes &b) { putFloat(b, 0x1B0, weight); });
+	}
+	// Many records with the same styles would need far more memory than the entry has bytes.
+	reject("shared styles", "shared", [](Bytes &b) {
+		const std::uint32_t uses = 0x200, records = 0x600;
+		b.resize(0x1000);
+		put(b, 0x18, uses);
+		put(b, 0x1C, 0);
+		put(b, 0x20, 64);
+		for (std::uint32_t i = 0; i < 64; ++i) {
+			put(b, uses + 16 * i + 8, (5 + i) << 16);
+			put(b, uses + 16 * i + 12, records + 16 * i);
+			put(b, records + 16 * i, 0xC00);
+			put(b, records + 16 * i + 12, 1);
+		}
+		put(b, 0xC00, 0x5B00FF00 | 100 << 16);
+		for (std::uint32_t i = 0; i < 100; ++i) {
+			putFloat(b, 0xC08 + 8 * i, 1);
+		}
+	});
+	std::mt19937 random(5);
+	for (int n = 0; n < 40000; ++n) {
+		Bytes bytes = good;
+		bytes[random() % bytes.size()] = static_cast<std::byte>(random());
+		bytes.resize(random() % 8 == 0 ? random() % bytes.size() : bytes.size());
+		if (const auto set = formats::parseAnimationSet(bytes)) {
+			for (const auto &record : set->records) {
+				(void)formats::pick(set->choices(record, 0x51), 0.5f);
+			}
+		}
 	}
 }
 
@@ -298,6 +429,8 @@ void testSkeleton() {
 int main() {
 	testNames();
 	testParse();
+	testSet();
+	testSetHostile();
 	testPose();
 	testSkeleton();
 	return failures == 0 ? 0 : 1;

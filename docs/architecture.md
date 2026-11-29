@@ -81,3 +81,5 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 - **D30** The licence is GPL-3.0-or-later. Version 2 alone would not do: the Vulkan loader is linked and Apache-2.0, which
   only version 3 allows. New dependencies must be compatible with it. No PPSSPP code is used all the same:
   the engine is written from our own specs.
+- **D31** An animation set is plain data: it says what may be played and by what weight. Whoever picks brings the roll, so
+  the simulation can take it from its own seeded state.

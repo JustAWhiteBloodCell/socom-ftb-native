@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
 	src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -80,6 +80,8 @@ add_test(NAME texture COMMAND texture_test)
 
 add_library(socom_convert STATIC src/convert/lighting.cpp src/convert/model.cpp src/convert/pose.cpp src/convert/texture.cpp)
 target_link_libraries(socom_convert PUBLIC socom_cache socom_formats)
+add_executable(disc_animsets apps/disc_animsets.cpp)
+target_link_libraries(disc_animsets PRIVATE socom_formats)
 add_executable(disc_animations apps/disc_animations.cpp)
 target_link_libraries(disc_animations PRIVATE socom_convert)
 add_executable(light_vertices apps/light_vertices.cpp)

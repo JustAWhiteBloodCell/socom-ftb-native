@@ -10,6 +10,7 @@
 #include "cache/store.h"
 #include "convert/model.h"
 #include "convert/texture.h"
+#include "formats/animset.h"
 #include "formats/zdb.h"
 
 namespace socom::assets {
@@ -76,6 +77,10 @@ public:
 
 	// The clips of every BONE entry of the disc, in its order. Entries that cannot be read are left out.
 	[[nodiscard]] const std::vector<formats::Clip> &clips();
+	// The place in clips() of the first one with a number. None: the number is of no clip, or of an empty one.
+	[[nodiscard]] std::optional<std::size_t> clipOf(std::uint32_t number);
+	// What actions play, from the disc's first ANMS entry.
+	[[nodiscard]] const std::expected<formats::AnimationSet, Error> &animationSet();
 
 	[[nodiscard]] const cache::Store &store() const { return store_; }
 
@@ -101,6 +106,7 @@ private:
 	std::map<std::string, Records> fileRecords_;
 	std::optional<std::map<std::uint32_t, Place>> discIndex_;
 	std::optional<std::vector<formats::Clip>> clips_;
+	std::optional<std::expected<formats::AnimationSet, Error>> animationSet_;
 	std::optional<std::vector<std::pair<std::string, formats::Universe>>> universes_;  // with the file of each
 };
 

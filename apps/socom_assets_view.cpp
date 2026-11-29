@@ -200,9 +200,10 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
+	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--action NAME [--kind N] [--style NAME]] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
 	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in\n"
 	"  it, or the one with that number.\n"
+	"  --action plays what a kind of character (the first that can) does for an action: its name, or its hash as 0x and eight digits.\n"
 	"  --look sets where the camera starts: angles in radians, and how many sizes of the model away.\n"
 	"  --picture draws one picture without a window, at a time (0); --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
@@ -214,10 +215,11 @@ const char *const kUsage =
 
 int main(int argc, char **argv) {
 	long frames = -1;
+	std::optional<unsigned long> kind;
 	std::optional<std::size_t> mesh;
 	float pictureTime = 0, yaw = 0, pitch = -0.45f, distance = 1.2f;
 	bool play = false, foggy = true;
-	std::string image, wanted, picture, namesFile, clipText;
+	std::string image, wanted, picture, namesFile, clipText, actionText, styleText;
 	std::optional<render::Matrix> matrix;
 	auto settings = render::Settings::enhanced();
 	for (int i = 1; i < argc; ++i) {
@@ -240,6 +242,12 @@ int main(int argc, char **argv) {
 				return fail(kUsage);
 			}
 			mesh = static_cast<std::size_t>(number) - 1;
+		} else if (arg == "--action" && i + 1 < argc) {
+			actionText = argv[++i];
+		} else if (arg == "--style" && i + 1 < argc) {
+			styleText = argv[++i];
+		} else if (arg == "--kind" && i + 1 < argc) {
+			kind = std::strtoul(argv[++i], nullptr, 10);
 		} else if (arg == "--look" && i + 3 < argc) {
 			yaw = std::strtof(argv[++i], nullptr);
 			pitch = std::strtof(argv[++i], nullptr);
@@ -321,6 +329,33 @@ int main(int argc, char **argv) {
 			return fail("no animation has \"" + clipText + "\" in its name, or as its number; names come from --names");
 		}
 		clip = static_cast<std::size_t>(found - all.begin());
+	}
+	if (!actionText.empty()) {
+		const auto &set = library.animationSet();
+		if (!set) {
+			return fail(set.error().message);
+		}
+		const auto hashOf = [](const std::string &text) {
+			return text.size() == 10 && text.starts_with("0x") ? static_cast<std::uint32_t>(std::strtoul(text.c_str(), nullptr, 16)) : formats::nameHash(text);
+		};
+		const formats::AnimationSet::Record *record = nullptr;
+		for (std::uint32_t k = 0; k < set->kinds.size() && record == nullptr; ++k) {
+			record = !kind || *kind == k ? set->find(k, hashOf(actionText)) : nullptr;
+		}
+		if (record == nullptr) {
+			return fail("the action " + actionText + " is not one of " + (kind ? "kind " + std::to_string(*kind) : std::string("any kind")));
+		}
+		// Without a style its hash is of an empty name, which is none of the styles: so the first.
+		const auto choices = set->choices(*record, hashOf(styleText));
+		for (const auto &choice : choices) {
+			const auto place = library.clipOf(choice.clip);
+			std::printf("%s plays number %u, weight %.3f: %s\n", actionText.c_str(), choice.clip, static_cast<double>(choice.weight),
+						place ? nameOf(library.clips()[*place].hash).c_str() : "no clip, or an empty one");
+		}
+		clip = library.clipOf(formats::pick(choices, 0));
+		if (!clip) {
+			return fail("nothing to play: the clip is empty or not on the disc");
+		}
 	}
 	assets::Asset asset;
 	const auto loadAsset = [&]() -> std::expected<void, std::string> {

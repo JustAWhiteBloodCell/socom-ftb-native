@@ -27,7 +27,7 @@ its owners and is not covered by the license below. The software driver drew the
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
 | Skinning and animation clips | Works; no blending. Names known for 140 of 367 clips |
-| Which clip an action plays | Format known, not read by the engine |
+| Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Game logic, input, sound, missions, saving, multiplayer | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
@@ -56,7 +56,7 @@ Show a level by any part of its path:
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
-Or a character, playing a clip:
+Or a character, playing a clip, or an action with `--action crouch` in place of `--play`:
 
 ```bash
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/VCOMMON_SP --mesh 1 --play
