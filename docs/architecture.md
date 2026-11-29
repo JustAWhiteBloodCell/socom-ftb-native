@@ -22,6 +22,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 | `sim` | Fixed-step game state, save and load | asset types only |
 | `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
+| `apps` | Programs: the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 

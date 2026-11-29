@@ -20,6 +20,7 @@ INCLUDE_RULES = [("src/sim/", re.compile(r'#include [<"](render|platform|audio|S
                  ("src/assets/", re.compile(r'#include [<"](render|platform|sim|SDL|vulkan)')),
                  ("src/convert/", re.compile(r'#include [<"](assets|render|platform|sim|SDL|vulkan)')),
                  ("src/render/", re.compile(r'#include [<"](platform|sim|SDL)')),
+                 ("src/", re.compile(r'#include "apps/')),
                  ("src/formats/", re.compile(r'#include [<"](render|platform|sim|SDL|vulkan)'))]
 NONDETERMINISM = re.compile(r"std::(random_device|chrono::\w*clock|unordered_\w+)|\b(rand|time|clock)\(")
 
