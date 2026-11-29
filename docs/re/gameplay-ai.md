@@ -2,7 +2,7 @@
 
 FTB2, one mission, live: `tools/harness/watch_gameplay_ai.py`, 27 of 27 claims on two runs. It writes short programs over the
 wait of a running script ([gameplay-script.md](gameplay-script.md)), and follows the character they are for.
-`one-off` means seen by hand with no script kept, and is at most `likely`. Only four of the 39 AI commands (7B to A1) were tried.
+`one-off` means seen by hand with no script kept, and is at most `likely`. Five of the 39 AI commands (7B to A1) were tried.
 
 ## Characters and how a command names one
 
@@ -67,6 +67,10 @@ Its operands are the target, two numbers, and a time in seconds. The target is f
 number (at 14 of the command) changes a bit field in the character's AI record for 1 and 2, and only then; on the teammate 1 and 2 both gave
 a crouch of about 1.5 s, whatever the time, and 0 and 3 nothing. On a placed, awake character with no orders, no value did anything. So
 neither number is known to be a stance.
+
+## INSTATE (87): unresolved
+
+Its two operands on the disc, 6 and 16, were false for the player, the teammate, a walking, a dormant and a dead character (one-off).
 
 ## Wrong turns
 
