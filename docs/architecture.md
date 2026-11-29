@@ -9,7 +9,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
                                                                |
-    platform (SDL3) -> input map -> simulation (state) -> render (Vulkan), audio
+    platform (SDL3) -> input map -> simulation (state) -> render (Vulkan or OpenGL), audio
 
 | Module | Job | May depend on |
 |---|---|---|
@@ -21,13 +21,13 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
 | `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | `formats` |
-| `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
+| `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
 | `apps` | Programs: the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 
-- **D1** SDL3 and Vulkan only. Window, controllers and audio output go through SDL3.
+- **D1** SDL3, and Vulkan or OpenGL, only. Window, controllers and audio output go through SDL3.
 - **D2** Accurate targets PSP-like output (480x272, matching filtering and depth behaviour), close but
   not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
 - **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
@@ -47,7 +47,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
   position formats and the Fireteam Bravo 1 layout are refused by name. Class markers are never matched.
 - **D14** Texture records are found by the third object table, never by their marker. A record must be used up
   exactly by its image and palette: a check that only asks whether data fits can pass a wrong layout.
-- **D15** `render` needs Vulkan 1.3 and knows no window. It draws into its own image, at the PSP's 480x272 times
+- **D15** `render` needs Vulkan 1.3 or OpenGL 3.3 (D40) and knows no window. It draws into its own image, at the PSP's 480x272 times
   a scale, and `platform` blits that, letterboxed. Accurate is scale 1, one sample and nearest upscaling;
   Enhanced is scale 3, four samples and smooth upscaling.
 - **D16** Colors are UNORM from end to end, as the PSP neither stores nor blends with gamma.
@@ -106,3 +106,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
   `PlayerState` is plain data that the simulation keeps and saves; the program answers movies through a `Host`, which the simulation has to be.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
+- **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,
+  settings and checks are the same, and the pixel tests run on both. Which one: Vulkan on a graphics card, else OpenGL on one, else
+  Vulkan without one; `SOCOM_RENDERER` (`auto`, `vulkan`, `opengl`) says otherwise. OpenGL's functions are found at run time. What has
+  not changed since the frame before is not sent again, as through a virtual machine that is slow. Without a window the context is EGL's.

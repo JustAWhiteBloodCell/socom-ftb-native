@@ -13,5 +13,6 @@ flatpak run --filesystem="$root" --command=sh org.freedesktop.Sdk -c 'cd "$0"
 	cmake --build build/release --target "$1"' "$root" "$program" >/dev/null
 # GTK window decorations abort in the sandbox, so they are kept from loading.
 exec flatpak run --filesystem="$image":ro --filesystem="$root" --filesystem="$cache" --env=XDG_CACHE_HOME="$(dirname "$cache")" \
+	--env=SOCOM_RENDERER="${SOCOM_RENDERER:-auto}" \
 	--device=dri --socket=wayland --share=ipc --env=LIBDECOR_PLUGIN_DIR=/nonexistent \
 	--command="$root/build/release/$program" org.freedesktop.Sdk "$image" "$@"

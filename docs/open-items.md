@@ -15,11 +15,12 @@
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
   between runs. Exact runs need a saved state (see harness.md).
-- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
+- **O8** The Vulkan renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
   Lighting and skinning are done on the CPU. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
-- **O10** The viewer has only run on the software driver: the machine here is a virtual one that passes on OpenGL (virgl) but
-  not Vulkan. GTK
+- **O10** Vulkan has only run on the software driver: the machine here is a virtual one that passes on OpenGL (virgl) but
+  not Vulkan. OpenGL has run on one card (AMD, through virgl) and on the software driver. In a window OpenGL shows no more pictures than the
+  display's rate by its own clock, as virgl did not wait for the display; tearing was not looked at. GTK
   window decorations abort there too; run with `LIBDECOR_PLUGIN_DIR=/nonexistent`.
 - **O11** The cache has no size limit and no check that a converter's version was bumped. FTB2 textures take
   181 MB. A warm run is only a little faster than a cold one, as reading the disc and hashing dominate.

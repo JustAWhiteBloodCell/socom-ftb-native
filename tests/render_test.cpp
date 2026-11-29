@@ -278,6 +278,22 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	const auto s = draw(*renderer, slanted, triangle);
 	check(s && (settings.samples > 1 ? colors(*s) > 2 : colors(*s) == 2), name + " edges");
 
+	// Nearly as near: only fine depth tells them apart, and without it the last one drawn is seen.
+	std::vector<Vertex> close;
+	std::vector<std::uint32_t> closeIndices;
+	quad(close, closeIndices, -0.5f, -0.5f, 0.5f, 0.5f, 0.2f, kGreen);
+	quad(close, closeIndices, -0.5f, -0.5f, 0.5f, 0.5f, 0.200002f, kRed);
+	const auto c = draw(*renderer, close, closeIndices);
+	check(c && at(*c, 0, 0) == (settings.fineDepth ? kGreen : kRed), name + " depth");
+	// A picture that ends without writing depths, and then one of something far.
+	std::vector<Vertex> far;
+	std::vector<std::uint32_t> farIndices;
+	quad(far, farIndices, -0.5f, -0.5f, 0.5f, 0.5f, 0.9f, kRed);
+	const std::array<render::Batch, 2> ending{{{0, 6, {}}, {6, 6, {.writeDepth = false}}}};
+	const auto ended = renderer->render({close, closeIndices, kIdentity, {0, 0, 0, 1}, ending, {}});
+	const auto behind = draw(*renderer, far, farIndices);
+	check(ended && behind && at(*behind, 0, 0) == kRed, name + " depths are cleared");
+
 	testTextures(*renderer, name);
 	testMaterials(*renderer, name);
 	testFog(*renderer, name);
@@ -292,6 +308,20 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	quad(many, manyIndices, 0.6f, 0.6f, 0.9f, 0.9f, 0.5f, kGreen);
 	const auto grown = draw(*renderer, many, manyIndices);
 	check(grown && at(*grown, 0.75f, 0.75f) == kGreen && at(*grown, -0.85f, -0.85f) == kRed, name + " larger scene");
+	// The same scene but for a little of it, at its start, inside and at its end.
+	for (std::size_t i = 0; i < 4; ++i) {
+		many[many.size() - 4 + i].color = kRed;
+		many[40000 + i].position[0] += 0.9f;
+		many[i].position[1] += 1.6f;
+	}
+	const auto changed = draw(*renderer, many, manyIndices);
+	check(changed && at(*changed, 0.75f, 0.75f) == kRed && at(*changed, 0.05f, -0.85f) == kRed && at(*changed, -0.85f, 0.75f) == kRed && at(*changed, -0.85f, -0.85f) == kRed, name + " a little changed");
+	std::vector<std::uint32_t> other = manyIndices;
+	for (std::size_t i = other.size() - 6; i < other.size(); ++i) {
+		other[i] = other[0];
+	}
+	const auto fewer = draw(*renderer, many, other);
+	check(fewer && at(*fewer, 0.75f, 0.75f) == kBlack && at(*fewer, 0.05f, -0.85f) == kRed, name + " other indices");
 
 	const auto empty = renderer->render({{}, {}, kIdentity, {0, 1, 0, 1}, {}, {}});
 	check(empty && colors(*empty) == 1 && at(*empty, 0, 0) == kGreen, name + " empty scene");
@@ -320,16 +350,39 @@ void testLetterbox() {
 
 }  // namespace
 
+void testChoice() {
+	const auto says = [](const char *text) {
+		setenv("SOCOM_RENDERER", text, 1);
+		return render::apiOfEnvironment();
+	};
+	check(says("vulkan") == render::Api::Vulkan && says("opengl") == render::Api::OpenGl && says("auto") == render::Api::Automatic && says("") == render::Api::Automatic, "what the environment says");
+	check(!says("directx") && !render::choose() && !render::Device::create({}), "what is not there");
+	for (const auto &[text, api] : {std::pair{"vulkan", render::Api::Vulkan}, std::pair{"opengl", render::Api::OpenGl}}) {
+		setenv("SOCOM_RENDERER", text, 1);
+		const auto device = render::Device::create({});
+		check(device && (*device)->api() == api, std::string("a device as asked: ") + text);
+	}
+	unsetenv("SOCOM_RENDERER");
+	// Neither has a graphics card here, as the test asks for none.
+	check(says("auto") && render::choose().has_value(), "a choice");
+	unsetenv("SOCOM_RENDERER");
+	check(render::apiOfEnvironment() == render::Api::Automatic, "nothing said");
+}
+
 int main() {
 	testLetterbox();
-	auto device = render::Device::create({.instanceExtensions = {}, .software = true});
-	if (!device) {
-		std::fprintf(stderr, "%s\n", device.error().message.c_str());
-		return 1;
+	testChoice();
+	for (const auto &[api, name] : {std::pair{render::Api::Vulkan, std::string("vulkan ")}, std::pair{render::Api::OpenGl, std::string("opengl ")}}) {
+		auto device = render::Device::create({.api = api, .software = true});
+		if (!device) {
+			std::fprintf(stderr, "%s\n", device.error().message.c_str());
+			return 1;
+		}
+		std::printf("device: %s\n", (*device)->name().c_str());
+		check((*device)->api() == api && !(*device)->hardware(), name + "device");
+		testMode(**device, render::Settings::accurate(), name + "accurate");
+		testMode(**device, render::Settings::enhanced(), name + "enhanced");
+		check(!render::Renderer::create(**device, {.scale = 0}) && !render::Renderer::create(**device, {.scale = 9}), name + "scale limits");
 	}
-	std::printf("device: %s\n", (*device)->name().c_str());
-	testMode(**device, render::Settings::accurate(), "accurate");
-	testMode(**device, render::Settings::enhanced(), "enhanced");
-	check(!render::Renderer::create(**device, {.scale = 0}) && !render::Renderer::create(**device, {.scale = 9}), "scale limits");
 	return failures == 0 ? 0 : 1;
 }

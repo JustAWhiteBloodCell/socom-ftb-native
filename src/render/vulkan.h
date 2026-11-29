@@ -6,7 +6,7 @@
 #include <memory>
 #include <utility>
 
-#include "render/types.h"
+#include "render/backend.h"
 
 namespace socom::render {
 
@@ -57,38 +57,37 @@ using SwapchainHandle = Handle<VkSwapchainKHR, vkDestroySwapchainKHR>;
 
 [[nodiscard]] std::unexpected<Error> failed(const char *what, VkResult result);
 
-// The instance, device and queue. Everything made from a Device must be destroyed before it.
-class Device {
+// The instance, device and queue. Everything made from a device must be destroyed before it.
+class VulkanDevice final : public Device {
 public:
-	struct Options {
-		std::vector<const char *> instanceExtensions;
-		bool software = false;  // take a CPU device, for tests
-	};
+	// Instance extensions are for a window; software takes a CPU device, for tests.
+	[[nodiscard]] static std::expected<std::unique_ptr<VulkanDevice>, Error> make(const std::vector<const char *> &instanceExtensions, bool software);
+	~VulkanDevice() override;
 
-	[[nodiscard]] static std::expected<std::unique_ptr<Device>, Error> create(const Options &options);
-	Device(const Device &) = delete;
-	Device &operator=(const Device &) = delete;
-	~Device();
+	const std::string &name() const override { return name_; }
+	Api api() const override { return Api::Vulkan; }
+	bool hardware() const override { return hardware_; }
+	[[nodiscard]] std::expected<std::unique_ptr<Backend>, Error> makeBackend(const Settings &settings) const override;
 
 	VkInstance instance() const { return instance_; }
 	VkPhysicalDevice physical() const { return physical_; }
 	VkDevice get() const { return device_; }
 	VkQueue queue() const { return queue_; }
 	std::uint32_t family() const { return family_; }
-	const std::string &name() const { return name_; }
 	// The largest supported sample count that is not above wanted.
 	VkSampleCountFlagBits samples(std::uint32_t wanted) const;
 
 	[[nodiscard]] std::expected<Memory, Error> allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags flags) const;
 
 private:
-	Device() = default;
+	VulkanDevice() = default;
 	VkInstance instance_ = VK_NULL_HANDLE;
 	VkPhysicalDevice physical_ = VK_NULL_HANDLE;
 	VkDevice device_ = VK_NULL_HANDLE;
 	VkQueue queue_ = VK_NULL_HANDLE;
 	std::uint32_t family_ = 0;
 	std::string name_;
+	bool hardware_ = false;
 };
 
 struct Buffer {
@@ -104,8 +103,8 @@ struct Image {
 	ViewHandle view;
 };
 
-[[nodiscard]] std::expected<Buffer, Error> makeHostBuffer(const Device &device, VkDeviceSize size, VkBufferUsageFlags usage);
-[[nodiscard]] std::expected<Image, Error> makeImage(const Device &device, Extent extent, VkFormat format,
+[[nodiscard]] std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage);
+[[nodiscard]] std::expected<Image, Error> makeImage(const VulkanDevice &device, Extent extent, VkFormat format,
 													VkSampleCountFlagBits samples, VkImageUsageFlags usage,
 													VkImageAspectFlags aspect);
 
