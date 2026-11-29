@@ -153,7 +153,7 @@ INVALIDATE_ANIMATION, BREAK, SIGNAL, TEAM, MAP and OBJECT_ACTIVE_STATE.
 | Restraining is offered within 25 units of the character and up to about 75 degrees off ahead: 33 of 33 within 24.5 and 70, none of 80 beyond 25.5 or 95. The limit angle is between 70 and 95 | confirmed |
 | It takes 2.8 s from the press to stance 3, in which the player is in stance 8 | confirmed; the stance one-off |
 | A charge is offered only if the crosshair is on the charge's own object: 64 of 69 prompts in a fit. None within 40 to 70 units | one-off for the crosshair; confirmed for the distance and for facing away |
-| Of crosshair hits less than 40 from the eye, only 64 of 121 had a prompt; why the rest did not is unknown. So this rule alone is not the game's | one-off |
+| Of crosshair hits less than 40 from the eye, only 64 of 104 had a prompt; why the rest did not is unknown. So this rule alone is not the game's | one-off |
 | It goes off 9.62 s after the press and its variable `gv_...` becomes 1 then | confirmed, two charges; a third one-off |
 | A press of 40 to 150 ms plants; 200 ms and more does not. A 60 ms press was taken for doing nothing | confirmed |
 

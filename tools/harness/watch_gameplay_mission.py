@@ -226,7 +226,7 @@ class Mission:
         self.psp.run_for(400_000)
 
     def tap(self, **button):
-        """150 ms. A longer press of Square reloads, a much shorter one does nothing."""
+        """150 ms. A press of 200 ms or more of Square does not plant a charge (watch_gameplay_ranges.py)."""
         buttons(self.psp, **button)
         self.psp.run_for(150_000)
         buttons(self.psp, **{k: False for k in button})
