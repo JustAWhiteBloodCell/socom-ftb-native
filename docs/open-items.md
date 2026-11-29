@@ -42,5 +42,11 @@
   and 22 of 39 styles have no name.
 - **O17** Walking in the engine: how high a step is climbed (6.5, from a name in the data), sliding, the height of the body, what is kept
   while falling, other speeds than full and half while turning, and turning while walking back are ours. Ceilings, other characters and
-  moving things are not collided with. All nodes of a level collide except those it starts without. Numbers
+  moving things are not collided with. At walls and steep slopes the engine goes another way than the game, which gets nearer to slopes
+  and jams in wedges; `tools/harness/compare_walks.py` shows four such walks and claims nothing. Backing aside depends on the length of a
+  frame in the game; the engine's is 1/60 s ([re/speeding-up.md](re/speeding-up.md)). Water deeper than 14 slows no more, which is ours. All nodes of a level collide except those it starts without. Numbers
   of the game's data files are in `rules.h`, not read from the disc.
+- **O18** `socom_play`: one level and one character, chosen by name. The player's own clothes and gear are not put on, and where a mission
+  starts is not read from the disc, so `--at` gives it. Which way a character leans or looks, the camera's pull-in at walls, its
+  height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
+  `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.

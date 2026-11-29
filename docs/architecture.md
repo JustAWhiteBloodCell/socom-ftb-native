@@ -22,7 +22,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
-| `apps` | Programs: the viewer and the tools that check a disc. Nothing may depend on them | everything above |
+| `apps` | Programs: the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 
@@ -92,3 +92,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   numbers in `rules.h`) is not state. Every field of the state is listed once in `save.cpp`, for saving and loading alike.
 - **D35** Something stands as the game's sphere of radius 6 does, found from above with no step of search. Walls are kept away from
   by a second sphere above what can be stepped on. Numbers the game does not tell are marked `ours` in `rules.h`.
+- **D36** What is too steep to stand on is moved out of sideways like a wall, to where what is below it holds, instead of refusing the
+  step: refusing jams for good where a slope meets a falling floor. A step that would throw someone about is not made.
+- **D37** The game's loop is in `apps`: it reads input once for every step, steps as often as the speed asks for, and only then looks at
+  the state to pose, light and draw. The character's motions are not in the state, so loading one fades into whatever it plays.

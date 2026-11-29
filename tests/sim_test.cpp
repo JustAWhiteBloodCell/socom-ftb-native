@@ -95,10 +95,18 @@ void testSupport() {
 	const Ground upright(std::vector{wall(0, 0, 10)});
 	check(close(upright.support(0, 0, 20)->feet, 10) && !upright.support(0, 0, 20)->face, "on a wall's top edge");
 
+	const Ground under(std::vector{plane(0), plane(0, 1.5f)});
+	check(close(under.support(20, 0, 100, Ground::Over::NothingSteep)->feet, 0) && under.support(20, 0, 100)->feet > 20, "what is too steep left out");
+	check(close(top.support(0, 0, 60, Ground::Over::NothingSteep)->feet, 20), "but not walls");
 	const Ground water(std::vector{plane(0), plane(3, 0, kBig, rules::kWater)});
 	check(close(water.support(0, 0, 60)->feet, 0), "through water");
 	const Ground only(std::vector{plane(3, 0, kBig, rules::kWater)});
 	check(close(only.support(0, 0, 60)->feet, 3), "on water with nothing below");
+	check(close(water.water(1, 2, 0).value_or(0), 3) && !water.water(1, 2, 3.5f) && !water.water(kBig + 1, 2, 0) && !Ground(std::vector{plane(3)}).water(1, 2, 0), "water over a point");
+	for (const auto &[first, second] : {std::pair{8.0f, 3.0f}, std::pair{3.0f, 8.0f}}) {
+		const Ground ponds(std::vector{plane(first, 0.1f, kBig, rules::kWater), plane(second, 0.1f, kBig, rules::kWater)});
+		check(close(ponds.water(20, 0, 0).value_or(0), 5) && close(ponds.water(20, 0, 6).value_or(0), 10), "the lowest of two waters");
+	}
 	const Ground soft(std::vector{plane(0, 0, kBig, rules::kSoft)});
 	check(close(soft.support(0, 0, 60)->feet, -0.8f), "into what is soft");
 
@@ -134,13 +142,23 @@ void testStick() {
 	Player p;
 	check(close(wanted(p, kForward)[1], -65 * 102.0f / 103) && wanted(p, kForward)[0] == 0, "forward");
 	check(close(wanted(p, {.stickY = 255})[1], 37 * 102.0f / 103), "back");
-	check(close(wanted(p, {.stickY = 0, .lock = true})[1], -65 * 0.6f * 102.0f / 103) && close(wanted(p, {.stickY = 255, .lock = true})[1], 37 * 102.0f / 103), "locked");
+	check(close(wanted(p, {.stickY = 0, .lock = true})[1], -65 * 0.6f * 102.0f / 103) && close(wanted(p, {.stickY = 255, .lock = true})[1], 37 * 0.6f * 102.0f / 103) &&
+			  close(wanted(p, {.stickX = 0, .strafe = true, .lock = true})[0], -65 * 0.6f * 102.0f / 103), "locked");
 	check(wanted(p, {.stickX = 255}) == std::array<float, 2>{} && close(wanted(p, {.stickX = 255, .strafe = true})[0], 65 * 102.0f / 103), "aside");
 	const auto both = wanted(p, {.stickX = 0, .stickY = 0, .strafe = true});
 	check(close(both[0], -45.96f, 0.01f) && close(both[1], -45.96f, 0.01f), "both ways are no faster");
 	check(wanted(p, {.stickY = 128 + 28}) == std::array<float, 2>{} && wanted(p, {.stickY = 128 + 29})[1] > 0, "the least that moves");
+	// As the game was seen to go, back and aside.
+	const auto bent = wanted(p, {.stickX = 216, .stickY = 189, .strafe = true}), steep = wanted(p, {.stickX = 128 + 127, .stickY = 255, .strafe = true});
+	check(close(bent[0], 34.097f, 0.002f) && close(bent[1], 19.484f, 0.002f), "back and aside");
+	check(close(steep[0], 36.0624f, 0.001f) && close(steep[1], 36.0624f, 0.001f), "back and aside alike");
 	p.stance = Stance::Prone;
-	check(close(wanted(p, kForward)[1], -11 * 102.0f / 103) && close(wanted(p, {.stickX = 255, .strafe = true})[0], 5.5f * 102.0f / 103), "prone");
+	check(close(wanted(p, kForward)[1], -11 * 102.0f / 103) && wanted(p, {.stickX = 255, .strafe = true}) == std::array<float, 2>{}, "prone");
+	const auto ahead = wanted(p, {.stickX = 189, .stickY = 40, .strafe = true});
+	p.across = true;
+	const auto across = wanted(p, {.stickX = 221, .stickY = 78, .strafe = true});
+	check(ahead[0] == 0 && close(ahead[1], -5.616f, 0.002f) && close(across[0], 4.445f, 0.002f) && across[1] == 0, "crawls one way at a time");
+	check(close(wanted(p, {.stickX = 255, .strafe = true})[0], 5.5f * 102.0f / 103), "crawls aside");
 	p.change = 0.1f;
 	check(wanted(p, kForward) == std::array<float, 2>{}, "not while changing stance");
 }
@@ -190,8 +208,59 @@ void testWalk() {
 	check(close(std::remainder(state.player.yaw, 6.2831853f), 0, 0.001f) && state.player.yaw >= 0, "and left");
 	state = start(ground, {0, 0, 0}, 0);
 	step(ground, state, {.stickX = 255, .stickY = 0, .strafe = true});
-	// The angle to a quarter of a circle between the two.
 	check(close(state.player.velocity[0], -state.player.velocity[1]) && state.player.velocity[0] > 0, "both ways at once");
+}
+
+// Going two ways at once: what it does with them. Sticks by angle from aside, down, as far as that goes within a circle.
+void testWays() {
+	const Ground ground(std::vector{plane(0)});
+	const auto stick = [](float degrees) {
+		const float x = std::cos(degrees / 57.29578f) * 0.7f, y = std::sin(degrees / 57.29578f) * 0.7f;
+		const auto byte = [](float v) { return static_cast<std::uint8_t>(128 + std::lround(v * 103 + (std::abs(v) < 0.005f ? 0.0f : v < 0 ? -25.0f : 25.0f))); };
+		return Input{.stickX = byte(x), .stickY = byte(y), .strafe = true};
+	};
+	const auto backing = [&](std::initializer_list<float> angles) {
+		State state = start(ground, {0, 0, 0}, 0);
+		for (const float angle : angles) {
+			step(ground, state, stick(angle));
+		}
+		return state.player.backing;
+	};
+	check(!backing({34}) && backing({37}) && backing({146 - 3}) && !backing({146}), "backing starts");
+	check(backing({37, 12}) && !backing({37, 8}) && !backing({37, 8, 12}) && !backing({37, -45, 12}), "backing ends");
+	State rest = start(ground, {0, 0, 0}, 0);
+	step(ground, rest, stick(50));
+	step(ground, rest, {});
+	step(ground, rest, stick(30));
+	check(rest.player.backing, "backing lasts through a rest");
+
+	// The velocity aside, in the step in which it starts and the next: what it would be, times a part.
+	State state = start(ground, {0, 0, 0}, 0);
+	const Input equal{.stickX = 255, .stickY = 255, .strafe = true};
+	step(ground, state, equal);
+	check(close(state.player.velocity[0] / state.player.velocity[1], 1 - 28.0f / 65 * 10 / 55), "starts to back");
+	const std::array<float, 2> v = state.player.velocity, e{36.0624f - v[0], 36.0624f - v[1]};
+	const float much = std::hypot(e[0], e[1]), alike = (v[0] + v[1]) / std::hypot(v[0], v[1]) / std::sqrt(2.0f);
+	const float gain = (5 * much + 1000 / much * (1 + alike) / 2) / 60;
+	step(ground, state, equal);
+	check(close(state.player.velocity[0], (v[0] + e[0] / much * gain) * (1 - 28.0f / 65 * 35 / 80)) && close(state.player.velocity[1], v[1] + e[1] / much * gain), "goes on backing");
+	state = start(ground, {0, 0, 0}, 0);
+	steps(ground, state, stick(20), 90);
+	check(close(state.player.velocity[0], wanted(state.player, stick(20))[0]), "stepping aside and a little back");
+
+	const auto across = [&](std::initializer_list<float> angles) {
+		State prone = start(ground, {0, 0, 0}, 0, Stance::Prone);
+		for (const float angle : angles) {
+			step(ground, prone, stick(angle));
+		}
+		check((prone.player.velocity[0] == 0) != (prone.player.velocity[1] == 0), "crawls one way");
+		return prone.player.velocity[0] != 0;
+	};
+	check(across({36}) && !across({41}) && across({-36}) && !across({-41}), "crawls aside");
+	check(!across({80, 41}) && across({80, 36}) && across({10, 49}) && !across({10, 53}) && across({10, -49}), "goes on crawling its way");
+	State prone = start(ground, {0, 0, 0}, 0, Stance::Prone);
+	steps(ground, prone, {.stickX = 0, .strafe = true}, 2);
+	check(close(prone.player.velocity[0], -5.5f * 102.0f / 103), "crawls to the left");
 }
 
 void testStance() {
@@ -253,6 +322,14 @@ void testGround() {
 	check(close(down[0], -speed) && close(down[1], -speed * slope), "down a slope");
 	check(close(across[2], speed) && close(across[1], 0), "across a slope");
 
+	// In water, deeper and deeper.
+	for (const auto &[depth, part] : {std::pair{2.0f, 0.9f}, std::pair{6.0f, 0.7f}, std::pair{40.0f, 0.3f}}) {
+		const Ground pond(std::vector{plane(0), plane(depth, 0, kBig, rules::kWater)});
+		State wet = start(pond, {0, 0, 0}, 0);
+		steps(pond, wet, kForward, 120);
+		check(close(wet.player.velocity[1], -65 * 102.0f / 103 * part, 0.01f) && close(wet.player.position[1], 0), "in water");
+	}
+
 	// The limit of what can be stood on.
 	for (const auto &[steep, stays] : {std::pair{0.7666f, true}, std::pair{0.7648f, false}}) {
 		const Ground side(std::vector{plane(0, std::sqrt(1 - steep * steep) / steep)});
@@ -273,6 +350,69 @@ void testGround() {
 	state = start(steep, {0, 0, 0}, kAlongX / 2);
 	steps(steep, state, kForward, 180);
 	check(state.player.position[1] < 1 && state.player.position[2] > 80, "along what is too steep");
+
+	// Down a valley with a floor that falls away, held against its steep side: goes on, and stays on the floor.
+	std::vector<CollisionPolygon> valley{plane(0, -0.05f)};
+	valley.push_back({{{-kBig, 50, 20}, {kBig, -50, 20}, {kBig, 50, 90}, {-kBig, 150, 90}}, kPlain});
+	const Ground side(valley);
+	state = start(side, {0, 1, 0}, kAlongX / 2);
+	steps(side, state, kForward, 240);
+	check(state.player.position[0] > 100 && state.player.grounded && state.player.position[2] < 25 && close(state.player.position[1], state.player.position[0] * -0.05f, 0.2f), "along a steep side, downhill");
+	// Where two steep sides meet it ends, without shaking.
+	valley.push_back({{{200, -20, -kBig}, {270, 100, -kBig}, {270, 100, kBig}, {200, -20, kBig}}, kPlain});
+	const Ground wedge(valley);
+	steps(wedge, state, kForward, 240);
+	const Vector in = state.player.position;
+	steps(wedge, state, kForward, 60);
+	check(std::hypot(state.player.position[0] - in[0], state.player.position[2] - in[2]) < 0.5f && in[0] > 150 && in[1] < 5 && state.player.grounded, "into a steep corner");
+
+	// No step throws anyone about, nor does one end in what is too steep. The farthest that one goes, and the highest it gets.
+	const auto farthest = [](const Ground &on, State walker, int count) {
+		float most = 0, high = -1000;
+		bool slid = false;
+		for (int i = 0; i < count; ++i) {
+			const Vector from = walker.player.position;
+			step(on, walker, kForward);
+			most = std::max(most, std::hypot(walker.player.position[0] - from[0], walker.player.position[2] - from[2]));
+			high = std::max(high, walker.player.position[1]);
+			slid = slid || walker.player.slide > 0;
+		}
+		return std::tuple{most, high, slid};
+	};
+	{
+		// Straight at it and along it, it is never stood on.
+		const auto [most, high, slid] = farthest(steep, start(steep, {0, 0, 0}, kAlongX / 2), 240);
+		check(most < 1.6f && high < 0.1f && !slid, "along what is too steep without sliding");
+	}
+	{
+		// Between a wall and a steep side that come together.
+		std::vector<CollisionPolygon> narrow{plane(0), wall(0, 0, 100)};
+		narrow.push_back({{{-40, 0, -100}, {-2, 0, 300}, {-102, 130, 300}, {-140, 130, -100}}, kPlain});
+		const Ground corridor(narrow);
+		const auto [most, high, slid] = farthest(corridor, start(corridor, {-18, 0, -90}, 0), 600);
+		check(most < 1.6f && high < 2 && !slid, "where a wall and a steep side come together");
+	}
+	for (const float low : {1.0f, 3.0f, 5.0f, 6.0f}) {
+		// A steep slab in the air.
+		std::vector<CollisionPolygon> slab{plane(0)};
+		slab.push_back({{{50, low, -kBig}, {150, low + 90, -kBig}, {150, low + 90, kBig}, {50, low, kBig}}, kPlain});
+		const Ground hanging(slab);
+		for (const float yaw : {kAlongX, kAlongX / 2}) {
+			const float most = std::get<0>(farthest(hanging, start(hanging, {0, 0, 0}, yaw), 240));
+			check(most < 3.5f, "at a slab at " + std::to_string(low));
+		}
+	}
+	{
+		// A path with a steep side that goes on down, far, under it.
+		std::vector<CollisionPolygon> path{{{{-20, 0, -kBig}, {20, 0, -kBig}, {20, 0, kBig}, {-20, 0, kBig}}, kPlain}, plane(-300)};
+		path.push_back({{{20, -30, -kBig}, {20, 0, -kBig}, {120, 130, -kBig}, {120, 100, -kBig}}, kPlain});
+		path.push_back({{{20, 0, -kBig}, {120, 130, -kBig}, {120, 130, kBig}, {20, 0, kBig}}, kPlain});
+		const Ground cliff(path);
+		const auto [most, high, slid] = farthest(cliff, start(cliff, {0, 0, 0}, kAlongX / 2), 300);
+		State along = start(cliff, {0, 0, 0}, kAlongX / 2);
+		steps(cliff, along, kForward, 300);
+		check(most < 1.6f && high < 1 && !slid && along.player.position[2] > 150, "at a steep side over a drop");
+	}
 
 	// Steps that can be climbed and one that cannot.
 	for (const float height : {1.0f, 4.0f, 6.4f}) {
@@ -383,7 +523,7 @@ void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
-	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, true, true, true};
+	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, true, true, true, true, true};
 	const auto bytes = save(state, origin);
 	const auto back = load(bytes, origin);
 	check(back && *back == state, back ? "saved and loaded" : back.error());
@@ -393,7 +533,8 @@ void testSave() {
 		[](State &s) { ++s.tick; }, [](State &s) { ++s.player.position[0]; }, [](State &s) { ++s.player.position[1]; }, [](State &s) { ++s.player.position[2]; },
 		[](State &s) { ++s.player.velocity[0]; }, [](State &s) { ++s.player.velocity[1]; }, [](State &s) { ++s.player.fall; }, [](State &s) { ++s.player.yaw; },
 		[](State &s) { ++s.player.pitch; }, [](State &s) { s.player.stance = Stance::Standing; }, [](State &s) { s.player.next = Stance::Standing; },
-		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { s.player.freeLook = false; },
+		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { s.player.backing = false; }, [](State &s) { s.player.across = false; },
+		[](State &s) { s.player.freeLook = false; },
 		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
 		State other = state;
@@ -472,6 +613,7 @@ int main() {
 	testStick();
 	testTurn();
 	testWalk();
+	testWays();
 	testStance();
 	testLook();
 	testGround();

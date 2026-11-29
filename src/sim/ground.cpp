@@ -115,10 +115,13 @@ void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const
 	}
 }
 
-std::optional<Ground::Support> Ground::support(float x, float z, float highest) const {
+std::optional<Ground::Support> Ground::support(float x, float z, float highest, Over over) const {
 	constexpr float r = rules::kBody;
 	std::optional<Support> best, water;
 	near(x - r, z - r, x + r, z + r, [&](const Triangle &triangle) {
+		if (over == Over::NothingSteep && triangle.normal[1] > kUpright && triangle.normal[1] < rules::kGround) {
+			return;
+		}
 		auto &found = triangle.material == rules::kWater ? water : best;
 		const float sink = triangle.material == rules::kSoft ? rules::kSink : 0;
 		// The sphere's middle is at height y when it touches a point of the triangle.
@@ -163,6 +166,22 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 		}
 	});
 	return best ? best : water;
+}
+
+std::optional<float> Ground::water(float x, float z, float lowest) const {
+	std::optional<float> best;
+	near(x, z, x, z, [&](const Triangle &triangle) {
+		const auto &c = triangle.corners;
+		const Vector &n = triangle.normal;
+		if (triangle.material != rules::kWater || n[1] <= kUpright || !insideFromAbove(c, x, z)) {
+			return;
+		}
+		const float y = c[0][1] - (n[0] * (x - c[0][0]) + n[2] * (z - c[0][2])) / n[1];
+		if (y > lowest && (!best || y < *best)) {
+			best = y;
+		}
+	});
+	return best;
 }
 
 std::array<float, 2> Ground::clear(const Vector &center, float radius) const {

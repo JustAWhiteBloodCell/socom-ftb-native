@@ -27,6 +27,8 @@ struct Player {
 	float change = 0;           // how long that still takes
 	bool grounded = false;
 	float slide = 0;            // down what is too steep
+	bool backing = false;       // rather than stepping aside, when going both ways
+	bool across = false;        // crawling aside rather than ahead or back
 	bool freeLook = false;
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	bool operator==(const Player &) const = default;

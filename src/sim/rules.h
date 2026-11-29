@@ -28,7 +28,6 @@ struct Speeds {
 	float forward, back, side;
 };
 inline constexpr std::array<Speeds, 3> kSpeeds{{{65, 37, 65}, {65, 37, 65}, {11, 11, 5.5f}}};  // standing, crouching, prone
-inline constexpr float kLocked = 0.6f;  // forward, with target lock held
 inline constexpr std::array<float, 3> kTurn{4.0f / 3, 1, 2.0f / 3}, kTurnMoving{1, 1, 0.5f};
 // Turning while going forward, by how far the stick is past its dead zone. Between them it is ours.
 struct TurnPoint {
@@ -42,6 +41,12 @@ inline constexpr std::array<float, 3> kStanceChange{0.797f, 0.820f, 0.918f};
 
 // speeding-up.md
 inline constexpr float kGain = 5, kGainNear = 1000;
+inline constexpr float kLocked = 0.6f;  // with target lock held
+// Going back and aside, in degrees from aside: where it starts to count as backing, and where it ends.
+inline constexpr float kBacking = 35, kNotBacking = 10;
+inline constexpr float kWading = 0.05f;        // slower by that for each unit that the feet are under water
+inline constexpr float kSlowestWading = 0.3f;  // ours: no deeper water was seen
+inline constexpr float kAcross = 1.25f;  // crawling: how much more the other way it takes to change the way
 
 // gameplay-camera.md
 inline constexpr float kPitchRate = 60 * 0.0174533f;

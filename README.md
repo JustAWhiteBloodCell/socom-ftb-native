@@ -8,11 +8,15 @@ ISO or CSO image of a disc you own.
 
 ## Current state
 
-**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-29.
+**No game yet, but you can walk about.** It reads the disc, shows what is on it, and lets you walk through a level as a character. Last updated 2026-11-29.
 
 | A mission's start, *enhanced* | The same, *accurate* (480x272) |
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
+
+| Running through that level | Wading, which slows |
+|---|---|
+| ![A character seen from behind in a level](docs/screenshots/walking.png) | ![A character in a pond](docs/screenshots/wading.png) |
 
 | A whole level from above, without fog | A character running at 45 units a second |
 |---|---|
@@ -27,11 +31,12 @@ its owners and is not covered by the license below. The software driver drew the
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
-| Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
+| Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
-| Walking about: stick, speeds, turning, camera, collision | Known for one mission, not in the engine ([spec](docs/re/gameplay-player.md)) |
+| Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 21 walks stay within 4 units of the game's in one mission, up to 343 units long; at walls and steep slopes it differs ([spec](docs/re/speeding-up.md)) |
+| Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Objectives and scripts read by checkers; the first two missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
-| Game logic, input, sound, missions, saving, multiplayer in the engine | Not started |
+| Other characters, weapons, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
 Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in
@@ -64,7 +69,16 @@ Or a character, playing a clip, or an action with `--action forward --speed 45` 
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/VCOMMON_SP --mesh 1 --play
 ```
 
-The first run builds the viewer. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
+Walk about, from where the first mission starts:
+
+```bash
+tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M --at -279.2 -23.9 0.5 45
+```
+
+W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, 1 2 3 for the speed, F5 and F9 to save and load, M for
+the look. A gamepad works as on a PSP (written for one, not tried with one).
+
+In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has
 so far been run on the software driver only.
 

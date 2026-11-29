@@ -1,0 +1,324 @@
+// Walks about in a level. Fireteam Bravo 2 only.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+#include "character.h"
+#include "chase.h"
+#include "drawable.h"
+#include "platform/controls.h"
+#include "platform/window.h"
+#include "sim/rules.h"
+#include "sim/save.h"
+
+using namespace socom;
+
+namespace {
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "%s\n", message.c_str());
+	return 1;
+}
+
+const char *const kUsage =
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--mode accurate|enhanced] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
+	"  LEVEL is any part of the path of a file with a level, FILE of one with characters.\n"
+	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
+	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
+	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits.\n"
+	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance) and D (look around), or - for none.\n";
+
+std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
+	for (const std::string &file : library.files()) {
+		const auto entries = file.contains(part) ? library.entries(file) : std::unexpected(disc::Error{});
+		if (entries && !entries->empty() && (entries->front().type == "ISLE") == level) {
+			return file;
+		}
+	}
+	return std::nullopt;
+}
+
+// A part of what --do says.
+std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
+	int count = 0;
+	float x = 0, y = 0;
+	std::array<char, 8> buttons{};
+	if (std::sscanf(text, "%d,%f,%f,%7[LRTD-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
+		return std::nullopt;
+	}
+	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
+	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
+	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D')}};
+}
+
+// The level and the character together, in the renderer's terms.
+struct Scenery {
+	apps::Drawable level, character;
+	std::vector<render::Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	std::vector<render::Batch> batches;
+
+	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person) {
+		auto first = apps::Drawable::make(renderer, level);
+		auto second = apps::Drawable::make(renderer, person);
+		if (!first || !second) {
+			return std::unexpected(!first ? first.error() : second.error());
+		}
+		Scenery out{std::move(*first), std::move(*second), {}, {}, {}};
+		out.vertices = out.level.vertices;
+		out.vertices.insert(out.vertices.end(), out.character.vertices.begin(), out.character.vertices.end());
+		out.indices = level.model.indices;
+		const auto offset = static_cast<std::uint32_t>(out.level.vertices.size());
+		for (const std::uint32_t index : person.model.indices) {
+			out.indices.push_back(index + offset);
+		}
+		return out;
+	}
+
+	void update(const assets::Asset &asset, const convert::Model &person, const render::Matrix &seen, float seconds) {
+		level.sort(asset, apps::eyeOf(seen));
+		level.scroll(asset, seconds);
+		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
+			vertices[level.vertices.size() + i] = {person.vertices[i].position, person.vertices[i].color, person.vertices[i].uv};
+		}
+		// Before what is drawn at the end of a frame.
+		batches.assign(level.batches.begin(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late));
+		for (render::Batch batch : character.batches) {
+			batch.first += static_cast<std::uint32_t>(asset.model.indices.size());
+			batches.push_back(batch);
+		}
+		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
+	}
+};
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	long frames = -1;
+	std::vector<std::pair<int, sim::Input>> script;
+	std::string image, levelText, picture, personText = "MOUNTAIN_SP/VCOMMON_SP";
+	std::size_t personMesh = 0;
+	std::optional<std::array<float, 4>> at;
+	auto settings = render::Settings::enhanced();
+	for (int i = 1; i < argc; ++i) {
+		const std::string arg = argv[i];
+		if (arg == "--at" && i + 4 < argc) {
+			at.emplace();
+			for (float &value : *at) {
+				value = std::strtof(argv[++i], nullptr);
+			}
+		} else if (arg == "--character" && i + 2 < argc) {
+			personText = argv[++i];
+			personMesh = std::max(std::strtoul(argv[++i], nullptr, 10), 1ul) - 1;
+		} else if (arg == "--frames" && i + 1 < argc) {
+			frames = std::strtol(argv[++i], nullptr, 10);
+		} else if (arg == "--do" && i + 1 < argc) {
+			const auto step = parseStep(argv[++i]);
+			if (!step) {
+				return fail(std::string("--do ") + argv[i] + ": not STEPS,X,Y,BUTTONS\n" + kUsage);
+			}
+			script.push_back(*step);
+		} else if (arg == "--picture" && i + 1 < argc) {
+			picture = argv[++i];
+		} else if (arg == "--mode" && i + 1 < argc) {
+			settings = std::strcmp(argv[++i], "accurate") == 0 ? render::Settings::accurate() : render::Settings::enhanced();
+		} else if (image.empty() && !arg.starts_with("--")) {
+			image = arg;
+		} else if (levelText.empty() && !arg.starts_with("--")) {
+			levelText = arg;
+		} else {
+			return fail(kUsage);
+		}
+	}
+	if (levelText.empty()) {
+		return fail(kUsage);
+	}
+	const auto directory = cache::userCacheDirectory();
+	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
+	if (!store) {
+		return fail(store.error());
+	}
+	auto opened = assets::Library::open(image, std::move(*store));
+	if (!opened) {
+		return fail(opened.error().message);
+	}
+	assets::Library &library = **opened;
+	const auto id = library.discId();
+	const auto levelFile = findFile(library, levelText, true), personFile = findFile(library, personText, false);
+	if (!id || !levelFile || !personFile) {
+		return fail(!id ? id.error().message : !levelFile ? "no level has \"" + levelText + "\" in its path" : "no file with models has \"" + personText + "\" in its path");
+	}
+	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
+	auto level = library.load(*levelFile, levelIndex);
+	auto person = library.load(*personFile, library.entries(*personFile)->front().index, personMesh);
+	const auto polygons = library.collision(*levelFile, levelIndex);
+	if (!level || !person || !polygons) {
+		return fail(!level ? level.error().message : !person ? person.error().message : polygons.error().message);
+	}
+	if (person->pieces.empty() || !person->pieces.front().skeleton) {
+		return fail("mesh " + std::to_string(personMesh + 1) + " of " + *personFile + " is no character");
+	}
+	const sim::Ground ground(*polygons);
+	const sim::Origin origin{*id, *levelFile};
+	if (!at) {
+		// Somewhere with ground: over the corner of a polygon in the middle of the list.
+		const auto &corner = polygons->empty() ? std::array<float, 3>{} : (*polygons)[polygons->size() / 2].corners.front();
+		at = {corner[0], corner[1] + 20, corner[2], 0};
+	}
+	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
+	apps::Character character(library, std::move(*person));
+	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
+
+	float height = apps::Chase::height(state.player.stance);
+	const auto advance = [&](const sim::Input &input) {
+		sim::step(ground, state, input);
+		sim::Input moving = input;
+		if (state.player.freeLook) {
+			moving.stickY = 128;
+		}
+		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		// As fast as a change of stance takes.
+		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
+		height += std::clamp(wanted - height, -0.2f, 0.2f);
+	};
+	const auto fog = [&] {
+		const formats::Fog f = level->fog.value_or(formats::Fog{});
+		return render::Fog{f.color, f.start, f.end};
+	};
+	const auto clear = [&]() -> std::array<float, 4> {
+		const auto c = level->fog ? level->fog->color : std::array{0.25f, 0.3f, 0.35f};
+		return {c[0], c[1], c[2], 1};
+	};
+
+	if (!picture.empty()) {
+		auto device = render::Device::create({.instanceExtensions = {}});
+		if (!device) {
+			return fail(device.error().message);
+		}
+		auto renderer = render::Renderer::create(**device, settings);
+		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset()) : std::unexpected(renderer.error());
+		if (!scenery) {
+			return fail(scenery.error().message);
+		}
+		advance({});
+		for (const auto &[count, input] : script) {
+			for (int i = 0; i < count; ++i) {
+				advance(input);
+			}
+		}
+		const render::Matrix seen = apps::Chase::behind(ground, state.player, height).matrix();
+		scenery->update(*level, character.model(state.player), seen, 0);
+		const auto drawn = renderer->render({scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()});
+		if (!drawn) {
+			return fail(drawn.error().message);
+		}
+		std::ofstream out(picture, std::ios::binary);
+		out << "P6\n" << drawn->extent.width << ' ' << drawn->extent.height << "\n255\n";
+		for (std::size_t i = 0; i < drawn->rgba.size(); ++i) {
+			if (i % 4 != 3) {
+				out.put(static_cast<char>(drawn->rgba[i]));
+			}
+		}
+		const sim::Player &p = state.player;
+		std::printf("at %.2f %.2f %.2f\n", static_cast<double>(p.position[0]), static_cast<double>(p.position[1]), static_cast<double>(p.position[2]));
+		return out.flush() ? 0 : fail(picture + ": cannot write");
+	}
+
+	auto window = platform::Window::create("socom-me", {1440, 816});
+	if (!window) {
+		return fail(window.error().message);
+	}
+	auto controls = platform::Controls::create();
+	if (!controls) {
+		return fail(std::string("no gamepads: ") + SDL_GetError());
+	}
+	std::optional<render::Renderer> renderer;
+	std::optional<Scenery> scenery;
+	const auto remake = [&]() -> std::expected<void, render::Error> {
+		scenery.reset();
+		auto made = render::Renderer::create((*window)->device(), settings);
+		if (!made) {
+			return std::unexpected(made.error());
+		}
+		renderer.emplace(std::move(*made));
+		auto drawn = Scenery::make(*renderer, *level, character.asset());
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		scenery.emplace(std::move(*drawn));
+		return {};
+	};
+	if (auto done = remake(); !done) {
+		return fail(done.error().message);
+	}
+	// Where states are saved: one, beside the cache and not on the disc.
+	const auto saved = *directory / "quick.save";
+	advance({});
+	float speed = 1, owed = 0;
+	std::uint64_t before = SDL_GetTicksNS();
+	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
+		bool again = false;
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			controls->handle(event);
+			if (event.type == SDL_EVENT_QUIT) {
+				return 0;
+			}
+			if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) {
+				continue;
+			}
+			switch (event.key.key) {
+			case SDLK_ESCAPE: return 0;
+			case SDLK_1: speed = 0.5f; break;
+			case SDLK_2: speed = 1; break;
+			case SDLK_3: speed = 2; break;
+			case SDLK_M:
+				settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+				again = true;
+				break;
+			case SDLK_F5: {
+				const auto bytes = sim::save(state, origin);
+				std::ofstream out(saved, std::ios::binary);
+				out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+				std::printf("%s\n", out.flush() ? "saved" : "could not save");
+				break;
+			}
+			case SDLK_F9: {
+				std::ifstream in(saved, std::ios::binary);
+				const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+				const auto loaded = sim::load(std::as_bytes(std::span(text)), origin);
+				if (loaded) {
+					state = *loaded;
+				}
+				std::printf("%s\n", loaded ? "loaded" : loaded.error().c_str());
+				break;
+			}
+			default: break;
+			}
+			std::fflush(stdout);
+		}
+		if (again) {
+			if (auto done = remake(); !done) {
+				return fail(done.error().message);
+			}
+		}
+		const std::uint64_t now = SDL_GetTicksNS();
+		// After a long pause, as of a window that is moved, it does not catch up.
+		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
+		before = now;
+		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
+			advance(controls->read());
+		}
+		const render::Matrix seen = apps::Chase::behind(ground, state.player, height).matrix();
+		scenery->update(*level, character.model(state.player), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		if (auto done = (*window)->present(*renderer, {scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()}); !done) {
+			return fail(done.error().message);
+		}
+	}
+	return 0;
+}

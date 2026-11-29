@@ -34,6 +34,8 @@ void fields(Archive &archive, S &state) {
 	archive(p.change);
 	archive(p.grounded);
 	archive(p.slide);
+	archive(p.backing);
+	archive(p.across);
 	archive(p.freeLook);
 	archive(p.heldStance);
 	archive(p.heldFreeLook);

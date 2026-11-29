@@ -12,6 +12,21 @@ namespace {
 using Flat = std::array<float, 2>;
 
 constexpr float kTurn = 6.28318530718f;
+constexpr float kDegrees = 360 / kTurn;
+
+// What the stick asks for, to the right and back.
+Flat asked(const Input &input) {
+	const Flat stick{input.strafe ? deflection(input.stickX) : 0, deflection(input.stickY)};
+	const float squared = stick[0] * stick[0] + stick[1] * stick[1];
+	if (squared <= rules::kLeastStick) {
+		return {};
+	}
+	const float by = squared > 1 ? std::sqrt(squared) : 1;
+	return {stick[0] / by, stick[1] / by};
+}
+
+// Of a way that is not zero, in degrees from aside.
+float fromAside(const Flat &way) { return std::atan2(std::abs(way[1]), std::abs(way[0])) * kDegrees; }
 
 float length(const Flat &v) { return std::sqrt(v[0] * v[0] + v[1] * v[1]); }
 std::size_t of(Stance stance) { return static_cast<std::size_t>(stance); }
@@ -50,6 +65,29 @@ Flat onSlope(const Flat &way, const Vector &normal) {
 	return {way[0] - up[0] * less, way[1] - up[1] * less};
 }
 
+// Which of two ways someone is going who goes both, and the part of the speed aside that this leaves them in a step.
+float chooseWay(Player &player, const Flat &way) {
+	if (way == Flat{}) {
+		return 1;
+	}
+	const float side = std::abs(way[0]), ahead = std::abs(way[1]);
+	player.across = player.across ? ahead <= side * rules::kAcross : side > ahead * rules::kAcross;
+	if (way[1] <= 0) {
+		player.backing = false;
+		return 1;
+	}
+	const float angle = fromAside(way), from = player.backing ? rules::kNotBacking : rules::kBacking;
+	player.backing = angle > from;
+	const rules::Speeds &speeds = rules::kSpeeds[of(player.stance)];
+	return player.backing ? 1 - (1 - speeds.back / speeds.side) * (angle - from) / (90 - from) : 1;
+}
+
+// The part of the speed that is left to someone in water.
+float wading(const Ground &ground, const Vector &feet) {
+	const auto water = ground.water(feet[0], feet[2], feet[1]);
+	return water ? std::max(1 - rules::kWading * (*water - feet[1]), rules::kSlowestWading) : 1;
+}
+
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
 
 // Moves along x and z by a short way, not into walls.
@@ -70,23 +108,32 @@ void moveAside(const Ground &ground, Player &player, const Flat &way) {
 }
 
 // On the ground: along x and z, then up or down to what is there.
-void walk(const Ground &ground, Player &player, Flat way) {
+void walk(const Ground &ground, Player &player, const Flat &way) {
 	const Vector before = player.position;
 	moveAside(ground, player, way);
-	auto support = ground.support(player.position[0], player.position[2], before[1] + rules::kClimb);
-	if (support && tooSteep(*support) && support->feet > before[1]) {
-		// Not up what is too steep, but along it.
-		const Vector &n = support->normal;
-		const float steep = std::sqrt(n[0] * n[0] + n[2] * n[2]);
-		const float into = (way[0] * n[0] + way[1] * n[2]) / steep;
-		player.position = before;
-		way = {way[0] - n[0] / steep * into, way[1] - n[2] / steep * into};
-		moveAside(ground, player, way);
-		support = ground.support(player.position[0], player.position[2], before[1] + rules::kClimb);
-		if (support && tooSteep(*support) && support->feet > before[1]) {
-			player.position = before;
-			support = ground.support(before[0], before[2], before[1] + rules::kClimb);
+	const auto below = [&](Ground::Over over) { return ground.support(player.position[0], player.position[2], before[1] + rules::kClimb, over); };
+	constexpr float kLittle = 0.02f;  // farther, so that it does not count as standing on it
+	// What is too steep is like a wall: out of it, to where what is under it holds. Two of them may take several goes.
+	const auto over = [&](const std::optional<Ground::Support> &on) {
+		if (!on || !tooSteep(*on)) {
+			return 0.0f;
 		}
+		const auto flat = below(Ground::Over::NothingSteep);
+		return std::max(on->feet - (flat && flat->feet >= before[1] - rules::kClimb ? flat->feet : before[1]), 0.0f);
+	};
+	constexpr int kTries = 4;
+	auto support = below(Ground::Over::Everything);
+	for (int i = 0; i < kTries && over(support) > 0; ++i) {
+		const Vector &n = support->normal;
+		const float by = (over(support) + kLittle) * n[1] / (n[0] * n[0] + n[2] * n[2]);
+		moveAside(ground, player, {n[0] * by, n[2] * by});
+		support = below(Ground::Over::Everything);
+	}
+	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
+	// Nor may that throw anyone about.
+	if (over(support) > 0 || length(moved) > 2 * length(way) + rules::kBody / 6) {
+		player.position = before;
+		support = below(Ground::Over::Everything);
 	}
 	if (support && support->feet >= before[1] - rules::kClimb) {
 		player.position[1] = support->feet;
@@ -121,17 +168,17 @@ float deflection(std::uint8_t byte) {
 }
 
 Flat wanted(const Player &player, const Input &input) {
-	float side = input.strafe ? deflection(input.stickX) : 0, forward = -deflection(input.stickY);
-	const float squared = side * side + forward * forward;
-	if (squared <= rules::kLeastStick || player.change > 0) {
+	const Flat way = asked(input);
+	if (way == Flat{} || player.change > 0) {
 		return {};
 	}
-	if (squared > 1) {
-		side /= std::sqrt(squared);
-		forward /= std::sqrt(squared);
-	}
 	const rules::Speeds &speeds = rules::kSpeeds[of(player.stance)];
-	return {side * speeds.side, forward > 0 ? -forward * speeds.forward * (input.lock ? rules::kLocked : 1) : -forward * speeds.back};
+	const float most = speeds.side + ((way[1] > 0 ? speeds.back : speeds.forward) - speeds.side) * fromAside(way) / 90;
+	const float speed = most * (input.lock ? rules::kLocked : 1);
+	if (player.stance == Stance::Prone) {
+		return player.across ? Flat{way[0] * speed, 0} : Flat{0, way[1] * speed};
+	}
+	return {way[0] * speed, way[1] * speed};
 }
 
 float turnRate(Stance stance, float deflection, float forward) {
@@ -203,14 +250,22 @@ void step(const Ground &ground, State &state, const Input &input) {
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	}
 
-	const Flat aim = wanted(player, moving);
+	const float aside = chooseWay(player, asked(moving));
+	Flat aim = wanted(player, moving);
+	const float slower = aim == Flat{} ? 1 : wading(ground, player.position);
+	aim = {aim[0] * slower, aim[1] * slower};
 	if (!player.grounded) {
 		const Flat world = toWorld(player.velocity, player.yaw);
 		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep});
 		return;
 	}
 	// Stopping is at once, and so is crawling.
-	player.velocity = (aim[0] == 0 && aim[1] == 0) || player.stance == Stance::Prone ? aim : speedUp(player.velocity, aim, rules::kStep);
+	if (aim == Flat{} || player.stance == Stance::Prone) {
+		player.velocity = aim;
+	} else {
+		player.velocity = speedUp(player.velocity, aim, rules::kStep);
+		player.velocity[0] *= aside;
+	}
 	const Flat world = toWorld(player.velocity, player.yaw);
 	Flat way{world[0] * rules::kStep, world[1] * rules::kStep};
 	const auto on = ground.support(player.position[0], player.position[2], player.position[1] + 0.01f);

@@ -12,6 +12,7 @@
 #include "convert/pose.h"
 #include "convert/texture.h"
 #include "formats/animset.h"
+#include "formats/collision.h"
 #include "formats/zdb.h"
 
 namespace socom::assets {
@@ -75,6 +76,12 @@ public:
 	// atStart: hide what a mission there starts without, as far as its files tell.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
 												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
+
+	// What is collided with in a level, without what a mission there starts without.
+	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);
+
+	// The disc's ID, such as UCUS-00000.
+	[[nodiscard]] std::expected<std::string, Error> discId();
 
 	// What every BONE entry of the disc has, in its order. Entries that cannot be read are left out.
 	[[nodiscard]] const formats::Animations &animations();

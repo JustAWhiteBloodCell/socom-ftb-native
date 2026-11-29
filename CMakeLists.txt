@@ -132,14 +132,24 @@ add_library(socom_render STATIC src/render/renderer.cpp src/render/vulkan.cpp ${
 target_include_directories(socom_render PUBLIC src PRIVATE ${shader_dir})
 target_link_libraries(socom_render PUBLIC socom_options Vulkan::Vulkan)
 
-add_library(socom_platform STATIC src/platform/letterbox.cpp src/platform/window.cpp)
-target_link_libraries(socom_platform PUBLIC socom_render SDL3::SDL3)
+add_library(socom_platform STATIC src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp)
+target_link_libraries(socom_platform PUBLIC socom_render socom_sim SDL3::SDL3)
 
 add_executable(socom_view src/apps/socom_view.cpp)
 target_link_libraries(socom_view PRIVATE socom_platform)
 
 add_executable(socom_assets_view src/apps/socom_assets_view.cpp)
 target_link_libraries(socom_assets_view PRIVATE socom_assets socom_platform)
+
+add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp)
+target_link_libraries(socom_play_parts PUBLIC socom_assets socom_sim socom_render)
+add_executable(play_test tests/play_test.cpp)
+target_link_libraries(play_test PRIVATE socom_play_parts)
+add_test(NAME play COMMAND play_test)
+add_executable(socom_play src/apps/socom_play.cpp)
+target_link_libraries(socom_play PRIVATE socom_play_parts socom_platform)
+add_executable(sim_run src/apps/sim_run.cpp)
+target_link_libraries(sim_run PRIVATE socom_assets socom_sim)
 
 add_executable(socom_shots src/apps/socom_shots.cpp)
 target_link_libraries(socom_shots PRIVATE socom_render)

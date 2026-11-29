@@ -17,11 +17,13 @@ OUT = ROOT / "docs" / "screenshots"
 START = ["-1.10872", "-0.0592936", "0.711002", "0.70816", "0", "-2.77113", "-0.0303078", "-0.0301867",
          "1.11306", "-0.0590609", "0.708229", "0.705399", "-316.326", "-48.915", "211.627", "214.781"]
 
-# Name, file of the disc, options.
+# Name, file of the disc, options, and the program if it is not the viewer.
 SHOTS = [
     ("mission-enhanced", "MOUNTAIN_SP/ISLAND_M", ["--mode", "enhanced", "--matrix", *START]),
     ("mission-accurate", "MOUNTAIN_SP/ISLAND_M", ["--mode", "accurate", "--matrix", *START]),
     ("level", "VILLAGE_SP1/ISLAND_V", ["--mode", "enhanced", "--no-fog"]),
+    ("walking", "MOUNTAIN_SP/ISLAND_M", ["--at", "-279.2", "-23.9", "0.5", "45", "--do", "50,0,1,-"], "play.sh"),
+    ("wading", "MOUNTAIN_SP/ISLAND_M", ["--at", "-279.2", "-23.9", "0.5", "45", "--do", "210,-1,.5,L", "--do", "25,0,1,-"], "play.sh"),
     ("character", "MOUNTAIN_SP/VCOMMON_SP.ZDB", ["--mesh", "1", "--look", "3.6", "-0.15", "1.5", "--mode", "enhanced", "--action", "forward", "--speed", "45", "--at", "0.35"]),
 ]
 
@@ -66,8 +68,8 @@ def main():
     # In the project: the sandbox the viewer runs in cannot see the host's /tmp.
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as scratch:
         picture = pathlib.Path(scratch) / "picture.ppm"
-        for name, file, options in SHOTS:
-            subprocess.run([str(ROOT / "tools" / "view.sh"), sys.argv[1], file, "--picture", str(picture), *options], check=True,
+        for name, file, options, *program in SHOTS:
+            subprocess.run([str(ROOT / "tools" / (program or ["view.sh"])[0]), sys.argv[1], file, "--picture", str(picture), *options], check=True,
                            stdout=subprocess.DEVNULL)
             drawn = read_ppm(picture)
             while drawn[0] > 800:

@@ -26,7 +26,11 @@ public:
 		bool face = false;  // touches a face, not an edge or a corner
 	};
 	// The highest place at x and z with feet no higher than that. Water is looked through, if there is anything below.
-	[[nodiscard]] std::optional<Support> support(float x, float z, float highest) const;
+	enum class Over : std::uint8_t { Everything, NothingSteep };  // the other: but for faces too steep to stand on
+	[[nodiscard]] std::optional<Support> support(float x, float z, float highest, Over over = Over::Everything) const;
+
+	// The lowest water over a point of the ground.
+	[[nodiscard]] std::optional<float> water(float x, float z, float lowest) const;
 
 	// How far to move a sphere along x and z so that it is clear of everything. Two walls may take several calls.
 	[[nodiscard]] std::array<float, 2> clear(const Vector &center, float radius) const;
