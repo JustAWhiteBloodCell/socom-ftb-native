@@ -40,7 +40,17 @@ def hostages(mission):
     return sorted(mission.indices[h] for c in "ABCDEF" for n in range(1, 5) if (h := zlib.crc32(b"gr_Host_%s%02d_Dyn_0" % (c.encode(), n))) in mission.indices)
 
 
-def main(disc, directory, state):
+def deploy_next(psp, next_state):
+    for _ in range(4):
+        psp.press("cross", 6, 4_000_000)
+    for _ in range(3):
+        psp.press("right", 6, 1_500_000)
+    psp.press("cross", 6, 45_000_000)
+    psp.save(next_state)
+    print(f"  reported: the next mission's start is in {next_state}")
+
+
+def main(disc, directory, state, next_state=None):
     claims = Claims()
     with launch(disc, stopped=True) as psp:
         psp.run_for(1_000_000)
@@ -123,7 +133,7 @@ def main(disc, directory, state):
         done = []
         for name in photos:
             score = mission.score()
-            taken = mission.photograph(here[name][1])
+            taken = mission.photograph(here[name][1], lambda before=score: mission.score() != before)
             gained = mission.score() - score
             print(f"      {name}: score +{gained}", flush=True)
             claims.check(taken and (gained == 5 if name != photos[-1] else gained >= 5), f"{name}: a photo adds 5 to the score, or more with the objective")
@@ -165,10 +175,13 @@ def main(disc, directory, state):
         buttons(psp)
         psp.run_for(25_000_000)
         claims.check(not mission.level_there(), "25 s later the level is gone: the mission has ended")
+        if next_state:
+            psp.run_for(15_000_000)
+            deploy_next(psp, next_state)
     return claims.done()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        sys.exit("usage: watch_gameplay_mission2.py ISO DIRECTORY STATE")
+    if len(sys.argv) not in (4, 5):
+        sys.exit("usage: watch_gameplay_mission2.py ISO DIRECTORY STATE [STATE to save at the start of the third mission]")
     sys.exit(main(*(pathlib.Path(a) for a in sys.argv[1:])))

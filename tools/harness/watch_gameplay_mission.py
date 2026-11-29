@@ -99,6 +99,13 @@ class Mission:
         for _ in range(8):
             self.psp.write(self.player + 0x18, struct.pack("<3f", x, y + 0.5, z))
             self.psp.run_for(40_000)
+        # A body put at the floor sometimes hangs 2.6 above it and cannot walk. Dropped from higher, it lands.
+        for up in (8, 14, 20, 30):
+            self.psp.run_for(250_000)
+            if position(self.psp)[1] - y < 1.5:
+                break
+            self.psp.write(self.player + 0x18, struct.pack("<3f", x, y + up, z))
+            self.psp.run_for(500_000)
         stick(self.psp, 0, 0.3)
         self.psp.run_for(microseconds // 2)
         stick(self.psp)
@@ -225,8 +232,8 @@ class Mission:
         """The number that rises with every step done. Found by comparing memory around two photos."""
         return u32(self.psp, SCORE)
 
-    def photograph(self, place, distance=45):
-        """Binoculars, and Circle at several heights, from each side with a floor lower than the place, until the score rises."""
+    def photograph(self, place, done, distance=45):
+        """Binoculars, and Circle at several heights, from each side with a floor near the place's height, until done()."""
         x, y, z = place
         sides = []
         for k in range(8):
@@ -234,7 +241,6 @@ class Mission:
             floor = self.ground(px, pz, y - 20)
             if floor is not None and abs(floor - (y - 20)) < 25:
                 sides.append((abs(floor - (y - 20)), px, pz, floor))
-        before = self.score()
         for _, px, pz, floor in sorted(sides):
             self.go(px, pz, floor, 700_000)
             self.heal()
@@ -250,14 +256,14 @@ class Mission:
             for _ in range(6):
                 self.tap(circle=True)
                 self.psp.run_for(1_800_000)
-                if self.score() != before:
+                if done():
                     break
                 self.pitch(-5)
             buttons(self.psp, triangle=True)
             self.psp.run_for(1_200_000)
             buttons(self.psp, triangle=False)
             self.psp.run_for(1_200_000)
-            if self.score() != before:
+            if done():
                 return True
         return False
 
