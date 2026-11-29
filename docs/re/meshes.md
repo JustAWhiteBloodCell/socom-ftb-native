@@ -85,8 +85,8 @@ from where the first list's vertices are: in place for 77 meshes (GLOBAL), copie
 
 One recorded frame of a mission, a one-off whose script is not in the repository (likely): of 2,815 vertex
 blocks given to the graphics hardware, 1,392 (1,063 distinct) equal a draw's predicted bytes on disc. 231
-distinct ones are from a second or later list. The rest is unexplained; interface, effects and skinned
-characters are guesses.
+distinct ones are from a second or later list. The rest is unexplained; effects and skinned characters are
+guesses. Blocks of types 180 and 182 are interface (confirmed, in another frame: [ui-drawing.md](ui-drawing.md)).
 
 ## A mistake to remember
 
