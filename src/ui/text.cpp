@@ -52,11 +52,11 @@ float advanceOf(const formats::MovieFont &font, std::uint32_t code, float scale)
 	return glyph == font.glyphs.end() || glyph->code != code ? 0 : std::trunc(static_cast<float>(glyph->advance) * scale);
 }
 
-std::vector<Item> itemsOf(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, float scale,
+std::vector<Item> itemsOf(const formats::MovieFont &font, std::string_view text, float scale,
 						  const PictureWidth &pictures) {
 	std::vector<Item> out;
 	while (!text.empty()) {
-		if (field.wraps && text.starts_with("#N")) {
+		if (text.starts_with("#N")) {
 			text.remove_prefix(2);
 			out.push_back({.ends = true});
 			continue;
@@ -120,7 +120,7 @@ std::vector<std::size_t> linesOf(const std::vector<Item> &items, bool wraps, flo
 Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, const PictureWidth &pictures) {
 	Laid out;
 	out.scale = font.size == 0 ? static_cast<float>(field.size) / kScalable : 1;
-	const auto items = itemsOf(font, field, text, out.scale, pictures);
+	const auto items = itemsOf(font, text, out.scale, pictures);
 	const float left = field.box[0];
 	const float room = static_cast<float>(field.box[2]) - kMargin - left;
 	const auto ends = linesOf(items, field.wraps, room - kWrapMargin, advanceOf(font, kSpace, out.scale));

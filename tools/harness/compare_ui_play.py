@@ -71,6 +71,8 @@ def record(psp, presses, frames, libs):
                 points = [struct.unpack_from("<2f", lib.entry, lib.movies[owner].mesh_at + surface[2] + stride * j + stride - 12) for j in range(d.count)]
             elif d.prim == RECTANGLES and d.form == TEXTURED and d.count:
                 run = glyph_run(psp, d, lib)
+                if run is None:
+                    continue  # of another library, as the loading screen's
                 texture, points = lib.fonts[run[0]][4][0][2], []
                 text = view[4:], written(run[1], lib.fonts[run[0]][1][4] & 0xFFFF)
                 data = psp.read(d.vertices, 16 * d.count)
@@ -80,7 +82,7 @@ def record(psp, presses, frames, libs):
             else:
                 continue
             drawn.append((owner, text, (texture, rgba, [(view[0] * x + view[2] * y + view[4], view[1] * x + view[3] * y + view[5]) for x, y in points])))
-        out.append((*by_movie(lib, drawn), b"".join(psp.read(at, size) for at, size in VARIABLES)))
+        out.append((*by_movie(lib, drawn), b"".join(psp.read(at, size) for at, size in VARIABLES), [draw for _, _, draw in drawn]))
     return lib, out
 
 
@@ -165,7 +167,7 @@ def compare(claims, lib, frames, presses, names, program, disc, work):
     spans = []
     for name, film in zip(names, films):
         number = lib.movies.index(film)
-        first = next((n for n, (seen, _, _) in enumerate(frames) if number in seen), None)
+        first = next((n for n, (seen, *_) in enumerate(frames) if number in seen), None)
         if first is None:
             claims.check(False, f"{name} opens")
             return

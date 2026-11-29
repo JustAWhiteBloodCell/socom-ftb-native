@@ -147,12 +147,12 @@ private:
 	}
 
 	void shape(std::size_t index, const MovieMatrix &m, const Tint &tint) {
+		// The game leaves out what its keys make clear, but not what only becomes so by its own color.
+		if (tint[3] == 0) {
+			return;
+		}
 		for (const formats::Surface &surface : movie_.shapes[index]) {
 			Draw draw{surface.texture, tinted(surface.color, tint), {}};
-			// The game leaves out what cannot be seen.
-			if (draw.color[3] == 0) {
-				continue;
-			}
 			vertices_ += surface.vertices.size();
 			if (vertices_ > kMaxVertices) {
 				tooMuch_ = true;
@@ -219,7 +219,7 @@ private:
 			tooMuch_ = true;
 			return;
 		}
-		if (color[3] != 0 && !laid.glyphs.empty()) {
+		if (tint[3] != 0 && !laid.glyphs.empty()) {
 			Draw draw{font.texture, color, {}};
 			draw.vertices.reserve(laid.glyphs.size() * 6);
 			for (const PlacedGlyph &placed : laid.glyphs) {

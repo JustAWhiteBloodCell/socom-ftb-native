@@ -204,7 +204,7 @@ void testLayout() {
 	check(lay(field(1000), "A\xC3").glyphs.size() == 1 && lay(field(1000), "\xE2\x84").glyphs.empty() && lay(field(1000), "\xFF\x80"
 																															   "A").glyphs.size() == 1,
 		  "broken UTF-8");
-	check(lay(field(1000), "A#NB").glyphs.size() == 3 && lay(field(1000), "A#NB").glyphs[2].y == 0, "no line mark where lines are not broken");
+	check(places(lay(field(1000), "A#NB")) == Places{{-40, 0}, {-40, 200}}, "line mark where lines are not broken");
 	const auto marked = lay(field(1000, formats::Align::Left, true), "A#N#NB");
 	check(places(marked) == Places{{-40, 0}, {-40, 400}}, "line marks");
 	// Room is 600 - 40 + 40 - 100 = 500. The second line has that less a space of 60.
