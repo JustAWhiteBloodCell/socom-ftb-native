@@ -141,7 +141,7 @@ target_link_libraries(socom_view PRIVATE socom_platform)
 add_executable(socom_assets_view src/apps/socom_assets_view.cpp)
 target_link_libraries(socom_assets_view PRIVATE socom_assets socom_platform)
 
-add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp)
+add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/overlay.cpp)
 target_link_libraries(socom_play_parts PUBLIC socom_assets socom_sim socom_render)
 add_executable(play_test tests/play_test.cpp)
 target_link_libraries(play_test PRIVATE socom_play_parts)

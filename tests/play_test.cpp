@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -6,6 +7,7 @@
 
 #include "apps/character.h"
 #include "apps/chase.h"
+#include "apps/overlay.h"
 #include "sim/rules.h"
 
 using namespace socom;
@@ -150,11 +152,80 @@ void testChase() {
 	check(close(seen(20, 0)[0], 1.571f * 0.2f) && seen(0, 20)[1] < -0.4f, "to the right, and up");
 }
 
+bool tells(const std::vector<std::string> &lines, const std::string &what) {
+	return std::ranges::any_of(lines, [&](const std::string &line) { return line.contains(what); });
+}
+
+void testOverlay() {
+	apps::Facts facts;
+	facts.level = "DISC LEVEL";
+	facts.device = "driver";
+	facts.tick = 90;
+	facts.player.position = {-279.2f, -0.001f, 0.5f};
+	facts.player.yaw = -1.5707963f;
+	facts.player.velocity = {3, -4};
+	facts.eye = {1, 2, 3};
+	facts.settings = render::Settings::enhanced();
+	facts.extent = {1440, 816};
+	facts.samples = 4;
+	const auto lines = apps::describe(facts);
+	check(tells(lines, "DISC LEVEL") && tells(lines, "driver") && tells(lines, "at -279.20 0.00 0.50  facing 270.0"), "where");
+	check(tells(lines, "camera 1.00 2.00 3.00") && tells(lines, "speed 5.0  ahead 4.0  right 3.0"), "how fast");
+	check(tells(lines, "standing, in the air") && tells(lines, "step aside off  target lock off  look around off") && tells(lines, "stick 0.00 0.00"), "nothing done");
+	check(tells(lines, "look enhanced  1440x816  antialiasing 4x  smooth on  depth fine") && tells(lines, "fog off"), "enhanced");
+	check(tells(lines, "game speed 1x  tick 90  time 1.5 s") && !tells(lines, "pictures/s"), "clock");
+	facts.player.stance = sim::Stance::Crouching;
+	facts.player.next = sim::Stance::Prone;
+	facts.player.change = 0.1f;
+	facts.player.grounded = facts.player.freeLook = true;
+	facts.input = {255, 0, true, true, false, false};
+	facts.settings = render::Settings::accurate();
+	facts.extent = {480, 272};
+	facts.samples = 1;
+	facts.fog = render::Fog{{}, 100, 900};
+	facts.speed = 0.5f;
+	facts.framesPerSecond = 59.6f;
+	const auto other = apps::describe(facts);
+	check(tells(other, "crouching to prone, on the ground") && tells(other, "step aside on  target lock on  look around on") && tells(other, "stick 0.99 0.99"), "all done");
+	check(tells(other, "look accurate  480x272  antialiasing off  smooth off  depth 16 bit") && tells(other, "fog 100 to 900") && tells(other, "game speed 0.5x") &&
+			  tells(other, "60 pictures/s"), "accurate");
+
+	// Every sign that is used has a picture of its own.
+	for (const auto &all : {lines, other}) {
+		for (const std::string &line : all) {
+			check(std::ranges::none_of(line, [](char c) { return apps::signOf(c) == apps::signOf('~'); }), "signs for: " + line);
+		}
+	}
+	const std::string signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+/()_%";
+	for (std::size_t i = 0; i < signs.size(); ++i) {
+		check(apps::signOf(signs[i]) != apps::signOf('~') && apps::signOf(signs[i]) != apps::signOf(' '), "a sign");
+		for (std::size_t k = 0; k < i; ++k) {
+			check(apps::signOf(signs[i]) != apps::signOf(signs[k]), std::string("not the same: ") + signs[i] + signs[k]);
+		}
+	}
+	check(apps::signOf('q') == apps::signOf('Q'), "small letters");
+
+	check(apps::layOut({}).indices.empty(), "no lines");
+	const apps::Flat flat = apps::layOut({"-"});
+	// The panel and the one bar of the sign: 5 pixels wide from 8, in the fourth row of a line that starts at 9.
+	check(flat.vertices.size() == 8 && flat.indices.size() == 12, "a panel and a bar");
+	if (flat.vertices.size() == 8) {
+		const auto &a = flat.vertices[4].position, &b = flat.vertices[6].position;
+		check(close(a[0], 8.0f / 240 - 1, 1e-4f) && close(b[0], 13.0f / 240 - 1, 1e-4f) && close(a[1], 12.0f / 136 - 1, 1e-4f) && close(b[1], 13.0f / 136 - 1, 1e-4f), "where the bar is");
+	}
+	for (const std::vector<std::string> &text : {other, std::vector<std::string>{std::string(500, 'x')}}) {
+		const apps::Flat whole = apps::layOut(text);
+		check(std::ranges::all_of(whole.vertices, [](const render::Vertex &v) { return std::abs(v.position[0]) <= 1 && std::abs(v.position[1]) <= 1 && v.position[2] == 0; }) &&
+				  std::ranges::all_of(whole.indices, [&](std::uint32_t i) { return i < whole.vertices.size(); }), "fits on the screen");
+	}
+}
+
 }  // namespace
 
 int main() {
 	testChoose();
 	testStanding();
 	testChase();
+	testOverlay();
 	return failures == 0 ? 0 : 1;
 }

@@ -97,3 +97,6 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   step: refusing jams for good where a slope meets a falling floor. A step that would throw someone about is not made.
 - **D37** The game's loop is in `apps`: it reads input once for every step, steps as often as the speed asks for, and only then looks at
   the state to pose, light and draw. The character's motions are not in the state, so loading one fades into whatever it plays.
+- **D38** A material can be flat: its positions are clip coordinates and the scene's transform is left out. `socom_play` draws
+  its overlay that way, in the same picture as the rest, so it also works without a window. The overlay reads the
+  simulation and is no part of it; its letters are its own, not the game's.

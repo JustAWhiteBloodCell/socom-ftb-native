@@ -77,7 +77,7 @@ tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M --at -279.2 -23.9 0.5 45
 ```
 
 W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to
-save and load, M for the look, Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
+save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
 
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has
