@@ -41,6 +41,9 @@ struct Material {
 	bool culled = false;        // hide triangles that are clockwise seen from the viewer
 	bool writesDepth = true;
 	bool fogged = true;
+	bool secondGroup = false;
+	bool translucent = false;  // by its own flag or color; see also its texture
+	std::array<float, 3> middle{};  // of its box, before any placement
 	std::array<float, 2> uvScale{1, 1};
 	std::array<float, 2> uvOffset{};
 	std::array<float, 2> scroll{};  // how fast it moves, in textures a second; set by applyScrolls

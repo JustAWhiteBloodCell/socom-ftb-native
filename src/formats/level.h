@@ -26,8 +26,12 @@ struct Level {
 	std::size_t regions = 0;
 	std::vector<std::size_t> meshes;  // offsets of those drawn where they are
 	std::vector<Placement> placements;
-	std::vector<Step> order;  // of the two, by region and cell. The first region is the sky.
-	std::vector<Placement> objects;  // meshes of scene nodes that the file shows, with their parents' matrices
+	// The two, as the game draws them: regions in order, and in each the tree of its cells. Meshes come where a cell is
+	// entered, placements where it is left. The first region is the sky.
+	std::vector<Step> order;
+	std::size_t far = 0;                // so many steps are of regions drawn before all others, and before early objects
+	std::vector<Placement> earlyObjects;  // of nodes that the world lists for it, and what is below them
+	std::vector<Placement> objects;       // the other meshes of scene nodes that are shown, with their parents' matrices
 	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };
 

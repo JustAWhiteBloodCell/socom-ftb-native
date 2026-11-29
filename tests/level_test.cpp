@@ -75,6 +75,10 @@ Bytes makeEntry() {
 	cell(out, kFirst + 0x40, 0, 1, 0, 2);
 	cell(out, kFirst + 0x58, 9, 0, 9, 0);  // starts of empty ranges mean nothing
 	cell(out, kFirst + 0x70, 1, 1, 2, 1);
+	// The first cell has the two others below it.
+	put(out, kFirst + 0x40 + 6, 1, 2);
+	put(out, kFirst + 0x40 + 10, 2, 2);
+	put(out, kFirst, 0x1F070004);
 	put(out, kFirst + 0x88, 0x20);
 	put(out, kFirst + 0x8C, 0x30);
 	for (std::size_t i = 0; i < 3; ++i) {
@@ -135,8 +139,9 @@ void testLevel() {
 		return;
 	}
 	check((*level)->part == 1 && (*level)->regions == 3, "world");
-	const std::vector<Step> order{{false, 0}, {true, 0}, {true, 1}, {false, 1}, {true, 2}, {true, 3}, {false, 2}};
-	check((*level)->order == order, "order");
+	const std::vector<Step> order{{false, 0}, {false, 1}, {true, 2}, {true, 0}, {true, 1}, {true, 3}, {false, 2}};
+	check((*level)->order == order && (*level)->far == 5, "order");
+	check((*level)->earlyObjects.empty(), "no early objects");
 	check((*level)->meshes == std::vector<std::size_t>{0x20, 0x30, 0x50}, "meshes");
 	const auto &p = (*level)->placements;
 	check(p.size() == 4 && p[0].mesh == 0x40 && p[3].mesh == 0x50, "placements");
@@ -176,6 +181,32 @@ void testGrandchildren() {
 	check((*level)->hidden == 2 && o.size() == 4 && first != entry.size(), "below a hidden node");
 	// Under node 0, which turns x to z and is at x 1, and node 1 at its x 2.
 	check(o.size() == 4 && o[1].matrix[14] == 12 && o[1].matrix[12] == 1 && o[2].matrix[14] == 22 && o[3].matrix[12] == 4, "order, and all parents");
+}
+
+// A child of a child: steps are from the cell that has them.
+void testNested() {
+	Bytes entry = makeEntry();
+	put(entry, kFirst + 0x40 + 10, 0, 2);
+	put(entry, kFirst + 0x58 + 4, 1, 2);
+	const auto level = parseLevel(entry, makeParts());
+	const std::vector<Step> order{{false, 0}, {false, 1}, {true, 2}, {true, 0}, {true, 1}, {true, 3}, {false, 2}};
+	check(level && *level && (*level)->order == order, "nested cells");
+}
+
+void testEarly() {
+	// The world lists node 0 to be drawn early; node 1 is below it. Node 3 is not listed.
+	Bytes entry = makeEntry();
+	put(entry, kWorld + 0x110, kLists);
+	put(entry, kWorld + 0x114, kLists + 4);
+	const auto level = parseLevel(entry, makeParts());
+	check(level && *level && (*level)->earlyObjects.size() == 1 && (*level)->earlyObjects[0].mesh == 0x30 && (*level)->objects.size() == 1 &&
+			  (*level)->objects[0].mesh == 0x40, "early objects");
+	put(entry, kWorld + 0x114, 0xFFFFFFF0);
+	check(!parseLevel(entry, makeParts()), "a bad list of early objects");
+	Bytes none = makeEntry();
+	put(none, kFirst, 0);
+	const auto near = parseLevel(none, makeParts());
+	check(near && *near && (*near)->far == 0, "no region comes first");
 }
 
 void testHide() {
@@ -289,6 +320,11 @@ void testRejects() {
 	reject("cells past the region", "region layout", [](Bytes &b) { put(b, kFirst + 0x24, 0x1C0); });
 	reject("cells before the header", "region layout", [](Bytes &b) { put(b, kFirst + 0x24, 0x3C); });
 	reject("nothing", "region layout", [](Bytes &b) { put(b, kThird + 0x24, 0); });
+	reject("child past the end", "cell tree", [](Bytes &b) { put(b, kFirst + 0x40 + 10, 3, 2); });
+	reject("a cell without a parent", "cell tree", [](Bytes &b) { put(b, kFirst + 0x40 + 10, 0, 2); });
+	reject("a cell twice", "cell tree", [](Bytes &b) { put(b, kFirst + 0x40 + 10, 1, 2); });
+	reject("children out of order", "cell tree", [](Bytes &b) { put(b, kFirst + 0x40 + 6, 2, 2); put(b, kFirst + 0x40 + 10, 1, 2); });
+	reject("two parents of a cell", "cell tree", [](Bytes &b) { put(b, kFirst + 0x58 + 4, 1, 2); });
 	reject("mesh range", "cell ranges", [](Bytes &b) { put(b, kFirst + 0x70, 0, 2); });
 	reject("placement range", "cell ranges", [](Bytes &b) { put(b, kFirst + 0x70 + 16, 1, 2); });
 	reject("list of no meshes", "mesh list position", [](Bytes &b) { put(b, kThird + 0x40 + 20, 0, 2); });
@@ -379,6 +415,8 @@ void testDamage() {
 int main() {
 	testLevel();
 	testGrandchildren();
+	testNested();
+	testEarly();
 	testHide();
 	testActions();
 	testNone();

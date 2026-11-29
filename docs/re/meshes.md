@@ -23,7 +23,7 @@ State blocks are 140 bytes each and start at 80, the second group right after th
 with command 20. After the last block come the draw lists, one per block (both groups), each at the next multiple of 64. The
 bytes between two lists are not always zero, so find a list by its alignment and never by scanning. A list is
 a vertex format (12) first, then only vertex, address, base, offset and draw commands, at least one draw in
-the first list, and a return (confirmed). What the second group is for is unknown; it is not a pass after the others ([fog.md](fog.md)).
+the first list, and a return (confirmed). What the second group is for is unknown; it is not a pass after the others ([order.md](order.md)).
 
 ## Vertices, FTB2
 

@@ -15,6 +15,7 @@ constexpr std::size_t kParent = 0x58;  // as much as is read of the world's pare
 constexpr std::size_t kNode = node::kSize;
 constexpr std::size_t kMaxDepth = 64;  // the disc has 8
 constexpr std::size_t kTable = 0x160;
+constexpr std::size_t kEarlyList = 0x110;  // of the world
 constexpr std::size_t kMaxRegions = 64;
 constexpr std::size_t kRegionHeader = 0x40;
 constexpr std::size_t kCell = 24;
@@ -49,15 +50,17 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		std::size_t depth;
 		Matrix parent;
 		bool shown;
+		bool early;
 	};
-	auto top = readList(entry, world + 0x50);
-	if (!top) {
-		return std::unexpected(top.error());
+	const auto top = readList(entry, world + 0x50);
+	const auto early = readList(entry, world + kEarlyList);
+	if (!top || !early) {
+		return std::unexpected(!top ? top.error() : early.error());
 	}
 	std::vector<Pending> pending;
 	// Backwards, so that they come off in the file's order.
 	for (const std::size_t node : *top | std::views::reverse) {
-		pending.push_back({node, 1, kIdentity, true});
+		pending.push_back({node, 1, kIdentity, true, std::ranges::contains(*early, node)});
 	}
 	std::set<std::size_t> seen{world};
 	while (!pending.empty()) {
@@ -85,17 +88,17 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 			if (!known.contains(mesh)) {
 				return std::unexpected(corrupt("not a mesh of the part"));
 			}
-			if (level.objects.size() + level.hidden > entry.size() / kNode) {
+			if (level.objects.size() + level.earlyObjects.size() + level.hidden > entry.size() / kNode) {
 				return std::unexpected(corrupt("more objects than nodes"));
 			}
 			if (shown) {
-				level.objects.push_back({matrix, mesh, readColor(entry, now.node + 0xD0)});
+				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0)});
 			} else {
 				++level.hidden;
 			}
 		}
 		for (const std::size_t child : *children | std::views::reverse) {
-			pending.push_back({child, now.depth + 1, matrix, shown});
+			pending.push_back({child, now.depth + 1, matrix, shown, now.early});
 		}
 		if (pending.size() > entry.size() / 4) {
 			return std::unexpected(corrupt("node tree"));
@@ -124,6 +127,53 @@ std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Par
 	return world;
 }
 
+struct Cell {
+	std::size_t firstMesh;
+	std::size_t meshes;
+	std::size_t firstPlacement;
+	std::size_t placements;
+	std::array<std::size_t, 4> children;  // how many cells farther on, or 0
+};
+
+// Adds what a region draws in the order of its tree of cells. False if they are not a tree in file order, parents first.
+bool addOrder(const std::vector<Cell> &cells, Level &level) {
+	struct Open {
+		std::size_t cell;
+		std::size_t next;  // child to look at
+	};
+	std::vector<Open> open;
+	std::size_t entered = 0;
+	const auto enter = [&](std::size_t i) {
+		if (i != entered || i >= cells.size()) {
+			return false;
+		}
+		++entered;
+		open.push_back({i, 0});
+		for (std::size_t k = 0; k < cells[i].meshes; ++k) {
+			level.order.push_back({false, level.meshes.size() + cells[i].firstMesh + k});
+		}
+		return true;
+	};
+	if (!cells.empty() && !enter(0)) {
+		return false;
+	}
+	while (!open.empty()) {
+		const Cell &cell = cells[open.back().cell];
+		if (open.back().next < cell.children.size()) {
+			const std::size_t step = cell.children[open.back().next++];
+			if (step != 0 && !enter(open.back().cell + step)) {
+				return false;
+			}
+			continue;
+		}
+		for (std::size_t k = 0; k < cell.placements; ++k) {
+			level.order.push_back({true, level.placements.size() + cell.firstPlacement + k});
+		}
+		open.pop_back();
+	}
+	return entered == cells.size();
+}
+
 // Reads one region, which must end by the end of the span.
 std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::size_t region, std::size_t end,
 									  const std::set<std::size_t> &known, Level &level) {
@@ -138,25 +188,27 @@ std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::siz
 	}
 	std::size_t meshCount = 0, placementCount = 0;
 	const std::size_t cells = (cellsEnd - kRegionHeader) / kCell;
+	std::vector<Cell> read;
 	for (std::size_t i = 0; i < cells; ++i) {
 		const std::size_t cell = region + kRegionHeader + kCell * i;
-		const std::size_t cellMeshes = le16(entry, cell + 20) & 0xFF, cellPlacements = le16(entry, cell + 12);
+		Cell now{.firstMesh = meshCount, .meshes = le16(entry, cell + 20) & 0xFF, .firstPlacement = placementCount, .placements = le16(entry, cell + 12), .children = {}};
 		// The ranges must use up both lists in order. Otherwise they do not mean what is thought here.
-		if ((cellMeshes != 0 && le16(entry, cell) != meshCount) || (cellPlacements != 0 && le16(entry, cell + 16) != placementCount)) {
+		if ((now.meshes != 0 && le16(entry, cell) != meshCount) || (now.placements != 0 && le16(entry, cell + 16) != placementCount)) {
 			return std::unexpected(corrupt("cell ranges"));
 		}
-		for (std::size_t k = 0; k < cellMeshes; ++k) {
-			level.order.push_back({false, level.meshes.size() + meshCount + k});
+		for (std::size_t k = 0; k < now.children.size(); ++k) {
+			now.children[k] = le16(entry, cell + 4 + 2 * k);
 		}
-		for (std::size_t k = 0; k < cellPlacements; ++k) {
-			level.order.push_back({true, level.placements.size() + placementCount + k});
-		}
-		meshCount += cellMeshes;
-		placementCount += cellPlacements;
+		meshCount += now.meshes;
+		placementCount += now.placements;
 		// Checked here too, so that a hostile region cannot make a long list before it is refused.
 		if (meshCount > room / 4 || placementCount > room / kPlacement) {
 			return std::unexpected(corrupt("region outside its place"));
 		}
+		read.push_back(now);
+	}
+	if (!addOrder(read, level)) {
+		return std::unexpected(corrupt("cell tree"));
 	}
 	std::size_t at = kRegionHeader + kCell * cells;
 	if (meshList != (meshCount == 0 ? 0 : at)) {
@@ -235,6 +287,10 @@ std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte>
 		for (std::size_t i = 0; i + 1 < starts.size(); ++i) {
 			if (auto done = readRegion(entry, starts[i], starts[i + 1], known, *level); !done) {
 				return std::unexpected(done.error());
+			}
+			// The regions with the flag come first.
+			if ((le32(entry, starts[i]) & 4) != 0) {
+				level->far = level->order.size();
 			}
 		}
 		if (auto done = readNodes(entry, *world, known, hide, *level); !done) {

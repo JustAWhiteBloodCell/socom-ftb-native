@@ -126,6 +126,12 @@ Material readMaterial(std::span<const std::byte> block) {
 	material.texture = le32(block, 0x74);
 	material.culled = (le32(block, 0x0C) & 1) != 0;
 	material.writesDepth = (le32(block, 0x14) & 1) == 0;
+	material.translucent = (le32(block, 0x118) >> 24 & 1) != 0 || (le32(block, 0x6C) & 0xFF) != 0xFF;
+	for (std::size_t corner = 0; corner < 8; ++corner) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			material.middle[axis] += readFloat(block, 0x80 + 12 * corner + 4 * axis) / 8;
+		}
+	}
 	material.fogged = (le32(block, 0x04) & 1) != 0;
 	material.uvScale = {readFloat(block, 0x100), readFloat(block, 0x104)};
 	material.uvOffset = {readFloat(block, 0x108), readFloat(block, 0x10C)};
@@ -169,6 +175,7 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 			return std::unexpected(corrupt("state block"));
 		}
 		mesh.materials.push_back(readMaterial(object.subspan(kHeader + kBlock * i, kBlock)));
+		mesh.materials.back().secondGroup = i >= mesh.firstGroup;
 	}
 
 	std::size_t at = kHeader + kBlock * blocks;

@@ -202,6 +202,10 @@ void testMaterials() {
 	put(bytes, second + 0x04, 0x1F000001);
 	put(bytes, second + 0x0C, 0x1D000001);
 	put(bytes, second + 0x14, 0xE7000001);
+	put(bytes, second + 0x6C, 0x580000FF);
+	for (std::size_t i = 0; i < 24; ++i) {
+		putFloat(bytes, second + 0x80 + 4 * i, static_cast<float>(i % 3 + (i < 12 ? 10 : 0)));
+	}
 	put(bytes, second + 0x74, 0xCAFEF00D);
 	put(bytes, second + 0xFC, 0x80112233);
 	for (std::size_t i = 0; i < 4; ++i) {
@@ -212,6 +216,11 @@ void testMaterials() {
 	if (mesh && mesh->materials.size() == 2) {
 		const Material &a = mesh->materials[0], &b = mesh->materials[1];
 		check(a.texture == 0 && !a.fogged && !a.culled && a.writesDepth, "first material");
+		// The first block is zero, so that its alpha is below 255.
+		check(a.translucent && !a.secondGroup && !b.translucent && b.secondGroup && b.middle == std::array{5.0f, 6.0f, 7.0f}, "translucent and middle");
+		Bytes flagged = bytes;
+		put(flagged, second + 0x118, 0x01000000);
+		check(parseMesh(flagged)->materials[1].translucent, "translucent by its flag");
 		check(b.texture == 0xCAFEF00D && b.fogged && b.culled && !b.writesDepth && b.uvScale == std::array{0.5f, 1.5f} &&
 				  b.uvOffset == std::array{2.5f, 3.5f} && b.color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x80}, "second material");
 	}

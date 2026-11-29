@@ -13,8 +13,7 @@
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
   between runs. Exact runs need a saved state (see harness.md).
 - **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
-  Lighting and skinning are done on the CPU. The order the game draws in is known for regions only; the viewer keeps the file's, with adding
-  and subtracting batches last. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
+  Lighting and skinning are done on the CPU. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
 - **O10** The viewer has only run on the software driver: the GPU driver fails to start in the sandbox here. GTK
   window decorations abort there too; run with `LIBDECOR_PLUGIN_DIR=/nonexistent`.

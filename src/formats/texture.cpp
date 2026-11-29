@@ -69,6 +69,7 @@ std::expected<Texture, Error> parseTexture(std::span<const std::byte> record) {
 	}
 	texture.swizzled = byteAt(0x26) == 1;
 	texture.blend = static_cast<std::uint8_t>(byteAt(0x27));
+	texture.translucent = (byteAt(0x2A) & 4) != 0 || texture.blend < 2;
 	texture.clamped = {byteAt(0x28) == 1, byteAt(0x29) == 1};
 	texture.image = kHeader;
 	texture.rowBytes = (texture.width * bits / 8 + kRowUnit - 1) / kRowUnit * kRowUnit;

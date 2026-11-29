@@ -27,6 +27,7 @@ struct Texture {
 	std::size_t imageBytes = 0;
 	bool swizzled = false;
 	std::uint8_t blend = 0;  // the game's number for the mode
+	bool translucent = false;   // some of it can be seen through, by the game's own flag or its blend mode
 	std::array<bool, 2> clamped{};  // u and v: clamp instead of repeat
 	PaletteFormat paletteFormat = PaletteFormat::Rgb565;
 	std::size_t palette = 0;

@@ -23,6 +23,7 @@ struct Model {
 		std::uint32_t first = 0;  // in indices
 		std::uint32_t count = 0;
 		formats::Material material;
+		bool listed = false;  // of a mesh that a level lists, as opposed to places
 	};
 	std::vector<Vertex> vertices;
 	std::vector<std::uint32_t> indices;

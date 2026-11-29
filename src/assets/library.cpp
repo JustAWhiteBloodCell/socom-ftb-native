@@ -107,6 +107,12 @@ const std::map<std::uint32_t, Library::Place> &Library::discIndex() {
 	return *discIndex_;
 }
 
+bool drawnLate(const Asset &asset, const convert::Model::Batch &batch) {
+	const auto texture = asset.textures.find(batch.material.texture);
+	const bool translucent = batch.material.translucent || (texture != asset.textures.end() && texture->second.translucent);
+	return batch.listed && !batch.material.secondGroup && translucent;
+}
+
 convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds) {
 	convert::Model model;
 	for (const Piece &piece : asset.pieces) {
@@ -267,27 +273,41 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton});
 		}
 	};
+	const auto addObjects = [&](const std::vector<formats::Placement> &objects) {
+		for (const formats::Placement &object : objects) {
+			add(object.mesh, &object);
+		}
+	};
 	if (wanted) {
 		if (*wanted < order.size()) {
 			add(order[*wanted], nullptr);
 		}
 	} else if (*level) {
-		for (const formats::Step &step : (*level)->order) {
+		for (std::size_t i = 0; i < (*level)->order.size(); ++i) {
+			if (i == (*level)->far) {
+				addObjects((*level)->earlyObjects);
+			}
+			const formats::Step &step = (*level)->order[i];
 			if (step.placed) {
 				const formats::Placement &placement = (*level)->placements[step.index];
 				add(placement.mesh, &placement);
 			} else {
+				const std::size_t first = asset.model.batches.size();
 				add((*level)->meshes[step.index], nullptr);
+				for (std::size_t k = first; k < asset.model.batches.size(); ++k) {
+					asset.model.batches[k].listed = true;
+				}
 			}
 		}
-		for (const formats::Placement &object : (*level)->objects) {
-			add(object.mesh, &object);
+		if ((*level)->far == (*level)->order.size()) {
+			addObjects((*level)->earlyObjects);
 		}
+		addObjects((*level)->objects);
 		if (const auto *there = universeFor(file); there != nullptr && directoryOf(there->first) == directoryOf(file)) {
 			asset.fog = there->second.fog;
 		}
 		asset.placements = (*level)->placements.size();
-		asset.objects = (*level)->objects.size();
+		asset.objects = (*level)->earlyObjects.size() + (*level)->objects.size();
 		asset.hidden = (*level)->hidden;
 	} else {
 		for (const std::size_t offset : order) {
@@ -309,7 +329,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 			missing.insert(hash);
 			continue;
 		}
-		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->clamped});
+		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->translucent, texture->clamped});
 	}
 	asset.missingTextures = missing.size();
 	return asset;

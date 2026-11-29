@@ -58,6 +58,15 @@ def cells(entry, region):
     return [struct.unpack_from("<12H", entry, region + HEADER + CELL * i) for i in range(count)]
 
 
+def walk(own, i=0):
+    """Cells of a region as they are entered and left: (index, whether it is left). Words 2 to 5 lead to children."""
+    yield i, False
+    for step in own[i][2:6]:
+        if step:
+            yield from walk(own, i + step)
+    yield i, True
+
+
 def node_lists(entry, at):
     """(begin, end) words of a node's child and mesh lists."""
     return struct.unpack_from("<2I", entry, at + 0x50), struct.unpack_from("<2I", entry, at + 0x9C)
@@ -111,6 +120,8 @@ def main():
                       "regions ascend, aligned, between the world and its children")
                 listed, placed = [], set()
                 for region, following in zip(table, table[1:] + [None]):
+                    claim(word(entry, region) & 0xFFFF in (0, 4) and (not following or word(entry, following) & 4 <= word(entry, region) & 4),
+                          "the low half of word 00 is 4 in the first regions and 0 in the rest")
                     cell_at, mesh_at, placement_at = struct.unpack_from("<3I", entry, region + 0x20)
                     claim(cell_at == HEADER, "cells start at 40")
                     own = cells(entry, region)
@@ -122,6 +133,12 @@ def main():
                     after = up16(after) + PLACEMENT * placements_here
                     if following is not None:
                         claim(region + after == following, "the region ends where the next starts")
+                    try:
+                        entered = [i for i, left in walk(own) if not left]
+                    except (IndexError, RecursionError):
+                        entered = []
+                    claim(entered == list(range(len(own))), "cell words 2 to 5 make a tree: each cell once, parents first, in file order")
+                    claim(all(c[1] == c[9] == 0 for c in own), "cell words 1 and 9 are zero")
                     starts = [0, 0]
                     for c in own:
                         if c[10] & 255:

@@ -498,6 +498,35 @@ void testLights() {
 	fs::remove_all(work);
 }
 
+// Where the objects that come early are drawn: after the regions that come first, if any.
+void testEarly() {
+	const fs::path work = fs::current_path() / "model_test_early";
+	fs::remove_all(work);
+	fs::create_directories(work);
+	for (const bool flagged : {false, true}) {
+		Bytes level = makeLevel({}, {makeMesh({{0x40003}}), makeMesh({{0x40003}}), makeMesh({{0x40003}})});
+		const auto word = [&level](std::size_t at) { return formats::le32(level, at); };
+		const std::size_t parent = word(word(0xC + 0x18)), world = word(word(parent + 0x50)), lists = word(world + 0x50);
+		// The second node is shown too, at 700, and comes early.
+		put(level, level.size() - 0xE0 + 0x98, 1);
+		putFloat(level, level.size() - 0xE0 + 0x40, 700);
+		put(level, world + 0x110, static_cast<std::uint32_t>(lists + 4));
+		put(level, world + 0x114, static_cast<std::uint32_t>(lists + 8));
+		put(level, world + word(world + 0x160), flagged ? 4 : 0);
+		const Bytes disc = makeDisc({{"A.ZDB;1", makeZdb({{"ISLE", level}})}});
+		const fs::path image = work / "disc.iso";
+		std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
+		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+		const auto asset = library ? (*library)->load("A.ZDB", 0) : std::unexpected(library.error());
+		check(asset && asset->objects == 2 && asset->model.vertices.size() == 15, "early objects");
+		if (asset && asset->model.vertices.size() == 15) {
+			const auto x = [&](std::size_t mesh) { return asset->model.vertices[3 * mesh].position[0]; };
+			check(flagged ? x(0) == 0 && x(1) == 1000 && x(3) == 700 && x(4) == 500 : x(0) == 700 && x(1) == 0 && x(4) == 500, "place of early objects");
+		}
+	}
+	fs::remove_all(work);
+}
+
 // A level's objects that its directory's actions hide.
 void testActions() {
 	const fs::path work = fs::current_path() / "model_test_actions";
@@ -588,6 +617,20 @@ void testLibrary() {
 		check(level->model.vertices.size() == 12 && level->model.vertices[0].position[0] == 0 && level->model.vertices[3].position[0] == 1000 &&
 				  level->model.vertices[6].position[0] == 2000 && level->model.vertices[9].position[0] == 500, "level placements");
 	}
+	if (level && level->model.batches.size() == 4) {
+		const auto &b = level->model.batches;
+		check(b[0].listed && !b[1].listed && !b[2].listed && !b[3].listed, "listed");
+		// Every block here has an alpha of 0.
+		check(drawnLate(*level, b[0]) && !drawnLate(*level, b[1]) && !drawnLate(*level, b[3]), "drawn late");
+		assets::Asset changed = *level;
+		changed.model.batches[0].material.secondGroup = true;
+		check(!drawnLate(changed, changed.model.batches[0]), "not of a second group");
+		changed.model.batches[0].material.secondGroup = changed.model.batches[0].material.translucent = false;
+		changed.textures.at(1).translucent = false;
+		check(!drawnLate(changed, changed.model.batches[0]), "not if solid");
+		changed.textures.at(1).translucent = true;
+		check(drawnLate(changed, changed.model.batches[0]), "by its texture");
+	}
 	const auto single = library.load("B.ZDB", 4, 1);
 	check(single && single->model.vertices.size() == 3 && single->model.vertices[0].position[0] == 0 && single->placements == 0, "one mesh of a level");
 	opened->reset();
@@ -600,6 +643,7 @@ int main() {
 	testLight();
 	testUniverse();
 	testModel();
+	testEarly();
 	testLights();
 	testActions();
 	testLibrary();

@@ -18,6 +18,4 @@ of a color is the end minus the distance along the view, divided by end minus st
 distances like that within 1 of 255 (confirmed). The hardware does it for each vertex (public, likely).
 
 The sky is part of the level: the first region's meshes, without fog, which are drawn first (one-off, three frames).
-They are in world coordinates like the rest. Regions are drawn in the file's order and node meshes near the end (one-off). Within a
-region the order is not the file's; a walk from near to far is a guess. Meshes of a second group of state blocks do not come
-in a pass of their own.
+They are in world coordinates like the rest. The order of everything else is in [order.md](order.md).

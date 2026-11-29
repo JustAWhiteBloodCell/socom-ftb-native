@@ -50,7 +50,8 @@ Offsets in this section are from the start of the region.
 | 20 | 40, the start of the cells | confirmed |
 | 24 | Start of the mesh list, or 0 if it is empty | confirmed |
 | 28 | Start of the placements, or 0 if there are none | confirmed |
-| 00-0F, 2C-3F | Unknown | unknown |
+| 00 | Bit 2: drawn before the others ([order.md](order.md)) | confirmed |
+| 04-0F, 2C-3F | Unknown | unknown |
 
 Cells are 24 bytes, up to the mesh list, or to the placements if there is no list (with less than 24 bytes of
 padding). The mesh list is one offset (from the start of the entry) per mesh. Placements start at the next multiple
@@ -61,6 +62,7 @@ of 16. The region ends with them, rounded up to 16, where the next one starts (c
 | Word | Meaning | Confidence |
 |---|---|---|
 | 0 | First of its meshes in the region's list | confirmed |
+| 2-5 | Children, see [order.md](order.md) | confirmed |
 | 6 | Number of its placements | confirmed |
 | 8 | First of its placements | confirmed |
 | 10 | Low byte: number of its meshes | confirmed |

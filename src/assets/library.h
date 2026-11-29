@@ -20,6 +20,7 @@ using disc::ErrorCode;
 struct Texture {
 	convert::Picture picture;
 	std::uint8_t blend = 0;  // the game's number for the mode
+	bool translucent = false;
 	std::array<bool, 2> clamped{};
 };
 
@@ -45,6 +46,9 @@ struct Asset {
 	std::optional<formats::Universe> universe;  // that lights them
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };
+
+// Whether the game draws a batch at the end of a frame, after all others and the farthest first.
+[[nodiscard]] bool drawnLate(const Asset &asset, const convert::Model::Batch &batch);
 
 // The model of an asset that is not a level, with its skinned meshes posed by a clip.
 [[nodiscard]] convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds);

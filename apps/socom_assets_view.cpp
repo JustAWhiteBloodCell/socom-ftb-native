@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <optional>
+#include <tuple>
 
 #include "assets/library.h"
 #include "platform/window.h"
@@ -35,6 +36,27 @@ struct Drawable {
 	std::map<std::uint32_t, render::Texture> textures;
 	std::vector<render::Batch> batches;
 	std::vector<std::size_t> source;  // of each batch, its place in the model
+	std::size_t late = 0;             // the first of the batches that are drawn at the end
+
+	// Puts the late batches in order, the farthest first.
+	void sort(const assets::Asset &asset, const std::array<float, 3> &eye) {
+		const auto distance = [&](std::size_t i) {
+			float sum = 0;
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				const float d = asset.model.batches[i].material.middle[axis] - eye[axis];
+				sum += d * d;
+			}
+			return sum;
+		};
+		std::vector<std::pair<std::size_t, render::Batch>> end;
+		for (std::size_t i = late; i < batches.size(); ++i) {
+			end.emplace_back(source[i], batches[i]);
+		}
+		std::ranges::stable_sort(end, [&](const auto &a, const auto &b) { return distance(a.first) > distance(b.first); });
+		for (std::size_t i = late; i < batches.size(); ++i) {
+			std::tie(source[i], batches[i]) = end[i - late];
+		}
+	}
 
 	// Moves the textures that move. Batches are in another order than the model's, so each knows which it is.
 	void scroll(const assets::Asset &asset, float seconds) {
@@ -71,15 +93,12 @@ struct Drawable {
 			}
 			out.batches.push_back({batch.first, batch.count, material});
 		}
-		// What is added to or taken from the picture has to come after what it lies on. The game's own order is
-		// not known, so apart from that the file's is kept.
+		// Late batches last; they are sorted for each picture.
 		for (std::size_t i = 0; i < out.batches.size(); ++i) {
 			out.source.push_back(i);
 		}
-		std::ranges::stable_partition(out.source, [&](std::size_t i) {
-			const render::Blend blend = out.batches[i].material.blend;
-			return blend == render::Blend::None || blend == render::Blend::Mix;
-		});
+		const auto late = std::ranges::stable_partition(out.source, [&](std::size_t i) { return !drawnLate(asset, asset.model.batches[i]); });
+		out.late = out.source.size() - late.size();
 		std::vector<render::Batch> sorted;
 		for (const std::size_t i : out.source) {
 			sorted.push_back(out.batches[i]);
@@ -88,6 +107,20 @@ struct Drawable {
 		return out;
 	}
 };
+
+// Where a transform looks from: the point it gives x, y and w of 0.
+std::array<float, 3> eyeOf(const render::Matrix &m) {
+	const std::array<std::array<float, 4>, 3> rows{{{m[0], m[4], m[8], m[12]}, {m[1], m[5], m[9], m[13]}, {m[3], m[7], m[11], m[15]}}};
+	const auto determinant = [&](std::size_t a, std::size_t b, std::size_t c) {
+		return rows[0][a] * (rows[1][b] * rows[2][c] - rows[1][c] * rows[2][b]) - rows[0][b] * (rows[1][a] * rows[2][c] - rows[1][c] * rows[2][a]) +
+			   rows[0][c] * (rows[1][a] * rows[2][b] - rows[1][b] * rows[2][a]);
+	};
+	const float all = determinant(0, 1, 2);
+	if (!std::isnormal(all)) {
+		return {};
+	}
+	return {-determinant(3, 1, 2) / all, -determinant(0, 3, 2) / all, -determinant(0, 1, 3) / all};
+}
 
 struct Camera {
 	std::array<float, 3> position{};
@@ -285,6 +318,9 @@ int main(int argc, char **argv) {
 		}
 		auto renderer = render::Renderer::create(**device, settings);
 		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
+		if (drawable) {
+			drawable->sort(asset, eyeOf(matrix.value_or(camera.matrix())));
+		}
 		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear(), drawable->batches, fog()})
 							  : std::unexpected(drawable.error());
 		if (!drawn) {
@@ -417,6 +453,7 @@ int main(int argc, char **argv) {
 			drawable->vertices[i].color = shown.vertices[i].color;
 		}
 		const float seconds = static_cast<float>(SDL_GetTicks()) / 1000;
+		drawable->sort(asset, eyeOf(camera.matrix()));
 		drawable->scroll(asset, seconds);
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
