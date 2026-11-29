@@ -48,6 +48,5 @@ Where water (material 15) is above the feet, the player aims at 1 - 0.05 x depth
 
 - Something round stands near (-253, -24, 10) at the mission's start that is not in the level's collision: the player goes around it.
   Probably another character (`guess`).
-- Along a slope too steep to stand on, the player gets about 2.5 units nearer than its sphere would touch it (one-off).
 - Straight into a corner of an upright wall and a slope the player jams, climbs 4 units without moving, and slips loose after 3 s (one-off).
-  It is the wedge of [gameplay-collision.md](gameplay-collision.md).
+  It is the wedge of [gameplay-collision.md](gameplay-collision.md). Walls and slopes are in [contact.md](contact.md).

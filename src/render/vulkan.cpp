@@ -6,7 +6,7 @@ std::unexpected<Error> failed(const char *what, VkResult result) {
 	return std::unexpected(Error{std::string(what) + " failed: VkResult " + std::to_string(static_cast<int>(result))});
 }
 
-Device::~Device() {
+VulkanDevice::~VulkanDevice() {
 	if (device_ != VK_NULL_HANDLE) {
 		vkDeviceWaitIdle(device_);
 		vkDestroyDevice(device_, nullptr);
@@ -16,16 +16,16 @@ Device::~Device() {
 	}
 }
 
-std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &options) {
-	std::unique_ptr<Device> device(new Device());
+std::expected<std::unique_ptr<VulkanDevice>, Error> VulkanDevice::make(const std::vector<const char *> &instanceExtensions, bool software) {
+	std::unique_ptr<VulkanDevice> device(new VulkanDevice());
 	const VkApplicationInfo app{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pNext = nullptr, .pApplicationName = "socom-me",
 								.applicationVersion = 0, .pEngineName = "socom-me", .engineVersion = 0,
 								.apiVersion = VK_API_VERSION_1_3};
 	VkInstanceCreateInfo instanceInfo{};
 	instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 	instanceInfo.pApplicationInfo = &app;
-	instanceInfo.enabledExtensionCount = static_cast<std::uint32_t>(options.instanceExtensions.size());
-	instanceInfo.ppEnabledExtensionNames = options.instanceExtensions.data();
+	instanceInfo.enabledExtensionCount = static_cast<std::uint32_t>(instanceExtensions.size());
+	instanceInfo.ppEnabledExtensionNames = instanceExtensions.data();
 	if (const VkResult r = vkCreateInstance(&instanceInfo, nullptr, &device->instance_); r != VK_SUCCESS) {
 		return failed("vkCreateInstance", r);
 	}
@@ -39,7 +39,7 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 		VkPhysicalDeviceProperties properties{};
 		vkGetPhysicalDeviceProperties(candidate, &properties);
 		const bool cpu = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
-		if (properties.apiVersion < VK_API_VERSION_1_3 || (options.software && !cpu)) {
+		if (properties.apiVersion < VK_API_VERSION_1_3 || (software && !cpu)) {
 			continue;
 		}
 		std::uint32_t families = 0;
@@ -53,6 +53,7 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 				device->physical_ = candidate;
 				device->family_ = i;
 				device->name_ = properties.deviceName;
+				device->hardware_ = !cpu;
 			}
 		}
 	}
@@ -77,7 +78,7 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 	info.queueCreateInfoCount = 1;
 	info.pQueueCreateInfos = &queueInfo;
 	// A caller that brought instance extensions wants a window.
-	info.enabledExtensionCount = options.instanceExtensions.empty() ? 0 : 1;
+	info.enabledExtensionCount = instanceExtensions.empty() ? 0 : 1;
 	info.ppEnabledExtensionNames = &swapchain;
 	if (const VkResult r = vkCreateDevice(device->physical_, &info, nullptr, &device->device_); r != VK_SUCCESS) {
 		return failed("vkCreateDevice", r);
@@ -86,7 +87,7 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 	return device;
 }
 
-VkSampleCountFlagBits Device::samples(std::uint32_t wanted) const {
+VkSampleCountFlagBits VulkanDevice::samples(std::uint32_t wanted) const {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(physical_, &properties);
 	const VkSampleCountFlags supported =
@@ -99,7 +100,7 @@ VkSampleCountFlagBits Device::samples(std::uint32_t wanted) const {
 	return VK_SAMPLE_COUNT_1_BIT;
 }
 
-std::expected<Memory, Error> Device::allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags flags) const {
+std::expected<Memory, Error> VulkanDevice::allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags flags) const {
 	VkPhysicalDeviceMemoryProperties properties{};
 	vkGetPhysicalDeviceMemoryProperties(physical_, &properties);
 	for (std::uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
@@ -119,7 +120,7 @@ std::expected<Memory, Error> Device::allocate(const VkMemoryRequirements &needs,
 	return std::unexpected(Error{"no suitable memory type"});
 }
 
-std::expected<Buffer, Error> makeHostBuffer(const Device &device, VkDeviceSize size, VkBufferUsageFlags usage) {
+std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage) {
 	VkBufferCreateInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	info.size = size;
@@ -147,7 +148,7 @@ std::expected<Buffer, Error> makeHostBuffer(const Device &device, VkDeviceSize s
 	return buffer;
 }
 
-std::expected<Image, Error> makeImage(const Device &device, Extent extent, VkFormat format, VkSampleCountFlagBits samples,
+std::expected<Image, Error> makeImage(const VulkanDevice &device, Extent extent, VkFormat format, VkSampleCountFlagBits samples,
 									  VkImageUsageFlags usage, VkImageAspectFlags aspect) {
 	VkImageCreateInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;

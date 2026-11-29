@@ -50,19 +50,42 @@ Flat toWorld(const Flat &own, float yaw) {
 	return {-c * own[0] - s * own[1], s * own[0] - c * own[1]};
 }
 
-// The way along x and z that is left after what is uphill of it is slowed down.
-Flat onSlope(const Flat &way, const Vector &normal) {
+// A way along x and z on a slope: the part of it down the slope, and where that is.
+struct OnSlope {
+	Flat down{};
+	float part = 0;
+};
+OnSlope onSlope(const Flat &way, const Vector &normal) {
 	const float steep = std::sqrt(normal[0] * normal[0] + normal[2] * normal[2]);
 	if (steep < 1e-4f) {
-		return way;
+		return {};
 	}
-	const Flat up{-normal[0] / steep, -normal[2] / steep};
-	const float part = way[0] * up[0] + way[1] * up[1];
-	if (part <= 0) {
-		return way;
+	const Flat down{normal[0] / steep, normal[2] / steep};
+	return {down, way[0] * down[0] + way[1] * down[1]};
+}
+
+// The part of the speed that is left to someone who goes up.
+float climbing(const Flat &way, const Vector &normal) {
+	const float part = onSlope(way, normal).part, size = length(way);
+	return part < 0 ? 1 - (1 - normal[1] * normal[1]) * (part / size) * (part / size) : 1;
+}
+
+// Turns a direction towards another by no more than an angle.
+Vector turned(const Vector &from, const Vector &to, float most) {
+	const float along = std::clamp(from[0] * to[0] + from[1] * to[1] + from[2] * to[2], -1.0f, 1.0f);
+	const float angle = std::acos(along);
+	if (angle <= most) {
+		return to;
 	}
-	const float less = part * (1 - normal[1] * normal[1]);
-	return {way[0] - up[0] * less, way[1] - up[1] * less};
+	const float a = std::sin(angle - most) / std::sin(angle), b = std::sin(most) / std::sin(angle);
+	return {from[0] * a + to[0] * b, from[1] * a + to[1] * b, from[2] * a + to[2] * b};
+}
+
+// As far along the slope as it is without: less along x and z.
+Flat alongSlope(const Flat &way, const Vector &normal) {
+	const OnSlope on = onSlope(way, normal);
+	const float less = on.part * (1 - normal[1]);
+	return {way[0] - on.down[0] * less, way[1] - on.down[1] * less};
 }
 
 // Which of two ways someone is going who goes both, and the part of the speed aside that this leaves them in a step.
@@ -92,55 +115,48 @@ bool tooSteep(const Ground::Support &support) { return support.face && support.n
 
 // Moves along x and z by a short way, not into walls.
 void moveAside(const Ground &ground, Player &player, const Flat &way) {
+	const Vector before = player.position;
 	player.position[0] += way[0];
 	player.position[2] += way[1];
 	constexpr int kTries = 4;
 	for (int i = 0; i < kTries; ++i) {
-		// Above what can be stepped on.
-		const Vector middle{player.position[0], player.position[1] + rules::kClimb + rules::kBody, player.position[2]};
-		const auto move = ground.clear(middle, rules::kWall);
-		if (move[0] == 0 && move[1] == 0) {
+		const auto move = ground.clear(player.position);
+		if (move == Flat{}) {
 			break;
 		}
 		player.position[0] += move[0];
 		player.position[2] += move[1];
 	}
+	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
+	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
+	constexpr float kIn = 0.1f;
+	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(player.position)) > kIn) && length(ground.clear(before)) <= kIn) {
+		player.position = before;
+	}
 }
 
 // On the ground: along x and z, then up or down to what is there.
 void walk(const Ground &ground, Player &player, const Flat &way) {
-	const Vector before = player.position;
+	const float before = player.position[1];
 	moveAside(ground, player, way);
-	const auto below = [&](Ground::Over over) { return ground.support(player.position[0], player.position[2], before[1] + rules::kClimb, over); };
-	constexpr float kLittle = 0.02f;  // farther, so that it does not count as standing on it
-	// What is too steep is like a wall: out of it, to where what is under it holds. Two of them may take several goes.
-	const auto over = [&](const std::optional<Ground::Support> &on) {
-		if (!on || !tooSteep(*on)) {
-			return 0.0f;
-		}
-		const auto flat = below(Ground::Over::NothingSteep);
-		return std::max(on->feet - (flat && flat->feet >= before[1] - rules::kClimb ? flat->feet : before[1]), 0.0f);
-	};
-	constexpr int kTries = 4;
-	auto support = below(Ground::Over::Everything);
-	for (int i = 0; i < kTries && over(support) > 0; ++i) {
-		const Vector &n = support->normal;
-		const float by = (over(support) + kLittle) * n[1] / (n[0] * n[0] + n[2] * n[2]);
-		moveAside(ground, player, {n[0] * by, n[2] * by});
-		support = below(Ground::Over::Everything);
-	}
-	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
-	// Nor may that throw anyone about.
-	if (over(support) > 0 || length(moved) > 2 * length(way) + rules::kBody / 6) {
-		player.position = before;
-		support = below(Ground::Over::Everything);
-	}
-	if (support && support->feet >= before[1] - rules::kClimb) {
+	const auto support = ground.support(player.position[0], player.position[2], before + rules::kClimb);
+	if (support && support->feet >= before - rules::kClimb) {
 		player.position[1] = support->feet;
 		return;
 	}
 	player.grounded = false;
 	player.fall = 0;
+}
+
+// Down what is too steep. Going up against it soon stops, going down or across does not.
+Flat slideDown(Player &player, const Vector &n, const Flat &way) {
+	const OnSlope on = onSlope(way, n);
+	const float steep = std::sqrt(n[0] * n[0] + n[2] * n[2]);
+	const float gain = rules::kGravity * (steep - (n[1] < rules::kFrictionless ? 0 : rules::kFriction) * n[1]);
+	const float going = std::max(on.part, -rules::kRunUp / (1 + player.slide) * rules::kStep);
+	player.slide = std::min(player.slide + gain * rules::kStep, rules::kSlide);
+	const float change = (going + player.slide * rules::kStep) * n[1] - on.part;
+	return {way[0] + on.down[0] * change, way[1] + on.down[1] * change};
 }
 
 void fallDown(const Ground &ground, Player &player, const Flat &way) {
@@ -259,6 +275,14 @@ void step(const Ground &ground, State &state, const Input &input) {
 		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep});
 		return;
 	}
+	const auto on = ground.support(player.position[0], player.position[2], player.position[1] + 0.01f);
+	if (on && !tooSteep(*on)) {
+		player.tilt = turned(player.tilt, on->normal, rules::kTilt * rules::kStep);
+	}
+	if (on && aim != Flat{} && !tooSteep(*on)) {
+		const float left = climbing(toWorld(aim, player.yaw), player.tilt);
+		aim = {aim[0] * left, aim[1] * left};
+	}
 	// Stopping is at once, and so is crawling.
 	if (aim == Flat{} || player.stance == Stance::Prone) {
 		player.velocity = aim;
@@ -268,24 +292,19 @@ void step(const Ground &ground, State &state, const Input &input) {
 	}
 	const Flat world = toWorld(player.velocity, player.yaw);
 	Flat way{world[0] * rules::kStep, world[1] * rules::kStep};
-	const auto on = ground.support(player.position[0], player.position[2], player.position[1] + 0.01f);
-	if (on && tooSteep(*on) && on->feet > player.position[1] - 0.5f) {
-		// It slides, the player has no say.
-		const float steep = std::sqrt(1 - on->normal[1] * on->normal[1]);
-		player.slide = std::min(player.slide + rules::kGravity * on->normal[1] * steep * rules::kStep, rules::kSlide);
-		const float flat = std::sqrt(on->normal[0] * on->normal[0] + on->normal[2] * on->normal[2]);
-		way = {on->normal[0] / flat * player.slide * rules::kStep, on->normal[2] / flat * player.slide * rules::kStep};
+	if (on && tooSteep(*on)) {
+		way = slideDown(player, on->normal, way);
 	} else {
 		player.slide = 0;
 		if (way[0] == 0 && way[1] == 0) {
 			return;  // Who stands still is not fitted to the ground.
 		}
 		if (on) {
-			way = onSlope(way, on->normal);
+			way = alongSlope(way, on->normal);
 		}
 	}
-	// A step is never longer than a third of the body, so nothing is passed through.
-	static_assert(rules::kSlide * rules::kStep < rules::kBody / 3 && rules::kSpeeds[0].forward < rules::kSlide);
+	// A step is never longer than the body, so nothing is passed through.
+	static_assert((rules::kSlide + rules::kSpeeds[0].forward) * rules::kStep < rules::kBody);
 	walk(ground, player, way);
 }
 

@@ -11,6 +11,9 @@ Build (Flatpak with org.freedesktop.Sdk; no sudo):
 
 Set `PPSSPP_LOCAL=/path/to/checkout` to clone from a local checkout. Nothing there is modified.
 
+`HARNESS_GRAPHICS=null` draws nothing and takes no screenshots. It ran the mission scripts with the same claims holding, in a third
+of the time (one-off). The default, software, is what comparisons of pictures use. Vulkan did not reach the GPU here, in a virtual machine.
+
 Boot, run, save, take a screenshot:
 
     tools/harness/psp.py DISC --run 20 --save .harness/states/menu.ppst --screenshot .harness/menu.png

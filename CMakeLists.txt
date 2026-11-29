@@ -131,6 +131,7 @@ add_test(NAME sim COMMAND sim_test)
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 find_package(SDL3 REQUIRED)
+find_package(OpenGL REQUIRED COMPONENTS EGL)
 set(shader_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${shader_dir})
 set(shader_outputs)
@@ -142,11 +143,12 @@ foreach(shader color.vert color.frag)
 	list(APPEND shader_outputs ${shader_dir}/${shader}.inc)
 endforeach()
 
-add_library(socom_render STATIC src/render/renderer.cpp src/render/vulkan.cpp ${shader_outputs})
+add_library(socom_render STATIC src/render/gl.cpp src/render/renderer.cpp src/render/vulkan.cpp src/render/vulkan_renderer.cpp ${shader_outputs})
 target_include_directories(socom_render PUBLIC src PRIVATE ${shader_dir})
-target_link_libraries(socom_render PUBLIC socom_options Vulkan::Vulkan)
+target_link_libraries(socom_render PUBLIC socom_options Vulkan::Vulkan PRIVATE OpenGL::EGL)
 
-add_library(socom_platform STATIC src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp)
+add_library(socom_platform STATIC src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp src/platform/window_gl.cpp
+	src/platform/window_vulkan.cpp)
 target_link_libraries(socom_platform PUBLIC socom_render socom_sim SDL3::SDL3)
 
 add_executable(socom_view src/apps/socom_view.cpp)
@@ -177,4 +179,4 @@ add_executable(render_test tests/render_test.cpp)
 target_link_libraries(render_test PRIVATE socom_platform)
 add_test(NAME render COMMAND render_test)
 # A driver that is unloaded before the leak check makes its own lasting allocations look lost.
-set_tests_properties(render PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1")
+set_tests_properties(render PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")

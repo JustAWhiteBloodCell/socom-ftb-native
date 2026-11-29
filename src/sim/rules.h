@@ -11,12 +11,20 @@ inline constexpr float kStep = 1.0f / 60;  // ours: the game has no fixed step
 
 // gameplay-collision.md
 inline constexpr float kBody = 6;           // radius of the sphere that stands
-inline constexpr float kWall = 6.3f;        // how near to a wall
+inline constexpr float kWall = 6.3f;        // radius of the two spheres that keep away from walls
+inline constexpr std::array<float, 2> kWallHeights{8.6f, 13.6f};  // of their middles over the feet
+inline constexpr float kHolds = 0.6428f;    // what is less up than this holds nobody, it is a wall
+inline constexpr float kOver = 0.486f;       // edges more up than this are not walls: what is low is gone over
+inline constexpr float kUnder = -0.165f;    // nor edges that are more down than this
+inline constexpr float kCeiling = -0.85f;   // ours: faces that are more down than this are not walls
 inline constexpr float kGround = 0.7660f;   // what is less up than this is too steep to stand on
 inline constexpr std::uint32_t kWater = 15, kSoft = 21;  // materials
 inline constexpr float kSink = 0.8f;        // into the soft one
+inline constexpr float kTilt = 1.5707963f;  // how quickly the slope that counts for speed becomes the one that is there, per second
 inline constexpr float kClimb = 6.5f;       // ours: how high a step is; the game's data has that number, but no effect of it was found
-inline constexpr float kSlide = 100;        // ours: how fast down what is too steep
+inline constexpr float kFriction = 0.8f, kFrictionless = 0.695f;  // what is less up than that has none
+inline constexpr float kSlide = 170;        // ours: the fastest down what is too steep
+inline constexpr float kRunUp = 50;         // the fastest that is run up it, and less the faster it slides
 
 // gameplay-player.md
 inline constexpr float kGravity = 235;

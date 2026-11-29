@@ -34,6 +34,9 @@ void fields(Archive &archive, S &state) {
 	archive(p.change);
 	archive(p.grounded);
 	archive(p.slide);
+	for (auto &value : p.tilt) {
+		archive(value);
+	}
 	archive(p.backing);
 	archive(p.across);
 	archive(p.freeLook);

@@ -26,14 +26,13 @@ public:
 		bool face = false;  // touches a face, not an edge or a corner
 	};
 	// The highest place at x and z with feet no higher than that. Water is looked through, if there is anything below.
-	enum class Over : std::uint8_t { Everything, NothingSteep };  // the other: but for faces too steep to stand on
-	[[nodiscard]] std::optional<Support> support(float x, float z, float highest, Over over = Over::Everything) const;
+	[[nodiscard]] std::optional<Support> support(float x, float z, float highest) const;
 
 	// The lowest water over a point of the ground.
 	[[nodiscard]] std::optional<float> water(float x, float z, float lowest) const;
 
-	// How far to move a sphere along x and z so that it is clear of everything. Two walls may take several calls.
-	[[nodiscard]] std::array<float, 2> clear(const Vector &center, float radius) const;
+	// How far to move a body along x and z so that it is clear of walls. Two of them may take several calls.
+	[[nodiscard]] std::array<float, 2> clear(const Vector &feet) const;
 
 	// The part of the way from one point to another, 0 to 1, that nothing is in.
 	[[nodiscard]] float open(const Vector &from, const Vector &to) const;
@@ -43,7 +42,7 @@ public:
 private:
 	struct Triangle {
 		std::array<Vector, 3> corners;
-		Vector normal;  // up, if it is not upright
+		Vector normal;  // to its front; nothing is stopped by its back
 		std::uint32_t material;
 	};
 	using Cell = std::pair<std::int32_t, std::int32_t>;

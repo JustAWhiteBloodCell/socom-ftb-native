@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
 	};
 
 	if (!picture.empty()) {
-		auto device = render::Device::create({.instanceExtensions = {}});
+		auto device = render::Device::create({});
 		if (!device) {
 			return fail(device.error().message);
 		}

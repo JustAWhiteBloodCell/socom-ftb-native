@@ -34,7 +34,8 @@ its owners and is not covered by the license below. The software driver drew the
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
-| Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 21 walks stay within 4 units of the game's in one mission, up to 343 units long; at walls and steep slopes it differs ([spec](docs/re/speeding-up.md)) |
+| Vulkan and OpenGL | Both draw the same pictures, at most 0.005% of the pixels apart. The engine picks one that a graphics card runs; `SOCOM_RENDERER=vulkan` or `opengl` picks it by hand |
+| Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Objectives and scripts read by checkers; the first four missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
 | Other characters, weapons, sound, missions, multiplayer in the engine | Not started |
@@ -45,7 +46,7 @@ Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. K
 
 ## Try it
 
-Linux, with [Flatpak](https://flatpak.org) and a driver for Vulkan 1.3. Everything else comes from the Flatpak SDK; 26.08 is the one in
+Linux, with [Flatpak](https://flatpak.org) and a driver for Vulkan 1.3 or OpenGL 3.3. Everything else comes from the Flatpak SDK; 26.08 is the one in
 use here:
 
 ```bash
@@ -81,7 +82,7 @@ save and load, M for the look, F1 to show or hide where you are and what is swit
 
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has
-so far been run on the software driver only.
+so far been run with OpenGL on one graphics card, in a virtual machine, and on the software drivers.
 
 ## Develop
 
@@ -130,6 +131,8 @@ The patches in `tools/harness/patches/` change PPSSPP and are under its license,
 | SDL3, zlib | Zlib |
 | Vulkan loader | Apache-2.0 |
 | Vulkan headers | Apache-2.0 OR MIT |
+| EGL and OpenGL headers | Apache-2.0, MIT |
+| libglvnd (EGL) | MIT and others of its kind |
 | shaderc's glslc, to build shaders | Apache-2.0 |
 | PPSSPP, a separate program for checking | GPL-2.0-or-later |
 
