@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (25 of 25) and `watch_gameplay_mission3.py` (15 of 15) play the next two.
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) and `watch_gameplay_mission4.py` (16 of 16) play the next three.
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -40,11 +40,11 @@ On the disc, 1,971 tasks: 0 49, 1 195, 2 200, 3 244, 5 461, 6 194, 7 391, 8 127,
 | 0 | A script's name, and the variable the script sets | confirmed for one: pobj4 |
 | 3 | Characters to be restrained, with a tap of Square beside them; they get stance 3, later 1. Killing one sets the objective to 2 | confirmed for two objectives; the killing is one-off, seen in two missions |
 | 5, 6 | Items to pick up, with a tap of Square; things to photograph, through the binoculars | confirmed for one objective |
-| 7 | Things to destroy | guess |
+| 7 | Things to destroy or put out of use. A boat, by an order to the teammate beside it | confirmed for one objective |
 | 8 | Demolish a node of the level. Five of one set are all needed | confirmed for three |
 | 11 | Kill everyone in its areas | confirmed for four |
 | 12 | Be in one of its regions. The low six bits of a region's number are the map it is on | confirmed for three |
-| 2 | Killing one character of such a task set its objective to 2, so perhaps take alive | guess |
+| 2 | Take a character alive: done by restraining it. Killing one in the second mission set its objective to 2 | restraining confirmed for one; the killing is one-off |
 | 1 | Unknown | unknown |
 
 An objective's variable is **1 when done and 2 when failed** (1 confirmed; 2 one-off, a villager killed). A script tests
@@ -70,7 +70,7 @@ That is only one way through. Enemies were killed with the script command, the p
 | Village: done with the last of its enemies | confirmed |
 | Plantation: two sets of tasks; with one set killed it is 0, with both 1 | confirmed |
 | Facility: its region is on the second map, at a height of -150 | confirmed |
-| Intel: three of eighteen places are in use in a run; which ones differs (the differing is one-off). One map taken, two photos; done with the last | confirmed |
+| Intel: three of eighteen places are in use in a run, of maps and of photos in changing numbers. Done with the last | confirmed for runs of one map and two photos; a run of two maps and one photo is one-off |
 | Stash: the charge, 14 to 20 units away | confirmed |
 | Villagers: with the first one restrained, locating is done and the rescue becomes active. Done with the last of seven | confirmed |
 | Ten seconds after the last active primary objective the mission ends on its own and is saved | confirmed for the level leaving memory; the seconds are one-off |
@@ -98,6 +98,23 @@ In that region the script tests two variables for 2. One was 1 here, so it set t
 sleep. In another run the list on screen read 3 of 3 with the objective still 0, until the region (one-off). Probably the
 variables hold what was done before in the campaign (guess).
 
+## The fourth mission, as played
+
+| Step | Checked before and after |
+|---|---|
+| Boat (secondary): Square does nothing, an order to the teammate (Circle, Right, Cross) does it | confirmed |
+| Villa: its region counts on the ground floor, not one floor up | confirmed |
+| Capture: kind 2, done by restraining the man | confirmed; a try that misses him is taken back, and one to three were needed |
+| Stash: not active at the start; active after the capture, done when the charge has gone off | confirmed |
+| Extraction: being in its region before the charge has gone off does nothing; after it, done, and the level leaves memory | confirmed |
+
+**Earlier missions matter**: a script makes the stash an objective only if two variables are 2, and both are. A radio message says it is
+because of the two earlier targets (one-off). One of the two is also tested in the third mission, with another one that was 1 there.
+So a variable of 2 probably means an earlier mission was done (likely).
+
+The capture needs luck: the man runs or shoots, differently in each run. An armed one is struck down first by Square (RIFLE BUTT on
+screen, one-off) and restrained by a second press while down (stance 16, one-off). The mission also fails if the teammate dies (one-off).
+
 ## Wrong turns
 
 - A variable set to 2 by a script with a failure message was taken for the mission's result. It is the ambush's.
@@ -108,6 +125,10 @@ variables hold what was done before in the campaign (guess).
 - A player put at the floor can hang 2.6 above it, where nothing it does works: no walking, no restraining. Dropped from
   higher, it lands. The button was blamed first.
 - Two guards were put to sleep for fear of failing something; nothing depended on them.
+- Mission failures during the capture were put down to the player's health; it was the teammate who died.
+- A boat's Square prompt was looked for in vain: only the teammate can be told to disable it (from the places tried).
+- A run of the second mission's script showed things that fixed spots and single checks had hidden: another place for the map, two
+  maps, a villager whose stance was missed, and once a rescue that was active before any villager was restrained (cause unknown).
 - Kind 1 selectors ignore an index; kind 2 takes one ([gameplay-ai.md](gameplay-ai.md)).
 
 ## Not known
