@@ -70,7 +70,7 @@ Each game frame, of every movie that is open, in their order:
 3. The **handlers** of what was pressed. What they set is seen by code in the next frame, what they send goes in the next.
 
 A clip stays as long as its depth has the same thing from key to key, and else is new. Variables are **one set for a movie**: `_level0:x`, `/:x` and `x` are the same,
-also in clips (a movie whose clips have their own fits only as well, as none was found that tells; some clips set plain names that only the main timeline reads, likely).
+also in clips (likely: clips set plain names that only the main timeline reads, and read others that only it sets; no movie that was compared tells).
 Targets are names of keys with `/` between. An alpha set by code is in percent, cut to 256ths.
 Names of properties are SWF's: 2 the x scale, 4 the frame, 6 alpha, 7 visible; others are not on the disc.
 
