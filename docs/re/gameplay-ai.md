@@ -9,7 +9,7 @@ wait of a running script ([gameplay-script.md](gameplay-script.md)), and follows
 | Finding | Confidence |
 |---|---|
 | The game keeps a list of 60 characters (begin and end at 08D58910). The player is the first, the teammate the second. Word 2C of a character leads to a record whose second word is the hash of its name | confirmed |
-| A command names a character by kind 1 and a symbol, then FFFFFFFF. The game looks the symbol's hash up in that list and **writes the index over FFFFFFFF**, in the command. So the bytes of a script that has run differ from the disc's | confirmed |
+| A command names a character by kind 1 and a symbol, then FFFFFFFF, or by kind 2 and an index. The game looks the symbol's hash up in that list and **writes the index over FFFFFFFF**, in the command. So the bytes of a script that has run differ from the disc's | confirmed |
 | Word 618 of a character is 11 when it is dead | one-off |
 
 ## PARAM (8E)
@@ -20,7 +20,7 @@ more, 6 at most, B set; others by that code, `likely`), the low half a parameter
 | Parameter | Meaning | Confidence |
 |---|---|---|
 | 2 | Health, a float, 1 for the player | confirmed: 0 kills the teammate, a walking enemy and the player, 0.4 does not, and reads back as over 0.39 and not over 0.41 |
-| 5 | 1 when a character does nothing (asleep), 0 when it acts | confirmed: 1 stops a walking one, 0 does not; far ones start at 1 |
+| 5 | 1 when a character does nothing, 0 when it acts; a script's message calls it asleep | confirmed: 1 stops a walking one, 0 does not; far ones start at 1 |
 | 7 | 2 for the teammate, 0 for the others asked | one-off |
 | F, 10, 11, 1B, 1E | Set by scripts, unknown | unknown |
 
@@ -68,9 +68,9 @@ number (at 14 of the command) changes a bit field in the character's AI record f
 a crouch of about 1.5 s, whatever the time, and 0 and 3 nothing. On a placed, awake character with no orders, no value did anything. So
 neither number is known to be a stance.
 
-## INSTATE (87): unresolved
+## INSTATE (87)
 
-Its two operands on the disc, 6 and 16, were false for the player, the teammate, a walking, a dormant and a dead character (one-off).
+Its two operands on the disc, 6 and 16, are surrendered and restrained: a script's own messages say so (likely). They were false for the player, the teammate, a walking, a dormant and a dead character (one-off).
 
 ## Wrong turns
 

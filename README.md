@@ -8,7 +8,7 @@ ISO or CSO image of a disc you own.
 
 ## Current state
 
-**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-28.
+**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-29.
 
 | A mission's start, *enhanced* | The same, *accurate* (480x272) |
 |---|---|
@@ -30,7 +30,7 @@ its owners and is not covered by the license below. The software driver drew the
 | Which clip an action plays | Format known, not read by the engine |
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Walking about: stick, speeds, turning, camera, collision | Known for one mission, not in the engine ([spec](docs/re/gameplay-player.md)) |
-| Mission scripts | Format read by a checker; variables, conditions and waits known, most commands not ([spec](docs/re/gameplay-script.md)) |
+| Missions | Objectives and scripts read by checkers; the first mission played to its end in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
 | Game logic, input, sound, missions, saving, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
