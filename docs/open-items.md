@@ -1,12 +1,16 @@
 # Open items
 
-- **O2** Game tick rate is unknown. The ZDB and ZAR containers have specs, and ASST and ISLE
+- **O2** The game has no fixed tick: one update per frame, with the frame's time up to 0.125 s
+  ([re/gameplay-player.md](re/gameplay-player.md)). The engine's own step is undecided. The frame rate on a real PSP is unknown.
+  The ZDB and ZAR containers have specs, and ASST and ISLE
   entries have a wrapper and object tables. FTB2 meshes decode down to
   vertices, textures and draw state, and levels to placed objects. FTB1 draw lists, bones, second-table objects and other types are unknown.
 - **O3** clang-format and clang-tidy are not installed; only the compiler and `tools/check.py` enforce style.
 - **O4** Cross-platform float determinism is undecided (one platform first).
 - **O5** Exact repeats are proven only from an early menu, for about 3.5 s of emulated time, on one machine, with
-  the software renderer. In-mission, network and other renderers are untested.
+  the software renderer. In a mission they fail: runs part after 1 to 5.5 s in most cases, by a few CPU ticks, cause
+  unknown ([re/gameplay-state.md](re/gameplay-state.md)). Compare there with a tolerance, not by RAM hashes. Network and other
+  renderers are untested.
 - **O6** Live evidence covers ZDB loads at boot on FTB2 only. FTB1, level loads and the ZAR directory read are
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
