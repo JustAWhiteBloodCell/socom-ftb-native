@@ -10,7 +10,7 @@ FTB2, `tools/harness/watch_ui_draw.py`: one frame each of three menus and a miss
 | Projection: x / 4800 - 1, 1 - y / 2720. So one unit is 1/20 pixel with y down, and the stage is the screen. No other scaling, no safe frame | confirmed |
 | The movie's matrix is the PSP's view matrix, z -50. It is the product of the matrices on the way from the stage to the shape | confirmed, 287 of 293; the other 6 are pictures in texts, which stand where the text has them |
 | Color is the PSP's material color: the surface's (A, R, G, B) times the colors on the way. | confirmed, 284 of 287; the 3 others are black dimmers whose alpha code sets (likely) |
-| Alpha is 255 a >> 8, cut, for a key's alpha a ([ui-menus.md](ui-menus.md)); what becomes 0 is not drawn at all | confirmed for one pair of clips and one text |
+| Colors are multiplied in two cut steps: c (255 t >> 8) / 255, for a stored c and the product t of the keys on the way, 256 being 1. What becomes 0 in alpha is not drawn at all | confirmed: 560 draws within 1 in `compare_ui.py` |
 | Blending: source alpha, one minus source alpha. No depth test was noticed, no light, fog or culling | blend, light, fog, culling confirmed |
 | Texture: linear filter both ways, texture times color, alpha from both. Regions are only the u and v of vertices: there is no table of regions | confirmed |
 | A surface's texture is the library's of that number, but a mission's picture takes the place of one (code gives its name to the game) | 132 of 133 confirmed, the reason likely |
@@ -22,6 +22,15 @@ There is no clipping to a box and no mask. Elements outside the stage (clips kep
 Where the script asks for less than all (95% to 98%), the share was set after the first run showed which did not fit. Looked at by hand,
 those were the pictures in texts, the dimmers and the replaced picture; 3 of 126 baselines and 6 of 108 alignments were not looked into. The order is
 tested without pictures in texts, which failed it at first.
+
+## The engine against PPSSPP
+
+`tools/harness/compare_ui.py`, 20 of 20 claims on four menus: the engine (`socom_ui_shot`) draws all 560 draws in order, with the same vertices within 1.5
+of 1/20 pixel, the same textures (but for one picture of a mission) and colors within 1. Taken from PPSSPP, as the engine has no player yet: frames, alphas that
+code sets, values of variables. The frames are found by which fit best, so that they fit says little; that all draws then fit says much.
+
+The pictures are alike (0.995 and 0.997 of correlation where nothing else is on the screen) but PPSSPP's are darker: the game draws into
+**16-bit colors (565) with dithering on** (one-off, read in two frames), and each blend is cut again. The engine does neither.
 
 ## Not drawn by movies
 

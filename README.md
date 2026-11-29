@@ -26,7 +26,7 @@ its owners and is not covered by the license below. The software driver drew the
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Menus and HUD | Formats, drawing and input read; they are compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). Not in the engine |
+| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). The engine draws still menus as PPSSPP does, draw by draw; nothing moves or answers yet |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |

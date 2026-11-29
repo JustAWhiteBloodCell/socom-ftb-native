@@ -18,13 +18,17 @@ from psp import ROOT, launch
 ENQUEUE = 0x08C8A038  # FTB2's import of the call that starts a display list
 LIST, VERTICES, TEXTURE = 0x09F00000, 0x09F01000, 0x09F10000
 COLOR, ALPHA, STRIDE = 0x04180000, 0x041A0000, 512
-BITS = {0: 16, 1: 16, 2: 16, 3: 32, 4: 4, 5: 8, 8: 4}
+BITS = {0: 16, 1: 16, 2: 16, 3: 32, 4: 4, 5: 8, 8: 4, 9: 8, 10: 8}
 COLORS = {4: 16, 5: 256}
-NAMES = {0: "565", 1: "5551", 2: "4444", 3: "8888", 4: "4-bit", 5: "8-bit", 8: "DXT1"}
+NAMES = {0: "565", 1: "5551", 2: "4444", 3: "8888", 4: "4-bit", 5: "8-bit", 8: "DXT1", 9: "DXT3", 10: "DXT5"}
+
+
+def row_width(form, width):
+    return width if form >= 8 and width == 8 else max(width, 128 // BITS[form])
 
 
 def record(form, swizzled, width, height, palette_format, rnd):
-    row = max(width, 128 // BITS[form])
+    row = row_width(form, width)
     image = rnd.randbytes(row * BITS[form] // 8 * height)
     colors = COLORS.get(form, 0)
     palette = rnd.randbytes(colors * (4 if palette_format == 3 else 2))
@@ -37,7 +41,7 @@ def commands(form, swizzled, width, height, palette_format, offset):
     def address(low, high, value, extra=0):
         return [low << 24 | value & 0xFFFFFF, high << 24 | value >> 24 << 16 | extra]
 
-    row = max(width, 128 // BITS[form])
+    row = row_width(form, width)
     out = [0x13000000]
     # Lighting, clipping, culling, fog, dither, blend, alpha, depth, stencil, color and logic tests, masks off.
     out += [n << 24 for n in (0x17, 0x1C, 0x1D, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0xD3, 0xE8, 0xE9, 0xE7)]
@@ -80,7 +84,9 @@ def main(disc, program):
     cases = [(form, swizzled, width, height, palette_format)
              for form, swizzled, (width, height) in itertools.product(BITS, (0, 1), ((128, 64), (16, 16), (32, 8)))
              for palette_format in (range(4) if form in COLORS else (0,))
-             if not (form == 8 and swizzled)]
+             if not (form >= 8 and swizzled)]
+    # As small as the interface's smallest, with rows that are not padded.
+    cases += [(form, 0, 8, 8, 0) for form in (8, 9, 10)]
     (ROOT / ".harness").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True) as psp:
         psp.run_to(ENQUEUE)

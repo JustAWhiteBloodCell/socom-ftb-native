@@ -24,7 +24,8 @@
   181 MB. A warm run is only a little faster than a cold one, as reading the disc and hashing dominate.
 - **O12** Pixel decoding was compared with PPSSPP only, never with a real PSP. DXT1 color rounding is the doubtful part.
   Mipmapped texture records (3 on FTB1) are refused.
-- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): DXT3 and DXT5 textures (24, formats 9 and 10) are not decoded. The game advances
+- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): the engine draws movies as they are at one moment (`socom_ui_shot`), with no player, input or HUD. Pictures that
+  code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
   parts are at the end of each ui spec; most opcodes are read by their public meaning and were not run one by one.

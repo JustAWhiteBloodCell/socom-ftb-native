@@ -27,7 +27,9 @@ std::size_t bitsPerPixel(std::uint32_t format) {
 	case 3: return 32;
 	case 4:
 	case 8: return 4;
-	case 5: return 8;
+	case 5:
+	case 9:
+	case 10: return 8;
 	default: return 0;
 	}
 }
@@ -58,7 +60,10 @@ std::expected<Texture, Error> parseTexture(std::span<const std::byte> record) {
 		return std::unexpected(corrupt("size"));
 	}
 	const auto byteAt = [&](std::size_t at) { return std::to_integer<std::uint32_t>(record[at]); };
-	if ((le32(record, 0x18) & 0xFFFF) != std::max<std::size_t>(texture.width, kRowUnit * 8 / bits)) {
+	const std::size_t row = le32(record, 0x18) & 0xFFFF;
+	// Rows of small block images are not padded where the interface stores them.
+	const bool bare = format >= 8 && texture.width >= 8 && row == texture.width;
+	if (!bare && row != std::max<std::size_t>(texture.width, kRowUnit * 8 / bits)) {
 		return std::unexpected(corrupt("row width"));
 	}
 	if (byteAt(0x1A) != 0) {
@@ -72,7 +77,7 @@ std::expected<Texture, Error> parseTexture(std::span<const std::byte> record) {
 	texture.translucent = (byteAt(0x2A) & 4) != 0 || texture.blend < 2;
 	texture.clamped = {byteAt(0x28) == 1, byteAt(0x29) == 1};
 	texture.image = kHeader;
-	texture.rowBytes = (texture.width * bits / 8 + kRowUnit - 1) / kRowUnit * kRowUnit;
+	texture.rowBytes = bare ? row * bits / 8 : (texture.width * bits / 8 + kRowUnit - 1) / kRowUnit * kRowUnit;
 	texture.imageBytes = texture.rowBytes * texture.height;
 
 	const std::size_t end = kHeader + texture.imageBytes;

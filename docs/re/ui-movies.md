@@ -17,8 +17,7 @@ everything lies in the order below. FTB1 not looked at.
 | 18, 1C | Offset and number of fonts ([ui-text.md](ui-text.md)) | confirmed |
 | 20, 24 | Offset and number of pairs, in one library only (18): 80000000 plus a number, a hash | unknown |
 
-Textures are records as in [textures.md](textures.md), but 24 of 225 have the formats **9 and 10** (the PSP's DXT3 and DXT5 numbers), which that
-spec does not have. All libraries have their own textures; a surface names one by its number in the list.
+Textures are records as in [textures.md](textures.md), 24 of 225 with the formats **9 and 10** (DXT3 and DXT5). All libraries have their own textures; a surface names one by its number in the list.
 
 | Library | Where | Movies |
 |---|---|---|
@@ -44,6 +43,8 @@ part (F bytes), then meshes (the rest). All confirmed. Offsets from here on are 
 | 40 | Stored pointer: the main timeline |
 | 44, 4C, 54 | Numbers, 16 bits (high half is rest): matrices, colors, bytes of strings |
 | 68 | Number of hashes, 16 bits |
+
+A clip or button only holds things that the dictionary has before it (one-off: all 2,528; the engine asks for it).
 
 Then, from 6C, with no gaps, each aligned to 4:
 

@@ -5,7 +5,7 @@ containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
 converted assets, and `convert` makes textures (cached) and lit, posed models (not). `assets` loads a level or model with its
 textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
-window. `socom_assets_view` shows a disc's models. The rest is design.
+window. `socom_assets_view` shows a disc's models. `ui` draws still menus. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
                                                                |
@@ -18,6 +18,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
+| `ui` | Lay out texts and draw movies, as triangles | `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | asset types only |
 | `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
@@ -79,6 +80,9 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   translucent batches of listed meshes sorted for each picture.
 - **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it
   looks as on Fireteam Bravo 2; otherwise a part has none.
+- **D38** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
+  simulation state. `ui` makes plain triangles and knows no renderer. The parser refuses a thing that holds itself or a later one, and drawing
+  stops at a depth and a number, so a hostile movie ends.
 - **D30** The licence is GPL-3.0-or-later. Version 2 alone would not do: the Vulkan loader is linked and Apache-2.0, which
   only version 3 allows. New dependencies must be compatible with it. No PPSSPP code is used all the same:
   the engine is written from our own specs.
