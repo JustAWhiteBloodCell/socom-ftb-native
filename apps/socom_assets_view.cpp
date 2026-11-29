@@ -142,8 +142,8 @@ struct Camera {
 		}
 	}
 
-	// Looks at the middle of a model from above. Medians: a level's sky reaches far out.
-	static Camera over(const convert::Model &model) {
+	// Looks at the middle of a model. The distance is in sizes of it. Medians: a level's sky reaches far out.
+	static Camera over(const convert::Model &model, float yaw, float pitch, float distance) {
 		Camera camera;
 		if (model.vertices.empty()) {
 			return camera;
@@ -166,11 +166,12 @@ struct Camera {
 		}
 		camera.size = std::max(spread, 0.01f);
 		camera.speed = camera.size * 0.01f;
-		camera.pitch = -0.45f;
+		camera.yaw = yaw;
+		camera.pitch = pitch;
 		camera.position = middle;
 		const auto f = camera.forward();
 		for (std::size_t i = 0; i < 3; ++i) {
-			camera.position[i] -= f[i] * camera.size * 1.2f;
+			camera.position[i] -= f[i] * camera.size * distance;
 		}
 		return camera;
 	}
@@ -199,9 +200,11 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--play] [--names FILE [--clip TEXT]] [--no-fog] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
-	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in it.\n"
-	"  --picture draws one picture without a window; --matrix gives its transform, column by column.\n"
+	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
+	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in\n"
+	"  it, or the one with that number.\n"
+	"  --look sets where the camera starts: angles in radians, and how many sizes of the model away.\n"
+	"  --picture draws one picture without a window, at a time (0); --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
 	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, H shows or\n"
 	"  hides what a mission starts without, T G play the next or previous animation, B stops it, F turns\n"
@@ -211,6 +214,8 @@ const char *const kUsage =
 
 int main(int argc, char **argv) {
 	long frames = -1;
+	std::optional<std::size_t> mesh;
+	float pictureTime = 0, yaw = 0, pitch = -0.45f, distance = 1.2f;
 	bool play = false, foggy = true;
 	std::string image, wanted, picture, namesFile, clipText;
 	std::optional<render::Matrix> matrix;
@@ -229,6 +234,18 @@ int main(int argc, char **argv) {
 			frames = std::strtol(argv[++i], nullptr, 10);
 		} else if (arg == "--picture" && i + 1 < argc) {
 			picture = argv[++i];
+		} else if (arg == "--mesh" && i + 1 < argc) {
+			const long number = std::strtol(argv[++i], nullptr, 10);
+			if (number < 1) {
+				return fail(kUsage);
+			}
+			mesh = static_cast<std::size_t>(number) - 1;
+		} else if (arg == "--look" && i + 3 < argc) {
+			yaw = std::strtof(argv[++i], nullptr);
+			pitch = std::strtof(argv[++i], nullptr);
+			distance = std::strtof(argv[++i], nullptr);
+		} else if (arg == "--at" && i + 1 < argc) {
+			pictureTime = std::strtof(argv[++i], nullptr);
 		} else if (arg == "--matrix" && i + 16 < argc) {
 			matrix.emplace();
 			for (float &value : *matrix) {
@@ -295,14 +312,13 @@ int main(int argc, char **argv) {
 	}
 
 	std::size_t entry = 0;
-	std::optional<std::size_t> mesh;
 	bool atStart = true;
 	std::optional<std::size_t> clip = play && !library.clips().empty() ? std::optional<std::size_t>(0) : std::nullopt;
 	if (!clipText.empty()) {
 		const auto &all = library.clips();
-		const auto found = std::ranges::find_if(all, [&](const formats::Clip &c) { return names.contains(c.hash) && names.at(c.hash).contains(clipText); });
+		const auto found = std::ranges::find_if(all, [&](const formats::Clip &c) { return std::to_string(c.number) == clipText || (names.contains(c.hash) && names.at(c.hash).contains(clipText)); });
 		if (found == all.end()) {
-			return fail("no animation has \"" + clipText + "\" in its name; names come from --names");
+			return fail("no animation has \"" + clipText + "\" in its name, or as its number; names come from --names");
 		}
 		clip = static_cast<std::size_t>(found - all.begin());
 	}
@@ -329,7 +345,10 @@ int main(int argc, char **argv) {
 	if (auto done = loadAsset(); !done) {
 		return fail(done.error());
 	}
-	Camera camera = Camera::over(asset.model);
+	if (mesh && *mesh >= asset.meshes) {
+		return fail("there is no mesh " + std::to_string(*mesh + 1) + ", only " + std::to_string(asset.meshes));
+	}
+	Camera camera = Camera::over(asset.model, yaw, pitch, distance);
 	const auto fog = [&]() -> render::Fog {
 		return foggy && asset.fog ? render::Fog{asset.fog->color, asset.fog->start, asset.fog->end} : render::Fog{};
 	};
@@ -337,6 +356,18 @@ int main(int argc, char **argv) {
 	const auto clear = [&]() -> std::array<float, 4> {
 		const auto c = asset.fog ? asset.fog->color : std::array{0.25f, 0.3f, 0.35f};
 		return {c[0], c[1], c[2], 1};
+	};
+
+	const auto animate = [&](Drawable &drawable, const render::Matrix &seen, float seconds) {
+		// Only vertices move: the triangles and materials stay as they are.
+		const convert::Model moved = clip && !asset.pieces.empty() ? assets::posed(asset, library.clips()[*clip], seconds) : convert::Model{};
+		const convert::Model &shown = moved.vertices.empty() ? asset.model : moved;
+		for (std::size_t i = 0; i < drawable.vertices.size(); ++i) {
+			drawable.vertices[i].position = shown.vertices[i].position;
+			drawable.vertices[i].color = shown.vertices[i].color;
+		}
+		drawable.sort(asset, eyeOf(seen));
+		drawable.scroll(asset, seconds);
 	};
 
 	if (!picture.empty()) {
@@ -347,7 +378,7 @@ int main(int argc, char **argv) {
 		auto renderer = render::Renderer::create(**device, settings);
 		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
 		if (drawable) {
-			drawable->sort(asset, eyeOf(matrix.value_or(camera.matrix())));
+			animate(*drawable, matrix.value_or(camera.matrix()), pictureTime);
 		}
 		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear(), drawable->batches, fog()})
 							  : std::unexpected(drawable.error());
@@ -429,7 +460,7 @@ int main(int argc, char **argv) {
 					break;
 				case SDLK_F: foggy = !foggy; break;
 				case SDLK_B: clip.reset(); break;
-				case SDLK_R: camera = Camera::over(asset.model); break;
+				case SDLK_R: camera = Camera::over(asset.model, yaw, pitch, distance); break;
 				case SDLK_N:
 				case SDLK_P:
 					entry = (entry + (event.key.key == SDLK_N ? 1 : entries.size() - 1)) % entries.size();
@@ -457,7 +488,7 @@ int main(int argc, char **argv) {
 				return fail(done.error());
 			}
 			if (!keepCamera) {
-				camera = Camera::over(asset.model);
+				camera = Camera::over(asset.model, yaw, pitch, distance);
 			}
 		}
 		if (reload || remakeRenderer) {
@@ -472,18 +503,7 @@ int main(int argc, char **argv) {
 						static_cast<double>(now.seconds));
 			std::fflush(stdout);
 		}
-		// Only vertices move: the triangles and materials stay as they are.
-		const convert::Model moved = clip && !asset.pieces.empty()
-										 ? assets::posed(asset, library.clips()[*clip], static_cast<float>(SDL_GetTicks()) / 1000)
-										 : convert::Model{};
-		const convert::Model &shown = moved.vertices.empty() ? asset.model : moved;
-		for (std::size_t i = 0; i < drawable->vertices.size(); ++i) {
-			drawable->vertices[i].position = shown.vertices[i].position;
-			drawable->vertices[i].color = shown.vertices[i].color;
-		}
-		const float seconds = static_cast<float>(SDL_GetTicks()) / 1000;
-		drawable->sort(asset, eyeOf(camera.matrix()));
-		drawable->scroll(asset, seconds);
+		animate(*drawable, camera.matrix(), static_cast<float>(SDL_GetTicks()) / 1000);
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
 		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));

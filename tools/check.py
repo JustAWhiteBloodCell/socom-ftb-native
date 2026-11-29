@@ -8,6 +8,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_BYTES = 256 * 1024
 TEXT = {".md", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".frag", ".vert", ".comp", ".patch", ""}
+# The one exception to no images: the engine's own output for the README, from tools/screenshots.py. See rule 1.
+SCREENSHOT = re.compile(r"docs/screenshots/[a-z-]+\.png")
+SCREENSHOTS, SCREENSHOT_BYTES, SCREENSHOT_WIDTH = 6, 512 * 1024, 800
 TEXT_NAMES = {".gitignore", ".clang-format", "pre-commit"}
 # Simulation must not reach outward, and no module outside platform may use SDL.
 INCLUDE_RULES = [("src/sim/", re.compile(r'#include [<"](render|platform|audio|SDL|vulkan)')),
@@ -27,11 +30,36 @@ def tracked():
     return [p for p in out.decode().split("\0") if p and (ROOT / p).is_file()]
 
 
+def screenshot_problem(data):
+    """What is wrong with a screenshot, or None. Only the chunks that the script writes, so nothing else rides along."""
+    if len(data) > SCREENSHOT_BYTES:
+        return "screenshot too large"
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return "not a PNG"
+    kinds, at = [], 8
+    while at < len(data):
+        size = int.from_bytes(data[at:at + 4], "big")
+        kinds.append(data[at + 4:at + 8])
+        at += size + 12
+    if at != len(data) or kinds != [b"IHDR", b"IDAT", b"IEND"]:
+        return "not a PNG of tools/screenshots.py"
+    if int.from_bytes(data[16:20], "big") > SCREENSHOT_WIDTH:
+        return "screenshot too wide"
+    return None
+
+
 def lint(paths):
     problems = []
+    screenshots = [p for p in paths if SCREENSHOT.fullmatch(p)]
+    if len(screenshots) > SCREENSHOTS:
+        problems.append(f"docs/screenshots: more than {SCREENSHOTS}")
     for rel in paths:
         path = ROOT / rel
         data = path.read_bytes()
+        if rel in screenshots:
+            if problem := screenshot_problem(data):
+                problems.append(f"{rel}: {problem}")
+            continue
         if path.suffix not in TEXT and path.name not in TEXT_NAMES:
             problems.append(f"{rel}: file type not on the allow list (no game data, no binaries)")
             continue

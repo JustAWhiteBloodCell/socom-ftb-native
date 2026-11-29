@@ -3,24 +3,37 @@
 An open-source engine, written from scratch in C++, that aims to run the SOCOM games of the PSP from your own
 disc image. *SOCOM: U.S. Navy SEALs Fireteam Bravo 2* comes first.
 
-**It is not playable yet.** For now it reads the disc and shows what is on it.
-
-It is not an emulator: no PSP code runs in it. It contains nothing of the games and downloads nothing. You need an
+It is not an emulator: no PSP code runs in it. It comes without the games, and downloads nothing. You need an
 ISO or CSO image of a disc you own.
 
-## What works
+## Current state
 
-On Fireteam Bravo 2 (UCUS-98645):
+**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-28.
 
-- Reading ISO and CSO images, the game's archives, models, textures and levels
-- Drawing levels with their placed objects, character lighting, fog, sky, moving textures and transparency in the game's order
-- Characters moved by the game's animation clips
-- Two looks: *accurate*, at the PSP's 480x272, and *enhanced*, at a higher resolution with antialiasing
-- A cache of converted textures that rebuilds itself when it is out of date
+| A mission's start, *enhanced* | The same, *accurate* (480x272) |
+|---|---|
+| ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-Not yet: game logic, input, sound, missions, saving, multiplayer. Fireteam Bravo 1 images open, but its levels and models
-are refused. Behaviour was compared with PPSSPP, in one mission, and never with a real PSP.
-Known gaps are in [docs/open-items.md](docs/open-items.md).
+| A whole level from above, without fog | A character posed by a clip |
+|---|---|
+| ![A level from above](docs/screenshots/level.png) | ![A character](docs/screenshots/character.png) |
+
+Pictures are the engine's own output, with content read from a disc at run time. They show the games' art, which belongs to
+its owners and is not covered by the license below. The software driver drew them.
+
+| Part, on Fireteam Bravo 2 (UCUS-98645) | State |
+|---|---|
+| ISO and CSO images, the game's archives | Works |
+| Models, textures, levels with placed objects | Works |
+| Lighting of characters, fog, sky, moving textures, drawing order | Works |
+| Skinning and animation clips | Works; no blending. Names known for 140 of 367 clips |
+| Which clip an action plays | Format known, not read by the engine |
+| Accurate and enhanced looks, cache of converted textures | Works |
+| Game logic, input, sound, missions, saving, multiplayer | Not started |
+| Fireteam Bravo 1 | Images open; levels and models are refused |
+
+Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in
+[docs/open-items.md](docs/open-items.md).
 
 ## Try it
 
@@ -37,10 +50,16 @@ List the files with models:
 tools/view.sh /path/to/disc.iso
 ```
 
-Show one, by any part of its path:
+Show a level by any part of its path:
 
 ```bash
-tools/view.sh /path/to/disc.iso RUN/WOODLAND.ZDB --play
+tools/view.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
+```
+
+Or a character, playing a clip:
+
+```bash
+tools/view.sh /path/to/disc.iso MOUNTAIN_SP/VCOMMON_SP --mesh 1 --play
 ```
 
 The first run builds the viewer. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
@@ -69,7 +88,13 @@ git config core.hooksPath .githooks
 | [docs/open-items.md](docs/open-items.md) | What is unknown, missing or a known risk |
 | [CLAUDE.md](CLAUDE.md) | Rules for code and for reverse engineering, for people and tools alike |
 
-The rules that matter most: no game content in the repository, in any form; no disassembly or decompiler output, not even
+Draw the screenshots above again:
+
+```bash
+tools/screenshots.py /path/to/disc.iso
+```
+
+The rules that matter most: no game content in the repository, those screenshots aside; no disassembly or decompiler output, not even
 reworded; engine code is written from the specs in `docs/re/`; no PPSSPP code in the engine.
 Much of the code was written with an AI assistant, Claude.
 
@@ -91,7 +116,7 @@ The patches in `tools/harness/patches/` change PPSSPP and are under its license,
 | shaderc's glslc, to build shaders | Apache-2.0 |
 | PPSSPP, a separate program for checking | GPL-2.0-or-later |
 
-The license covers this engine. It gives no rights to the games.
+The license covers this engine, not the art in the screenshots. It gives no rights to the games.
 
 SOCOM is a trademark of its owner. This project is not affiliated with or endorsed by Sony Interactive Entertainment or
 the games' developers.
