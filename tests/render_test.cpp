@@ -85,6 +85,10 @@ void testTextures(render::Renderer &renderer, const std::string &name) {
 	check(l && colors(*l) > 100 && p && colors(*p) == (renderer.samples() > 1 ? colors(*p) : 4), name + " texture filter");
 	const auto plain = draw(renderer, one, indices);
 	check(plain && colors(*plain) == 1 && at(*plain, 0, 0) == kWhite, name + " no texture after a texture");
+	// Half a texture to the side and down: red changes places with white.
+	const auto shifted = draw(renderer, one, indices, {.texture = &*nearest, .uvShift = {0.5f, 0.5f}});
+	const auto side = draw(renderer, one, indices, {.texture = &*nearest, .uvShift = {0.5f, 0}});
+	check(shifted && at(*shifted, -0.5f, -0.5f) == kWhite && at(*shifted, 0.5f, 0.5f) == kRed && side && at(*side, -0.5f, -0.5f) == kGreen && at(*side, -0.5f, 0.5f) == kWhite, name + " texture shift");
 	check(!renderer.makeTexture({{2, 2}, std::vector<std::uint8_t>(15)}, {render::Filter::Nearest}) &&
 			  !renderer.makeTexture({{0, 2}, {}}, {render::Filter::Nearest}) &&
 			  !renderer.makeTexture({{5000, 1}, std::vector<std::uint8_t>(20000)}, {render::Filter::Nearest}), name + " bad textures");

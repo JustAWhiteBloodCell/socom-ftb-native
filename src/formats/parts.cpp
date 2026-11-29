@@ -1,5 +1,7 @@
 #include "formats/parts.h"
 
+#include <bit>
+#include <cmath>
 #include <string>
 
 #include "formats/bytes.h"
@@ -7,6 +9,9 @@
 namespace socom::formats {
 
 namespace {
+
+constexpr std::size_t kScroll = 24;
+constexpr std::size_t kScrollTail = 64;  // zeros after the last one
 
 constexpr std::size_t kPartHeader = 0x44;
 constexpr std::size_t kMaxParts = 64;  // Discs have up to 4.
@@ -37,6 +42,22 @@ std::expected<std::vector<ObjectRange>, Error> readTable(std::span<const std::by
 	return objects;
 }
 
+// end must not be past the entry. Nothing if the table is not of the known layout: what it has in common on both discs is not known.
+std::vector<Scroll> readScrolls(std::span<const std::byte> entry, std::size_t begin, std::size_t end) {
+	std::vector<Scroll> out;
+	std::size_t at = begin;
+	for (; at + kScroll + kScrollTail <= end; at += kScroll) {
+		const Scroll scroll{le32(entry, at), le32(entry, at + 4) & 0xFFFF,
+							{std::bit_cast<float>(le32(entry, at + 8)), std::bit_cast<float>(le32(entry, at + 12))}};
+		if (le32(entry, at + 16) != 0xFFFFFFFF || le32(entry, at + 20) != 0 || !std::isfinite(scroll.speed[0]) || !std::isfinite(scroll.speed[1])) {
+			return {};
+		}
+		out.push_back(scroll);
+	}
+	// Whole records and the tail, and nothing else.
+	return at + kScrollTail == end ? out : std::vector<Scroll>{};
+}
+
 std::expected<Part, Error> readPart(std::span<const std::byte> entry, std::size_t begin, std::size_t end) {
 	if (end - begin < kPartHeader) {
 		return std::unexpected(corrupt("part shorter than its header"));
@@ -61,8 +82,8 @@ std::expected<Part, Error> readPart(std::span<const std::byte> entry, std::size_
 	if (!secondary) {
 		return std::unexpected(secondary.error());
 	}
-	return Part{le32(entry, begin), le32(entry, begin + 4), std::move(*textures), std::move(*meshes),
-				std::move(*secondary)};
+	return Part{le32(entry, begin), le32(entry, begin + 4), std::move(*textures), std::move(*meshes), std::move(*secondary),
+				readScrolls(entry, begin + word(0x34), secondTable)};
 }
 
 }  // namespace

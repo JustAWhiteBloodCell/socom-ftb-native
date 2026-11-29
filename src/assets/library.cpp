@@ -245,7 +245,12 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 	}
 	const auto add = [&](std::size_t offset, const formats::Placement *placement) {
 		const auto object = std::span<const std::byte>(*data).subspan(offset, sizes.at(offset));
-		const auto mesh = formats::parseMesh(object);
+		auto mesh = formats::parseMesh(object);
+		if (mesh) {
+			for (const formats::Part &part : *parts) {
+				formats::applyScrolls(*mesh, part.scrolls);
+			}
+		}
 		if (!mesh) {
 			++asset.refused[mesh.error().message];
 		} else if (placement != nullptr) {

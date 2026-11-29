@@ -34,6 +34,18 @@ struct Drawable {
 	std::vector<render::Vertex> vertices;
 	std::map<std::uint32_t, render::Texture> textures;
 	std::vector<render::Batch> batches;
+	std::vector<std::size_t> source;  // of each batch, its place in the model
+
+	// Moves the textures that move. Batches are in another order than the model's, so each knows which it is.
+	void scroll(const assets::Asset &asset, float seconds) {
+		for (std::size_t i = 0; i < batches.size(); ++i) {
+			const auto &speed = asset.model.batches[source[i]].material.scroll;
+			for (std::size_t axis = 0; axis < 2; ++axis) {
+				// Kept small: far from 0 a float is too coarse for coordinates.
+				batches[i].material.uvShift[axis] = std::fmod(speed[axis] * seconds, 1.0f);
+			}
+		}
+	}
 
 	static std::expected<Drawable, render::Error> make(render::Renderer &renderer, const assets::Asset &asset) {
 		Drawable out;
@@ -61,9 +73,18 @@ struct Drawable {
 		}
 		// What is added to or taken from the picture has to come after what it lies on. The game's own order is
 		// not known, so apart from that the file's is kept.
-		std::ranges::stable_partition(out.batches, [](const render::Batch &b) {
-			return b.material.blend == render::Blend::None || b.material.blend == render::Blend::Mix;
+		for (std::size_t i = 0; i < out.batches.size(); ++i) {
+			out.source.push_back(i);
+		}
+		std::ranges::stable_partition(out.source, [&](std::size_t i) {
+			const render::Blend blend = out.batches[i].material.blend;
+			return blend == render::Blend::None || blend == render::Blend::Mix;
 		});
+		std::vector<render::Batch> sorted;
+		for (const std::size_t i : out.source) {
+			sorted.push_back(out.batches[i]);
+		}
+		out.batches = std::move(sorted);
 		return out;
 	}
 };
@@ -395,6 +416,8 @@ int main(int argc, char **argv) {
 			drawable->vertices[i].position = shown.vertices[i].position;
 			drawable->vertices[i].color = shown.vertices[i].color;
 		}
+		const float seconds = static_cast<float>(SDL_GetTicks()) / 1000;
+		drawable->scroll(asset, seconds);
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
 		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));

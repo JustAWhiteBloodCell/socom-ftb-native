@@ -7,12 +7,9 @@
 #include <span>
 #include <vector>
 
-#include "disc/disc.h"
+#include "formats/parts.h"
 
 namespace socom::formats {
-
-using disc::Error;
-using disc::ErrorCode;
 
 // The PSP's vertex format, decoded from the 24-bit argument of its command.
 struct VertexFormat {
@@ -45,17 +42,22 @@ struct Material {
 	bool writesDepth = true;
 	bool fogged = true;
 	std::array<float, 2> uvScale{1, 1};
-	std::array<float, 2> uvOffset{};  // where the game starts; it moves some
+	std::array<float, 2> uvOffset{};
+	std::array<float, 2> scroll{};  // how fast it moves, in textures a second; set by applyScrolls
 	std::array<std::uint8_t, 4> color{255, 255, 255, 255};  // RGBA, for vertices without one
 };
 
 // docs/re/meshes.md, Fireteam Bravo 2 layout only.
 struct Mesh {
+	std::uint32_t hash = 0;
 	std::array<std::array<float, 3>, 8> box{};
 	std::size_t firstGroup = 0;   // state blocks, and so lists, in the first group
 	std::vector<DrawList> lists;  // first group, then second
 	std::vector<Material> materials;  // one per list
 };
+
+// Sets the scroll of the materials that records of a part are for.
+void applyScrolls(Mesh &mesh, std::span<const Scroll> scrolls);
 
 // Parses one object of the first table. Vertices of every list are inside the object.
 [[nodiscard]] std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object);

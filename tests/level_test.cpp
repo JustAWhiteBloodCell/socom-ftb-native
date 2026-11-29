@@ -36,8 +36,8 @@ constexpr std::size_t kSize = 0xB00;
 constexpr std::size_t kLists = 0x700, kNodes = 0x740, kNodeSize = 0xE0;
 
 std::vector<Part> makeParts() {
-	Part other{.hash = 1, .kind = 2, .textures = {}, .meshes = {{0x10, 16}}, .secondary = {{0x80, 16}}};
-	Part part{.hash = kHash, .kind = 2, .textures = {}, .meshes = {{0x20, 16}, {0x30, 16}, {0x40, 16}, {0x50, 16}}, .secondary = {{0x90, 16}, {kParent, 0x60}}};
+	Part other{.hash = 1, .kind = 2, .textures = {}, .meshes = {{0x10, 16}}, .secondary = {{0x80, 16}}, .scrolls = {}};
+	Part part{.hash = kHash, .kind = 2, .textures = {}, .meshes = {{0x20, 16}, {0x30, 16}, {0x40, 16}, {0x50, 16}}, .secondary = {{0x90, 16}, {kParent, 0x60}}, .scrolls = {}};
 	return {other, part};
 }
 

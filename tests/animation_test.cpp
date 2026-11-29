@@ -223,7 +223,7 @@ Bytes makeEntry() {
 }
 
 void testSkeleton() {
-	const std::vector<formats::Part> parts{{.hash = 0, .kind = 0, .textures = {}, .meshes = {{0x40, 16}}, .secondary = {{0x80, 16}, {kTop, 0x100}}}};
+	const std::vector<formats::Part> parts{{.hash = 0, .kind = 0, .textures = {}, .meshes = {{0x40, 16}}, .secondary = {{0x80, 16}, {kTop, 0x100}}, .scrolls = {}}};
 	const auto find = [&](const Bytes &entry, std::size_t mesh) { return formats::findSkeleton(entry, parts, mesh); };
 	const auto found = find(makeEntry(), 0x40);
 	check(found && *found && (*found)->nodes.size() == 4, found ? "skeleton" : found.error().message);

@@ -148,6 +148,7 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 		return std::unexpected(unsupported("not the known layout"));
 	}
 	Mesh mesh;
+	mesh.hash = le32(object, 0x08);
 	for (std::size_t corner = 0; corner < mesh.box.size(); ++corner) {
 		for (std::size_t axis = 0; axis < 3; ++axis) {
 			mesh.box[corner][axis] = readFloat(object, 0x0C + 12 * corner + 4 * axis);
@@ -201,6 +202,14 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 		vertices += bytes;
 	}
 	return mesh;
+}
+
+void applyScrolls(Mesh &mesh, std::span<const Scroll> scrolls) {
+	for (const Scroll &scroll : scrolls) {
+		if (scroll.mesh == mesh.hash && scroll.block < mesh.materials.size()) {
+			mesh.materials[scroll.block].scroll = scroll.speed;
+		}
+	}
 }
 
 std::array<float, 3> position(std::span<const std::byte> object, const DrawList &list, std::size_t index) {

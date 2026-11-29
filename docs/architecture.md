@@ -76,3 +76,5 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   the simulation will pose by its own steps. The root of a clip stays in place.
 - **D28** Fog is worked out for each vertex, as the PSP does, in both modes. A level is drawn in region order, so its
   sky comes first, and node objects last.
+- **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it
+  looks as on Fireteam Bravo 2; otherwise a part has none.

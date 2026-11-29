@@ -60,6 +60,7 @@ struct Material {
 	bool hideClockwise = false;  // as they appear on the screen
 	bool writeDepth = true;
 	bool fogged = false;        // by the scene's fog
+	std::array<float, 2> uvShift{};  // added to the texture coordinates
 	bool discardClear = false;  // skip pixels whose alpha is 0
 };
 

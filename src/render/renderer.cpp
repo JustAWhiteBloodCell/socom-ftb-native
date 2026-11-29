@@ -29,13 +29,14 @@ constexpr std::uint32_t kFragmentCode[] =
 struct VertexPush {
 	Matrix transform;
 	std::array<float, 2> fog;
+	std::array<float, 2> uvShift;
 };
 struct FragmentPush {
 	std::array<float, 3> fogColor;
 	std::uint32_t discardClear;
 };
 constexpr std::uint32_t kFragmentPush = 80;
-static_assert(sizeof(VertexPush) == 72 && sizeof(FragmentPush) == 16);
+static_assert(sizeof(VertexPush) == kFragmentPush && sizeof(FragmentPush) == 16);
 
 std::expected<ShaderHandle, Error> makeShader(const Device &device, std::span<const std::uint32_t> code) {
 	VkShaderModuleCreateInfo info{};
@@ -313,7 +314,7 @@ std::expected<void, Error> Renderer::record(VkCommandBuffer commands, const Scen
 	if (draws) {
 		const float range = scene.fog.end - scene.fog.start;
 		const bool foggy = range > 0;
-		VertexPush vertexPush{scene.transform, {}};
+		VertexPush vertexPush{scene.transform, {}, {}};
 		FragmentPush fragmentPush{scene.fog.color, 0};
 		const VkBuffer buffer = vertices_->handle.get();
 		const VkDeviceSize offset = 0;
@@ -328,6 +329,7 @@ std::expected<void, Error> Renderer::record(VkCommandBuffer commands, const Scen
 			vkCmdSetDepthWriteEnable(commands, material.writeDepth ? VK_TRUE : VK_FALSE);
 			// Without fog all of it is seen.
 			vertexPush.fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
+			vertexPush.uvShift = material.uvShift;
 			fragmentPush.discardClear = material.discardClear ? 1 : 0;
 			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertexPush), &vertexPush);
 			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(fragmentPush), &fragmentPush);

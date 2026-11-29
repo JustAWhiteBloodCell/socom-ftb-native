@@ -13,5 +13,5 @@ file of a disc. Say that it is static.
 
 Findings: [actions.md](actions.md), [animations.md](animations.md), [disc-ftb2.md](disc-ftb2.md),
 [fog.md](fog.md), [levels.md](levels.md), [lighting.md](lighting.md), [meshes.md](meshes.md),
-[parts.md](parts.md), [skeletons.md](skeletons.md), [textures.md](textures.md), [zar.md](zar.md),
-[zdb.md](zdb.md).
+[parts.md](parts.md), [scrolls.md](scrolls.md), [skeletons.md](skeletons.md), [textures.md](textures.md),
+[zar.md](zar.md), [zdb.md](zdb.md).
