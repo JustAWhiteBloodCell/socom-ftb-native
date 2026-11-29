@@ -85,7 +85,8 @@ with 0, all 5,722 jumps lead to instructions (confirmed).
 | 9A, 9F | One byte |
 
 The others on the disc: 6, 7, 0A to 0F, 10 to 15, 17, 18, 1C, 1D, 20 to 23, 26, 32. Their numbers are SWF 4's, and reading them with
-its meanings (play, stop, arithmetic, compare, get and set variable, properties) gives sensible programs (likely; not run one by one).
+its meanings (play, stop, arithmetic, compare, get and set variable, properties) gives sensible programs. The engine runs them so, and seven movies
+play as in PPSSPP ([ui-menus.md](ui-menus.md)), which confirms those that these use; not each was tested alone.
 
 ## Meshes
 

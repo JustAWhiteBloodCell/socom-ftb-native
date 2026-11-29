@@ -27,6 +27,9 @@ struct Screens {
 // The first FSHl entry of a file of the disc. Any case of letters.
 [[nodiscard]] std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file);
 
+// Its movies alone.
+[[nodiscard]] std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file);
+
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);
 

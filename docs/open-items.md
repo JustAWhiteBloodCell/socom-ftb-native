@@ -50,8 +50,9 @@
   starts is not read from the disc, so `--at` gives it. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
-- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): the engine draws movies as they are at one moment (`socom_ui_shot`), with no player, input or HUD. Pictures that
+- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `ui::Player` plays menus, but nothing opens, joins or feeds them yet: what the program gives by name and what movies ask for (`ui::Host`) exists
+  only in tests, and `socom_play` shows no menu or HUD. A picture in a text is taken from its first frame. Pictures that
   code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
-  parts are at the end of each ui spec; most opcodes are read by their public meaning and were not run one by one.
+  parts are at the end of each ui spec.

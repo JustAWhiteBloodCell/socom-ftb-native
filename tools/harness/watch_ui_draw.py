@@ -15,7 +15,7 @@ from watch_ui_common import (PLAIN, RECTANGLES, STATES, TEXTURED, TRIANGLES, Cla
                              loaded, placements, stick)
 
 SHAPE, TEXT = 1, 5
-FRAMES = ("ui-lobby", "ui-briefing", "ui-deploy", "mission-stand")
+FRAMES = (("ui-lobby", ()), ("ui-lobby", ("down",) * 3), ("ui-briefing", ()), ("ui-deploy", ()), ("mission-stand", ()))
 # Code can move, color and replace: a picture in a text, a dimmer, a bar, the picture of a mission.
 SHARES = {"its matrix is the product of those on a way to it in the movie": 0.95, "its color is its own times those on the way": 0.97,
           "with the library's texture of its number": 0.98, "the baseline is the text's size under its place": 0.95,
@@ -43,7 +43,7 @@ def glyph_run(psp, draw, lib):
     return number, out
 
 
-WRAP = 80  # a line is ended this much before the room for text that is not wrapped
+WRAP, SPACE = 100, 32  # wrapped lines have this much less room, and those after a break a space less
 
 
 def width(row, table):
@@ -68,6 +68,7 @@ def placed(row, table, text, align):
 
 def wrapped(rows, table, text):
     room = box(text)[1] - WRAP
+    broken = 0
     for row, after in zip(rows, rows[1:]):
         line = list(row)
         ended = line[-1][0] != 32
@@ -78,11 +79,12 @@ def wrapped(rows, table, text):
             if g[0] == 32:
                 break
             word.append(g)
-        if line and width(line, table) > room:
-            return False
         # A line that does not end in a space was ended by a line mark.
-        if not ended and word and width(row, table) + width(word, table) <= room:
+        if not ended and line and broken + width(line, table) > room:
             return False
+        if not ended and word and broken + width(row, table) + width(word, table) <= room:
+            return False
+        broken = 0 if ended else table[SPACE]
     return True
 
 
@@ -107,9 +109,11 @@ def main(disc, directory):
 
     with launch(disc, stopped=True) as psp:
         psp.run_for(1_000_000)
-        for name in FRAMES:
+        for name, presses in FRAMES:
             psp.load(STATES / f"{name}.ppst")
             stick(psp)
+            for button in presses:
+                psp.press(button, 4, 300_000)
             psp.run_for(200_000)
             here = loaded(psp, libs)
             if not here:
@@ -218,7 +222,7 @@ def main(disc, directory):
                     if aligned and not (as_left and any(aligned) and any(as_left)):
                         count(any(aligned), "each line is at the left, right or middle, as the flags say")
                     if wraps:
-                        count(any(wraps), "wrapped lines fit the box less 80, and the next word would not have")
+                        count(any(wraps), "wrapped lines fit the box less 100, those after a break less a space, and the next word would not have")
                     tally["of them also without the size"] += offby
     claims.check(tally["of them in place by the last matrix alone"] < 0.5 * tally["its matrix is the product of those on a way to it in the movie"],
                  "control: the last matrix alone puts less than half in place")

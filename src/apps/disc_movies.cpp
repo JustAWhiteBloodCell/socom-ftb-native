@@ -1,12 +1,25 @@
-// Parses every library of movies and the table of texts on a disc, decodes their textures, and draws every frame of every movie.
+// Parses every library of movies and the table of texts on a disc, decodes their textures, draws every frame of every movie,
+// and plays every movie for some time with buttons pressed, giving it nothing of the program's.
 #include <cstdio>
 #include <map>
 
 #include "formats/texts.h"
 #include "formats/zdb.h"
-#include "ui/still.h"
+#include "ui/player.h"
 
 using namespace socom;
+
+namespace {
+
+class NoHost final : public ui::Host {
+public:
+	std::size_t calls = 0;
+	std::optional<ui::Value> get(std::string_view) const override { return std::nullopt; }
+	bool set(std::string_view, const ui::Value &) override { return false; }
+	void call(std::string_view, std::string_view) override { ++calls; }
+};
+
+}  // namespace
 
 int main(int argc, char **argv) {
 	if (argc != 2) {
@@ -83,6 +96,30 @@ int main(int argc, char **argv) {
 		}
 		std::printf("%s: %zu movies, %zu textures, %zu fonts; %zu frames with %zu draws, at most %zu\n", path.c_str(), library.movies.size(),
 					library.textures.size(), library.fonts.size(), frames, draws, most);
+	}
+	for (const auto &[path, library] : libraries) {
+		std::uint32_t problems = 0;
+		NoHost host;
+		for (const formats::Movie &movie : library.movies) {
+			const ui::Player player(library, movie, texts ? &*texts : nullptr);
+			ui::PlayerState state;
+			for (std::uint32_t step = 0; step < 400; ++step) {
+				// Each condition in turn, with pauses.
+				player.step(state, step % 10 == 5 ? 1u << (step / 10 % 13) : 0, host);
+				const auto drawn = player.draw(state, host);
+				if (!drawn) {
+					++refused[drawn.error().message];
+				}
+			}
+			if (const auto again = player.load(player.save(state)); !again || *again != state) {
+				++refused["a state that did not come back"];
+			}
+			problems += state.problems;
+		}
+		std::printf("%s: played with %zu calls and %u problems\n", path.c_str(), host.calls, problems);
+		if (problems != 0) {
+			++refused["problems of code"];
+		}
 	}
 	std::printf("%zu texts\n", texts ? texts->size() : 0);
 	for (const auto &[reason, count] : refused) {

@@ -1,7 +1,7 @@
 # Interface: texts and fonts
 
 FTB2. Static: `tools/re/check_ui_text.py`, the one LOCZ entry and the 12 fonts of the five libraries. Live: `tools/harness/watch_ui_draw.py`
-(layout, 24 of 24 claims) and `watch_ui_menus.py check` (contents, 37 of 37). `compare_ui.py`: the engine lays out every text of four menus as
+(layout, 24 of 24 claims) and `watch_ui_menus.py check` (contents, 38 of 38). `compare_ui.py`: the engine lays out every text of four menus as
 PPSSPP does, from this file ([ui-drawing.md](ui-drawing.md)).
 
 ## The table of texts
@@ -64,7 +64,14 @@ another size in each.
 - The next glyph is advance x scale on, cut to a whole unit. Scale is 1, or size / 1024 for the scalable font.
 - Lines are the size apart; the leading does not count.
 - Room is right - 40 - left. Right aligned: ends there. Middle: half of what is left. Both rounded to pixels, but not for the scalable font. Spaces at a line's end count.
-- Wrapping is at words, when the word's end would go beyond room - 80. That a line of 2,120 units is kept and one of 2,180 broken, with a room of 2,250, is confirmed; a limit
-  between 70 and 93 fits all that was seen, and 80 is likely. A word that is too long alone starts a second line even from the first (one-off). A field without 1800 neither wraps nor cuts: long text runs out of its box (one-off).
+- Wrapping is at words, when the word's end would go beyond **room - 100**. Lines that come from such a break have **the width of a space less**: the game seems to
+  count the space it broke at. Confirmed: first lines of 2,140 units kept and of 2,180 broken with a room of 2,250, later ones of 2,080 and 2,120, and every text
+  of the menus that were compared. Any limit from room - 109 to room - 91 fits. A word that is too long alone starts a second line even from the first (one-off).
+  A field without 1800 neither wraps nor cuts: long text runs out of its box (one-off).
 
 A change of the table's bytes shows only when a movie takes the text anew: fields keep their glyphs (one-off).
+
+## Wrong turns
+
+- The limit was first taken as room - 80, then as room - 60 with room for a space after the word. Both fit every text seen until the next
+  one. What told was a sweep of made-up texts, and then that all that did not fit were later lines.
