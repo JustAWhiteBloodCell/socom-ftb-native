@@ -107,26 +107,6 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 	return {};
 }
 
-// The only child of the part's last second-table object, if it has the part's hash.
-std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part) {
-	if (part.secondary.empty()) {
-		return std::nullopt;
-	}
-	const std::size_t parent = part.secondary.back().offset;
-	if (!fits(entry, parent, kParent)) {
-		return std::nullopt;
-	}
-	const std::size_t begin = le32(entry, parent + 0x50), end = le32(entry, parent + 0x54);
-	if (end != begin + 4 || !fits(entry, begin, 4)) {
-		return std::nullopt;
-	}
-	const std::size_t world = le32(entry, begin);
-	if (!fits(entry, world, 8) || le32(entry, world + 4) != part.hash) {
-		return std::nullopt;
-	}
-	return world;
-}
-
 struct Cell {
 	std::size_t firstMesh;
 	std::size_t meshes;
@@ -249,6 +229,25 @@ std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::siz
 }
 
 }  // namespace
+
+std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part) {
+	if (part.secondary.empty()) {
+		return std::nullopt;
+	}
+	const std::size_t parent = part.secondary.back().offset;
+	if (!fits(entry, parent, kParent)) {
+		return std::nullopt;
+	}
+	const std::size_t begin = le32(entry, parent + 0x50), end = le32(entry, parent + 0x54);
+	if (end != begin + 4 || !fits(entry, begin, 4)) {
+		return std::nullopt;
+	}
+	const std::size_t world = le32(entry, begin);
+	if (!fits(entry, world, 8) || le32(entry, world + 4) != part.hash) {
+		return std::nullopt;
+	}
+	return world;
+}
 
 std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
 													   const std::set<std::uint32_t> &hide) {

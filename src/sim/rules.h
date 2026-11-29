@@ -1,0 +1,55 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+// Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
+// are not known from the game.
+namespace socom::sim::rules {
+
+inline constexpr float kStep = 1.0f / 60;  // ours: the game has no fixed step
+
+// gameplay-collision.md
+inline constexpr float kBody = 6;           // radius of the sphere that stands
+inline constexpr float kWall = 6.3f;        // how near to a wall
+inline constexpr float kGround = 0.7660f;   // what is less up than this is too steep to stand on
+inline constexpr std::uint32_t kWater = 15, kSoft = 21;  // materials
+inline constexpr float kSink = 0.8f;        // into the soft one
+inline constexpr float kClimb = 6.5f;       // ours: how high a step is; the game's data has that number, but no effect of it was found
+inline constexpr float kSlide = 100;        // ours: how fast down what is too steep
+
+// gameplay-player.md
+inline constexpr float kGravity = 235;
+inline constexpr float kFastest = 10000, kLowest = 100000;  // ours: of falling
+inline constexpr int kDeadZone = 25;
+inline constexpr float kStickRange = 103;
+inline constexpr float kLeastStick = 0.001f;  // squared
+struct Speeds {
+	float forward, back, side;
+};
+inline constexpr std::array<Speeds, 3> kSpeeds{{{65, 37, 65}, {65, 37, 65}, {11, 11, 5.5f}}};  // standing, crouching, prone
+inline constexpr std::array<float, 3> kTurn{4.0f / 3, 1, 2.0f / 3}, kTurnMoving{1, 1, 0.5f};
+// Turning while going forward, by how far the stick is past its dead zone. Between them it is ours.
+struct TurnPoint {
+	float counts, full, half;
+};
+inline constexpr std::array<TurnPoint, 12> kTurnPoints{{{0, 0, 0}, {7, 0.0578f, 0.0562f}, {13, 0.1061f, 0.0981f}, {20, 0.1604f, 0.1405f},
+	{32, 0.2492f, 0.2120f}, {45, 0.3481f, 0.3078f}, {58, 0.4671f, 0.4477f}, {71, 0.6322f, 0.6842f}, {83, 0.8614f, 1.0759f}, {90, 1.0493f, 1.4320f},
+	{96, 1.2550f, 1.8435f}, {102, 1.5137f, 2.3804f}}};
+// How long a change of stance takes: standing to crouching, crouching to prone, prone to standing.
+inline constexpr std::array<float, 3> kStanceChange{0.797f, 0.820f, 0.918f};
+
+// speeding-up.md
+inline constexpr float kGain = 5, kGainNear = 1000;
+inline constexpr float kLocked = 0.6f;  // with target lock held
+// Going back and aside, in degrees from aside: where it starts to count as backing, and where it ends.
+inline constexpr float kBacking = 35, kNotBacking = 10;
+inline constexpr float kWading = 0.05f;        // slower by that for each unit that the feet are under water
+inline constexpr float kSlowestWading = 0.3f;  // ours: no deeper water was seen
+inline constexpr float kAcross = 1.25f;  // crawling: how much more the other way it takes to change the way
+
+// gameplay-camera.md
+inline constexpr float kPitchRate = 60 * 0.0174533f;
+inline constexpr float kPitchRest = -1.7f * 0.0174533f, kPitchLow = -70.6f * 0.0174533f, kPitchHigh = 59.4f * 0.0174533f;
+
+}  // namespace socom::sim::rules

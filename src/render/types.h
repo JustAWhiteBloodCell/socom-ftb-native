@@ -62,6 +62,7 @@ struct Material {
 	bool fogged = false;        // by the scene's fog
 	std::array<float, 2> uvShift{};  // added to the texture coordinates
 	bool discardClear = false;  // skip pixels whose alpha is 0
+	bool flat = false;  // positions are clip coordinates already: the scene's transform is not used
 };
 
 // Indices first to first + count are drawn with the material.
