@@ -52,6 +52,7 @@ def check_blends(entry, claim, totals):
             inner.add(clip)
             w, f = struct.unpack_from("<24I", entry, clip), struct.unpack_from("<24f", entry, clip)
             claim(w[8] & 255 > 0 and f[13] >= 0 and not w[7], "a blend's clip is not empty")
+            claim(bool(w[22] >> 20 & 1), "a clip of a blend repeats")
             totals["clips of blends that stay in place"] += f[13] == 0
             claim(abs(f[12] * f[13] - 100 * f[11]) < 0.02 * 100 * f[11] if f[13] else True, "30 is a hundred times the length by what is at 34")
         totals["blends"] += 1
@@ -85,6 +86,8 @@ def main():
                 frames = w[8] & 255
                 claim(frames > 0 and 0 < f[11] < 100 or frames == count == f[11] == 0, "frames in byte 20 and a length at 2C, or an empty clip")
                 totals["empty clips"] += frames == 0
+                claim(frames == 0 or 0 < f[15] < 1, "a clip has a time of fading, below a second")
+                totals["clips that repeat"] += bool(w[22] >> 20 & 1)
                 claim((w[9], frames) not in hashes, "hashes at 24 differ, but for an empty clip and one of its blend")
                 hashes.add((w[9], frames))
                 bones = set()

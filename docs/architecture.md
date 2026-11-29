@@ -85,3 +85,5 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   the simulation can take it from its own seeded state.
 - **D32** A pose is made from a mix of clips and a place in their turn. Whoever plays keeps that place and adds
   `turnsPerSecond` times its step, so the simulation can save it, and a change of speed does not make the pose jump.
+- **D33** `convert::Motion` is all that an animated character's next step depends on, the pose it fades from included, as plain
+  data. It steps by a time that its caller gives. A change of mind in the middle of a fade fades from what is shown.

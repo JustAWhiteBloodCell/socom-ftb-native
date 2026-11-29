@@ -1,7 +1,8 @@
 # BONE entries: animation clips
 
 FTB2 only. Evidence: `tools/re/check_animations.py` on all 4 entries (466 clips, 8,343 tracks), no exceptions; live,
-`tools/harness/watch_animation.py` on two frames of one mission, and `tools/harness/watch_walk.py`, 39 of 39 claims. Little-endian.
+`tools/harness/watch_animation.py` on two frames of one mission, `tools/harness/watch_walk.py`, 39 of 39 claims, and
+`tools/harness/watch_changes.py`, 35 of 35. Little-endian.
 
 | Offset | Meaning | Confidence |
 |---|---|---|
@@ -21,6 +22,8 @@ A clip:
 | 2C | Length in seconds | confirmed |
 | 30 | 100 times the length by 34, where that is not 0 (checked for clips of blends) | confirmed, not used |
 | 34 | How far one turn of it carries a character, 0 if it stays in place | confirmed, live, for clips of blends |
+| 3C | How long changing to it takes, in seconds | confirmed, live, for the clips seen |
+| 58 | Bit 20: it repeats. Set in all 98 clips of blends and in 78 others, by their names nearly all stances | confirmed, live, for the clips seen |
 | 58 | Low 10 bits: the number that animation sets call it by | confirmed, see [animsets.md](animsets.md) |
 | others | Unknown | unknown |
 
@@ -55,7 +58,7 @@ no clip's pose, perhaps between two. Single bones can be off in others: the game
 
 One-off, with one clip over 2.8 seconds: the frame is the time times the number of frames divided by the length, the last
 frame leads back to the first, and between frames the rotations are mixed evenly and made to have length 1 again
-(likely). Whether every clip repeats is not known.
+(likely). That is of clips that repeat.
 
 One-off, two characters in that clip: the first bone's position is its track's, within 0.001 units, as if the root were at zero. The other bones
 keep the position of the rest pose, not their track's (0.0003 against 0.0035). The root's track has positions that
@@ -80,5 +83,34 @@ at C (confirmed by the script's use). Standing still, one clip in its own length
 The ends of the ranges of walking forward and back are the player's top speeds, 65 and 37 (one-off), which were measured
 on their own.
 
-Not watched: diagonal walks, other characters, swimming and the other blends whose clips stay in place (18 clips),
-starting, stopping, and how the game goes from one animation to another.
+The speed that picks and weighs the clips is the one aimed at; the one that turns them is the actual one, the length of the
+velocity, and no more than the blend's highest (all in `watch_changes.py`).
+
+Not watched: other characters, swimming and the other blends whose clips stay in place (18 clips).
+
+## How one animation changes to another
+
+Watched on the player in one mission: 42 changes of starting, stopping, turning round, going sideways, changing speed and
+stance. The rule below was followed from the clips the game chose, the speeds and the times of the frames, and compared with
+the game in every frame: 2,145 places in the turn within 0.0005 and 862 shares of the new pose within 0.001 (confirmed, both
+of the player only).
+
+- At a change the pose that is shown is kept, and faded from. The new animation's pose moves on meanwhile. With the share x of the time that
+  is over, the frame of the change included, a fade into a clip is 2 x^2 up to the middle and 1 - 2 (1 - x)^2 after it, and into a blend x.
+  Rotations are mixed and made to have length 1, the first bone's position is mixed.
+- Into a clip it takes the clip's time (3C). Into a blend 0.15 seconds; 0.3 if the player goes backwards before or after;
+  0.17 prone. Those three were not found in the files, so others may have other ones.
+- While a blend is played and the velocity is 10 or more off the one aimed at, on the axis where it is most, the fade is taken up again in every
+  frame: from the pose shown, with 0.15 seconds. Not in the frame of the change. In all but 4 frames, too close to tell.
+- Between two animations that repeat the place in the turn is kept. Else it starts at 0.
+- A clip that does not repeat shows its first frame in the frame of the change, goes n / (n - 1) / length turns a second, n its
+  frames, and stays at its last frame, (n - 1) / n. The game then picks the next one.
+- Getting up from prone plays a clip from its last frame to its first. How the game knows is unknown.
+- When the velocity goes through zero, the standing clip can be played for one frame. The blend after it fades as if it had gone on.
+
+Not explained: from going back to going sideways, the fade stopped being taken up again as if 62.15 were aimed at; the player ended at 64.37.
+
+The player's object has the addresses of its 20 bones from 1140 on, in the order of the skeleton. A bone: its position at 0, the
+one it fades from at 10, its rotation at 20 and the one it fades from at 30 (confirmed by the script's use).
+
+Not watched: when the game changes, for other characters and other actions, and what the fields 40 to 54 say.

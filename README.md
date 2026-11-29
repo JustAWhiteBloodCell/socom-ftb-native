@@ -26,7 +26,7 @@ its owners and is not covered by the license below. The software driver drew the
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Skinning and animation clips | Works, with walking and running mixed by speed; no change from one animation to another. Names known for 140 of 367 clips |
+| Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Walking about: stick, speeds, turning, camera, collision | Known for one mission, not in the engine ([spec](docs/re/gameplay-player.md)) |

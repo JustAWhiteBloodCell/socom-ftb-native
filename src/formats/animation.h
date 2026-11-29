@@ -26,6 +26,8 @@ struct Clip {
 	std::size_t frames = 0;
 	float seconds = 0;
 	float distance = 0;        // how far one turn of it carries a character; 0: it stays in place
+	float fade = 0;            // how long changing to it takes, in seconds
+	bool repeats = false;
 	bool ofBlend = false;      // only played as part of one; its number is that of the first one
 	std::vector<Track> tracks;
 };

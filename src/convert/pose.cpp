@@ -96,47 +96,84 @@ float turnsPerSecond(std::span<const Share> shares, float speed) {
 	return turns;
 }
 
-std::vector<Matrix> pose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns) {
-	const std::size_t count = skeleton.nodes.size();
+LocalPose localPose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns) {
 	const float place = turns - std::floor(turns);
-	std::vector<Matrix> rest(count), posed(count), out;
-	for (std::size_t i = 0; i < count; ++i) {
-		const formats::SkeletonNode &node = skeleton.nodes[i];
-		Matrix local = node.rest;
-		std::array<float, 4> turn{};
-		std::array<float, 3> moved{};
+	LocalPose out;
+	for (std::size_t i = 0; i < skeleton.nodes.size(); ++i) {
+		LocalPose::Node node;
 		float weight = 0;
 		for (const Share &share : i > 0 ? shares : std::span<const Share>{}) {
-			const auto track = std::ranges::find(share.clip->tracks, node.hash, &formats::Track::bone);
+			const auto track = std::ranges::find(share.clip->tracks, skeleton.nodes[i].hash, &formats::Track::bone);
 			if (track == share.clip->tracks.end()) {
 				continue;
 			}
 			const float frame = place * static_cast<float>(share.clip->frames);
 			const auto q = unit(at(track->rotations, frame));
-			const float dot = q[0] * turn[0] + q[1] * turn[1] + q[2] * turn[2] + q[3] * turn[3];
+			const float dot = q[0] * node.turn[0] + q[1] * node.turn[1] + q[2] * node.turn[2] + q[3] * node.turn[3];
 			for (std::size_t k = 0; k < 4; ++k) {
-				turn[k] += (dot < 0 ? -q[k] : q[k]) * share.weight;
+				node.turn[k] += (dot < 0 ? -q[k] : q[k]) * share.weight;
 			}
 			const auto p = at(track->positions, frame);
 			for (std::size_t k = 0; k < 3; ++k) {
-				moved[k] += p[k] * share.weight;
+				node.position[k] += p[k] * share.weight;
 			}
 			weight += share.weight;
 		}
 		if (weight > 0) {
-			local = rotation(turn);
+			node.moved = true;
+			node.turn = unit(node.turn);
+			for (float &value : node.position) {
+				value /= weight;
+			}
+		}
+		out.nodes.push_back(node);
+	}
+	return out;
+}
+
+LocalPose fade(const LocalPose &from, const LocalPose &to, float share) {
+	LocalPose out = to;
+	for (std::size_t i = 0; i < std::min(from.nodes.size(), to.nodes.size()); ++i) {
+		const LocalPose::Node &a = from.nodes[i], &b = to.nodes[i];
+		if (!a.moved || !b.moved) {
+			continue;  // Nothing to fade between.
+		}
+		const float dot = a.turn[0] * b.turn[0] + a.turn[1] * b.turn[1] + a.turn[2] * b.turn[2] + a.turn[3] * b.turn[3];
+		for (std::size_t k = 0; k < 4; ++k) {
+			out.nodes[i].turn[k] = a.turn[k] * (1 - share) + (dot < 0 ? -b.turn[k] : b.turn[k]) * share;
+		}
+		out.nodes[i].turn = unit(out.nodes[i].turn);
+		for (std::size_t k = 0; k < 3; ++k) {
+			out.nodes[i].position[k] = a.position[k] * (1 - share) + b.position[k] * share;
+		}
+	}
+	return out;
+}
+
+std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose) {
+	const std::size_t count = skeleton.nodes.size();
+	std::vector<Matrix> rest(count), posed(count), out;
+	for (std::size_t i = 0; i < count; ++i) {
+		const formats::SkeletonNode &node = skeleton.nodes[i];
+		Matrix local = node.rest;
+		if (i < pose.nodes.size() && pose.nodes[i].moved) {
+			local = rotation(pose.nodes[i].turn);
 			// Only the first bone takes its position from the clip. The root stays, and the rest are rigid.
 			for (std::size_t k = 0; k < 3; ++k) {
-				local[12 + k] = i == 1 ? 0 : i == kFirstBone ? moved[k] / weight : node.rest[12 + k];
+				local[12 + k] = i == 1 ? 0 : i == kFirstBone ? pose.nodes[i].position[k] : node.rest[12 + k];
 			}
 		}
 		rest[i] = i == 0 ? node.rest : formats::node::multiply(node.rest, rest[node.parent]);
 		posed[i] = i == 0 ? local : formats::node::multiply(local, posed[node.parent]);
 		if (i >= kFirstBone) {
-			out.push_back(shares.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(rest[i]), posed[i]));
+			out.push_back(pose.nodes.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(rest[i]), posed[i]));
 		}
 	}
 	return out;
+}
+
+std::vector<Matrix> pose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns) {
+	return matrices(skeleton, shares.empty() ? LocalPose{} : localPose(skeleton, shares, turns));
 }
 
 std::vector<Matrix> pose(const formats::Skeleton &skeleton, const formats::Clip *clip, float seconds) {

@@ -10,6 +10,7 @@
 #include <tuple>
 
 #include "assets/library.h"
+#include "convert/motion.h"
 #include "formats/names.h"
 #include "platform/window.h"
 
@@ -404,14 +405,38 @@ int main(int argc, char **argv) {
 		return {c[0], c[1], c[2], 1};
 	};
 
-	const auto shares = [&]() -> std::vector<convert::Share> {
-		return blend ? convert::mix(animations, animations.blends[*blend], speed) : clip ? std::vector<convert::Share>{{&animations.clips[*clip], 1}} : std::vector<convert::Share>{};
+	// What each piece does. The viewer's speed is always what is aimed at.
+	std::vector<convert::Motion> motions;
+	const auto playAll = [&] {
+		motions.resize(asset.pieces.size());
+		if (!clip && !blend) {
+			motions.assign(asset.pieces.size(), {});
+			return;
+		}
+		const convert::Animation animation{blend.has_value(), blend ? *blend : *clip, false};
+		for (convert::Motion &motion : motions) {
+			convert::play(animations, motion, animation);
+		}
 	};
-	// A single clip is played in its own length, a blend as fast as it goes.
-	const auto turnsPerSecond = [&] { return blend ? convert::turnsPerSecond(shares(), speed) : clip ? 1 / animations.clips[*clip].seconds : 0; };
-	const auto animate = [&](Drawable &drawable, const render::Matrix &seen, float seconds, float turns) {
+	const auto stepMotions = [&](float seconds) {
+		for (std::size_t i = 0; i < motions.size(); ++i) {
+			if (asset.pieces[i].skeleton) {
+				// To see a clip that does not repeat again.
+				if (motions[i].ended && motions[i].playing) {
+					convert::play(animations, motions[i], *motions[i].playing);
+				}
+				convert::step(animations, *asset.pieces[i].skeleton, motions[i], {speed, speed, 0}, seconds);
+			}
+		}
+	};
+	const auto turnsPerSecond = [&] { return blend ? convert::turnsPerSecond(convert::mix(animations, animations.blends[*blend], speed), speed) : 0; };
+	const auto animate = [&](Drawable &drawable, const render::Matrix &seen, float seconds) {
 		// Only vertices move: the triangles and materials stay as they are.
-		const convert::Model moved = (clip || blend) && !asset.pieces.empty() ? assets::posed(asset, shares(), turns) : convert::Model{};
+		std::vector<std::vector<convert::Matrix>> bones;
+		for (std::size_t i = 0; i < motions.size() && (clip || blend); ++i) {
+			bones.push_back(asset.pieces[i].skeleton ? convert::matrices(*asset.pieces[i].skeleton, motions[i].shown) : std::vector<convert::Matrix>{});
+		}
+		const convert::Model moved = bones.empty() ? convert::Model{} : assets::posed(asset, bones);
 		const convert::Model &shown = moved.vertices.empty() ? asset.model : moved;
 		for (std::size_t i = 0; i < drawable.vertices.size(); ++i) {
 			drawable.vertices[i].position = shown.vertices[i].position;
@@ -429,7 +454,10 @@ int main(int argc, char **argv) {
 		auto renderer = render::Renderer::create(**device, settings);
 		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
 		if (drawable) {
-			animate(*drawable, matrix.value_or(camera.matrix()), pictureTime, pictureTime * turnsPerSecond());
+			playAll();
+			stepMotions(0);
+			stepMotions(pictureTime);
+			animate(*drawable, matrix.value_or(camera.matrix()), pictureTime);
 		}
 		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear(), drawable->batches, fog()})
 							  : std::unexpected(drawable.error());
@@ -475,9 +503,9 @@ int main(int argc, char **argv) {
 	if (auto done = remake(true); !done) {
 		return fail(done.error().message);
 	}
-	float turns = 0, before = static_cast<float>(SDL_GetTicks()) / 1000;
+	float before = static_cast<float>(SDL_GetTicks()) / 1000;
 	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
-		bool clipChanged = frame == 0 && (clip || blend);
+		bool clipChanged = frame == 0 && (clip || blend), speedChanged = false;
 		bool reload = false, keepCamera = false, remakeRenderer = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -515,11 +543,12 @@ int main(int argc, char **argv) {
 				case SDLK_B:
 					clip.reset();
 					blend.reset();
+					playAll();
 					break;
 				case SDLK_X:
 				case SDLK_Z:
 					speed = std::max(speed + (event.key.key == SDLK_X ? 2.0f : -2.0f), 0.0f);
-					clipChanged = blend.has_value();
+					clipChanged = speedChanged = blend.has_value();
 					break;
 				case SDLK_R: camera = Camera::over(asset.model, yaw, pitch, distance); break;
 				case SDLK_N:
@@ -557,12 +586,20 @@ int main(int argc, char **argv) {
 				return fail(done.error().message);
 			}
 		}
+		if (clipChanged || reload) {
+			if (reload) {
+				motions.clear();
+			}
+			if (!speedChanged || reload) {
+				playAll();
+			}
+		}
 		if (clipChanged) {
 			if (blend) {
 				const formats::Blend &now = animations.blends[*blend];
 				std::printf("blend %zu of %zu: %s, number %u, at speed %.1f, %.3f turns a second:", *blend + 1, animations.blends.size(), nameOf(now.hash).c_str(),
 							now.number, static_cast<double>(speed), static_cast<double>(turnsPerSecond()));
-				for (const convert::Share &share : shares()) {
+				for (const convert::Share &share : convert::mix(animations, now, speed)) {
 					std::printf(" %08x %.3f", share.clip->hash, static_cast<double>(share.weight));
 				}
 				std::printf("\n");
@@ -574,10 +611,9 @@ int main(int argc, char **argv) {
 			std::fflush(stdout);
 		}
 		const float now = static_cast<float>(SDL_GetTicks()) / 1000;
-		turns += (now - before) * turnsPerSecond();
-		turns -= std::floor(turns);
+		stepMotions(now - before);
 		before = now;
-		animate(*drawable, camera.matrix(), now, turns);
+		animate(*drawable, camera.matrix(), now);
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
 		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));

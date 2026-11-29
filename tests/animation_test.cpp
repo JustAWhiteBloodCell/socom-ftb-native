@@ -7,7 +7,7 @@
 #include <random>
 #include <string>
 
-#include "convert/pose.h"
+#include "convert/motion.h"
 #include "formats/animset.h"
 #include "formats/names.h"
 
@@ -45,6 +45,7 @@ Bytes makeClips() {
 	put(out, 0x44, 0xCAFE);
 	putFloat(out, 0x4C, 3);
 	putFloat(out, 0x54, 12.5f);
+	putFloat(out, 0x5C, 0.4f);
 	put(out, 0x78, 0x5432D7F1);  // number 0x3F1, below bits that are not part of it
 	put(out, 0xA0, 0x2000FC00);
 	const std::uint32_t tracks[2][4] = {{0xA, 0x110, 0x120, 0x00080006}, {0xB, 0x130, 0x138, 0x00040003}};
@@ -83,7 +84,7 @@ void testParse() {
 		return;
 	}
 	const formats::Clip &c = parsed->clips.front();
-	check(c.hash == 0xCAFE && c.number == 0x3F1 && c.distance == 12.5f && !c.ofBlend && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
+	check(c.hash == 0xCAFE && c.number == 0x3F1 && c.distance == 12.5f && c.fade == 0.4f && c.repeats && !c.ofBlend && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
 	check(c.tracks[0].bone == 0xA && c.tracks[0].positions.size() == 2 && c.tracks[0].positions[0] == std::array{1.0f, -2.0f, 0.0f} &&
 			  c.tracks[0].positions[1] == std::array{3.0f, 0.0f, 0.5f}, "positions");
 	check(c.tracks[0].rotations.size() == 2 && c.tracks[0].rotations[0] == std::array{0.0f, 0.0f, 0.0f, 1.0f}, "rotations");
@@ -112,6 +113,8 @@ void testParse() {
 	});
 	reject("time of an empty clip", "length", [](Bytes &b) { putFloat(b, 0xAC, 1); });
 	reject("distance", "distance", [](Bytes &b) { putFloat(b, 0x54, -1); });
+	reject("fade", "fade", [](Bytes &b) { putFloat(b, 0x5C, -0.1f); });
+	reject("endless fade", "fade", [](Bytes &b) { put(b, 0x5C, 0x7F800000); });
 	reject("no distance", "distance", [](Bytes &b) { put(b, 0x54, 0x7FC00000); });
 	reject("track count", "track list", [](Bytes &b) { put(b, 0x40, 0x2003FC02); });
 	reject("tracks outside", "track list", [](Bytes &b) { put(b, 0x24, 0xFFFFFFF0); });
@@ -394,7 +397,7 @@ void testPose() {
 	const auto none = convert::pose(s, nullptr, 0);
 	check(none.size() == 3 && near(none[0], formats::node::kIdentity) && near(none[2], formats::node::kIdentity), "no clip");
 
-	formats::Clip clip{7, 1, 2, 3, 0, false, {}};
+	formats::Clip clip{7, 1, 2, 3, 0, 0, true, false, {}};
 	const auto still = convert::pose(s, &clip, 1);
 	check(still.size() == 3 && near(still[1], formats::node::kIdentity), "no tracks: at rest");
 
@@ -444,6 +447,7 @@ void testPose() {
 	flat.nodes[2].rest = Matrix{};
 	flat.nodes[2].rest[15] = 1;
 	check(finite(convert::pose(flat, &clip, 0)), "a rest pose without an inverse");
+	check(near(convert::pose(flat, nullptr, 0)[0], formats::node::kIdentity), "a rest pose without an inverse, at rest");
 	check(convert::pose({}, &clip, 0).empty(), "no nodes");
 }
 
@@ -452,9 +456,9 @@ void testMix() {
 	const float half = std::sqrt(0.5f);
 	formats::Animations all;
 	// A stands; B is a quarter around z and 4 up, over two frames; both for bone 0.
-	all.clips.push_back({1, 1, 2, 2, 10, true, {{0xA, {{0, 10, 0}}, {{0, 0, 0, 1}}}}});
-	all.clips.push_back({2, 1, 2, 1, 20, true, {{0xA, {{0, 14, 0}, {0, 18, 0}}, {{0, 0, half, half}}}}});
-	all.clips.push_back({3, 1, 2, 4, 0, true, {}});
+	all.clips.push_back({1, 1, 2, 2, 10, 0, true, true, {{0xA, {{0, 10, 0}}, {{0, 0, 0, 1}}}}});
+	all.clips.push_back({2, 1, 2, 1, 20, 0, true, true, {{0xA, {{0, 14, 0}, {0, 18, 0}}, {{0, 0, half, half}}}}});
+	all.clips.push_back({3, 1, 2, 4, 0, 0, true, true, {}});
 	all.blends.push_back({9, 1, {{0, 0, 20}, {1, 10, 40}, {2, 40, 65}}});
 	const formats::Blend &blend = all.blends[0];
 	const auto one = [&](float speed, std::size_t clip) {
@@ -474,14 +478,14 @@ void testMix() {
 	check(near(convert::pose(s, second, 0.5f)[0], convert::pose(s, &all.clips[1], 0.5f)[0]), "mix: one is the clip");
 	check(near(convert::pose(s, second, 1.5f)[0], convert::pose(s, second, 0.5f)[0]) && near(convert::pose(s, second, -0.5f)[0], convert::pose(s, second, 0.5f)[0]), "mix: turns repeat");
 	// Halfway between: an eighth of a turn, and at the second frame 14 up, between 10 and 18.
-	formats::Clip between{4, 1, 2, 1, 0, false, {{0xA, {{0, 14, 0}}, {{0, 0, std::sin(0.3926991f), std::cos(0.3926991f)}}}}};
+	formats::Clip between{4, 1, 2, 1, 0, 0, true, false, {{0xA, {{0, 14, 0}}, {{0, 0, std::sin(0.3926991f), std::cos(0.3926991f)}}}}};
 	check(near(convert::pose(s, even, 0.5f)[0], convert::pose(s, &between, 0)[0]), "mix: halfway");
 	all.clips[1].tracks[0].rotations[0] = {0, 0, -3 * half, -3 * half};
 	check(near(convert::pose(s, even, 0.5f)[0], convert::pose(s, &between, 0)[0]), "mix: the short way, and lengths do not matter");
 	// Unequal weights, and one that does not know the bone.
 	const std::vector<convert::Share> most{{&all.clips[0], 0.25f}, {&all.clips[1], 0.75f}}, lacking{{&all.clips[2], 0.5f}, {&all.clips[1], 0.5f}};
 	const auto high = convert::pose(s, most, 0)[0], low = convert::pose(s, even, 0)[0];
-	formats::Clip weighed{5, 1, 2, 1, 0, false, {{0xA, {{0, 0.25f * 10 + 0.75f * 14, 0}}, {{0, 0, 0.75f * half, 0.25f + 0.75f * half}}}}};
+	formats::Clip weighed{5, 1, 2, 1, 0, 0, true, false, {{0xA, {{0, 0.25f * 10 + 0.75f * 14, 0}}, {{0, 0, 0.75f * half, 0.25f + 0.75f * half}}}}};
 	check(near(high, convert::pose(s, &weighed, 0)[0]) && !near(high, low), "mix: weights matter");
 	formats::Clip slow = all.clips[1];
 	slow.seconds = 3;
@@ -490,6 +494,130 @@ void testMix() {
 	const std::vector<convert::Share> none{{&all.clips[2], 1}};
 	check(near(convert::pose(s, none, 0)[0], formats::node::kIdentity), "mix: no clip has the bone");
 	check(near(convert::pose(s, std::span<const convert::Share>{}, 3)[0], formats::node::kIdentity), "mix: nothing");
+}
+
+// Where the first bone is, along y: every clip below moves only that.
+float height(const convert::Motion &motion) { return motion.shown.nodes.size() > 2 ? motion.shown.nodes[2].position[1] : -1; }
+
+bool close(float a, float b) { return std::abs(a - b) < 1e-4f; }
+
+void testMotion() {
+	using convert::Animation;
+	const formats::Skeleton s = makeSkeleton();
+	const auto clip = [](std::uint32_t number, std::size_t frames, float seconds, float distance, float fade, bool repeats, float at, float by) {
+		formats::Clip out{number, number, frames, seconds, distance, fade, repeats, false, {}};
+		formats::Track track{0xA, {}, {{0, 0, 0, 1}}};
+		for (std::size_t i = 0; i < frames; ++i) {
+			track.positions.push_back({0, at + by * static_cast<float>(i), 0});
+		}
+		out.tracks.push_back(std::move(track));
+		return out;
+	};
+	formats::Animations all;
+	all.clips = {clip(1, 4, 2, 0, 0.2f, true, 0, 0), clip(2, 4, 4, 0, 0.4f, true, 100, 0), clip(3, 5, 1, 0, 0.5f, false, 200, 10),
+				 clip(4, 4, 1, 10, 9, true, 300, 0), clip(5, 4, 1, 20, 9, true, 400, 0), clip(6, 1, 1, 0, 0, false, 500, 0)};
+	all.blends.assign(3, {9, 9, {{3, 0, 20}, {4, 10, 40}}});
+	const Animation stand{false, 0}, lie{false, 1}, once{false, 2}, backwards{false, 2, true}, walk{true, 0}, shortest{false, 5};
+	check(convert::repeats(all, stand) && convert::repeats(all, walk) && !convert::repeats(all, once) && convert::repeats(all, {true, 2}), "motion: repeats");
+
+	convert::Motion m;
+	convert::step(all, s, m, {}, 1);
+	check(!m.playing && m.shown.nodes.empty() && near(convert::matrices(s, m.shown)[0], formats::node::kIdentity), "motion: nothing to play");
+	convert::play(all, m, stand);
+	convert::step(all, s, m, {}, 0.5f);
+	check(close(m.place, 0.25f) && close(height(m), 0) && m.playing == stand, "motion: the first is not faded");
+	convert::step(all, s, m, {}, 1.75f);
+	check(close(m.place, 0.125f) && !m.ended, "motion: repeats from the start");
+
+	// Into a clip that repeats: the place is kept, and the fade is slow at both ends.
+	convert::play(all, m, lie);
+	convert::step(all, s, m, {}, 0.1f);
+	check(close(m.place, 0.125f + 0.025f) && close(height(m), 12.5f), "motion: a quarter of a fade");
+	convert::step(all, s, m, {}, 0.1f);
+	check(close(height(m), 50), "motion: half of a fade");
+	convert::step(all, s, m, {}, 0.1f);
+	check(close(height(m), 87.5f), "motion: three quarters of a fade");
+	convert::step(all, s, m, {}, 0.5f);
+	check(close(height(m), 100), "motion: after a fade");
+
+	// In the middle of a fade, from what is shown.
+	convert::play(all, m, stand);
+	convert::step(all, s, m, {}, 0.1f);
+	check(close(height(m), 50), "motion: fading down");
+	convert::play(all, m, lie);
+	convert::step(all, s, m, {}, 0.2f);
+	check(close(height(m), 75), "motion: from the middle of a fade");
+	convert::step(all, s, m, {}, 1);
+
+	// One that does not repeat: its first frame first, then to its last one, a bit faster than its length says.
+	convert::play(all, m, once);
+	convert::step(all, s, m, {}, 0.3f);
+	check(m.place == 0 && !m.ended, "motion: the first frame");
+	convert::step(all, s, m, {}, 0.4f);
+	check(close(m.place, 0.4f * 1.25f) && !m.ended, "motion: faster");
+	convert::step(all, s, m, {}, 0.2f);
+	check(close(m.place, 0.75f) && !m.ended && close(height(m), 237.5f), "motion: near the end");
+	convert::step(all, s, m, {}, 5);
+	check(close(m.place, 0.8f) && m.ended && close(height(m), 240), "motion: the last frame, not back to the first");
+	convert::step(all, s, m, {}, 5);
+	check(close(m.place, 0.8f) && m.ended, "motion: stays there");
+	convert::play(all, m, stand);
+	check(!m.ended, "motion: no longer at an end");
+	convert::step(all, s, m, {}, 0.2f);
+	check(close(m.place, 0.1f), "motion: starts over after one that does not repeat");
+	convert::play(all, m, backwards);
+	convert::step(all, s, m, {}, 0.1f);
+	check(close(m.place, 0.8f) && !m.ended, "motion: backwards from the last frame");
+	convert::step(all, s, m, {}, 0.4f);
+	check(close(m.place, 0.3f), "motion: backwards");
+	convert::step(all, s, m, {}, 4);
+	check(m.place == 0 && m.ended, "motion: backwards to the first");
+	convert::play(all, m, shortest);
+	convert::step(all, s, m, {}, 0);
+	check(close(height(m), 500) && m.ended, "motion: one frame, and no fade");
+	convert::step(all, s, m, {}, 0);
+	check(m.place == 0, "motion: one frame and no time");
+	convert::step(all, s, m, {}, 1);
+	check(m.place == 0 && m.ended, "motion: one frame, later");
+
+	// Into a blend: even, in the time given. What is aimed at is mixed, how fast it goes is how fast it is.
+	convert::play(all, m, stand);
+	convert::step(all, s, m, {}, 1);
+	const float before = m.place;
+	convert::play(all, m, walk, convert::kFadeBack);
+	convert::step(all, s, m, {5, 15, 99}, 0.15f);
+	check(close(m.place, before + 0.15f * (0.5f * 0.5f + 0.5f * 0.25f)) && close(height(m), 0.5f * 350), "motion: into a blend");
+	// Far off: from what is shown, in the usual time, at every step.
+	convert::step(all, s, m, {5, 15, 10}, 0.03f);
+	check(close(height(m), 175 + 0.2f * 175), "motion: far off");
+	convert::step(all, s, m, {5, 15, 10}, 0.03f);
+	check(close(height(m), 210 + 0.2f * 140), "motion: far off again");
+	convert::step(all, s, m, {14, 15, 9.9f}, 0.03f);
+	check(close(height(m), 210 + 0.4f * 140), "motion: near");
+	convert::step(all, s, m, {15, 15, 0}, 1);
+	check(close(height(m), 350), "motion: the mix");
+	const float there = m.place;
+	convert::step(all, s, m, {500, 40, 0}, 0.1f);
+	check(close(m.place, there + 0.2f - std::floor(there + 0.2f)), "motion: no faster than the blend");
+	convert::play(all, m, {true, 0, true});
+	convert::step(all, s, m, {40, 40, 0}, 0.1f);
+	check(close(m.place, there - std::floor(there)), "motion: a blend backwards keeps the place");
+	// Far off means nothing to a clip.
+	convert::play(all, m, stand);
+	convert::step(all, s, m, {0, 0, 99}, 0.1f);
+	convert::step(all, s, m, {0, 0, 99}, 0.1f);
+	check(close(height(m), 0), "motion: a clip is not faded into again");
+
+	// Turns are faded too, the short way, and a bone that only one moves is not.
+	const float half = std::sqrt(0.5f);
+	convert::LocalPose a, b;
+	a.nodes = {{}, {}, {true, {0, 0, 0, 1}, {0, 0, 0}}, {true, {0, 0, 0, 1}, {}}, {}};
+	b.nodes = {{}, {}, {true, {0, 0, -half, -half}, {0, 8, 0}}, {}, {true, {half, 0, 0, half}, {}}};
+	const auto middle = convert::fade(a, b, 0.5f);
+	check(close(middle.nodes[2].turn[2], std::sin(0.3926991f)) && close(middle.nodes[2].turn[3], std::cos(0.3926991f)) && close(middle.nodes[2].position[1], 4),
+		  "fade: halfway");
+	check(!middle.nodes[3].moved && middle.nodes[4].moved && middle.nodes[4].turn[0] == half, "fade: a bone that only one moves");
+	check(convert::fade({}, b, 0.5f).nodes[2].position[1] == 8 && convert::fade(a, {}, 0.5f).nodes.empty(), "fade: from and to nothing");
 }
 
 // One part with one second-table object at 0x100, whose child at 0x200 has the mesh 0x40 and two children, the first
@@ -590,6 +718,7 @@ int main() {
 	testPose();
 	testBlends();
 	testMix();
+	testMotion();
 	testSkeleton();
 	return failures == 0 ? 0 : 1;
 }

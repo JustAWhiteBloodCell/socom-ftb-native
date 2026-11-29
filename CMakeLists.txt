@@ -78,7 +78,7 @@ add_executable(texture_test tests/texture_test.cpp)
 target_link_libraries(texture_test PRIVATE socom_formats)
 add_test(NAME texture COMMAND texture_test)
 
-add_library(socom_convert STATIC src/convert/lighting.cpp src/convert/model.cpp src/convert/pose.cpp src/convert/texture.cpp)
+add_library(socom_convert STATIC src/convert/lighting.cpp src/convert/model.cpp src/convert/motion.cpp src/convert/pose.cpp src/convert/texture.cpp)
 target_link_libraries(socom_convert PUBLIC socom_cache socom_formats)
 add_executable(disc_animsets apps/disc_animsets.cpp)
 target_link_libraries(disc_animsets PRIVATE socom_formats)

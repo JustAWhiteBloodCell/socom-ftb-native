@@ -52,8 +52,8 @@ struct Asset {
 // Whether the game draws a batch at the end of a frame, after all others and the farthest first.
 [[nodiscard]] bool drawnLate(const Asset &asset, const convert::Model::Batch &batch);
 
-// The model of an asset that is not a level, with its skinned meshes posed by a mix of clips, at a place in their turn.
-[[nodiscard]] convert::Model posed(const Asset &asset, std::span<const convert::Share> shares, float turns);
+// The model of an asset that is not a level, with the bones of each of its pieces. Those of one without bones are not used.
+[[nodiscard]] convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones);
 
 struct EntryInfo {
 	std::size_t index = 0;  // in its file

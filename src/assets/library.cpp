@@ -115,11 +115,12 @@ bool drawnLate(const Asset &asset, const convert::Model::Batch &batch) {
 	return batch.listed && !batch.material.secondGroup && translucent;
 }
 
-convert::Model posed(const Asset &asset, std::span<const convert::Share> shares, float turns) {
+convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones) {
 	convert::Model model;
-	for (const Piece &piece : asset.pieces) {
-		const auto bones = piece.skeleton ? convert::pose(*piece.skeleton, shares, turns) : std::vector<convert::Matrix>{};
-		convert::append(model, piece.object, piece.mesh, asset.universe ? &*asset.universe : nullptr, bones);
+	for (std::size_t i = 0; i < asset.pieces.size(); ++i) {
+		const Piece &piece = asset.pieces[i];
+		convert::append(model, piece.object, piece.mesh, asset.universe ? &*asset.universe : nullptr,
+						piece.skeleton && i < bones.size() ? bones[i] : std::vector<convert::Matrix>{});
 	}
 	return model;
 }

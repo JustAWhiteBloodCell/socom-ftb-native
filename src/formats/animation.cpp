@@ -58,6 +58,8 @@ std::expected<Clip, Error> readClip(std::span<const std::byte> entry, std::size_
 	clip.frames = le32(entry, at + 0x20) & 0xFF;
 	clip.seconds = std::bit_cast<float>(le32(entry, at + 0x2C));
 	clip.distance = std::bit_cast<float>(le32(entry, at + 0x34));
+	clip.fade = std::bit_cast<float>(le32(entry, at + 0x3C));
+	clip.repeats = (le32(entry, at + 0x58) >> 20 & 1) != 0;
 	const std::size_t first = le32(entry, at), last = le32(entry, at + 4);
 	if (!isList(entry, first, last, kTrack) || (last - first) / kTrack != (le32(entry, at + 0x20) >> 16 & 0xFF)) {
 		return std::unexpected(corrupt("track list"));
@@ -67,6 +69,9 @@ std::expected<Clip, Error> readClip(std::span<const std::byte> entry, std::size_
 	}
 	if (!std::isfinite(clip.distance) || clip.distance < 0) {
 		return std::unexpected(corrupt("clip distance"));
+	}
+	if (!std::isfinite(clip.fade) || clip.fade < 0) {
+		return std::unexpected(corrupt("clip fade"));
 	}
 	for (std::size_t track = first; track < last; track += kTrack) {
 		const std::uint32_t counts = le32(entry, track + 12);
