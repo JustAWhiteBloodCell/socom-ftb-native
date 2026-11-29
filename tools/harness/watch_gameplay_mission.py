@@ -50,17 +50,25 @@ class Mission:
                 at = [i for i in range(0x1000000, len(ram) - 8, 4) if ram[i:i + 4] == struct.pack("<I", value) and ram[i + 7] in (9, 0x29, 0xA) and ram[i + 6] == 0]
                 if len(at) == 1:
                     self.variables[value] = USER_RAM + at[0] + 4
+        self.parked = None  # where heal() puts the teammate back to, so that it does not join a fight
         self.handler = struct.unpack("<5I", psp.read(TABLE + HANDLER * PARAM, HANDLER))[3]
         self.waiter = struct.unpack("<5I", psp.read(TABLE + HANDLER * WAIT_UNTIL, HANDLER))[3]
         self.player = u32(psp, u32(psp, CHARACTERS))
         watch_gameplay_common.use_player(self.player)
         region = next(e for _, e in entries(data, b"AIMm"))
-        self.maps = [struct.unpack_from("<3f", region, 0x50 + 0x20 * i) for i in range(2)]
+        boxes = [struct.unpack_from("<6f", region, 0x50 + 0x20 * i) for i in range(8)]
+        self.maps = []
+        for box in boxes:
+            if not all(math.isfinite(v) and (v == 0 or abs(v) > 1e-3) and abs(v) < 1e5 for v in box) or box[0] >= box[3] or box[2] >= box[5]:
+                break
+            self.maps.append(box[:3])
         self.regions = {}
         for at in range(0, len(region) - 32, 4):
             number, size, flags = struct.unpack_from("<3I", region, at)
-            if number & 63 < 2 and flags >> 28 == 0xF and not flags & 0x0FFFFF00 and 0 < size & 0xFFFF < 400 and 0 < size >> 16 < 400:
-                self.regions.setdefault(number, (size & 0xFFFF, size >> 16))
+            named = region[at + 16:at + 32].split(b"\0")[0]
+            wide, deep = size & 0xFFFF, size >> 16
+            if number & 63 < len(self.maps) and (flags == 0 or flags >> 28 == 0xF and not flags & 0x0FFFFF00) and 0 < wide < 400 and 0 < deep < 400 and len(named) > 2 and named.isascii() and named.decode().isprintable():
+                self.regions.setdefault(number, (wide, deep))
         self.indices = {}
         begin, end = u32(psp, CHARACTERS), u32(psp, CHARACTERS + 4)
         for i, at in enumerate(struct.unpack(f"<{(end - begin) // 4}I", psp.read(begin, end - begin))):
@@ -75,6 +83,12 @@ class Mission:
 
     def value(self, hashed):
         return u32(self.psp, self.variables[hashed]) & 0xFFFFFF
+
+    def campaign_value(self, hashed):
+        """A variable by the hash of its name, whoever owns it."""
+        ram = memory(self.psp)
+        at = [i for i in range(0x1000000, len(ram) - 8, 4) if ram[i:i + 4] == struct.pack("<I", hashed) and ram[i + 7] in (9, 0x29, 0xA) and ram[i + 6] == 0]
+        return struct.unpack_from("<I", ram, at[0] + 4)[0] & 0xFFFFFF if len(at) == 1 else None
 
     def all_values(self):
         return {h: self.value(h) for h in self.variables}
@@ -159,7 +173,11 @@ class Mission:
         psp.set_register("pc", self.waiter)
 
     def heal(self):
+        """The player and the teammate, whose death also ends the mission."""
         self.set_param(0, HEALTH, bits(1.0))
+        self.set_param(1, HEALTH, bits(1.0))
+        if self.parked:
+            self.psp.write(self.object_at(1) + 0x18, struct.pack("<3f", *self.parked))
 
     def shown(self, names):
         """{name: (shown now, place)} of nodes of the level, as the game has them."""
@@ -178,6 +196,29 @@ class Mission:
         room, px, pz = max((self.room(px, pz, y), px, pz) for px, pz in around)
         self.go(px, pz, y, 800_000)
         self.face(x, z)
+
+    def pick_up(self, name):
+        """Taps Square at several heights from the roomiest places around a shown node, until it is no longer shown."""
+        x, y, z = self.shown([name])[name][1]
+        around = [(x + r * math.sin(k * math.pi / 6), z + r * math.cos(k * math.pi / 6)) for k in range(12) for r in (8, 12, 15)]
+        for room, px, pz in sorted(((self.room(px, pz, y - 8), px, pz) for px, pz in around), reverse=True)[:8]:
+            if room <= 0:
+                break
+            self.go(px, pz, y - 8, 800_000)
+            self.heal()
+            self.face(x, z)
+            self.turn_free_look()
+            self.pitch(-20)
+            for _ in range(4):
+                self.tap(square=True)
+                self.psp.run_for(1_500_000)
+                if not self.shown([name])[name][0]:
+                    break
+                self.pitch(-12)
+            self.turn_free_look()
+            if not self.shown([name])[name][0]:
+                return True
+        return False
 
     def face(self, x, z):
         here = position(self.psp)
@@ -203,20 +244,32 @@ class Mission:
         self.psp.run_for(200_000)
 
     def restrain(self, index):
-        """Walks up to a character and restrains it. Tries places until it lies down."""
-        x, y, z = self.where(index)
-        around = [(x + r * math.sin(k * math.pi / 8), z + r * math.cos(k * math.pi / 8)) for k in range(16) for r in (11, 14, 17)]
-        for _, px, pz in sorted((-self.room(px, pz, y), px, pz) for px, pz in around if self.room(px, pz, y) > 0)[:14]:
+        """Walks up to a character and restrains it. Tries places until it lies down, around where it is at the time."""
+        for attempt in range(14):
+            x, y, z = self.where(index)
+            around = [(x + r * math.sin(k * math.pi / 8), z + r * math.cos(k * math.pi / 8)) for k in range(16) for r in (11, 14, 17)]
+            places = sorted(((-self.room(px, pz, y), px, pz) for px, pz in around if self.room(px, pz, y) > 0))
+            if not places:
+                self.psp.run_for(1_000_000)
+                continue
+            _, px, pz = places[attempt % len(places)]
             self.go(px, pz, y, 700_000)
             self.heal()
             x, y, z = self.where(index)
             if math.dist(position(self.psp), (x, y, z)) > 24:
                 continue
             self.face(x, z)
+            self.heal()
             self.tap(square=True)
-            self.psp.run_for(4_500_000)
-            if self.stance(index) == 3:
-                return True
+            for _ in range(8):  # it takes its time, and the character may shoot meanwhile
+                self.psp.run_for(600_000)
+                self.heal()
+                if self.stance(index) == 3:
+                    return True
+                if self.stance(index) == 16:  # an armed one, struck down by the first press
+                    x, _, z = self.where(index)
+                    self.face(x, z)
+                    self.tap(square=True)
         return False
 
     def object_at(self, index):
@@ -270,6 +323,17 @@ class Mission:
 
 def squad(mission, prefix):
     return sorted(mission.indices[h] for k in range(12) if (h := zlib.crc32(b"gr_Pop_%s_Dyn_%d" % (prefix, k))) in mission.indices)
+
+
+def deploy_next(psp, next_state):
+    """From the screen that says a mission was saved to the start of the one the menus offer first."""
+    for _ in range(4):
+        psp.press("cross", 6, 4_000_000)
+    for _ in range(3):
+        psp.press("right", 6, 1_500_000)
+    psp.press("cross", 6, 45_000_000)
+    psp.save(next_state)
+    print(f"  reported: the next mission's start is in {next_state}")
 
 
 def named_node(mission, hashed):
@@ -352,13 +416,7 @@ def main(disc, directory, next_state=None):
         psp.run_for(25_000_000)
         claims.check(not mission.level_there(), "25 s later the level is gone from memory: the mission has ended")
         if next_state:
-            for _ in range(4):
-                psp.press("cross", 6, 4_000_000)
-            for _ in range(3):
-                psp.press("right", 6, 1_500_000)
-            psp.press("cross", 6, 45_000_000)
-            psp.save(next_state)
-            print(f"  reported: the second mission's start is in {next_state}")
+            deploy_next(psp, next_state)
     return claims.done()
 
 

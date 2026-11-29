@@ -10,7 +10,7 @@ import zlib
 
 from psp import launch
 from watch_gameplay_common import Claims, stick, u32
-from watch_gameplay_mission import Mission, memory
+from watch_gameplay_mission import Mission, deploy_next, memory
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
@@ -26,7 +26,7 @@ def named(mission, name):
     return mission.indices.get(zlib.crc32(name.encode()))
 
 
-def main(disc, directory, state):
+def main(disc, directory, state, next_state=None):
     claims = Claims()
     with launch(disc, stopped=True) as psp:
         psp.run_for(1_000_000)
@@ -125,10 +125,13 @@ def main(disc, directory, state):
         claims.check(value(EXTRACTION) == 1, "in an extraction region, it is done")
         psp.run_for(35_000_000)
         claims.check(not mission.level_there(), "35 s later the level is gone: the mission has ended")
+        if next_state and not mission.level_there():
+            psp.run_for(15_000_000)
+            deploy_next(psp, next_state)
     return claims.done()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        sys.exit("usage: watch_gameplay_mission3.py ISO DIRECTORY STATE")
+    if len(sys.argv) not in (4, 5):
+        sys.exit("usage: watch_gameplay_mission3.py ISO DIRECTORY STATE [STATE to save at the start of the fourth mission]")
     sys.exit(main(*(pathlib.Path(a) for a in sys.argv[1:])))
