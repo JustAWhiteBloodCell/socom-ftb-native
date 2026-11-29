@@ -75,6 +75,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   cull yet. A region may not reach into the next one, so hostile files cannot make many share their bytes.
 - **D27** Skinning and lighting are done on the CPU each time a model is posed. The clock of the viewer is real time;
   the simulation will pose by its own steps. The root of a clip stays in place.
+  A character is turned with its bones but moved after them, as bone weights do not add up to 1.
 - **D28** Fog is worked out for each vertex, as the PSP does, in both modes. A level is drawn in the game's order,
   translucent batches of listed meshes sorted for each picture.
 - **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it

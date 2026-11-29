@@ -19,6 +19,9 @@ public:
 	};
 	[[nodiscard]] static Choice choose(const sim::Player &player, const std::array<float, 2> &aim);
 
+	// An asset posed by the bones of each of its pieces, turned and moved to where the player is.
+	[[nodiscard]] static convert::Model standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player);
+
 	Character(assets::Library &library, assets::Asset asset) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()) {}
 
 	// Goes on by a step of the simulation.

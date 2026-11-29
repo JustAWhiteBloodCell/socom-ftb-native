@@ -1,3 +1,5 @@
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -45,6 +47,63 @@ void testChoose() {
 	const float ahead = Character::choose(player, {0, -60}).fade;
 	player.velocity = {0, 20};
 	check(Character::choose(player, {0, -60}).fade == convert::kFadeBack && ahead == convert::kFade && Character::choose(player, {0, 30}).fade == convert::kFadeBack, "fades");
+}
+
+// Three vertices of two bones, whose weights add up to 128, 127 and 120.
+assets::Asset makeWeighted() {
+	assets::Piece piece;
+	const auto put = [&](std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			piece.object.push_back(static_cast<std::byte>(value >> (8 * i)));
+		}
+	};
+	const std::array<std::array<std::uint32_t, 2>, 3> weights{{{64, 64}, {64, 63}, {100, 20}}};
+	const std::array<std::array<float, 3>, 3> positions{{{0, 10, 0}, {1, 12, -2}, {-3, 8, 1}}};
+	for (std::size_t i = 0; i < 3; ++i) {
+		put(weights[i][0] | weights[i][1] << 8);
+		for (const float value : positions[i]) {
+			put(std::bit_cast<std::uint32_t>(value));
+		}
+	}
+	formats::DrawList list;
+	list.format = {.bits = 1u << 9, .stride = 16, .position = 4, .weights = 2};
+	list.count = 3;
+	list.draws = {{3, 3}};
+	list.bones = {0, 1};
+	piece.mesh.lists = {list};
+	piece.mesh.materials.resize(1);
+	piece.skeleton.emplace();  // without one, bones are not used
+	assets::Asset asset;
+	asset.pieces.push_back(std::move(piece));
+	return asset;
+}
+
+void testStanding() {
+	const assets::Asset asset = makeWeighted();
+	const std::vector<std::vector<convert::Matrix>> bones{{formats::node::kIdentity, formats::node::kIdentity}};
+	const std::array<float, 3> far{-279.2f, -23.9f, 300};
+	for (const float yaw : {0.0f, 0.8f, 1.5707963f, 3.0f, 4.7f}) {
+		sim::Player player;
+		player.yaw = yaw;
+		const convert::Model here = Character::standing(asset, bones, player);
+		player.position = far;
+		const convert::Model there = Character::standing(asset, bones, player);
+		check(here.vertices.size() == 3 && there.vertices.size() == 3, "all vertices");
+		for (std::size_t v = 0; v < 3 && v < there.vertices.size(); ++v) {
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				check(close(there.vertices[v].position[axis], here.vertices[v].position[axis] + far[axis]), "keeps its shape wherever it is");
+			}
+		}
+	}
+	// It looks along -z in its own space, so a player who looks along +z has it turned about, and one along +x a quarter.
+	sim::Player player;
+	const convert::Model turned = Character::standing(asset, bones, player);
+	const float share = 127.0f / 128;
+	const auto &at = turned.vertices[1].position;
+	check(close(at[0], -share) && close(at[1], 12 * share) && close(at[2], 2 * share), "along +z");
+	player.yaw = 1.5707963f;
+	const auto aside = Character::standing(asset, bones, player).vertices[1].position;
+	check(close(aside[0], 2 * share) && close(aside[1], 12 * share) && close(aside[2], share), "along +x");
 }
 
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }
@@ -95,6 +154,7 @@ void testChase() {
 
 int main() {
 	testChoose();
+	testStanding();
 	testChase();
 	return failures == 0 ? 0 : 1;
 }
