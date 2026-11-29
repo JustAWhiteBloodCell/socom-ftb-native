@@ -45,7 +45,7 @@ Bytes record(std::uint32_t format, std::uint32_t width, std::uint32_t height, co
 	put(out, 0x0C, 0x30, 4);
 	put(out, 0x10, format, 4);
 	put(out, 0x14, width | height << 16, 4);
-	const std::uint32_t bits = format == 3 ? 32 : format == 4 || format == 8 ? 4 : format == 5 ? 8 : 16;
+	const std::uint32_t bits = format == 3 ? 32 : format == 4 || format == 8 ? 4 : format == 5 || format == 9 || format == 10 ? 8 : 16;
 	put(out, 0x18, std::max(width, 128 / bits), 4);
 	put(out, 0x1C, palette.empty() ? 0 : 0x30 + image.size(), 4);
 	put(out, 0x20, paletteFormat, 4);
@@ -215,11 +215,41 @@ void testDxt1() {
 	check(equal && pixel(*equal, 32, 7, 4) == Color{0, 0, 0, 0}, "DXT1 equal colors");
 }
 
+// The colors of DXT1, then 8 bytes of alpha.
+void testDxtAlpha() {
+	Bytes image(16 * 8);
+	constexpr std::size_t kBlock = 16 * 5;  // of four blocks a row: (4..7, 4..7)
+	put(image, kBlock, 0xE4, 1);
+	put(image, kBlock + 4, 0x001F | 0xFFE0u << 16, 4);  // the first is not larger: as DXT1, but the alpha is the block's own
+	put(image, kBlock + 8, 0xF850, 2);
+	const auto dxt3 = decode(record(9, 16, 8, image, false));
+	check(dxt3 && pixel(*dxt3, 16, 4, 4) == Color{0, 0, 248, 0} && pixel(*dxt3, 16, 5, 4) == Color{248, 252, 0, 80} &&
+			  pixel(*dxt3, 16, 6, 4) == Color{124, 126, 124, 128} && pixel(*dxt3, 16, 7, 4) == Color{0, 0, 0, 240}, "DXT3");
+	const auto dxt5 = [&](std::uint32_t a, std::uint32_t b) {
+		Bytes copy = image;
+		// Choices 0, 1, 2, 7 from the left, and 6 at the last of the sixteen.
+		put(copy, kBlock + 8, 0u | 1u << 3 | 2u << 6 | 7u << 9, 4);
+		put(copy, kBlock + 12, 6u << 13, 2);
+		put(copy, kBlock + 14, a | b << 8, 2);
+		return decode(record(10, 16, 8, copy, false));
+	};
+	const auto falling = dxt5(240, 100);
+	check(falling && pixel(*falling, 16, 4, 4)[3] == 240 && pixel(*falling, 16, 5, 4)[3] == 100 && pixel(*falling, 16, 6, 4)[3] == 220 &&
+			  pixel(*falling, 16, 7, 4)[3] == 120 && pixel(*falling, 16, 7, 7)[3] == 140 && pixel(*falling, 16, 5, 4)[0] == 248, "DXT5 of eight alphas");
+	const auto rising = dxt5(100, 240);
+	check(rising && pixel(*rising, 16, 6, 4)[3] == 128 && pixel(*rising, 16, 7, 4)[3] == 255 && pixel(*rising, 16, 7, 7)[3] == 0, "DXT5 of six");
+	// Rows of the smallest are not padded: two by two blocks.
+	Bytes small = record(9, 8, 8, Bytes(64), false);
+	put(small, 0x18, 8, 2);
+	const auto texture = parseTexture(small);
+	check(texture && texture->rowBytes == 8 && texture->imageBytes == 64 && decodePixels(*texture, small), "small DXT3");
+}
+
 void testRejects() {
 	const auto mixed = decode(record(8, 32, 32, Bytes(512), true));
-	check(!mixed && mixed.error().code == ErrorCode::Unsupported && mixed.error().message.contains("swizzled DXT1"), "swizzled DXT1");
+	check(!mixed && mixed.error().code == ErrorCode::Unsupported && mixed.error().message.contains("swizzled"), "swizzled DXT1");
 	const auto cutBlock = decode(record(8, 32, 2, Bytes(32), false));
-	check(!cutBlock && cutBlock.error().message.contains("DXT1 block"), "DXT1 height 2");
+	check(!cutBlock && cutBlock.error().message.contains("DXT block"), "DXT1 height 2");
 	const auto thin = decode(record(5, 16, 4, Bytes(64), true, 0, Bytes(512)));
 	check(!thin && thin.error().message.contains("swizzle block"), "height 4");
 	const Bytes good = record(5, 16, 8, Bytes(128), true, 0, Bytes(512));
@@ -244,6 +274,7 @@ int main() {
 	testPlain();
 	testDirect16();
 	testDxt1();
+	testDxtAlpha();
 	testRejects();
 	return failures == 0 ? 0 : 1;
 }

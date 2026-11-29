@@ -35,7 +35,7 @@ Bytes make(std::uint32_t format, std::uint32_t width, std::uint32_t height, std:
 	put(out, 0x0C, 0x30);
 	put(out, 0x10, format);
 	put(out, 0x14, width | height << 16);
-	put(out, 0x18, 0x6F000000 | std::max(width, format == 3 ? 4u : format == 4 || format == 8 ? 32u : format == 5 ? 16u : 8u));
+	put(out, 0x18, 0x6F000000 | std::max(width, format == 3 ? 4u : format == 4 || format == 8 ? 32u : format == 5 || format == 9 || format == 10 ? 16u : 8u));
 	put(out, 0x1C, paletteBytes == 0 ? 0 : static_cast<std::uint32_t>(0x30 + imageBytes));
 	put(out, 0x20, paletteFormat);
 	put(out, 0x24, 0x02010200 | static_cast<std::uint32_t>(paletteBytes / 32));
@@ -56,6 +56,7 @@ void testFormats() {
 		// Rows narrower than 16 bytes are padded.
 		{5, 8, 8, 16, 128, 0, 512},		{4, 8, 4, 16, 64, 1, 32},		 {0, 2, 2, 16, 32, 0, 0},
 		{5, 512, 512, 512, 262144, 0, 512},
+		{9, 64, 32, 64, 2048, 0, 0},	{10, 16, 16, 16, 256, 0, 0},
 	};
 	for (const Case &c : cases) {
 		const std::string what = "format " + std::to_string(c.format) + " " + std::to_string(c.width);
@@ -83,7 +84,7 @@ void testRejects() {
 	const auto corrupt = ErrorCode::Corrupt, unsupported = ErrorCode::Unsupported;
 	reject("short", corrupt, "shorter", [](Bytes &b) { b.resize(0x2F); });
 	reject("layout", unsupported, "layout", [](Bytes &b) { put(b, 0x0C, 0x40); });
-	for (const std::uint32_t format : {6u, 7u, 9u, 10u, 0x10005u}) {
+	for (const std::uint32_t format : {6u, 7u, 11u, 0x10005u}) {
 		reject("format", unsupported, "format", [&](Bytes &b) { put(b, 0x10, format); });
 	}
 	for (const std::uint32_t size : {0u, 16u, 16u << 16, 16u | 12u << 16, 12u | 16u << 16, 1024u | 16u << 16, 16u | 1024u << 16, 0xFFFFFFFFu}) {

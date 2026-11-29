@@ -13,7 +13,7 @@ using disc::Error;
 using disc::ErrorCode;
 
 // The PSP's numbers for texture formats.
-enum class PixelFormat : std::uint8_t { Rgb565 = 0, Rgba5551 = 1, Rgba4444 = 2, Rgba8888 = 3, Index4 = 4, Index8 = 5, Dxt1 = 8 };
+enum class PixelFormat : std::uint8_t { Rgb565 = 0, Rgba5551 = 1, Rgba4444 = 2, Rgba8888 = 3, Index4 = 4, Index8 = 5, Dxt1 = 8, Dxt3 = 9, Dxt5 = 10 };
 enum class PaletteFormat : std::uint8_t { Rgb565 = 0, Rgba5551 = 1, Rgba4444 = 2, Rgba8888 = 3 };
 
 // docs/re/textures.md, Fireteam Bravo 2 layout. Offsets are from the start of the record.

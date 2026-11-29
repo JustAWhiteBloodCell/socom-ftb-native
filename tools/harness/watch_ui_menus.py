@@ -17,6 +17,7 @@ import zlib
 from psp import HarnessError, WORK, launch
 from watch_ui_common import (RECTANGLES, STATES, USER_RAM, Claims, frame, interface, libraries, loaded, memory, movie,
                              movies_drawn)
+from watch_ui_draw import glyph_run
 
 SAVED = WORK / "memstick" / "PSP" / "SAVEDATA" / "UCUS98645"
 # A number is seconds to wait, a name a button, ":name" saves a state.
@@ -184,22 +185,29 @@ def check(disc, directory):
         claims.check(not any(follows(s, 2) for s in moving), "control: not two")
 
         # What a text shows. The main menu's first text is changed in the table before the menu takes it.
-        first = film_text(psp, libs)
+        first = film_text(psp, libs, b"loc_menuBtn1")
         for what, text, glyphs, shapes in (
                 ("plain letters", b"ABC", 3, 0), ("a dollar sign is left out", b"A$B", 2, 0), ("so are control characters", b"A\x01B\x02C\x1f\nD\tE", 5, 0),
                 ("and characters the font lacks", "AαB".encode(), 2, 0), ("UTF-8 is one glyph a character", "Aé™".encode(), 3, 0),
                 ("a name in braces is a picture", b"A{X}B", 2, 1), ("an unknown name in braces is left out", b"A{zz}B", 2, 0), ("a mark and a letter are plain here", b"A#RB", 4, 0)):
             got = shown(psp, libs, first, text)
             claims.check(got == (glyphs, shapes), f"{what}: {got[0]} glyphs and {got[1]} pictures")
+        helped = film_text(psp, libs, b"loc_helpText1")
+        for what, text, rows in (("#N ends a line in a text that wraps", b"AB#NCD", 2), ("#n does not", b"AB#nCD", 1), ("CR LF does not", b"AB\r\nCD", 1)):
+            got = len(lines(psp, libs, helped, text))
+            claims.check(got == rows, f"{what}: {got} lines")
+        # A wide word, and then one as long as it takes: where the text goes on in a second line.
+        kept = [n for n in range(9) if len(lines(psp, libs, helped, b"A" * 10 + b" " + b"A" * 10 + b"i" * n)) == 1]
+        claims.check(kept == [0, 1], "a line of 2,120 units is kept and one of 2,180 broken, with room for 2,250 less 80")
     return claims.done()
 
 
-def film_text(psp, libs):
-    """Address in the table of texts of the main menu's first one."""
+def film_text(psp, libs, variable):
+    """Address in the table of texts of the one that a variable of the main menu has."""
     psp.load(STATES / "ui-lobby.ppst")
     lib = next(x for x in loaded(psp, libs) if len(x.movies) > 50)
     ram = memory(psp)
-    at = ram.find(b"loc_menuBtn1\0")
+    at = ram.find(variable + b"\0")
     while at >= 0:
         ref = ram.find(struct.pack("<I", USER_RAM + at))
         while ref >= 0:
@@ -207,17 +215,30 @@ def film_text(psp, libs):
             if kind & 0xFF == STRING and USER_RAM <= value < USER_RAM + len(ram) and not lib.base <= value < lib.base + len(lib.entry):
                 return value
             ref = ram.find(struct.pack("<I", USER_RAM + at), ref + 1)
-        at = ram.find(b"loc_menuBtn1\0", at + 1)
-    raise HarnessError("the main menu's first text was not found")
+        at = ram.find(variable + b"\0", at + 1)
+    raise HarnessError(f"the text of {variable} was not found")
 
 
-def shown(psp, libs, at, text):
-    """(glyphs, pictures) of the main menu's first text when the table holds this one."""
+def fresh(psp, at, text):
+    """The main menu's draws when the table holds this text at an address from the start."""
     psp.load(STATES / "ui-saved.ppst")
     psp.write(at, text + b"\0")
     psp.press("cross", 6, 1_500_000)
     psp.run_for(3_000_000)
-    draws = interface(frame(psp))
+    return interface(frame(psp))
+
+
+def lines(psp, libs, at, text):
+    """Baselines of the main menu's help text when the table holds this one."""
+    draws = fresh(psp, at, text)
+    run, = [d for d in draws if d.prim == RECTANGLES and d.count and (d.view[9], d.view[10]) == (200, 3040)]
+    lib = next(x for x in loaded(psp, libs) if len(x.movies) > 50)
+    return {y for _, _, y, _ in glyph_run(psp, run, lib)[1]}
+
+
+def shown(psp, libs, at, text):
+    """(glyphs, pictures) of the main menu's first text when the table holds this one."""
+    draws = fresh(psp, at, text)
     lib = next(x for x in loaded(psp, libs) if len(x.movies) > 50)
     film = next(i for i, m in enumerate(lib.movies) if m.hash == movie("mainMenu"))
     runs = [k for k, d in enumerate(draws) if d.prim == RECTANGLES and d.count and abs(d.view[9] - 200) < 1 and abs(d.view[10] - 1080) < 1]

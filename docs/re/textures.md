@@ -59,7 +59,7 @@ Blend modes, as the commands the routine gives (confirmed):
 1 and 3 are not on the disc.
 
 The libraries of the interface ([ui-movies.md](ui-movies.md)) have records of the same layout outside these entries: 225, of formats 1, 3, 5,
-8 and, in 24, **9 and 10** (the PSP's DXT3 and DXT5 numbers). The counts and rules above do not cover them, and 9 and 10 are not decoded yet.
+8 and, in 24, **9 and 10** (the PSP's DXT3 and DXT5 numbers). The counts and rules above do not cover them. Rows of the three 8 by 8 ones in blocks are not padded: word 18 is 8.
 
 ## State block, 140 bytes
 
@@ -78,13 +78,16 @@ always in the same file. 80-DF looks like a box, and the other words are unknown
 ## Decoding
 
 `src/formats/pixels.cpp` decodes every format on the disc, in both orders. `compare_pixels.py` has PPSSPP's
-software renderer draw textures of random bytes and compares every byte: 75 cases (formats 0 to 5 in both orders,
-each palette format, and format 8 in plain order, at three sizes) and all are equal.
+software renderer draw textures of random bytes and compares every byte: 84 cases (formats 0 to 5 in both orders,
+each palette format, and formats 8, 9 and 10 in plain order, at three sizes and small) and all are equal.
 
 - Formats 0, 1 and 2 are the 565, 5551 and 4444 of the palettes. Format 3 is 8888.
 - Format 8 is DXT1: rows of 8-byte blocks of 4x4 pixels. A block has sixteen 2-bit choices first, lowest bits left
   and top, then two colors with red in the high five bits. Colors are shifted up but not widened, and mixes are
   rounded down. Choice 3 is transparent black if the first color is not the larger number.
-- A swizzled format 8 image is refused: none exists on the disc, and it was not compared.
+- Formats 9 and 10 have blocks of 16 bytes: the colors as in format 8, with its rule for a first color that is not larger, then alpha. Format 9: sixteen 4-bit
+  alphas, shifted up but not widened. Format 10: sixteen 3-bit choices, then the two alphas; mixes rounded down, in sevenths if the first is
+  larger, else in fifths with 0 and 255 as the last two. Equal in all 8 cases of the two that were compared, where alpha is always the block's own.
+- A swizzled image in blocks is refused: none exists on the disc, and it was not compared.
 
 This is equality with PPSSPP, not with a real PSP. The rounding of DXT1 colors is where the two could differ.

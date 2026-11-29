@@ -1,6 +1,6 @@
 # Interface: menus
 
-FTB2, `tools/harness/watch_ui_menus.py`: `make` boots, walks the menus and saves states; `check` has 33 of 33 claims.
+FTB2, `tools/harness/watch_ui_menus.py`: `make` boots, walks the menus and saves states; `check` has 37 of 37 claims.
 
 ## Screens
 

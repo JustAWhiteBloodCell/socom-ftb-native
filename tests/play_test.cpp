@@ -1,9 +1,13 @@
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <string>
 
 #include "apps/character.h"
 #include "apps/chase.h"
+#include "apps/overlay.h"
 #include "sim/rules.h"
 
 using namespace socom;
@@ -45,6 +49,63 @@ void testChoose() {
 	const float ahead = Character::choose(player, {0, -60}).fade;
 	player.velocity = {0, 20};
 	check(Character::choose(player, {0, -60}).fade == convert::kFadeBack && ahead == convert::kFade && Character::choose(player, {0, 30}).fade == convert::kFadeBack, "fades");
+}
+
+// Three vertices of two bones, whose weights add up to 128, 127 and 120.
+assets::Asset makeWeighted() {
+	assets::Piece piece;
+	const auto put = [&](std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			piece.object.push_back(static_cast<std::byte>(value >> (8 * i)));
+		}
+	};
+	const std::array<std::array<std::uint32_t, 2>, 3> weights{{{64, 64}, {64, 63}, {100, 20}}};
+	const std::array<std::array<float, 3>, 3> positions{{{0, 10, 0}, {1, 12, -2}, {-3, 8, 1}}};
+	for (std::size_t i = 0; i < 3; ++i) {
+		put(weights[i][0] | weights[i][1] << 8);
+		for (const float value : positions[i]) {
+			put(std::bit_cast<std::uint32_t>(value));
+		}
+	}
+	formats::DrawList list;
+	list.format = {.bits = 1u << 9, .stride = 16, .position = 4, .weights = 2};
+	list.count = 3;
+	list.draws = {{3, 3}};
+	list.bones = {0, 1};
+	piece.mesh.lists = {list};
+	piece.mesh.materials.resize(1);
+	piece.skeleton.emplace();  // without one, bones are not used
+	assets::Asset asset;
+	asset.pieces.push_back(std::move(piece));
+	return asset;
+}
+
+void testStanding() {
+	const assets::Asset asset = makeWeighted();
+	const std::vector<std::vector<convert::Matrix>> bones{{formats::node::kIdentity, formats::node::kIdentity}};
+	const std::array<float, 3> far{-279.2f, -23.9f, 300};
+	for (const float yaw : {0.0f, 0.8f, 1.5707963f, 3.0f, 4.7f}) {
+		sim::Player player;
+		player.yaw = yaw;
+		const convert::Model here = Character::standing(asset, bones, player);
+		player.position = far;
+		const convert::Model there = Character::standing(asset, bones, player);
+		check(here.vertices.size() == 3 && there.vertices.size() == 3, "all vertices");
+		for (std::size_t v = 0; v < 3 && v < there.vertices.size(); ++v) {
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				check(close(there.vertices[v].position[axis], here.vertices[v].position[axis] + far[axis]), "keeps its shape wherever it is");
+			}
+		}
+	}
+	// It looks along -z in its own space, so a player who looks along +z has it turned about, and one along +x a quarter.
+	sim::Player player;
+	const convert::Model turned = Character::standing(asset, bones, player);
+	const float share = 127.0f / 128;
+	const auto &at = turned.vertices[1].position;
+	check(close(at[0], -share) && close(at[1], 12 * share) && close(at[2], 2 * share), "along +z");
+	player.yaw = 1.5707963f;
+	const auto aside = Character::standing(asset, bones, player).vertices[1].position;
+	check(close(aside[0], 2 * share) && close(aside[1], 12 * share) && close(aside[2], share), "along +x");
 }
 
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }
@@ -91,10 +152,80 @@ void testChase() {
 	check(close(seen(20, 0)[0], 1.571f * 0.2f) && seen(0, 20)[1] < -0.4f, "to the right, and up");
 }
 
+bool tells(const std::vector<std::string> &lines, const std::string &what) {
+	return std::ranges::any_of(lines, [&](const std::string &line) { return line.contains(what); });
+}
+
+void testOverlay() {
+	apps::Facts facts;
+	facts.level = "DISC LEVEL";
+	facts.device = "driver";
+	facts.tick = 90;
+	facts.player.position = {-279.2f, -0.001f, 0.5f};
+	facts.player.yaw = -1.5707963f;
+	facts.player.velocity = {3, -4};
+	facts.eye = {1, 2, 3};
+	facts.settings = render::Settings::enhanced();
+	facts.extent = {1440, 816};
+	facts.samples = 4;
+	const auto lines = apps::describe(facts);
+	check(tells(lines, "DISC LEVEL") && tells(lines, "driver") && tells(lines, "at -279.20 0.00 0.50  facing 270.0"), "where");
+	check(tells(lines, "camera 1.00 2.00 3.00") && tells(lines, "speed 5.0  ahead 4.0  right 3.0"), "how fast");
+	check(tells(lines, "standing, in the air") && tells(lines, "step aside off  target lock off  look around off") && tells(lines, "stick 0.00 0.00"), "nothing done");
+	check(tells(lines, "look enhanced  1440x816  antialiasing 4x  smooth on  depth fine") && tells(lines, "fog off"), "enhanced");
+	check(tells(lines, "game speed 1x  tick 90  time 1.5 s") && !tells(lines, "pictures/s"), "clock");
+	facts.player.stance = sim::Stance::Crouching;
+	facts.player.next = sim::Stance::Prone;
+	facts.player.change = 0.1f;
+	facts.player.grounded = facts.player.freeLook = true;
+	facts.input = {255, 0, true, true, false, false};
+	facts.settings = render::Settings::accurate();
+	facts.extent = {480, 272};
+	facts.samples = 1;
+	facts.fog = render::Fog{{}, 100, 900};
+	facts.speed = 0.5f;
+	facts.framesPerSecond = 59.6f;
+	const auto other = apps::describe(facts);
+	check(tells(other, "crouching to prone, on the ground") && tells(other, "step aside on  target lock on  look around on") && tells(other, "stick 0.99 0.99"), "all done");
+	check(tells(other, "look accurate  480x272  antialiasing off  smooth off  depth 16 bit") && tells(other, "fog 100 to 900") && tells(other, "game speed 0.5x") &&
+			  tells(other, "60 pictures/s"), "accurate");
+
+	// Every sign that is used has a picture of its own.
+	for (const auto &all : {lines, other}) {
+		for (const std::string &line : all) {
+			check(std::ranges::none_of(line, [](char c) { return apps::signOf(c) == apps::signOf('~'); }), "signs for: " + line);
+		}
+	}
+	const std::string signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+/()_%";
+	for (std::size_t i = 0; i < signs.size(); ++i) {
+		check(apps::signOf(signs[i]) != apps::signOf('~') && apps::signOf(signs[i]) != apps::signOf(' '), "a sign");
+		for (std::size_t k = 0; k < i; ++k) {
+			check(apps::signOf(signs[i]) != apps::signOf(signs[k]), std::string("not the same: ") + signs[i] + signs[k]);
+		}
+	}
+	check(apps::signOf('q') == apps::signOf('Q'), "small letters");
+
+	check(apps::layOut({}).indices.empty(), "no lines");
+	const apps::Flat flat = apps::layOut({"-"});
+	// The panel and the one bar of the sign: 5 pixels wide from 8, in the fourth row of a line that starts at 9.
+	check(flat.vertices.size() == 8 && flat.indices.size() == 12, "a panel and a bar");
+	if (flat.vertices.size() == 8) {
+		const auto &a = flat.vertices[4].position, &b = flat.vertices[6].position;
+		check(close(a[0], 8.0f / 240 - 1, 1e-4f) && close(b[0], 13.0f / 240 - 1, 1e-4f) && close(a[1], 12.0f / 136 - 1, 1e-4f) && close(b[1], 13.0f / 136 - 1, 1e-4f), "where the bar is");
+	}
+	for (const std::vector<std::string> &text : {other, std::vector<std::string>{std::string(500, 'x')}}) {
+		const apps::Flat whole = apps::layOut(text);
+		check(std::ranges::all_of(whole.vertices, [](const render::Vertex &v) { return std::abs(v.position[0]) <= 1 && std::abs(v.position[1]) <= 1 && v.position[2] == 0; }) &&
+				  std::ranges::all_of(whole.indices, [&](std::uint32_t i) { return i < whole.vertices.size(); }), "fits on the screen");
+	}
+}
+
 }  // namespace
 
 int main() {
 	testChoose();
+	testStanding();
 	testChase();
+	testOverlay();
 	return failures == 0 ? 0 : 1;
 }

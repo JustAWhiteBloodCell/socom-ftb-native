@@ -219,6 +219,27 @@ void testFog(render::Renderer &renderer, const std::string &name) {
 			  at(*odd, 0.048f, 0) == Color{200, 0, 0, 255}, name + " no fog");
 }
 
+void testFlat(render::Renderer &renderer, const std::string &name) {
+	// The scene's transform shifts everything to the right by a whole picture, and what is drawn first is as near as can be.
+	render::Matrix shifted = kIdentity;
+	shifted[12] = 1;
+	std::vector<Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	quad(vertices, indices, -1, -1, 1, 1, 0, kRed);
+	quad(vertices, indices, -0.5f, -0.5f, 0.5f, 0.5f, 0, kGreen);
+	const auto drawn = [&](bool flat) {
+		const std::array<render::Batch, 3> batches{{{0, 6, {}}, {6, 6, {.writeDepth = false, .flat = flat}}, {0, 0, {}}}};
+		return renderer.render({vertices, indices, shifted, {0, 0, 0, 1}, batches, {{0, 0, 1}, 1, 2}});
+	};
+	const auto flat = drawn(true), moved = drawn(false);
+	check(flat && at(*flat, -0.25f, 0) == kGreen && at(*flat, 0.25f, 0) == kGreen && at(*flat, 0.75f, 0) == kRed && at(*flat, -0.75f, 0) == kBlack, name + " flat");
+	check(moved && at(*moved, -0.25f, 0) == kBlack && at(*moved, 0.75f, 0) == kGreen, name + " not flat");
+	// One after the other, so that a flat batch leaves the transform to the next.
+	const std::array<render::Batch, 2> after{{{6, 6, {.flat = true}}, {0, 6, {}}}};
+	const auto next = renderer.render({vertices, indices, shifted, {0, 0, 0, 1}, after, {}});
+	check(next && at(*next, -0.75f, 0) == kBlack && at(*next, 0.75f, 0) == kRed, name + " flat only where it says so");
+}
+
 void testMode(const render::Device &device, const render::Settings &settings, const std::string &name) {
 	auto renderer = render::Renderer::create(device, settings);
 	check(renderer.has_value(), name + (renderer ? "" : ": " + renderer.error().message));
@@ -260,6 +281,7 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	testTextures(*renderer, name);
 	testMaterials(*renderer, name);
 	testFog(*renderer, name);
+	testFlat(*renderer, name);
 
 	// Far more than the small scenes before it needed: the buffers have to grow.
 	std::vector<Vertex> many;
