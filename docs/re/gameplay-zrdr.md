@@ -69,5 +69,5 @@ That the game uses it was not tested.
 ## Mission entries
 
 137 entries named `mission.rdr` describe one mission each: what to load, AI parameters, weapon lists, help texts by key and
-named variables. In the mission looked at the lists of actions are empty, so its logic is elsewhere: in ZANM (63 KB beside it)
-or ACTN (10 KB in the level's world file) entries (`guess`). Neither is decoded. No script code has been found yet.
+named variables. In the mission looked at the lists of actions are empty. The logic is in ZANM entries: see
+[gameplay-script.md](gameplay-script.md).
