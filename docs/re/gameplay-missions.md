@@ -104,7 +104,7 @@ variables hold what was done before in the campaign (guess).
 |---|---|
 | Boat (secondary): Square does nothing, an order to the teammate (Circle, Right, Cross) does it | confirmed |
 | Villa: its region counts on the ground floor, not one floor up | confirmed |
-| Capture: kind 2, done by restraining the man | confirmed; a try that misses him is taken back, and one to three were needed |
+| Capture: kind 2, done by restraining the man | confirmed; a try that misses him is taken back, and about half of them do |
 | Stash: not active at the start; active after the capture, done when the charge has gone off | confirmed |
 | Extraction: being in its region before the charge has gone off does nothing; after it, done, and the level leaves memory | confirmed |
 
@@ -112,8 +112,9 @@ variables hold what was done before in the campaign (guess).
 because of the two earlier targets (one-off). One of the two is also tested in the third mission, with another one that was 1 there.
 So a variable of 2 probably means an earlier mission was done (likely).
 
-The capture needs luck: the man runs or shoots, differently in each run. An armed one is struck down first by Square (RIFLE BUTT on
-screen, one-off) and restrained by a second press while down (stance 16, one-off). The mission also fails if the teammate dies (one-off).
+The capture needs luck: the man runs or shoots, differently in each run. An armed one is struck down first by Square (stance 16, RIFLE
+BUTT on screen, one-off), thrown up to 40 units away, and gets up after 1.8 s (one-off). A second press beside him in that time restrains him.
+Between the two the mission also fails if the teammate dies (one-off).
 
 ## Wrong turns
 

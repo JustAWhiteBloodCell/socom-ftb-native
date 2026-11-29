@@ -18,8 +18,7 @@ from check_gameplay_missions import groups, objectives, tasks  # noqa: E402
 
 STEALTH, EXTRACTION, STASH, BOAT, CAPTURE, VILLA = range(6)
 TASK_CAPTURE, TASK_VILLA, TASK_EXTRACTION = 6, 8, 5
-TRIES = 3
-ENGAGE = 16  # the script sets 16 to 0 when he gives up: perhaps how far he shoots
+TRIES = 6  # one succeeds about half the time
 EARLIER = (0xE1A4019C, 0x6F2B067F)  # a script tests that both are 2 before it makes the stash an objective
 
 
@@ -53,8 +52,9 @@ def main(disc, directory, state, next_state=None):
                     mission.kill(i)
                     psp.run_for(200_000)
         for name in ("sbathroom_Dyn_0", "GardenGuard_Dyn_0", "DancinDude_Dyn_0"):
-            mission.kill(index(name))
-            psp.run_for(200_000)
+            if (i := index(name)) is not None:  # not all are in every run
+                mission.kill(i)
+                psp.run_for(200_000)
         mission.heal()
         claims.check(value(VILLA) == 0 and value(BOAT) == 0, "with the guards dead nothing is done")
 
@@ -101,7 +101,6 @@ def main(disc, directory, state, next_state=None):
         done = False
         for number_of_try in range(1, TRIES + 1):
             try:
-                mission.set_param(man, ENGAGE, 0)
                 done = any(mission.restrain(man) for _ in range(3))
             except HarnessError:  # no script waits any more: the mission has failed
                 done = False
