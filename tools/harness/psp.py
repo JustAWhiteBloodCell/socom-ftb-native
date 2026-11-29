@@ -4,6 +4,7 @@ import argparse
 import base64
 import contextlib
 import hashlib
+import os
 import pathlib
 import signal
 import socket
@@ -152,14 +153,19 @@ def launch(disc, realtime=False, timeout=60, stopped=False):
 
     stopped: wait at the entry point, so a run can be watched from its first instruction. Otherwise the
     game runs for a host-dependent time before the first call.
+
+    HARNESS_GRAPHICS=null draws nothing, for runs that take no screenshot.
     """
     disc = pathlib.Path(disc).resolve()
+    graphics = os.environ.get("HARNESS_GRAPHICS", "software")
+    if graphics not in ("software", "null"):
+        raise HarnessError(f"HARNESS_GRAPHICS is {graphics}, not software or null")
     # A fresh port per launch, so a leftover instance can never answer in place of this one.
     port = free_port()
     memstick = WORK / "memstick"
     memstick.mkdir(parents=True, exist_ok=True)
     cmd = ["flatpak", "run", "--die-with-parent", f"--filesystem={WORK}", f"--filesystem={disc}:ro", "--share=network",
-           f"--command={BINARY}", "org.freedesktop.Sdk", f"--debugger{'' if stopped else '-run'}={port}", "--graphics=software",
+           f"--command={BINARY}", "org.freedesktop.Sdk", f"--debugger{'' if stopped else '-run'}={port}", f"--graphics={graphics}",
            f"--memstick={memstick}"] + (["--realtime"] if realtime else []) + [str(disc)]
     with open(WORK / "ppsspp.log", "wb") as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)

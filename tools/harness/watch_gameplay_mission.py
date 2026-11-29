@@ -99,10 +99,10 @@ class Mission:
             return None
         return (max(found, key=lambda f: f[0]) if near is None else min(found, key=lambda f: abs(f[0] - near)))[0]
 
-    def room(self, x, z, near):
+    def room(self, x, z, near, steep=3):
         """Distance from the body's middle to the nearest wall, or 0 where there is no floor at about that height."""
         y = self.ground(x, z, near)
-        if y is None or abs(y - near) > 3:
+        if y is None or abs(y - near) > steep:
             return 0.0
         return min((collision.closest((x, y + 6.0 + up, z), p[3]) for p in self.world.near(x, z, 16) for up in (0, 8)
                     if abs((collision.normal(p[3]) or (0, 1, 0))[1]) < 0.7), default=99.0)
@@ -248,7 +248,7 @@ class Mission:
         for attempt in range(14):
             x, y, z = self.where(index)
             around = [(x + r * math.sin(k * math.pi / 8), z + r * math.cos(k * math.pi / 8)) for k in range(16) for r in (11, 14, 17)]
-            places = sorted(((-self.room(px, pz, y), px, pz) for px, pz in around if self.room(px, pz, y) > 0))
+            places = sorted(((-self.room(px, pz, y, 10), px, pz) for px, pz in around if self.room(px, pz, y, 10) > 0))
             if not places:
                 self.psp.run_for(1_000_000)
                 continue
@@ -257,8 +257,13 @@ class Mission:
             self.heal()
             x, y, z = self.where(index)
             if math.dist(position(self.psp), (x, y, z)) > 24:
-                continue
-            self.face(x, z)
+                # It has run on while the player was put down.
+                turn = collision.yaw(self.psp)
+                if self.room(x - 12 * math.sin(turn), z - 12 * math.cos(turn), y, 10) <= 0:
+                    continue
+                self.ahead(index)
+            else:
+                self.face(x, z)
             self.heal()
             self.tap(square=True)
             for _ in range(8):  # it takes its time, and the character may shoot meanwhile
@@ -266,11 +271,25 @@ class Mission:
                 self.heal()
                 if self.stance(index) == 3:
                     return True
-                if self.stance(index) == 16:  # an armed one, struck down by the first press
-                    x, _, z = self.where(index)
-                    self.face(x, z)
-                    self.tap(square=True)
+                # An armed one is struck down by the first press, thrown up to 40 away, and gets up after 1.8 s.
+                if self.stance(index) == 16:
+                    for _ in range(4):
+                        if self.stance(index) != 16:
+                            break
+                        self.ahead(index)
+                        self.tap(square=True)
+                        self.psp.run_for(200_000)
         return False
+
+    def ahead(self, index, distance=12):
+        """Puts the player where the character is straight ahead, which needs no time for turning."""
+        x, y, z = self.where(index)
+        turn = collision.yaw(self.psp)
+        px, pz = x - distance * math.sin(turn), z - distance * math.cos(turn)
+        floor = self.ground(px, pz, y)
+        for _ in range(2):
+            self.psp.write(self.player + 0x18, struct.pack("<3f", px, (y if floor is None or abs(floor - y) > 10 else floor) + 0.5, pz))
+            self.psp.run_for(40_000)
 
     def object_at(self, index):
         return u32(self.psp, u32(self.psp, CHARACTERS) + 4 * index)
