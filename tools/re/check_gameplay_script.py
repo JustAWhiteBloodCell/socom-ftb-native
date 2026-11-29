@@ -85,6 +85,11 @@ def main():
     files = [p for p in sorted(pathlib.Path(sys.argv[1]).rglob("*")) if p.suffix.lower() == ".zdb"]
     for path in files:
         data = path.read_bytes()
+        for _, entry in entries(data, b"VALV"):
+            claim(len(entry) % 8 == 0, "VALV: 8-byte records")
+            totals["VALV records"] += len(entry) // 8
+            for i in range(0, len(entry) - 7, 8):
+                totals[f"VALV records with tag {entry[i + 7]:02X}"] += 1
         for _, entry in entries(data, b"ACTN"):
             count = (u32(entry, 4) - 0x14) // 4
             table = struct.unpack_from(f"<{count}I", entry, 0x14)
@@ -116,6 +121,7 @@ def main():
                 if following is not None:
                     end = u32(entry, animation + 0x60) + u32(entry, animation + 0x64)
                     totals["animations where the next starts right after the code"] += end == following
+                block_names = {u32(entry, at) for at, _ in parts}
                 for at, length in parts:
                     claim(not any(struct.unpack_from("<I3I", entry, at + 8)[0:1]) and not any(struct.unpack_from("<3I", entry, at + 16)),
                           "a block's header words 8, 10, 14 and 18 are zero")
@@ -126,12 +132,24 @@ def main():
                         claim(False, "commands use up a block")
                         continue
                     claim(True, "commands use up a block")
-                    nest, balanced = [], True
+                    nest, balanced, starts_at = [], True, []
                     for c, op, words, _ in found:
                         used[op] += 1
                         claim(op < COMMANDS, "a command number is below 172")
                         if op in (IF, WHILE):
                             nest.append(op)
+                        if op == IF:
+                            claim(u32(entry, c + 4) == nest.count(IF), "word 4 of IF is how deep it is nested in IFs")
+                        if op == WHILE:
+                            starts_at.append(c)
+                        if op == END_WHILE and starts_at:
+                            begun = starts_at.pop()
+                            claim(u32(entry, begun + 4) >> 16 == c - at and u32(entry, c + 4) >> 16 == begun - at,
+                                  "WHILE and END_WHILE hold each other's offset in the block")
+                        if op == 0x37:
+                            claim(u32(entry, c + 4) < len(own), "CALL_SEQUENCE names one of the animation's symbols")
+                            totals["CALL_SEQUENCE naming a block of the animation"] += u32(entry, c + 4) in block_names
+                            totals["CALL_SEQUENCE"] += 1
                         elif op in (ELSEIF, ELSE):
                             balanced &= bool(nest) and nest[-1] == IF
                         elif op in (ENDIF, END_WHILE):

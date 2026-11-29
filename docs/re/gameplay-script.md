@@ -1,7 +1,8 @@
 # ZANM and ACTN: the mission scripts
 
 FTB2. Static: `tools/re/check_gameplay_script.py`, all 241 ZANM and 55 ACTN entries, no exceptions. Live:
-`tools/harness/watch_gameplay_script.py`, 19 of 19 claims, in one mission. Little-endian, offsets from the start of the entry. The
+`tools/harness/watch_gameplay_script.py`, 19 of 19 claims, and `watch_gameplay_operands.py`, 51 of 51, in one mission. The
+second writes short programs of its own over a wait of a running script and sees which of their calls the game makes. Little-endian, offsets from the start of the entry. The
 container is in [zdb.md](zdb.md). **ZANM is the script language**: it holds mission logic, AI orders, effects and camera work.
 Nothing of the scripts' own text is given here.
 
@@ -42,8 +43,9 @@ up by commands (25,354 blocks, confirmed):
 headers 418 and 0. A copy with one length changed fails.
 
 IF, ELSEIF, WHILE and WAIT_UNTIL hold their conditions as commands inside themselves, from 8 (WAIT_UNTIL: 12). IF to
-ENDIF and WHILE to END_WHILE nest properly in every block (confirmed). Word 4 of IF was taken for the number of conditions;
-it is not in a third of the cases.
+ENDIF and WHILE to END_WHILE nest properly in every block (confirmed). Word 4 of IF is its nesting depth in IFs, from 1; ELSE
+and ENDIF carry the same (confirmed for IF). The high half of word 4 of WHILE is the offset in the block of its END_WHILE, and that of
+END_WHILE of its WHILE (confirmed); the low half of WHILE is 0 with conditions and 1 without any (one-off).
 
 ## Commands
 
@@ -53,25 +55,51 @@ every frame, end; 0 for none). Any name can be checked by hashing. All 172 names
 
 | Number | Name | Meaning | Confidence |
 |---|---|---|---|
-| 04-07 | IF ELSEIF ELSE ENDIF | As named | structure confirmed |
-| 0C | RANDOM_WEIGHT | A condition, a chance as a float | likely |
-| 10 | LOOP | Repeat, -1 for ever | likely |
-| 11 | WAIT | Operands: a kind (9 in most), seconds as a float. Time already waited counts against the length read each frame | confirmed for kind 9 |
-| 12 | WAIT_UNTIL | Every frame until the conditions hold. Keeps its state in its own words | confirmed |
-| 2C, 2D | WHILE END_WHILE | As named | structure confirmed |
-| 30 | EXPRESSION | Joins conditions | guess |
-| 37 | CALL_SEQUENCE | Operand: a symbol. Runs a block; the caller goes on at once | confirmed for running, `likely` for the rest |
-| 63 | VALVE | Operands: a symbol, a value, a kind. Low byte of the kind 2: equal; 0B: set | confirmed for these two |
+| 04-07 | IF ELSEIF ELSE ENDIF | As named: the first arm that holds | confirmed |
+| 0C | RANDOM_WEIGHT | A condition, true with the probability in its float | confirmed, 400 tries each |
+| 10 | LOOP | Operand -1 in most: repeat for ever | guess |
+| 11 | WAIT | Operands: a kind, then one value, or three for kind 29 (table below) | confirmed |
+| 12 | WAIT_UNTIL | Until the conditions hold. Operands: the second byte of the first is how often it looks, in frames; the first byte counts; then 0 | confirmed |
+| 2C, 2D | WHILE END_WHILE | As named; a WHILE with no condition is for ever | structure confirmed, rest likely |
+| 30 | EXPRESSION | Joins conditions (below) | confirmed |
+| 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script in 8,648 of 9,247 cases, but in 4,590 one lower is too | likely |
+| 33, 36 | STOP_ANIMATION, INVALIDATE_ANIMATION | Operand: a symbol | guess |
+| 37, 38 | CALL_SEQUENCE, STOP_SEQUENCE | Operand: a symbol that names a block of the same animation: 2,008 of 2,011 calls and all 129 stops | confirmed for calls by the checker, the 3 exceptions are unexplained |
+| 63 | VALVE | Operands: a symbol, a value, a kind (below) | confirmed |
 
-The other kinds of VALVE (1 to 6, 8, 0C, 0D; second byte 02 a value, 03 and 1A something else) are unknown; 1 to 6 are
-probably the other comparisons and 0C, 0D add and subtract (`guess`). The other commands by group, from their names: AI
-orders (numbers 7B to A1, among them going to a place, stance, team, region and state tests), HUD, sound, light, particles
-and moving objects, camera and cutscenes, loading of files (46 to 48), timers and messages. Not tested.
+WAIT ends at the first frame in which the time is up, within a frame either way (confirmed):
+
+| Kind | Meaning |
+|---|---|
+| 09, 0A | Seconds |
+| 10 | Frames |
+| 29 | Seconds: the second operand plus a random share of the third. The first is the game's own copy; its value does nothing |
+
+Conditions are read **left to right with no precedence**: `x OR y AND z` is `(x OR y) AND z`. Two conditions with no join are ANDed.
+EXPRESSION's operand: 1 NOT of what follows, 2 AND, 3 OR, 4 and 5 parentheses. Confirmed on every truth assignment of ten forms; the
+control, AND before OR, fails two of eight.
+
+VALVE compares or changes a variable. Low byte of its kind:
+
+| 1 | 2 | 3 | 4 | 5 | 6 | 8 | B | C | D | E | F |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| not equal | equal | more | less | at least | at most | shares a bit | set | add | subtract, not below 0 | multiply | or |
+
+All confirmed against 160 to 256 cases. Unsigned 24 bits; a set keeps the low 24. 7 and 9 answer true and 0A something with
+bits, none on the disc; 0 changes nothing. The next byte: 02 a number; 1A the second operand is another variable's symbol
+(confirmed with itself; all 294 on the disc are symbols of their animation). 03 is never true for the variable tried, whatever its tag;
+its variables are not in this mission's table, so it may select another scope (`guess`). Other bytes crash the game.
+
+AI commands (7B to A1) name who they are for by a pair of 16-bit words, kind and symbol, and then FFFFFFFF: kind 1 a symbol of the
+animation, 0 nobody and FFFF. This holds at one place in each of 17 commands that were looked at (one-off; not live). What their other operands mean is
+not known, nor the other commands': HUD, sound, light, particles and moving objects, camera and cutscenes, loading of
+files (46 to 48), timers, messages.
 
 ## Variables
 
 Mission logic turns on named variables ("valves"). In memory they are records of 8 bytes, the hash and a value in the
-low 16 bits; the top byte is a tag (0A). Some, like those set only inside a script, have no such record.
+low 24 bits; the top byte is a tag (09, 29 and 0A here, meaning unknown). `VALV` entries on the disc are lists of such
+records, so the starting values (32 entries, 395 records, tags 09, 0B and 8B; confirmed, static); that they are read was not watched. Some, like those set only inside a script, have no such record.
 
 | Finding | Confidence |
 |---|---|
@@ -86,6 +114,10 @@ A word 14, a place twice, 0 and an unknown word; offsets, then that many 100-byt
 floats of 30 and -1. Meaning: things that can be used in a level, with their ranges (`guess`). Not read live.
 
 ## Wrong turns
+
+- The value was first called 16 bits: only small ones had been tried.
+- A test program without an end ran into the bytes after it and crashed the game, twice, as did kinds not on the disc.
+- WAIT was first said never to end early; it can by a frame, as the frame it starts in counts.
 
 - The wait was first tested by setting the variable and timing the next command. All lengths gave 6 ms: the sequence had
   already waited 28 s, so short lengths had passed and the rest ran in parallel with what was being watched.
