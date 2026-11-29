@@ -1,0 +1,75 @@
+# Gameplay: what the player collides with
+
+Evidence: static, `tools/re/check_gameplay_collision.py` on all 29 ISLE entries of FTB2, no exceptions; live,
+`tools/harness/watch_gameplay_collision.py` in one mission, 17 of 17 claims on three runs, which walk different ways. Little-endian, offsets from the start of the
+entry. Parts and second-table objects are in [parts.md](parts.md). FTB1 was not looked at.
+
+## Where it is
+
+The level's ISLE entry itself, in the same scene nodes that hold the matrices and children. No separate file.
+
+| Finding | Confidence |
+|---|---|
+| The world object is the only child of the last object of a part's second table, and has the part's hash; its children are nodes | used by the checker |
+| A node has its 4x4 matrix at 10 (rows, position last), children at 50 and 54 (begin, end), **polygons at 60 and 64** (begin, end), a prototype at 88 or 0, and a box at B4 (lowest) and C0 (highest) | confirmed for lists and box |
+| Polygons are in the node's coordinates; the node's matrix and its parents' apply | confirmed live |
+| A node with a prototype also has the prototype's polygons, without the prototype's own matrix | `likely`: a player was stopped by such a wall twice, at 6.88 and 5.69, not at 6.3 |
+| Raising the polygon under the player by 4 in memory raises the player by 4.00; raising another nearby polygon does nothing | confirmed |
+
+While moving, the game reads a grid of 300-unit squares at the world's address + 2300, then lists of nodes, then only the
+polygons it needs (one-off). It is an index; an engine can build its own. The words at 70 and 74 of a node and 134 bytes
+between list and polygons look like another (`guess`).
+
+## Polygon
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Class marker, one value | likely |
+| 04, 08 | Unknown; 04 looks like a set of bits, 08 may say which word of it | unknown |
+| 0C | Bits 2 to 9: number of corners, 3 to 8. Bits 10 to 15: material. Rest unknown | corners confirmed |
+| 10 | Unknown; a bit is set at run time | unknown |
+| 14 | Offset of the corners: the next multiple of 16 after offset 18 of the polygon | confirmed |
+
+A corner is three floats and a zero word. The next polygon starts where the corners end. 310,993 polygons; the two
+controls (the count one bit up, 12 bytes per corner) match none. Every corner is in its node's box. 543 of the 62,449
+polygons with more than three corners are more than 0.5 from flat, so treat them as triangles. Winding is not reliable
+as up or down.
+
+Nothing in the polygon was found to say who collides with it. Walls with different values in bit 0 of word 10, in bits 0
+and 1 of 0C, and in its upper half all stopped the player (one-off, 24 walls).
+
+## Rules
+
+| Finding | Confidence |
+|---|---|
+| The body is a **sphere of radius 6** whose lowest point is the position: standing on a plane, the feet are at plane + 6 (1/ny - 1) | confirmed: 24 of 24 chosen slopes within 0.05; radius 5, 7 or 0: none |
+| Walking about, that sphere touches the nearest polygon within 0.05: 147 of 149, 148 of 148 and 146 of 149 spots. 37 units off: 11 to 20 | confirmed |
+| **Material 15** does not hold the player where there is ground below: it is waded through. Four such surfaces made material 11 or 12 in memory held it | confirmed |
+| **Material 21**: the player rests 0.8 lower. The same ground made material 21 in memory did that, made material 12 not | confirmed |
+| Slopes up to **40 degrees** (ny >= 0.7660) are ground. 0.7648 slides, 0.7666 stands | confirmed |
+| Steeper: move state 5, the player slides down | confirmed, the speed was not measured |
+| Straight up a slope, speed is multiplied by **ny squared**; across and down it is not. Movement follows the surface | confirmed: 37 of 37; other angles unknown |
+| Walking head on into a wall stops the player **6.3** from it | confirmed: 11 of 24 walls, the others had something in front or were walked past |
+| Standing still the player is not moved to fit the ground. A raised player that does not move stays up | one-off |
+| A spot of ground made material 15, with nothing below it, still held the player | one-off |
+
+Each run left out 91 to 92 of its 240 spots: those on material 21 or within reach of something too steep. Both are decided
+from the level, not from the fit. The few misses kept are 0.07 to 0.10 too low, where two slopes meet; why is unknown.
+Material 9 behaved like 21 in one test; a number that no polygon of the level uses crashed the game.
+
+## Wrong turns
+
+- A first walk of 81 spots fitted without exception. A rerun took another way, through a pond, and 20 of 149 did not.
+  Material 15 is what it had missed. Changing solid ground to 15 seemed to disprove that, but nothing was below it.
+- Radius controls on gentle slopes cannot fail: an error of 1 moves the gap by only 1 - ny. They are done on steep ones.
+
+## Unresolved
+
+- **Steps**: how high a ledge the player climbs. Nothing suitable was measured.
+- **Wedges**: between slopes too steep to stand on, the player jams and hangs up to 6 units above the lowest polygon.
+- Put down by hand from close above, the player sometimes climbed to 2.6 above the plane and stayed there, mostly on
+  material 21, and when its material was changed under a player already standing on it. Not seen when walking there or
+  dropped from 6 above. Probably an effect of the test (`guess`).
+- Height of the body, ceilings, other characters, doors and other moving things, sliding along walls at an angle (seen,
+  not measured), and what the camera collides with.
+- What the other materials stand for. FTB1.
