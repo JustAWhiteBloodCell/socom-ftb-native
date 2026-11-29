@@ -116,6 +116,18 @@ The capture needs luck: the man runs or shoots, differently in each run. An arme
 BUTT on screen, one-off), thrown up to 40 units away, and gets up after 1.8 s (one-off). A second press beside him in that time restrains him.
 Between the two the mission also fails if the teammate dies (one-off).
 
+## The fifth mission, in part (all one-off)
+
+Not finished: the demolition of a plane (kind 8, `gn_Demo_U1`) could not be done. No prompt came from about 40 places around and under it,
+some with the view raised. An airstrike beside it and one on its wing did not count, and the second one killed the player.
+Its action record has the satchel message where the crates have none, so a satchel may have to be carried (guess).
+
+- Three photos of drugs made their objective 1, which is at the same time the variable that activates the demolition: an objective
+  can activate another one.
+- A script objective (killing a man and his guards) became 1 while it was not active.
+- The number of an area was 65537 in two of them: 1 in the low 16 bits with another bit above it.
+- Secondary: 36 guards in areas made one objective 1.
+
 ## Wrong turns
 
 - A variable set to 2 by a script with a failure message was taken for the mission's result. It is the ambush's.
