@@ -59,7 +59,7 @@ std::expected<VertexFormat, Error> decodeFormat(std::uint32_t bits) {
 		format.color = add(color == 7 ? 4 : 2, 1);
 	}
 	if (const auto width = kWidth[field(5, 3)]; width != 0) {
-		add(width, 3);
+		format.normal = add(width, 3);
 	}
 	format.position = add(4, 3);
 	// Float positions make 4 the largest alignment there is.
@@ -126,6 +126,13 @@ Material readMaterial(std::span<const std::byte> block) {
 	material.texture = le32(block, 0x74);
 	material.culled = (le32(block, 0x0C) & 1) != 0;
 	material.writesDepth = (le32(block, 0x14) & 1) == 0;
+	material.translucent = (le32(block, 0x118) >> 24 & 1) != 0 || (le32(block, 0x6C) & 0xFF) != 0xFF;
+	for (std::size_t corner = 0; corner < 8; ++corner) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			material.middle[axis] += readFloat(block, 0x80 + 12 * corner + 4 * axis) / 8;
+		}
+	}
+	material.fogged = (le32(block, 0x04) & 1) != 0;
 	material.uvScale = {readFloat(block, 0x100), readFloat(block, 0x104)};
 	material.uvOffset = {readFloat(block, 0x108), readFloat(block, 0x10C)};
 	const std::uint32_t color = le32(block, 0xFC);
@@ -147,6 +154,7 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 		return std::unexpected(unsupported("not the known layout"));
 	}
 	Mesh mesh;
+	mesh.hash = le32(object, 0x08);
 	for (std::size_t corner = 0; corner < mesh.box.size(); ++corner) {
 		for (std::size_t axis = 0; axis < 3; ++axis) {
 			mesh.box[corner][axis] = readFloat(object, 0x0C + 12 * corner + 4 * axis);
@@ -167,6 +175,7 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 			return std::unexpected(corrupt("state block"));
 		}
 		mesh.materials.push_back(readMaterial(object.subspan(kHeader + kBlock * i, kBlock)));
+		mesh.materials.back().secondGroup = i >= mesh.firstGroup;
 	}
 
 	std::size_t at = kHeader + kBlock * blocks;
@@ -202,6 +211,14 @@ std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
 	return mesh;
 }
 
+void applyScrolls(Mesh &mesh, std::span<const Scroll> scrolls) {
+	for (const Scroll &scroll : scrolls) {
+		if (scroll.mesh == mesh.hash && scroll.block < mesh.materials.size()) {
+			mesh.materials[scroll.block].scroll = scroll.speed;
+		}
+	}
+}
+
 std::array<float, 3> position(std::span<const std::byte> object, const DrawList &list, std::size_t index) {
 	const std::size_t at = list.vertices + list.format.stride * index + list.format.position;
 	return {readFloat(object, at), readFloat(object, at + 4), readFloat(object, at + 8)};
@@ -210,7 +227,11 @@ std::array<float, 3> position(std::span<const std::byte> object, const DrawList 
 MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::size_t index) {
 	const VertexFormat &format = list.format;
 	const std::size_t at = list.vertices + format.stride * index;
-	MeshVertex out{.position = position(object, list, index), .uv = {}, .color = std::nullopt};
+	MeshVertex out{.weights = {}, .position = position(object, list, index), .uv = {}, .color = std::nullopt, .normal = std::nullopt};
+	// Only 8-bit weights are on the disc.
+	for (std::size_t i = 0; i < format.weights && (format.bits >> 9 & 3) == 1; ++i) {
+		out.weights[i] = static_cast<float>(std::to_integer<std::uint32_t>(object[at + i])) / 128;
+	}
 	for (std::size_t axis = 0; axis < 2; ++axis) {
 		const std::size_t uv = at + format.uv;
 		const auto byteAt = [&](std::size_t i) { return std::to_integer<std::uint32_t>(object[uv + i]); };
@@ -219,6 +240,13 @@ MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::
 		case 2: out.uv[axis] = static_cast<float>(byteAt(2 * axis) | byteAt(2 * axis + 1) << 8) / 32768; break;
 		case 3: out.uv[axis] = readFloat(object, uv + 4 * axis); break;
 		default: break;
+		}
+	}
+	// Only 8-bit normals are on the disc. Others are skipped, but not read.
+	if ((format.bits >> 5 & 3) == 1) {
+		out.normal.emplace();
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			(*out.normal)[axis] = std::bit_cast<std::int8_t>(object[at + format.normal + axis]);
 		}
 	}
 	if (const unsigned color = format.bits >> 2 & 7; color != 0) {

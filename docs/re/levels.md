@@ -1,0 +1,108 @@
+# Levels: what an ISLE entry draws, and where
+
+FTB2 only. Evidence: `tools/re/check_levels.py` on all 29 ISLE and 315 ASST entries, no exceptions; live,
+`tools/harness/watch_levels.py` on two frames of one mission. Offsets are from the start of the entry unless said
+otherwise; the world object, regions and cells are in the part ([parts.md](parts.md)). Little-endian.
+
+## Scene nodes
+
+The second table's objects, the world, and the nodes below the world start alike. The table is for the nodes below
+the world, 37,548 on the disc; the world itself differs in its later words.
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Class marker | likely |
+| 04 | Hash. The CRC-32 of a name for at least 78 nodes of one level, whose names the level's ZRDR entry has as text (one-off) | likely |
+| 10 | 4x4 matrix relative to the parent, rows of four, position in the last row; the last column is 0 0 0 1 | confirmed |
+| 50, 54 | Children: begin and end of a list of offsets | confirmed |
+| 60, 64 | Another list, of small objects of one class; collision is a guess | guess |
+| 88 | Offset of a second-table object this node is an instance of, or 0 | likely |
+| 98 | Bit 0: shown. The other bits are unknown | confirmed |
+| 9C, A0 | Meshes: begin and end of a list of offsets. No node has more than one | confirmed |
+| B4-C8 | A box | guess |
+| D0 | Color, alpha red green blue from the high byte; becomes the ambient light | confirmed |
+
+A mesh of a node is drawn with its node's matrix times those of all its parents. It is drawn only if the node and
+all its parents are shown. No node has two parents, and the world's are the only ones without (confirmed). The
+list at 110 of the world repeats some of its children. 256 nodes are hidden on disc; with their children that is
+303 of the 1,991 nodes with a mesh.
+
+## World
+
+The last object of a part's second table has one child with the part's hash: the world. Exactly one part of every
+ISLE has one, and no ASST part (confirmed).
+
+| Offset from the world | Meaning | Confidence |
+|---|---|---|
+| 154 | 64, the most regions | confirmed value |
+| 158 | Number of regions | confirmed |
+| 160 | That many offsets of regions, **from the world** | confirmed |
+
+Regions ascend, are aligned to 16 and lie between the world and its list of children (confirmed).
+
+## Region
+
+Offsets in this section are from the start of the region.
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 10 | Center and radius of a sphere | likely |
+| 20 | 40, the start of the cells | confirmed |
+| 24 | Start of the mesh list, or 0 if it is empty | confirmed |
+| 28 | Start of the placements, or 0 if there are none | confirmed |
+| 00 | Bit 2: drawn before the others ([order.md](order.md)) | confirmed |
+| 04-0F, 2C-3F | Unknown | unknown |
+
+Cells are 24 bytes, up to the mesh list, or to the placements if there is no list (with less than 24 bytes of
+padding). The mesh list is one offset (from the start of the entry) per mesh. Placements start at the next multiple
+of 16. The region ends with them, rounded up to 16, where the next one starts (confirmed, 562 of 562).
+
+## Cell, twelve 16-bit words
+
+| Word | Meaning | Confidence |
+|---|---|---|
+| 0 | First of its meshes in the region's list | confirmed |
+| 2-5 | Children, see [order.md](order.md) | confirmed |
+| 6 | Number of its placements | confirmed |
+| 8 | First of its placements | confirmed |
+| 10 | Low byte: number of its meshes | confirmed |
+| 11 | Bit 11: it has meshes | confirmed |
+| others | Unknown, probably visibility | unknown |
+
+The cells' ranges follow each other, so they use up both lists in order (confirmed).
+
+## Placement, 60 bytes
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | 4x4 matrix as in a node; the last column is 0 0 0 1 | confirmed |
+| 40 | Offset of a mesh of the part | confirmed |
+| 44 | Color, alpha red green blue from the high byte; becomes the ambient light | confirmed |
+| 48 | FFFFFFFF, or a small number | unknown |
+| 4C | Low byte varies; the rest is leftovers | unknown |
+| 50-5F | Unknown | unknown |
+
+There are 6,749 on the disc, 6,065 of them pure rotations, the rest scaled or sheared, none mirrored. No mesh is
+listed twice. **Every mesh of a level is exactly one of listed, placed or on a node**: 3,815, 611 and 835 (confirmed,
+29 of 29 levels).
+
+## Live
+
+One mission, three places in it, one frame each (`watch_levels.py`). All of: 1,904 draws of listed meshes used the
+camera's matrix alone; 1,068 draws of placed meshes a matrix and an ambient color of one of their placements; 112
+draws of node meshes a node's composed matrix and its color, with the node and its parents shown in RAM. So listed
+meshes are in world coordinates. The colors multiply the vertex colors. In eleven more views of one place (one-off)
+all 1,382 draws of node meshes matched. One object differed from its node when the player was put down next to it, so it probably moves.
+
+The third place was reached by writing the player's position to RAM (one-off), because no node with a mesh was in
+view where the mission starts.
+
+## What the game shows
+
+A mission hides some nodes when it starts ([actions.md](actions.md)). Of the nodes with a mesh near the player, the 13
+drawn have the shown bit on the way up in RAM and the 36 never drawn do not (one-off).
+
+## A mistake to remember
+
+An earlier version said the game places these meshes at run time, because their nodes' matrices are at the origin.
+They are relative to parents that had not been followed.

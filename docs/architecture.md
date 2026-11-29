@@ -3,8 +3,8 @@
 Status: `disc` works. `vfs` reads ISO9660. `formats` opens the ZDB and ZAR
 containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
-converted assets, and `convert` makes textures (cached) and models (not). `assets` loads a level or model with its
-textures. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
+converted assets, and `convert` makes textures (cached) and lit, posed models (not). `assets` loads a level or model with its
+textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
 window. `socom_assets_view` shows a disc's models. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
@@ -61,8 +61,23 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 - **D21** `prune` deletes only regular files with the store's own header, and only for the converters it is given.
 - **D22** Draw state follows the PSP in meaning, not in commands: `render` knows five blend modes, hiding clockwise
   triangles, depth writes and dropping pixels with alpha 0. Texture filtering is linear in the disc viewer.
-- **D23** Level meshes are vertex color times texture. Lit meshes, and all weighted ones, get the material color
-  and no light until lighting is done. Weighted meshes are shown as stored.
+- **D23** Level meshes are vertex color times texture. Of everything else, weighted lists and lists without vertex
+  colors are lit per vertex, as the PSP does, by the UNIV entry of the model's directory or else the first on the
+  disc. Brightness is always full. Weighted meshes are shown as
+  stored unless a clip is played.
 - **D24** A texture hash is looked up in the entry, then its file, then the disc in path order, because one hash
   can name different images. Which one the game takes is unknown beyond the first.
 - **D25** Enhanced uses 32-bit depth if the device has it. Accurate uses 16, as the PSP does.
+- **D26** A level is drawn as its file lays it out: listed meshes where they are, placements by their matrix and
+  color, node meshes with their parents' matrices. Nodes hidden in the file, or at the start of
+  a mission, are counted and not drawn. The regions and their spheres are not used to
+  cull yet. A region may not reach into the next one, so hostile files cannot make many share their bytes.
+- **D27** Skinning and lighting are done on the CPU each time a model is posed. The clock of the viewer is real time;
+  the simulation will pose by its own steps. The root of a clip stays in place.
+- **D28** Fog is worked out for each vertex, as the PSP does, in both modes. A level is drawn in the game's order,
+  translucent batches of listed meshes sorted for each picture.
+- **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it
+  looks as on Fireteam Bravo 2; otherwise a part has none.
+- **D30** The licence is GPL-3.0-or-later. Version 2 alone would not do: the Vulkan loader is linked and Apache-2.0, which
+  only version 3 allows. New dependencies must be compatible with it. No PPSSPP code is used all the same:
+  the engine is written from our own specs.

@@ -199,8 +199,13 @@ void testVertices() {
 void testMaterials() {
 	Bytes bytes = makeMesh(twoLists());
 	const std::size_t second = 0x80 + 0x140;
+	put(bytes, second + 0x04, 0x1F000001);
 	put(bytes, second + 0x0C, 0x1D000001);
 	put(bytes, second + 0x14, 0xE7000001);
+	put(bytes, second + 0x6C, 0x580000FF);
+	for (std::size_t i = 0; i < 24; ++i) {
+		putFloat(bytes, second + 0x80 + 4 * i, static_cast<float>(i % 3 + (i < 12 ? 10 : 0)));
+	}
 	put(bytes, second + 0x74, 0xCAFEF00D);
 	put(bytes, second + 0xFC, 0x80112233);
 	for (std::size_t i = 0; i < 4; ++i) {
@@ -210,8 +215,13 @@ void testMaterials() {
 	check(mesh && mesh->materials.size() == 2, "materials");
 	if (mesh && mesh->materials.size() == 2) {
 		const Material &a = mesh->materials[0], &b = mesh->materials[1];
-		check(a.texture == 0 && !a.culled && a.writesDepth, "first material");
-		check(b.texture == 0xCAFEF00D && b.culled && !b.writesDepth && b.uvScale == std::array{0.5f, 1.5f} &&
+		check(a.texture == 0 && !a.fogged && !a.culled && a.writesDepth, "first material");
+		// The first block is zero, so that its alpha is below 255.
+		check(a.translucent && !a.secondGroup && !b.translucent && b.secondGroup && b.middle == std::array{5.0f, 6.0f, 7.0f}, "translucent and middle");
+		Bytes flagged = bytes;
+		put(flagged, second + 0x118, 0x01000000);
+		check(parseMesh(flagged)->materials[1].translucent, "translucent by its flag");
+		check(b.texture == 0xCAFEF00D && b.fogged && b.culled && !b.writesDepth && b.uvScale == std::array{0.5f, 1.5f} &&
 				  b.uvOffset == std::array{2.5f, 3.5f} && b.color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x80}, "second material");
 	}
 }
@@ -286,6 +296,87 @@ void rejectParts(const std::string &what, const std::string &reason, const std::
 	const auto parts = parseParts(bytes);
 	check(!parts && parts.error().code == ErrorCode::Corrupt && parts.error().message.contains(reason),
 		  "parts " + what + (parts ? " (parsed)" : ": " + parts.error().message));
+}
+
+void testScrolls() {
+	// The room between the last object of the first table and the second table: from 34 on, two records and 64 bytes.
+	const auto make = [] {
+		Bytes out = makeParts();
+		Bytes grown(0x300);
+		std::copy(out.begin(), out.begin() + 0x100, grown.begin());
+		std::copy(out.begin() + 0x100, out.end(), grown.begin() + 0x180);
+		// The second table and its two objects move up by 80, and so do the last part and the end.
+		put(grown, 4, 0x300);
+		put(grown, 12, 0x200);
+		for (std::size_t i = 0; i < 3; ++i) {
+			put(grown, 0x28 + 4 * i, static_cast<std::uint32_t>(0x180 + 8 * std::min<std::size_t>(i, 2)));
+		}
+		put(grown, 0x2C, 0x188);
+		put(grown, 0x30, 0x190);
+		put(grown, 0x180, 0x1A0);
+		put(grown, 0x184, 0x1E0);
+		for (std::size_t i = 0; i < 9; ++i) {
+			put(grown, 0x200 + 0x18 + 4 * i + (i / 3) * 4, 0x270 - 0x20 * static_cast<std::uint32_t>(i / 3));
+		}
+		put(grown, 0x10 + 0x34, 0x180 - 64 - 48 - 0x10);
+		const std::size_t at = 0x180 - 64 - 48;
+		for (std::size_t i = 0; i < 2; ++i) {
+			put(grown, at + 24 * i, i == 0 ? 0xAAAA : 0xBBBB);
+			put(grown, at + 24 * i + 4, 0x12340000 | static_cast<std::uint32_t>(i));
+			putFloat(grown, at + 24 * i + 8, 0.5f);
+			putFloat(grown, at + 24 * i + 12, i == 0 ? -0.25f : 0);
+			put(grown, at + 24 * i + 16, 0xFFFFFFFF);
+		}
+		return grown;
+	};
+	const auto parse = [](const Bytes &bytes) {
+		const auto parts = parseParts(bytes);
+		check(parts.has_value(), parts ? "" : "scrolls: " + parts.error().message);
+		return parts && !parts->empty() ? (*parts)[0].scrolls : std::vector<Scroll>{};
+	};
+	const auto good = parse(make());
+	check(good.size() == 2 && good[0].mesh == 0xAAAA && good[0].block == 0 && good[0].speed == std::array{0.5f, -0.25f} && good[1].mesh == 0xBBBB &&
+			  good[1].block == 1, "scrolls");
+	constexpr std::size_t kAt = 0x180 - 64 - 48;
+	const auto none = [&](const std::string &what, std::size_t at, std::uint32_t value) {
+		Bytes bytes = make();
+		put(bytes, at, value);
+		check(parse(bytes).empty(), "no scrolls: " + what);
+	};
+	none("room", 0x44, 0x180 - 64 - 47 - 0x10);
+	none("too little room", 0x44, 0x180 - 63 - 0x10);
+	none("after the second table", 0x44, 0x190 - 0x10);
+	none("far away", 0x44, 0xFFFFFFFF);
+	none("word 10", kAt + 16, 0);
+	none("word 14", kAt + 24 + 20, 1);
+	none("speed", kAt + 8, 0x7F800000);
+	none("other speed", kAt + 24 + 12, 0x7FC00000);
+	// 8 bytes too many after two good records.
+	Bytes loose = make();
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t at = kAt - 8 + 24 * i;
+		put(loose, at, 0xAAAA);
+		put(loose, at + 4, 0);
+		putFloat(loose, at + 8, 1);
+		putFloat(loose, at + 12, 1);
+		put(loose, at + 16, 0xFFFFFFFF);
+		put(loose, at + 20, 0);
+	}
+	put(loose, 0x44, kAt - 8 - 0x10);
+	check(parse(loose).empty(), "no scrolls: room for a third of a record");
+	Bytes empty = make();
+	put(empty, 0x44, 0x180 - 64 - 0x10);
+	check(parse(empty).empty(), "an empty table");
+
+	Bytes object = makeMesh(twoLists());
+	put(object, 8, 0xAAAA);
+	auto mesh = parseMesh(object);
+	check(mesh && mesh->hash == 0xAAAA, "mesh hash");
+	if (mesh) {
+		const std::vector<Scroll> scrolls{{0xBBBB, 0, {9, 9}}, {0xAAAA, 1, {0.5f, 0.25f}}, {0xAAAA, 2, {9, 9}}};
+		applyScrolls(*mesh, scrolls);
+		check(mesh->materials[0].scroll == std::array{0.0f, 0.0f} && mesh->materials[1].scroll == std::array{0.5f, 0.25f}, "scrolling material");
+	}
 }
 
 void testParts() {
@@ -391,6 +482,7 @@ int main() {
 	testMaterials();
 	testMeshRejects();
 	testParts();
+	testScrolls();
 	testDamage();
 	return failures == 0 ? 0 : 1;
 }

@@ -7,6 +7,7 @@ The graphics commands are the PSP hardware's public ones; a command's code is it
 | Offset | Meaning | Confidence |
 |---|---|---|
 | 00 | Class marker | likely |
+| 08 | Hash | confirmed that scroll records use it |
 | 0C-6B | Eight points, the corners of a box (bounds of the mesh: likely) | confirmed |
 | 80 | A command list that ends with a return (0B) | confirmed |
 
@@ -22,7 +23,7 @@ State blocks are 140 bytes each and start at 80, the second group right after th
 with command 20. After the last block come the draw lists, one per block (both groups), each at the next multiple of 64. The
 bytes between two lists are not always zero, so find a list by its alignment and never by scanning. A list is
 a vertex format (12) first, then only vertex, address, base, offset and draw commands, at least one draw in
-the first list, and a return (confirmed). What the second group is for is a guess: a second material pass.
+the first list, and a return (confirmed). What the second group is for is unknown; it is not a pass after the others ([order.md](order.md)).
 
 ## Vertices, FTB2
 
@@ -51,15 +52,17 @@ unweighted meshes more than 98% of triangles that are counterclockwise from the 
 
 | Offset | Meaning | Confidence |
 |---|---|---|
+| 04 | Command 1F: fog on | confirmed |
 | 0C | Command 1D: hide back faces | confirmed |
 | 14 | Command E7: 1 stops depth writes | confirmed |
 | 74 | Hash of the texture ([textures.md](textures.md)) | confirmed |
-| FC | Color, alpha red green blue from the high byte; becomes the material color | confirmed |
+| FC | Color, alpha red green blue from the high byte; the material color of unlit draws ([lighting.md](lighting.md)) | confirmed |
 | 100, 104 | Texture scale, floats; become commands 48 and 49 | confirmed |
 | 108, 10C | Texture offset, floats; commands 4A and 4B start there | confirmed |
+| 110, 114 | How far the texture has moved ([scrolls.md](scrolls.md)) | confirmed |
 
 Live: 291 of 291 blocks at the first menu (`watch_textures.py`). In a mission 14 of 1,934 blocks had another
-offset than their floats, so the game moves some textures (likely; one-off).
+offset than their floats, because their textures move.
 
 ## How the game draws them
 
@@ -100,6 +103,5 @@ then the box, found the bones in front.
 
 - Where FTB1 keeps its draw lists. Word 70 is 80 plus a multiple of 180 for 10,183 of 11,073 objects, but no
   clean draw list starts there.
-- Word 04 and words 78 to 7F. FTB1 vertices. The bones themselves.
-- The objects of the second table. They hold an identity matrix at 10, many offsets into the same entry, and a
-  box; nothing about them has been checked.
+- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)). FTB1 vertices.
+- Most of the second table's objects. They are scene nodes ([levels.md](levels.md)).

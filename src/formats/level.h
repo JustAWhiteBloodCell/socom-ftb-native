@@ -1,0 +1,44 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <set>
+
+#include "formats/parts.h"
+
+namespace socom::formats {
+
+// docs/re/levels.md
+struct Placement {
+	std::array<float, 16> matrix{};  // rows of four; the last row is the position
+	std::size_t mesh = 0;            // offset in the entry, one of the part's
+	std::array<std::uint8_t, 4> color{};  // RGBA; multiplies the vertex colors
+};
+
+struct Step {
+	bool placed = false;    // of placements, else of meshes
+	std::size_t index = 0;
+	bool operator==(const Step &) const = default;
+};
+
+struct Level {
+	std::size_t part = 0;             // index of the part that has the world
+	std::size_t regions = 0;
+	std::vector<std::size_t> meshes;  // offsets of those drawn where they are
+	std::vector<Placement> placements;
+	// The two, as the game draws them: regions in order, and in each the tree of its cells. Meshes come where a cell is
+	// entered, placements where it is left. The first region is the sky.
+	std::vector<Step> order;
+	std::size_t far = 0;                // so many steps are of regions drawn before all others, and before early objects
+	std::vector<Placement> earlyObjects;  // of nodes that the world lists for it, and what is below them
+	std::vector<Placement> objects;       // the other meshes of scene nodes that are shown, with their parents' matrices
+	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
+};
+
+// Finds the world in an entry and reads what it draws. Nothing if no part has one, as in every ASST entry.
+// parts must be the result of parsing entry. Nodes with one of the hashes in hide are hidden, like those that the
+// file hides.
+[[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
+																	 const std::set<std::uint32_t> &hide = {});
+
+}  // namespace socom::formats

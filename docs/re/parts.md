@@ -4,7 +4,7 @@ Discs as in [zdb.md](zdb.md). Evidence: `tools/re/check_parts.py` on every ASST 
 (344 on FTB2, 373 on FTB1, no exceptions). Static only. Little-endian.
 
 The wrapper, the part header and its three object tables are known. Objects of the first table are meshes
-([meshes.md](meshes.md)). Those of the second are unknown.
+([meshes.md](meshes.md)). Those of the second are scene nodes ([levels.md](levels.md)).
 
 ## Wrapper
 
@@ -31,7 +31,8 @@ size but never past the entry, so they count from the start of the entry (likely
 | 14 | Zero, or what looks like an address left by the tool that wrote it | likely |
 | 18, 1C | Start and end of the second object table | confirmed |
 | 20 | End of zero bytes that follow the second table; equals 1C in most parts | confirmed |
-| 24, 34 | No larger than the part; probably offsets from the part's start | guess |
+| 24 | No larger than the part; probably an offset from the part's start | guess |
+| 34 | Start of the scroll table ([scrolls.md](scrolls.md)), from the part's start | confirmed, FTB2 |
 | 28, 2C | Start and end of the first object table | confirmed |
 | 30 | Equal to 2C | confirmed |
 | 38, 3C | Start and end of the third object table, which comes first in the part | confirmed |

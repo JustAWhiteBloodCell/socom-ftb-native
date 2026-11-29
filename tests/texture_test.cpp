@@ -111,6 +111,13 @@ void testRejects() {
 	drawn[0x28] = std::byte{0};
 	drawn[0x29] = std::byte{1};
 	const auto v = parseTexture(drawn);
+	drawn[0x2A] = std::byte{0x14};
+	const auto seeThrough = parseTexture(drawn);
+	drawn[0x2A] = std::byte{0x1B};
+	const auto solid = parseTexture(drawn);
+	drawn[0x27] = std::byte{1};
+	const auto mode = parseTexture(drawn);
+	check(seeThrough && seeThrough->translucent && solid && !solid->translucent && mode && mode->translucent, "translucent");
 	check(u && v && u->blend == 5 && u->clamped == std::array{true, false} && v->clamped == std::array{false, true}, "blend and clamp");
 	for (const unsigned order : {0u, 1u}) {
 		Bytes bytes = make(5, 16, 16, 256, 0, 512);

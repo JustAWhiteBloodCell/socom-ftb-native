@@ -3,6 +3,7 @@
 #include <set>
 
 #include "formats/bytes.h"
+#include "formats/actions.h"
 #include "formats/parts.h"
 
 namespace socom::assets {
@@ -12,6 +13,8 @@ namespace {
 bool holdsModels(const formats::ZdbEntry &entry) {
 	return !entry.dependency && (entry.typeName() == "ASST" || entry.typeName() == "ISLE");
 }
+
+std::string directoryOf(const std::string &path) { return path.substr(0, path.rfind('/') + 1); }
 
 }  // namespace
 
@@ -104,6 +107,91 @@ const std::map<std::uint32_t, Library::Place> &Library::discIndex() {
 	return *discIndex_;
 }
 
+bool drawnLate(const Asset &asset, const convert::Model::Batch &batch) {
+	const auto texture = asset.textures.find(batch.material.texture);
+	const bool translucent = batch.material.translucent || (texture != asset.textures.end() && texture->second.translucent);
+	return batch.listed && !batch.material.secondGroup && translucent;
+}
+
+convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds) {
+	convert::Model model;
+	for (const Piece &piece : asset.pieces) {
+		const auto bones = piece.skeleton ? convert::pose(*piece.skeleton, &clip, seconds) : std::vector<convert::Matrix>{};
+		convert::append(model, piece.object, piece.mesh, asset.universe ? &*asset.universe : nullptr, bones);
+	}
+	return model;
+}
+
+const std::vector<formats::Clip> &Library::clips() {
+	if (!clips_) {
+		clips_.emplace();
+		for (const std::string &file : files()) {
+			formats::FileSource source(tree_, *tree_.find(file));
+			const auto zdb = formats::Zdb::open(source);
+			for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+				const auto data = entry.typeName() == "BONE" && !entry.dependency ? zdb->load(entry) : std::unexpected(Error{});
+				if (const auto clips = data ? formats::parseAnimations(*data) : std::unexpected(Error{})) {
+					clips_->insert(clips_->end(), clips->begin(), clips->end());
+				}
+			}
+		}
+	}
+	return *clips_;
+}
+
+std::set<std::uint32_t> Library::hiddenAtStart(const std::string &file, std::map<std::string, int> &refused) {
+	std::set<std::uint32_t> out;
+	for (const std::string &candidate : files()) {
+		if (directoryOf(candidate) != directoryOf(file)) {
+			continue;
+		}
+		formats::FileSource source(tree_, *tree_.find(candidate));
+		const auto zdb = formats::Zdb::open(source);
+		if (!zdb) {
+			++refused[zdb.error().message];
+			continue;
+		}
+		for (const formats::ZdbEntry &entry : zdb->entries()) {
+			if (entry.typeName() != "ACTN" || entry.dependency) {
+				continue;
+			}
+			const auto data = zdb->load(entry);
+			const auto hidden = data ? formats::parseHiddenAtStart(*data) : std::unexpected(data.error());
+			if (hidden) {
+				out.insert(hidden->begin(), hidden->end());
+			} else {
+				++refused[hidden.error().message];
+			}
+		}
+	}
+	return out;
+}
+
+const std::pair<std::string, formats::Universe> *Library::universeFor(const std::string &file) {
+	if (!universes_) {
+		universes_.emplace();
+		for (const std::string &candidate : files()) {
+			formats::FileSource source(tree_, *tree_.find(candidate));
+			const auto zdb = formats::Zdb::open(source);
+			if (!zdb) {
+				continue;
+			}
+			for (const formats::ZdbEntry &entry : zdb->entries()) {
+				const auto data = entry.typeName() == "UNIV" && !entry.dependency ? zdb->load(entry) : std::unexpected(Error{});
+				if (const auto universe = data ? formats::parseUniverse(*data) : std::unexpected(Error{})) {
+					universes_->emplace_back(candidate, *universe);
+				}
+			}
+		}
+	}
+	for (const auto &universe : *universes_) {
+		if (directoryOf(universe.first) == directoryOf(file)) {
+			return &universe;
+		}
+	}
+	return universes_->empty() ? nullptr : &universes_->front();
+}
+
 std::optional<std::vector<std::byte>> Library::find(std::uint32_t hash, const Records &here, const std::string &file) {
 	if (const auto it = here.find(hash); it != here.end()) {
 		return it->second;
@@ -132,26 +220,98 @@ std::optional<std::vector<std::byte>> Library::find(std::uint32_t hash, const Re
 	return it == there.end() ? std::nullopt : std::optional(std::move(it->second));
 }
 
-std::expected<Asset, Error> Library::load(const std::string &file, std::size_t index, std::optional<std::size_t> wanted) {
+std::expected<Asset, Error> Library::load(const std::string &file, std::size_t index, std::optional<std::size_t> wanted, bool atStart) {
 	const auto data = read(file, index);
 	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
 	if (!parts) {
 		return std::unexpected(parts.error());
 	}
 	Asset asset;
+	auto level = formats::parseLevel(*data, *parts);
+	if (level && *level && atStart) {
+		level = formats::parseLevel(*data, *parts, hiddenAtStart(file, asset.refused));
+	}
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	std::map<std::size_t, std::size_t> sizes;  // of meshes, by offset
+	std::vector<std::size_t> order;
 	for (const formats::Part &part : *parts) {
 		for (const formats::ObjectRange &range : part.meshes) {
-			const std::size_t number = asset.meshes++;
-			if (wanted && number != *wanted) {
-				continue;
+			sizes.emplace(range.offset, range.size);
+			order.push_back(range.offset);
+		}
+	}
+	asset.meshes = order.size();
+	// The game lights what is not part of a level.
+	const auto *universe = *level ? nullptr : universeFor(file);
+	asset.lights = universe != nullptr ? universe->first : "";
+	if (universe != nullptr) {
+		asset.universe = universe->second;
+	}
+	const auto add = [&](std::size_t offset, const formats::Placement *placement) {
+		const auto object = std::span<const std::byte>(*data).subspan(offset, sizes.at(offset));
+		auto mesh = formats::parseMesh(object);
+		if (mesh) {
+			for (const formats::Part &part : *parts) {
+				formats::applyScrolls(*mesh, part.scrolls);
 			}
-			const auto object = std::span<const std::byte>(*data).subspan(range.offset, range.size);
-			const auto mesh = formats::parseMesh(object);
-			if (!mesh) {
-				++asset.refused[mesh.error().message];
-				continue;
-			}
+		}
+		if (!mesh) {
+			++asset.refused[mesh.error().message];
+		} else if (placement != nullptr) {
+			convert::append(asset.model, object, *mesh, *placement);
+		} else if (*level) {
 			convert::append(asset.model, object, *mesh);
+		} else {
+			auto skeleton = formats::findSkeleton(*data, *parts, offset);
+			if (!skeleton) {
+				++asset.refused[skeleton.error().message];
+				skeleton = std::nullopt;
+			}
+			convert::append(asset.model, object, *mesh, universe != nullptr ? &universe->second : nullptr);
+			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton});
+		}
+	};
+	const auto addObjects = [&](const std::vector<formats::Placement> &objects) {
+		for (const formats::Placement &object : objects) {
+			add(object.mesh, &object);
+		}
+	};
+	if (wanted) {
+		if (*wanted < order.size()) {
+			add(order[*wanted], nullptr);
+		}
+	} else if (*level) {
+		for (std::size_t i = 0; i < (*level)->order.size(); ++i) {
+			if (i == (*level)->far) {
+				addObjects((*level)->earlyObjects);
+			}
+			const formats::Step &step = (*level)->order[i];
+			if (step.placed) {
+				const formats::Placement &placement = (*level)->placements[step.index];
+				add(placement.mesh, &placement);
+			} else {
+				const std::size_t first = asset.model.batches.size();
+				add((*level)->meshes[step.index], nullptr);
+				for (std::size_t k = first; k < asset.model.batches.size(); ++k) {
+					asset.model.batches[k].listed = true;
+				}
+			}
+		}
+		if ((*level)->far == (*level)->order.size()) {
+			addObjects((*level)->earlyObjects);
+		}
+		addObjects((*level)->objects);
+		if (const auto *there = universeFor(file); there != nullptr && directoryOf(there->first) == directoryOf(file)) {
+			asset.fog = there->second.fog;
+		}
+		asset.placements = (*level)->placements.size();
+		asset.objects = (*level)->earlyObjects.size() + (*level)->objects.size();
+		asset.hidden = (*level)->hidden;
+	} else {
+		for (const std::size_t offset : order) {
+			add(offset, nullptr);
 		}
 	}
 	const Records here = recordsOf(*data);
@@ -169,7 +329,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 			missing.insert(hash);
 			continue;
 		}
-		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->clamped});
+		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->translucent, texture->clamped});
 	}
 	asset.missingTextures = missing.size();
 	return asset;

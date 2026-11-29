@@ -1,8 +1,12 @@
 #version 450
 layout(location = 0) in vec4 color;
 layout(location = 1) in vec2 uv;
+layout(location = 2) in float seen;
 layout(set = 0, binding = 0) uniform sampler2D image;
-layout(push_constant) uniform Push { layout(offset = 64) uint discardClear; };
+layout(push_constant) uniform Push {
+	layout(offset = 80) vec3 fogColor;
+	layout(offset = 92) uint discardClear;
+};
 layout(location = 0) out vec4 outColor;
 void main() {
 	outColor = color * texture(image, uv);
@@ -10,4 +14,5 @@ void main() {
 	if (discardClear != 0 && outColor.a < 0.5 / 255.0) {
 		discard;
 	}
+	outColor.rgb = mix(fogColor, outColor.rgb, seen);
 }

@@ -1,9 +1,8 @@
 # Open items
 
-- **O1** Choose a licence for the engine.
 - **O2** Game tick rate is unknown. The ZDB and ZAR containers have specs, and ASST and ISLE
   entries have a wrapper and object tables. FTB2 meshes decode down to
-  vertices, textures and draw state. FTB1 draw lists, bones, second-table objects and other types are unknown.
+  vertices, textures and draw state, and levels to placed objects. FTB1 draw lists, bones, second-table objects and other types are unknown.
 - **O3** clang-format and clang-tidy are not installed; only the compiler and `tools/check.py` enforce style.
 - **O4** Cross-platform float determinism is undecided (one platform first).
 - **O5** Exact repeats are proven only from an early menu, for about 3.5 s of emulated time, on one machine, with
@@ -12,10 +11,8 @@
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
   between runs. Exact runs need a saved state (see harness.md).
-- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No lighting, fog,
-  mipmaps or skinning. The order the game draws in is unknown; the viewer keeps the file's, with adding and
-  subtracting batches last. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
-  Objects that the game places in a level (second table, probably) and moving textures are not shown.
+- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
+  Lighting and skinning are done on the CPU. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
 - **O10** The viewer has only run on the software driver: the GPU driver fails to start in the sandbox here. GTK
   window decorations abort there too; run with `LIBDECOR_PLUGIN_DIR=/nonexistent`.
@@ -25,3 +22,14 @@
   Mipmapped texture records (3 on FTB1) are refused.
 - **O13** On a shared folder (virtiofs here) checking or opening a file while it is replaced can fail with ESTALE (in
   80,000 tries: 4 checks, 4,768 opens, never more than twice in a row). The cache tries both again, ten times at most.
+- **O14** Accepted risk: the store test's `threads` case may still fail now and then on a shared folder. Before the
+  last change for O13 it failed 1 run in 300; since then, 0 in 100, which is too few to tell. The failures counted
+  so far were entries missed while being replaced, never wrong data, so a player loses time only. The test also
+  uses scratch folders with fixed names under the current directory, so two copies run there at once break each
+  other. If the gate fails on it, rerun it alone; a failure that is not a missed entry is a new bug.
+- **O15** What a mission starts without is known from its files (actions.md), but not what it then shows or hides by
+  itself. The viewer takes all ACTN entries of a level's directory together, also where each belongs to another kind
+  of multiplayer game. The rule was seen in one mission; the test profile could start no other.
+- **O16** Animations: blending, events, clips that do not repeat, and what the game turns by itself are unknown. Which clip an
+  action plays is known ([re/animsets.md](re/animsets.md)) but the engine does not read it yet. 227 of 367 clips, 181 of 317 actions
+  and 22 of 39 styles have no name.

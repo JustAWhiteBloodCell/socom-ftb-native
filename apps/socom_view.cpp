@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		const render::Batch batch{0, static_cast<std::uint32_t>(cube.indices.size()), {.texture = &*pattern}};
-		const render::Scene scene{cube.vertices, cube.indices, makeTransform(static_cast<float>(frame) * 0.02f), {0.05f, 0.06f, 0.08f, 1}, {&batch, 1}};
+		const render::Scene scene{cube.vertices, cube.indices, makeTransform(static_cast<float>(frame) * 0.02f), {0.05f, 0.06f, 0.08f, 1}, {&batch, 1}, {}};
 		if (auto done = (*window)->present(*renderer, scene); !done) {
 			return fail(done.error().message);
 		}

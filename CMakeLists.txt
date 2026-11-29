@@ -28,8 +28,8 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/mesh.cpp src/formats/parts.cpp src/formats/pixels.cpp
-	src/formats/texture.cpp src/formats/zar.cpp src/formats/zdb.cpp)
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
+	src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
 add_executable(disc_containers apps/disc_containers.cpp)
@@ -66,12 +66,24 @@ add_executable(mesh_test tests/mesh_test.cpp)
 target_link_libraries(mesh_test PRIVATE socom_formats)
 add_test(NAME mesh COMMAND mesh_test)
 
+add_executable(animation_test tests/animation_test.cpp)
+target_link_libraries(animation_test PRIVATE socom_convert)
+add_test(NAME animation COMMAND animation_test)
+
+add_executable(level_test tests/level_test.cpp)
+target_link_libraries(level_test PRIVATE socom_formats)
+add_test(NAME level COMMAND level_test)
+
 add_executable(texture_test tests/texture_test.cpp)
 target_link_libraries(texture_test PRIVATE socom_formats)
 add_test(NAME texture COMMAND texture_test)
 
-add_library(socom_convert STATIC src/convert/model.cpp src/convert/texture.cpp)
+add_library(socom_convert STATIC src/convert/lighting.cpp src/convert/model.cpp src/convert/pose.cpp src/convert/texture.cpp)
 target_link_libraries(socom_convert PUBLIC socom_cache socom_formats)
+add_executable(disc_animations apps/disc_animations.cpp)
+target_link_libraries(disc_animations PRIVATE socom_convert)
+add_executable(light_vertices apps/light_vertices.cpp)
+target_link_libraries(light_vertices PRIVATE socom_convert)
 add_library(socom_assets STATIC src/assets/library.cpp)
 target_link_libraries(socom_assets PUBLIC socom_convert)
 add_executable(disc_models apps/disc_models.cpp)

@@ -25,6 +25,19 @@ constexpr std::uint32_t kFragmentCode[] =
 #include "color.frag.inc"
 	;
 
+// What the shaders read. The two are apart: a fragment's vec3 has to start at a multiple of 16.
+struct VertexPush {
+	Matrix transform;
+	std::array<float, 2> fog;
+	std::array<float, 2> uvShift;
+};
+struct FragmentPush {
+	std::array<float, 3> fogColor;
+	std::uint32_t discardClear;
+};
+constexpr std::uint32_t kFragmentPush = 80;
+static_assert(sizeof(VertexPush) == kFragmentPush && sizeof(FragmentPush) == 16);
+
 std::expected<ShaderHandle, Error> makeShader(const Device &device, std::span<const std::uint32_t> code) {
 	VkShaderModuleCreateInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
@@ -125,8 +138,8 @@ std::expected<void, Error> Renderer::makePipeline() {
 	}
 	setLayout_ = SetLayoutHandle(device_->get(), setLayout);
 	const std::array<VkPushConstantRange, 2> push{{
-		{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix)},
-		{VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(Matrix), sizeof(std::uint32_t)},
+		{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VertexPush)},
+		{VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(FragmentPush)},
 	}};
 	VkPipelineLayoutCreateInfo layoutInfo{};
 	layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -299,7 +312,10 @@ std::expected<void, Error> Renderer::record(VkCommandBuffer commands, const Scen
 	info.pDepthAttachment = &depth;
 	vkCmdBeginRendering(commands, &info);
 	if (draws) {
-		vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Matrix), scene.transform.data());
+		const float range = scene.fog.end - scene.fog.start;
+		const bool foggy = range > 0;
+		VertexPush vertexPush{scene.transform, {}, {}};
+		FragmentPush fragmentPush{scene.fog.color, 0};
 		const VkBuffer buffer = vertices_->handle.get();
 		const VkDeviceSize offset = 0;
 		vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
@@ -311,8 +327,12 @@ std::expected<void, Error> Renderer::record(VkCommandBuffer commands, const Scen
 			vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 0, 1, &set, 0, nullptr);
 			vkCmdSetCullMode(commands, material.hideClockwise ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE);
 			vkCmdSetDepthWriteEnable(commands, material.writeDepth ? VK_TRUE : VK_FALSE);
-			const std::uint32_t discardClear = material.discardClear ? 1 : 0;
-			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(Matrix), sizeof(discardClear), &discardClear);
+			// Without fog all of it is seen.
+			vertexPush.fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
+			vertexPush.uvShift = material.uvShift;
+			fragmentPush.discardClear = material.discardClear ? 1 : 0;
+			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertexPush), &vertexPush);
+			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(fragmentPush), &fragmentPush);
 			vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
 		}
 	}

@@ -23,7 +23,7 @@ std::expected<void, render::Error> shoot(const render::Device &device, const ren
 	const cube::Cube shape = cube::makeCube();
 	const render::Batch batch{0, static_cast<std::uint32_t>(shape.indices.size()), {.texture = &*pattern}};
 	const auto picture =
-		renderer->render({shape.vertices, shape.indices, cube::makeTransform(angle), {0.05f, 0.06f, 0.08f, 1}, {&batch, 1}});
+		renderer->render({shape.vertices, shape.indices, cube::makeTransform(angle), {0.05f, 0.06f, 0.08f, 1}, {&batch, 1}, {}});
 	if (!picture) {
 		return std::unexpected(picture.error());
 	}

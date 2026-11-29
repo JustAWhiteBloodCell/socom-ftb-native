@@ -33,7 +33,7 @@ where the next begins, and the last where the first object table starts (confirm
 | 26 | Byte: pixel order. 1 is swizzled, 0 is plain rows | confirmed |
 | 27 | Byte: blend mode, see below | confirmed |
 | 28, 29 | Bytes: 1 to clamp u and v, 0 to repeat | confirmed |
-| 2A | Bit 4: dither. The other bits are unknown | confirmed |
+| 2A | Bit 4: dither. Bit 2: translucent ([order.md](order.md)). The other bits are unknown | confirmed |
 | 2C | Zero | unknown |
 
 The game loads the byte at 26 into the swizzle command as it is, in the routine that fills a state block and, as

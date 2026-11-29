@@ -59,6 +59,8 @@ struct Material {
 	Blend blend = Blend::None;
 	bool hideClockwise = false;  // as they appear on the screen
 	bool writeDepth = true;
+	bool fogged = false;        // by the scene's fog
+	std::array<float, 2> uvShift{};  // added to the texture coordinates
 	bool discardClear = false;  // skip pixels whose alpha is 0
 };
 
@@ -69,12 +71,19 @@ struct Batch {
 	Material material;
 };
 
+struct Fog {
+	std::array<float, 3> color{};
+	float start = 0;  // distances along the view: what the transform puts into w
+	float end = 0;    // no more than start: none
+};
+
 struct Scene {
 	std::span<const Vertex> vertices;
 	std::span<const std::uint32_t> indices;  // triangles
 	Matrix transform{};
 	std::array<float, 4> clear{0, 0, 0, 1};
 	std::span<const Batch> batches;  // drawn in order
+	Fog fog{};
 };
 
 struct Picture {

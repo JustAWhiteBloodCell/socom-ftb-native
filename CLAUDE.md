@@ -8,6 +8,8 @@ The design is in [docs/architecture.md](docs/architecture.md), the RE workflow i
 1. **No game content in this repository, in any form.** No assets, text, levels, code, screenshots or
    save states, and no hand-made substitutes for them. Content comes from the player's disc at run time.
    Derived data lives in the local cache or `.harness/`, both ignored by git. Nothing downloads a disc.
+   One exception: up to six small pictures of our own engine's output in `docs/screenshots/`, made by
+   `tools/screenshots.py` for the README. Never PPSSPP's output, and never anything else.
 2. **No decompiler or disassembly output in this repository, verbatim or reworded.** RE produces a
    written spec in `docs/re/` (format layouts, constants, observed behaviour) in our own words. Engine
    code is written from the spec. Do not port a routine line by line.
@@ -42,4 +44,5 @@ The design is in [docs/architecture.md](docs/architecture.md), the RE workflow i
 ## Done means
 
 `tools/check.py` passes, behaviour changes have a test, docs match the code, and the summary says what
-was not verified. The commit hook runs the same check; do not bypass it.
+was not verified. A milestone updates the README's current state, and a visible change also its screenshots
+(`tools/screenshots.py IMAGE`, then look at them). The commit hook runs the same check; do not bypass it.
