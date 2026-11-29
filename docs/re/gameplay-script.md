@@ -109,11 +109,12 @@ records, so the starting values (32 entries, 395 records, tags 09, 0B and 8B; co
 
 ## ACTN
 
-A word 14, a place twice, 0 and an unknown word; offsets, then that many 100-byte records in order, to the end. 55 entries,
-1,608 records, one marker (confirmed). Hashes at 8 and 14 resolve in all of them, 4 and 20 never do (one-off). They hold
-floats of 30 and -1. Meaning: things that can be used in a level, with their ranges (`guess`). Not read live.
+See [actions.md](actions.md). The checker here tests only the list and the 100-byte records.
 
 ## Wrong turns
+
+- ACTN records were guessed here to be things that can be used. [actions.md](actions.md) shows otherwise. The hashes said to
+  resolve included 0, the CRC-32 of an empty name.
 
 - The value was first called 16 bits: only small ones had been tried.
 - A test program without an end ran into the bytes after it and crashed the game, twice, as did kinds not on the disc.
