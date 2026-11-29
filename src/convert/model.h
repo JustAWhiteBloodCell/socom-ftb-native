@@ -7,6 +7,7 @@
 
 #include "formats/level.h"
 #include "formats/mesh.h"
+#include "formats/universe.h"
 
 namespace socom::convert {
 
@@ -28,9 +29,10 @@ struct Model {
 	std::size_t otherPrimitives = 0;  // draws of points, lines and sprites, which are left out
 };
 
-// Adds every list of a mesh. Skinned meshes get the pose they are stored in. A list without vertex colors, or
-// whose vertices are weighted, gets the material's color: the game lights those, which is not done here.
-void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh);
+// Adds every list of a mesh. Skinned meshes get the pose they are stored in. With a universe, weighted lists
+// and those without vertex colors get its light, at full brightness. All others, and everything without one, get
+// their vertex colors or else the material's.
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe = nullptr);
 
 // The same, moved by a placement and with its color.
 void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Placement &placement);

@@ -5,6 +5,7 @@
 #include <random>
 #include <string>
 
+#include "formats/actions.h"
 #include "formats/level.h"
 
 using namespace socom::formats;
@@ -175,6 +176,71 @@ void testGrandchildren() {
 	check(o.size() == 4 && o[1].matrix[14] == 12 && o[1].matrix[12] == 1 && o[2].matrix[14] == 22 && o[3].matrix[12] == 4, "order, and all parents");
 }
 
+void testHide() {
+	Bytes entry = makeEntry();
+	put(entry, kNodes + 4, 0x111);
+	put(entry, kNodes + kNodeSize * 3 + 4, 0x333);
+	const auto hide = [&](const std::set<std::uint32_t> &hashes, std::size_t shown, std::size_t hidden) {
+		const auto level = parseLevel(entry, makeParts(), hashes);
+		return level && *level && (*level)->objects.size() == shown && (*level)->hidden == hidden;
+	};
+	check(hide({}, 2, 1) && hide({0x999}, 2, 1), "nothing to hide");
+	check(hide({0x333}, 1, 2), "one node");
+	check(hide({0x111}, 1, 2), "a parent and what is below");
+	check(hide({0x111, 0x333}, 0, 3), "both");
+}
+
+void testActions() {
+	// Records: hidden; shown; with another node later; hidden without a name; another node that is the first.
+	const std::uint32_t words[5][4] = {{1, 0, 0, 0x29000000}, {2, 0, 0, 0x21000001}, {3, 3, 4, 0x21000002}, {0, 0, 0, 0x29000003}, {5, 5, 5, 0x21000004}};
+	Bytes good(0x14 + 20 + 500);
+	put(good, 0, 0x14);
+	put(good, 4, 0x28);
+	put(good, 8, 0x28);
+	for (std::uint32_t i = 0; i < 5; ++i) {
+		const std::uint32_t at = 0x28 + 100 * i;
+		put(good, 0x14 + 4 * i, at);
+		for (std::size_t k = 0; k < 3; ++k) {
+			put(good, at + 8 + 4 * k, words[i][k]);
+		}
+		put(good, at + 0x58, words[i][3]);
+	}
+	const auto hidden = parseHiddenAtStart(good);
+	check(hidden && *hidden == std::set<std::uint32_t>{1, 4}, "hidden at start");
+	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
+		Bytes bad = good;
+		damage(bad);
+		const auto result = parseHiddenAtStart(bad);
+		check(!result && result.error().code == ErrorCode::Corrupt && result.error().message.contains(reason), "actions " + what);
+	};
+	reject("short", "header", [](Bytes &b) { b.resize(0x13); });
+	reject("start", "list", [](Bytes &b) { put(b, 0, 0x18); });
+	reject("end twice", "list", [](Bytes &b) { put(b, 8, 0x2C); });
+	for (const std::uint32_t end : {0x10u, 0x29u, 0xFFFFFFFCu}) {
+		reject("end", "list", [&](Bytes &b) {
+			put(b, 4, end);
+			put(b, 8, end);
+		});
+	}
+	reject("cut", "record count", [](Bytes &b) { b.pop_back(); });
+	reject("a byte long", "record count", [](Bytes &b) { b.push_back(std::byte{0}); });
+	reject("one record short", "record count", [](Bytes &b) { b.resize(b.size() - 100); });
+	reject("position", "record position", [](Bytes &b) { put(b, 0x18, 0x28); });
+	Bytes none(0x14);
+	put(none, 0, 0x14);
+	put(none, 4, 0x14);
+	put(none, 8, 0x14);
+	const auto empty = parseHiddenAtStart(none);
+	check(empty && empty->empty(), "no actions");
+	std::mt19937 random(9);
+	for (int n = 0; n < 20000; ++n) {
+		Bytes bytes = good;
+		bytes[random() % 0x40] = static_cast<std::byte>(random());
+		bytes.resize(random() % 4 == 0 ? random() % bytes.size() : bytes.size());
+		(void)parseHiddenAtStart(bytes);
+	}
+}
+
 void testNone() {
 	const auto none = [](const std::string &what, const std::function<void(Bytes &)> &change) {
 		Bytes entry = makeEntry();
@@ -311,6 +377,8 @@ void testDamage() {
 int main() {
 	testLevel();
 	testGrandchildren();
+	testHide();
+	testActions();
 	testNone();
 	testRejects();
 	testDamage();

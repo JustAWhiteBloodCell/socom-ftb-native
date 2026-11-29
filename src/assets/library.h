@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -27,9 +28,10 @@ struct Asset {
 	convert::Model model;
 	std::map<std::uint32_t, Texture> textures;  // by hash, those the model uses
 	std::size_t meshes = 0;
+	std::string lights;          // the file whose lights were used, if any
 	std::size_t placements = 0;  // of a level
 	std::size_t objects = 0;     // of a level: shown scene nodes with a mesh
-	std::size_t hidden = 0;      // and those that its file hides
+	std::size_t hidden = 0;      // and those that are hidden
 	std::size_t missingTextures = 0;
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };
@@ -51,7 +53,9 @@ public:
 	[[nodiscard]] std::expected<std::vector<EntryInfo>, Error> entries(const std::string &file);
 	// A level as its file lays it out, all meshes of any other entry, or only one mesh, where it is. A texture is looked for in the entry, then in its file, then
 	// on the whole disc: the same hash can name different images in different files.
-	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index, std::optional<std::size_t> mesh = std::nullopt);
+	// atStart: hide what a mission there starts without, as far as its files tell.
+	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
+												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
 
 	[[nodiscard]] const cache::Store &store() const { return store_; }
 
@@ -63,6 +67,10 @@ private:
 	};
 
 	Library(vfs::IsoTree tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
+	// What the ACTN entries of the same directory hide. One that cannot be read is left out and counted in refused.
+	[[nodiscard]] std::set<std::uint32_t> hiddenAtStart(const std::string &file, std::map<std::string, int> &refused);
+	// The universe of the same directory, which a level's models are lit by. If it has none, the first on the disc.
+	[[nodiscard]] const std::pair<std::string, formats::Universe> *universeFor(const std::string &file);
 	[[nodiscard]] std::expected<std::vector<std::byte>, Error> read(const std::string &file, std::size_t index);
 	[[nodiscard]] static Records recordsOf(std::span<const std::byte> entry);
 	[[nodiscard]] const std::map<std::uint32_t, Place> &discIndex();
@@ -72,6 +80,7 @@ private:
 	cache::Store store_;
 	std::map<std::string, Records> fileRecords_;
 	std::optional<std::map<std::uint32_t, Place>> discIndex_;
+	std::optional<std::vector<std::pair<std::string, formats::Universe>>> universes_;  // with the file of each
 };
 
 }  // namespace socom::assets

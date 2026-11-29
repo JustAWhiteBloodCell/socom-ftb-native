@@ -1,10 +1,14 @@
 #include "convert/model.h"
 
+#include "convert/lighting.h"
+
 namespace socom::convert {
 
 namespace {
 
 // The PSP's numbers.
+constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};
+
 constexpr unsigned kTriangles = 3, kStrip = 4, kFan = 5;
 
 // Adds the triangles of one draw, whose first vertex is at base.
@@ -24,7 +28,7 @@ void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, 
 
 }  // namespace
 
-void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh) {
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe) {
 	for (std::size_t i = 0; i < mesh.lists.size(); ++i) {
 		const formats::DrawList &list = mesh.lists[i];
 		const formats::Material &material = mesh.materials[i];
@@ -33,7 +37,10 @@ void append(Model &model, std::span<const std::byte> object, const formats::Mesh
 		for (std::size_t v = 0; v < list.count; ++v) {
 			const formats::MeshVertex in = vertex(object, list, v);
 			Model::Vertex out{in.position, material.color, {}};
-			if (in.color && list.format.weights == 0) {
+			if (universe != nullptr && in.normal && (list.format.weights != 0 || !in.color)) {
+				const auto lit = light(*universe, *in.normal, kWhite, 1);
+				out.color = {lit[0], lit[1], lit[2], 255};
+			} else if (in.color) {
 				out.color = *in.color;
 			}
 			for (std::size_t axis = 0; axis < 2; ++axis) {

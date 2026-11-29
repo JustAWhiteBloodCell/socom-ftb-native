@@ -20,6 +20,7 @@ struct VertexFormat {
 	std::size_t stride = 0;
 	std::size_t uv = 0;        // offsets of what each vertex has; see the fields of bits for which
 	std::size_t color = 0;
+	std::size_t normal = 0;
 	std::size_t position = 0;  // three floats
 	unsigned weights = 0;      // number of bone weights, 0 if none
 };
@@ -65,6 +66,7 @@ struct MeshVertex {
 	std::array<float, 3> position{};
 	std::array<float, 2> uv{};  // before the material's scale and offset
 	std::optional<std::array<std::uint8_t, 4>> color;  // RGBA
+	std::optional<std::array<float, 3>> normal;        // not of length 1
 };
 [[nodiscard]] MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::size_t index);
 

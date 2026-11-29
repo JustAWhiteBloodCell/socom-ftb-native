@@ -97,11 +97,8 @@ view where the mission starts.
 
 ## What the game shows
 
-At the start of that mission the game had cleared the shown bit of 64 of the 1,424 nodes and set none. All 64 are
-children of the world. Of the nodes with a mesh near the player, the 13 drawn have the bit on the way up and the 36
-never drawn do not (one-off). All 64 are named by hash in the level's ACTN entry, which lists 77 such nodes, as
-records of 100 bytes. No field in them was found that separates the 64 from the 13; some hold what look like masks of
-mission variants (guess). So which nodes are shown is the mission's choice, and not known from this file.
+A mission hides some nodes when it starts ([actions.md](actions.md)). Of the nodes with a mesh near the player, the 13
+drawn have the shown bit on the way up in RAM and the 36 never drawn do not (one-off).
 
 ## A mistake to remember
 

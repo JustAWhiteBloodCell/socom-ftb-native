@@ -146,7 +146,8 @@ const char *const kUsage =
 	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
 	"  --picture draws one picture without a window; --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
-	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, Escape quits.\n";
+	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, H shows or\n"
+	"  hides what a mission starts without, Escape quits.\n";
 
 }  // namespace
 
@@ -215,9 +216,10 @@ int main(int argc, char **argv) {
 
 	std::size_t entry = 0;
 	std::optional<std::size_t> mesh;
+	bool atStart = true;
 	assets::Asset asset;
 	const auto loadAsset = [&]() -> std::expected<void, std::string> {
-		auto loaded = library.load(file, entries[entry].index, mesh);
+		auto loaded = library.load(file, entries[entry].index, mesh, atStart);
 		if (!loaded) {
 			return std::unexpected(loaded.error().message);
 		}
@@ -226,6 +228,9 @@ int main(int argc, char **argv) {
 		std::printf(mesh ? ", mesh %zu of %zu" : "", mesh ? *mesh + 1 : 0, asset.meshes);
 		std::printf(": %zu triangles, %zu textures, %zu missing", asset.model.indices.size() / 3, asset.textures.size(), asset.missingTextures);
 		std::printf(asset.placements + asset.objects != 0 ? ", %zu placements, %zu objects, %zu hidden\n" : "\n", asset.placements, asset.objects, asset.hidden);
+		if (!asset.lights.empty()) {
+			std::printf("  lit as in %s\n", asset.lights.c_str());
+		}
 		for (const auto &[reason, count] : asset.refused) {
 			std::printf("  refused %d: %s\n", count, reason.c_str());
 		}
@@ -290,7 +295,7 @@ int main(int argc, char **argv) {
 		return fail(done.error().message);
 	}
 	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
-		bool reload = false, remakeRenderer = false;
+		bool reload = false, keepCamera = false, remakeRenderer = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			switch (event.type) {
@@ -308,6 +313,11 @@ int main(int argc, char **argv) {
 				case SDLK_M:
 					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
 					remakeRenderer = true;
+					break;
+				case SDLK_H:
+					atStart = !atStart;
+					reload = true;
+					keepCamera = true;
 					break;
 				case SDLK_R: camera = Camera::over(asset.model); break;
 				case SDLK_N:
@@ -336,7 +346,9 @@ int main(int argc, char **argv) {
 			if (auto done = loadAsset(); !done) {
 				return fail(done.error());
 			}
-			camera = Camera::over(asset.model);
+			if (!keepCamera) {
+				camera = Camera::over(asset.model);
+			}
 		}
 		if (reload || remakeRenderer) {
 			if (auto done = remake(remakeRenderer); !done) {

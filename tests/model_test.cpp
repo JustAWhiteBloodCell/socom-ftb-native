@@ -8,6 +8,7 @@
 #include <fstream>
 
 #include "assets/library.h"
+#include "convert/lighting.h"
 #include "formats/bytes.h"
 #include "formats/parts.h"
 
@@ -215,9 +216,9 @@ Bytes makeZdb(const std::vector<std::pair<std::string, Bytes>> &entries) {
 	return out;
 }
 
-// A disc with the files in its root directory.
-Bytes makeDisc(const std::vector<std::pair<std::string, Bytes>> &files) {
-	Bytes out(21 * 2048);
+// A disc with the files in its root directory, and more in the directory SUB.
+Bytes makeDisc(const std::vector<std::pair<std::string, Bytes>> &files, const std::vector<std::pair<std::string, Bytes>> &below = {}) {
+	Bytes out(22 * 2048);
 	for (const std::size_t sector : {16u, 17u}) {
 		out[sector * 2048] = static_cast<std::byte>(sector == 16 ? 1 : 255);
 		std::memcpy(out.data() + sector * 2048 + 1, "CD001", 5);
@@ -238,11 +239,19 @@ Bytes makeDisc(const std::vector<std::pair<std::string, Bytes>> &files) {
 	cursor = 20 * 2048;
 	record(std::string_view("\0", 1), 20, 2048, 2);
 	record("\1", 20, 2048, 2);
-	for (const auto &[name, data] : files) {
-		record(name, out.size() / 2048, data.size(), 0);
-		out.insert(out.end(), data.begin(), data.end());
-		out.resize(up(out.size(), 2048));
-	}
+	const auto add = [&](const std::vector<std::pair<std::string, Bytes>> &list) {
+		for (const auto &[name, data] : list) {
+			record(name, out.size() / 2048, data.size(), 0);
+			out.insert(out.end(), data.begin(), data.end());
+			out.resize(up(out.size(), 2048));
+		}
+	};
+	add(files);
+	record("SUB", 21, 2048, 2);
+	cursor = 21 * 2048;
+	record(std::string_view("\0", 1), 21, 2048, 2);
+	record("\1", 20, 2048, 2);
+	add(below);
 	return out;
 }
 
@@ -255,6 +264,86 @@ convert::Model build(const MeshSpec &spec) {
 		convert::append(model, object, *mesh);
 	}
 	return model;
+}
+
+void testLight() {
+	formats::Universe u;
+	u.lights[0] = {{0, 2, 0}, {1, 0, 0}};
+	u.lights[1] = {{10, 0, 0}, {0, 1, 0}};
+	u.ambient = {0.2f, 0.2f, 0.4f};
+	const std::array<std::uint8_t, 4> white{255, 255, 255, 255};
+	using Rgb = std::array<std::uint8_t, 3>;
+	// 51, 51 and 102 are left as they are by white.
+	check(convert::light(u, {0, -5, 0}, white, 1) == Rgb{51, 51, 102}, "ambient only");
+	check(convert::light(u, {0, 5, 0}, white, 1) == Rgb{255, 51, 102}, "one light, full, and no more than 255");
+	check(convert::light(u, {100, 0, 0}, white, 0.5f) == Rgb{51, 179, 102}, "half brightness");
+	check(convert::light(u, {3, 0, 4}, white, 0.4f) == Rgb{51, 112, 102}, "at an angle");  // 51 and 0.6 of 102
+	check(convert::light(u, {3, 0, 4}, {0, 128, 255, 9}, 0) == Rgb{0, 25, 102}, "material and no brightness");
+	check(convert::light(u, {0, 0, 0}, white, 1) == Rgb{51, 51, 102}, "no normal");
+	u.lights[0].direction = {0, 0, 0};
+	check(convert::light(u, {0, 5, 0}, white, 1) == Rgb{51, 51, 102}, "no direction");
+
+	u.lights[0].direction = {0, 2, 0};
+	// The same through a model. Formats with normals: plain, with a color, weighted with a color.
+	struct Case {
+		std::uint32_t format;
+		std::size_t stride, normal;
+		bool lit;
+	};
+	for (const Case &c : {Case{0x1A2, 20, 4, true}, Case{0x1BE, 24, 8, false}, Case{0x3BE, 28, 12, true}}) {
+		Bytes object = makeMesh({{0x40003}});
+		put(object, 0x80 + 0x140, 0x12000000 | c.format);
+		object.resize(object.size() + 64);
+		const std::size_t first = formats::parseMesh(object)->lists[0].vertices;
+		const bool colored = (c.format & 0x1C) != 0;
+		for (std::size_t i = 0; i < 3; ++i) {
+			if (colored) {
+				put(object, first + c.stride * i + c.normal - 4, 0x01020304);
+			}
+			put(object, first + c.stride * i + c.normal, i == 0 ? 0x004000 : 0xC000);  // up, then down
+		}
+		const auto mesh = formats::parseMesh(object);
+		for (const formats::Universe *universe : std::initializer_list<const formats::Universe *>{nullptr, &u}) {
+			convert::Model model;
+			convert::append(model, object, *mesh, universe);
+			const bool shone = c.lit && universe != nullptr;
+			const std::array<std::uint8_t, 4> own = colored ? std::array<std::uint8_t, 4>{4, 3, 2, 1} : std::array<std::uint8_t, 4>{0x10, 0x20, 0x30, 0x80};
+			const std::array<std::uint8_t, 4> up{255, 51, 102, 255}, down{51, 51, 102, 255};
+			check(model.vertices[0].color == (shone ? up : own) && model.vertices[1].color == (shone ? down : own), "lit model " + std::to_string(c.format));
+		}
+	}
+}
+
+void testUniverse() {
+	Bytes good(0xB0);
+	put(good, 4, 0x40);
+	for (std::size_t i = 0; i < 21; ++i) {
+		const std::size_t at = 0x40 + 16 * (i / 3) + 4 * (i % 3);
+		putFloat(good, at, i < 9 ? static_cast<float>(i + 1) : static_cast<float>(i) / 32);
+	}
+	const auto u = formats::parseUniverse(good);
+	check(u && u->lights[0].direction == std::array{-1.0f, -2.0f, -3.0f} && u->lights[1].direction == std::array{-4.0f, -5.0f, -6.0f}, "directions");
+	check(u && u->lights[0].color[0] == 9.0f / 32 && u->lights[1].color[2] == 14.0f / 32 && u->ambient[1] == 19.0f / 32, "colors");
+	const auto reject = [&](const std::string &what, std::size_t at, std::uint32_t value) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!formats::parseUniverse(bad), what);
+	};
+	reject("layout", 4, 0x44);
+	reject("color above 1", 0x70, 0x3F800001);
+	reject("color below 0", 0x84, 0xBF000000);
+	reject("ambient not a number", 0xA8, 0x7FC00000);
+	reject("direction infinite", 0x50, 0x7F800000);
+	Bytes flat = good;
+	for (std::size_t i = 0; i < 12; i += 4) {
+		put(flat, 0x40 + i, 0);
+	}
+	check(!formats::parseUniverse(flat), "no direction");
+	Bytes third = good;
+	put(third, 0x90, 0xBF800000);
+	check(formats::parseUniverse(third).has_value(), "the third light does not matter");
+	good.pop_back();
+	check(!formats::parseUniverse(good), "cut");
 }
 
 void testModel() {
@@ -278,7 +367,6 @@ void testModel() {
 	const std::array<std::uint8_t, 4> own{0x10, 0x20, 0x30, 0x80};
 	check(build({{0x40003}, 0, false}).vertices[0].color == own, "material color");
 	const auto skinned = build({{0x40003}, 0, true, true});
-	check(skinned.vertices.size() == 3 && skinned.vertices[1].color == own, "weighted vertices take the material color");
 	check(skinned.vertices[1].position == std::array{10.0f, 11.0f, 12.0f}, "weighted position");
 
 	// Turned a quarter around y, doubled, moved and tinted.
@@ -299,6 +387,80 @@ void testModel() {
 		convert::append(two, object, *formats::parseMesh(object));
 	}
 	check(two.indices == Indices{0, 1, 2, 3, 4, 5} && two.batches.size() == 2 && two.batches[1].first == 3, "two meshes");
+}
+
+Bytes makeUniverse(float ambient) {
+	Bytes out(0xB0);
+	put(out, 4, 0x40);
+	for (std::size_t i = 0; i < 12; i += 4) {
+		putFloat(out, 0x40 + i, 1);
+		putFloat(out, 0x50 + i, 1);
+		putFloat(out, 0xA0 + i, ambient);
+	}
+	return out;
+}
+
+// Which light a disc's files are lit by: their directory's, or else the first.
+void testLights() {
+	const fs::path work = fs::current_path() / "model_test_lights";
+	fs::remove_all(work);
+	fs::create_directories(work);
+	const Bytes model = makeEntry({}, {makeMesh({{0x40003}})});
+	const Bytes level = makeLevel({}, {makeMesh({{0x40003}}), makeMesh({{0x40003}}), makeMesh({{0x40003}})});
+	const auto open = [&](const char *name, const Bytes &disc) {
+		const fs::path image = work / name;
+		std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
+		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+		check(library.has_value(), library ? "" : library.error().message);
+		return library;
+	};
+	const auto lights = [](auto &library, const std::string &file, std::size_t index) {
+		const auto asset = (*library)->load(file, index);
+		return asset ? asset->lights : "failed";
+	};
+	const Bytes one = makeZdb({{"UNIV", makeUniverse(0.1f)}, {"ASST", model}, {"ISLE", level}}), other = makeZdb({{"ASST", model}});
+	if (auto both = open("both.iso", makeDisc({{"A.ZDB;1", one}}, {{"X.ZDB;1", other}, {"Y.ZDB;1", one}}))) {
+		check(lights(both, "A.ZDB", 1) == "A.ZDB" && lights(both, "SUB/Y.ZDB", 1) == "SUB/Y.ZDB", "its own directory's");
+		check(lights(both, "SUB/X.ZDB", 0) == "SUB/Y.ZDB", "from another file there");
+		check(lights(both, "A.ZDB", 2).empty(), "a level has none");
+	}
+	if (auto first = open("first.iso", makeDisc({{"A.ZDB;1", one}}, {{"X.ZDB;1", other}}))) {
+		check(lights(first, "SUB/X.ZDB", 0) == "A.ZDB", "the first on the disc");
+	}
+	if (auto none = open("none.iso", makeDisc({{"A.ZDB;1", other}}))) {
+		check(lights(none, "A.ZDB", 0).empty(), "no lights on the disc");
+	}
+	fs::remove_all(work);
+}
+
+// A level's objects that its directory's actions hide.
+void testActions() {
+	const fs::path work = fs::current_path() / "model_test_actions";
+	fs::remove_all(work);
+	fs::create_directories(work);
+	Bytes actions(0x18 + 100);
+	for (const auto &[at, value] : {std::pair<std::size_t, std::uint32_t>{0, 0x14}, {4, 0x18}, {8, 0x18}, {0x14, 0x18}, {0x18 + 8, 0x777}, {0x18 + 0x58, 0x08000000}}) {
+		put(actions, at, value);
+	}
+	Bytes level = makeLevel({}, {makeMesh({{0x40003}}), makeMesh({{0x40003}}), makeMesh({{0x40003}})});
+	// The shown one of the two nodes, which end the entry.
+	put(level, level.size() - 0x1C0 + 4, 0x777);
+	const Bytes disc = makeDisc({{"A.ZDB;1", makeZdb({{"ISLE", level}})}, {"B.ZDB;1", makeZdb({{"ACTN", actions}})}, {"C.ZDB;1", makeZdb({{"ACTN", Bytes(8)}})}},
+								{{"X.ZDB;1", makeZdb({{"ISLE", level}})}});
+	const fs::path image = work / "disc.iso";
+	std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
+	auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+	check(library.has_value(), library ? "" : library.error().message);
+	if (library) {
+		const auto start = (*library)->load("A.ZDB", 0), all = (*library)->load("A.ZDB", 0, std::nullopt, false), other = (*library)->load("SUB/X.ZDB", 0);
+		check(start && start->objects == 0 && start->hidden == 2 && start->refused.size() == 1, "hidden, and a bad entry reported");
+		check(all && all->objects == 1 && all->hidden == 1 && all->refused.empty(), "everything");
+		check(other && other->objects == 1, "another directory's");
+	}
+	if (library) {
+		library->reset();
+	}
+	fs::remove_all(work);
 }
 
 std::uint8_t red(const assets::Asset &asset, std::uint32_t hash) {
@@ -370,7 +532,11 @@ void testLibrary() {
 }  // namespace
 
 int main() {
+	testLight();
+	testUniverse();
 	testModel();
+	testLights();
+	testActions();
 	testLibrary();
 	return failures == 0 ? 0 : 1;
 }

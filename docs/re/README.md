@@ -11,4 +11,4 @@ Do not paste disassembly, decompiler output, game text or asset bytes. Addresses
 A claim about a file format can also be `confirmed` by a checker in `tools/re/` that tests it on every such
 file of a disc. Say that it is static.
 
-Findings: [disc-ftb2.md](disc-ftb2.md), [zdb.md](zdb.md), [zar.md](zar.md), [parts.md](parts.md), [levels.md](levels.md), [meshes.md](meshes.md), [textures.md](textures.md).
+Findings: [actions.md](actions.md), [disc-ftb2.md](disc-ftb2.md), [zdb.md](zdb.md), [zar.md](zar.md), [parts.md](parts.md), [levels.md](levels.md), [lighting.md](lighting.md), [meshes.md](meshes.md), [textures.md](textures.md).

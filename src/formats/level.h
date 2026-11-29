@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <set>
 
 #include "formats/parts.h"
 
@@ -20,11 +21,13 @@ struct Level {
 	std::vector<std::size_t> meshes;  // offsets of those drawn where they are
 	std::vector<Placement> placements;
 	std::vector<Placement> objects;  // meshes of scene nodes that the file shows, with their parents' matrices
-	std::size_t hidden = 0;          // nodes with a mesh that it does not. The game shows and hides nodes as it runs.
+	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };
 
 // Finds the world in an entry and reads what it draws. Nothing if no part has one, as in every ASST entry.
-// parts must be the result of parsing entry.
-[[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts);
+// parts must be the result of parsing entry. Nodes with one of the hashes in hide are hidden, like those that the
+// file hides.
+[[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
+																	 const std::set<std::uint32_t> &hide = {});
 
 }  // namespace socom::formats

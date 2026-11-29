@@ -26,8 +26,8 @@ def float24(argument):
     return struct.unpack("<f", struct.pack("<I", argument << 8))[0]
 
 
-def draws(psp, start):
-    """(state block, view matrix, ambient color) of each 3D draw of a display list."""
+def draws(psp, start, with_state=False):
+    """(state block, view matrix, ambient color) of each 3D draw of a display list, and the last of every command."""
     pages = {}
 
     def read(at):
@@ -61,7 +61,7 @@ def draws(psp, start):
             view[index % 12] = float24(argument)
             index += 1
         elif code == PRIM and block and not last.get(VERTEX_TYPE, SCREEN) & SCREEN:
-            yield block, tuple(view), last.get(AMBIENT)
+            yield (block, tuple(view), last.get(AMBIENT)) + ((dict(last),) if with_state else ())
 
 
 def without_camera(view, camera):

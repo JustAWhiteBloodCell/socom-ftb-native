@@ -78,7 +78,8 @@ std::expected<std::vector<std::size_t>, Error> readList(std::span<const std::byt
 }
 
 // Reads the nodes below the world.
-std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size_t world, const std::set<std::size_t> &known, Level &level) {
+std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size_t world, const std::set<std::size_t> &known,
+									const std::set<std::uint32_t> &hide, Level &level) {
 	struct Pending {
 		std::size_t node;
 		std::size_t depth;
@@ -115,7 +116,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 			return std::unexpected(!children ? children.error() : meshes.error());
 		}
 		const Matrix matrix = multiply(own, now.parent);
-		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0;
+		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + 4));
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {
 				return std::unexpected(corrupt("not a mesh of the part"));
@@ -223,7 +224,8 @@ std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::siz
 
 }  // namespace
 
-std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts) {
+std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
+													   const std::set<std::uint32_t> &hide) {
 	std::optional<Level> level;
 	for (std::size_t p = 0; p < parts.size(); ++p) {
 		const auto world = findWorld(entry, parts[p]);
@@ -261,7 +263,7 @@ std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte>
 				return std::unexpected(done.error());
 			}
 		}
-		if (auto done = readNodes(entry, *world, known, *level); !done) {
+		if (auto done = readNodes(entry, *world, known, hide, *level); !done) {
 			return std::unexpected(done.error());
 		}
 	}

@@ -54,7 +54,7 @@ unweighted meshes more than 98% of triangles that are counterclockwise from the 
 | 0C | Command 1D: hide back faces | confirmed |
 | 14 | Command E7: 1 stops depth writes | confirmed |
 | 74 | Hash of the texture ([textures.md](textures.md)) | confirmed |
-| FC | Color, alpha red green blue from the high byte; becomes the material color | confirmed |
+| FC | Color, alpha red green blue from the high byte; the material color of unlit draws ([lighting.md](lighting.md)) | confirmed |
 | 100, 104 | Texture scale, floats; become commands 48 and 49 | confirmed |
 | 108, 10C | Texture offset, floats; commands 4A and 4B start there | confirmed |
 
@@ -100,5 +100,5 @@ then the box, found the bones in front.
 
 - Where FTB1 keeps its draw lists. Word 70 is 80 plus a multiple of 180 for 10,183 of 11,073 objects, but no
   clean draw list starts there.
-- Word 04 and words 78 to 7F. FTB1 vertices. The bones themselves.
+- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)). FTB1 vertices. The bones themselves.
 - Most of the second table's objects. They are scene nodes ([levels.md](levels.md)).

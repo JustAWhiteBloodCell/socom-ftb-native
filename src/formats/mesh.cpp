@@ -59,7 +59,7 @@ std::expected<VertexFormat, Error> decodeFormat(std::uint32_t bits) {
 		format.color = add(color == 7 ? 4 : 2, 1);
 	}
 	if (const auto width = kWidth[field(5, 3)]; width != 0) {
-		add(width, 3);
+		format.normal = add(width, 3);
 	}
 	format.position = add(4, 3);
 	// Float positions make 4 the largest alignment there is.
@@ -210,7 +210,7 @@ std::array<float, 3> position(std::span<const std::byte> object, const DrawList 
 MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::size_t index) {
 	const VertexFormat &format = list.format;
 	const std::size_t at = list.vertices + format.stride * index;
-	MeshVertex out{.position = position(object, list, index), .uv = {}, .color = std::nullopt};
+	MeshVertex out{.position = position(object, list, index), .uv = {}, .color = std::nullopt, .normal = std::nullopt};
 	for (std::size_t axis = 0; axis < 2; ++axis) {
 		const std::size_t uv = at + format.uv;
 		const auto byteAt = [&](std::size_t i) { return std::to_integer<std::uint32_t>(object[uv + i]); };
@@ -219,6 +219,13 @@ MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::
 		case 2: out.uv[axis] = static_cast<float>(byteAt(2 * axis) | byteAt(2 * axis + 1) << 8) / 32768; break;
 		case 3: out.uv[axis] = readFloat(object, uv + 4 * axis); break;
 		default: break;
+		}
+	}
+	// Only 8-bit normals are on the disc. Others are skipped, but not read.
+	if ((format.bits >> 5 & 3) == 1) {
+		out.normal.emplace();
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			(*out.normal)[axis] = std::bit_cast<std::int8_t>(object[at + format.normal + axis]);
 		}
 	}
 	if (const unsigned color = format.bits >> 2 & 7; color != 0) {
