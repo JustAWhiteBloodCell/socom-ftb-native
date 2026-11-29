@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Check docs/re/ui-hud.md in a mission. Takes an FTB2 ISO, its extracted files, and the states that watch_gameplay_state.py
+makes (mission.ppst, mission-stand.ppst, mission-prone.ppst). Compares numbers only.
+"""
+import math
+import pathlib
+import struct
+import sys
+
+from psp import HarnessError, launch
+from watch_gameplay_common import CROUCH, PLAYER, PRONE, STAND, yaw
+from watch_ui_common import (PLAIN, RECTANGLES, TEXTURED, TRIANGLES, Claims, entries, frame, interface, libraries, loaded,
+                             movie, movies_drawn, stick, u32)
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
+from check_gameplay_zrdr import pairs, parse  # noqa: E402
+
+CHARACTERS, HEALTH, FRAME_TIME = 0x08D58910, 0xA48, 0x08CF33D8
+GREEN, RED, HUD_DEPTH = 0x00FF00, 0xFF0000, -298
+LINES, LINE_FORM = 1, 0x800118
+REST, LARGEST = 0.55, 16.5
+SHOWN = {None: ("weaponinfobox", "actions", "spinfobox"), "select": ("tacmap",), "start": ("pausemenu",),
+         "circle": ("weaponinfobox", "spinfobox", "tcm"), "right": ("weaponinfobox", "actions", "spinfobox", "freelook")}
+
+
+def begin(psp, state=STAND, settle=100_000):
+    psp.load(state)
+    stick(psp)
+    psp.run_for(settle)
+
+
+def bars(psp):
+    """(width on screen in pixels, color) of the plain shapes between green and red, in the order drawn."""
+    out = []
+    for d in interface(frame(psp)):
+        if d.form == PLAIN and d.prim == TRIANGLES and d.rgb & 255 == 0 and d.rgb >> 16 != d.rgb >> 8 & 255 and d.alpha == 153:
+            data = psp.read(d.vertices, 12 * d.count)
+            xs = [struct.unpack_from("<f", data, 12 * k)[0] for k in range(d.count)]
+            out.append(((max(xs) - min(xs)) * d.view[0] / 20, d.rgb))
+    return out
+
+
+def models(psp):
+    """Matrices of the small models in front of the camera, in order."""
+    return [d.view for d in frame(psp) if abs(d.view[11] - HUD_DEPTH) < 1 and d.form == 0x1A2]
+
+
+def spread(views):
+    """How far the four ticks stand from the middle, or None if they do not stand alike."""
+    ticks = [v for v in views if abs(v[9]) < 50 and abs(v[10]) < 50 and max(abs(v[9]), abs(v[10])) > 0.1]
+    far = sorted((round(v[9], 2), round(v[10], 2)) for v in ticks)
+    if len(far) != 4:
+        return None
+    s = max(far)[0]
+    return s if far == sorted([(s, 0), (-s, 0), (0, s), (0, -s)]) else None
+
+
+def text_alphas(psp):
+    return [d.alpha for d in interface(frame(psp, 7_000)) if d.prim == RECTANGLES and d.form == TEXTURED and d.count and d.rgb == 0xFFFFFF]
+
+
+def main(disc, directory):
+    claims, libs = Claims(), libraries(directory)
+    with launch(disc, stopped=True) as psp:
+        psp.run_for(1_000_000)
+        for button, names in SHOWN.items():
+            begin(psp)
+            if button:
+                psp.press(button, 6, 1_500_000)
+            else:
+                psp.run_for(1_500_000)
+            drawn = movies_drawn(frame(psp), loaded(psp, libs))
+            claims.check(drawn == [movie(n) for n in names], f"after {button or 'nothing'}: {', '.join(names)}")
+        begin(psp)
+        psp.client.call("input.buttons.send", buttons={"left": True})
+        psp.run_for(1_200_000)
+        held = movies_drawn(frame(psp), loaded(psp, libs))
+        psp.client.call("input.buttons.send", buttons={"left": False})
+        psp.run_for(1_500_000)
+        after = movies_drawn(frame(psp), loaded(psp, libs))
+        claims.check(movie("weaponselection") in held and movie("weaponselection") not in after, "the weapon choice is there while left is held, and gone after")
+
+        begin(psp)
+        player, mate = struct.unpack("<2I", psp.read(u32(psp, CHARACTERS), 8))
+        full = bars(psp)
+        claims.check([c for _, c in full] == [GREEN] * 2 and player == PLAYER, "two green bars; the player is the first character")
+        for who, bar, name in ((player, 1, "the player's, second drawn"), (mate, 0, "the teammate's, first drawn")):
+            fits, others, colors = True, True, True
+            for value in (0.8, 0.5, 0.31, 0.29, 0.1, 1.5):
+                begin(psp)
+                psp.write(who + HEALTH, struct.pack("<f", value))
+                psp.run_for(1_200_000)
+                got = bars(psp)
+                fits &= len(got) == 2 and abs(got[bar][0] / full[bar][0] - min(value, 1)) < 0.02
+                others &= len(got) == 2 and got[1 - bar] == full[1 - bar]
+                colors &= len(got) == 2 and got[bar][1] == (GREEN if value > 0.3 else RED)
+            claims.check(fits and others, f"health {HEALTH:X} is {name} bar's width, at most full, and not the other's")
+            claims.check(colors, "green over 0.3, red below")
+        begin(psp)
+        psp.write(player + HEALTH, struct.pack("<f", 0.9))
+        psp.run_for(50_000)
+        flash = []
+        for _ in range(60):
+            flash += [c for _, c in bars(psp)[1:]]
+        claims.check(RED in flash and GREEN in flash, f"after a loss the bar changes between the two for a moment: {len(set(flash))} colors seen")
+
+        rest = []
+        for state in (STAND, CROUCH, PRONE):
+            begin(psp, state, 500_000)
+            rest.append(spread(models(psp)))
+        claims.check(rest == [REST] * 3, f"at rest the ticks stand {REST} from the middle in three stances: {rest}")
+        for push, least, most in ((1, 16, 22), (0.4, 4, 6)):
+            begin(psp)
+            stick(psp, 0, push)
+            psp.run_for(150_000)
+            a, at = spread(models(psp)), psp.status()["us"]
+            psp.run_for(300_000)
+            b, later = spread(models(psp)), psp.status()["us"]
+            speed = (b - a) / (later - at) * 1e6 if a and b else 0
+            claims.check(least < speed < most, f"walking with the stick at {push} they part by {speed:.1f} a second")
+        begin(psp)
+        stick(psp, 0, 1)
+        psp.run_for(1_300_000)
+        widest = spread(models(psp))
+        stick(psp)
+        psp.run_for(1_500_000)
+        claims.check(widest == LARGEST and spread(models(psp)) == REST, f"up to {widest}, and back within 1.5 s")
+
+        turned = []
+        for seconds in (0, 0.4, 0.8, 1.2):
+            begin(psp)
+            if seconds:
+                stick(psp, 1, 0)
+                psp.run_for(int(seconds * 1e6))
+                stick(psp)
+            psp.run_for(800_000)
+            dial = models(psp)[0]
+            turned.append((yaw(psp), math.atan2(dial[1], dial[0])))
+        claims.check(all(abs(math.remainder(r - (math.pi - y), math.tau)) < 0.01 for y, r in turned), "the dial is turned by pi less the player's yaw")
+        claims.check(max(y for y, _ in turned) - min(y for y, _ in turned) > 0.5 and
+                     not all(abs(math.remainder(r - (math.pi + y), math.tau)) < 0.01 for y, r in turned), "control: not pi and the yaw, over turns that differ")
+
+        # A text that fades in and out: one key of the movie a game frame, whatever the frame took.
+        begin(psp)
+        psp.press("right", 6, 200_000)
+        lib = next(x for x in loaded(psp, libs) if any(m.hash == movie("freelook") for m in x.movies))
+        film = next(m for m in lib.movies if m.hash == movie("freelook"))
+        key_alphas = [film.colors[k[3]][3] * 255 >> 8 for k in film.main.layers[0][1]]
+        seen, times = [], []
+        for _ in range(50):
+            alphas = text_alphas(psp)
+            seen.append(next((a for a in alphas if a in key_alphas and a != 255), None if len(alphas) < 4 else 255))
+            times.append(struct.unpack("<f", psp.read(FRAME_TIME, 4))[0])
+        n = len(key_alphas)
+        follow = [s for s in range(n) if all(a is None and key_alphas[(s + i) % n] == 0 or a == key_alphas[(s + i) % n] for i, a in enumerate(seen))]
+        claims.check(len(follow) == 1, f"the free look text goes one of {n} keys a frame at {film.rate / 256:g} in the file; frames took {min(times) * 1e3:.1f} to {max(times) * 1e3:.1f} ms")
+
+        begin(psp)
+        psp.press("select", 6, 1_500_000)
+        colors = set()
+        for d in frame(psp):
+            if d.form == LINE_FORM and d.prim == LINES:
+                colors |= {struct.unpack_from("<H", psp.read(d.vertices, 2))[0]}
+        path = next(p for p in sorted(pathlib.Path(directory).rglob("*")) if p.name.upper() == "AUX_ZRDR.ZDB")
+        entry = next(e for name, e in entries(path.read_bytes(), b"ZRDR") if name == "hud_tacmap.rdr")
+        kinds = {}
+        for row in pairs(pairs(parse(entry))["tacmap"])["lines"]:
+            if isinstance(row, list):
+                values = pairs(row)
+                r, g, b = values["color"]
+                kinds[r >> 4 | g >> 4 << 4 | b >> 4 << 8 | int(values["opacity"][0] * 255) >> 4 << 12] = values["type"][0]
+        claims.check(len(colors) > 2 and colors <= set(kinds), f"lines of the map have the colors of {len(colors)} of the {len(kinds)} line types of the entry: {sorted(kinds.get(c, -1) for c in colors)}")
+        swapped = {k >> 8 & 15 | k & 0xF0F0 | (k & 15) << 8 for k in kinds}
+        claims.check(not colors <= swapped, "control: not with red and blue exchanged")
+    return claims.done()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("usage: watch_ui_hud.py ISO DIRECTORY")
+    try:
+        sys.exit(main(pathlib.Path(sys.argv[1]), sys.argv[2]))
+    except HarnessError as error:
+        sys.exit(str(error))

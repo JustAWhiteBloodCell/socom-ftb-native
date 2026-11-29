@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py`, 25 of 25 claims, plays that one.
+saves a state in the second; `watch_gameplay_mission2.py` (25 of 25) and `watch_gameplay_mission3.py` (15 of 15) play the next two.
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -24,7 +24,7 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 | Task | 78 | Low 5 bits: its kind (below). The rest is usually 7FFFE0 | confirmed |
 | | 54 | Vector of regions, of kind 12 only | confirmed |
 | | D8 | Vector of areas, of kind 11 only | confirmed |
-| Area | 04 | How many characters or groups are used: the sums are the numbers of characters there are, 5, 3 and 4 | confirmed for the second mission's three tasks of kind 11 |
+| Area | 04 | How many of the listed groups are in a run: 1 and 2 of 4 and 4 gave three groups with six characters | confirmed for the third mission; in the second the groups have one character each |
 | | 10 | Vector of vectors of group numbers | confirmed that they exist |
 | Group | 04 | Name | confirmed |
 
@@ -38,11 +38,11 @@ On the disc, 1,971 tasks: 0 49, 1 195, 2 200, 3 244, 5 461, 6 194, 7 391, 8 127,
 | Kind | What the first mission says of it | Confidence |
 |---|---|---|
 | 0 | A script's name, and the variable the script sets | confirmed for one: pobj4 |
-| 3 | Characters to be restrained, with a tap of Square beside them; they get stance 3. Killing one sets the objective to 2 | confirmed for one objective; the killing is one-off |
+| 3 | Characters to be restrained, with a tap of Square beside them; they get stance 3, later 1. Killing one sets the objective to 2 | confirmed for two objectives; the killing is one-off, seen in two missions |
 | 5, 6 | Items to pick up, with a tap of Square; things to photograph, through the binoculars | confirmed for one objective |
 | 7 | Things to destroy | guess |
-| 8 | Demolish a node of the level | confirmed for two |
-| 11 | Kill everyone in its areas | confirmed for three |
+| 8 | Demolish a node of the level. Five of one set are all needed | confirmed for three |
+| 11 | Kill everyone in its areas | confirmed for four |
 | 12 | Be in one of its regions. The low six bits of a region's number are the map it is on | confirmed for three |
 | 2 | Killing one character of such a task set its objective to 2, so perhaps take alive | guess |
 | 1 | Unknown | unknown |
@@ -78,10 +78,25 @@ That is only one way through. Enemies were killed with the script command, the p
 Objectives that never became active and the secondary one were not done and did not prevent it. A mission seems to end when
 all its active primary objectives are 1; the extraction of the first is one of them (likely).
 
-**Score**: a word at 0986D4DC, which a photo raises by 5, and by 55 when it also completes the objective (confirmed); the display calls it CE (one-off).
+**Score**: a word at 0986D4DC in the second mission, elsewhere in the third, which a photo raises by 5, and by 55 when it also completes the objective (confirmed); the display calls it CE (one-off).
 
 **Controls** (one-off): hold Left for the inventory (Triangle binoculars, Square medkit); in them Circle takes a photo when
 the light is green, hold Triangle to leave; Right turns free look on and off. Square held for 250 ms reloads, 60 ms does nothing.
+
+## The third mission, as played
+
+| Step | Checked before and after |
+|---|---|
+| Warehouse: the groups that areas choose, done with the last guard | confirmed |
+| Civilians (secondary): with everyone else dead still 0; done with the second one restrained | confirmed |
+| Equipment (secondary): done with a photo | confirmed |
+| Charges: done with the fifth, not the fourth | confirmed |
+| Hostages: not active until one is restrained, then active and not done. Entering a region that a script waits for completes it | confirmed |
+| Extraction: then active, done in one of its three regions, and the level leaves memory | confirmed |
+
+In that region the script tests two variables for 2. One was 1 here, so it set the objective by itself and would have put the hostages to
+sleep. In another run the list on screen read 3 of 3 with the objective still 0, until the region (one-off). Probably the
+variables hold what was done before in the campaign (guess).
 
 ## Wrong turns
 
@@ -90,6 +105,9 @@ the light is green, hold Triangle to leave; Right turns free look on and off. Sq
 - Put 26 units away from the crates, the charge was not offered. Coming from a height, the player landed on a roof.
 - "Sets are alternatives" was wrong twice: one set of two done left the objective at 0.
 - Angles and places of photos were fixed by hand at first, and the next run had others; so were the active objectives.
+- A player put at the floor can hang 2.6 above it, where nothing it does works: no walking, no restraining. Dropped from
+  higher, it lands. The button was blamed first.
+- Two guards were put to sleep for fear of failing something; nothing depended on them.
 - Kind 1 selectors ignore an index; kind 2 takes one ([gameplay-ai.md](gameplay-ai.md)).
 
 ## Not known

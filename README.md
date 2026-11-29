@@ -35,7 +35,7 @@ its owners and is not covered by the license below. The software driver drew the
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 21 walks stay within 4 units of the game's in one mission, up to 343 units long; at walls and steep slopes it differs ([spec](docs/re/speeding-up.md)) |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
-| Missions | Objectives and scripts read by checkers; the first two missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
+| Missions | Objectives and scripts read by checkers; the first three missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
 | Other characters, weapons, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
