@@ -15,11 +15,11 @@ the world, 37,548 on the disc; the world itself differs in its later words.
 | 04 | Hash. The CRC-32 of a name for at least 78 nodes of one level, whose names the level's ZRDR entry has as text (one-off) | likely |
 | 10 | 4x4 matrix relative to the parent, rows of four, position in the last row; the last column is 0 0 0 1 | confirmed |
 | 50, 54 | Children: begin and end of a list of offsets | confirmed |
-| 60, 64 | Another list, of small objects of one class; collision is a guess | guess |
+| 60, 64 | Collision polygons: begin and end of a list of offsets ([gameplay-collision.md](gameplay-collision.md)) | confirmed |
 | 88 | Offset of a second-table object this node is an instance of, or 0 | likely |
 | 98 | Bit 0: shown. The other bits are unknown | confirmed |
 | 9C, A0 | Meshes: begin and end of a list of offsets. No node has more than one | confirmed |
-| B4-C8 | A box | guess |
+| B4-C8 | A box, lowest then highest corner, around the node's collision polygons as stored | confirmed for nodes with polygons |
 | D0 | Color, alpha red green blue from the high byte; becomes the ambient light | confirmed |
 
 A mesh of a node is drawn with its node's matrix times those of all its parents. It is drawn only if the node and

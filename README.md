@@ -29,7 +29,9 @@ its owners and is not covered by the license below. The software driver drew the
 | Skinning and animation clips | Works; no blending. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
-| Game logic, input, sound, missions, saving, multiplayer | Not started |
+| Walking about: stick, speeds, turning, camera, collision | Known for one mission, not in the engine ([spec](docs/re/gameplay-player.md)) |
+| Mission scripts | Format read by a checker; variables, conditions and waits known, most commands not ([spec](docs/re/gameplay-script.md)) |
+| Game logic, input, sound, missions, saving, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
 Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in

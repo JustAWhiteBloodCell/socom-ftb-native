@@ -12,6 +12,8 @@ A claim about a file format can also be `confirmed` by a checker in `tools/re/` 
 file of a disc. Say that it is static.
 
 Findings: [actions.md](actions.md), [animations.md](animations.md), [animsets.md](animsets.md), [disc-ftb2.md](disc-ftb2.md),
-[fog.md](fog.md), [levels.md](levels.md), [lighting.md](lighting.md), [meshes.md](meshes.md),
+[fog.md](fog.md), [gameplay-state.md](gameplay-state.md), [gameplay-player.md](gameplay-player.md),
+[gameplay-camera.md](gameplay-camera.md), [gameplay-collision.md](gameplay-collision.md), [gameplay-script.md](gameplay-script.md),
+[gameplay-zrdr.md](gameplay-zrdr.md), [levels.md](levels.md), [lighting.md](lighting.md), [meshes.md](meshes.md),
 [order.md](order.md), [parts.md](parts.md), [scrolls.md](scrolls.md), [skeletons.md](skeletons.md),
 [textures.md](textures.md), [zar.md](zar.md), [zdb.md](zdb.md).
