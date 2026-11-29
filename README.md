@@ -34,7 +34,7 @@ its owners and is not covered by the license below. The software driver drew the
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
-| Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 21 walks stay within 4 units of the game's in one mission, up to 343 units long; at walls and steep slopes it differs ([spec](docs/re/speeding-up.md)) |
+| Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Objectives and scripts read by checkers; the first three missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
 | Other characters, weapons, sound, missions, multiplayer in the engine | Not started |

@@ -18,7 +18,8 @@
 - **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
   Lighting and skinning are done on the CPU. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
-- **O10** The viewer has only run on the software driver: the GPU driver fails to start in the sandbox here. GTK
+- **O10** The viewer has only run on the software driver: the machine here is a virtual one that passes on OpenGL (virgl) but
+  not Vulkan. GTK
   window decorations abort there too; run with `LIBDECOR_PLUGIN_DIR=/nonexistent`.
 - **O11** The cache has no size limit and no check that a converter's version was bumped. FTB2 textures take
   181 MB. A warm run is only a little faster than a cold one, as reading the disc and hashing dominate.
@@ -44,12 +45,13 @@
   and which of two files with a number it takes. Blends by speed are read and mixed, but the turns of blends that stay in
   place were not watched, so swimming goes round in a thirtieth of a second. 227 of 367 clips, 181 of 317 actions
   and 22 of 39 styles have no name.
-- **O17** Walking in the engine: how high a step is climbed (6.5, from a name in the data), sliding, the height of the body, what is kept
-  while falling, other speeds than full and half while turning, and turning while walking back are ours. Ceilings, other characters and
-  moving things are not collided with. At walls and steep slopes the engine goes another way than the game, which gets nearer to slopes
-  and jams in wedges; `tools/harness/compare_walks.py` shows four such walks and claims nothing. Backing aside depends on the length of a
-  frame in the game; the engine's is 1/60 s ([re/speeding-up.md](re/speeding-up.md)). Water deeper than 14 slows no more, which is ours. All nodes of a level collide except those it starts without. Numbers
-  of the game's data files are in `rules.h`, not read from the disc.
+- **O17** Walking in the engine: what is kept while falling, other speeds than full and half while turning, turning while walking back,
+  and how far up or down the ground may be in one step (6.5) are ours. Ceilings, other characters and moving things are not collided with.
+  In wedges the game jams and slips by turns and the engine goes on; on faces of 50 to 60 degrees the game's player hangs and climbs a
+  little, the engine's stops; over low edges the game's is lifted ([re/contact.md](re/contact.md)). `tools/harness/compare_walks.py` shows
+  walks into such places and claims nothing about them. Backing aside depends on the length of a
+  frame in the game; the engine's is 1/60 s ([re/speeding-up.md](re/speeding-up.md)). Water deeper than 14 slows no more, which is ours.
+  All nodes of a level collide except those it starts without. Numbers of the game's data files are in `rules.h`, not read from the disc.
 - **O18** `socom_play`: one level and one character, chosen by name. The player's own clothes and gear are not put on, and where a mission
   starts is not read from the disc, so `--at` gives it. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.

@@ -91,8 +91,8 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 - **D34** `sim` steps 60 times a second, always by the same time; the game has no fixed step. What does not change (`Ground`, the
   numbers in `rules.h`) is not state. Every field of the state is listed once in `save.cpp`, for saving and loading alike.
 - **D35** Something stands as the game's sphere of radius 6 does, found from above with no step of search. Walls are kept away from
-  by a second sphere above what can be stepped on. Numbers the game does not tell are marked `ours` in `rules.h`.
-- **D36** What is too steep to stand on is moved out of sideways like a wall, to where what is below it holds, instead of refusing the
-  step: refusing jams for good where a slope meets a falling floor. A step that would throw someone about is not made.
+  by two more above it, as the game does. Faces have one side. Numbers the game does not tell are marked `ours` in `rules.h`.
+- **D36** Faces either hold (up to 50 degrees) or are walls, so a step is: out of walls sideways, then onto what holds. A step that
+  would end in a wall or throw someone out backwards is not made. Between 40 and 50 degrees what holds is slid down.
 - **D37** The game's loop is in `apps`: it reads input once for every step, steps as often as the speed asks for, and only then looks at
   the state to pose, light and draw. The character's motions are not in the state, so loading one fades into whatever it plays.

@@ -31,23 +31,38 @@ bool close(float a, float b, float by = 1e-3f) { return std::abs(a - b) < by; }
 constexpr float kBig = 1000;
 constexpr std::uint32_t kPlain = 12;
 
-// y = height + slope * x, over a square of x and z. Wound either way.
-CollisionPolygon plane(float height, float slope = 0, float size = kBig, std::uint32_t material = kPlain, bool other = false) {
-	const auto at = [&](float x, float z) { return Vector{x, height + slope * x, z}; };
-	CollisionPolygon out{{at(-size, -size), at(size, -size), at(size, size), at(-size, size)}, material};
-	if (other) {
-		std::ranges::reverse(out.corners);
-	}
-	return out;
+// With its front the other way.
+CollisionPolygon back(CollisionPolygon polygon) {
+	std::ranges::reverse(polygon.corners);
+	return polygon;
 }
 
-// Upright, across z, from a height to another.
-CollisionPolygon wall(float x, float low, float high) { return {{{x, low, -kBig}, {x, high, -kBig}, {x, high, kBig}, {x, low, kBig}}, kPlain}; }
+// With its front up.
+CollisionPolygon up(CollisionPolygon polygon) {
+	const auto &c = polygon.corners;
+	const float y = (c[1][2] - c[0][2]) * (c[2][0] - c[0][0]) - (c[1][0] - c[0][0]) * (c[2][2] - c[0][2]);
+	return y < 0 ? back(polygon) : polygon;
+}
+
+// y = height + slope * x, over a square of x and z.
+CollisionPolygon plane(float height, float slope = 0, float size = kBig, std::uint32_t material = kPlain) {
+	const auto at = [&](float x, float z) { return Vector{x, height + slope * x, z}; };
+	return up({{at(-size, -size), at(size, -size), at(size, size), at(-size, size)}, material});
+}
+
+// Upright, across z, from a height to another, facing lower x.
+CollisionPolygon wall(float x, float low, float high) { return {{{x, low, -kBig}, {x, low, kBig}, {x, high, kBig}, {x, high, -kBig}}, kPlain}; }
 
 // A step up to a height for x over a place.
 std::vector<CollisionPolygon> ledge(float x, float height) {
-	return {plane(0), wall(x, 0, height), {{{x, height, -kBig}, {kBig, height, -kBig}, {kBig, height, kBig}, {x, height, kBig}}, kPlain}};
+	return {plane(0), wall(x, 0, height), up({{{x, height, -kBig}, {kBig, height, -kBig}, {kBig, height, kBig}, {x, height, kBig}}, kPlain})};
 }
+
+// Going up by a slope for x over a place.
+CollisionPolygon ramp(float x, float slope, float from = 0, float length = kBig) {
+	return up({{{x, from, -kBig}, {x + length, from + slope * length, -kBig}, {x + length, from + slope * length, kBig}, {x, from, kBig}}, kPlain});
+}
+float slopeOf(float ny) { return std::sqrt(1 - ny * ny) / ny; }
 
 constexpr float kAlongX = 1.5707963f;  // yaw that looks along +x
 constexpr Input kForward{.stickY = 0};
@@ -59,12 +74,12 @@ void steps(const Ground &ground, State &state, const Input &input, int count) {
 }
 
 void testSupport() {
-	for (const bool other : {false, true}) {
-		const Ground flat(std::vector{plane(5, 0, kBig, kPlain, other)});
-		const auto on = flat.support(1, 2, 100);
-		check(on && close(on->feet, 5) && on->face && close(on->normal[1], 1), "on a plane");
-	}
-	for (const float slope : {0.2f, 0.7f, 1.5f}) {
+	const Ground flat(std::vector{plane(5)});
+	const auto plain = flat.support(1, 2, 100);
+	check(plain && close(plain->feet, 5) && plain->face && close(plain->normal[1], 1), "on a plane");
+	check(!Ground(std::vector{back(plane(5))}).support(1, 2, 100), "not on the back of one");
+	check(Ground(std::vector{plane(0, slopeOf(0.644f))}).support(0, 0, 100) && !Ground(std::vector{plane(0, slopeOf(0.642f))}).support(0, 0, 100), "how steep a face still holds");
+	for (const float slope : {0.2f, 0.7f, 1.1f}) {
 		const float ny = 1 / std::sqrt(1 + slope * slope);
 		const Ground ground(std::vector{plane(0, slope)});
 		const auto on = ground.support(50, 3, 1000);
@@ -73,7 +88,7 @@ void testSupport() {
 	const Ground two(std::vector{plane(0), plane(50)}), turned(std::vector{plane(50), plane(0)});
 	check(close(turned.support(0, 0, 60)->feet, 50), "the highest, whatever the order");
 	const Ground top(std::vector{wall(0, 0, 20), plane(0)});
-	check(close(top.support(0, 0, 60)->feet, 20) && !top.support(0, 0, 60)->face, "an edge over a face");
+	check(close(top.support(0, 0, 60)->feet, 0), "not on the edge of a wall");
 	check(close(two.support(0, 0, 60)->feet, 50) && close(two.support(0, 0, 49)->feet, 0) && !two.support(0, 0, -1), "the highest that is low enough");
 	check(!two.support(kBig + 7, 0, 60) && two.support(kBig + 5, 0, 60), "past an edge");
 	// Over an edge: a circle around it.
@@ -81,23 +96,14 @@ void testSupport() {
 	check(edge && close(edge->feet, 50 + std::sqrt(27.0f) - 6, 0.02f) && !edge->face && close(edge->normal[0], 0.5f), "on an edge");
 	const auto corner = two.support(kBig + 3, kBig + 4, 60);
 	check(corner && close(corner->feet, 50 + std::sqrt(11.0f) - 6, 0.02f) && !corner->face, "on a corner");
-	// The top of an upright edge, with no face near.
-	const Ground pole(std::vector<CollisionPolygon>{{{{0, 0, 0}, {0, 10, 0}, {100, 0, 0}}, kPlain}});
-	check(pole.support(-2, 0, 60) && close(pole.support(-2, 0, 60)->feet, 10 + std::sqrt(32.0f) - 6, 0.02f), "on a point");
 	// An edge that goes up under the sphere: against many points of it.
-	const Ground ridge(std::vector<CollisionPolygon>{{{{-20, 0, 0}, {20, 30, 0}, {0, -100, 0.001f}}, kPlain}});
+	const Ground ridge(std::vector{up({{{-20, 0, 0}, {20, 30, 0}, {-20, 0, 100}}, kPlain})});
 	float most = -100;
 	for (int i = 0; i <= 4000; ++i) {
 		const float t = static_cast<float>(i) / 4000, x = -20 + 40 * t, y = 30 * t, d = (3 - x) * (3 - x) + 4;
 		most = d < 36 ? std::max(most, y + std::sqrt(36 - d) - 6) : most;
 	}
-	check(ridge.support(3, 2, 100) && close(ridge.support(3, 2, 100)->feet, most, 0.02f), "on an edge that goes up");
-	const Ground upright(std::vector{wall(0, 0, 10)});
-	check(close(upright.support(0, 0, 20)->feet, 10) && !upright.support(0, 0, 20)->face, "on a wall's top edge");
-
-	const Ground under(std::vector{plane(0), plane(0, 1.5f)});
-	check(close(under.support(20, 0, 100, Ground::Over::NothingSteep)->feet, 0) && under.support(20, 0, 100)->feet > 20, "what is too steep left out");
-	check(close(top.support(0, 0, 60, Ground::Over::NothingSteep)->feet, 20), "but not walls");
+	check(ridge.support(3, -2, 100) && close(ridge.support(3, -2, 100)->feet, most, 0.02f), "on an edge that goes up");
 	const Ground water(std::vector{plane(0), plane(3, 0, kBig, rules::kWater)});
 	check(close(water.support(0, 0, 60)->feet, 0), "through water");
 	const Ground only(std::vector{plane(3, 0, kBig, rules::kWater)});
@@ -119,15 +125,30 @@ void testSupport() {
 
 void testClear() {
 	const Ground ground(std::vector{wall(0, 0, 100)});
-	const auto move = ground.clear({-4, 50, 3}, 6);
-	check(close(move[0], -2) && close(move[1], 0), "out of a wall");
-	check(close(ground.clear({4, 50, 3}, 6)[0], 2), "out of its other side");
-	check(ground.clear({-6, 50, 3}, 6) == std::array<float, 2>{}, "clear already");
-	check(close(std::abs(ground.clear({0, 50, 3}, 6)[0]), 6), "right in it");
-	// Its top edge is 3 below the middle: the move is along x only.
-	check(close(ground.clear({-1, 103, 3}, 5)[0], -3), "by its top edge");
-	check(ground.clear({-1, 106, 3}, 5) == std::array<float, 2>{}, "over it");
-	check(Ground(std::vector{plane(0)}).clear({0, 3, 0}, 6) == std::array<float, 2>{}, "a floor moves nothing aside");
+	const auto move = ground.clear({-4, 50, 3});
+	check(close(move[0], -2.3f) && close(move[1], 0), "out of a wall");
+	check(ground.clear({4, 50, 3}) == std::array<float, 2>{}, "not out of its back");
+	check(ground.clear({-6.3f, 50, 3}) == std::array<float, 2>{}, "clear already");
+	// The edges of walls, as the game's were seen to stop the player: 6 and 8 high, and hanging from 14 and 14.5.
+	const auto stops = [](const Ground &at, float x) { return at.clear({x, 0, 3})[0] + x; };
+	check(close(stops(Ground(std::vector{wall(0, -40, 6)}), -5.5f), -5.737f, 0.02f) && close(stops(Ground(std::vector{wall(0, -40, 8)}), -5), -6.271f, 0.02f), "by its top edge");
+	check(close(stops(Ground(std::vector{wall(0, 14, 300)}), -5), -6.289f, 0.02f) && close(stops(Ground(std::vector{wall(0, 14.5f, 300)}), -5), -6.237f, 0.02f), "by its low edge");
+	check(close(stops(Ground(std::vector{wall(0, 8.6f, 9)}), -5), -6.3f, 0.01f) && close(stops(Ground(std::vector{wall(0, 13, 13.2f)}), -5), -6.3f, 0.02f), "by a board at each height");
+	check(stops(Ground(std::vector{wall(0, -40, 5)}), -4) == -4 && stops(Ground(std::vector{wall(0, 15, 300)}), -5) == -5, "over it, and under it");
+	// Leaning ones: the plane stays 6.3 from the sphere.
+	for (const float ny : {0.3f, 0.5f, 0.6f}) {
+		const float x = stops(Ground(std::vector{ramp(-100 / slopeOf(ny), slopeOf(ny), -100)}), -1);
+		check(close(-x * std::sqrt(1 - ny * ny) + 8.6f * ny, 6.3f, 0.01f), "out of a leaning wall");
+	}
+	check(stops(Ground(std::vector{ramp(-50, slopeOf(0.65f), -50)}), 5) == 5, "what holds is no wall");
+	// What leans over stops the higher one, as in the game, 10.88 from where the face meets the floor.
+	const CollisionPolygon leaning{{{0, 0, -kBig}, {0, 0, kBig}, {-120 * 0.3145f, 120, kBig}, {-120 * 0.3145f, 120, -kBig}}, kPlain};
+	check(close(stops(Ground(std::vector{leaning}), -9), -10.88f, 0.02f), "what leans over");
+	check(stops(Ground(std::vector{back(plane(14))}), -9) == -9, "a ceiling is no wall");
+	check(Ground(std::vector{plane(0)}).clear({0, -3, 0}) == std::array<float, 2>{}, "a floor moves nothing aside");
+	CollisionPolygon wet = wall(0, 0, 100);
+	wet.material = rules::kWater;
+	check(stops(Ground(std::vector{wet}), -1) == -1, "nor does water");
 
 	check(close(ground.open({-10, 50, 0}, {10, 50, 0}), 0.5f) && close(ground.open({10, 50, 0}, {-30, 50, 0}), 0.25f), "open up to a wall");
 	const Ground walls(std::vector{wall(0, 0, 100), wall(5, 0, 100)});
@@ -317,10 +338,10 @@ void testGround() {
 		return Vector{state.player.position[0] - before[0], state.player.position[1] - before[1], state.player.position[2] - before[2]};
 	};
 	const float speed = moved(0, Ground(std::vector{plane(0)}))[2];
-	const Vector up = moved(kAlongX, hill), down = moved(-kAlongX, hill), across = moved(0, hill);
-	check(close(up[0], speed * ny * ny) && close(up[1], up[0] * slope), "up a slope");
-	check(close(down[0], -speed) && close(down[1], -speed * slope), "down a slope");
-	check(close(across[2], speed) && close(across[1], 0), "across a slope");
+	const Vector uphill = moved(kAlongX, hill), downhill = moved(-kAlongX, hill), level = moved(0, hill);
+	check(close(uphill[0], speed * ny, 0.01f) && close(uphill[1], uphill[0] * slope), "up a slope");
+	check(close(downhill[0], -speed * ny) && close(downhill[1], downhill[0] * slope), "down a slope");
+	check(close(level[2], speed) && close(level[1], 0), "across a slope");
 
 	// In water, deeper and deeper.
 	for (const auto &[depth, part] : {std::pair{2.0f, 0.9f}, std::pair{6.0f, 0.7f}, std::pair{40.0f, 0.3f}}) {
@@ -330,20 +351,92 @@ void testGround() {
 		check(close(wet.player.velocity[1], -65 * 102.0f / 103 * part, 0.01f) && close(wet.player.position[1], 0), "in water");
 	}
 
+	// What slows going up tilts by a right angle a second: from the flat to a ramp, as the game's speed did. Then it stays.
+	for (const auto &[steep, top] : {std::pair{0.9f, 52.139f}, std::pair{0.78f, 39.162f}}) {
+		const Ground slow(std::vector{plane(0), ramp(60, slopeOf(steep))});
+		State climber = start(slow, {0, 0, 0}, kAlongX);
+		for (int i = 0; i < 200 && climber.player.tilt[1] == 1; ++i) {
+			step(slow, climber, kForward);
+		}
+		steps(slow, climber, kForward, 9);
+		check(close(std::acos(climber.player.tilt[1]), 10 * 1.5707963f / 60, 0.002f), "tilts");
+		check(close(climber.player.velocity[1], -65 * 102.0f / 103 * climber.player.tilt[1] * climber.player.tilt[1], 0.01f), "speed by the tilt");
+		steps(slow, climber, kForward, 90);
+		check(close(climber.player.velocity[1], -top, 0.01f), "up a ramp");
+		// The part of it that goes up counts: 50 degrees from straight up.
+		climber.player.yaw = kAlongX - 50 / 57.29578f;
+		steps(slow, climber, kForward, 30);
+		check(steep != 0.9f || close(climber.player.velocity[1], -59.316f, 0.01f), "up a ramp at an angle");
+		climber.player.yaw = -kAlongX;
+		steps(slow, climber, kForward, 10);
+		check(close(climber.player.velocity[1], -65 * 102.0f / 103, 0.01f), "not down it");
+	}
+
 	// The limit of what can be stood on.
 	for (const auto &[steep, stays] : {std::pair{0.7666f, true}, std::pair{0.7648f, false}}) {
 		const Ground side(std::vector{plane(0, std::sqrt(1 - steep * steep) / steep)});
 		State state = start(side, {0, 6 * (1 / steep - 1), 0}, 0);
 		const Vector before = state.player.position;
 		steps(side, state, {}, 30);
-		check((state.player.position == before) == stays && (stays || (state.player.position[0] < -5 && state.player.grounded)), "how steep is too steep");
-		steps(side, state, {}, 200);
-		check(stays || state.player.slide == rules::kSlide, "no faster than that");
+		check((state.player.position == before) == stays && (stays || (state.player.position[0] < -0.5f && state.player.grounded)), "how steep is too steep");
+		steps(side, state, {}, 400);
+		check(stays || state.player.slide > 20, "faster and faster");
 	}
-	// Up a ramp that is too steep: along it, but not up.
-	std::vector<CollisionPolygon> ramp{plane(0)};
-	ramp.push_back({{{50, 0, -kBig}, {150, 130, -kBig}, {150, 130, kBig}, {50, 0, kBig}}, kPlain});
-	const Ground steep(ramp);
+	{
+		// How fast, and what the stick still does: across all of it, down along the slope, up less and less.
+		const Ground side(std::vector{plane(0, slopeOf(0.75f))});
+		const auto after = [&](const Input &input, int count) {
+			State slider = start(side, {0, 2, 0}, kAlongX);
+			steps(side, slider, input, count);
+			const Vector from = slider.player.position;
+			step(side, slider, input);
+			return Vector{(slider.player.position[0] - from[0]) * 60, (slider.player.position[2] - from[2]) * 60, slider.player.slide};
+		};
+		const float gain = 235 * (std::sqrt(1 - 0.5625f) - 0.8f * 0.75f);
+		const Vector still = after({}, 60);
+		check(close(still[2], gain * 61 / 60, 0.02f) && close(still[0], -still[2] * 0.75f, 0.02f) && close(still[1], 0), "slides");
+		const Vector across = after({.stickX = 255, .strafe = true}, 60);
+		check(close(across[1], 65 * 102.0f / 103, 0.02f) && close(across[0], still[0], 0.05f), "across");
+		const Vector down = after({.stickY = 255}, 60);
+		check(close(down[0], still[0] - 37 * 102.0f / 103 * 0.75f, 0.02f), "down");
+		const Vector against = after(kForward, 60);
+		check(close(against[0], still[0] + 50 / (1 + still[2] - gain / 60) * 0.75f, 0.1f), "against it");
+		const Ground smooth(std::vector{plane(0, slopeOf(0.66f))});
+		State slider = start(smooth, {900, 3, 0}, 0);
+		slider.player.position[1] = 900 * slopeOf(0.66f) + 6 * (1 / 0.66f - 1);
+		slider.player.grounded = true;
+		steps(smooth, slider, {}, 30);
+		check(close(slider.player.slide, 235 * std::sqrt(1 - 0.66f * 0.66f) / 2, 0.1f), "without friction");
+		steps(smooth, slider, {}, 60);
+		check(slider.player.slide == rules::kSlide, "no faster than that");
+	}
+	{
+		// Sliding, the speed and the slope that it is by stay as they are. Over, or fallen off, nothing is left of it.
+		const Ground side(std::vector{plane(0), ramp(60, slopeOf(0.75f))});
+		State slider = start(side, {0, 0, 0}, kAlongX);
+		steps(side, slider, kForward, 70);
+		check(slider.player.slide > 0 && slider.player.tilt[1] == 1 && close(slider.player.velocity[1], -65 * 102.0f / 103, 0.01f), "runs on while it slides");
+		slider.player.position = {0, 0, 0};
+		step(side, slider, {});
+		check(slider.player.slide == 0, "no slide on the flat");
+		slider.player.slide = 5;
+		slider.player.position = {0, 50, 0};
+		slider.player.grounded = false;
+		step(side, slider, {});
+		check(slider.player.slide == 0, "nor in the air");
+		// Who is in a wall gets out.
+		const Ground walled(std::vector{plane(0), wall(0, 0, 100)});
+		State in = start(walled, {-1, 0, 0}, 0);
+		steps(walled, in, kForward, 4);
+		check(close(in.player.position[0], -6.3f, 0.01f), "out of a wall");
+		// A floor far over the head is not got up on.
+		const Ground storeys(std::vector{plane(0), plane(40)});
+		State under = start(storeys, {0, 0, 0}, 0);
+		steps(storeys, under, kForward, 10);
+		check(under.player.position[1] == 0, "stays on its storey");
+	}
+	// At a ramp too steep to hold: along it, but not up.
+	const Ground steep(std::vector{plane(0), ramp(50, 1.3f, 0, 100)});
 	State state = start(steep, {0, 0, 0}, kAlongX);
 	steps(steep, state, kForward, 180);
 	check(state.player.position[1] < 1 && state.player.position[0] > 30 && state.player.position[0] < 60, "not up what is too steep");
@@ -353,13 +446,13 @@ void testGround() {
 
 	// Down a valley with a floor that falls away, held against its steep side: goes on, and stays on the floor.
 	std::vector<CollisionPolygon> valley{plane(0, -0.05f)};
-	valley.push_back({{{-kBig, 50, 20}, {kBig, -50, 20}, {kBig, 50, 90}, {-kBig, 150, 90}}, kPlain});
+	valley.push_back(up({{{-kBig, 50, 20}, {kBig, -50, 20}, {kBig, 50, 90}, {-kBig, 150, 90}}, kPlain}));
 	const Ground side(valley);
 	state = start(side, {0, 1, 0}, kAlongX / 2);
 	steps(side, state, kForward, 240);
 	check(state.player.position[0] > 100 && state.player.grounded && state.player.position[2] < 25 && close(state.player.position[1], state.player.position[0] * -0.05f, 0.2f), "along a steep side, downhill");
 	// Where two steep sides meet it ends, without shaking.
-	valley.push_back({{{200, -20, -kBig}, {270, 100, -kBig}, {270, 100, kBig}, {200, -20, kBig}}, kPlain});
+	valley.push_back(ramp(200, 1.7f, -20, 70));
 	const Ground wedge(valley);
 	steps(wedge, state, kForward, 240);
 	const Vector in = state.player.position;
@@ -387,7 +480,7 @@ void testGround() {
 	{
 		// Between a wall and a steep side that come together.
 		std::vector<CollisionPolygon> narrow{plane(0), wall(0, 0, 100)};
-		narrow.push_back({{{-40, 0, -100}, {-2, 0, 300}, {-102, 130, 300}, {-140, 130, -100}}, kPlain});
+		narrow.push_back(up({{{-40, 0, -100}, {-2, 0, 300}, {-102, 130, 300}, {-140, 130, -100}}, kPlain}));
 		const Ground corridor(narrow);
 		const auto [most, high, slid] = farthest(corridor, start(corridor, {-18, 0, -90}, 0), 600);
 		check(most < 1.6f && high < 2 && !slid, "where a wall and a steep side come together");
@@ -395,7 +488,7 @@ void testGround() {
 	for (const float low : {1.0f, 3.0f, 5.0f, 6.0f}) {
 		// A steep slab in the air.
 		std::vector<CollisionPolygon> slab{plane(0)};
-		slab.push_back({{{50, low, -kBig}, {150, low + 90, -kBig}, {150, low + 90, kBig}, {50, low, kBig}}, kPlain});
+		slab.push_back(ramp(50, 0.9f, low, 100));
 		const Ground hanging(slab);
 		for (const float yaw : {kAlongX, kAlongX / 2}) {
 			const float most = std::get<0>(farthest(hanging, start(hanging, {0, 0, 0}, yaw), 240));
@@ -403,10 +496,8 @@ void testGround() {
 		}
 	}
 	{
-		// A path with a steep side that goes on down, far, under it.
-		std::vector<CollisionPolygon> path{{{{-20, 0, -kBig}, {20, 0, -kBig}, {20, 0, kBig}, {-20, 0, kBig}}, kPlain}, plane(-300)};
-		path.push_back({{{20, -30, -kBig}, {20, 0, -kBig}, {120, 130, -kBig}, {120, 100, -kBig}}, kPlain});
-		path.push_back({{{20, 0, -kBig}, {120, 130, -kBig}, {120, 130, kBig}, {20, 0, kBig}}, kPlain});
+		// A path with a steep side over a drop.
+		std::vector<CollisionPolygon> path{up({{{-20, 0, -kBig}, {20, 0, -kBig}, {20, 0, kBig}, {-20, 0, kBig}}, kPlain}), plane(-300), ramp(20, 1.3f, 0, 100)};
 		const Ground cliff(path);
 		const auto [most, high, slid] = farthest(cliff, start(cliff, {0, 0, 0}, kAlongX / 2), 300);
 		State along = start(cliff, {0, 0, 0}, kAlongX / 2);
@@ -415,7 +506,7 @@ void testGround() {
 	}
 
 	// Steps that can be climbed and one that cannot.
-	for (const float height : {1.0f, 4.0f, 6.4f}) {
+	for (const float height : {1.0f, 4.0f, 6.0f}) {
 		const Ground ground(ledge(50, height));
 		state = start(ground, {0, 0, 0}, kAlongX);
 		steps(ground, state, kForward, 120);
@@ -423,6 +514,12 @@ void testGround() {
 		state = start(ground, {100, height, 0}, -kAlongX);
 		steps(ground, state, kForward, 120);
 		check(close(state.player.position[1], 0, 0.01f) && state.player.position[0] < 30 && state.player.grounded, "down a step");
+	}
+	for (const float height : {7.0f, 9.0f}) {
+		const Ground ground(ledge(50, height));
+		state = start(ground, {0, 0, 0}, kAlongX);
+		steps(ground, state, kForward, 120);
+		check(state.player.position[1] == 0 && state.player.position[0] < 45, "not up a high step");
 	}
 	const Ground high(ledge(50, 14));
 	state = start(high, {0, 0, 0}, kAlongX);
@@ -433,7 +530,7 @@ void testGround() {
 	check(close(state.player.position[0], 50 - 6.3f, 0.02f) && state.player.position[2] > 60, "along a wall");
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};
-	room.push_back({{{-kBig, 0, 30}, {kBig, 0, 30}, {kBig, 40, 30}, {-kBig, 40, 30}}, kPlain});
+	room.push_back({{{-kBig, 0, 30}, {-kBig, 40, 30}, {kBig, 40, 30}, {kBig, 0, 30}}, kPlain});
 	const Ground corner(room);
 	state = start(corner, {0, 0, 0}, kAlongX / 2);
 	steps(corner, state, kForward, 240);
@@ -453,7 +550,7 @@ void testFall() {
 	// Off a ledge, keeping the speed.
 	const Ground high(ledge(50, 60));
 	state = start(high, {100, 60, 0}, -kAlongX);
-	steps(high, state, kForward, 60);
+	steps(high, state, kForward, 66);
 	check(!state.player.grounded && state.player.position[1] < 60 && state.player.velocity[1] < -60, "off a ledge");
 	steps(high, state, {}, 60);
 	check(state.player.grounded && close(state.player.position[1], 0) && state.player.position[0] < 45, "down from a ledge");
@@ -523,7 +620,7 @@ void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
-	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, true, true, true, true, true};
+	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true};
 	const auto bytes = save(state, origin);
 	const auto back = load(bytes, origin);
 	check(back && *back == state, back ? "saved and loaded" : back.error());
@@ -533,7 +630,8 @@ void testSave() {
 		[](State &s) { ++s.tick; }, [](State &s) { ++s.player.position[0]; }, [](State &s) { ++s.player.position[1]; }, [](State &s) { ++s.player.position[2]; },
 		[](State &s) { ++s.player.velocity[0]; }, [](State &s) { ++s.player.velocity[1]; }, [](State &s) { ++s.player.fall; }, [](State &s) { ++s.player.yaw; },
 		[](State &s) { ++s.player.pitch; }, [](State &s) { s.player.stance = Stance::Standing; }, [](State &s) { s.player.next = Stance::Standing; },
-		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { s.player.backing = false; }, [](State &s) { s.player.across = false; },
+		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { ++s.player.tilt[0]; }, [](State &s) { ++s.player.tilt[1]; }, [](State &s) { ++s.player.tilt[2]; },
+		[](State &s) { s.player.backing = false; }, [](State &s) { s.player.across = false; },
 		[](State &s) { s.player.freeLook = false; },
 		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {

@@ -26,7 +26,8 @@ struct Player {
 	Stance next = Stance::Standing;  // what it is changed to
 	float change = 0;           // how long that still takes
 	bool grounded = false;
-	float slide = 0;            // down what is too steep
+	float slide = 0;            // down what is too steep, along it
+	Vector tilt{0, 1, 0};       // the direction up from the slope that counts for their speed
 	bool backing = false;       // rather than stepping aside, when going both ways
 	bool across = false;        // crawling aside rather than ahead or back
 	bool freeLook = false;
