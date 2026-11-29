@@ -57,4 +57,21 @@ void append(Model &model, std::span<const std::byte> object, const formats::Mesh
 	}
 }
 
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Placement &placement) {
+	const std::size_t first = model.vertices.size();
+	append(model, object, mesh);
+	const auto &m = placement.matrix;
+	for (std::size_t i = first; i < model.vertices.size(); ++i) {
+		Model::Vertex &v = model.vertices[i];
+		const auto p = v.position;
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			v.position[axis] = p[0] * m[axis] + p[1] * m[4 + axis] + p[2] * m[8 + axis] + m[12 + axis];
+		}
+		// Alpha is the material's alone.
+		for (std::size_t channel = 0; channel < 3; ++channel) {
+			v.color[channel] = static_cast<std::uint8_t>(v.color[channel] * placement.color[channel] / 255);
+		}
+	}
+}
+
 }  // namespace socom::convert

@@ -139,19 +139,49 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 		return std::unexpected(parts.error());
 	}
 	Asset asset;
+	const auto level = formats::parseLevel(*data, *parts);
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	std::map<std::size_t, std::size_t> sizes;  // of meshes, by offset
+	std::vector<std::size_t> order;
 	for (const formats::Part &part : *parts) {
 		for (const formats::ObjectRange &range : part.meshes) {
-			const std::size_t number = asset.meshes++;
-			if (wanted && number != *wanted) {
-				continue;
-			}
-			const auto object = std::span<const std::byte>(*data).subspan(range.offset, range.size);
-			const auto mesh = formats::parseMesh(object);
-			if (!mesh) {
-				++asset.refused[mesh.error().message];
-				continue;
-			}
+			sizes.emplace(range.offset, range.size);
+			order.push_back(range.offset);
+		}
+	}
+	asset.meshes = order.size();
+	const auto add = [&](std::size_t offset, const formats::Placement *placement) {
+		const auto object = std::span<const std::byte>(*data).subspan(offset, sizes.at(offset));
+		const auto mesh = formats::parseMesh(object);
+		if (!mesh) {
+			++asset.refused[mesh.error().message];
+		} else if (placement != nullptr) {
+			convert::append(asset.model, object, *mesh, *placement);
+		} else {
 			convert::append(asset.model, object, *mesh);
+		}
+	};
+	if (wanted) {
+		if (*wanted < order.size()) {
+			add(order[*wanted], nullptr);
+		}
+	} else if (*level) {
+		for (const std::size_t offset : (*level)->meshes) {
+			add(offset, nullptr);
+		}
+		for (const auto *placements : {&(*level)->placements, &(*level)->objects}) {
+			for (const formats::Placement &placement : *placements) {
+				add(placement.mesh, &placement);
+			}
+		}
+		asset.placements = (*level)->placements.size();
+		asset.objects = (*level)->objects.size();
+		asset.hidden = (*level)->hidden;
+	} else {
+		for (const std::size_t offset : order) {
+			add(offset, nullptr);
 		}
 	}
 	const Records here = recordsOf(*data);

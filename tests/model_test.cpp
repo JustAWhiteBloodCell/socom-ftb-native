@@ -8,6 +8,7 @@
 #include <fstream>
 
 #include "assets/library.h"
+#include "formats/bytes.h"
 #include "formats/parts.h"
 
 using namespace socom;
@@ -130,6 +131,64 @@ Bytes makeEntry(const std::vector<Bytes> &textures, const std::vector<Bytes> &me
 	return out;
 }
 
+// The same, with a world that draws the first mesh where it is and the second one placed twice. Two
+// nodes have the third, one of them hidden.
+Bytes makeLevel(const std::vector<Bytes> &textures, const std::vector<Bytes> &meshes) {
+	Bytes out = makeEntry(textures, meshes);
+	put(out, 0xC, 0xABCD);
+	const auto word = [&out](std::size_t at) { return formats::le32(out, at); };
+	const std::uint32_t first = word(word(0xC + 0x28)), second = word(word(0xC + 0x28) + 4);
+	const auto at = [](std::size_t n) { return static_cast<std::uint32_t>(n); };
+	// The second table, with the world's parent.
+	const std::size_t table = out.size(), parent = table + 16, world = parent + 0x70, region = up(world + 0x164, 16);
+	put(out, 0xC + 0x18, at(table));
+	put(out, 0xC + 0x1C, at(table + 4));
+	put(out, 0xC + 0x20, at(table + 4));
+	put(out, table, at(parent));
+	put(out, parent + 0x50, at(parent + 0x60));
+	put(out, parent + 0x54, at(parent + 0x64));
+	put(out, parent + 0x60, at(world));
+	put(out, world + 4, 0xABCD);
+	put(out, world + 0x158, 1);
+	put(out, world + 0x160, at(region - world));
+	put(out, region + 0x20, 0x40);
+	put(out, region + 0x24, 0x58);
+	put(out, region + 0x28, 0x60);
+	put(out, region + 0x40 + 12, 2);
+	put(out, region + 0x40 + 20, 1);
+	put(out, region + 0x58, first);
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t p = region + 0x60 + 0x60 * i;
+		for (std::size_t k = 0; k < 16; ++k) {
+			putFloat(out, p + 4 * k, k % 5 == 0 ? 1.0f : 0.0f);
+		}
+		putFloat(out, p + 0x30, 1000.0f * static_cast<float>(i + 1));
+		put(out, p + 0x40, second);
+		put(out, p + 0x44, 0xFFFFFFFF);
+	}
+	out.resize(up(region + 0x120, 16));
+	const std::uint32_t third = word(word(0xC + 0x28) + 8);
+	const std::size_t lists = out.size(), nodes = up(lists + 12, 16);
+	put(out, world + 0x50, at(lists));
+	put(out, world + 0x54, at(lists + 8));
+	put(out, lists + 8, third);
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t node = nodes + 0xE0 * i;
+		put(out, lists + 4 * i, at(node));
+		for (std::size_t k = 0; k < 16; ++k) {
+			putFloat(out, node + 0x10 + 4 * k, k % 5 == 0 ? 1.0f : 0.0f);
+		}
+		putFloat(out, node + 0x40, 500);
+		put(out, node + 0x98, i == 0 ? 1 : 0);
+		put(out, node + 0x9C, at(lists + 8));
+		put(out, node + 0xA0, at(lists + 12));
+		put(out, node + 0xD0, 0xFFFFFFFF);
+	}
+	out.resize(nodes + 0x1C0);
+	put(out, 4, at(out.size()));
+	return out;
+}
+
 Bytes makeZdb(const std::vector<std::pair<std::string, Bytes>> &entries) {
 	Bytes data, out(0xC8 + 0x58 * entries.size());
 	for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -222,6 +281,18 @@ void testModel() {
 	check(skinned.vertices.size() == 3 && skinned.vertices[1].color == own, "weighted vertices take the material color");
 	check(skinned.vertices[1].position == std::array{10.0f, 11.0f, 12.0f}, "weighted position");
 
+	// Turned a quarter around y, doubled, moved and tinted.
+	const Bytes placed = makeMesh({{0x40003}});
+	convert::Model moved;
+	formats::Placement placement{.matrix = {0, 0, -2, 0, 0, 2, 0, 0, 2, 0, 0, 0, 100, 200, 300, 1}, .mesh = 0, .color = {128, 255, 0, 7}};
+	convert::append(moved, placed, *formats::parseMesh(placed));
+	convert::append(moved, placed, *formats::parseMesh(placed), placement);
+	check(moved.vertices.size() == 6 && moved.vertices[2].position == std::array{20.0f, 21.0f, 22.0f}, "the first stays");
+	// (20, 21, 22) becomes (2*22 + 100, 2*21 + 200, -2*20 + 300).
+	check(moved.vertices[5].position == std::array{144.0f, 242.0f, 260.0f}, "placed position");
+	check(moved.vertices[5].color == std::array<std::uint8_t, 4>{1, 0, 0, 255} && moved.vertices[4].color == std::array<std::uint8_t, 4>{0, 0, 0, 255}, "placed color");
+	check(moved.batches.size() == 2 && moved.batches[1].first == 3, "placed batch");
+
 	convert::Model two;
 	for (int i = 0; i < 2; ++i) {
 		const Bytes object = makeMesh({{0x40003}});
@@ -248,7 +319,7 @@ void testLibrary() {
 	const std::size_t secondMesh = formats::parseParts(broken)->at(0).meshes[1].offset;
 	put(broken, secondMesh + 0x6C, 0);
 	const Bytes disc = makeDisc({{"A.ZDB;1", makeZdb({{"ASST", elsewhere}})},
-								 {"B.ZDB;1", makeZdb({{"SKIP", first}, {"ASST", second}, {"ISLE", first}, {"ASST", broken}})},
+								 {"B.ZDB;1", makeZdb({{"SKIP", first}, {"ASST", second}, {"ISLE", first}, {"ASST", broken}, {"ISLE", makeLevel({makeTexture(1, 31, 2)}, {mesh(1), mesh(1), mesh(4)})}})},
 								 {"C.BIN;1", Bytes(8)}});
 	const fs::path image = work / "disc.iso";
 	std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
@@ -261,7 +332,7 @@ void testLibrary() {
 	assets::Library &library = **opened;
 	check(library.files() == std::vector<std::string>{"A.ZDB", "B.ZDB"}, "files");
 	const auto entries = library.entries("B.ZDB");
-	check(entries && entries->size() == 3 && (*entries)[1].index == 2 && (*entries)[1].type == "ISLE" && (*entries)[1].name == "thing", "entries");
+	check(entries && entries->size() == 4 && (*entries)[1].index == 2 && (*entries)[1].type == "ISLE" && (*entries)[1].name == "thing", "entries");
 	const auto asset = library.load("B.ZDB", 2);
 	check(asset.has_value(), asset ? "" : asset.error().message);
 	if (asset) {
@@ -280,8 +351,18 @@ void testLibrary() {
 	check(past && past->model.batches.empty(), "no such mesh");
 	const auto partial = library.load("B.ZDB", 3);
 	check(partial && partial->model.batches.size() == 1 && partial->refused.size() == 1, "a bad mesh does not take the others along");
-	check(!library.load("B.ZDB", 0) && !library.load("B.ZDB", 4) && !library.load("D.ZDB", 0) && !library.entries("D.ZDB"), "not there");
+	check(!library.load("B.ZDB", 0) && !library.load("B.ZDB", 5) && !library.load("D.ZDB", 0) && !library.entries("D.ZDB"), "not there");
 	check(!library.entries("C.BIN"), "not a ZDB");
+	const auto level = library.load("B.ZDB", 4);
+	check(level.has_value(), level ? "" : level.error().message);
+	if (level) {
+		check(level->meshes == 3 && level->placements == 2 && level->objects == 1 && level->hidden == 1 && level->model.vertices.size() == 12 && level->missingTextures == 1,
+			  "level");
+		check(level->model.vertices.size() == 12 && level->model.vertices[0].position[0] == 0 && level->model.vertices[3].position[0] == 1000 &&
+				  level->model.vertices[6].position[0] == 2000 && level->model.vertices[9].position[0] == 500, "level placements");
+	}
+	const auto single = library.load("B.ZDB", 4, 1);
+	check(single && single->model.vertices.size() == 3 && single->model.vertices[0].position[0] == 0 && single->placements == 0, "one mesh of a level");
 	opened->reset();
 	fs::remove_all(work);
 }

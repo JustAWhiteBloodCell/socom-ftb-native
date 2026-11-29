@@ -224,7 +224,8 @@ int main(int argc, char **argv) {
 		asset = std::move(*loaded);
 		std::printf("%s, entry %zu of %zu, %s %s", file.c_str(), entry + 1, entries.size(), entries[entry].type.c_str(), entries[entry].name.c_str());
 		std::printf(mesh ? ", mesh %zu of %zu" : "", mesh ? *mesh + 1 : 0, asset.meshes);
-		std::printf(": %zu triangles, %zu textures, %zu missing\n", asset.model.indices.size() / 3, asset.textures.size(), asset.missingTextures);
+		std::printf(": %zu triangles, %zu textures, %zu missing", asset.model.indices.size() / 3, asset.textures.size(), asset.missingTextures);
+		std::printf(asset.placements + asset.objects != 0 ? ", %zu placements, %zu objects, %zu hidden\n" : "\n", asset.placements, asset.objects, asset.hidden);
 		for (const auto &[reason, count] : asset.refused) {
 			std::printf("  refused %d: %s\n", count, reason.c_str());
 		}

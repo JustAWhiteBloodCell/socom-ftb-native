@@ -4,7 +4,7 @@ Status: `disc` works. `vfs` reads ISO9660. `formats` opens the ZDB and ZAR
 containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
 converted assets, and `convert` makes textures (cached) and models (not). `assets` loads a level or model with its
-textures. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
+textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
 window. `socom_assets_view` shows a disc's models. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
@@ -66,3 +66,6 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 - **D24** A texture hash is looked up in the entry, then its file, then the disc in path order, because one hash
   can name different images. Which one the game takes is unknown beyond the first.
 - **D25** Enhanced uses 32-bit depth if the device has it. Accurate uses 16, as the PSP does.
+- **D26** A level is drawn as its file lays it out: listed meshes where they are, placements by their matrix and
+  color, node meshes with their parents' matrices. Nodes hidden in the file are counted and not drawn. The regions and their spheres are not used to
+  cull yet. A region may not reach into the next one, so hostile files cannot make many share their bytes.

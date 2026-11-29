@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	std::map<std::string, int> refused;
-	std::size_t models = 0, meshes = 0, triangles = 0, textures = 0, missing = 0, other = 0;
+	std::size_t models = 0, meshes = 0, triangles = 0, textures = 0, missing = 0, other = 0, placements = 0, objects = 0, hidden = 0;
 	for (const std::string &file : (*library)->files()) {
 		const auto entries = (*library)->entries(file);
 		if (!entries) {
@@ -40,6 +40,9 @@ int main(int argc, char **argv) {
 			textures += asset->textures.size();
 			missing += asset->missingTextures;
 			other += asset->model.otherPrimitives;
+			placements += asset->placements;
+			objects += asset->objects;
+			hidden += asset->hidden;
 			for (const auto &[reason, count] : asset->refused) {
 				refused[reason] += count;
 			}
@@ -48,6 +51,7 @@ int main(int argc, char **argv) {
 	const cache::Store &used = (*library)->store();
 	std::printf("%zu models, %zu meshes, %zu triangles, %zu textures, %zu missing, %zu line or point draws left out\n", models,
 				meshes, triangles, textures, missing, other);
+	std::printf("%zu placements, %zu objects, %zu hidden\n", placements, objects, hidden);
 	std::printf("cache: %zu hits, %zu misses\n", used.hits(), used.misses());
 	for (const auto &[reason, count] : refused) {
 		std::printf("refused %d: %s\n", count, reason.c_str());

@@ -1,0 +1,318 @@
+#include <algorithm>
+#include <bit>
+#include <cstdio>
+#include <functional>
+#include <random>
+#include <string>
+
+#include "formats/level.h"
+
+using namespace socom::formats;
+using Bytes = std::vector<std::byte>;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+void put(Bytes &bytes, std::size_t at, std::uint32_t value, std::size_t size = 4) {
+	for (std::size_t i = 0; i < size; ++i) {
+		bytes[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+void putFloat(Bytes &bytes, std::size_t at, float value) { put(bytes, at, std::bit_cast<std::uint32_t>(value)); }
+
+constexpr std::size_t kParent = 0x100, kWorld = 0x160, kFirst = 0x300;
+constexpr std::uint32_t kHash = 0xABCD;
+constexpr std::size_t kSize = 0xB00;
+constexpr std::size_t kLists = 0x700, kNodes = 0x740, kNodeSize = 0xE0;
+
+std::vector<Part> makeParts() {
+	Part other{.hash = 1, .kind = 2, .textures = {}, .meshes = {{0x10, 16}}, .secondary = {{0x80, 16}}};
+	Part part{.hash = kHash, .kind = 2, .textures = {}, .meshes = {{0x20, 16}, {0x30, 16}, {0x40, 16}, {0x50, 16}}, .secondary = {{0x90, 16}, {kParent, 0x60}}};
+	return {other, part};
+}
+
+void cell(Bytes &out, std::size_t at, std::uint32_t firstMesh, std::uint32_t meshes, std::uint32_t firstPlacement, std::uint32_t placements) {
+	put(out, at, firstMesh, 2);
+	put(out, at + 12, placements, 2);
+	put(out, at + 16, firstPlacement, 2);
+	put(out, at + 20, meshes | 0x300, 2);  // the high byte means something else
+}
+
+void placement(Bytes &out, std::size_t at, std::uint32_t mesh, float x) {
+	for (std::size_t i = 0; i < 16; ++i) {
+		putFloat(out, at + 4 * i, i % 5 == 0 ? 1.0f : 0.0f);
+	}
+	putFloat(out, at + 4, 0.5f);
+	putFloat(out, at + 0x30, x);
+	put(out, at + 0x40, mesh);
+	put(out, at + 0x44, 0x80112233);
+}
+
+// Region 1: two cells with meshes 0x20 and 0x30, and placements of 0x40. Region 2: only placements. Region 3: only a mesh.
+Bytes makeEntry() {
+	Bytes out(kSize);
+	put(out, kParent + 0x50, 0xF0);
+	put(out, kParent + 0x54, 0xF4);
+	put(out, 0xF0, kWorld);
+	put(out, kWorld + 4, kHash);
+	put(out, kWorld + 0x154, 64);
+	put(out, kWorld + 0x158, 3);
+	// Region 1: cells 40-88, list 88-90, placements 90-1B0 (three).
+	put(out, kWorld + 0x160, kFirst - kWorld);
+	put(out, kFirst + 0x20, 0x40);
+	put(out, kFirst + 0x24, 0x88);
+	put(out, kFirst + 0x28, 0x90);
+	cell(out, kFirst + 0x40, 0, 1, 0, 2);
+	cell(out, kFirst + 0x58, 9, 0, 9, 0);  // starts of empty ranges mean nothing
+	cell(out, kFirst + 0x70, 1, 1, 2, 1);
+	put(out, kFirst + 0x88, 0x20);
+	put(out, kFirst + 0x8C, 0x30);
+	for (std::size_t i = 0; i < 3; ++i) {
+		placement(out, kFirst + 0x90 + 0x60 * i, 0x40, static_cast<float>(i) + 1);
+	}
+	// Region 2: one cell 40-58, padding, one placement at 60.
+	const std::size_t second = kFirst + 0x1B0;
+	put(out, kWorld + 0x164, static_cast<std::uint32_t>(second - kWorld));
+	put(out, second + 0x20, 0x40);
+	put(out, second + 0x28, 0x60);
+	cell(out, second + 0x40, 0, 0, 0, 1);
+	placement(out, second + 0x60, 0x50, 7);
+	// Region 3: one cell, one mesh.
+	const std::size_t third = second + 0xC0;
+	put(out, kWorld + 0x168, static_cast<std::uint32_t>(third - kWorld));
+	put(out, third + 0x20, 0x40);
+	put(out, third + 0x24, 0x58);
+	cell(out, third + 0x40, 0, 1, 0, 0);
+	put(out, third + 0x58, 0x50);
+	// Nodes: 0 and 3 below the world, 1 and 2 below 0. Moves add up; 1 has mesh 0x30, 2 (hidden) and 3 have 0x40.
+	const auto at = [](std::size_t n) { return static_cast<std::uint32_t>(n); };
+	const auto node = [](std::size_t i) { return static_cast<std::uint32_t>(kNodes + kNodeSize * i); };
+	const auto list = [&](std::size_t where, std::size_t first, std::size_t count) {
+		put(out, where, at(kLists + 4 * first));
+		put(out, where + 4, at(kLists + 4 * (first + count)));
+	};
+	const std::uint32_t words[] = {node(0), node(3), node(1), node(2), 0x30, 0x40};
+	for (std::size_t i = 0; i < 6; ++i) {
+		put(out, kLists + 4 * i, words[i]);
+	}
+	list(kWorld + 0x50, 0, 2);
+	for (std::size_t i = 0; i < 4; ++i) {
+		for (std::size_t k = 0; k < 16; ++k) {
+			putFloat(out, node(i) + 0x10 + 4 * k, k % 5 == 0 ? 1.0f : 0.0f);
+		}
+		putFloat(out, node(i) + 0x40, static_cast<float>(i + 1));
+		put(out, node(i) + 0x98, i == 2 ? 0x504440 : 0x504441);
+		put(out, node(i) + 0xD0, 0xFF000000 | at(i));
+		list(node(i) + 0x50, i == 0 ? 2 : 0, i == 0 ? 2 : 0);
+		list(node(i) + 0x9C, i == 1 ? 4 : 5, i == 0 ? 0 : 1);
+	}
+	// Node 0 turns x to z.
+	for (const std::size_t k : {std::size_t{0}, std::size_t{10}}) {
+		putFloat(out, node(0) + 0x10 + 4 * k, 0);
+	}
+	putFloat(out, node(0) + 0x10 + 8, 1);
+	putFloat(out, node(0) + 0x10 + 32, -1);
+	return out;
+}
+
+constexpr std::size_t kSecond = kFirst + 0x1B0, kThird = kSecond + 0xC0;
+
+void testLevel() {
+	const Bytes entry = makeEntry();
+	const auto level = parseLevel(entry, makeParts());
+	check(level && *level, level ? "no world" : level.error().message);
+	if (!level || !*level) {
+		return;
+	}
+	check((*level)->part == 1 && (*level)->regions == 3, "world");
+	check((*level)->meshes == std::vector<std::size_t>{0x20, 0x30, 0x50}, "meshes");
+	const auto &p = (*level)->placements;
+	check(p.size() == 4 && p[0].mesh == 0x40 && p[3].mesh == 0x50, "placements");
+	check(p.size() == 4 && p[2].matrix[12] == 3 && p[3].matrix[12] == 7 && p[0].matrix[1] == 0.5f && p[0].matrix[15] == 1, "matrix");
+	const auto &o = (*level)->objects;
+	check(o.size() == 2 && (*level)->hidden == 1 && o[0].mesh == 0x30 && o[1].mesh == 0x40, "objects");
+	// Node 1 is at x 2 of node 0, which turns that to z and stands at x 1.
+	check(o.size() == 2 && o[0].matrix[12] == 1 && o[0].matrix[14] == 2 && o[0].matrix[2] == 1 && o[0].matrix[8] == -1 && o[0].matrix[15] == 1, "parents");
+	check(o.size() == 2 && o[1].matrix[12] == 4 && o[1].matrix[14] == 0 && o[0].color == std::array<std::uint8_t, 4>{0, 0, 1, 255}, "object without a parent");
+	check(p.size() == 4 && p[0].color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x80}, "color");
+}
+
+// Grandchildren: two of node 1, and one of the hidden node 2 that is itself shown.
+void testGrandchildren() {
+	Bytes entry = makeEntry();
+	const std::size_t first = entry.size();
+	const auto add = [&](std::size_t above, std::uint32_t x, std::size_t listAt) {
+		const std::size_t node = entry.size();
+		entry.resize(node + kNodeSize);
+		std::copy_n(entry.begin() + static_cast<std::ptrdiff_t>(kNodes + kNodeSize * 3), kNodeSize, entry.begin() + static_cast<std::ptrdiff_t>(node));
+		putFloat(entry, node + 0x40, static_cast<float>(x));
+		put(entry, kLists + listAt, static_cast<std::uint32_t>(node));
+		if (entry[above + 0x54] == entry[above + 0x50]) {
+			put(entry, above + 0x50, static_cast<std::uint32_t>(kLists + listAt));
+		}
+		put(entry, above + 0x54, static_cast<std::uint32_t>(kLists + listAt + 4));
+	};
+	add(kNodes + kNodeSize, 10, 0x18);
+	add(kNodes + kNodeSize, 20, 0x1C);
+	add(kNodes + kNodeSize * 2, 30, 0x20);
+	const auto level = parseLevel(entry, makeParts());
+	check(level && *level, level ? "no world" : level.error().message);
+	if (!level || !*level) {
+		return;
+	}
+	const auto &o = (*level)->objects;
+	check((*level)->hidden == 2 && o.size() == 4 && first != entry.size(), "below a hidden node");
+	// Under node 0, which turns x to z and is at x 1, and node 1 at its x 2.
+	check(o.size() == 4 && o[1].matrix[14] == 12 && o[1].matrix[12] == 1 && o[2].matrix[14] == 22 && o[3].matrix[12] == 4, "order, and all parents");
+}
+
+void testNone() {
+	const auto none = [](const std::string &what, const std::function<void(Bytes &)> &change) {
+		Bytes entry = makeEntry();
+		change(entry);
+		const auto level = parseLevel(entry, makeParts());
+		check(level && !*level, what);
+	};
+	none("no child", [](Bytes &b) { put(b, kParent + 0x54, 0xF0); });
+	none("two children", [](Bytes &b) { put(b, kParent + 0x54, 0xF8); });
+	none("children outside", [](Bytes &b) {
+		put(b, kParent + 0x50, 0xFFFFFFF0);
+		put(b, kParent + 0x54, 0xFFFFFFF4);
+	});
+	none("child outside", [](Bytes &b) { put(b, 0xF0, kSize - 4); });
+	none("another hash", [](Bytes &b) { put(b, kWorld + 4, 5); });
+	auto parts = makeParts();
+	for (Part &part : parts) {
+		part.secondary.clear();
+	}
+	const auto level = parseLevel(makeEntry(), parts);
+	check(level && !*level, "no second table");
+	const auto empty = parseLevel({}, {});
+	check(empty && !*empty, "no parts");
+	parts = makeParts();
+	parts[1].secondary.back().offset = kSize - 8;
+	check(parseLevel(makeEntry(), parts).has_value(), "parent at the end");
+}
+
+void testRejects() {
+	const auto reject = [](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
+		Bytes entry = makeEntry();
+		damage(entry);
+		const auto level = parseLevel(entry, makeParts());
+		check(!level && level.error().code == ErrorCode::Corrupt && level.error().message.contains(reason),
+			  what + (level ? " (parsed)" : ": " + level.error().message));
+	};
+	reject("count", "region count", [](Bytes &b) { put(b, kWorld + 0x158, 65); });
+	reject("descending", "region order", [](Bytes &b) { put(b, kWorld + 0x164, kFirst - kWorld); });
+	reject("unaligned", "region order", [](Bytes &b) { put(b, kWorld + 0x160, kFirst - kWorld + 4); });
+	reject("outside", "region order", [](Bytes &b) { put(b, kWorld + 0x168, kSize - kWorld); });
+	reject("far outside", "region order", [](Bytes &b) { put(b, kWorld + 0x168, 0xFFFFFFF0); });
+	reject("no room for a header", "outside its place", [](Bytes &b) { put(b, kWorld + 0x168, kSize - 0x10 - kWorld); });
+	reject("cells elsewhere", "region layout", [](Bytes &b) { put(b, kFirst + 0x20, 0x44); });
+	reject("cells past the region", "region layout", [](Bytes &b) { put(b, kFirst + 0x24, 0x1C0); });
+	reject("cells before the header", "region layout", [](Bytes &b) { put(b, kFirst + 0x24, 0x3C); });
+	reject("nothing", "region layout", [](Bytes &b) { put(b, kThird + 0x24, 0); });
+	reject("mesh range", "cell ranges", [](Bytes &b) { put(b, kFirst + 0x70, 0, 2); });
+	reject("placement range", "cell ranges", [](Bytes &b) { put(b, kFirst + 0x70 + 16, 1, 2); });
+	reject("list of no meshes", "mesh list position", [](Bytes &b) { put(b, kThird + 0x40 + 20, 0, 2); });
+	reject("list off the cells", "mesh list position", [](Bytes &b) { put(b, kFirst + 0x24, 0x8C); });
+	reject("placements off the list", "placement position", [](Bytes &b) { put(b, kFirst + 0x28, 0xA0); });
+	reject("placements of none", "placement position", [](Bytes &b) { put(b, kThird + 0x28, 0x60); });
+	reject("no placements", "placement position", [](Bytes &b) { put(b, kFirst + 0x28, 0); });
+	reject("one placement too many", "outside its place", [](Bytes &b) { put(b, kFirst + 0x70 + 12, 2, 2); });
+	reject("too many meshes", "", [](Bytes &b) { put(b, kThird + 0x40 + 20, 0xFF, 2); });
+	reject("no mesh", "not a mesh", [](Bytes &b) { put(b, kFirst + 0x8C, 0x24); });
+	reject("mesh of another part", "not a mesh", [](Bytes &b) { put(b, kFirst + 0x8C, 0x10); });
+	reject("placed no mesh", "not a mesh", [](Bytes &b) { put(b, kSecond + 0xA0, 0); });
+	for (const std::size_t at : {std::size_t{12}, std::size_t{28}, std::size_t{44}, std::size_t{60}}) {
+		reject("matrix", "placement matrix", [&](Bytes &b) { putFloat(b, kSecond + 0x60 + at, 2); });
+	}
+	const std::size_t node1 = kNodes + kNodeSize, node3 = kNodes + 3 * kNodeSize;
+	reject("node outside", "node outside", [](Bytes &b) { put(b, kLists + 4, kSize - 0xD0); });
+	reject("node unaligned", "node outside", [](Bytes &b) { put(b, kLists + 4, kNodes + 4); });
+	reject("node twice", "node tree", [](Bytes &b) { put(b, kLists + 4, kNodes); });
+	reject("two parents", "node tree", [](Bytes &b) { put(b, kLists + 4, kNodes + kNodeSize); });
+	reject("circle", "node tree", [](Bytes &b) { put(b, kLists + 12, kNodes); });
+	reject("its own world", "node tree", [](Bytes &b) { put(b, kLists + 4, kWorld); });
+	reject("node matrix", "node matrix", [&](Bytes &b) { putFloat(b, node3 + 0x4C, 2); });
+	reject("child list", "list of a node", [&](Bytes &b) { put(b, node1 + 0x54, 0xFFFFFFF0); });
+	reject("child list backwards", "list of a node", [&](Bytes &b) { put(b, node1 + 0x50, kLists + 8); });
+	reject("child list uneven", "list of a node", [&](Bytes &b) { put(b, node1 + 0x54, kLists + 2); });
+	reject("mesh list", "list of a node", [&](Bytes &b) { put(b, node1 + 0xA0, 0xFFFFFFF0); });
+	reject("world's list", "list of a node", [](Bytes &b) { put(b, kWorld + 0x54, 0xFFFFFFF0); });
+	reject("no mesh of a node", "not a mesh", [](Bytes &b) { put(b, kLists + 16, 0x34); });
+	Bytes deep = makeEntry();
+	for (std::size_t i = 0; i < 70; ++i) {
+		const std::size_t node = deep.size();
+		deep.resize(node + kNodeSize);
+		std::copy_n(deep.begin() + static_cast<std::ptrdiff_t>(node3), kNodeSize, deep.begin() + static_cast<std::ptrdiff_t>(node));
+		const std::size_t above = i == 0 ? node3 : node - kNodeSize;
+		put(deep, node + 0x50, 0);
+		put(deep, node + 0x54, 0);
+		put(deep, node + 0xDC, static_cast<std::uint32_t>(node));
+		put(deep, above + 0x50, static_cast<std::uint32_t>(node + 0xDC));
+		put(deep, above + 0x54, static_cast<std::uint32_t>(node + 0xE0));
+		if (i == 60 || i == 69) {
+			const auto chain = parseLevel(deep, makeParts());
+			check(chain.has_value() == (i == 60), "depth " + std::to_string(i));
+		}
+	}
+	auto parts = makeParts();
+	parts.push_back(parts[1]);
+	const auto two = parseLevel(makeEntry(), parts);
+	check(!two && two.error().message.contains("two worlds"), "two worlds");
+	// The last node, and without nodes the last region, reach exactly to the end.
+	Bytes tight = makeEntry();
+	tight.resize(node3 + 0xD4);
+	check(parseLevel(tight, makeParts()).has_value(), "the last node just fits");
+	tight.resize(node3 + 0xD3);
+	const auto half = parseLevel(tight, makeParts());
+	check(!half && half.error().message.contains("node outside"), "one byte of a node short");
+	put(tight, kWorld + 0x50, 0);
+	put(tight, kWorld + 0x54, 0);
+	tight.resize(kThird + 0x5C);
+	check(parseLevel(tight, makeParts()).has_value(), "the last region just fits");
+	tight.resize(kThird + 0x5B);
+	const auto cut = parseLevel(tight, makeParts());
+	check(!cut && cut.error().message.contains("outside its place"), "one byte of a region short");
+}
+
+void testDamage() {
+	std::mt19937 random(5);
+	const Bytes good = makeEntry();
+	const auto parts = makeParts();
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		(void)parseLevel(std::span(good).first(size), parts);
+	}
+	for (int n = 0; n < 60000; ++n) {
+		Bytes bytes = good;
+		for (int k = 0; k < 2; ++k) {
+			bytes[0xF0 + random() % (bytes.size() - 0xF0)] = static_cast<std::byte>(random());
+		}
+		if (const auto level = parseLevel(bytes, parts); level && *level) {
+			for (const Placement &p : (*level)->placements) {
+				check(p.mesh >= 0x20 && p.mesh <= 0x50, "a mesh of the part");
+			}
+		}
+	}
+}
+
+}  // namespace
+
+int main() {
+	testLevel();
+	testGrandchildren();
+	testNone();
+	testRejects();
+	testDamage();
+	return failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,30 @@
+#pragma once
+
+#include <array>
+#include <optional>
+
+#include "formats/parts.h"
+
+namespace socom::formats {
+
+// docs/re/levels.md
+struct Placement {
+	std::array<float, 16> matrix{};  // rows of four; the last row is the position
+	std::size_t mesh = 0;            // offset in the entry, one of the part's
+	std::array<std::uint8_t, 4> color{};  // RGBA; multiplies the vertex colors
+};
+
+struct Level {
+	std::size_t part = 0;             // index of the part that has the world
+	std::size_t regions = 0;
+	std::vector<std::size_t> meshes;  // offsets of those drawn where they are
+	std::vector<Placement> placements;
+	std::vector<Placement> objects;  // meshes of scene nodes that the file shows, with their parents' matrices
+	std::size_t hidden = 0;          // nodes with a mesh that it does not. The game shows and hides nodes as it runs.
+};
+
+// Finds the world in an entry and reads what it draws. Nothing if no part has one, as in every ASST entry.
+// parts must be the result of parsing entry.
+[[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts);
+
+}  // namespace socom::formats

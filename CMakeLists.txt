@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/mesh.cpp src/formats/parts.cpp src/formats/pixels.cpp
+add_library(socom_formats STATIC src/formats/level.cpp src/formats/mesh.cpp src/formats/parts.cpp src/formats/pixels.cpp
 	src/formats/texture.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -65,6 +65,10 @@ add_test(NAME containers COMMAND containers_test)
 add_executable(mesh_test tests/mesh_test.cpp)
 target_link_libraries(mesh_test PRIVATE socom_formats)
 add_test(NAME mesh COMMAND mesh_test)
+
+add_executable(level_test tests/level_test.cpp)
+target_link_libraries(level_test PRIVATE socom_formats)
+add_test(NAME level COMMAND level_test)
 
 add_executable(texture_test tests/texture_test.cpp)
 target_link_libraries(texture_test PRIVATE socom_formats)

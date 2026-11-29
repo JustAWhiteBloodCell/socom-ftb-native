@@ -101,5 +101,4 @@ then the box, found the bones in front.
 - Where FTB1 keeps its draw lists. Word 70 is 80 plus a multiple of 180 for 10,183 of 11,073 objects, but no
   clean draw list starts there.
 - Word 04 and words 78 to 7F. FTB1 vertices. The bones themselves.
-- The objects of the second table. They hold an identity matrix at 10, many offsets into the same entry, and a
-  box; nothing about them has been checked.
+- Most of the second table's objects. They are scene nodes ([levels.md](levels.md)).

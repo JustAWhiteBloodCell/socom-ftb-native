@@ -4,7 +4,7 @@ Discs as in [zdb.md](zdb.md). Evidence: `tools/re/check_parts.py` on every ASST 
 (344 on FTB2, 373 on FTB1, no exceptions). Static only. Little-endian.
 
 The wrapper, the part header and its three object tables are known. Objects of the first table are meshes
-([meshes.md](meshes.md)). Those of the second are unknown.
+([meshes.md](meshes.md)). Those of the second are scene nodes ([levels.md](levels.md)).
 
 ## Wrapper
 

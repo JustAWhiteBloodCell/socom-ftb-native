@@ -27,6 +27,9 @@ struct Asset {
 	convert::Model model;
 	std::map<std::uint32_t, Texture> textures;  // by hash, those the model uses
 	std::size_t meshes = 0;
+	std::size_t placements = 0;  // of a level
+	std::size_t objects = 0;     // of a level: shown scene nodes with a mesh
+	std::size_t hidden = 0;      // and those that its file hides
 	std::size_t missingTextures = 0;
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };
@@ -46,7 +49,7 @@ public:
 	[[nodiscard]] std::vector<std::string> files() const;
 	// The ASST and ISLE entries of one.
 	[[nodiscard]] std::expected<std::vector<EntryInfo>, Error> entries(const std::string &file);
-	// All meshes of an entry, or only one of them. A texture is looked for in the entry, then in its file, then
+	// A level as its file lays it out, all meshes of any other entry, or only one mesh, where it is. A texture is looked for in the entry, then in its file, then
 	// on the whole disc: the same hash can name different images in different files.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index, std::optional<std::size_t> mesh = std::nullopt);
 
