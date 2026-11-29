@@ -38,6 +38,7 @@ struct LocalPose {
 		std::array<float, 3> position{};
 	};
 	std::vector<Node> nodes;  // none: all at rest
+	Node weapon;              // relative to the hand that holds it
 };
 
 // A mix of clips at one place in their turn.
@@ -47,6 +48,10 @@ struct LocalPose {
 [[nodiscard]] LocalPose fade(const LocalPose &from, const LocalPose &to, float share);
 
 [[nodiscard]] std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose);
+
+// Where the nodes of a skeleton are, in the space of the first one's parent.
+[[nodiscard]] std::vector<Matrix> places(const formats::Skeleton &skeleton, const LocalPose &pose);
+[[nodiscard]] Matrix placeOf(const LocalPose::Node &node);
 
 // As above, with the clips of a mix at the same place in their turn.
 [[nodiscard]] std::vector<Matrix> pose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns);

@@ -108,6 +108,45 @@ void testStanding() {
 	check(close(aside[0], 2 * share) && close(aside[1], 12 * share) && close(aside[2], share), "along +x");
 }
 
+// A skeleton of two nodes and a bone, and pieces on the bone: one worn, one held.
+void testCarried() {
+	assets::Asset asset = makeWeighted();
+	const auto at = [](float x, float y, float z) {
+		convert::Matrix m = formats::node::kIdentity;
+		m[12] = x, m[13] = y, m[14] = z;
+		return m;
+	};
+	asset.pieces.front().skeleton->nodes = {{1, 0, formats::node::kIdentity}, {2, 0, at(0, 1, 0)}, {3, 1, at(0, 10, 0)}};
+	assets::Piece thing = asset.pieces.front();
+	thing.skeleton.reset();
+	thing.mesh.lists.front().bones.clear();
+	thing.mesh.lists.front().format.weights = 0;
+	for (const bool held : {false, true}) {
+		thing.carried = assets::Carried{2, at(1, 0, 0), held};
+		asset.pieces.push_back(thing);
+	}
+	convert::LocalPose pose;
+	pose.weapon = {true, {0, 0, 0.70710678f, 0.70710678f}, {0, 0, 4}};
+	const auto places = assets::carriedPlaces(asset, pose);
+	check(places.size() == 3 && places[0] == formats::node::kIdentity, "only what is carried has a place");
+	check(close(places[1][12], 1) && close(places[1][13], 11) && close(places[1][14], 0), "worn: on the bone");
+	// Its own place, then the weapon's, then the bone's.
+	check(close(places[2][12], 0) && close(places[2][13], 12) && close(places[2][14], 4) && close(places[2][1], 1), "held: where the animation has it");
+	const std::vector<std::vector<convert::Matrix>> bones{{formats::node::kIdentity, formats::node::kIdentity}, {}, {}};
+	sim::Player player;
+	player.position = {100, 0, 50};
+	const convert::Model model = Character::standing(asset, bones, player, places);
+	// The first vertex of the worn one is at 0 10 0 in itself. A player who looks along +z is turned about.
+	check(model.vertices.size() == 9 && close(model.vertices[3].position[0], 99) && close(model.vertices[3].position[1], 21) && close(model.vertices[3].position[2], 50), "drawn there");
+	check(close(model.vertices[6].position[0], 110) && close(model.vertices[6].position[1], 12) && close(model.vertices[6].position[2], 46), "and the held one");
+	assets::Asset lost = asset;
+	lost.pieces[1].carried->node = 1u << 28;
+	check(assets::carriedPlaces(lost, pose)[1] == formats::node::kIdentity, "a node that is not there");
+	assets::Asset plain;
+	plain.pieces.push_back(thing);
+	check(assets::carriedPlaces(plain, pose) == std::vector{formats::node::kIdentity}, "nobody to carry it");
+}
+
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }
 
 void testChase() {
@@ -225,6 +264,7 @@ void testOverlay() {
 int main() {
 	testChoose();
 	testStanding();
+	testCarried();
 	testChase();
 	testOverlay();
 	return failures == 0 ? 0 : 1;

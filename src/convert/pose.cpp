@@ -96,63 +96,64 @@ float turnsPerSecond(std::span<const Share> shares, float speed) {
 	return turns;
 }
 
-LocalPose localPose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns) {
-	const float place = turns - std::floor(turns);
-	LocalPose out;
-	for (std::size_t i = 0; i < skeleton.nodes.size(); ++i) {
-		LocalPose::Node node;
-		float weight = 0;
-		for (const Share &share : i > 0 ? shares : std::span<const Share>{}) {
-			const auto track = std::ranges::find(share.clip->tracks, skeleton.nodes[i].hash, &formats::Track::bone);
-			if (track == share.clip->tracks.end()) {
-				continue;
-			}
-			const float frame = place * static_cast<float>(share.clip->frames);
-			const auto q = unit(at(track->rotations, frame));
-			const float dot = q[0] * node.turn[0] + q[1] * node.turn[1] + q[2] * node.turn[2] + q[3] * node.turn[3];
-			for (std::size_t k = 0; k < 4; ++k) {
-				node.turn[k] += (dot < 0 ? -q[k] : q[k]) * share.weight;
-			}
-			const auto p = at(track->positions, frame);
-			for (std::size_t k = 0; k < 3; ++k) {
-				node.position[k] += p[k] * share.weight;
-			}
-			weight += share.weight;
-		}
-		if (weight > 0) {
-			node.moved = true;
-			node.turn = unit(node.turn);
-			for (float &value : node.position) {
-				value /= weight;
-			}
-		}
-		out.nodes.push_back(node);
-	}
-	return out;
-}
+namespace {
 
-LocalPose fade(const LocalPose &from, const LocalPose &to, float share) {
-	LocalPose out = to;
-	for (std::size_t i = 0; i < std::min(from.nodes.size(), to.nodes.size()); ++i) {
-		const LocalPose::Node &a = from.nodes[i], &b = to.nodes[i];
-		if (!a.moved || !b.moved) {
-			continue;  // Nothing to fade between.
+// What a mix does with the node that has a name.
+LocalPose::Node mixed(std::span<const Share> shares, std::uint32_t name, float place) {
+	LocalPose::Node node;
+	float weight = 0;
+	for (const Share &share : shares) {
+		const auto track = std::ranges::find(share.clip->tracks, name, &formats::Track::bone);
+		if (track == share.clip->tracks.end()) {
+			continue;
 		}
-		const float dot = a.turn[0] * b.turn[0] + a.turn[1] * b.turn[1] + a.turn[2] * b.turn[2] + a.turn[3] * b.turn[3];
+		const float frame = place * static_cast<float>(share.clip->frames);
+		const auto q = unit(at(track->rotations, frame));
+		const float dot = q[0] * node.turn[0] + q[1] * node.turn[1] + q[2] * node.turn[2] + q[3] * node.turn[3];
 		for (std::size_t k = 0; k < 4; ++k) {
-			out.nodes[i].turn[k] = a.turn[k] * (1 - share) + (dot < 0 ? -b.turn[k] : b.turn[k]) * share;
+			node.turn[k] += (dot < 0 ? -q[k] : q[k]) * share.weight;
 		}
-		out.nodes[i].turn = unit(out.nodes[i].turn);
+		const auto p = at(track->positions, frame);
 		for (std::size_t k = 0; k < 3; ++k) {
-			out.nodes[i].position[k] = a.position[k] * (1 - share) + b.position[k] * share;
+			node.position[k] += p[k] * share.weight;
 		}
+		weight += share.weight;
+	}
+	if (weight > 0) {
+		node.moved = true;
+		node.turn = unit(node.turn);
+		for (float &value : node.position) {
+			value /= weight;
+		}
+	}
+	return node;
+}
+
+LocalPose::Node faded(const LocalPose::Node &a, const LocalPose::Node &b, float share) {
+	if (!a.moved || !b.moved) {
+		return b;  // Nothing to fade between.
+	}
+	LocalPose::Node out = b;
+	const float dot = a.turn[0] * b.turn[0] + a.turn[1] * b.turn[1] + a.turn[2] * b.turn[2] + a.turn[3] * b.turn[3];
+	for (std::size_t k = 0; k < 4; ++k) {
+		out.turn[k] = a.turn[k] * (1 - share) + (dot < 0 ? -b.turn[k] : b.turn[k]) * share;
+	}
+	out.turn = unit(out.turn);
+	for (std::size_t k = 0; k < 3; ++k) {
+		out.position[k] = a.position[k] * (1 - share) + b.position[k] * share;
 	}
 	return out;
 }
 
-std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose) {
+// The names that tracks and nodes have, as the CRC-32 of "weapon".
+constexpr std::uint32_t kWeapon = 0x6933A7E6;
+
+struct Posed {
+	std::vector<Matrix> rest, posed;
+};
+Posed poseNodes(const formats::Skeleton &skeleton, const LocalPose &pose) {
 	const std::size_t count = skeleton.nodes.size();
-	std::vector<Matrix> rest(count), posed(count), out;
+	Posed out{std::vector<Matrix>(count), std::vector<Matrix>(count)};
 	for (std::size_t i = 0; i < count; ++i) {
 		const formats::SkeletonNode &node = skeleton.nodes[i];
 		Matrix local = node.rest;
@@ -163,12 +164,48 @@ std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose 
 				local[12 + k] = i == 1 ? 0 : i == kFirstBone ? pose.nodes[i].position[k] : node.rest[12 + k];
 			}
 		}
-		rest[i] = i == 0 ? node.rest : formats::node::multiply(node.rest, rest[node.parent]);
-		posed[i] = i == 0 ? local : formats::node::multiply(local, posed[node.parent]);
-		if (i >= kFirstBone) {
-			out.push_back(pose.nodes.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(rest[i]), posed[i]));
-		}
+		out.rest[i] = i == 0 ? node.rest : formats::node::multiply(node.rest, out.rest[node.parent]);
+		out.posed[i] = i == 0 ? local : formats::node::multiply(local, out.posed[node.parent]);
 	}
+	return out;
+}
+
+}  // namespace
+
+LocalPose localPose(const formats::Skeleton &skeleton, std::span<const Share> shares, float turns) {
+	const float place = turns - std::floor(turns);
+	LocalPose out;
+	for (std::size_t i = 0; i < skeleton.nodes.size(); ++i) {
+		out.nodes.push_back(i > 0 ? mixed(shares, skeleton.nodes[i].hash, place) : LocalPose::Node{});
+	}
+	out.weapon = mixed(shares, kWeapon, place);
+	return out;
+}
+
+LocalPose fade(const LocalPose &from, const LocalPose &to, float share) {
+	LocalPose out = to;
+	for (std::size_t i = 0; i < std::min(from.nodes.size(), to.nodes.size()); ++i) {
+		out.nodes[i] = faded(from.nodes[i], to.nodes[i], share);
+	}
+	// A clip without a place for the weapon leaves it where it was.
+	out.weapon = to.weapon.moved ? faded(from.weapon, to.weapon, share) : from.weapon;
+	return out;
+}
+
+std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose) {
+	const Posed nodes = poseNodes(skeleton, pose);
+	std::vector<Matrix> out;
+	for (std::size_t i = kFirstBone; i < skeleton.nodes.size(); ++i) {
+		out.push_back(pose.nodes.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(nodes.rest[i]), nodes.posed[i]));
+	}
+	return out;
+}
+
+std::vector<Matrix> places(const formats::Skeleton &skeleton, const LocalPose &pose) { return poseNodes(skeleton, pose).posed; }
+
+Matrix placeOf(const LocalPose::Node &node) {
+	Matrix out = node.moved ? rotation(node.turn) : formats::node::kIdentity;
+	std::ranges::copy(node.position, out.begin() + 12);
 	return out;
 }
 

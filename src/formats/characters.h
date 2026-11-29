@@ -1,0 +1,77 @@
+#pragma once
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "formats/node.h"
+#include "formats/parts.h"
+
+namespace socom::formats {
+
+// docs/re/characters.md. Names are the CRC-32 of a text.
+struct Characters {
+	// Where something can be worn: on a bone, by its name.
+	struct Mount {
+		std::uint32_t name = 0;
+		std::uint32_t bone = 0;
+		node::Matrix place{};  // relative to the bone
+	};
+	struct Gear {
+		std::uint32_t name = 0;
+		std::uint32_t model = 0;  // an object of the models' file
+		std::uint32_t mount = 0;
+	};
+	struct Type {
+		std::uint32_t name = 0;
+		std::uint32_t model = 0;  // 0: none
+		std::vector<std::pair<std::uint32_t, std::uint32_t>> textures;  // the second in place of the first
+		std::vector<std::uint32_t> items;  // weapons and attachments
+		std::vector<std::size_t> gear;     // places in gear
+	};
+	std::vector<Type> types;
+	std::vector<Gear> gear;
+	std::vector<Mount> mounts;
+};
+
+// Parses a CHAR entry.
+[[nodiscard]] std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entry);
+
+struct Weapons {
+	// Where an attachment goes, by its place in attachments.
+	struct Point {
+		std::size_t attachment = 0;
+		node::Matrix place{};  // relative to the weapon
+	};
+	struct Weapon {
+		std::uint32_t name = 0;
+		std::uint32_t model = 0;  // 0: none
+		std::vector<Point> points;
+	};
+	struct Attachment {
+		std::uint32_t name = 0;
+		std::uint32_t model = 0;
+	};
+	std::vector<Weapon> weapons;
+	std::vector<Attachment> attachments;
+};
+
+// Parses a WEAP entry.
+[[nodiscard]] std::expected<Weapons, Error> parseWeapons(std::span<const std::byte> entry);
+
+// A mesh of a model, given by its offset, and where it is in it.
+struct ModelMesh {
+	std::size_t mesh = 0;
+	node::Matrix place{};
+};
+// The meshes of the shown nodes of a second-table object, which is found by its hash. Nothing if there is no such object. parts
+// must be the result of parsing entry.
+[[nodiscard]] std::expected<std::optional<std::vector<ModelMesh>>, Error> findModel(std::span<const std::byte> entry, const std::vector<Part> &parts, std::uint32_t hash);
+
+// Turns about x, then y, then z, then a move.
+[[nodiscard]] node::Matrix placeOf(const std::array<float, 3> &position, const std::array<float, 3> &angles);
+
+}  // namespace socom::formats

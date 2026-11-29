@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/script.cpp src/formats/skeleton.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -70,6 +70,10 @@ add_executable(animation_test tests/animation_test.cpp)
 target_link_libraries(animation_test PRIVATE socom_convert)
 add_test(NAME animation COMMAND animation_test)
 
+add_executable(character_test tests/character_test.cpp)
+target_link_libraries(character_test PRIVATE socom_formats)
+add_test(NAME character COMMAND character_test)
+
 add_executable(level_test tests/level_test.cpp)
 target_link_libraries(level_test PRIVATE socom_formats)
 add_test(NAME level COMMAND level_test)
@@ -104,6 +108,8 @@ target_link_libraries(player_test PRIVATE socom_ui)
 add_test(NAME player COMMAND player_test)
 add_library(socom_assets STATIC src/assets/interface.cpp src/assets/library.cpp)
 target_link_libraries(socom_assets PUBLIC socom_convert)
+add_executable(disc_players src/apps/disc_players.cpp)
+target_link_libraries(disc_players PRIVATE socom_assets)
 add_executable(disc_models src/apps/disc_models.cpp)
 target_link_libraries(disc_models PRIVATE socom_assets)
 add_executable(model_test tests/model_test.cpp)

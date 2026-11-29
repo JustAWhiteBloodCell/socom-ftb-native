@@ -115,14 +115,223 @@ bool drawnLate(const Asset &asset, const convert::Model::Batch &batch) {
 	return batch.listed && !batch.material.secondGroup && translucent;
 }
 
-convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones) {
+std::vector<convert::Matrix> carriedPlaces(const Asset &asset, const convert::LocalPose &pose) {
+	using formats::node::multiply;
+	std::vector<convert::Matrix> out(asset.pieces.size(), formats::node::kIdentity);
+	if (asset.pieces.empty() || !asset.pieces.front().skeleton) {
+		return out;
+	}
+	const auto nodes = convert::places(*asset.pieces.front().skeleton, pose);
+	for (std::size_t i = 0; i < out.size(); ++i) {
+		const auto &carried = asset.pieces[i].carried;
+		if (carried && carried->node < nodes.size()) {
+			const convert::Matrix &node = nodes[carried->node];
+			out[i] = multiply(carried->place, carried->held ? multiply(convert::placeOf(pose.weapon), node) : node);
+		}
+	}
+	return out;
+}
+
+convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places) {
 	convert::Model model;
 	for (std::size_t i = 0; i < asset.pieces.size(); ++i) {
 		const Piece &piece = asset.pieces[i];
 		convert::append(model, piece.object, piece.mesh, asset.universe ? &*asset.universe : nullptr,
-						piece.skeleton && i < bones.size() ? bones[i] : std::vector<convert::Matrix>{});
+						piece.skeleton && i < bones.size() ? bones[i] : std::vector<convert::Matrix>{}, i < places.size() ? &places[i] : nullptr);
 	}
 	return model;
+}
+
+std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const std::string &file, std::string_view type) {
+	const vfs::Entry *found = tree_.find(file);
+	if (found == nullptr || found->directory) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
+	}
+	formats::FileSource source(tree_, *found);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(zdb.error());
+	}
+	std::vector<std::vector<std::byte>> out;
+	for (const formats::ZdbEntry &entry : zdb->entries()) {
+		if (entry.typeName() == type && !entry.dependency) {
+			auto data = zdb->load(entry);
+			if (!data) {
+				return std::unexpected(data.error());
+			}
+			out.push_back(std::move(*data));
+		}
+	}
+	return out;
+}
+
+void Library::addModel(Asset &asset, std::uint32_t hash, std::span<const std::string> from, const std::optional<Carried> &carried) {
+	for (const std::string &file : from) {
+		const auto all = ofType(file, "ASST");
+		for (const auto &data : all ? *all : std::vector<std::vector<std::byte>>{}) {
+			const auto parts = formats::parseParts(data);
+			const auto found = parts ? formats::findModel(data, *parts, hash) : std::unexpected(parts.error());
+			if (!found) {
+				++asset.refused[found.error().message];
+				continue;
+			}
+			if (!*found) {
+				continue;
+			}
+			std::map<std::size_t, std::size_t> sizes;
+			for (const formats::Part &part : *parts) {
+				for (const formats::ObjectRange &range : part.meshes) {
+					sizes.emplace(range.offset, range.size);
+				}
+			}
+			for (const formats::ModelMesh &there : **found) {
+				const auto size = sizes.find(there.mesh);
+				const auto object = size == sizes.end() ? std::span<const std::byte>{} : std::span<const std::byte>(data).subspan(there.mesh, size->second);
+				const auto mesh = formats::parseMesh(object);
+				const auto skeleton = mesh && !carried ? formats::findSkeleton(data, *parts, there.mesh) : std::optional<formats::Skeleton>{};
+				if (!mesh || !skeleton) {
+					++asset.refused[!mesh ? mesh.error().message : skeleton.error().message];
+					continue;
+				}
+				std::optional<Carried> own = carried;
+				if (own) {
+					own->place = formats::node::multiply(there.place, own->place);
+				}
+				convert::append(asset.model, object, *mesh, asset.universe ? &*asset.universe : nullptr);
+				asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton, own});
+			}
+			return;
+		}
+	}
+	++asset.refused["a model is not in its files"];
+}
+
+std::expected<Asset, Error> Library::player(const std::string &level) {
+	// The names of texts that the game has, as CRC-32.
+	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC;
+	const std::string directory = directoryOf(level);
+	std::string file, common;
+	for (const std::string &candidate : files()) {
+		const std::string name = candidate.starts_with(directory) ? candidate.substr(directory.size()) : "";
+		// The story of a mission, and not its other kinds of game.
+		if (name == "SP.ZDB" || name == "SP1.ZDB" || name == "SP2.ZDB") {
+			file = candidate;
+			common = directory + "VCOMMON_" + name;
+		}
+	}
+	std::string global;
+	for (const std::string &candidate : files()) {
+		global = candidate.ends_with("/GLOBAL.ZDB") ? candidate : global;
+	}
+	if (file.empty() || global.empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no mission for one player there, so no player"});
+	}
+	const auto characterEntries = ofType(file, "CHAR"), weaponEntries = ofType(global, "WEAP");
+	if (!characterEntries || !weaponEntries || characterEntries->empty() || weaponEntries->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, file + ": no characters, or no weapons on the disc"});
+	}
+	const auto characters = formats::parseCharacters(characterEntries->front());
+	const auto weapons = formats::parseWeapons(weaponEntries->front());
+	if (!characters || !weapons) {
+		return std::unexpected(!characters ? characters.error() : weapons.error());
+	}
+	if (characters->types.empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, file + ": no characters"});
+	}
+	// The player is the first.
+	const formats::Characters::Type &type = characters->types.front();
+	Asset asset;
+	const auto *universe = universeFor(level);
+	asset.lights = universe != nullptr ? universe->first : "";
+	if (universe != nullptr) {
+		asset.universe = universe->second;
+	}
+	const std::array<std::string, 2> from{common, global};
+	addModel(asset, type.model, from, std::nullopt);
+	if (asset.pieces.empty() || !asset.pieces.front().skeleton) {
+		return std::unexpected(Error{ErrorCode::Unsupported, file + ": the player's model is not there"});
+	}
+	const auto nodeOf = [&](std::uint32_t name) -> std::optional<std::size_t> {
+		const auto &nodes = asset.pieces.front().skeleton->nodes;
+		const auto found = std::ranges::find(nodes, name, &formats::SkeletonNode::hash);
+		return found == nodes.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - nodes.begin()));
+	};
+	// On a mount.
+	const auto wear = [&](std::uint32_t model, std::uint32_t mountName) {
+		const auto mount = std::ranges::find(characters->mounts, mountName, &formats::Characters::Mount::name);
+		const auto node = mount == characters->mounts.end() ? std::nullopt : nodeOf(mount->bone);
+		if (!node) {
+			++asset.refused["nothing to wear a piece on"];
+			return;
+		}
+		addModel(asset, model, from, Carried{*node, mount->place, false});
+	};
+	for (const std::size_t i : type.gear) {
+		// The satchel is there, but hidden.
+		if (characters->gear[i].name != kSatchel) {
+			wear(characters->gear[i].model, characters->gear[i].mount);
+		}
+	}
+	const auto weaponOf = [&](std::size_t item) {
+		const std::uint32_t name = item < type.items.size() ? type.items[item] : 0;
+		const auto found = std::ranges::find(weapons->weapons, name, &formats::Weapons::Weapon::name);
+		return found == weapons->weapons.end() || found->model == 0 ? nullptr : &*found;
+	};
+	// The first item is in the right hand, with the attachments it has a point for. The second hangs at the side.
+	if (const auto *weapon = weaponOf(0); weapon != nullptr) {
+		if (const auto node = nodeOf(kHand)) {
+			addModel(asset, weapon->model, from, Carried{*node, formats::node::kIdentity, true});
+			for (const std::uint32_t item : type.items) {
+				for (const formats::Weapons::Point &point : weapon->points) {
+					const formats::Weapons::Attachment &attachment = weapons->attachments[point.attachment];
+					if (attachment.name == item && attachment.model != 0) {
+						addModel(asset, attachment.model, from, Carried{*node, point.place, true});
+					}
+				}
+			}
+		}
+	}
+	if (const auto *weapon = weaponOf(1); weapon != nullptr) {
+		wear(weapon->model, kHolster);
+	}
+	// The same clothes for another climate.
+	const std::map<std::uint32_t, std::uint32_t> other(type.textures.begin(), type.textures.end());
+	const auto change = [&](std::uint32_t &texture) {
+		if (const auto found = other.find(texture); found != other.end()) {
+			texture = found->second;
+		}
+	};
+	for (convert::Model::Batch &batch : asset.model.batches) {
+		change(batch.material.texture);
+	}
+	for (Piece &piece : asset.pieces) {
+		for (formats::Material &material : piece.mesh.materials) {
+			change(material.texture);
+		}
+	}
+	asset.meshes = asset.pieces.size();
+	addTextures(asset, {}, common);
+	return asset;
+}
+
+std::expected<std::optional<formats::Placing>, Error> Library::start(const std::string &level) {
+	constexpr std::uint32_t kPlayer = 0x98197A65;  // the CRC-32 of "player"
+	for (const std::string &file : files()) {
+		if (directoryOf(file) != directoryOf(level) || !file.ends_with("_INS.ZDB")) {
+			continue;
+		}
+		const auto scripts = ofType(file, "ZANM");
+		if (!scripts) {
+			return std::unexpected(scripts.error());
+		}
+		for (const auto &script : *scripts) {
+			const auto placing = formats::findPlacing(script, kPlayer);
+			if (!placing || *placing) {
+				return placing;
+			}
+		}
+	}
+	return std::nullopt;
 }
 
 std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(const std::string &file, std::size_t index) {
@@ -348,7 +557,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 				skeleton = std::nullopt;
 			}
 			convert::append(asset.model, object, *mesh, universe != nullptr ? &universe->second : nullptr);
-			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton});
+			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton, {}});
 		}
 	};
 	const auto addObjects = [&](const std::vector<formats::Placement> &objects) {
@@ -392,7 +601,11 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 			add(offset, nullptr);
 		}
 	}
-	const Records here = recordsOf(*data);
+	addTextures(asset, recordsOf(*data), file);
+	return asset;
+}
+
+void Library::addTextures(Asset &asset, const Records &here, const std::string &file) {
 	std::set<std::uint32_t> missing;
 	for (const convert::Model::Batch &batch : asset.model.batches) {
 		const std::uint32_t hash = batch.material.texture;
@@ -410,7 +623,6 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->translucent, texture->clamped});
 	}
 	asset.missingTextures = missing.size();
-	return asset;
 }
 
 }  // namespace socom::assets

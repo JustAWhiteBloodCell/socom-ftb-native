@@ -12,7 +12,9 @@
 #include "convert/pose.h"
 #include "convert/texture.h"
 #include "formats/animset.h"
+#include "formats/characters.h"
 #include "formats/collision.h"
+#include "formats/script.h"
 #include "formats/zdb.h"
 
 namespace socom::assets {
@@ -27,13 +29,22 @@ struct Texture {
 	std::array<bool, 2> clamped{};
 };
 
-// One ASST or ISLE entry, ready to draw.
+// Something that a character has on them.
+struct Carried {
+	std::size_t node = 0;      // of the first piece's skeleton
+	convert::Matrix place{};   // relative to it
+	bool held = false;         // to where the animation has the weapon, which is on that node
+};
+
 // A mesh of an asset that is not a level, for posing it again.
 struct Piece {
 	std::vector<std::byte> object;
 	formats::Mesh mesh;
 	std::optional<formats::Skeleton> skeleton;
+	std::optional<Carried> carried;
 };
+
+// One ASST or ISLE entry, or a character with what they wear, ready to draw.
 
 struct Asset {
 	convert::Model model;
@@ -53,8 +64,12 @@ struct Asset {
 // Whether the game draws a batch at the end of a frame, after all others and the farthest first.
 [[nodiscard]] bool drawnLate(const Asset &asset, const convert::Model::Batch &batch);
 
-// The model of an asset that is not a level, with the bones of each of its pieces. Those of one without bones are not used.
-[[nodiscard]] convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones);
+// Where the pieces of an asset that are carried are in a pose of its first piece, and no change for the others.
+[[nodiscard]] std::vector<convert::Matrix> carriedPlaces(const Asset &asset, const convert::LocalPose &pose);
+
+// The model of an asset that is not a level, with the bones of each of its pieces. Those of one without bones are not used. A
+// piece without bones is moved to its place, if it has one.
+[[nodiscard]] convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places = {});
 
 struct EntryInfo {
 	std::size_t index = 0;  // in its file
@@ -76,6 +91,11 @@ public:
 	// atStart: hide what a mission there starts without, as far as its files tell.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
 												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
+
+	// The player of a mission, dressed and armed as they are when it starts. level: the file with its level.
+	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level);
+	// Where the mission's scripts put the player first, if they say.
+	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level);
 
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);
@@ -106,6 +126,11 @@ private:
 	// The universe of the same directory, which a level's models are lit by. If it has none, the first on the disc.
 	[[nodiscard]] const std::pair<std::string, formats::Universe> *universeFor(const std::string &file);
 	[[nodiscard]] std::expected<std::vector<std::byte>, Error> read(const std::string &file, std::size_t index);
+	// The entries of a type in a file.
+	[[nodiscard]] std::expected<std::vector<std::vector<std::byte>>, Error> ofType(const std::string &file, std::string_view type);
+	// Adds the meshes of a model that one of the files has. Adds nothing if none has it, and says so in refused.
+	void addModel(Asset &asset, std::uint32_t hash, std::span<const std::string> from, const std::optional<Carried> &carried);
+	void addTextures(Asset &asset, const Records &here, const std::string &file);
 	[[nodiscard]] static Records recordsOf(std::span<const std::byte> entry);
 	[[nodiscard]] const std::map<std::uint32_t, Place> &discIndex();
 	[[nodiscard]] std::optional<std::vector<std::byte>> find(std::uint32_t hash, const Records &here, const std::string &file);

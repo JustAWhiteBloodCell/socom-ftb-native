@@ -50,6 +50,8 @@ A track:
 | 08 | Start of its rotations, four signed 16-bit values each: x, y, z, w, of length 32767 | confirmed |
 | 0C | Number of position values (low half) and rotation values (high half): of one key, or of one for each frame | confirmed |
 
+253 of the 296 clips with tracks also have one with the hash 6933A7E6, which is no bone: where the weapon is ([characters.md](characters.md)).
+
 ## How it is played
 
 Live, 5 of 7 characters were in the pose of a stored clip: half of their bones or more within 0.0002 in every element

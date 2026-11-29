@@ -392,6 +392,38 @@ formats::Skeleton makeSkeleton() {
 	return s;
 }
 
+void testWeapon() {
+	const formats::Skeleton s = makeSkeleton();
+	const std::uint32_t weapon = 0x6933A7E6;  // as tracks call it
+	formats::Clip with{7, 1, 2, 2, 0, 0, true, false, {}};
+	with.tracks.push_back({weapon, {{1, 2, 3}, {3, 2, 3}}, {{0, 0, 0, 1}}});
+	formats::Clip turned{8, 2, 1, 1, 0, 0, true, false, {}};
+	turned.tracks.push_back({weapon, {{5, 0, 0}}, {{0, 0, 0.70710678f, 0.70710678f}}});
+	const formats::Clip without{9, 3, 1, 1, 0, 0, true, false, {}};
+	const auto of = [&](const formats::Clip &clip, float turns) {
+		const convert::Share all{&clip, 1};
+		return convert::localPose(s, std::span(&all, 1), turns);
+	};
+	check(near(convert::placeOf(of(with, 0.25f).weapon), moved(2, 2, 3)), "the weapon's place between frames");
+	check(!of(without, 0).weapon.moved && near(convert::placeOf(of(without, 0).weapon), formats::node::kIdentity), "a clip without a weapon");
+	const std::array<convert::Share, 2> both{{{&with, 0.75f}, {&turned, 0.25f}}};
+	check(std::abs(convert::placeOf(convert::localPose(s, both, 0).weapon)[12] - 2) < 1e-4f, "a mix of two");
+	const auto a = of(with, 0), b = of(turned, 0);
+	const Matrix half = convert::placeOf(convert::fade(a, b, 0.5f).weapon);
+	check(std::abs(half[12] - 3) < 1e-4f && std::abs(half[0] - std::cos(0.7853982f)) < 1e-4f && std::abs(half[1] - std::sin(0.7853982f)) < 1e-4f, "faded");
+	check(near(convert::placeOf(convert::fade(a, of(without, 0), 1).weapon), moved(1, 2, 3)), "into a clip without it, it stays");
+	check(near(convert::placeOf(convert::fade(of(without, 0), b, 0.5f).weapon), convert::placeOf(b.weapon)), "out of one, it is there at once");
+
+	// Where the nodes are: at rest, and as a clip has the first bone.
+	const auto rest = convert::places(s, {});
+	check(rest.size() == 5 && near(rest[0], s.nodes[0].rest) && std::abs(rest[3][12] - 5) < 1e-4f, "places at rest");
+	formats::Clip raise{10, 4, 1, 1, 0, 0, true, false, {}};
+	raise.tracks.push_back({0xA, {{0, 20, 0}}, {{0, 0, 0.70710678f, 0.70710678f}}});
+	const auto up = convert::places(s, of(raise, 0));
+	// The first bone's x is the mesh node's y, which is z outside: it is turned a quarter around x.
+	check(std::abs(up[2][14] - 20) < 1e-4f && std::abs(up[3][14] - 25) < 1e-4f && std::abs(up[3][12]) < 1e-4f, "places in a pose");
+}
+
 void testPose() {
 	const formats::Skeleton s = makeSkeleton();
 	const auto none = convert::pose(s, nullptr, 0);
@@ -715,6 +747,7 @@ int main() {
 	testParse();
 	testSet();
 	testSetHostile();
+	testWeapon();
 	testPose();
 	testBlends();
 	testMix();
