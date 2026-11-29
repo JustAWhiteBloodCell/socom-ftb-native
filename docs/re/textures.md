@@ -58,6 +58,9 @@ Blend modes, as the commands the routine gives (confirmed):
 
 1 and 3 are not on the disc.
 
+The libraries of the interface ([ui-movies.md](ui-movies.md)) have records of the same layout outside these entries: 225, of formats 1, 3, 5,
+8 and, in 24, **9 and 10** (the PSP's DXT3 and DXT5 numbers). The counts and rules above do not cover them, and 9 and 10 are not decoded yet.
+
 ## State block, 140 bytes
 
 | Offset | Meaning | Confidence |

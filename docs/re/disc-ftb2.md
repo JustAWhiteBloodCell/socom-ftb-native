@@ -15,3 +15,6 @@ with `tools/re/extract.sh IMAGE NAME`.
 | bin, prx, png, sfo, cer | 15 | | Standard system files | likely |
 
 The two ZDB and ZAR containers are 76% of the disc's file bytes.
+
+Entries of the ZDBs that the interface uses: `FSHl` (5) are its movies ([ui-movies.md](ui-movies.md)), `LOCZ` (1) the table of texts
+([ui-text.md](ui-text.md)). `FONT` (1), `MINl`, `MSNl` and `CCCD` were not looked at.
