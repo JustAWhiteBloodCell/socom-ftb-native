@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
 	src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 

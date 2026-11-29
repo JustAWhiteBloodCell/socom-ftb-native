@@ -7,6 +7,7 @@
 #include <string>
 
 #include "convert/pose.h"
+#include "formats/names.h"
 
 using namespace socom;
 using formats::node::Matrix;
@@ -41,6 +42,7 @@ Bytes makeClips() {
 	put(out, 0x40, 0x2002FC02);
 	put(out, 0x44, 0xCAFE);
 	putFloat(out, 0x4C, 3);
+	put(out, 0x78, 0x5432D7F1);  // number 0x3F1, below bits that are not part of it
 	put(out, 0xA0, 0x2000FC00);
 	const std::uint32_t tracks[2][4] = {{0xA, 0x110, 0x120, 0x00080006}, {0xB, 0x130, 0x138, 0x00040003}};
 	for (std::size_t i = 0; i < 2; ++i) {
@@ -61,6 +63,15 @@ Bytes makeClips() {
 	return out;
 }
 
+void testNames() {
+	// The CRC-32 of "123456789" is the well known check value.
+	const formats::Names names = formats::parseNames("123456789\r\n\na b\n\x01\xe9\n" + std::string(65, 'x') + "\n" + std::string(64, 'y') + "\nlast");
+	check(names.size() == 3 && names.contains(0xCBF43926) && names.at(0xCBF43926) == "123456789", "names");
+	const auto has = [&names](const std::string &text) { return std::ranges::any_of(names, [&text](const auto &n) { return n.second == text; }); };
+	check(has("last") && has(std::string(64, 'y')), "names: the longest, and a last line without an end");
+	check(formats::parseNames("").empty() && formats::parseNames("\n\r\n").empty(), "names: none");
+}
+
 void testParse() {
 	const Bytes good = makeClips();
 	const auto clips = formats::parseAnimations(good);
@@ -69,7 +80,7 @@ void testParse() {
 		return;
 	}
 	const formats::Clip &c = clips->front();
-	check(c.hash == 0xCAFE && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
+	check(c.hash == 0xCAFE && c.number == 0x3F1 && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
 	check(c.tracks[0].bone == 0xA && c.tracks[0].positions.size() == 2 && c.tracks[0].positions[0] == std::array{1.0f, -2.0f, 0.0f} &&
 			  c.tracks[0].positions[1] == std::array{3.0f, 0.0f, 0.5f}, "positions");
 	check(c.tracks[0].rotations.size() == 2 && c.tracks[0].rotations[0] == std::array{0.0f, 0.0f, 0.0f, 1.0f}, "rotations");
@@ -141,7 +152,7 @@ void testPose() {
 	const auto none = convert::pose(s, nullptr, 0);
 	check(none.size() == 3 && near(none[0], formats::node::kIdentity) && near(none[2], formats::node::kIdentity), "no clip");
 
-	formats::Clip clip{7, 2, 3, {}};
+	formats::Clip clip{7, 1, 2, 3, {}};
 	const auto still = convert::pose(s, &clip, 1);
 	check(still.size() == 3 && near(still[1], formats::node::kIdentity), "no tracks: at rest");
 
@@ -285,6 +296,7 @@ void testSkeleton() {
 }  // namespace
 
 int main() {
+	testNames();
 	testParse();
 	testPose();
 	testSkeleton();

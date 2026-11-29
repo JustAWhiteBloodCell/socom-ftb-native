@@ -21,7 +21,8 @@ struct Track {
 };
 
 struct Clip {
-	std::uint32_t hash = 0;
+	std::uint32_t hash = 0;    // of its name
+	std::uint32_t number = 0;  // what animation sets call it by
 	std::size_t frames = 0;
 	float seconds = 0;
 	std::vector<Track> tracks;

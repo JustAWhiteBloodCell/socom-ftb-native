@@ -6,9 +6,11 @@
 #include <cstring>
 #include <fstream>
 #include <optional>
+#include <sstream>
 #include <tuple>
 
 #include "assets/library.h"
+#include "formats/names.h"
 #include "platform/window.h"
 
 using namespace socom;
@@ -197,7 +199,8 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--play] [--no-fog] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
+	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--play] [--names FILE [--clip TEXT]] [--no-fog] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
+	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in it.\n"
 	"  --picture draws one picture without a window; --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
 	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, H shows or\n"
@@ -209,7 +212,7 @@ const char *const kUsage =
 int main(int argc, char **argv) {
 	long frames = -1;
 	bool play = false, foggy = true;
-	std::string image, wanted, picture;
+	std::string image, wanted, picture, namesFile, clipText;
 	std::optional<render::Matrix> matrix;
 	auto settings = render::Settings::enhanced();
 	for (int i = 1; i < argc; ++i) {
@@ -218,6 +221,10 @@ int main(int argc, char **argv) {
 			foggy = false;
 		} else if (arg == "--play") {
 			play = true;
+		} else if (arg == "--names" && i + 1 < argc) {
+			namesFile = argv[++i];
+		} else if (arg == "--clip" && i + 1 < argc) {
+			clipText = argv[++i];
 		} else if (arg == "--frames" && i + 1 < argc) {
 			frames = std::strtol(argv[++i], nullptr, 10);
 		} else if (arg == "--picture" && i + 1 < argc) {
@@ -240,6 +247,19 @@ int main(int argc, char **argv) {
 	if (image.empty()) {
 		return fail(kUsage);
 	}
+	formats::Names names;
+	if (!namesFile.empty()) {
+		std::ifstream in(namesFile, std::ios::binary);
+		std::ostringstream text;
+		if (!in || !(text << in.rdbuf())) {
+			return fail("cannot read names from " + namesFile);
+		}
+		names = formats::parseNames(text.str());
+	}
+	const auto nameOf = [&names](std::uint32_t hash) {
+		const auto found = names.find(hash);
+		return found == names.end() ? std::string("no name") : found->second;
+	};
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
 	if (!store) {
@@ -278,6 +298,14 @@ int main(int argc, char **argv) {
 	std::optional<std::size_t> mesh;
 	bool atStart = true;
 	std::optional<std::size_t> clip = play && !library.clips().empty() ? std::optional<std::size_t>(0) : std::nullopt;
+	if (!clipText.empty()) {
+		const auto &all = library.clips();
+		const auto found = std::ranges::find_if(all, [&](const formats::Clip &c) { return names.contains(c.hash) && names.at(c.hash).contains(clipText); });
+		if (found == all.end()) {
+			return fail("no animation has \"" + clipText + "\" in its name; names come from --names");
+		}
+		clip = static_cast<std::size_t>(found - all.begin());
+	}
 	assets::Asset asset;
 	const auto loadAsset = [&]() -> std::expected<void, std::string> {
 		auto loaded = library.load(file, entries[entry].index, mesh, atStart);
@@ -366,7 +394,7 @@ int main(int argc, char **argv) {
 		return fail(done.error().message);
 	}
 	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
-		bool clipChanged = false;
+		bool clipChanged = frame == 0 && clip;
 		bool reload = false, keepCamera = false, remakeRenderer = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -439,7 +467,8 @@ int main(int argc, char **argv) {
 		}
 		if (clipChanged) {
 			const formats::Clip &now = library.clips()[*clip];
-			std::printf("animation %zu of %zu: %08x, %zu frames, %.2f seconds\n", *clip + 1, library.clips().size(), now.hash, now.frames,
+			std::printf("animation %zu of %zu: %s, number %u, %08x, %zu frames, %.2f seconds\n", *clip + 1, library.clips().size(),
+						nameOf(now.hash).c_str(), now.number, now.hash, now.frames,
 						static_cast<double>(now.seconds));
 			std::fflush(stdout);
 		}

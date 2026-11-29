@@ -1,0 +1,69 @@
+# ANMS entries: which clip an action plays
+
+FTB2 (UCUS-98645) has one, in the file that the first BONE entry is in. Evidence: `tools/re/check_animsets.py` on it and on all BONE
+entries, no exceptions; live, `tools/harness/watch_animsets.py` on two states of one mission. Little-endian; offsets
+are from the entry's start.
+
+## Header and tables
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | List of 14 kinds of character, 16 bytes each, first a hash | likely |
+| 18 | Table of uses: where, number of buckets, number of nodes | confirmed |
+| 2C | Another table of 9 nodes | unknown |
+| 40 | Table of actions | confirmed |
+| 54 | Table of styles | confirmed |
+| 74, 78, 7C | Three lists, 240 (hex) bytes apart: perhaps numbers of actions | guess |
+
+A table is its buckets, 12 bytes each, then its nodes, 16 bytes each: two links, a key and a value. All keys of a table differ (confirmed).
+
+| Table | Key | Value |
+|---|---|---|
+| Uses (2,213) | Kind in the low half, number of an action in the high half | Offset of a record |
+| Actions (317) | Hash of a name | Number of the action, 1 and up, with gaps |
+| Styles (39) | Hash of a name | Number of the style, from 0 without gaps |
+
+56 actions have the same hash as a clip. That the keys of kinds mean kinds of character is likely.
+
+## Records
+
+From 170, 16 bytes; 419 are used.
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Offset of its styles, or 0 | confirmed |
+| 04 | 16 bits: number of a clip | confirmed |
+| 06 | 16 bits: FFFF; the game writes the clip's place in its BONE entry here | confirmed, live |
+| 08 | 16 bits: number of an action; 18 uses are of another action than their record's | confirmed |
+| 0C | Low 7 bits: number of styles, 1 if there are none. Bit 7 is unknown | confirmed |
+| 0D | FF; the game writes the file here | confirmed, live |
+| others | Unknown, or left over | unknown |
+
+The styles of a record: for each, a byte with the style's number, a byte FF (the file, as at 0D), a byte with the number of clips
+and an unused byte; then for each clip 16 bits of number, FFFF (the place, as at 06) and its weight. The weights of
+a style add up to 1 (confirmed), so they are probably chances (likely).
+
+## Clip numbers
+
+A clip's number is the low 10 bits of its word at 58 (see [animations.md](animations.md)). Every clip has another number, except for one
+that is in two files (confirmed). In memory the game had filled in 565 clips, and all 565 were the clip with the number
+beside it, in both states (confirmed, live). 99 were not filled in; 26 of those have a number that no clip has.
+Of the 375 numbers used, 351 are of clips on the disc, and 16 clips are used by no record. What picks the file when two have
+a number, and when the rest are filled in, is not known.
+
+Found by stopping at the write to one record's place while the game started.
+
+## Names
+
+The hashes of clips, actions and styles are CRC-32 of plain lower-case names (confirmed, by the counts below). The names are not on
+the disc as such: one clip's, and some of the actions' and styles', happen to be words in its other texts.
+
+`tools/re/name_clips.py` puts names together from ordinary words and words of the disc's text entries, and
+searches for random hashes at the same time to count chance matches. It names 282 of 654 distinct hashes: 140 of
+367 clips, 136 of 317 actions, 17 of 39 styles. At most 7 of them are expected to be chance. Each name by itself is `likely`; a name from the passes with three words is the least sure.
+
+The links above check it in a way that the hashes do not enter: of the 127 clips that have a name and are used for an action
+that has one, 105 share a word with it. With the actions shuffled, 7 do. The others are mostly synonyms.
+
+A clip's name is who, perhaps how, and what, with underscores between. Names are the game's text, so they are kept out of this
+repository: the tool writes them to a file that the viewer takes with `--names`.

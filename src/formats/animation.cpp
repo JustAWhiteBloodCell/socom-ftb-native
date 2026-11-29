@@ -54,6 +54,7 @@ std::expected<std::vector<Clip>, Error> parseAnimations(std::span<const std::byt
 	for (std::size_t at = begin; at < end; at += kClip) {
 		Clip clip;
 		clip.hash = le32(entry, at + 0x24);
+		clip.number = le32(entry, at + 0x58) & 0x3FF;
 		clip.frames = le32(entry, at + 0x20) & 0xFF;
 		clip.seconds = std::bit_cast<float>(le32(entry, at + 0x2C));
 		const std::size_t first = le32(entry, at), last = le32(entry, at + 4);

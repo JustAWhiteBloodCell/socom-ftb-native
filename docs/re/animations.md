@@ -16,8 +16,9 @@ A clip:
 | 00, 04 | Begin and end of its tracks, 16 bytes each | confirmed |
 | 20 | Byte: number of frames | confirmed |
 | 22 | Byte: number of tracks | confirmed |
-| 24 | Hash, different in all clips of an entry | confirmed value, name likely |
+| 24 | Hash of its name, different in all clips of an entry | confirmed, see [animsets.md](animsets.md) |
 | 2C | Length in seconds | confirmed |
+| 58 | Low 10 bits: the number that animation sets call it by | confirmed, see [animsets.md](animsets.md) |
 | others | Unknown | unknown |
 
 72 of the 368 have no frames, no tracks and no length.
