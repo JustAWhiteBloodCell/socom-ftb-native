@@ -25,6 +25,8 @@ constexpr std::uint32_t kFragmentCode[] =
 #include "color.frag.inc"
 	;
 
+constexpr Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
 // What the shaders read. The two are apart: a fragment's vec3 has to start at a multiple of 16.
 struct VertexPush {
 	Matrix transform;
@@ -329,6 +331,7 @@ std::expected<void, Error> Renderer::record(VkCommandBuffer commands, const Scen
 			vkCmdSetDepthWriteEnable(commands, material.writeDepth ? VK_TRUE : VK_FALSE);
 			// Without fog all of it is seen.
 			vertexPush.fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
+			vertexPush.transform = material.flat ? kIdentity : scene.transform;
 			vertexPush.uvShift = material.uvShift;
 			fragmentPush.discardClear = material.discardClear ? 1 : 0;
 			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertexPush), &vertexPush);

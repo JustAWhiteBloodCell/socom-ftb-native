@@ -5,7 +5,7 @@ containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
 converted assets, and `convert` makes textures (cached) and lit, posed models (not). `assets` loads a level or model with its
 textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
-window. `socom_assets_view` shows a disc's models. The rest is design.
+window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
                                                                |
@@ -18,6 +18,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
+| `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
@@ -75,6 +76,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   cull yet. A region may not reach into the next one, so hostile files cannot make many share their bytes.
 - **D27** Skinning and lighting are done on the CPU each time a model is posed. The clock of the viewer is real time;
   the simulation will pose by its own steps. The root of a clip stays in place.
+  A character is turned with its bones but moved after them, as bone weights do not add up to 1.
 - **D28** Fog is worked out for each vertex, as the PSP does, in both modes. A level is drawn in the game's order,
   translucent batches of listed meshes sorted for each picture.
 - **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it
@@ -96,3 +98,11 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   would end in a wall or throw someone out backwards is not made. Between 40 and 50 degrees what holds is slid down.
 - **D37** The game's loop is in `apps`: it reads input once for every step, steps as often as the speed asks for, and only then looks at
   the state to pose, light and draw. The character's motions are not in the state, so loading one fades into whatever it plays.
+- **D38** A material can be flat: its positions are clip coordinates and the scene's transform is left out. `socom_play` draws
+  its overlay that way, in the same picture as the rest, so it also works without a window. The overlay reads the
+  simulation and is no part of it; its letters are its own, not the game's.
+- **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
+  simulation state. `ui` makes plain triangles and knows no renderer. A
+  `PlayerState` is plain data that the simulation keeps and saves; the program answers movies through a `Host`, which the simulation has to be.
+  Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
+  stops at a depth and a number, so a hostile movie ends.

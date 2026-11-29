@@ -53,20 +53,32 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 	}
 }
 
-convert::Model Character::model(const sim::Player &player) const {
-	// Looks along -z in its own space. Moved with its bones, so that it is lit as it stands in the world.
+convert::Model Character::standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player) {
+	// Looks along -z in its own space. Turned with its bones, so that it is lit as it stands in the world.
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
-	const convert::Matrix place{-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, player.position[0], player.position[1], player.position[2], 1};
-	std::vector<std::vector<convert::Matrix>> bones;
-	for (std::size_t i = 0; i < motions_.size(); ++i) {
-		bones.emplace_back();
-		if (asset_.pieces[i].skeleton) {
-			for (const convert::Matrix &bone : convert::matrices(*asset_.pieces[i].skeleton, motions_[i].shown)) {
-				bones.back().push_back(formats::node::multiply(bone, place));
-			}
+	const convert::Matrix turn{-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, 0, 0, 0, 1};
+	for (std::vector<convert::Matrix> &piece : bones) {
+		for (convert::Matrix &bone : piece) {
+			bone = formats::node::multiply(bone, turn);
 		}
 	}
-	return assets::posed(asset_, bones);
+	convert::Model model = assets::posed(asset, bones);
+	// Not with the bones: weights do not add up to 1, so each vertex would be moved by another share of the way.
+	for (convert::Model::Vertex &vertex : model.vertices) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			vertex.position[axis] += player.position[axis];
+		}
+	}
+	return model;
+}
+
+convert::Model Character::model(const sim::Player &player) const {
+	std::vector<std::vector<convert::Matrix>> bones;
+	for (std::size_t i = 0; i < motions_.size(); ++i) {
+		const auto &skeleton = asset_.pieces[i].skeleton;
+		bones.push_back(skeleton ? convert::matrices(*skeleton, motions_[i].shown) : std::vector<convert::Matrix>{});
+	}
+	return standing(asset_, std::move(bones), player);
 }
 
 }  // namespace socom::apps

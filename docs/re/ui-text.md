@@ -1,7 +1,8 @@
 # Interface: texts and fonts
 
 FTB2. Static: `tools/re/check_ui_text.py`, the one LOCZ entry and the 12 fonts of the five libraries. Live: `tools/harness/watch_ui_draw.py`
-(layout, 24 of 24 claims) and `watch_ui_menus.py check` (contents, 33 of 33).
+(layout, 24 of 24 claims) and `watch_ui_menus.py check` (contents, 38 of 38). `compare_ui.py`: the engine lays out every text of four menus as
+PPSSPP does, from this file ([ui-drawing.md](ui-drawing.md)).
 
 ## The table of texts
 
@@ -22,9 +23,9 @@ addresses of the build.
 |---|---|---|
 | UTF-8 characters the font has | One glyph each | confirmed |
 | Other characters, control characters, `$` | Nothing, no room | confirmed |
-| `{name}` | A small picture: an exported clip of the movie, likely the one whose frame label or name that is. 14 names on the disc | shown for one, confirmed; an unknown name shows nothing, confirmed |
-| `#N` | Line end, in the texts of menus that scroll and in help; 497 in the table | guess, from where it stands |
-| CR LF | Line end | likely |
+| `{name}` | A small picture: the clip for which a key of the main timeline has that name. It takes the width of the clip's box, whose left end stands at the pen and whose top at the field's place. 14 names on the disc | confirmed for X, circle and triangle, on a first line; an unknown name shows nothing, confirmed |
+| `#N` | Line end, in a text that wraps; 497 in the table. In others not tried | confirmed |
+| `#n`, CR LF | No line end; CR and LF show nothing | confirmed |
 | `#` and other letters, `^`, `~`, `\|`, `@` | Themselves, in the one field tried | R confirmed, others one-off |
 
 **Color codes: none found.** But each text is drawn in three runs: its own color, then FF9696, then FFFF64 (red, green, blue). The
@@ -62,7 +63,15 @@ another size in each.
 - Text of a font with a size stands on whole pixels: the place is rounded to 20 units. The scalable one is not.
 - The next glyph is advance x scale on, cut to a whole unit. Scale is 1, or size / 1024 for the scalable font.
 - Lines are the size apart; the leading does not count.
-- Room is right - 40 - left. Right aligned: ends there. Middle: half of what is left, rounded to pixels. Spaces at a line's end count.
-- Wrapping (likely: the number was fitted to the 14 wrapped texts it is tested on, and a sweep by hand agrees) is at words, when the word's end would go beyond room - 80 (a limit between 70 and 93 fits all that was seen; 80 is likely). A field without 1800 neither wraps nor cuts: long text runs out of its box (one-off).
+- Room is right - 40 - left. Right aligned: ends there. Middle: half of what is left. Both rounded to pixels, but not for the scalable font. Spaces at a line's end count.
+- Wrapping is at words, when the word's end would go beyond **room - 100**. Lines that come from such a break have **the width of a space less**: the game seems to
+  count the space it broke at. Confirmed: first lines of 2,140 units kept and of 2,180 broken with a room of 2,250, later ones of 2,080 and 2,120, and every text
+  of the menus that were compared. Any limit from room - 109 to room - 91 fits. A word that is too long alone starts a second line even from the first (one-off).
+  A field without 1800 neither wraps nor cuts: long text runs out of its box (one-off).
 
 A change of the table's bytes shows only when a movie takes the text anew: fields keep their glyphs (one-off).
+
+## Wrong turns
+
+- The limit was first taken as room - 80, then as room - 60 with room for a space after the word. Both fit every text seen until the next
+  one. What told was a sweep of made-up texts, and then that all that did not fit were later lines.

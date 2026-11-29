@@ -33,10 +33,13 @@ std::size_t position(const Texture &t, std::size_t x, std::size_t y) {
 	return block * kBlockBytes * kBlockRows + y % kBlockRows * kBlockBytes + x % kBlockBytes;
 }
 
-// One pixel of a DXT1 image: blocks of 4x4 pixels, row after row of blocks. The PSP stores the sixteen 2-bit
+bool inBlocks(PixelFormat format) {
+	return format == PixelFormat::Dxt1 || format == PixelFormat::Dxt3 || format == PixelFormat::Dxt5;
+}
+
+// The colors of a block of 4x4 pixels. The PSP stores the sixteen 2-bit
 // choices before the two colors, which have red in the high bits, unlike its own 565.
-Color dxt1(const Texture &t, std::span<const std::byte> image, std::size_t x, std::size_t y) {
-	const std::size_t at = y / 4 * (t.rowBytes * 4) + x / 4 * 8;
+Color blockColor(std::span<const std::byte> image, std::size_t at, std::size_t x, std::size_t y) {
 	const std::uint32_t choice = std::to_integer<std::uint32_t>(image[at + y % 4]) >> (x % 4 * 2) & 3;
 	const std::uint32_t both = le32(image, at + 4);
 	const std::uint32_t first = both & 0xFFFF, second = both >> 16;
@@ -49,6 +52,7 @@ Color dxt1(const Texture &t, std::span<const std::byte> image, std::size_t x, st
 	if (choice < 2) {
 		return choice == 0 ? a : b;
 	}
+	// The rule of DXT1, which PPSSPP uses for the others' colors too.
 	if (first <= second && choice == 3) {
 		return {0, 0, 0, 0};
 	}
@@ -59,6 +63,33 @@ Color dxt1(const Texture &t, std::span<const std::byte> image, std::size_t x, st
 		mixed[i] = static_cast<std::uint8_t>((a[i] * (parts - ofB) + b[i] * ofB) / parts);
 	}
 	return mixed;
+}
+
+// One pixel of an image in blocks, row after row of blocks. After the colors, DXT3 has 4 bits of alpha for each pixel, and
+// DXT5 sixteen 3-bit choices and the two alphas they are between.
+Color blockPixel(const Texture &t, std::span<const std::byte> image, std::size_t x, std::size_t y) {
+	const std::size_t size = t.format == PixelFormat::Dxt1 ? 8 : 16;
+	const std::size_t at = y / 4 * (t.rowBytes * 4) + x / 4 * size;
+	Color color = blockColor(image, at, x, y);
+	const std::size_t index = y % 4 * 4 + x % 4;
+	const auto byteAt = [&](std::size_t i) { return std::to_integer<unsigned>(image[at + 8 + i]); };
+	if (t.format == PixelFormat::Dxt3) {
+		// Not widened to 255, like the colors.
+		color[3] = static_cast<std::uint8_t>((byteAt(index / 2) >> (index % 2 * 4) & 15) << 4);
+	} else if (t.format == PixelFormat::Dxt5) {
+		const std::uint64_t choices = le32(image, at + 8) | std::uint64_t{byteAt(4)} << 32 | std::uint64_t{byteAt(5)} << 40;
+		const auto choice = static_cast<unsigned>(choices >> (index * 3) & 7);
+		const unsigned a = byteAt(6), b = byteAt(7);
+		unsigned alpha = choice == 0 ? a : b;
+		if (choice > 1) {
+			alpha = a > b		 ? (a * (8 - choice) + b * (choice - 1)) / 7
+					: choice < 6 ? (a * (6 - choice) + b * (choice - 1)) / 5
+					: choice == 6 ? 0
+								  : 255;
+		}
+		color[3] = static_cast<std::uint8_t>(alpha);
+	}
+	return color;
 }
 
 }  // namespace
@@ -78,11 +109,11 @@ Color unpackColor(std::span<const std::byte> bytes, std::size_t at, PaletteForma
 }
 
 std::expected<std::vector<std::uint8_t>, Error> decodePixels(const Texture &t, std::span<const std::byte> record) {
-	if (t.swizzled && t.format == PixelFormat::Dxt1) {
-		return std::unexpected(Error{ErrorCode::Unsupported, "pixels: a swizzled DXT1 image"});
+	if (t.swizzled && inBlocks(t.format)) {
+		return std::unexpected(Error{ErrorCode::Unsupported, "pixels: a swizzled image in DXT blocks"});
 	}
-	if (t.format == PixelFormat::Dxt1 && t.height % 4 != 0) {
-		return std::unexpected(Error{ErrorCode::Unsupported, "pixels: part of a DXT1 block"});
+	if (inBlocks(t.format) && t.height % 4 != 0) {
+		return std::unexpected(Error{ErrorCode::Unsupported, "pixels: part of a DXT block"});
 	}
 	if (t.swizzled && t.height % kBlockRows != 0) {
 		return std::unexpected(Error{ErrorCode::Unsupported, "pixels: part of a swizzle block"});
@@ -110,7 +141,9 @@ std::expected<std::vector<std::uint8_t>, Error> decodePixels(const Texture &t, s
 			case PixelFormat::Index8:
 				color = unpackColor(palette, std::to_integer<std::size_t>(image[position(t, x, y)]) * colorBytes, t.paletteFormat);
 				break;
-			case PixelFormat::Dxt1: color = dxt1(t, image, x, y); break;
+			case PixelFormat::Dxt1:
+			case PixelFormat::Dxt3:
+			case PixelFormat::Dxt5: color = blockPixel(t, image, x, y); break;
 			case PixelFormat::Rgba8888: color = unpackColor(image, position(t, x * 4, y), PaletteFormat::Rgba8888); break;
 			// A pixel never crosses a swizzle block. These three have the numbers of the color formats.
 			default: color = unpackColor(image, position(t, x * 2, y), static_cast<PaletteFormat>(t.format)); break;

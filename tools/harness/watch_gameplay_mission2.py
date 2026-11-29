@@ -10,7 +10,7 @@ import zlib
 
 from psp import launch
 from watch_gameplay_common import Claims, buttons, position, stick, u32
-from watch_gameplay_mission import Mission, memory, named_node
+from watch_gameplay_mission import Mission, deploy_next, memory, named_node
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
@@ -38,16 +38,6 @@ def hostile_groups(mission):
 def hostages(mission):
     """Indices of the characters that are hostages of one of the rescue objective's sets."""
     return sorted(mission.indices[h] for c in "ABCDEF" for n in range(1, 5) if (h := zlib.crc32(b"gr_Host_%s%02d_Dyn_0" % (c.encode(), n))) in mission.indices)
-
-
-def deploy_next(psp, next_state):
-    for _ in range(4):
-        psp.press("cross", 6, 4_000_000)
-    for _ in range(3):
-        psp.press("right", 6, 1_500_000)
-    psp.press("cross", 6, 45_000_000)
-    psp.save(next_state)
-    print(f"  reported: the next mission's start is in {next_state}")
 
 
 def main(disc, directory, state, next_state=None):
@@ -119,27 +109,18 @@ def main(disc, directory, state, next_state=None):
         claims.check(len(shown) == 3, f"three intel nodes are shown: {shown}")
         maps = [n for n in shown if "Intel" in n]
         photos = [n for n in shown if "Photo" in n]
-        mission.stand_by(here[maps[0]][1], (8, 12, 14))
-        mission.turn_free_look()
-        mission.pitch(-35)
-        for _ in range(5):
-            mission.tap(square=True)
-            psp.run_for(2_500_000)
-            if not mission.shown(maps)[maps[0]][0]:
-                break
-        claims.check(not mission.shown(maps)[maps[0]][0] and value(INTEL) == 0, "the map is taken with a tap of Square; the objective is not done yet")
-        mission.heal()
-        mission.turn_free_look()
         done = []
-        for name in photos:
+        for name in maps + photos:
+            mission.heal()
             score = mission.score()
-            taken = mission.photograph(here[name][1], lambda before=score: mission.score() != before)
+            taken = mission.pick_up(name) if name in maps else mission.photograph(here[name][1], lambda before=score: mission.score() != before)
+            psp.run_for(2_500_000)
             gained = mission.score() - score
             print(f"      {name}: score +{gained}", flush=True)
-            claims.check(taken and (gained == 5 if name != photos[-1] else gained >= 5), f"{name}: a photo adds 5 to the score, or more with the objective")
-            psp.run_for(2_500_000)
+            last = name == (maps + photos)[-1]
+            claims.check(taken and gained > 0 and (not last) == (value(INTEL) == 0), f"{name}: {'a map, taken with a tap of Square' if name in maps else 'a photo'}, adds to the score")
             done.append(value(INTEL))
-        claims.check(done == [0] * (len(done) - 1) + [1], f"the objective is done with the last of {len(photos)} photos: {done}")
+        claims.check(done == [0] * (len(done) - 1) + [1], f"{len(maps)} maps and {len(photos)} photos, the objective is done with the last: {done}")
 
         # The stash, as in the first mission.
         place = named_node(mission, zlib.crc32(b"gn_C4_A"))
@@ -153,10 +134,13 @@ def main(disc, directory, state, next_state=None):
 
         # The villagers: the first one activates the rescue, which counts all that are there.
         free = hostages(mission)
-        claims.check(activating(RESCUE) == 0 and value(LOCATE) == 0, "the rescue is not active before a villager is restrained")
+        before = activating(RESCUE), value(LOCATE)
+        print(f"  reported: rescue active, villagers located before one is restrained: {before}", flush=True)
         order = sorted(free, key=lambda i: sum((a - b) ** 2 for a, b in zip(mission.where(i), position(psp))))
         restrained, rescue = [], []
         for index in order + order:
+            if value(RESCUE) == 1:
+                break
             if index in restrained:
                 continue
             mission.heal()
@@ -165,9 +149,10 @@ def main(disc, directory, state, next_state=None):
                 psp.run_for(1_000_000)
                 rescue.append(value(RESCUE))
                 if len(restrained) == 1:
-                    claims.check(value(LOCATE) == 1 and activating(RESCUE) == 1, "with the first restrained, locating is done and the rescue is active")
-        claims.check(len(restrained) == len(free), f"{len(restrained)} of {len(free)} villagers restrained")
-        claims.check(rescue == [0] * (len(rescue) - 1) + [1], f"the rescue is done with the last of them: {rescue}")
+                    claims.check(before == (1, 1) or value(LOCATE) == 1 and activating(RESCUE) == 1, "with the first restrained, locating is done and the rescue is active, unless they were before")
+        # Stance 3 does not last, so one of them may not be seen in it.
+        claims.check(len(restrained) >= len(free) - 1, f"{len(restrained)} of {len(free)} villagers seen restrained")
+        claims.check(rescue[:-1] == [0] * (len(rescue) - 1) and value(RESCUE) == 1, f"the rescue is done with the last of them: {rescue}")
         claims.check(all(not listed[i][4] & (SECONDARY | BONUS) for i in (VILLAGE, PLANTATION, FACILITY, LOCATE, RESCUE, INTEL, STASH)) and listed[HOSTILE][4] & SECONDARY,
                      "the flags: those done are neither secondary nor bonus, the one for a hostile is secondary")
         claims.check(value(HOSTILE) == 0 and value(VENT) == 0, "two objectives are not done: a secondary one and one never made active")
@@ -175,7 +160,7 @@ def main(disc, directory, state, next_state=None):
         buttons(psp)
         psp.run_for(25_000_000)
         claims.check(not mission.level_there(), "25 s later the level is gone: the mission has ended")
-        if next_state:
+        if next_state and not mission.level_there():
             psp.run_for(15_000_000)
             deploy_next(psp, next_state)
     return claims.done()

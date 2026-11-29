@@ -30,13 +30,13 @@ its owners and is not covered by the license below. The software driver drew the
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Menus and HUD | Formats, drawing and input read; they are compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). Not in the engine |
+| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). The engine plays menus and answers buttons as PPSSPP does, frame by frame in seven of them; no program shows them yet |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
-| Missions | Objectives and scripts read by checkers; the first three missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
+| Missions | Objectives and scripts read by checkers; the first four missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
 | Other characters, weapons, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
@@ -76,8 +76,8 @@ Walk about, from where the first mission starts:
 tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M --at -279.2 -23.9 0.5 45
 ```
 
-W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, 1 2 3 for the speed, F5 and F9 to save and load, M for
-the look. A gamepad works as on a PSP (written for one, not tried with one).
+W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to
+save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
 
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has

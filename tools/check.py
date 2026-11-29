@@ -19,6 +19,7 @@ INCLUDE_RULES = [("src/sim/", re.compile(r'#include [<"](render|platform|audio|S
                  ("src/cache/", re.compile(r'#include [<"](disc|vfs|formats|convert|render|platform|sim|SDL|vulkan)')),
                  ("src/assets/", re.compile(r'#include [<"](render|platform|sim|SDL|vulkan)')),
                  ("src/convert/", re.compile(r'#include [<"](assets|render|platform|sim|SDL|vulkan)')),
+                 ("src/ui/", re.compile(r'#include [<"](assets|convert|cache|render|platform|sim|SDL|vulkan)')),
                  ("src/render/", re.compile(r'#include [<"](platform|sim|SDL)')),
                  ("src/", re.compile(r'#include "apps/')),
                  ("src/formats/", re.compile(r'#include [<"](render|platform|sim|SDL|vulkan)'))]
