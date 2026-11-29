@@ -68,9 +68,27 @@ number (at 14 of the command) changes a bit field in the character's AI record f
 a crouch of about 1.5 s, whatever the time, and 0 and 3 nothing. On a placed, awake character with no orders, no value did anything. So
 neither number is known to be a stance.
 
-## INSTATE (87)
+## INSTATE (87) and STATE (9A)
 
-Its two operands on the disc, 6 and 16, are surrendered and restrained: a script's own messages say so (likely). They were false for the player, the teammate, a walking, a dormant and a dead character (one-off).
+`tools/harness/watch_gameplay_gates.py`, 13 of 13 claims, in three missions. It runs the game's own routine on operands of its own.
+
+| Finding | Confidence |
+|---|---|
+| INSTATE's operands: 0, a state, the target. State **16 hexadecimal** is true of a character that was restrained, and still 6 s later; not of the player, another worker, or before | confirmed |
+| State 6 is true of one that surrendered; not of a restrained one | confirmed |
+| STATE's operands: 0, a state, the target, six zeros, the twelve bytes `surrender`, 0, for state 6. It makes a character near the player surrender; left alone it does not | confirmed for one man |
+| It does nothing to one that is asleep. Parameter 5 (asleep) is 1 for a character far from the player and 0 for it once the player is near, so the game itself switches it | confirmed for one man |
+| States 0 and 5 are true of guards, 5 of some; STATE 30000 took one from 5 to 0. What 10019 does is unknown | one-off |
+
+## INVIEW (88)
+
+Operands: 0, 0, 0, a viewer, a target.
+
+| Finding | Confidence |
+|---|---|
+| The player as viewer: the target is in view if nothing of the level is between (head to chest) and it is in a level wedge of 40.5 degrees on either side of the facing direction, whose point is 3.99 to the right and 45 behind. 148 of 150 random places. Not limited in distance up to 387 | confirmed, the numbers are a fit |
+| It does not follow from the camera alone: its place and half angle (17.75, 32.5) are right for 123, without walls the wedge for 135 | confirmed |
+| A character as viewer: true in front of it after a delay, and behind when close; false for a teammate that looks at the player. So it is what the AI has noticed | one-off |
 
 ## Wrong turns
 

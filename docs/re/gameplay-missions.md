@@ -128,6 +128,21 @@ Its action record has the satchel message where the crates have none, so a satch
 - The number of an area was 65537 in two of them: 1 in the low 16 bits with another bit above it.
 - Secondary: 36 guards in areas made one objective 1.
 
+## What the progress of missions 1 to 4 hangs on
+
+Read from the scripts that set an objective's variable or its activating one, and from those that call them (one-off, a listing not kept).
+
+| Mission | Conditions in them | Orders in them that matter |
+|---|---|---|
+| 1 | INREGION, PARAM, variables | CALL_ANIMATION, CALL_SEQUENCE, PARAM, STATE, MAP |
+| 2 | INREGION, variables | CALL_ANIMATION, CALL_SEQUENCE, OBJECT_ACTIVE_STATE, MESSAGE |
+| 3 | INREGION, variables | CALL_ANIMATION, PARAM |
+| 4 | INSTATE, INVIEW, INREGION, PARAM, variables | STOP_ANIMATION, GOTO, STATE, TEAM, SIGNAL, STOP and CALL of scripts |
+
+All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT. So
+only INSTATE and INVIEW were missing for conditions ([gameplay-ai.md](gameplay-ai.md)). Unknown, and needed for the fourth: STOP_ANIMATION,
+INVALIDATE_ANIMATION, BREAK, SIGNAL, TEAM, MAP and OBJECT_ACTIVE_STATE.
+
 ## Wrong turns
 
 - A variable set to 2 by a script with a failure message was taken for the mission's result. It is the ambush's.
