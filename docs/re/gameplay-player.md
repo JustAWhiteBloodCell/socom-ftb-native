@@ -43,7 +43,8 @@ Stick y moves along the facing direction, stick x turns. Speed = deflection x ma
 | Back | 37 | 37 | 11 | confirmed (crouching one-off) |
 | Sidestep (L) | 65 | 65 | 5.5 | confirmed (crouching one-off) |
 
-- Holding R (firing) multiplies forward speed by 0.6 (confirmed). Circle lowers it slightly (one-off).
+- Holding R multiplies forward speed by 0.6 (confirmed). It is target lock ([gameplay-zrdr.md](gameplay-zrdr.md)); an
+  earlier note called it firing. Holding cross does not slow the player (one-off). Circle does a little (one-off).
 - Back combined with sidestep is a mix of the two maxima by the angle (`likely`; the mixing was not measured).
 - Crouching, the character runs as fast as standing and the camera rises to the standing height while it moves.
 
@@ -86,9 +87,9 @@ The formula for the moving curves is unknown.
 
 Triangle, tapped: crouch, prone, stand, crouch (confirmed by `watch_gameplay_state.py ISO stances`). Prone is reached
 about 0.8 s after the press (one-off). Holding it does nothing more. No jump was found: each button was held for 1 s,
-standing and running, and none raised the player (one-off). Cross is probably a contextual action; climbing was not found.
-Right on the pad held frees the look ([gameplay-camera.md](gameplay-camera.md)). Select opens the map, circle a command
-menu, up the sight (one-off).
+standing and running, and none raised the player (one-off). Climbing was not found.
+Right on the pad toggles free look ([gameplay-camera.md](gameplay-camera.md)). What the other buttons do is in
+[gameplay-zrdr.md](gameplay-zrdr.md). The turn law above, in the game's own values, is there too.
 
 ## Falling
 

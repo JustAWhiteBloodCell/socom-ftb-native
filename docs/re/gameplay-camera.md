@@ -9,10 +9,12 @@ State and addresses: [gameplay-state.md](gameplay-state.md). Evidence, unless sa
 | Its height above the feet, standing still: 19.7 standing, 13.25 crouching, 9.0 prone. Moving, it bobs: 18.9 to 19.6 standing | confirmed for the first |
 | The height follows a bone of the character (it bobs with the animation), not a fixed number | guess |
 | At rest it looks 1.7 degrees down, along the facing direction | confirmed |
-| Holding right on the pad, stick y pitches at 60 degrees/s at full stick, up for up, from **-70.6** to **59.4**. Stick x still turns the player, at the standing rate. The pitch stays after release | confirmed; x and after release one-off |
-| Without it, stick y never pitches | confirmed |
+| After right on the pad is pressed (free look, a toggle), stick y pitches at 60 degrees/s at full stick, up for up, from **-70.6** to **59.4**. Stick x still turns the player, at the standing rate. | confirmed; x one-off |
+| Without free look, stick y never pitches | confirmed |
 | Projection: scale 1.571 and 2.7724 (39.7 degrees high, 65.0 wide), near 4, far 1000. 2,210 of 2,315 draws of a frame | confirmed |
 | A second projection, near 20, is used by 58 draws, probably the sky | guess |
+
+Where the offsets and limits come from: [gameplay-zrdr.md](gameplay-zrdr.md).
 
 Pitched, the eye turns about a point near the head and comes closer. Right, up and back from the feet, standing
 (one-off): level (3.99, 19.7, 17.75), -24 degrees (3.82, 26.0, 11.8), limit (3.58, 32.7, -2.6); up 20 (3.84, 13.5, 16.5),
