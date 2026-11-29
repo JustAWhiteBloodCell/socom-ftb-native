@@ -44,6 +44,7 @@ Bytes makeClips() {
 	put(out, 0x40, 0x2002FC02);
 	put(out, 0x44, 0xCAFE);
 	putFloat(out, 0x4C, 3);
+	putFloat(out, 0x54, 12.5f);
 	put(out, 0x78, 0x5432D7F1);  // number 0x3F1, below bits that are not part of it
 	put(out, 0xA0, 0x2000FC00);
 	const std::uint32_t tracks[2][4] = {{0xA, 0x110, 0x120, 0x00080006}, {0xB, 0x130, 0x138, 0x00040003}};
@@ -76,13 +77,13 @@ void testNames() {
 
 void testParse() {
 	const Bytes good = makeClips();
-	const auto clips = formats::parseAnimations(good);
-	check(clips && clips->size() == 1, clips ? "clips" : clips.error().message);
-	if (!clips || clips->size() != 1) {
+	const auto parsed = formats::parseAnimations(good);
+	check(parsed && parsed->clips.size() == 1 && parsed->blends.empty(), parsed ? "clips" : parsed.error().message);
+	if (!parsed || parsed->clips.size() != 1) {
 		return;
 	}
-	const formats::Clip &c = clips->front();
-	check(c.hash == 0xCAFE && c.number == 0x3F1 && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
+	const formats::Clip &c = parsed->clips.front();
+	check(c.hash == 0xCAFE && c.number == 0x3F1 && c.distance == 12.5f && !c.ofBlend && c.frames == 2 && c.seconds == 3 && c.tracks.size() == 2, "clip");
 	check(c.tracks[0].bone == 0xA && c.tracks[0].positions.size() == 2 && c.tracks[0].positions[0] == std::array{1.0f, -2.0f, 0.0f} &&
 			  c.tracks[0].positions[1] == std::array{3.0f, 0.0f, 0.5f}, "positions");
 	check(c.tracks[0].rotations.size() == 2 && c.tracks[0].rotations[0] == std::array{0.0f, 0.0f, 0.0f, 1.0f}, "rotations");
@@ -105,7 +106,13 @@ void testParse() {
 	reject("no time", "length", [](Bytes &b) { putFloat(b, 0x4C, 0); });
 	reject("time backwards", "length", [](Bytes &b) { putFloat(b, 0x4C, -1); });
 	reject("endless", "length", [](Bytes &b) { put(b, 0x4C, 0x7F800000); });
+	reject("tracks but no frames and no time", "length", [](Bytes &b) {
+		put(b, 0x40, 0x2002FC00);
+		putFloat(b, 0x4C, 0);
+	});
 	reject("time of an empty clip", "length", [](Bytes &b) { putFloat(b, 0xAC, 1); });
+	reject("distance", "distance", [](Bytes &b) { putFloat(b, 0x54, -1); });
+	reject("no distance", "distance", [](Bytes &b) { put(b, 0x54, 0x7FC00000); });
 	reject("track count", "track list", [](Bytes &b) { put(b, 0x40, 0x2003FC02); });
 	reject("tracks outside", "track list", [](Bytes &b) { put(b, 0x24, 0xFFFFFFF0); });
 	reject("tracks uneven", "track list", [](Bytes &b) { put(b, 0x24, 0x104); });
@@ -122,6 +129,110 @@ void testParse() {
 		bytes[0x10 + random() % 0xF0] = static_cast<std::byte>(random());
 		bytes.resize(random() % 8 == 0 ? random() % bytes.size() : bytes.size());
 		(void)formats::parseAnimations(bytes);
+	}
+}
+
+// The clips of makeClips, and the empty one has a blend of three clips from 0x200: one that the first two share.
+Bytes makeBlend() {
+	Bytes out = makeClips();
+	out.resize(0x380);
+	put(out, 0x80 + 0x1C, 0x200);
+	put(out, 0x80 + 0x24, 0xB1E4D);
+	put(out, 0x80 + 0x58, 0xFFFFFC2A);
+	put(out, 0x200, 0xD1D1D1D1);
+	put(out, 0x204, 3);
+	const auto part = [&out](std::size_t i, std::uint32_t clip, float lowest, float highest) {
+		put(out, 0x210 + 12 * i, clip);
+		putFloat(out, 0x214 + 12 * i, lowest);
+		putFloat(out, 0x218 + 12 * i, highest);
+	};
+	part(0, 0x260, 0, 20);
+	part(1, 0x2C0, 10, 40);
+	part(2, 0x260, 40, 65);
+	for (const std::size_t at : {0x260u, 0x2C0u}) {
+		std::copy_n(out.begin() + 0x20, 0x60, out.begin() + static_cast<std::ptrdiff_t>(at));
+		put(out, at + 0x24, static_cast<std::uint32_t>(at));
+	}
+	return out;
+}
+
+void testBlends() {
+	const Bytes good = makeBlend();
+	const auto parsed = formats::parseAnimations(good);
+	check(parsed && parsed->clips.size() == 3 && parsed->blends.size() == 1, parsed ? "blends" : parsed.error().message);
+	if (!parsed || parsed->blends.size() != 1 || parsed->blends[0].parts.size() != 3) {
+		return;
+	}
+	const formats::Blend &blend = parsed->blends[0];
+	check(blend.hash == 0xB1E4D && blend.number == 0x2A, "blend");
+	check(blend.parts[0].clip == blend.parts[2].clip && blend.parts[1].lowest == 10 && blend.parts[1].highest == 40, "blend: parts");
+	check(parsed->clips[blend.parts[0].clip].hash == 0x260 && parsed->clips[blend.parts[1].clip].hash == 0x2C0 && parsed->clips[1].ofBlend &&
+			  !parsed->clips[0].ofBlend, "blend: clips");
+	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
+		Bytes bad = good;
+		damage(bad);
+		const auto result = formats::parseAnimations(bad);
+		check(!result && result.error().code == formats::ErrorCode::Corrupt && result.error().message.contains(reason),
+			  "blend: " + what + (result ? " (parsed)" : ": " + result.error().message));
+	};
+	reject("outside", "outside", [](Bytes &b) { put(b, 0x9C, 0x341); });
+	reject("far outside", "outside", [](Bytes &b) { put(b, 0x9C, 0xFFFFFFF0); });
+	reject("no clips", "number of clips", [](Bytes &b) { put(b, 0x204, 0); });
+	reject("too many clips", "number of clips", [](Bytes &b) { put(b, 0x204, 4); });
+	reject("clip outside", "clip of a blend", [](Bytes &b) { put(b, 0x210, 0x321); });
+	reject("clip far outside", "clip of a blend", [](Bytes &b) { put(b, 0x210, 0xFFFFFFF0); });
+	reject("an empty clip", "clip of a blend", [](Bytes &b) { put(b, 0x210, 0x80); });
+	reject("a broken clip", "track list", [](Bytes &b) { put(b, 0x280, 0x2003FC02); });
+	reject("endless", "speeds", [](Bytes &b) { put(b, 0x230, 0x7F800000); });
+	reject("no number", "speeds", [](Bytes &b) { put(b, 0x214, 0x7FC00000); });
+	reject("no range", "speeds", [](Bytes &b) {
+		put(b, 0x204, 1);
+		putFloat(b, 0x214, 20);
+	});
+	reject("lowest falls", "speeds", [](Bytes &b) { putFloat(b, 0x220, -1); });
+	reject("highest falls", "speeds", [](Bytes &b) {
+		put(b, 0x204, 2);
+		putFloat(b, 0x224, 19);
+	});
+	reject("a gap", "speeds", [](Bytes &b) { putFloat(b, 0x22C, 41); });
+	// Many clips with the same tracks would need far more memory than the entry has bytes.
+	reject("shared tracks", "shared", [](Bytes &b) {
+		const std::uint32_t at = static_cast<std::uint32_t>(b.size());
+		put(b, 0x10, at);
+		put(b, 0x14, at + 64 * 0x60);
+		b.resize(at + 64 * 0x60);
+		for (std::size_t i = 0; i < 64; ++i) {
+			std::copy_n(b.begin() + 0x20, 0x60, b.begin() + static_cast<std::ptrdiff_t>(at + 0x60 * i));
+		}
+		const std::uint32_t tracks = static_cast<std::uint32_t>(b.size());
+		b.resize(tracks + 200 * 16);
+		for (std::uint32_t i = 0; i < 200; ++i) {
+			put(b, tracks + 16 * i + 4, 0x110);
+			put(b, tracks + 16 * i + 8, 0x120);
+			put(b, tracks + 16 * i + 12, 0x00040003);
+		}
+		for (std::size_t i = 0; i < 64; ++i) {
+			put(b, at + 0x60 * i, tracks);
+			put(b, at + 0x60 * i + 4, tracks + 200 * 16);
+			put(b, at + 0x60 * i + 0x20, 0x20C8FC02);
+		}
+	});
+	std::mt19937 random(6);
+	for (int n = 0; n < 40000; ++n) {
+		Bytes bytes = good;
+		for (int k = 0; k < 2; ++k) {
+			bytes[0x80 + random() % (bytes.size() - 0x80)] = static_cast<std::byte>(random());
+		}
+		bytes.resize(random() % 8 == 0 ? random() % bytes.size() : bytes.size());
+		if (const auto result = formats::parseAnimations(bytes)) {
+			for (const formats::Blend &b : result->blends) {
+				for (const float speed : {-1.0f, 0.0f, 15.0f, 40.0f, 1e9f}) {
+					const auto shares = convert::mix(*result, b, speed);
+					check(!shares.empty(), "blend: something to play");
+					(void)convert::turnsPerSecond(shares, speed);
+				}
+			}
+		}
 	}
 }
 
@@ -283,7 +394,7 @@ void testPose() {
 	const auto none = convert::pose(s, nullptr, 0);
 	check(none.size() == 3 && near(none[0], formats::node::kIdentity) && near(none[2], formats::node::kIdentity), "no clip");
 
-	formats::Clip clip{7, 1, 2, 3, {}};
+	formats::Clip clip{7, 1, 2, 3, 0, false, {}};
 	const auto still = convert::pose(s, &clip, 1);
 	check(still.size() == 3 && near(still[1], formats::node::kIdentity), "no tracks: at rest");
 
@@ -334,6 +445,51 @@ void testPose() {
 	flat.nodes[2].rest[15] = 1;
 	check(finite(convert::pose(flat, &clip, 0)), "a rest pose without an inverse");
 	check(convert::pose({}, &clip, 0).empty(), "no nodes");
+}
+
+void testMix() {
+	const formats::Skeleton s = makeSkeleton();
+	const float half = std::sqrt(0.5f);
+	formats::Animations all;
+	// A stands; B is a quarter around z and 4 up, over two frames; both for bone 0.
+	all.clips.push_back({1, 1, 2, 2, 10, true, {{0xA, {{0, 10, 0}}, {{0, 0, 0, 1}}}}});
+	all.clips.push_back({2, 1, 2, 1, 20, true, {{0xA, {{0, 14, 0}, {0, 18, 0}}, {{0, 0, half, half}}}}});
+	all.clips.push_back({3, 1, 2, 4, 0, true, {}});
+	all.blends.push_back({9, 1, {{0, 0, 20}, {1, 10, 40}, {2, 40, 65}}});
+	const formats::Blend &blend = all.blends[0];
+	const auto one = [&](float speed, std::size_t clip) {
+		const auto shares = convert::mix(all, blend, speed);
+		return shares.size() == 1 && shares[0].clip == &all.clips[clip] && shares[0].weight == 1;
+	};
+	check(one(-5, 0) && one(0, 0) && one(9.9f, 0) && one(20, 1) && one(39.9f, 1) && one(40, 2) && one(65, 2) && one(1000, 2), "mix: one clip");
+	const auto shares = convert::mix(all, blend, 12.5f);
+	check(shares.size() == 2 && shares[0].clip == &all.clips[0] && shares[0].weight == 0.75f && shares[1].clip == &all.clips[1] && shares[1].weight == 0.25f, "mix: two");
+	const auto start = convert::mix(all, blend, 10);
+	check(start.size() == 2 && start[0].weight == 1 && start[1].weight == 0, "mix: where the second starts");
+	check(std::abs(convert::turnsPerSecond(shares, 12.5f) - (0.75f * 1.25f + 0.25f * 0.625f)) < 1e-6f, "mix: turns");
+	check(convert::turnsPerSecond(convert::mix(all, blend, 50), 50) == 0.25f, "mix: turns in place");
+	check(convert::turnsPerSecond({}, 1) == 0, "mix: no turns");
+
+	const std::vector<convert::Share> first{{&all.clips[0], 1}}, second{{&all.clips[1], 1}}, even{{&all.clips[0], 0.5f}, {&all.clips[1], 0.5f}};
+	check(near(convert::pose(s, second, 0.5f)[0], convert::pose(s, &all.clips[1], 0.5f)[0]), "mix: one is the clip");
+	check(near(convert::pose(s, second, 1.5f)[0], convert::pose(s, second, 0.5f)[0]) && near(convert::pose(s, second, -0.5f)[0], convert::pose(s, second, 0.5f)[0]), "mix: turns repeat");
+	// Halfway between: an eighth of a turn, and at the second frame 14 up, between 10 and 18.
+	formats::Clip between{4, 1, 2, 1, 0, false, {{0xA, {{0, 14, 0}}, {{0, 0, std::sin(0.3926991f), std::cos(0.3926991f)}}}}};
+	check(near(convert::pose(s, even, 0.5f)[0], convert::pose(s, &between, 0)[0]), "mix: halfway");
+	all.clips[1].tracks[0].rotations[0] = {0, 0, -3 * half, -3 * half};
+	check(near(convert::pose(s, even, 0.5f)[0], convert::pose(s, &between, 0)[0]), "mix: the short way, and lengths do not matter");
+	// Unequal weights, and one that does not know the bone.
+	const std::vector<convert::Share> most{{&all.clips[0], 0.25f}, {&all.clips[1], 0.75f}}, lacking{{&all.clips[2], 0.5f}, {&all.clips[1], 0.5f}};
+	const auto high = convert::pose(s, most, 0)[0], low = convert::pose(s, even, 0)[0];
+	formats::Clip weighed{5, 1, 2, 1, 0, false, {{0xA, {{0, 0.25f * 10 + 0.75f * 14, 0}}, {{0, 0, 0.75f * half, 0.25f + 0.75f * half}}}}};
+	check(near(high, convert::pose(s, &weighed, 0)[0]) && !near(high, low), "mix: weights matter");
+	formats::Clip slow = all.clips[1];
+	slow.seconds = 3;
+	check(near(convert::pose(s, &slow, 0.3f)[0], convert::pose(s, second, 0.1f)[0]), "mix: seconds are turns of the length");
+	check(near(convert::pose(s, lacking, 0.5f)[0], convert::pose(s, second, 0.5f)[0]), "mix: a clip without the bone");
+	const std::vector<convert::Share> none{{&all.clips[2], 1}};
+	check(near(convert::pose(s, none, 0)[0], formats::node::kIdentity), "mix: no clip has the bone");
+	check(near(convert::pose(s, std::span<const convert::Share>{}, 3)[0], formats::node::kIdentity), "mix: nothing");
 }
 
 // One part with one second-table object at 0x100, whose child at 0x200 has the mesh 0x40 and two children, the first
@@ -432,6 +588,8 @@ int main() {
 	testSet();
 	testSetHostile();
 	testPose();
+	testBlends();
+	testMix();
 	testSkeleton();
 	return failures == 0 ? 0 : 1;
 }

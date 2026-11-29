@@ -75,4 +75,5 @@ repository: the tool writes them to a file that the viewer takes with `--names`.
 actions in all styles: 133,766 lines, the same from ISO and CSO and the same as the checker's reading (one-off). FTB1's
 entry is read without an error too; whether it is read rightly was not checked.
 
-Of the 351 numbers used that are of clips, 61 are of empty ones, for example those of walking forward: how the game moves a character then is unknown.
+Of the 351 numbers used that are of clips, 61 are of empty ones, for example those of
+walking forward. Those are played by speed, see [animations.md](animations.md).

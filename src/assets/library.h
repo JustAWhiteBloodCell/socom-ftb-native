@@ -9,6 +9,7 @@
 
 #include "cache/store.h"
 #include "convert/model.h"
+#include "convert/pose.h"
 #include "convert/texture.h"
 #include "formats/animset.h"
 #include "formats/zdb.h"
@@ -51,8 +52,8 @@ struct Asset {
 // Whether the game draws a batch at the end of a frame, after all others and the farthest first.
 [[nodiscard]] bool drawnLate(const Asset &asset, const convert::Model::Batch &batch);
 
-// The model of an asset that is not a level, with its skinned meshes posed by a clip.
-[[nodiscard]] convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds);
+// The model of an asset that is not a level, with its skinned meshes posed by a mix of clips, at a place in their turn.
+[[nodiscard]] convert::Model posed(const Asset &asset, std::span<const convert::Share> shares, float turns);
 
 struct EntryInfo {
 	std::size_t index = 0;  // in its file
@@ -75,10 +76,11 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
 												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
 
-	// The clips of every BONE entry of the disc, in its order. Entries that cannot be read are left out.
-	[[nodiscard]] const std::vector<formats::Clip> &clips();
-	// The place in clips() of the first one with a number. None: the number is of no clip, or of an empty one.
+	// What every BONE entry of the disc has, in its order. Entries that cannot be read are left out.
+	[[nodiscard]] const formats::Animations &animations();
+	// The place of the first clip, or blend, with a number. A clip that is only part of a blend does not count.
 	[[nodiscard]] std::optional<std::size_t> clipOf(std::uint32_t number);
+	[[nodiscard]] std::optional<std::size_t> blendOf(std::uint32_t number);
 	// What actions play, from the disc's first ANMS entry.
 	[[nodiscard]] const std::expected<formats::AnimationSet, Error> &animationSet();
 
@@ -105,7 +107,7 @@ private:
 	cache::Store store_;
 	std::map<std::string, Records> fileRecords_;
 	std::optional<std::map<std::uint32_t, Place>> discIndex_;
-	std::optional<std::vector<formats::Clip>> clips_;
+	std::optional<formats::Animations> animations_;
 	std::optional<std::expected<formats::AnimationSet, Error>> animationSet_;
 	std::optional<std::vector<std::pair<std::string, formats::Universe>>> universes_;  // with the file of each
 };

@@ -76,16 +76,14 @@ def matrix(entry, at):
     return np.array(struct.unpack_from("<16f", entry, at + 0x10)).reshape(4, 4)
 
 
-def main(disc, directory, state):
-    with launch(disc, stopped=True) as psp:
-        psp.run_for(1_000_000)
-        psp.load(state)
-        psp.run_for(100_000)
-        ram = b"".join(psp.read(USER_RAM + at, 0x100000) for at in range(0, USER_RAM_SIZE, 0x100000))
-        psp.run_to(ENQUEUE)
-        start = psp.register("a0")
-        psp.run_for(60_000)
-        found = list(draws(psp, start, with_state=True))
+def characters(psp, directory):
+    """Of the frame being made: how many bones had two matrices, and for each character how many bones it has, how far at
+    most their offsets differ from rest, and the rotation of each from its parent, by the hash of its node."""
+    ram = b"".join(psp.read(USER_RAM + at, 0x100000) for at in range(0, USER_RAM_SIZE, 0x100000))
+    psp.run_to(ENQUEUE)
+    start = psp.register("a0")
+    psp.run_for(60_000)
+    found = list(draws(psp, start, with_state=True))
     lists, where = meshes_in(ram, directory)
     people, unequal = collections.defaultdict(dict), 0
     for _, view, _, last in found:
@@ -95,10 +93,9 @@ def main(disc, directory, state):
         for i, bone in enumerate(numbers):
             values = np.array([float24(v) for v in last["bones"][12 * i:12 * i + 12]]).reshape(4, 3)
             unequal += not np.array_equal(people[mesh, view].setdefault(bone, values), values)
-    library = [(p.name, e, at, w) for p in sorted(directory.rglob("*")) if p.suffix.lower() == ".zdb"
-               for e in raw(p.read_bytes(), b"BONE") for at, w, _ in clips(e) if w[8] & 255]
-    worst, matched = 0.0, 0
+    out = []
     for (mesh, _), own in people.items():
+        worst = 0.0
         entry, begin = where[mesh]
         nodes, = skeletons(entry)[begin]
         rest = []
@@ -112,6 +109,21 @@ def main(disc, directory, state):
                 step = m @ np.linalg.inv(posed[parent])
                 worst = max(worst, np.abs(step[3, :3] - matrix(entry, nodes[k][0])[3, :3]).max())
                 local[struct.unpack_from("<I", entry, nodes[k][0] + 4)[0]] = step[:3, :3]
+        out.append((len(own), worst, local))
+    return unequal, out
+
+
+def main(disc, directory, state):
+    with launch(disc, stopped=True) as psp:
+        psp.run_for(1_000_000)
+        psp.load(state)
+        psp.run_for(100_000)
+        unequal, people = characters(psp, directory)
+    library = [(p.name, e, at, w) for p in sorted(directory.rglob("*")) if p.suffix.lower() == ".zdb"
+               for e in raw(p.read_bytes(), b"BONE") for at, w, _ in clips(e) if w[8] & 255]
+    worst, matched = 0.0, 0
+    for count, off, local in people:
+        worst = max(worst, off)
         best = (9.0,)
         for name, bone_entry, at, w in library:
             tracks = {h: (r, c >> 16) for h, _, r, c in struct.iter_unpack("<4I", bone_entry[w[0]:w[1]]) if h in local}
@@ -127,7 +139,7 @@ def main(disc, directory, state):
             if middle.min() < best[0]:
                 best = (float(middle.min()), name, f"{w[9]:08x}", int(middle.argmin()) / 20)
         matched += best[0] < 0.01
-        print(f"  a character: {len(own)} bones, nearest clip {best[1:]}, half of the bones within {best[0]:.4f}")
+        print(f"  a character: {count} bones, nearest clip {best[1:]}, half of the bones within {best[0]:.4f}")
     print(f"{len(people)} characters; {unequal} bones had two matrices in a frame; offsets from parents differ from rest by at most "
           f"{worst:.4f}; {matched} characters are in a clip's pose")
     return 0 if people and not unequal and worst < 0.01 and matched else 1

@@ -2,6 +2,7 @@
 
 #include <bit>
 #include <cmath>
+#include <map>
 #include <string>
 
 #include "formats/bytes.h"
@@ -13,6 +14,9 @@ namespace {
 constexpr std::size_t kHeader = 0x18;
 constexpr std::size_t kClip = 0x60;
 constexpr std::size_t kTrack = 16;
+constexpr std::size_t kBlend = 64;
+constexpr std::size_t kParts = 3;
+constexpr std::size_t kShare = 2;  // FTB2 uses less than its entries have
 constexpr float kPositionUnit = 1.0f / 256;
 constexpr float kRotationUnit = 1.0f / 32767;
 
@@ -40,9 +44,50 @@ std::expected<std::vector<std::array<float, N>>, Error> readKeys(std::span<const
 	return out;
 }
 
+// A name without an animation of its own.
+bool isEmpty(std::span<const std::byte> entry, std::size_t at) {
+	return (le32(entry, at + 0x20) & 0xFF) == 0 && le32(entry, at) == le32(entry, at + 4) && std::bit_cast<float>(le32(entry, at + 0x2C)) == 0;
+}
+
+// The clip is in the entry and not empty. budget is how many more bytes of tracks and keys the clips may have: hostile
+// clips could share theirs, and so ask for far more memory than the entry has.
+std::expected<Clip, Error> readClip(std::span<const std::byte> entry, std::size_t at, std::size_t &budget) {
+	Clip clip;
+	clip.hash = le32(entry, at + 0x24);
+	clip.number = le32(entry, at + 0x58) & 0x3FF;
+	clip.frames = le32(entry, at + 0x20) & 0xFF;
+	clip.seconds = std::bit_cast<float>(le32(entry, at + 0x2C));
+	clip.distance = std::bit_cast<float>(le32(entry, at + 0x34));
+	const std::size_t first = le32(entry, at), last = le32(entry, at + 4);
+	if (!isList(entry, first, last, kTrack) || (last - first) / kTrack != (le32(entry, at + 0x20) >> 16 & 0xFF)) {
+		return std::unexpected(corrupt("track list"));
+	}
+	if (clip.frames == 0 || !std::isfinite(clip.seconds) || clip.seconds <= 0) {
+		return std::unexpected(corrupt("clip length"));
+	}
+	if (!std::isfinite(clip.distance) || clip.distance < 0) {
+		return std::unexpected(corrupt("clip distance"));
+	}
+	for (std::size_t track = first; track < last; track += kTrack) {
+		const std::uint32_t counts = le32(entry, track + 12);
+		const std::size_t cost = kTrack + 2 * ((counts & 0xFFFF) + (counts >> 16));
+		if (cost > budget) {
+			return std::unexpected(corrupt("tracks shared by clips"));
+		}
+		budget -= cost;
+		auto positions = readKeys<3>(entry, le32(entry, track + 4), counts & 0xFFFF, clip.frames, kPositionUnit);
+		auto rotations = readKeys<4>(entry, le32(entry, track + 8), counts >> 16, clip.frames, kRotationUnit);
+		if (!positions || !rotations) {
+			return std::unexpected(!positions ? positions.error() : rotations.error());
+		}
+		clip.tracks.push_back({le32(entry, track), std::move(*positions), std::move(*rotations)});
+	}
+	return clip;
+}
+
 }  // namespace
 
-std::expected<std::vector<Clip>, Error> parseAnimations(std::span<const std::byte> entry) {
+std::expected<Animations, Error> parseAnimations(std::span<const std::byte> entry) {
 	if (entry.size() < kHeader) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
@@ -50,35 +95,51 @@ std::expected<std::vector<Clip>, Error> parseAnimations(std::span<const std::byt
 	if (!isList(entry, begin, end, kClip)) {
 		return std::unexpected(corrupt("clip list"));
 	}
-	std::vector<Clip> clips;
+	Animations out;
+	std::size_t budget = kShare * entry.size();
+	std::map<std::size_t, std::size_t> places;  // of clips of blends, by offset
 	for (std::size_t at = begin; at < end; at += kClip) {
-		Clip clip;
-		clip.hash = le32(entry, at + 0x24);
-		clip.number = le32(entry, at + 0x58) & 0x3FF;
-		clip.frames = le32(entry, at + 0x20) & 0xFF;
-		clip.seconds = std::bit_cast<float>(le32(entry, at + 0x2C));
-		const std::size_t first = le32(entry, at), last = le32(entry, at + 4);
-		if (!isList(entry, first, last, kTrack) || (last - first) / kTrack != (le32(entry, at + 0x20) >> 16 & 0xFF)) {
-			return std::unexpected(corrupt("track list"));
-		}
-		if (clip.frames == 0 && first == last && clip.seconds == 0) {
-			continue;  // A name without an animation.
-		}
-		if (clip.frames == 0 || !std::isfinite(clip.seconds) || clip.seconds <= 0) {
-			return std::unexpected(corrupt("clip length"));
-		}
-		for (std::size_t track = first; track < last; track += kTrack) {
-			const std::uint32_t counts = le32(entry, track + 12);
-			auto positions = readKeys<3>(entry, le32(entry, track + 4), counts & 0xFFFF, clip.frames, kPositionUnit);
-			auto rotations = readKeys<4>(entry, le32(entry, track + 8), counts >> 16, clip.frames, kRotationUnit);
-			if (!positions || !rotations) {
-				return std::unexpected(!positions ? positions.error() : rotations.error());
+		if (!isEmpty(entry, at)) {
+			auto clip = readClip(entry, at, budget);
+			if (!clip) {
+				return std::unexpected(clip.error());
 			}
-			clip.tracks.push_back({le32(entry, track), std::move(*positions), std::move(*rotations)});
+			out.clips.push_back(std::move(*clip));
+		} else if (const std::size_t record = le32(entry, at + 0x1C); record != 0) {
+			Blend blend{le32(entry, at + 0x24), le32(entry, at + 0x58) & 0x3FF, {}};
+			if (record > entry.size() || kBlend > entry.size() - record) {
+				return std::unexpected(corrupt("blend outside the entry"));
+			}
+			const std::size_t count = le32(entry, record + 4);
+			if (count < 1 || count > kParts) {
+				return std::unexpected(corrupt("number of clips of a blend"));
+			}
+			for (std::size_t i = 0; i < count; ++i) {
+				const std::size_t part = record + 16 + 12 * i, clipAt = le32(entry, part);
+				const float lowest = std::bit_cast<float>(le32(entry, part + 4)), highest = std::bit_cast<float>(le32(entry, part + 8));
+				const bool first = blend.parts.empty();
+				if (!std::isfinite(lowest) || !std::isfinite(highest) || lowest >= highest ||
+					(!first && (lowest < blend.parts.back().lowest || lowest > blend.parts.back().highest || highest < blend.parts.back().highest))) {
+					return std::unexpected(corrupt("speeds of a blend"));
+				}
+				if (clipAt > entry.size() || kClip > entry.size() - clipAt || isEmpty(entry, clipAt)) {
+					return std::unexpected(corrupt("clip of a blend"));
+				}
+				const auto [place, isNew] = places.try_emplace(clipAt, out.clips.size());
+				if (isNew) {
+					auto clip = readClip(entry, clipAt, budget);
+					if (!clip) {
+						return std::unexpected(clip.error());
+					}
+					clip->ofBlend = true;
+					out.clips.push_back(std::move(*clip));
+				}
+				blend.parts.push_back({place->second, lowest, highest});
+			}
+			out.blends.push_back(std::move(blend));
 		}
-		clips.push_back(std::move(clip));
 	}
-	return clips;
+	return out;
 }
 
 }  // namespace socom::formats

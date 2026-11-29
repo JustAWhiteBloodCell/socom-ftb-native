@@ -21,6 +21,47 @@ def clips(entry):
         yield at, struct.unpack_from("<24I", entry, at), struct.unpack_from("<24f", entry, at)
 
 
+def blends(entry):
+    """{place in the entry of an empty clip: [(offset of a clip, lowest speed, highest speed)]}"""
+    out = {}
+    for at, w, _ in clips(entry):
+        if w[7] and not w[8] & 255:
+            count, = struct.unpack_from("<I", entry, w[7] + 4)
+            out[at] = [struct.unpack_from("<I2f", entry, w[7] + 16 + 12 * k) for k in range(count)]
+    return out
+
+
+def check_blends(entry, claim, totals):
+    begin, end = struct.unpack_from("<2I", entry, 0x20)
+    empty = [(at, w) for at, w, _ in clips(entry) if not w[8] & 255]
+    claim([w[7] for _, w in empty] == list(range(begin, end, 64)), "an empty clip has a blend, 64 bytes, and they fill the list at 20")
+    claim(all(not w[7] for _, w, _ in clips(entry) if w[8] & 255), "a clip that is not empty has none")
+    inner = set()
+    for at, parts in blends(entry).items():
+        head = struct.unpack_from("<16I", entry, struct.unpack_from("<I", entry, at + 0x1C)[0])
+        floats = struct.unpack("<16f", struct.pack("<16I", *head))
+        claim(1 <= len(parts) <= 3 and not any(head[4 + 3 * len(parts):]), "a blend has one to three clips and is zero after them")
+        claim(head[0] == 0xD1D1D1D1, "a blend starts with a marker")
+        claim(parts[0][1] <= floats[2] < floats[3] == parts[-1][2], "a blend ends at its last clip's highest speed, and starts at its first's lowest or above")
+        totals["blends that start above"] += floats[2] > parts[0][1]
+        lows, highs = [p[1] for p in parts], [p[2] for p in parts]
+        claim(all(a < b for a, b in zip(lows, highs)) and lows == sorted(lows) and highs == sorted(highs), "speeds go up")
+        claim(all(low <= high for low, high in zip(lows[1:], highs)), "neighbours overlap or touch")
+        claim(all(a <= b for a, b in zip(highs, lows[2:])), "never three at once")
+        for clip, _, _ in parts:
+            inner.add(clip)
+            w, f = struct.unpack_from("<24I", entry, clip), struct.unpack_from("<24f", entry, clip)
+            claim(w[8] & 255 > 0 and f[13] >= 0 and not w[7], "a blend's clip is not empty")
+            totals["clips of blends that stay in place"] += f[13] == 0
+            claim(abs(f[12] * f[13] - 100 * f[11]) < 0.02 * 100 * f[11] if f[13] else True, "30 is a hundred times the length by what is at 34")
+        totals["blends"] += 1
+        totals["clips in blends, counted each time"] += len(parts)
+    listed = sorted(inner)
+    claim(not listed or listed == list(range(end + 16, end + 16 + CLIP * len(listed), CLIP)), "the clips of blends follow the blends after 16 bytes")
+    totals["clips of blends"] += len(inner)
+    return listed
+
+
 def main():
     seen, bad, totals = collections.Counter(), collections.Counter(), collections.Counter()
 
@@ -35,7 +76,8 @@ def main():
             begin, end = struct.unpack_from("<2I", entry, 0x10)
             claim(begin <= end <= len(entry) and (end - begin) % CLIP == 0, "the list at 10 is of clips of 60 bytes")
             hashes = set()
-            for _, w, f in clips(entry):
+            inner = check_blends(entry, claim, totals)
+            for _, w, f in list(clips(entry)) + [(at, struct.unpack_from("<24I", entry, at), struct.unpack_from("<24f", entry, at)) for at in inner]:
                 totals["clips"] += 1
                 count = (w[1] - w[0]) // TRACK
                 claim(w[0] <= w[1] <= len(entry) and (w[1] - w[0]) % TRACK == 0 and count == w[8] >> 16 & 255,
@@ -43,8 +85,8 @@ def main():
                 frames = w[8] & 255
                 claim(frames > 0 and 0 < f[11] < 100 or frames == count == f[11] == 0, "frames in byte 20 and a length at 2C, or an empty clip")
                 totals["empty clips"] += frames == 0
-                claim(w[9] not in hashes, "hashes at 24 differ")
-                hashes.add(w[9])
+                claim((w[9], frames) not in hashes, "hashes at 24 differ, but for an empty clip and one of its blend")
+                hashes.add((w[9], frames))
                 bones = set()
                 for k in range(count):
                     bone, positions, rotations, counts = struct.unpack_from("<4I", entry, w[0] + TRACK * k)

@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
 				status = 1;
 				continue;
 			}
-			for (const formats::Clip &clip : *clips) {
+			for (const formats::Clip &clip : clips->clips) {
 				std::printf("%s %08x %zu %g %zu", file.path.c_str(), clip.hash, clip.frames, static_cast<double>(clip.seconds), clip.tracks.size());
 				if (argc == 6) {
 					for (const convert::Matrix &m : convert::pose(skeleton, &clip, std::strtof(argv[5], nullptr))) {
@@ -65,6 +65,13 @@ int main(int argc, char **argv) {
 							std::printf(" %.5f", static_cast<double>(m[i]));
 						}
 					}
+				}
+				std::printf("\n");
+			}
+			for (const formats::Blend &blend : clips->blends) {
+				std::printf("%s %08x %u", file.path.c_str(), blend.hash, blend.number);
+				for (const auto &[clip, lowest, highest] : blend.parts) {
+					std::printf(" %08x %g %g", clips->clips[clip].hash, static_cast<double>(lowest), static_cast<double>(highest));
 				}
 				std::printf("\n");
 			}

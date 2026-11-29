@@ -22,7 +22,7 @@ SHOTS = [
     ("mission-enhanced", "MOUNTAIN_SP/ISLAND_M", ["--mode", "enhanced", "--matrix", *START]),
     ("mission-accurate", "MOUNTAIN_SP/ISLAND_M", ["--mode", "accurate", "--matrix", *START]),
     ("level", "VILLAGE_SP1/ISLAND_V", ["--mode", "enhanced", "--no-fog"]),
-    ("character", "MOUNTAIN_SP/VCOMMON_SP.ZDB", ["--mesh", "1", "--look", "3.6", "-0.15", "1.5", "--mode", "enhanced", "--clip", "297", "--at", "0.9"]),
+    ("character", "MOUNTAIN_SP/VCOMMON_SP.ZDB", ["--mesh", "1", "--look", "3.6", "-0.15", "1.5", "--mode", "enhanced", "--action", "forward", "--speed", "45", "--at", "0.35"]),
 ]
 
 

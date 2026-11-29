@@ -8,13 +8,13 @@ ISO or CSO image of a disc you own.
 
 ## Current state
 
-**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-28.
+**Not playable yet.** It reads the disc and shows what is on it: levels, models and animations. Last updated 2026-11-29.
 
 | A mission's start, *enhanced* | The same, *accurate* (480x272) |
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| A whole level from above, without fog | A character posed by a clip |
+| A whole level from above, without fog | A character running at 45 units a second |
 |---|---|
 | ![A level from above](docs/screenshots/level.png) | ![A character](docs/screenshots/character.png) |
 
@@ -26,7 +26,7 @@ its owners and is not covered by the license below. The software driver drew the
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Skinning and animation clips | Works; no blending. Names known for 140 of 367 clips |
+| Skinning and animation clips | Works, with walking and running mixed by speed; no change from one animation to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Nothing decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Walking about: stick, speeds, turning, camera, collision | Known for one mission, not in the engine ([spec](docs/re/gameplay-player.md)) |
@@ -58,7 +58,7 @@ Show a level by any part of its path:
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
-Or a character, playing a clip, or an action with `--action crouch` in place of `--play`:
+Or a character, playing a clip, or an action with `--action forward --speed 45` in place of `--play` (Z and X change the speed):
 
 ```bash
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/VCOMMON_SP --mesh 1 --play

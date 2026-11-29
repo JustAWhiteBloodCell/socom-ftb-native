@@ -25,10 +25,28 @@ struct Clip {
 	std::uint32_t number = 0;  // what animation sets call it by
 	std::size_t frames = 0;
 	float seconds = 0;
+	float distance = 0;        // how far one turn of it carries a character; 0: it stays in place
+	bool ofBlend = false;      // only played as part of one; its number is that of the first one
 	std::vector<Track> tracks;
 };
 
-// Parses a BONE entry. Leaves out its empty clips.
-[[nodiscard]] std::expected<std::vector<Clip>, Error> parseAnimations(std::span<const std::byte> entry);
+// What is played in place of a clip by speed.
+struct Blend {
+	struct Part {
+		std::size_t clip = 0;  // its place
+		float lowest = 0, highest = 0;  // speeds, units a second
+	};
+	std::uint32_t hash = 0;
+	std::uint32_t number = 0;
+	std::vector<Part> parts;  // one to three, by speed; each overlaps or touches the next
+};
+
+struct Animations {
+	std::vector<Clip> clips;
+	std::vector<Blend> blends;
+};
+
+// Parses a BONE entry. Leaves out its empty clips that have no blend.
+[[nodiscard]] std::expected<Animations, Error> parseAnimations(std::span<const std::byte> entry);
 
 }  // namespace socom::formats

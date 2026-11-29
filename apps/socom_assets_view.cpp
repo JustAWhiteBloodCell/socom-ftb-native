@@ -200,10 +200,11 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--action NAME [--kind N] [--style NAME]] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
+	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--action NAME [--kind N] [--style NAME]] [--speed N] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
 	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in\n"
 	"  it, or the one with that number.\n"
 	"  --action plays what a kind of character (the first that can) does for an action: its name, or its hash as 0x and eight digits.\n"
+	"  --speed is for animations that depend on it, in units a second (30); Z and X change it.\n"
 	"  --look sets where the camera starts: angles in radians, and how many sizes of the model away.\n"
 	"  --picture draws one picture without a window, at a time (0); --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
@@ -217,7 +218,7 @@ int main(int argc, char **argv) {
 	long frames = -1;
 	std::optional<unsigned long> kind;
 	std::optional<std::size_t> mesh;
-	float pictureTime = 0, yaw = 0, pitch = -0.45f, distance = 1.2f;
+	float pictureTime = 0, speed = 30, yaw = 0, pitch = -0.45f, distance = 1.2f;
 	bool play = false, foggy = true;
 	std::string image, wanted, picture, namesFile, clipText, actionText, styleText;
 	std::optional<render::Matrix> matrix;
@@ -248,6 +249,8 @@ int main(int argc, char **argv) {
 			styleText = argv[++i];
 		} else if (arg == "--kind" && i + 1 < argc) {
 			kind = std::strtoul(argv[++i], nullptr, 10);
+		} else if (arg == "--speed" && i + 1 < argc) {
+			speed = std::max(std::strtof(argv[++i], nullptr), 0.0f);
 		} else if (arg == "--look" && i + 3 < argc) {
 			yaw = std::strtof(argv[++i], nullptr);
 			pitch = std::strtof(argv[++i], nullptr);
@@ -321,14 +324,20 @@ int main(int argc, char **argv) {
 
 	std::size_t entry = 0;
 	bool atStart = true;
-	std::optional<std::size_t> clip = play && !library.clips().empty() ? std::optional<std::size_t>(0) : std::nullopt;
+	const formats::Animations &animations = library.animations();
+	std::optional<std::size_t> clip = play && !animations.clips.empty() ? std::optional<std::size_t>(0) : std::nullopt;
+	std::optional<std::size_t> blend;  // played in place of the clip
 	if (!clipText.empty()) {
-		const auto &all = library.clips();
-		const auto found = std::ranges::find_if(all, [&](const formats::Clip &c) { return std::to_string(c.number) == clipText || (names.contains(c.hash) && names.at(c.hash).contains(clipText)); });
-		if (found == all.end()) {
+		const auto wantedOne = [&](const auto &c) { return std::to_string(c.number) == clipText || (names.contains(c.hash) && names.at(c.hash).contains(clipText)); };
+		const auto found = std::ranges::find_if(animations.clips, [&](const formats::Clip &c) { return !c.ofBlend && wantedOne(c); });
+		const auto mixed = std::ranges::find_if(animations.blends, wantedOne);
+		if (found != animations.clips.end()) {
+			clip = static_cast<std::size_t>(found - animations.clips.begin());
+		} else if (mixed != animations.blends.end()) {
+			blend = static_cast<std::size_t>(mixed - animations.blends.begin());
+		} else {
 			return fail("no animation has \"" + clipText + "\" in its name, or as its number; names come from --names");
 		}
-		clip = static_cast<std::size_t>(found - all.begin());
 	}
 	if (!actionText.empty()) {
 		const auto &set = library.animationSet();
@@ -348,13 +357,15 @@ int main(int argc, char **argv) {
 		// Without a style its hash is of an empty name, which is none of the styles: so the first.
 		const auto choices = set->choices(*record, hashOf(styleText));
 		for (const auto &choice : choices) {
-			const auto place = library.clipOf(choice.clip);
+			const auto place = library.clipOf(choice.clip), mixed = library.blendOf(choice.clip);
 			std::printf("%s plays number %u, weight %.3f: %s\n", actionText.c_str(), choice.clip, static_cast<double>(choice.weight),
-						place ? nameOf(library.clips()[*place].hash).c_str() : "no clip, or an empty one");
+						place ? nameOf(animations.clips[*place].hash).c_str() : mixed ? nameOf(animations.blends[*mixed].hash).c_str() : "not on the disc");
 		}
-		clip = library.clipOf(formats::pick(choices, 0));
-		if (!clip) {
-			return fail("nothing to play: the clip is empty or not on the disc");
+		const std::uint32_t chosen = formats::pick(choices, 0);
+		clip = library.clipOf(chosen);
+		blend = clip ? std::nullopt : library.blendOf(chosen);
+		if (!clip && !blend) {
+			return fail("nothing to play: the clip is not on the disc");
 		}
 	}
 	assets::Asset asset;
@@ -393,9 +404,14 @@ int main(int argc, char **argv) {
 		return {c[0], c[1], c[2], 1};
 	};
 
-	const auto animate = [&](Drawable &drawable, const render::Matrix &seen, float seconds) {
+	const auto shares = [&]() -> std::vector<convert::Share> {
+		return blend ? convert::mix(animations, animations.blends[*blend], speed) : clip ? std::vector<convert::Share>{{&animations.clips[*clip], 1}} : std::vector<convert::Share>{};
+	};
+	// A single clip is played in its own length, a blend as fast as it goes.
+	const auto turnsPerSecond = [&] { return blend ? convert::turnsPerSecond(shares(), speed) : clip ? 1 / animations.clips[*clip].seconds : 0; };
+	const auto animate = [&](Drawable &drawable, const render::Matrix &seen, float seconds, float turns) {
 		// Only vertices move: the triangles and materials stay as they are.
-		const convert::Model moved = clip && !asset.pieces.empty() ? assets::posed(asset, library.clips()[*clip], seconds) : convert::Model{};
+		const convert::Model moved = (clip || blend) && !asset.pieces.empty() ? assets::posed(asset, shares(), turns) : convert::Model{};
 		const convert::Model &shown = moved.vertices.empty() ? asset.model : moved;
 		for (std::size_t i = 0; i < drawable.vertices.size(); ++i) {
 			drawable.vertices[i].position = shown.vertices[i].position;
@@ -413,7 +429,7 @@ int main(int argc, char **argv) {
 		auto renderer = render::Renderer::create(**device, settings);
 		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
 		if (drawable) {
-			animate(*drawable, matrix.value_or(camera.matrix()), pictureTime);
+			animate(*drawable, matrix.value_or(camera.matrix()), pictureTime, pictureTime * turnsPerSecond());
 		}
 		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear(), drawable->batches, fog()})
 							  : std::unexpected(drawable.error());
@@ -459,8 +475,9 @@ int main(int argc, char **argv) {
 	if (auto done = remake(true); !done) {
 		return fail(done.error().message);
 	}
+	float turns = 0, before = static_cast<float>(SDL_GetTicks()) / 1000;
 	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
-		bool clipChanged = frame == 0 && clip;
+		bool clipChanged = frame == 0 && (clip || blend);
 		bool reload = false, keepCamera = false, remakeRenderer = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -487,14 +504,23 @@ int main(int argc, char **argv) {
 					break;
 				case SDLK_T:
 				case SDLK_G:
-					if (const std::size_t count = library.clips().size(); count != 0) {
+					if (const std::size_t count = animations.clips.size(); count != 0) {
+						blend.reset();
 						const std::size_t step = event.key.key == SDLK_T ? 1 : count - 1;
 						clip = clip ? (*clip + step) % count : 0;
 						clipChanged = true;
 					}
 					break;
 				case SDLK_F: foggy = !foggy; break;
-				case SDLK_B: clip.reset(); break;
+				case SDLK_B:
+					clip.reset();
+					blend.reset();
+					break;
+				case SDLK_X:
+				case SDLK_Z:
+					speed = std::max(speed + (event.key.key == SDLK_X ? 2.0f : -2.0f), 0.0f);
+					clipChanged = blend.has_value();
+					break;
 				case SDLK_R: camera = Camera::over(asset.model, yaw, pitch, distance); break;
 				case SDLK_N:
 				case SDLK_P:
@@ -532,13 +558,26 @@ int main(int argc, char **argv) {
 			}
 		}
 		if (clipChanged) {
-			const formats::Clip &now = library.clips()[*clip];
-			std::printf("animation %zu of %zu: %s, number %u, %08x, %zu frames, %.2f seconds\n", *clip + 1, library.clips().size(),
-						nameOf(now.hash).c_str(), now.number, now.hash, now.frames,
-						static_cast<double>(now.seconds));
+			if (blend) {
+				const formats::Blend &now = animations.blends[*blend];
+				std::printf("blend %zu of %zu: %s, number %u, at speed %.1f, %.3f turns a second:", *blend + 1, animations.blends.size(), nameOf(now.hash).c_str(),
+							now.number, static_cast<double>(speed), static_cast<double>(turnsPerSecond()));
+				for (const convert::Share &share : shares()) {
+					std::printf(" %08x %.3f", share.clip->hash, static_cast<double>(share.weight));
+				}
+				std::printf("\n");
+			} else {
+				const formats::Clip &now = animations.clips[*clip];
+				std::printf("animation %zu of %zu: %s, number %u, %08x, %zu frames, %.2f seconds\n", *clip + 1, animations.clips.size(),
+							nameOf(now.hash).c_str(), now.number, now.hash, now.frames, static_cast<double>(now.seconds));
+			}
 			std::fflush(stdout);
 		}
-		animate(*drawable, camera.matrix(), static_cast<float>(SDL_GetTicks()) / 1000);
+		const float now = static_cast<float>(SDL_GetTicks()) / 1000;
+		turns += (now - before) * turnsPerSecond();
+		turns -= std::floor(turns);
+		before = now;
+		animate(*drawable, camera.matrix(), now, turns);
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
 		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));

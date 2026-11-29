@@ -1,6 +1,7 @@
 #include "assets/library.h"
 
 #include <algorithm>
+#include <iterator>
 #include <set>
 
 #include "formats/bytes.h"
@@ -114,35 +115,51 @@ bool drawnLate(const Asset &asset, const convert::Model::Batch &batch) {
 	return batch.listed && !batch.material.secondGroup && translucent;
 }
 
-convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds) {
+convert::Model posed(const Asset &asset, std::span<const convert::Share> shares, float turns) {
 	convert::Model model;
 	for (const Piece &piece : asset.pieces) {
-		const auto bones = piece.skeleton ? convert::pose(*piece.skeleton, &clip, seconds) : std::vector<convert::Matrix>{};
+		const auto bones = piece.skeleton ? convert::pose(*piece.skeleton, shares, turns) : std::vector<convert::Matrix>{};
 		convert::append(model, piece.object, piece.mesh, asset.universe ? &*asset.universe : nullptr, bones);
 	}
 	return model;
 }
 
-const std::vector<formats::Clip> &Library::clips() {
-	if (!clips_) {
-		clips_.emplace();
+const formats::Animations &Library::animations() {
+	if (!animations_) {
+		animations_.emplace();
 		for (const std::string &file : files()) {
 			formats::FileSource source(tree_, *tree_.find(file));
 			const auto zdb = formats::Zdb::open(source);
 			for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
 				const auto data = entry.typeName() == "BONE" && !entry.dependency ? zdb->load(entry) : std::unexpected(Error{});
-				if (const auto clips = data ? formats::parseAnimations(*data) : std::unexpected(Error{})) {
-					clips_->insert(clips_->end(), clips->begin(), clips->end());
+				auto read = data ? formats::parseAnimations(*data) : std::unexpected(Error{});
+				if (!read) {
+					continue;
 				}
+				// Places of clips count from the start of their own entry.
+				for (formats::Blend &blend : read->blends) {
+					for (formats::Blend::Part &part : blend.parts) {
+						part.clip += animations_->clips.size();
+					}
+				}
+				std::ranges::move(read->clips, std::back_inserter(animations_->clips));
+				std::ranges::move(read->blends, std::back_inserter(animations_->blends));
 			}
 		}
 	}
-	return *clips_;
+	return *animations_;
 }
 
 std::optional<std::size_t> Library::clipOf(std::uint32_t number) {
-	const auto found = std::ranges::find(clips(), number, &formats::Clip::number);
-	return found == clips().end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - clips().begin()));
+	const auto &all = animations().clips;
+	const auto found = std::ranges::find_if(all, [number](const formats::Clip &c) { return c.number == number && !c.ofBlend; });
+	return found == all.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - all.begin()));
+}
+
+std::optional<std::size_t> Library::blendOf(std::uint32_t number) {
+	const auto &all = animations().blends;
+	const auto found = std::ranges::find(all, number, &formats::Blend::number);
+	return found == all.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - all.begin()));
 }
 
 const std::expected<formats::AnimationSet, Error> &Library::animationSet() {

@@ -83,3 +83,5 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   the engine is written from our own specs.
 - **D31** An animation set is plain data: it says what may be played and by what weight. Whoever picks brings the roll, so
   the simulation can take it from its own seeded state.
+- **D32** A pose is made from a mix of clips and a place in their turn. Whoever plays keeps that place and adds
+  `turnsPerSecond` times its step, so the simulation can save it, and a change of speed does not make the pose jump.
