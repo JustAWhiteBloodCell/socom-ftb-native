@@ -78,3 +78,6 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   translucent batches of listed meshes sorted for each picture.
 - **D29** A moving texture is a shift the renderer adds, so vertices stay as they are. The scroll table is read only if it
   looks as on Fireteam Bravo 2; otherwise a part has none.
+- **D30** The licence is GPL-3.0-or-later. Version 2 alone would not do: the Vulkan loader is linked and Apache-2.0, which
+  only version 3 allows. New dependencies must be compatible with it. No PPSSPP code is used all the same:
+  the engine is written from our own specs.

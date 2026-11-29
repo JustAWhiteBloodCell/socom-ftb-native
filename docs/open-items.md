@@ -1,6 +1,5 @@
 # Open items
 
-- **O1** Choose a licence for the engine.
 - **O2** Game tick rate is unknown. The ZDB and ZAR containers have specs, and ASST and ISLE
   entries have a wrapper and object tables. FTB2 meshes decode down to
   vertices, textures and draw state, and levels to placed objects. FTB1 draw lists, bones, second-table objects and other types are unknown.
