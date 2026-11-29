@@ -12,8 +12,9 @@ import zlib
 
 import watch_gameplay_collision as collision
 from psp import USER_RAM, launch
-from watch_gameplay_ai import CHARACTERS, MAP_X, MAP_Z, name_hash
-from watch_gameplay_common import PLAYER, STAND, Claims, buttons, position, start, stick, u32
+import watch_gameplay_common
+from watch_gameplay_ai import CHARACTERS, name_hash
+from watch_gameplay_common import STAND, Claims, buttons, position, start, stick, u32
 from watch_gameplay_operands import HANDLER, TABLE, WAIT_UNTIL, bits, command
 from watch_gameplay_script import memory
 
@@ -28,6 +29,7 @@ SCRATCH = USER_RAM + 0x17FF000  # the last page, unused by the game
 SAVED = ("a0", "a1", "a2", "a3", "ra", "sp", "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "fp", "gp")
 PARAM, HEALTH, SET, BY_INDEX = 0x8E, 2, 0xB, 2
 REACH = 20  # from 26 units the charge was not offered
+SCORE = 0x0986D4DC
 AMBUSH = 0x05E85EC0  # the region that the script of the ambush waits for the player in
 PRIMARY = [f"pobj{i}" for i in (1, 2, 3, 4)]
 
@@ -50,11 +52,14 @@ class Mission:
                     self.variables[value] = USER_RAM + at[0] + 4
         self.handler = struct.unpack("<5I", psp.read(TABLE + HANDLER * PARAM, HANDLER))[3]
         self.waiter = struct.unpack("<5I", psp.read(TABLE + HANDLER * WAIT_UNTIL, HANDLER))[3]
+        self.player = u32(psp, u32(psp, CHARACTERS))
+        watch_gameplay_common.use_player(self.player)
         region = next(e for _, e in entries(data, b"AIMm"))
+        self.maps = [struct.unpack_from("<3f", region, 0x50 + 0x20 * i) for i in range(2)]
         self.regions = {}
         for at in range(0, len(region) - 32, 4):
             number, size, flags = struct.unpack_from("<3I", region, at)
-            if number & 63 == 0 and flags >> 28 == 0xF and size & 0xFFFF and size >> 16:
+            if number & 63 < 2 and flags >> 28 == 0xF and not flags & 0x0FFFFF00 and 0 < size & 0xFFFF < 400 and 0 < size >> 16 < 400:
                 self.regions.setdefault(number, (size & 0xFFFF, size >> 16))
         self.indices = {}
         begin, end = u32(psp, CHARACTERS), u32(psp, CHARACTERS + 4)
@@ -92,18 +97,20 @@ class Mission:
         y = self.ground(x, z, near)
         # More than once: after a long way down the body is swept from where it was, and lands on what is above.
         for _ in range(8):
-            self.psp.write(PLAYER + 0x18, struct.pack("<3f", x, y + 0.5, z))
+            self.psp.write(self.player + 0x18, struct.pack("<3f", x, y + 0.5, z))
             self.psp.run_for(40_000)
         stick(self.psp, 0, 0.3)
         self.psp.run_for(microseconds // 2)
         stick(self.psp)
         self.psp.run_for(microseconds // 2)
 
-    def region_middle(self, number):
+    def region_middle(self, number, near=None):
+        """A place in a region with ground under it. The low six bits of its number say on which map it is."""
         wide, deep = self.regions[number]
         x0, z0 = (number & 0x7FFFF) >> 6, number >> 19
-        spots = [(abs(i - 6) + abs(j - 6), MAP_X + 10 * (x0 + wide * i / 12), MAP_Z + 10 * (z0 + deep * j / 12)) for i in range(1, 12) for j in range(1, 12)]
-        return next((x, z) for _, x, z in sorted(spots) if self.ground(x, z) is not None)
+        left, _, top = self.maps[number & 63]
+        spots = [(abs(i - 6) + abs(j - 6), left + 10 * (x0 + wide * i / 12), top + 10 * (z0 + deep * j / 12)) for i in range(1, 12) for j in range(1, 12)]
+        return next((x, z) for _, x, z in sorted(spots) if self.ground(x, z, near) is not None)
 
     def kill(self, index):
         """Runs the script command that sets health to 0, inside a script's own frame, on a character."""
@@ -129,6 +136,132 @@ class Mission:
         return sorted(found)
 
 
+    def set_param(self, index, number, value):
+        """The script command PARAM, on a character by its index."""
+        psp = self.psp
+        psp.run_to(self.waiter)
+        saved = {r: psp.register(r) for r in SAVED}
+        old = psp.read(SCRATCH, 64)
+        psp.write(SCRATCH, command(PARAM, 0, 0, SET << 16 | number, value, BY_INDEX, index))
+        psp.set_register("a0", SCRATCH)
+        psp.set_register("pc", self.handler)
+        psp.run_to(saved["ra"])
+        psp.write(SCRATCH, old)
+        for register, number_there in saved.items():
+            psp.set_register(register, number_there)
+        psp.set_register("pc", self.waiter)
+
+    def heal(self):
+        self.set_param(0, HEALTH, bits(1.0))
+
+    def shown(self, names):
+        """{name: (shown now, place)} of nodes of the level, as the game has them."""
+        entry, wanted, out = self.level[1], {zlib.crc32(n.encode()): n for n in names}, {}
+        for root in level_nodes.worlds(entry):
+            for node, matrix in level_nodes.nodes(entry, root):
+                name = wanted.get(level_nodes.word(entry, node + 4))
+                if name:
+                    out[name] = bool(u32(self.psp, self.level[2] + node + 0x98) & 1), matrix[12:15]
+        return out
+
+    def stand_by(self, place, distances, ticks=24):
+        """Goes to the roomiest spot of those around a place, and faces it."""
+        x, y, z = place
+        around = [(x + r * math.sin(k * 2 * math.pi / ticks), z + r * math.cos(k * 2 * math.pi / ticks)) for k in range(ticks) for r in distances]
+        room, px, pz = max((self.room(px, pz, y), px, pz) for px, pz in around)
+        self.go(px, pz, y, 800_000)
+        self.face(x, z)
+
+    def face(self, x, z):
+        here = position(self.psp)
+        collision.face(self.psp, math.atan2(x - here[0], z - here[2]))
+        self.psp.run_for(400_000)
+
+    def tap(self, **button):
+        """150 ms. A longer press of Square reloads, a much shorter one does nothing."""
+        buttons(self.psp, **button)
+        self.psp.run_for(150_000)
+        buttons(self.psp, **{k: False for k in button})
+
+    def turn_free_look(self):
+        buttons(self.psp, right=True)
+        self.psp.run_for(120_000)
+        buttons(self.psp, right=False)
+        self.psp.run_for(250_000)
+
+    def pitch(self, degrees):
+        stick(self.psp, 0, math.copysign(1, degrees))
+        self.psp.run_for(int(abs(degrees) / 60 * 1e6))
+        stick(self.psp)
+        self.psp.run_for(200_000)
+
+    def restrain(self, index):
+        """Walks up to a character and restrains it. Tries places until it lies down."""
+        x, y, z = self.where(index)
+        around = [(x + r * math.sin(k * math.pi / 8), z + r * math.cos(k * math.pi / 8)) for k in range(16) for r in (11, 14, 17)]
+        for _, px, pz in sorted((-self.room(px, pz, y), px, pz) for px, pz in around if self.room(px, pz, y) > 0)[:14]:
+            self.go(px, pz, y, 700_000)
+            self.heal()
+            x, y, z = self.where(index)
+            if math.dist(position(self.psp), (x, y, z)) > 24:
+                continue
+            self.face(x, z)
+            self.tap(square=True)
+            self.psp.run_for(4_500_000)
+            if self.stance(index) == 3:
+                return True
+        return False
+
+    def object_at(self, index):
+        return u32(self.psp, u32(self.psp, CHARACTERS) + 4 * index)
+
+    def where(self, index):
+        return struct.unpack("<3f", self.psp.read(self.object_at(index) + 0x18, 12))
+
+    def stance(self, index):
+        return u32(self.psp, self.object_at(index) + 0x618)
+
+    def score(self):
+        """The number that rises with every step done. Found by comparing memory around two photos."""
+        return u32(self.psp, SCORE)
+
+    def photograph(self, place, distance=45):
+        """Binoculars, and Circle at several heights, from each side with a floor lower than the place, until the score rises."""
+        x, y, z = place
+        sides = []
+        for k in range(8):
+            px, pz = x + distance * math.sin(k * math.pi / 4), z + distance * math.cos(k * math.pi / 4)
+            floor = self.ground(px, pz, y - 20)
+            if floor is not None and abs(floor - (y - 20)) < 25:
+                sides.append((abs(floor - (y - 20)), px, pz, floor))
+        before = self.score()
+        for _, px, pz, floor in sorted(sides):
+            self.go(px, pz, floor, 700_000)
+            self.heal()
+            self.face(x, z)
+            buttons(self.psp, left=True)
+            self.psp.run_for(500_000)
+            self.tap(triangle=True)
+            self.psp.run_for(200_000)
+            buttons(self.psp, left=False)
+            self.psp.run_for(1_500_000)
+            here = position(self.psp)
+            self.pitch(math.degrees(math.atan2(y - here[1] - 14, math.hypot(x - here[0], z - here[2]))) + 20)
+            for _ in range(6):
+                self.tap(circle=True)
+                self.psp.run_for(1_800_000)
+                if self.score() != before:
+                    break
+                self.pitch(-5)
+            buttons(self.psp, triangle=True)
+            self.psp.run_for(1_200_000)
+            buttons(self.psp, triangle=False)
+            self.psp.run_for(1_200_000)
+            if self.score() != before:
+                return True
+        return False
+
+
 def squad(mission, prefix):
     return sorted(mission.indices[h] for k in range(12) if (h := zlib.crc32(b"gr_Pop_%s_Dyn_%d" % (prefix, k))) in mission.indices)
 
@@ -141,7 +274,7 @@ def named_node(mission, hashed):
     return None
 
 
-def main(disc, directory):
+def main(disc, directory, next_state=None):
     claims = Claims()
     with launch(disc, stopped=True) as psp:
         psp.run_for(1_000_000)
@@ -212,10 +345,18 @@ def main(disc, directory):
         claims.check(mission.level_there(), "control, the level is still in memory")
         psp.run_for(25_000_000)
         claims.check(not mission.level_there(), "25 s later the level is gone from memory: the mission has ended")
+        if next_state:
+            for _ in range(4):
+                psp.press("cross", 6, 4_000_000)
+            for _ in range(3):
+                psp.press("right", 6, 1_500_000)
+            psp.press("cross", 6, 45_000_000)
+            psp.save(next_state)
+            print(f"  reported: the second mission's start is in {next_state}")
     return claims.done()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: watch_gameplay_mission.py ISO DIRECTORY")
+    if len(sys.argv) not in (3, 4):
+        sys.exit("usage: watch_gameplay_mission.py ISO DIRECTORY [STATE to save at the start of the second mission]")
     sys.exit(main(*(pathlib.Path(a) for a in sys.argv[1:])))

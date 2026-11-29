@@ -22,6 +22,14 @@ EYE, EYE_TARGET = 0x09BC7E8C, 0x09BC7E98
 CHARACTER_STEP = 0x08AB3C00
 
 
+def use_player(at):
+    """Take the player at another address: other missions have another heap."""
+    global PLAYER, POSITION, LOCAL_VELOCITY, WORLD_VELOCITY, MATRIX, MOVE_STATE, STANCE
+    PLAYER = at
+    POSITION, LOCAL_VELOCITY, WORLD_VELOCITY, MATRIX = at + 0x18, at + 0x30, at + 0x3C, at + 0x90
+    MOVE_STATE, STANCE = at + 0x368, at + 0x618
+
+
 def u32(psp, at):
     return struct.unpack("<I", psp.read(at, 4))[0]
 
