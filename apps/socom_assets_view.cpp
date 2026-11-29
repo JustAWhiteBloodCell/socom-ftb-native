@@ -1,0 +1,355 @@
+// Shows a level or model of a disc. Fireteam Bravo 2 only.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <optional>
+
+#include "assets/library.h"
+#include "platform/window.h"
+
+using namespace socom;
+
+namespace {
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "%s\n", message.c_str());
+	return 1;
+}
+
+render::Blend blendOf(std::uint8_t mode) {
+	switch (mode) {
+	case 0: return render::Blend::AddPlain;
+	case 2: return render::Blend::Mix;
+	case 4: return render::Blend::Add;
+	case 5: return render::Blend::Subtract;
+	default: return render::Blend::None;
+	}
+}
+
+// An asset's triangles and textures in the renderer's terms.
+struct Drawable {
+	std::vector<render::Vertex> vertices;
+	std::map<std::uint32_t, render::Texture> textures;
+	std::vector<render::Batch> batches;
+
+	static std::expected<Drawable, render::Error> make(render::Renderer &renderer, const assets::Asset &asset) {
+		Drawable out;
+		out.vertices.reserve(asset.model.vertices.size());
+		for (const convert::Model::Vertex &v : asset.model.vertices) {
+			out.vertices.push_back({v.position, v.color, v.uv});
+		}
+		for (const auto &[hash, texture] : asset.textures) {
+			auto made = renderer.makeTexture({{texture.picture.width, texture.picture.height}, texture.picture.rgba},
+											 {render::Filter::Linear, texture.clamped[0], texture.clamped[1]});
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			out.textures.emplace(hash, std::move(*made));
+		}
+		for (const convert::Model::Batch &batch : asset.model.batches) {
+			const auto texture = out.textures.find(batch.material.texture);
+			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .discardClear = true};
+			material.blend = render::Blend::Mix;
+			if (texture != out.textures.end()) {
+				material.texture = &texture->second;
+				material.blend = blendOf(asset.textures.at(batch.material.texture).blend);
+			}
+			out.batches.push_back({batch.first, batch.count, material});
+		}
+		// What is added to or taken from the picture has to come after what it lies on. The game's own order is
+		// not known, so apart from that the file's is kept.
+		std::ranges::stable_partition(out.batches, [](const render::Batch &b) {
+			return b.material.blend == render::Blend::None || b.material.blend == render::Blend::Mix;
+		});
+		return out;
+	}
+};
+
+struct Camera {
+	std::array<float, 3> position{};
+	float yaw = 0;    // around y; 0 looks along -z
+	float pitch = 0;  // up is positive
+	float speed = 1;
+	float size = 1;  // of what is shown
+
+	std::array<float, 3> forward() const {
+		return {std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)};
+	}
+	void move(float ahead, float right, float up) {
+		const auto f = forward();
+		for (std::size_t i = 0; i < 3; ++i) {
+			const float r = i == 0 ? std::cos(yaw) : i == 2 ? std::sin(yaw) : 0;
+			position[i] += (f[i] * ahead + r * right + (i == 1 ? up : 0)) * speed;
+		}
+	}
+
+	// Looks at the middle of a model from above. Medians: a level's sky reaches far out.
+	static Camera over(const convert::Model &model) {
+		Camera camera;
+		if (model.vertices.empty()) {
+			return camera;
+		}
+		std::array<float, 3> middle{};
+		float spread = 0;
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			std::vector<float> values;
+			for (const auto &v : model.vertices) {
+				if (std::isfinite(v.position[axis])) {
+					values.push_back(v.position[axis]);
+				}
+			}
+			if (values.empty()) {
+				continue;
+			}
+			std::ranges::sort(values);
+			middle[axis] = values[values.size() / 2];
+			spread = std::max(spread, values[values.size() * 9 / 10] - values[values.size() / 10]);
+		}
+		camera.size = std::max(spread, 0.01f);
+		camera.speed = camera.size * 0.01f;
+		camera.pitch = -0.45f;
+		camera.position = middle;
+		const auto f = camera.forward();
+		for (std::size_t i = 0; i < 3; ++i) {
+			camera.position[i] -= f[i] * camera.size * 1.2f;
+		}
+		return camera;
+	}
+
+	render::Matrix matrix() const {
+		const float near = size * 0.005f, far = size * 12, focal = 1.6f;
+		const float aspect = static_cast<float>(render::kPspScreen.width) / static_cast<float>(render::kPspScreen.height);
+		const auto f = forward();
+		const std::array<float, 3> r{std::cos(yaw), 0, std::sin(yaw)};
+		const std::array<float, 3> u{r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]};
+		render::Matrix m{};
+		for (std::size_t c = 0; c < 3; ++c) {
+			m[4 * c + 0] = focal / aspect * r[c];
+			m[4 * c + 1] = -focal * u[c];
+			m[4 * c + 2] = far / (far - near) * f[c];
+			m[4 * c + 3] = f[c];
+		}
+		const auto dot = [&](const std::array<float, 3> &a) { return a[0] * position[0] + a[1] * position[1] + a[2] * position[2]; };
+		m[12] = -focal / aspect * dot(r);
+		m[13] = focal * dot(u);
+		m[14] = -far / (far - near) * (dot(f) + near);
+		m[15] = -dot(f);
+		return m;
+	}
+};
+
+const char *const kUsage =
+	"usage: socom_assets_view IMAGE                         lists the files with models\n"
+	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
+	"  --picture draws one picture without a window; --matrix gives its transform, column by column.\n"
+	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
+	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, Escape quits.\n";
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	long frames = -1;
+	std::string image, wanted, picture;
+	std::optional<render::Matrix> matrix;
+	auto settings = render::Settings::enhanced();
+	for (int i = 1; i < argc; ++i) {
+		const std::string arg = argv[i];
+		if (arg == "--frames" && i + 1 < argc) {
+			frames = std::strtol(argv[++i], nullptr, 10);
+		} else if (arg == "--picture" && i + 1 < argc) {
+			picture = argv[++i];
+		} else if (arg == "--matrix" && i + 16 < argc) {
+			matrix.emplace();
+			for (float &value : *matrix) {
+				value = std::strtof(argv[++i], nullptr);
+			}
+		} else if (arg == "--mode" && i + 1 < argc) {
+			settings = std::strcmp(argv[++i], "accurate") == 0 ? render::Settings::accurate() : render::Settings::enhanced();
+		} else if (image.empty() && !arg.starts_with("--")) {
+			image = arg;
+		} else if (wanted.empty() && !arg.starts_with("--")) {
+			wanted = arg;
+		} else {
+			return fail(kUsage);
+		}
+	}
+	if (image.empty()) {
+		return fail(kUsage);
+	}
+	const auto directory = cache::userCacheDirectory();
+	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
+	if (!store) {
+		return fail(store.error());
+	}
+	auto opened = assets::Library::open(image, std::move(*store));
+	if (!opened) {
+		return fail(opened.error().message);
+	}
+	assets::Library &library = **opened;
+	if (wanted.empty()) {
+		for (const std::string &file : library.files()) {
+			const auto entries = library.entries(file);
+			if (entries && !entries->empty()) {
+				const auto levels = std::ranges::count(*entries, std::string("ISLE"), &assets::EntryInfo::type);
+				std::printf("%s: %zu entries%s\n", file.c_str(), entries->size(), levels != 0 ? ", a level" : "");
+			}
+		}
+		return 0;
+	}
+	std::string file;
+	std::vector<assets::EntryInfo> entries;
+	for (const std::string &candidate : library.files()) {
+		const auto found = candidate.contains(wanted) ? library.entries(candidate) : std::unexpected(disc::Error{});
+		if (found && !found->empty()) {
+			file = candidate;
+			entries = *found;
+			break;
+		}
+	}
+	if (entries.empty()) {
+		return fail("no file with models has \"" + wanted + "\" in its path");
+	}
+
+	std::size_t entry = 0;
+	std::optional<std::size_t> mesh;
+	assets::Asset asset;
+	const auto loadAsset = [&]() -> std::expected<void, std::string> {
+		auto loaded = library.load(file, entries[entry].index, mesh);
+		if (!loaded) {
+			return std::unexpected(loaded.error().message);
+		}
+		asset = std::move(*loaded);
+		std::printf("%s, entry %zu of %zu, %s %s", file.c_str(), entry + 1, entries.size(), entries[entry].type.c_str(), entries[entry].name.c_str());
+		std::printf(mesh ? ", mesh %zu of %zu" : "", mesh ? *mesh + 1 : 0, asset.meshes);
+		std::printf(": %zu triangles, %zu textures, %zu missing\n", asset.model.indices.size() / 3, asset.textures.size(), asset.missingTextures);
+		for (const auto &[reason, count] : asset.refused) {
+			std::printf("  refused %d: %s\n", count, reason.c_str());
+		}
+		std::fflush(stdout);
+		return {};
+	};
+	if (auto done = loadAsset(); !done) {
+		return fail(done.error());
+	}
+	Camera camera = Camera::over(asset.model);
+	const std::array<float, 4> clear{0.25f, 0.3f, 0.35f, 1};
+
+	if (!picture.empty()) {
+		auto device = render::Device::create({.instanceExtensions = {}});
+		if (!device) {
+			return fail(device.error().message);
+		}
+		auto renderer = render::Renderer::create(**device, settings);
+		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
+		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear, drawable->batches})
+							  : std::unexpected(drawable.error());
+		if (!drawn) {
+			return fail(drawn.error().message);
+		}
+		std::ofstream out(picture, std::ios::binary);
+		out << "P6\n" << drawn->extent.width << ' ' << drawn->extent.height << "\n255\n";
+		for (std::size_t i = 0; i < drawn->rgba.size(); ++i) {
+			if (i % 4 != 3) {
+				out.put(static_cast<char>(drawn->rgba[i]));
+			}
+		}
+		return out.flush() ? 0 : fail(picture + ": cannot write");
+	}
+
+	auto window = platform::Window::create("socom-me", {960, 544});
+	if (!window) {
+		return fail(window.error().message);
+	}
+	std::printf("%s\n", (*window)->device().name().c_str());
+	std::optional<render::Renderer> renderer;
+	std::optional<Drawable> drawable;
+	const auto remake = [&](bool newRenderer) -> std::expected<void, render::Error> {
+		drawable.reset();
+		if (newRenderer) {
+			renderer.reset();
+			auto made = render::Renderer::create((*window)->device(), settings);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			renderer.emplace(std::move(*made));
+			std::printf("%ux%u, %u samples\n", renderer->extent().width, renderer->extent().height, renderer->samples());
+			std::fflush(stdout);
+		}
+		auto made = Drawable::make(*renderer, asset);
+		if (!made) {
+			return std::unexpected(made.error());
+		}
+		drawable.emplace(std::move(*made));
+		return {};
+	};
+	if (auto done = remake(true); !done) {
+		return fail(done.error().message);
+	}
+	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
+		bool reload = false, remakeRenderer = false;
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			switch (event.type) {
+			case SDL_EVENT_QUIT: return 0;
+			case SDL_EVENT_MOUSE_MOTION:
+				if ((event.motion.state & SDL_BUTTON_LMASK) != 0) {
+					camera.yaw += event.motion.xrel * 0.005f;
+					camera.pitch = std::clamp(camera.pitch - event.motion.yrel * 0.005f, -1.55f, 1.55f);
+				}
+				break;
+			case SDL_EVENT_MOUSE_WHEEL: camera.speed *= std::pow(1.2f, event.wheel.y); break;
+			case SDL_EVENT_KEY_DOWN:
+				switch (event.key.key) {
+				case SDLK_ESCAPE: return 0;
+				case SDLK_M:
+					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+					remakeRenderer = true;
+					break;
+				case SDLK_R: camera = Camera::over(asset.model); break;
+				case SDLK_N:
+				case SDLK_P:
+					entry = (entry + (event.key.key == SDLK_N ? 1 : entries.size() - 1)) % entries.size();
+					mesh.reset();
+					reload = true;
+					break;
+				case SDLK_K:
+				case SDLK_L:
+					// Before the first mesh, and after the last, come all of them.
+					if (asset.meshes != 0) {
+						const std::size_t count = asset.meshes + 1, now = mesh ? *mesh + 1 : 0;
+						const std::size_t next = (now + (event.key.key == SDLK_L ? 1 : count - 1)) % count;
+						mesh = next == 0 ? std::nullopt : std::optional(next - 1);
+						reload = true;
+					}
+					break;
+				default: break;
+				}
+				break;
+			default: break;
+			}
+		}
+		if (reload) {
+			if (auto done = loadAsset(); !done) {
+				return fail(done.error());
+			}
+			camera = Camera::over(asset.model);
+		}
+		if (reload || remakeRenderer) {
+			if (auto done = remake(remakeRenderer); !done) {
+				return fail(done.error().message);
+			}
+		}
+		const bool *keys = SDL_GetKeyboardState(nullptr);
+		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
+		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));
+		camera.yaw += axis(SDL_SCANCODE_RIGHT, SDL_SCANCODE_LEFT) * 0.03f;
+		camera.pitch = std::clamp(camera.pitch + axis(SDL_SCANCODE_UP, SDL_SCANCODE_DOWN) * 0.03f, -1.55f, 1.55f);
+		if (auto done = (*window)->present(*renderer, {drawable->vertices, asset.model.indices, camera.matrix(), clear, drawable->batches}); !done) {
+			return fail(done.error().message);
+		}
+	}
+	return 0;
+}

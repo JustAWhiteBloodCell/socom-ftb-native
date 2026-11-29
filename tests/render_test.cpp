@@ -1,0 +1,280 @@
+#include <cstdio>
+#include <cstdlib>
+#include <set>
+#include <string>
+
+#include "platform/window.h"
+
+using namespace socom;
+using render::Picture;
+using render::Vertex;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+using Color = std::array<std::uint8_t, 4>;
+constexpr Color kRed{255, 0, 0, 255}, kGreen{0, 255, 0, 255}, kBlack{0, 0, 0, 255};
+constexpr render::Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+// At a place given in clip coordinates, -1 to 1.
+Color at(const Picture &p, float x, float y) {
+	const auto px = static_cast<std::size_t>((x + 1) / 2 * static_cast<float>(p.extent.width));
+	const auto py = static_cast<std::size_t>((y + 1) / 2 * static_cast<float>(p.extent.height));
+	const std::size_t i = 4 * (py * p.extent.width + px);
+	return {p.rgba[i], p.rgba[i + 1], p.rgba[i + 2], p.rgba[i + 3]};
+}
+
+void quad(std::vector<Vertex> &vertices, std::vector<std::uint32_t> &indices, float x0, float y0, float x1, float y1, float z, Color c) {
+	const auto base = static_cast<std::uint32_t>(vertices.size());
+	vertices.insert(vertices.end(), {{{x0, y0, z}, c}, {{x1, y0, z}, c}, {{x1, y1, z}, c}, {{x0, y1, z}, c}});
+	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+		indices.push_back(base + i);
+	}
+}
+
+// One batch of everything.
+std::expected<Picture, render::Error> draw(render::Renderer &renderer, const std::vector<Vertex> &vertices,
+										   const std::vector<std::uint32_t> &indices, const render::Material &material = {},
+										   const render::Matrix &transform = kIdentity, std::array<float, 4> clear = {0, 0, 0, 1}) {
+	const render::Batch batch{0, static_cast<std::uint32_t>(indices.size()), material};
+	return renderer.render({vertices, indices, transform, clear, {&batch, 1}});
+}
+
+std::size_t colors(const Picture &p) {
+	std::set<Color> seen;
+	for (std::size_t i = 0; i < p.rgba.size(); i += 4) {
+		seen.insert({p.rgba[i], p.rgba[i + 1], p.rgba[i + 2], p.rgba[i + 3]});
+	}
+	return seen.size();
+}
+
+// A quad over the whole picture, with uv from 0 to the given value.
+void testTextures(render::Renderer &renderer, const std::string &name) {
+	constexpr Color kBlue{0, 0, 255, 255}, kWhite{255, 255, 255, 255};
+	const auto full = [](float u, float v, Color c) {
+		return std::vector<Vertex>{{{-1, -1, 0.5f}, c, {0, 0}}, {{1, -1, 0.5f}, c, {u, 0}}, {{1, 1, 0.5f}, c, {u, v}}, {{-1, 1, 0.5f}, c, {0, v}}};
+	};
+	const std::vector<std::uint32_t> indices{0, 1, 2, 0, 2, 3};
+	// Red, green over blue, white.
+	const Picture four{{2, 2}, {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}};
+	auto nearest = renderer.makeTexture(four, {render::Filter::Nearest});
+	auto linear = renderer.makeTexture(four, {render::Filter::Linear});
+	check(nearest && linear, name + " textures");
+	if (!nearest || !linear) {
+		return;
+	}
+	const auto one = full(1, 1, kWhite);
+	const auto p = draw(renderer, one, indices, {.texture = &*nearest});
+	check(p && at(*p, -0.5f, -0.5f) == kRed && at(*p, 0.5f, -0.5f) == kGreen && at(*p, -0.5f, 0.5f) == kBlue &&
+			  at(*p, 0.5f, 0.5f) == kWhite, name + " texture placement");
+	const auto twice = full(2, 1, kWhite);
+	const auto r = draw(renderer, twice, indices, {.texture = &*nearest});
+	check(r && at(*r, -0.75f, -0.5f) == kRed && at(*r, -0.25f, -0.5f) == kGreen && at(*r, 0.25f, -0.5f) == kRed, name + " texture repeats");
+	const auto tinted = full(1, 1, {255, 0, 255, 255});
+	const auto t = draw(renderer, tinted, indices, {.texture = &*nearest});
+	check(t && at(*t, 0.5f, 0.5f) == Color{255, 0, 255, 255} && at(*t, 0.5f, -0.5f) == kBlack, name + " texture times color");
+	const auto l = draw(renderer, one, indices, {.texture = &*linear});
+	check(l && colors(*l) > 100 && p && colors(*p) == (renderer.samples() > 1 ? colors(*p) : 4), name + " texture filter");
+	const auto plain = draw(renderer, one, indices);
+	check(plain && colors(*plain) == 1 && at(*plain, 0, 0) == kWhite, name + " no texture after a texture");
+	check(!renderer.makeTexture({{2, 2}, std::vector<std::uint8_t>(15)}, {render::Filter::Nearest}) &&
+			  !renderer.makeTexture({{0, 2}, {}}, {render::Filter::Nearest}) &&
+			  !renderer.makeTexture({{5000, 1}, std::vector<std::uint8_t>(20000)}, {render::Filter::Nearest}), name + " bad textures");
+	// Not square, and more than one row: rows must not be mixed up.
+	Picture wide{{4, 2}, {}};
+	for (std::uint8_t i = 0; i < 8; ++i) {
+		wide.rgba.insert(wide.rgba.end(), {static_cast<std::uint8_t>(i * 30), 0, 0, 255});
+	}
+	auto strip = renderer.makeTexture(wide, {render::Filter::Nearest});
+	const auto w = draw(renderer, one, indices, {.texture = strip ? &*strip : nullptr});
+	check(strip && w && at(*w, -0.25f, -0.5f) == Color{30, 0, 0, 255} && at(*w, 0.75f, 0.5f) == Color{210, 0, 0, 255}, name + " wide texture");
+}
+
+bool near(Color a, Color b) {
+	for (std::size_t i = 0; i < 4; ++i) {
+		if (std::abs(a[i] - b[i]) > 1) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void testMaterials(render::Renderer &renderer, const std::string &name) {
+	using render::Blend;
+	// A gray behind, then a half transparent color on the right half in front of it.
+	std::vector<Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	quad(vertices, indices, -1, -1, 1, 1, 0.8f, {100, 100, 100, 90});
+	quad(vertices, indices, 0, -1, 1, 1, 0.5f, {200, 20, 0, 128});
+	const auto blended = [&](Blend blend) {
+		const std::array<render::Batch, 2> batches{{{0, 6, {}}, {6, 6, {.blend = blend}}}};
+		return renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, batches});
+	};
+	const struct {
+		Blend blend;
+		Color color;
+	} cases[] = {{Blend::None, {200, 20, 0, 128}}, {Blend::Mix, {150, 60, 50, 90}}, {Blend::Add, {200, 110, 100, 90}},
+				 {Blend::Subtract, {0, 90, 100, 90}}, {Blend::AddPlain, {255, 120, 100, 90}}};
+	for (const auto &c : cases) {
+		const auto p = blended(c.blend);
+		check(p && near(at(*p, 0.5f, 0), c.color) && near(at(*p, -0.5f, 0), {100, 100, 100, 90}),
+			  name + " blend " + std::to_string(static_cast<int>(c.blend)));
+	}
+
+	// Two triangles, counterclockwise on the left and clockwise on the right, y down.
+	const std::vector<Vertex> pair{{{-0.9f, -0.9f, 0.5f}, kRed}, {{-0.9f, 0.9f, 0.5f}, kRed}, {{-0.1f, 0.9f, 0.5f}, kRed},
+								   {{0.1f, -0.9f, 0.5f}, kRed}, {{0.9f, 0.9f, 0.5f}, kRed}, {{0.1f, 0.9f, 0.5f}, kRed}};
+	const std::vector<std::uint32_t> six{0, 1, 2, 3, 4, 5};
+	const auto both = draw(renderer, pair, six);
+	const auto front = draw(renderer, pair, six, {.hideClockwise = true});
+	check(both && at(*both, -0.7f, 0.5f) == kRed && at(*both, 0.3f, 0.5f) == kRed, name + " no culling");
+	check(front && at(*front, -0.7f, 0.5f) == kRed && at(*front, 0.3f, 0.5f) == kBlack, name + " culling");
+
+	// The near quad is drawn first. Without depth writes, the far one covers it.
+	std::vector<Vertex> depth;
+	std::vector<std::uint32_t> depthIndices;
+	quad(depth, depthIndices, -1, -1, 1, 1, 0.2f, kRed);
+	quad(depth, depthIndices, -1, -1, 1, 1, 0.7f, kGreen);
+	for (const bool write : {true, false}) {
+		const std::array<render::Batch, 2> batches{{{0, 6, {.writeDepth = write}}, {6, 6, {}}}};
+		const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches});
+		check(p && at(*p, 0, 0) == (write ? kRed : kGreen), name + " depth writes");
+	}
+	// A discarded pixel must not hide what is behind it, either. Alpha 1 stays.
+	depth[0].color = depth[1].color = depth[2].color = depth[3].color = {255, 0, 0, 0};
+	for (const bool discard : {true, false}) {
+		for (const std::uint8_t alpha : {std::uint8_t{0}, std::uint8_t{1}}) {
+			for (std::size_t i = 0; i < 4; ++i) {
+				depth[i].color[3] = alpha;
+			}
+			const std::array<render::Batch, 2> batches{{{0, 6, {.discardClear = discard}}, {6, 6, {}}}};
+			const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches});
+			check(p && at(*p, 0, 0)[0] == (discard && alpha == 0 ? 0 : 255), name + " discard");
+		}
+	}
+
+	// Red then green, from u 0 to 2 and v 0 to 2: repeated, or held at the edge.
+	const Picture two{{2, 2}, {255, 0, 0, 255, 0, 255, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255}};
+	const std::vector<Vertex> wide{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}}, {{1, -1, 0.5f}, {255, 255, 255, 255}, {2, 0}},
+								   {{1, 1, 0.5f}, {255, 255, 255, 255}, {2, 2}}, {{-1, 1, 0.5f}, {255, 255, 255, 255}, {0, 2}}};
+	const std::vector<std::uint32_t> square{0, 1, 2, 0, 2, 3};
+	const auto repeat = renderer.makeTexture(two, {});
+	const auto clampU = renderer.makeTexture(two, {.clampU = true});
+	const auto clampV = renderer.makeTexture(two, {.clampV = true});
+	check(repeat && clampU && clampV, name + " sampling");
+	if (repeat && clampU && clampV) {
+		const auto a = draw(renderer, wide, square, {.texture = &*repeat});
+		const auto b = draw(renderer, wide, square, {.texture = &*clampU});
+		const auto c = draw(renderer, wide, square, {.texture = &*clampV});
+		check(a && at(*a, 0.25f, -0.75f) == kRed && at(*a, -0.75f, 0.25f) == kRed, name + " repeat");
+		check(b && at(*b, 0.25f, -0.75f) == kGreen && at(*b, -0.75f, 0.25f) == kRed, name + " clamp u");
+		check(c && at(*c, 0.25f, -0.75f) == kRed && at(*c, -0.75f, 0.25f) == Color{255, 255, 255, 255}, name + " clamp v");
+	}
+
+	const std::array<render::Batch, 1> past{{{6, 9, {}}}}, odd{{{0, 4, {}}}}, far{{{13, 0xFFFFFFFF, {}}}};
+	for (const auto &bad : {past, odd, far}) {
+		check(!renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, bad}), name + " bad batch");
+	}
+	const auto none = renderer.render({vertices, indices, kIdentity, {0, 1, 0, 1}, {}});
+	check(none && at(*none, 0, 0) == kGreen, name + " no batches");
+}
+
+void testMode(const render::Device &device, const render::Settings &settings, const std::string &name) {
+	auto renderer = render::Renderer::create(device, settings);
+	check(renderer.has_value(), name + (renderer ? "" : ": " + renderer.error().message));
+	if (!renderer) {
+		return;
+	}
+	check(renderer->extent() == render::Extent{480 * settings.scale, 272 * settings.scale}, name + " size");
+	check(renderer->samples() == settings.samples, name + " samples");
+
+	std::vector<Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	// The far quad is drawn last: only the depth test keeps it behind.
+	quad(vertices, indices, -0.5f, -0.5f, 0.1f, 0.1f, 0.2f, kGreen);
+	quad(vertices, indices, -0.3f, -0.3f, 0.5f, 0.75f, 0.6f, kRed);
+	const auto p = draw(*renderer, vertices, indices);
+	check(p.has_value(), name + " renders");
+	if (!p) {
+		return;
+	}
+	check(at(*p, -0.4f, -0.4f) == kGreen && at(*p, -0.2f, -0.2f) == kGreen, name + " near quad hides the far one");
+	check(at(*p, 0.3f, 0.3f) == kRed, name + " far quad");
+	check(at(*p, 0.3f, 0.7f) == kRed && at(*p, 0.3f, -0.7f) == kBlack, name + " y points down");
+	check(at(*p, 0.9f, 0.9f) == kBlack && at(*p, -0.9f, 0.0f) == kBlack, name + " clear");
+	const auto again = draw(*renderer, vertices, indices);
+	check(again && again->rgba == p->rgba, name + " draws the same twice");
+
+	// A move to the right by 0.4, in the last column.
+	render::Matrix moved = kIdentity;
+	moved[12] = 0.4f;
+	const auto m = draw(*renderer, vertices, indices, {}, moved);
+	check(m && at(*m, 0.0f, -0.4f) == kGreen && at(*m, -0.4f, -0.4f) == kBlack, name + " transform");
+
+	// A slanted edge: blended colors only with antialiasing.
+	const std::vector<Vertex> slanted{{{-0.9f, -0.8f, 0.5f}, kRed}, {{0.9f, -0.3f, 0.5f}, kRed}, {{-0.5f, 0.9f, 0.5f}, kRed}};
+	const std::vector<std::uint32_t> triangle{0, 1, 2};
+	const auto s = draw(*renderer, slanted, triangle);
+	check(s && (settings.samples > 1 ? colors(*s) > 2 : colors(*s) == 2), name + " edges");
+
+	testTextures(*renderer, name);
+	testMaterials(*renderer, name);
+
+	// Far more than the small scenes before it needed: the buffers have to grow.
+	std::vector<Vertex> many;
+	std::vector<std::uint32_t> manyIndices;
+	for (int i = 0; i < 20000; ++i) {
+		quad(many, manyIndices, -0.9f, -0.9f, -0.8f, -0.8f, 0.5f, kRed);
+	}
+	quad(many, manyIndices, 0.6f, 0.6f, 0.9f, 0.9f, 0.5f, kGreen);
+	const auto grown = draw(*renderer, many, manyIndices);
+	check(grown && at(*grown, 0.75f, 0.75f) == kGreen && at(*grown, -0.85f, -0.85f) == kRed, name + " larger scene");
+
+	const auto empty = renderer->render({{}, {}, kIdentity, {0, 1, 0, 1}, {}});
+	check(empty && colors(*empty) == 1 && at(*empty, 0, 0) == kGreen, name + " empty scene");
+	const std::vector<std::uint32_t> bad{0, 1, 3}, partial{0, 1};
+	check(!draw(*renderer, slanted, bad), name + " index out of range");
+	check(!draw(*renderer, slanted, partial), name + " part of a triangle");
+	const auto after = draw(*renderer, vertices, indices);
+	check(after && after->rgba == p->rgba, name + " works after a refused scene");
+}
+
+void testLetterbox() {
+	using platform::letterbox;
+	using platform::Rect;
+	check(letterbox({960, 544}) == Rect{0, 0, 960, 544}, "letterbox exact");
+	check(letterbox({1920, 544}) == Rect{480, 0, 960, 544}, "letterbox wide");
+	check(letterbox({960, 1000}) == Rect{0, 228, 960, 544}, "letterbox tall");
+	check(letterbox({0, 0}) == Rect{0, 0, 0, 0}, "letterbox empty");
+	for (std::uint32_t w = 1; w < 700; w += 7) {
+		for (std::uint32_t h = 1; h < 700; h += 11) {
+			const Rect r = letterbox({w, h});
+			check(r.x >= 0 && r.y >= 0 && r.x + r.width <= static_cast<std::int32_t>(w) && r.y + r.height <= static_cast<std::int32_t>(h),
+				  "letterbox inside");
+		}
+	}
+}
+
+}  // namespace
+
+int main() {
+	testLetterbox();
+	auto device = render::Device::create({.instanceExtensions = {}, .software = true});
+	if (!device) {
+		std::fprintf(stderr, "%s\n", device.error().message.c_str());
+		return 1;
+	}
+	std::printf("device: %s\n", (*device)->name().c_str());
+	testMode(**device, render::Settings::accurate(), "accurate");
+	testMode(**device, render::Settings::enhanced(), "enhanced");
+	check(!render::Renderer::create(**device, {.scale = 0}) && !render::Renderer::create(**device, {.scale = 9}), "scale limits");
+	return failures == 0 ? 0 : 1;
+}

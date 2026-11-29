@@ -1,0 +1,178 @@
+#include "assets/library.h"
+
+#include <set>
+
+#include "formats/bytes.h"
+#include "formats/parts.h"
+
+namespace socom::assets {
+
+namespace {
+
+bool holdsModels(const formats::ZdbEntry &entry) {
+	return !entry.dependency && (entry.typeName() == "ASST" || entry.typeName() == "ISLE");
+}
+
+}  // namespace
+
+std::expected<std::unique_ptr<Library>, Error> Library::open(const std::string &image, cache::Store store) {
+	auto disc = disc::openDisc(image);
+	auto tree = disc ? vfs::IsoTree::open(std::move(*disc)) : std::unexpected(disc.error());
+	if (!tree) {
+		return std::unexpected(tree.error());
+	}
+	store.prune({{convert::kTextureConverter}});
+	return std::unique_ptr<Library>(new Library(std::move(*tree), std::move(store)));
+}
+
+std::vector<std::string> Library::files() const {
+	std::vector<std::string> out;
+	for (const auto &[key, entry] : tree_.entries()) {
+		if (key.ends_with(".zdb")) {
+			out.push_back(entry.path);
+		}
+	}
+	return out;
+}
+
+std::expected<std::vector<EntryInfo>, Error> Library::entries(const std::string &file) {
+	const vfs::Entry *found = tree_.find(file);
+	if (found == nullptr || found->directory) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
+	}
+	formats::FileSource source(tree_, *found);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(zdb.error());
+	}
+	std::vector<EntryInfo> out;
+	for (std::size_t i = 0; i < zdb->entries().size(); ++i) {
+		const formats::ZdbEntry &entry = zdb->entries()[i];
+		if (holdsModels(entry)) {
+			out.push_back({i, entry.name, std::string(entry.typeName())});
+		}
+	}
+	return out;
+}
+
+std::expected<std::vector<std::byte>, Error> Library::read(const std::string &file, std::size_t index) {
+	const vfs::Entry *found = tree_.find(file);
+	if (found == nullptr || found->directory) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
+	}
+	formats::FileSource source(tree_, *found);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(zdb.error());
+	}
+	if (index >= zdb->entries().size() || !holdsModels(zdb->entries()[index])) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no model entry " + std::to_string(index)});
+	}
+	return zdb->load(zdb->entries()[index]);
+}
+
+Library::Records Library::recordsOf(std::span<const std::byte> entry) {
+	Records out;
+	const auto parts = formats::parseParts(entry);
+	if (!parts) {
+		return out;
+	}
+	for (const formats::Part &part : *parts) {
+		for (const formats::ObjectRange &range : part.textures) {
+			const auto record = entry.subspan(range.offset, range.size);
+			if (const auto texture = formats::parseTexture(record)) {
+				out.try_emplace(texture->hash, record.begin(), record.end());
+			}
+		}
+	}
+	return out;
+}
+
+const std::map<std::uint32_t, Library::Place> &Library::discIndex() {
+	if (!discIndex_) {
+		discIndex_.emplace();
+		for (const std::string &file : files()) {
+			const auto infos = entries(file);
+			for (const EntryInfo &info : infos ? *infos : std::vector<EntryInfo>{}) {
+				const auto data = read(file, info.index);
+				for (const auto &[hash, record] : data ? recordsOf(*data) : Records{}) {
+					discIndex_->try_emplace(hash, file, info.index);
+				}
+			}
+		}
+	}
+	return *discIndex_;
+}
+
+std::optional<std::vector<std::byte>> Library::find(std::uint32_t hash, const Records &here, const std::string &file) {
+	if (const auto it = here.find(hash); it != here.end()) {
+		return it->second;
+	}
+	if (!fileRecords_.contains(file)) {
+		Records all;
+		const auto infos = entries(file);
+		for (const EntryInfo &info : infos ? *infos : std::vector<EntryInfo>{}) {
+			if (const auto data = read(file, info.index)) {
+				all.merge(recordsOf(*data));
+			}
+		}
+		fileRecords_.clear();  // one file at a time: this holds whole images
+		fileRecords_.emplace(file, std::move(all));
+	}
+	if (const auto it = fileRecords_[file].find(hash); it != fileRecords_[file].end()) {
+		return it->second;
+	}
+	const auto place = discIndex().find(hash);
+	if (place == discIndex().end()) {
+		return std::nullopt;
+	}
+	const auto data = read(place->second.file, place->second.index);
+	Records there = data ? recordsOf(*data) : Records{};
+	const auto it = there.find(hash);
+	return it == there.end() ? std::nullopt : std::optional(std::move(it->second));
+}
+
+std::expected<Asset, Error> Library::load(const std::string &file, std::size_t index, std::optional<std::size_t> wanted) {
+	const auto data = read(file, index);
+	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
+	if (!parts) {
+		return std::unexpected(parts.error());
+	}
+	Asset asset;
+	for (const formats::Part &part : *parts) {
+		for (const formats::ObjectRange &range : part.meshes) {
+			const std::size_t number = asset.meshes++;
+			if (wanted && number != *wanted) {
+				continue;
+			}
+			const auto object = std::span<const std::byte>(*data).subspan(range.offset, range.size);
+			const auto mesh = formats::parseMesh(object);
+			if (!mesh) {
+				++asset.refused[mesh.error().message];
+				continue;
+			}
+			convert::append(asset.model, object, *mesh);
+		}
+	}
+	const Records here = recordsOf(*data);
+	std::set<std::uint32_t> missing;
+	for (const convert::Model::Batch &batch : asset.model.batches) {
+		const std::uint32_t hash = batch.material.texture;
+		if (hash == 0 || asset.textures.contains(hash) || missing.contains(hash)) {
+			continue;
+		}
+		const auto record = find(hash, here, file);
+		const auto texture = record ? formats::parseTexture(*record) : std::unexpected(Error{ErrorCode::OutOfRange, "texture is not on the disc"});
+		auto picture = texture ? convert::convertTexture(store_, *record) : std::unexpected(texture.error());
+		if (!picture) {
+			++asset.refused[picture.error().message];
+			missing.insert(hash);
+			continue;
+		}
+		asset.textures.emplace(hash, Texture{std::move(*picture), texture->blend, texture->clamped});
+	}
+	asset.missingTextures = missing.size();
+	return asset;
+}
+
+}  // namespace socom::assets

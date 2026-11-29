@@ -1,0 +1,27 @@
+# Open items
+
+- **O1** Choose a licence for the engine.
+- **O2** Game tick rate is unknown. The ZDB and ZAR containers have specs, and ASST and ISLE
+  entries have a wrapper and object tables. FTB2 meshes decode down to
+  vertices, textures and draw state. FTB1 draw lists, bones, second-table objects and other types are unknown.
+- **O3** clang-format and clang-tidy are not installed; only the compiler and `tools/check.py` enforce style.
+- **O4** Cross-platform float determinism is undecided (one platform first).
+- **O5** Exact repeats are proven only from an early menu, for about 3.5 s of emulated time, on one machine, with
+  the software renderer. In-mission, network and other renderers are untested.
+- **O6** Live evidence covers ZDB loads at boot on FTB2 only. FTB1, level loads and the ZAR directory read are
+  still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
+- **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
+  between runs. Exact runs need a saved state (see harness.md).
+- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No lighting, fog,
+  mipmaps or skinning. The order the game draws in is unknown; the viewer keeps the file's, with adding and
+  subtracting batches last. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
+  Objects that the game places in a level (second table, probably) and moving textures are not shown.
+- **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
+- **O10** The viewer has only run on the software driver: the GPU driver fails to start in the sandbox here. GTK
+  window decorations abort there too; run with `LIBDECOR_PLUGIN_DIR=/nonexistent`.
+- **O11** The cache has no size limit and no check that a converter's version was bumped. FTB2 textures take
+  181 MB. A warm run is only a little faster than a cold one, as reading the disc and hashing dominate.
+- **O12** Pixel decoding was compared with PPSSPP only, never with a real PSP. DXT1 color rounding is the doubtful part.
+  Mipmapped texture records (3 on FTB1) are refused.
+- **O13** On a shared folder (virtiofs here) checking or opening a file while it is replaced can fail with ESTALE (in
+  80,000 tries: 4 checks, 4,768 opens, never more than twice in a row). The cache tries both again, ten times at most.

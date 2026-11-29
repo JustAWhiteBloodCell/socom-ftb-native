@@ -1,0 +1,295 @@
+#include <zlib.h>
+
+#include <algorithm>
+#include <bit>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+
+#include "assets/library.h"
+#include "formats/parts.h"
+
+using namespace socom;
+namespace fs = std::filesystem;
+using Bytes = std::vector<std::byte>;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+void put(Bytes &bytes, std::size_t at, std::uint32_t value) {
+	if (bytes.size() < at + 4) {
+		bytes.resize(at + 4);
+	}
+	for (std::size_t i = 0; i < 4; ++i) {
+		bytes[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+void putFloat(Bytes &bytes, std::size_t at, float value) { put(bytes, at, std::bit_cast<std::uint32_t>(value)); }
+
+std::size_t up(std::size_t n, std::size_t align) { return (n + align - 1) / align * align; }
+
+// One list of unweighted vertices of 16-bit texture, 8888 color and float position (20 bytes), or without the color (16).
+struct MeshSpec {
+	std::vector<std::uint32_t> draws;
+	std::uint32_t texture = 0;
+	bool color = true;
+	bool weighted = false;
+};
+
+Bytes makeMesh(const MeshSpec &spec) {
+	Bytes out(0x80 + 0x140);
+	put(out, 0x6C, 0x80);
+	put(out, 0x70, 1);
+	put(out, 0x78, 0xFFFFFFFF);
+	put(out, 0x80, 0x20000000);
+	put(out, 0x80 + 0x0C, 0x1D000001);
+	put(out, 0x80 + 0x74, spec.texture);
+	put(out, 0x80 + 0xFC, 0x80102030);
+	putFloat(out, 0x80 + 0x100, 2);
+	putFloat(out, 0x80 + 0x104, 4);
+	putFloat(out, 0x80 + 0x108, 0.5f);
+	putFloat(out, 0x80 + 0x10C, 0.25f);
+	std::size_t at = out.size();
+	std::uint32_t count = 0;
+	put(out, at, 0x12000000 | 0x182 | (spec.color ? 7u << 2 : 0u) | (spec.weighted ? 1u << 9 : 0u));
+	for (const std::uint32_t draw : spec.draws) {
+		put(out, at += 4, 0x04000000 | draw);
+		count += draw & 0xFFFF;
+	}
+	put(out, at + 4, 0x0B000000);
+	at = up(at + 8, 64) + (spec.weighted ? 4 : 0);
+	for (std::uint32_t i = 0; i < count; ++i) {
+		std::size_t v = at;
+		if (spec.weighted) {
+			put(out, v, 0x40000080);  // one weight, then u
+			put(out, v + 4, 0x8000);  // v
+		} else {
+			put(out, v, 0x80004000);
+		}
+		v += spec.weighted ? 8 : 4;
+		if (spec.color) {
+			put(out, v, 0xFF000000 | i);
+			v += 4;
+		}
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			putFloat(out, v + 4 * axis, static_cast<float>(10 * i + axis));
+		}
+		at = v + 12;
+	}
+	return out;
+}
+
+// An 8x8 texture of format 0 whose pixels are all one color.
+Bytes makeTexture(std::uint32_t hash, std::uint32_t color, std::uint32_t mode) {
+	Bytes out(0x30 + 128);
+	put(out, 0x08, hash);
+	put(out, 0x0C, 0x30);
+	put(out, 0x10, 0);
+	put(out, 0x14, 8 | 8 << 16);
+	put(out, 0x18, 8);
+	put(out, 0x24, mode << 24);
+	for (std::size_t i = 0x30; i < out.size(); i += 4) {
+		put(out, i, color | color << 16);
+	}
+	return out;
+}
+
+// An entry of one part. Order: texture table, textures, mesh table, meshes, empty second table.
+Bytes makeEntry(const std::vector<Bytes> &textures, const std::vector<Bytes> &meshes) {
+	Bytes out(0x50);
+	put(out, 0, 1);
+	put(out, 8, 0xC);
+	const auto table = [&](const std::vector<Bytes> &objects, std::size_t header) {
+		const std::size_t start = out.size();
+		out.resize(start + 4 * objects.size());
+		put(out, 0xC + header, static_cast<std::uint32_t>(start));
+		put(out, 0xC + header + 4, static_cast<std::uint32_t>(out.size()));
+		put(out, 0xC + header + 8, static_cast<std::uint32_t>(out.size()));
+		for (std::size_t i = 0; i < objects.size(); ++i) {
+			out.resize(up(out.size(), 16));
+			put(out, start + 4 * i, static_cast<std::uint32_t>(out.size()));
+			out.insert(out.end(), objects[i].begin(), objects[i].end());
+		}
+	};
+	table(textures, 0x38);
+	table(meshes, 0x28);
+	out.resize(up(out.size(), 4));
+	table({}, 0x18);
+	out.resize(up(out.size() + 16, 16));
+	put(out, 4, static_cast<std::uint32_t>(out.size()));
+	return out;
+}
+
+Bytes makeZdb(const std::vector<std::pair<std::string, Bytes>> &entries) {
+	Bytes data, out(0xC8 + 0x58 * entries.size());
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		const Bytes &entry = entries[i].second;
+		const std::size_t at = 0xC8 + 0x58 * i;
+		std::memcpy(out.data() + at, "thing", 5);
+		std::memcpy(out.data() + at + 0x40, entries[i].first.data(), 4);
+		put(out, at + 0x48, static_cast<std::uint32_t>(data.size()));
+		put(out, at + 0x4C, static_cast<std::uint32_t>(entry.size()));
+		put(out, at + 0x50, static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(entry.data()), entry.size())));
+		data.insert(data.end(), entry.begin(), entry.end());
+		data.resize(up(data.size(), 64));
+	}
+	out.resize(up(out.size(), 64));
+	const std::size_t start = out.size();
+	out.insert(out.end(), data.begin(), data.end());
+	put(out, 0x00, 0xC8);
+	put(out, 0x04, 0x58);
+	put(out, 0x08, 7);
+	put(out, 0x0C, 1);
+	put(out, 0x10, static_cast<std::uint32_t>(start));
+	put(out, 0x14, static_cast<std::uint32_t>(data.size()));
+	put(out, 0xC4, static_cast<std::uint32_t>(entries.size()));
+	return out;
+}
+
+// A disc with the files in its root directory.
+Bytes makeDisc(const std::vector<std::pair<std::string, Bytes>> &files) {
+	Bytes out(21 * 2048);
+	for (const std::size_t sector : {16u, 17u}) {
+		out[sector * 2048] = static_cast<std::byte>(sector == 16 ? 1 : 255);
+		std::memcpy(out.data() + sector * 2048 + 1, "CD001", 5);
+	}
+	put(out, 16 * 2048 + 128, 2048);
+	std::size_t cursor = 16 * 2048 + 156;
+	const auto record = [&](std::string_view name, std::size_t sector, std::size_t size, unsigned flags) {
+		const std::size_t length = up(33 + name.size(), 2);
+		out[cursor] = static_cast<std::byte>(length);
+		put(out, cursor + 2, static_cast<std::uint32_t>(sector));
+		put(out, cursor + 10, static_cast<std::uint32_t>(size));
+		out[cursor + 25] = static_cast<std::byte>(flags);
+		out[cursor + 32] = static_cast<std::byte>(name.size());
+		std::memcpy(out.data() + cursor + 33, name.data(), name.size());
+		cursor += length;
+	};
+	record(std::string_view("\0", 1), 20, 2048, 2);
+	cursor = 20 * 2048;
+	record(std::string_view("\0", 1), 20, 2048, 2);
+	record("\1", 20, 2048, 2);
+	for (const auto &[name, data] : files) {
+		record(name, out.size() / 2048, data.size(), 0);
+		out.insert(out.end(), data.begin(), data.end());
+		out.resize(up(out.size(), 2048));
+	}
+	return out;
+}
+
+convert::Model build(const MeshSpec &spec) {
+	const Bytes object = makeMesh(spec);
+	const auto mesh = formats::parseMesh(object);
+	check(mesh.has_value(), mesh ? "" : mesh.error().message);
+	convert::Model model;
+	if (mesh) {
+		convert::append(model, object, *mesh);
+	}
+	return model;
+}
+
+void testModel() {
+	using Indices = std::vector<std::uint32_t>;
+	check(build({{0x40005}}).indices == Indices{0, 1, 2, 2, 1, 3, 2, 3, 4}, "strip");
+	check(build({{0x30006}}).indices == Indices{0, 1, 2, 3, 4, 5}, "triangles");
+	check(build({{0x50005}}).indices == Indices{0, 1, 2, 0, 2, 3, 0, 3, 4}, "fan");
+	check(build({{0x40004, 0x40003}}).indices == Indices{0, 1, 2, 2, 1, 3, 4, 5, 6}, "each strip starts over");
+	check(build({{0x40002, 0x40003}}).indices == Indices{2, 3, 4}, "a strip too short for a triangle");
+	check(build({{0x40001, 0x50000, 0x40003}}).indices == Indices{1, 2, 3}, "strips of one and no vertices");
+	const auto lines = build({{0x10002, 0x40003}});
+	check(lines.indices == Indices{2, 3, 4} && lines.otherPrimitives == 1, "lines are left out and counted");
+	check(build({{0x10002}}).batches.empty(), "nothing to draw");
+
+	const auto model = build({{0x40003}, 77});
+	check(model.vertices.size() == 3 && model.batches.size() == 1 && model.batches[0].count == 3 && model.batches[0].material.texture == 77, "batch");
+	check(model.vertices[2].position == std::array{20.0f, 21.0f, 22.0f}, "position");
+	check(model.vertices[1].color == std::array<std::uint8_t, 4>{1, 0, 0, 255}, "vertex color");
+	// u 0.5 times 2 plus 0.5; v 1 times 4 plus 0.25.
+	check(model.vertices[0].uv == std::array{1.5f, 4.25f}, "uv scale and offset");
+	const std::array<std::uint8_t, 4> own{0x10, 0x20, 0x30, 0x80};
+	check(build({{0x40003}, 0, false}).vertices[0].color == own, "material color");
+	const auto skinned = build({{0x40003}, 0, true, true});
+	check(skinned.vertices.size() == 3 && skinned.vertices[1].color == own, "weighted vertices take the material color");
+	check(skinned.vertices[1].position == std::array{10.0f, 11.0f, 12.0f}, "weighted position");
+
+	convert::Model two;
+	for (int i = 0; i < 2; ++i) {
+		const Bytes object = makeMesh({{0x40003}});
+		convert::append(two, object, *formats::parseMesh(object));
+	}
+	check(two.indices == Indices{0, 1, 2, 3, 4, 5} && two.batches.size() == 2 && two.batches[1].first == 3, "two meshes");
+}
+
+std::uint8_t red(const assets::Asset &asset, std::uint32_t hash) {
+	const auto it = asset.textures.find(hash);
+	return it == asset.textures.end() ? 1 : it->second.picture.rgba[0];
+}
+
+void testLibrary() {
+	const fs::path work = fs::current_path() / "model_test_work";
+	fs::remove_all(work);
+	fs::create_directories(work);
+	// Hash 1 is in the entry, in its file and in another file; 2 not in the entry; 3 only elsewhere; 4 nowhere.
+	const auto mesh = [](std::uint32_t texture) { return makeMesh({{0x40003}, texture}); };
+	const Bytes first = makeEntry({makeTexture(1, 31, 2)}, {mesh(1), mesh(2), mesh(3), mesh(4), mesh(4), mesh(0)});
+	const Bytes second = makeEntry({makeTexture(1, 0, 2), makeTexture(2, 31, 5)}, {});
+	const Bytes elsewhere = makeEntry({makeTexture(1, 0, 2), makeTexture(2, 0, 2), makeTexture(3, 31, 4)}, {mesh(1)});
+	Bytes broken = makeEntry({}, {mesh(0), mesh(0)});
+	const std::size_t secondMesh = formats::parseParts(broken)->at(0).meshes[1].offset;
+	put(broken, secondMesh + 0x6C, 0);
+	const Bytes disc = makeDisc({{"A.ZDB;1", makeZdb({{"ASST", elsewhere}})},
+								 {"B.ZDB;1", makeZdb({{"SKIP", first}, {"ASST", second}, {"ISLE", first}, {"ASST", broken}})},
+								 {"C.BIN;1", Bytes(8)}});
+	const fs::path image = work / "disc.iso";
+	std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
+	auto store = cache::Store::open(work / "cache");
+	auto opened = assets::Library::open(image.string(), std::move(*store));
+	check(opened.has_value(), opened ? "" : opened.error().message);
+	if (!opened) {
+		return;
+	}
+	assets::Library &library = **opened;
+	check(library.files() == std::vector<std::string>{"A.ZDB", "B.ZDB"}, "files");
+	const auto entries = library.entries("B.ZDB");
+	check(entries && entries->size() == 3 && (*entries)[1].index == 2 && (*entries)[1].type == "ISLE" && (*entries)[1].name == "thing", "entries");
+	const auto asset = library.load("B.ZDB", 2);
+	check(asset.has_value(), asset ? "" : asset.error().message);
+	if (asset) {
+		check(asset->meshes == 6 && asset->model.batches.size() == 6 && asset->textures.size() == 3 && asset->missingTextures == 1, "asset");
+		check(red(*asset, 1) == 255, "the entry's own texture first");
+		check(red(*asset, 2) == 255 && asset->textures.at(2).blend == 5, "then its file's");
+		check(red(*asset, 3) == 255 && asset->textures.at(3).blend == 4, "then the disc's");
+		check(asset->refused.size() == 1 && asset->refused.begin()->second == 1, "a missing texture is reported once");
+	}
+	const std::size_t misses = library.store().misses();
+	check(misses == 3, "converted once each");
+	check(library.load("B.ZDB", 2) && library.store().misses() == misses && library.store().hits() == 3, "again, from the cache");
+	const auto one = library.load("B.ZDB", 2, 1);
+	check(one && one->meshes == 6 && one->model.batches.size() == 1 && one->textures.size() == 1 && one->textures.contains(2), "one mesh");
+	const auto past = library.load("B.ZDB", 2, 9);
+	check(past && past->model.batches.empty(), "no such mesh");
+	const auto partial = library.load("B.ZDB", 3);
+	check(partial && partial->model.batches.size() == 1 && partial->refused.size() == 1, "a bad mesh does not take the others along");
+	check(!library.load("B.ZDB", 0) && !library.load("B.ZDB", 4) && !library.load("D.ZDB", 0) && !library.entries("D.ZDB"), "not there");
+	check(!library.entries("C.BIN"), "not a ZDB");
+	opened->reset();
+	fs::remove_all(work);
+}
+
+}  // namespace
+
+int main() {
+	testModel();
+	testLibrary();
+	return failures == 0 ? 0 : 1;
+}

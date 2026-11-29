@@ -1,0 +1,12 @@
+/build/
+/.harness/
+/.local/
+__pycache__/
+# Disc data and anything derived from it never enters the repository.
+*.iso
+*.cso
+*.chd
+*.pbp
+*.prx
+*.ppst
+*.elf

@@ -1,0 +1,74 @@
+#pragma once
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "cache/store.h"
+#include "convert/model.h"
+#include "convert/texture.h"
+#include "formats/zdb.h"
+
+namespace socom::assets {
+
+using disc::Error;
+using disc::ErrorCode;
+
+struct Texture {
+	convert::Picture picture;
+	std::uint8_t blend = 0;  // the game's number for the mode
+	std::array<bool, 2> clamped{};
+};
+
+// One ASST or ISLE entry, ready to draw.
+struct Asset {
+	convert::Model model;
+	std::map<std::uint32_t, Texture> textures;  // by hash, those the model uses
+	std::size_t meshes = 0;
+	std::size_t missingTextures = 0;
+	std::map<std::string, int> refused;  // what could not be read, and how often
+};
+
+struct EntryInfo {
+	std::size_t index = 0;  // in its file
+	std::string name;
+	std::string type;
+};
+
+// Loads models and their textures from a disc. Textures go through the cache.
+class Library {
+public:
+	[[nodiscard]] static std::expected<std::unique_ptr<Library>, Error> open(const std::string &image, cache::Store store);
+
+	// The disc's ZDB files.
+	[[nodiscard]] std::vector<std::string> files() const;
+	// The ASST and ISLE entries of one.
+	[[nodiscard]] std::expected<std::vector<EntryInfo>, Error> entries(const std::string &file);
+	// All meshes of an entry, or only one of them. A texture is looked for in the entry, then in its file, then
+	// on the whole disc: the same hash can name different images in different files.
+	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index, std::optional<std::size_t> mesh = std::nullopt);
+
+	[[nodiscard]] const cache::Store &store() const { return store_; }
+
+private:
+	using Records = std::map<std::uint32_t, std::vector<std::byte>>;  // texture records by hash
+	struct Place {
+		std::string file;
+		std::size_t index = 0;
+	};
+
+	Library(vfs::IsoTree tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
+	[[nodiscard]] std::expected<std::vector<std::byte>, Error> read(const std::string &file, std::size_t index);
+	[[nodiscard]] static Records recordsOf(std::span<const std::byte> entry);
+	[[nodiscard]] const std::map<std::uint32_t, Place> &discIndex();
+	[[nodiscard]] std::optional<std::vector<std::byte>> find(std::uint32_t hash, const Records &here, const std::string &file);
+
+	vfs::IsoTree tree_;
+	cache::Store store_;
+	std::map<std::string, Records> fileRecords_;
+	std::optional<std::map<std::uint32_t, Place>> discIndex_;
+};
+
+}  // namespace socom::assets

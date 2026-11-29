@@ -1,0 +1,68 @@
+# Architecture
+
+Status: `disc` works. `vfs` reads ISO9660. `formats` opens the ZDB and ZAR
+containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
+and the pixels of every texture format. `cache` stores
+converted assets, and `convert` makes textures (cached) and models (not). `assets` loads a level or model with its
+textures. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
+window. `socom_assets_view` shows a disc's models. The rest is design.
+
+    disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
+                                                               |
+    platform (SDL3) -> input map -> simulation (state) -> render (Vulkan), audio
+
+| Module | Job | May depend on |
+|---|---|---|
+| `disc` | Random-access sectors from an ISO or CSO | nothing |
+| `vfs` | ISO9660 and game archives as one file tree | `disc` |
+| `formats` | Parse game formats into plain structs | `vfs` |
+| `cache` | Keys, storage, invalidation | nothing |
+| `convert` | Turn parsed data into engine assets | `formats`, `cache` |
+| `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
+| `sim` | Fixed-step game state, save and load | asset types only |
+| `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
+| `platform` | SDL3 window, controllers, pacing | everything above |
+
+## Decisions
+
+- **D1** SDL3 and Vulkan only. Window, controllers and audio output go through SDL3.
+- **D2** Accurate targets PSP-like output (480x272, matching filtering and depth behaviour), close but
+  not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
+- **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
+- **D4** The cache is disposable and lives in the user cache directory, never beside the disc image.
+- **D5** Native engine, not an emulator: no PSP CPU code runs in it.
+- **D6** Our save states are our own format. PPSSPP states belong to the harness only.
+- **D7** Build and test in the Flatpak SDK, through `tools/check.py`: it has zlib, SDL3 and Vulkan headers.
+- **D8** C++23, for `std::expected`. Errors are returned, not thrown.
+- **D9** `disc` reads ISO and CSO version 1. A CSO header size of 0 is accepted because common encoders write it.
+- **D10** `vfs` reads and checks the whole ISO9660 tree at open. Paths ignore ASCII case. Multi-extent,
+  interleaved and extended-attribute files are refused: neither Fireteam Bravo disc has any.
+- **D11** `formats` opens containers through a random-access source and loads one entry at a time. ZDB data is
+  CRC-checked on every load. ZAR has no checksum, so its users must validate what they read.
+- **D12** The container parsers accept both discs. They do not enforce alignment or packing, which differ
+  between them and which nothing needs. Unknown versions and nested ZAR entries are refused.
+- **D13** The mesh parser accepts only what `docs/re/meshes.md` describes. Indexed or morphed vertices, other
+  position formats and the Fireteam Bravo 1 layout are refused by name. Class markers are never matched.
+- **D14** Texture records are found by the third object table, never by their marker. A record must be used up
+  exactly by its image and palette: a check that only asks whether data fits can pass a wrong layout.
+- **D15** `render` needs Vulkan 1.3 and knows no window. It draws into its own image, at the PSP's 480x272 times
+  a scale, and `platform` blits that, letterboxed. Accurate is scale 1, one sample and nearest upscaling;
+  Enhanced is scale 3, four samples and smooth upscaling.
+- **D16** Colors are UNORM from end to end, as the PSP neither stores nor blends with gamma.
+- **D17** Pixel tests use the software driver, so they run without a GPU. Their scenes are made in the test.
+- **D18** A texture's pixel order is taken from its record, as the game does, never guessed from its format. Forms
+  that neither the disc nor `compare_pixels.py` covers are refused.
+- **D19** A cache entry is one file: a SHA-256 of the rest, the full key, and the data. It is written beside its
+  place and renamed into it. Whatever does not check out is a miss and is rebuilt. Losing the cache, or not
+  being able to write it, costs time only.
+- **D20** The source hash of a converted asset is the SHA-256 of the record it was made from, so equal records
+  share an entry wherever they are. Parsing and decoding are part of a converter: a fix in `formats` that
+  changes its output needs a new converter version too.
+- **D21** `prune` deletes only regular files with the store's own header, and only for the converters it is given.
+- **D22** Draw state follows the PSP in meaning, not in commands: `render` knows five blend modes, hiding clockwise
+  triangles, depth writes and dropping pixels with alpha 0. Texture filtering is linear in the disc viewer.
+- **D23** Level meshes are vertex color times texture. Lit meshes, and all weighted ones, get the material color
+  and no light until lighting is done. Weighted meshes are shown as stored.
+- **D24** A texture hash is looked up in the entry, then its file, then the disc in path order, because one hash
+  can name different images. Which one the game takes is unknown beyond the first.
+- **D25** Enhanced uses 32-bit depth if the device has it. Accurate uses 16, as the PSP does.

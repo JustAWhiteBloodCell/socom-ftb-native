@@ -1,0 +1,14 @@
+# Reverse engineering workflow
+
+1. Start from a save state in `.harness/` and use only the exact calls in [harness.md](../harness.md), so the run repeats.
+2. Observe through the harness: memory, breakpoints, inputs, screenshots.
+3. Write the finding here, in our own words, one file per subject.
+4. Implement from that file, then compare engine and harness on the same inputs.
+
+Record in each finding: disc ID, the state's PPSSPP revision, steps, what was seen, and confidence.
+Do not paste disassembly, decompiler output, game text or asset bytes. Addresses and field layouts are fine.
+
+A claim about a file format can also be `confirmed` by a checker in `tools/re/` that tests it on every such
+file of a disc. Say that it is static.
+
+Findings: [disc-ftb2.md](disc-ftb2.md), [zdb.md](zdb.md), [zar.md](zar.md), [parts.md](parts.md), [meshes.md](meshes.md), [textures.md](textures.md).

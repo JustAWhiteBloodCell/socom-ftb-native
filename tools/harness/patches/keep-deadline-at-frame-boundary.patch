@@ -1,0 +1,9 @@
+diff --git a/Core/CoreTiming.cpp b/Core/CoreTiming.cpp
+index fe7571f8a2..1ea6cee0b1 100644
+--- a/Core/CoreTiming.cpp
++++ b/Core/CoreTiming.cpp
+@@ -480 +480,3 @@ void Advance(MIPSState *mips) {
+-	if (breakDeadlineTicks && globalTimer >= breakDeadlineTicks) {
++	// Only once Core_Break can act on it. At a frame boundary it refuses, and the stop would be lost.
++	const bool canBreak = coreState == CORE_RUNNING_CPU || coreState == CORE_REENTER_DISPATCH;
++	if (canBreak && breakDeadlineTicks && globalTimer >= breakDeadlineTicks) {

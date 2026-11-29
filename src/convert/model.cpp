@@ -1,0 +1,60 @@
+#include "convert/model.h"
+
+namespace socom::convert {
+
+namespace {
+
+// The PSP's numbers.
+constexpr unsigned kTriangles = 3, kStrip = 4, kFan = 5;
+
+// Adds the triangles of one draw, whose first vertex is at base.
+void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, std::uint32_t base) {
+	const std::uint32_t triangles = draw.primitive == kTriangles ? draw.count / 3u : draw.count < 3 ? 0 : draw.count - 2u;
+	for (std::uint32_t t = 0; t < triangles; ++t) {
+		if (draw.primitive == kTriangles) {
+			indices.insert(indices.end(), {base + 3 * t, base + 3 * t + 1, base + 3 * t + 2});
+		} else if (draw.primitive == kFan) {
+			indices.insert(indices.end(), {base, base + t + 1, base + t + 2});
+		} else {
+			// Every second triangle of a strip is the other way round.
+			indices.insert(indices.end(), {base + t + t % 2, base + t + 1 - t % 2, base + t + 2});
+		}
+	}
+}
+
+}  // namespace
+
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh) {
+	for (std::size_t i = 0; i < mesh.lists.size(); ++i) {
+		const formats::DrawList &list = mesh.lists[i];
+		const formats::Material &material = mesh.materials[i];
+		const auto base = static_cast<std::uint32_t>(model.vertices.size());
+		const auto first = static_cast<std::uint32_t>(model.indices.size());
+		for (std::size_t v = 0; v < list.count; ++v) {
+			const formats::MeshVertex in = vertex(object, list, v);
+			Model::Vertex out{in.position, material.color, {}};
+			if (in.color && list.format.weights == 0) {
+				out.color = *in.color;
+			}
+			for (std::size_t axis = 0; axis < 2; ++axis) {
+				out.uv[axis] = in.uv[axis] * material.uvScale[axis] + material.uvOffset[axis];
+			}
+			model.vertices.push_back(out);
+		}
+		std::uint32_t at = base;
+		for (const formats::Draw &draw : list.draws) {
+			if (draw.primitive == kTriangles || draw.primitive == kStrip || draw.primitive == kFan) {
+				appendDraw(model.indices, draw, at);
+			} else {
+				++model.otherPrimitives;
+			}
+			at += draw.count;
+		}
+		const auto count = static_cast<std::uint32_t>(model.indices.size()) - first;
+		if (count != 0) {
+			model.batches.push_back({first, count, material});
+		}
+	}
+}
+
+}  // namespace socom::convert
