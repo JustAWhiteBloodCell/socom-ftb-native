@@ -62,7 +62,7 @@ every frame, end; 0 for none). Any name can be checked by hashing. All 172 names
 | 12 | WAIT_UNTIL | Until the conditions hold. Operands: the second byte of the first is how often it looks, in frames; the first byte counts; then 0 | confirmed |
 | 2C, 2D | WHILE END_WHILE | As named; a WHILE with no condition is for ever | structure confirmed, rest likely |
 | 30 | EXPRESSION | Joins conditions (below) | confirmed |
-| 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script in 8,648 of 9,247 cases, but in 4,590 one lower is too | likely |
+| 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script in 8,648 of 9,247 cases. One lower is too in 2,818; of the rest, byte 3 alone names one in 5,830 and one lower alone in 195 (one-off) | likely |
 | 33, 36 | STOP_ANIMATION, INVALIDATE_ANIMATION | Operand: a symbol | guess |
 | 37, 38 | CALL_SEQUENCE, STOP_SEQUENCE | Operand: a symbol that names a block of the same animation: 2,008 of 2,011 calls and all 129 stops | confirmed for calls by the checker, the 3 exceptions are unexplained |
 | 63 | VALVE | Operands: a symbol, a value, a kind (below) | confirmed |
