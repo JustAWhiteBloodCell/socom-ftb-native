@@ -1,0 +1,151 @@
+#include "sim/people.h"
+
+#include <algorithm>
+#include <cmath>
+#include <ranges>
+#include <string>
+
+#include "formats/names.h"
+#include "sim/rules.h"
+
+namespace socom::sim {
+
+namespace {
+
+using formats::Mission;
+
+constexpr int kMostFloors = 64;
+constexpr float kAbove = 10;  // a box can end right at the ground
+
+// SplitMix64: the same on every machine.
+class Random {
+public:
+	explicit Random(std::uint64_t seed) : state_(seed) {}
+	// Below a number, which is not 0 and small enough that the remainder does not matter.
+	std::size_t below(std::size_t end) {
+		state_ += 0x9E3779B97F4A7C15;
+		std::uint64_t z = state_;
+		z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9;
+		z = (z ^ z >> 27) * 0x94D049BB133111EB;
+		return static_cast<std::size_t>((z ^ z >> 31) % end);
+	}
+	std::size_t of(const Mission::Amount &amount) { return amount.least + below(std::size_t{amount.more} + 1); }
+	template <typename T>
+	std::vector<T> mixed(std::vector<T> values) {
+		for (std::size_t i = values.size(); i > 1; --i) {
+			std::swap(values[i - 1], values[below(i)]);
+		}
+		return values;
+	}
+
+private:
+	std::uint64_t state_;
+};
+
+class Crowd {
+public:
+	Crowd(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed) : mission_(&mission), regions_(&regions), ground_(&ground), random_(seed) {}
+
+	// Puts people of these kinds into a group.
+	void put(std::size_t number, const std::vector<std::size_t> &kinds) {
+		const Mission::Group &group = mission_->groups[number];
+		std::vector<Vector> places;
+		for (const auto &cell : random_.mixed(group.cells)) {
+			if (places.size() == kinds.size()) {
+				break;
+			}
+			if (const auto place = standingPlace(group, cell, *regions_, *ground_)) {
+				places.push_back(*place);
+			}
+		}
+		for (std::size_t i = 0; i < places.size() && people.size() < kMostPeople; ++i) {
+			const std::vector<std::uint32_t> &types = mission_->kinds[kinds[i]];
+			if (types.empty()) {
+				continue;
+			}
+			Person person;
+			person.name = formats::nameHash(group.name + "_Dyn_" + std::to_string(i));
+			person.type = types[random_.below(types.size())];
+			person.position = places[i];
+			// One of eight ways.
+			person.yaw = rules::kHalfTurn - static_cast<float>(random_.below(8)) * rules::kHalfTurn / 4;
+			people.push_back(person);
+		}
+	}
+
+	std::vector<std::size_t> members(const Mission::Slot &slot) {
+		std::vector<std::size_t> out;
+		const std::size_t times = slot.what == Mission::Slot::What::Nobody ? 0 : std::min(random_.of(slot.amount), kMostPeople);
+		for (std::size_t i = 0; i < times && out.size() < kMostPeople; ++i) {
+			if (slot.what == Mission::Slot::What::Kind) {
+				out.push_back(slot.number);
+				continue;
+			}
+			for (const Mission::Part &part : mission_->lineups[slot.number]) {
+				out.resize(std::min(out.size() + random_.of(part.amount), kMostPeople), part.kind);
+			}
+		}
+		return out;
+	}
+
+	std::vector<Person> people;
+	Random &random() { return random_; }
+
+private:
+	const Mission *mission_;
+	const formats::Regions *regions_;
+	const Ground *ground_;
+	Random random_;
+};
+
+}  // namespace
+
+std::optional<Vector> standingPlace(const Mission::Group &group, const std::array<std::uint16_t, 2> &cell, const formats::Regions &regions, const Ground &ground) {
+	// The last of the name: some have two.
+	const auto reversed = std::views::reverse(regions.regions);
+	const auto region = std::ranges::find(reversed, group.name, &formats::Regions::Region::name);
+	if (region == reversed.end() || region->map >= regions.maps.size()) {
+		return std::nullopt;
+	}
+	const formats::Regions::Map &map = regions.maps[region->map];
+	const auto middle = [&](std::size_t axis, std::size_t i) { return map.low[axis] + (static_cast<float>(region->first[i] + cell[i]) + 0.5f) * formats::Regions::kCell; };
+	const float x = middle(0, 0), z = middle(2, 1);
+	// The floor that is nearest to the group's height.
+	std::optional<float> best;
+	float highest = map.high[1] + kAbove;
+	for (int i = 0; i < kMostFloors; ++i) {
+		const auto support = ground.support(x, z, highest);
+		if (!support) {
+			break;
+		}
+		if (!best || std::abs(support->feet - group.height) < std::abs(*best - group.height)) {
+			best = support->feet;
+		}
+		highest = support->feet - 1;
+	}
+	// Without any, as over water that carries boats, as high as the group is.
+	return Vector{x, best.value_or(group.height), z};
+}
+
+std::vector<Person> populate(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed) {
+	Crowd crowd(mission, regions, ground, seed);
+	for (const Mission::Area &area : mission.areas) {
+		const std::vector<std::size_t> groups = crowd.random().mixed(area.groups);
+		std::size_t next = 0;
+		for (std::size_t slot = 0; slot < area.counts.size(); ++slot) {
+			for (std::uint32_t i = 0; i < area.counts[slot] && next < groups.size(); ++i, ++next) {
+				crowd.put(groups[next], crowd.members(mission.groups[groups[next]].slots[slot]));
+			}
+		}
+	}
+	// One of each set: how many of them the game takes is not known.
+	for (const std::vector<Mission::Single> &set : mission.singles) {
+		if (!set.empty()) {
+			const Mission::Single &single = set[crowd.random().below(set.size())];
+			crowd.put(single.group, {single.kind});
+		}
+	}
+	return std::move(crowd.people);
+}
+
+}  // namespace socom::sim

@@ -14,13 +14,13 @@ ISO or CSO image of a disc you own.
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| Stepping aside in that level, rifle in hand | Wading, which slows |
+| The first mission's start, with the teammate | Wading, which slows |
 |---|---|
-| ![A character seen from behind in a level](docs/screenshots/walking.png) | ![A character in a pond](docs/screenshots/wading.png) |
+| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![A character in a pond](docs/screenshots/wading.png) |
 
-| A whole level from above, without fog | Another mission's player |
+| A whole level from above, without fog | Guards in another mission |
 |---|---|
-| ![A level from above](docs/screenshots/level.png) | ![A character in other clothes at a river](docs/screenshots/character.png) |
+| ![A level from above](docs/screenshots/level.png) | ![A character and two guards in a room](docs/screenshots/character.png) |
 
 Pictures are the engine's own output, with content read from a disc at run time. They show the games' art, which belongs to
 its owners and is not covered by the license below.
@@ -39,7 +39,8 @@ its owners and is not covered by the license below.
 | The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Objectives and scripts read by checkers; the first four missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
-| Other characters, shooting, sound, missions, multiplayer in the engine | Not started |
+| Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. They do nothing yet. Which of the possible ones are there is chosen by a seed |
+| What others do, shooting, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
 Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in

@@ -14,6 +14,7 @@
 #include "formats/animset.h"
 #include "formats/characters.h"
 #include "formats/collision.h"
+#include "formats/mission.h"
 #include "formats/script.h"
 #include "formats/zdb.h"
 
@@ -94,8 +95,19 @@ public:
 
 	// The player of a mission, dressed and armed as they are when it starts. level: the file with its level.
 	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level);
-	// Where the mission's scripts put the player first, if they say.
-	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level);
+	// The same for one of its other characters, by the name of their type.
+	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
+	// The type of the player's teammate.
+	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level);
+	// Where the mission's scripts put someone first, if they say. The name is a hash.
+	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level, std::uint32_t name = kPlayerName);
+	static constexpr std::uint32_t kPlayerName = 0x98197A65;  // of "player"
+	// Who can be in a mission, and where.
+	struct Population {
+		formats::Mission people;
+		formats::Regions regions;
+	};
+	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
 
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);
@@ -128,6 +140,13 @@ private:
 	[[nodiscard]] std::expected<std::vector<std::byte>, Error> read(const std::string &file, std::size_t index);
 	// The entries of a type in a file.
 	[[nodiscard]] std::expected<std::vector<std::vector<std::byte>>, Error> ofType(const std::string &file, std::string_view type);
+	// The file of a mission for one player, and those its models are in.
+	struct MissionFiles {
+		std::string mission, common, global;
+	};
+	[[nodiscard]] std::expected<MissionFiles, Error> missionFiles(const std::string &level) const;
+	[[nodiscard]] std::expected<formats::Characters, Error> characters(const MissionFiles &from);
+	[[nodiscard]] std::expected<Asset, Error> dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type);
 	// Adds the meshes of a model that one of the files has. Adds nothing if none has it, and says so in refused.
 	void addModel(Asset &asset, std::uint32_t hash, std::span<const std::string> from, const std::optional<Carried> &carried);
 	void addTextures(Asset &asset, const Records &here, const std::string &file);

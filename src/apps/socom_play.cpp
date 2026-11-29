@@ -9,10 +9,13 @@
 
 #include "character.h"
 #include "chase.h"
+#include "crowd.h"
 #include "drawable.h"
 #include "overlay.h"
 #include "platform/controls.h"
 #include "platform/window.h"
+#include "formats/names.h"
+#include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
@@ -26,9 +29,10 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--mode accurate|enhanced] [--overlay] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
+	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
 	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
 	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
@@ -59,20 +63,28 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D')}};
 }
 
-// The level and the character together, in the renderer's terms.
+// The level, the character and the other people together, in the renderer's terms.
 struct Scenery {
 	apps::Drawable level, character;
+	std::map<std::uint32_t, apps::Drawable> people;  // by type
 	std::vector<render::Vertex> vertices;
 	std::vector<std::uint32_t> indices;
 	std::vector<render::Batch> batches;
 
-	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person) {
+	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd) {
 		auto first = apps::Drawable::make(renderer, level);
 		auto second = apps::Drawable::make(renderer, person);
 		if (!first || !second) {
 			return std::unexpected(!first ? first.error() : second.error());
 		}
-		Scenery out{std::move(*first), std::move(*second), {}, {}, {}};
+		Scenery out{std::move(*first), std::move(*second), {}, {}, {}, {}};
+		for (const auto &[type, other] : crowd.types()) {
+			auto made = apps::Drawable::make(renderer, other.asset());
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			out.people.emplace(type, std::move(*made));
+		}
 		out.vertices = out.level.vertices;
 		out.vertices.insert(out.vertices.end(), out.character.vertices.begin(), out.character.vertices.end());
 		out.indices = level.model.indices;
@@ -83,7 +95,7 @@ struct Scenery {
 		return out;
 	}
 
-	void update(const assets::Asset &asset, const convert::Model &person, const render::Matrix &seen, float seconds) {
+	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const render::Matrix &seen, float seconds) {
 		level.sort(asset, apps::eyeOf(seen));
 		level.scroll(asset, seconds);
 		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
@@ -95,10 +107,27 @@ struct Scenery {
 			batch.first += static_cast<std::uint32_t>(asset.model.indices.size());
 			batches.push_back(batch);
 		}
-		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
-		// Without the overlay of the picture before.
+		// Without the overlay and the others of the picture before.
 		vertices.resize(level.vertices.size() + character.vertices.size());
 		indices.resize(asset.model.indices.size() + person.indices.size());
+		for (const apps::Crowd::Shown &other : others) {
+			const auto found = people.find(other.type);
+			if (found == people.end()) {
+				continue;
+			}
+			const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
+			for (const convert::Model::Vertex &v : other.model.vertices) {
+				vertices.push_back({v.position, v.color, v.uv});
+			}
+			for (const std::uint32_t index : other.model.indices) {
+				indices.push_back(base + index);
+			}
+			for (render::Batch batch : found->second.batches) {
+				batch.first += first;
+				batches.push_back(batch);
+			}
+		}
+		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
 	}
 
 	// Over everything that update drew.
@@ -125,6 +154,7 @@ int main(int argc, char **argv) {
 	std::string image, levelText, picture, personText;
 	std::size_t personMesh = 0;
 	std::optional<std::array<float, 4>> at;
+	std::optional<std::uint64_t> seed = 1;
 	auto settings = render::Settings::enhanced();
 	for (int i = 1; i < argc; ++i) {
 		const std::string arg = argv[i];
@@ -136,6 +166,9 @@ int main(int argc, char **argv) {
 		} else if (arg == "--character" && i + 2 < argc) {
 			personText = argv[++i];
 			personMesh = std::max(std::strtoul(argv[++i], nullptr, 10), 1ul) - 1;
+		} else if (arg == "--people" && i + 1 < argc) {
+			const std::string text = argv[++i];
+			seed = text == "none" ? std::nullopt : std::optional<std::uint64_t>(std::strtoull(text.c_str(), nullptr, 10));
 		} else if (arg == "--overlay") {
 			overlay = true;
 		} else if (arg == "--frames" && i + 1 < argc) {
@@ -211,6 +244,33 @@ int main(int argc, char **argv) {
 		at = {corner[0], corner[1] + 20, corner[2], 0};
 	}
 	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
+	// The others, if it is a mission for one player.
+	if (seed) {
+		const auto mission = library.mission(*levelFile);
+		if (mission) {
+			state.people = sim::populate(mission->people, mission->regions, ground, *seed);
+		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
+			return fail(mission.error().message);
+		}
+		constexpr std::string_view kTeammate = "able2";
+		const auto type = library.teammate(*levelFile);
+		const auto there = library.start(*levelFile, formats::nameHash(kTeammate));
+		if (!there) {
+			return fail(there.error().message);
+		}
+		if (type && *there) {
+			const formats::Placing &first = **there;
+			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
+			state.people.push_back({formats::nameHash(kTeammate), *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading});
+		}
+	}
+	apps::Crowd crowd(library, *levelFile);
+	const auto gather = [&] {
+		for (const std::string &what : crowd.gather(state.people)) {
+			std::fprintf(stderr, "%s\n", what.c_str());
+		}
+	};
+	gather();
 	apps::Character character(library, std::move(*person));
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
@@ -224,6 +284,7 @@ int main(int argc, char **argv) {
 			moving.stickY = 128;
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		crowd.step(sim::rules::kStep);
 		// As fast as a change of stance takes.
 		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
@@ -232,6 +293,8 @@ int main(int argc, char **argv) {
 		const formats::Fog f = level->fog.value_or(formats::Fog{});
 		return render::Fog{f.color, f.start, f.end};
 	};
+	// As far as the level is seen.
+	const auto others = [&](const apps::Chase &camera) { return crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000); };
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
 		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
 						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt};
@@ -247,7 +310,7 @@ int main(int argc, char **argv) {
 			return fail(device.error().message);
 		}
 		auto renderer = render::Renderer::create(**device, settings);
-		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset()) : std::unexpected(renderer.error());
+		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd) : std::unexpected(renderer.error());
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
@@ -259,7 +322,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), seen, 0);
+		scenery->update(*level, character.model(state.player), others(camera), seen, 0);
 		if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
@@ -296,7 +359,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(made.error());
 		}
 		renderer.emplace(std::move(*made));
-		auto drawn = Scenery::make(*renderer, *level, character.asset());
+		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -349,6 +412,8 @@ int main(int argc, char **argv) {
 				const auto loaded = sim::load(std::as_bytes(std::span(text)), origin);
 				if (loaded) {
 					state = *loaded;
+					gather();
+					again = true;
 				}
 				std::printf("%s\n", loaded ? "loaded" : loaded.error().c_str());
 				break;
@@ -377,7 +442,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, character.model(state.player), others(camera), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts((*window)->device(), *renderer, camera, speed, rate))));
 		}
