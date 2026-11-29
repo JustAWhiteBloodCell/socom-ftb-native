@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Play the first mission to its end from what the disc says about it, and check docs/re/gameplay-missions.md on the way.
+
+Takes an FTB2 ISO, its extracted files, and the states that watch_gameplay_state.py makes. Moves the player, kills the
+enemies a task names with a script command, and plants the charge with the game's own button.
+"""
+import math
+import pathlib
+import struct
+import sys
+import zlib
+
+import watch_gameplay_collision as collision
+from psp import USER_RAM, launch
+from watch_gameplay_ai import CHARACTERS, MAP_X, MAP_Z, name_hash
+from watch_gameplay_common import PLAYER, STAND, Claims, buttons, position, start, stick, u32
+from watch_gameplay_operands import HANDLER, TABLE, WAIT_UNTIL, bits, command
+from watch_gameplay_script import memory
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
+import check_gameplay_collision as level_nodes  # noqa: E402
+from check_gameplay_missions import ELIMINATE, REGION, areas, groups, objectives, tasks  # noqa: E402
+from check_gameplay_zrdr import entries  # noqa: E402
+
+DEMOLISH, SCRIPT = 8, 0
+SCRATCH = USER_RAM + 0x17FF000  # the last page, unused by the game
+SAVED = ("a0", "a1", "a2", "a3", "ra", "sp", "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "fp", "gp")
+PARAM, HEALTH, SET, BY_INDEX = 0x8E, 2, 0xB, 2
+REACH = 20  # from 26 units the charge was not offered
+AMBUSH = 0x05E85EC0  # the region that the script of the ambush waits for the player in
+PRIMARY = [f"pobj{i}" for i in (1, 2, 3, 4)]
+
+
+class Mission:
+    def __init__(self, psp, directory, folder):
+        self.psp, self.directory = psp, directory
+        name = folder + "/SP.ZDB"
+        path = next(p for p in sorted(directory.rglob("*")) if str(p).upper().replace("\\", "/").endswith(name))
+        data = path.read_bytes()
+        self.data = next(e for _, e in entries(data, b"MSNd"))
+        self.level = collision.loaded_level(psp, directory)
+        self.world = collision.World(self.level[1])
+        ram = memory(psp)
+        self.variables = {}
+        for hashes in objectives(self.data):
+            for value in hashes[:1]:
+                at = [i for i in range(0x1000000, len(ram) - 8, 4) if ram[i:i + 4] == struct.pack("<I", value) and ram[i + 7] in (9, 0x29, 0xA) and ram[i + 6] == 0]
+                if len(at) == 1:
+                    self.variables[value] = USER_RAM + at[0] + 4
+        self.handler = struct.unpack("<5I", psp.read(TABLE + HANDLER * PARAM, HANDLER))[3]
+        self.waiter = struct.unpack("<5I", psp.read(TABLE + HANDLER * WAIT_UNTIL, HANDLER))[3]
+        region = next(e for _, e in entries(data, b"AIMm"))
+        self.regions = {}
+        for at in range(0, len(region) - 32, 4):
+            number, size, flags = struct.unpack_from("<3I", region, at)
+            if number & 63 == 0 and flags >> 28 == 0xF and size & 0xFFFF and size >> 16:
+                self.regions.setdefault(number, (size & 0xFFFF, size >> 16))
+        self.indices = {}
+        begin, end = u32(psp, CHARACTERS), u32(psp, CHARACTERS + 4)
+        for i, at in enumerate(struct.unpack(f"<{(end - begin) // 4}I", psp.read(begin, end - begin))):
+            self.indices[name_hash(psp, at)] = i
+
+    def level_there(self):
+        """Whether corners of some polygons are where they were. They are never changed by loading."""
+        entry, base = self.level[1], self.level[2]
+        sample = self.world.polygons[:: max(1, len(self.world.polygons) // 20)]
+        places = [struct.unpack_from("<I", entry, p[0] + 0x14)[0] for p in sample]
+        return sum(self.psp.read(base + at, 48) == entry[at:at + 48] for at in places) > len(places) // 2
+
+    def value(self, hashed):
+        return u32(self.psp, self.variables[hashed]) & 0xFFFFFF
+
+    def all_values(self):
+        return {h: self.value(h) for h in self.variables}
+
+    def ground(self, x, z, near=None):
+        found = [f for f in self.world.under(x, z) if f[1] > 0.85 and collision.material(f[2]) != collision.WADED]
+        if not found:
+            return None
+        return (max(found, key=lambda f: f[0]) if near is None else min(found, key=lambda f: abs(f[0] - near)))[0]
+
+    def room(self, x, z, near):
+        """Distance from the body's middle to the nearest wall, or 0 where there is no floor at about that height."""
+        y = self.ground(x, z, near)
+        if y is None or abs(y - near) > 3:
+            return 0.0
+        return min((collision.closest((x, y + 6.0 + up, z), p[3]) for p in self.world.near(x, z, 16) for up in (0, 8)
+                    if abs((collision.normal(p[3]) or (0, 1, 0))[1]) < 0.7), default=99.0)
+
+    def go(self, x, z, near=None, microseconds=1_500_000):
+        y = self.ground(x, z, near)
+        # More than once: after a long way down the body is swept from where it was, and lands on what is above.
+        for _ in range(8):
+            self.psp.write(PLAYER + 0x18, struct.pack("<3f", x, y + 0.5, z))
+            self.psp.run_for(40_000)
+        stick(self.psp, 0, 0.3)
+        self.psp.run_for(microseconds // 2)
+        stick(self.psp)
+        self.psp.run_for(microseconds // 2)
+
+    def region_middle(self, number):
+        wide, deep = self.regions[number]
+        x0, z0 = (number & 0x7FFFF) >> 6, number >> 19
+        spots = [(abs(i - 6) + abs(j - 6), MAP_X + 10 * (x0 + wide * i / 12), MAP_Z + 10 * (z0 + deep * j / 12)) for i in range(1, 12) for j in range(1, 12)]
+        return next((x, z) for _, x, z in sorted(spots) if self.ground(x, z) is not None)
+
+    def kill(self, index):
+        """Runs the script command that sets health to 0, inside a script's own frame, on a character."""
+        psp = self.psp
+        psp.run_to(self.waiter)
+        saved = {r: psp.register(r) for r in SAVED}
+        old = psp.read(SCRATCH, 64)
+        psp.write(SCRATCH, command(PARAM, 0, 0, SET << 16 | HEALTH, bits(0.0), BY_INDEX, index))
+        psp.set_register("a0", SCRATCH)
+        psp.set_register("pc", self.handler)
+        psp.run_to(saved["ra"])
+        psp.write(SCRATCH, old)
+        for register, value in saved.items():
+            psp.set_register(register, value)
+        psp.set_register("pc", self.waiter)
+
+    def members(self, task):
+        """Characters that a task of kind 11 names, as they are in this run."""
+        names, found = list(groups(self.data)), []
+        for area in list(tasks(self.data))[task][3]:
+            for group in {g for one in list(areas(self.data))[area][1] for g in one}:
+                found += [self.indices[h] for k in range(12) if (h := zlib.crc32(names[group] + b"_Dyn_%d" % k)) in self.indices]
+        return sorted(found)
+
+
+def squad(mission, prefix):
+    return sorted(mission.indices[h] for k in range(12) if (h := zlib.crc32(b"gr_Pop_%s_Dyn_%d" % (prefix, k))) in mission.indices)
+
+
+def named_node(mission, hashed):
+    for root in level_nodes.worlds(mission.level[1]):
+        for node, matrix in level_nodes.nodes(mission.level[1], root):
+            if level_nodes.word(mission.level[1], node + 4) == hashed:
+                return matrix[12:15]
+    return None
+
+
+def main(disc, directory):
+    claims = Claims()
+    with launch(disc, stopped=True) as psp:
+        psp.run_for(1_000_000)
+        start(psp, STAND, 100_000)
+        mission = Mission(psp, directory, "MOUNTAIN_SP")
+        task_list = list(tasks(mission.data))
+        listed = {name: next(o for o in objectives(mission.data) if o[0] == zlib.crc32(name.encode())) for name in PRIMARY}
+        first = {name: task_list[o[5][0][0]] for name, o in listed.items()}
+        kinds = [first[n][1] for n in PRIMARY]
+        claims.check(kinds == [REGION, ELIMINATE, DEMOLISH, SCRIPT], f"the disc says the four primary objectives are tasks of kind {kinds}")
+        h = {n: zlib.crc32(n.encode()) for n in PRIMARY}
+        claims.check(mission.level_there(), "the level is in memory")
+        claims.check(all(mission.value(v) == 0 for v in h.values()), "all four start at 0")
+
+        before = mission.all_values()
+        mission.go(position(psp)[0] + 30, position(psp)[2] + 30)
+        psp.run_for(3_000_000)
+        claims.check(mission.all_values() == before, "control, moving a little elsewhere changes no objective")
+        mission.go(*mission.region_middle(first["pobj1"][2][0]))
+        psp.run_for(3_000_000)
+        claims.check(mission.value(h["pobj1"]) == 1 and mission.value(h["pobj2"]) == 0, "kind 12: in its region, pobj1 is done, the others are not")
+
+        village = mission.members(listed["pobj2"][5][0][0])
+        claims.check(len(village) >= 4, f"kind 11: pobj2 names {len(village)} characters of this run: {village}")
+        for index in village[:-1]:
+            mission.kill(index)
+            psp.run_for(700_000)
+        psp.run_for(2_000_000)
+        claims.check(mission.value(h["pobj2"]) == 0, "with one left it is not done")
+        mission.kill(village[-1])
+        psp.run_for(3_000_000)
+        claims.check(mission.value(h["pobj2"]) == 1, "with the last one dead it is done")
+
+        x, y, z = named_node(mission, zlib.crc32(b"gn_C4_A"))
+        # On the floor of the crates, where a wall is least near: put inside one, the player ends on the roof.
+        around = [(x + r * math.sin(k * math.pi / 12), z + r * math.cos(k * math.pi / 12)) for k in range(24) for r in (16, 18, REACH)]
+        room, px, pz = max((mission.room(px, pz, y), px, pz) for px, pz in around)
+        claims.check(room > 6.0, f"a place {math.hypot(px - x, pz - z):.0f} from the crates with {room:.1f} to the nearest wall")
+        mission.go(px, pz, y, 800_000)
+        here = position(psp)
+        claims.check(abs(here[1] - y) < 4, f"the player stands at the crates, at height {here[1]:.1f}")
+        collision.face(psp, math.atan2(x - here[0], z - here[2]))
+        psp.run_for(6_000_000)
+        claims.check(mission.value(h["pobj3"]) == 0, "kind 8: standing there does nothing")
+        buttons(psp, square=True)
+        psp.run_for(150_000)
+        buttons(psp, square=False)
+        psp.run_for(3_000_000)
+        claims.check(mission.value(h["pobj3"]) == 0, "nor has the planted charge yet")
+        mission.go(-270.0, -55.0, -24.0)
+        psp.run_for(12_000_000)
+        claims.check(mission.value(h["pobj3"]) == 1, "after the charge has gone off, pobj3 is done")
+
+        end = next(o for o in objectives(mission.data) if o[5] and o[5][0] and task_list[o[5][0][0]][1] == REGION and o[0] != h["pobj1"])
+        mission.go(*mission.region_middle(AMBUSH))
+        for prefix in (b"O01", b"P01"):
+            for index in squad(mission, prefix):
+                mission.kill(index)
+                psp.run_for(700_000)
+            psp.run_for(8_000_000)
+            done = mission.value(h["pobj4"])
+            claims.check(done == (prefix == b"P01"), f"kind 0, after squad {prefix.decode()} is dead, pobj4 is {done}")
+        claims.check(mission.value(end[0]) == 0, "extraction is not done while the player is elsewhere")
+        psp.run_for(6_000_000)
+        mission.go(*mission.region_middle(task_list[end[5][0][0]][2][0]))
+        psp.run_for(4_000_000)
+        claims.check(mission.value(end[0]) == 1, "in its region, the extraction objective is done")
+        claims.check(mission.level_there(), "control, the level is still in memory")
+        psp.run_for(25_000_000)
+        claims.check(not mission.level_there(), "25 s later the level is gone from memory: the mission has ended")
+    return claims.done()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("usage: watch_gameplay_mission.py ISO DIRECTORY")
+    sys.exit(main(*(pathlib.Path(a) for a in sys.argv[1:])))

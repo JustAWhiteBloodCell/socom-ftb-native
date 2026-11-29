@@ -1,0 +1,79 @@
+# AI commands of the scripts
+
+FTB2, one mission, live: `tools/harness/watch_gameplay_ai.py`, 27 of 27 claims on two runs. It writes short programs over the
+wait of a running script ([gameplay-script.md](gameplay-script.md)), and follows the character they are for.
+`one-off` means seen by hand with no script kept, and is at most `likely`. Five of the 39 AI commands (7B to A1) were tried.
+
+## Characters and how a command names one
+
+| Finding | Confidence |
+|---|---|
+| The game keeps a list of 60 characters (begin and end at 08D58910). The player is the first, the teammate the second. Word 2C of a character leads to a record whose second word is the hash of its name | confirmed |
+| A command names a character by kind 1 and a symbol, then FFFFFFFF, or by kind 2 and an index. The game looks the symbol's hash up in that list and **writes the index over FFFFFFFF**, in the command. So the bytes of a script that has run differ from the disc's | confirmed |
+| Word 618 of a character is 11 when it is dead | one-off |
+
+## PARAM (8E)
+
+Operands: 0, a word, a value, the target. The word's high half is an operation, with the codes of VALVE (2 equal, 3
+more, 6 at most, B set; others by that code, `likely`), the low half a parameter.
+
+| Parameter | Meaning | Confidence |
+|---|---|---|
+| 2 | Health, a float, 1 for the player | confirmed: 0 kills the teammate, a walking enemy and the player, 0.4 does not, and reads back as over 0.39 and not over 0.41 |
+| 5 | 1 when a character does nothing, 0 when it acts; a script's message calls it asleep | confirmed: 1 stops a walking one, 0 does not; far ones start at 1 |
+| 7 | 2 for the teammate, 0 for the others asked | one-off |
+| F, 10, 11, 1B, 1E | Set by scripts, unknown | unknown |
+
+Conditions on the player that its parameters lack seem to answer true (one-off).
+
+## INREGION (92)
+
+Operands: 0, 0, 0, a region, 0, the target, 100 hexadecimal. It is true if the character is in the region. The map is 800 by 800 cells of 10
+units, from (-3074.2, -5684.5) in this mission (one-off, from memory).
+
+A region is a 32-byte record of the mission's `AIMm` entry:
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Its number, which is also its first cell: x in bits 6 to 18, z in bits 19 to 31, bits 0 to 5 zero | confirmed |
+| 04 | Cells across: x in the low half, z in the high half | confirmed |
+| 08 | Flags, F in the top bits | below |
+| 0C | Zero in those read | likely |
+| 10 | A name of 12 letters at most | likely |
+
+With flags F0000000, F0000020, F0000029 and F000002D a region is that rectangle of cells (40 of 40 points over several
+regions, twice; the control, with the sizes swapped, is right for 37, and moved by 3 cells for 33). Those are 116 of 123 records. With F0000009, F000000A,
+F0000006 and F000002A it is not: five points inside the one 2A were all outside for the game, and in 09 some were in and some
+out. What these are (other shapes, or other levels of height) is unknown. The first test took a 2A by chance and failed by five points.
+
+## GOTO (84)
+
+Operands: 0, the target, a speed, flags, then points. The last word is a cell, `x << 13 | z`, at its centre.
+
+| Finding | Confidence |
+|---|---|
+| Flags 10005: the character is at the centre of the cell at once | confirmed |
+| Flags 5: it walks to the cell (ends within 0.9 cells of the centre, three directions). Flags 1 and 4 did the same | confirmed; 1 and 4 one-off |
+| Speed is a fraction of 65 units/s: 16.8, 33.4 and 64.9 for 0.25, 0.5 and 1 | confirmed |
+| Flags D, 9 and 11 come with more words, probably more points. One word did not walk | unknown |
+| Flags 20001, 60001, 8020001 go elsewhere or nowhere; their last word is not a cell | unknown |
+| A cell that cannot be reached is ignored; a character with its own patrol goes back to it | one-off |
+
+A walking GOTO works on a character that is awake and has no orders of its own. The teammate did not obey one, presumably because it follows the player.
+
+## STANCE (99): unresolved
+
+Its operands are the target, two numbers, and a time in seconds. The target is found and the time counts down in the command. The second
+number (at 14 of the command) changes a bit field in the character's AI record for 1 and 2, and only then; on the teammate 1 and 2 both gave
+a crouch of about 1.5 s, whatever the time, and 0 and 3 nothing. On a placed, awake character with no orders, no value did anything. So
+neither number is known to be a stance.
+
+## INSTATE (87)
+
+Its two operands on the disc, 6 and 16, are surrendered and restrained: a script's own messages say so (likely). They were false for the player, the teammate, a walking, a dormant and a dead character (one-off).
+
+## Wrong turns
+
+- The hash table at 09D22870 looks like names by index but is not the one that is used: the teammate's entry there is someone else's.
+- Placing a dormant enemy beside the squad gets it shot. It is no subject for tests.
+- STANCE with a time of 0 ended at once, and was first taken for having no effect for that reason.
