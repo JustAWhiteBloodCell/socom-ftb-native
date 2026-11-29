@@ -9,34 +9,25 @@ namespace socom::platform {
 using render::Error;
 using render::Extent;
 
+class Presenter;
+
 // An SDL3 window that shows a renderer's picture, letterboxed. The only place SDL is used.
 class Window {
 public:
+	// With the graphics interface that render::choose picks.
 	[[nodiscard]] static std::expected<std::unique_ptr<Window>, Error> create(const char *title, Extent size);
 	Window(const Window &) = delete;
 	Window &operator=(const Window &) = delete;
 	~Window();
 
-	const render::Device &device() const { return *device_; }
+	const render::Device &device() const;
 
 	// Draws the scene and shows it. A frame that cannot be shown (minimized, resizing) is skipped.
 	[[nodiscard]] std::expected<void, Error> present(render::Renderer &renderer, const render::Scene &scene);
 
 private:
-	Window() = default;
-	[[nodiscard]] std::expected<void, Error> makeSwapchain();
-
-	SDL_Window *window_ = nullptr;
-	std::unique_ptr<render::Device> device_;
-	VkSurfaceKHR surface_ = VK_NULL_HANDLE;
-	render::SwapchainHandle swapchain_;
-	std::vector<VkImage> images_;
-	std::vector<render::SemaphoreHandle> rendered_;  // one per image
-	Extent extent_;
-	render::SemaphoreHandle acquired_;
-	render::FenceHandle fence_;
-	render::PoolHandle pool_;
-	VkCommandBuffer commands_ = VK_NULL_HANDLE;
+	Window();
+	std::unique_ptr<Presenter> presenter_;
 };
 
 // The largest centered rectangle with the PSP's shape that fits in outer.

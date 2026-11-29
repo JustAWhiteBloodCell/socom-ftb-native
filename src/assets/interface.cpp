@@ -18,14 +18,23 @@ std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const v
 	return std::unexpected(Error{ErrorCode::OutOfRange, file.path + ": no " + std::string(type) + " entry"});
 }
 
-}  // namespace
-
-std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
+std::expected<std::vector<std::byte>, Error> libraryOf(vfs::IsoTree &tree, const std::string &file) {
 	const vfs::Entry *found = tree.find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
 	}
-	const auto entry = firstOf(tree, *found, "FSHl");
+	return firstOf(tree, *found, "FSHl");
+}
+
+}  // namespace
+
+std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file) {
+	const auto entry = libraryOf(tree, file);
+	return entry ? formats::parseMovies(*entry) : std::unexpected(entry.error());
+}
+
+std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
+	const auto entry = libraryOf(tree, file);
 	if (!entry) {
 		return std::unexpected(entry.error());
 	}

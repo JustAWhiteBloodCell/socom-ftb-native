@@ -81,7 +81,7 @@ std::expected<void, std::string> writePicture(const std::string &path, const ren
 
 std::expected<void, std::string> shoot(const assets::Screens &screens, const std::vector<ui::Draw> &draws, const render::Settings &settings,
 									   const std::string &path) {
-	const auto device = render::Device::create({.instanceExtensions = {}});
+	const auto device = render::Device::create({});
 	if (!device) {
 		return std::unexpected(device.error().message);
 	}

@@ -25,8 +25,8 @@ tested without pictures in texts, which failed it at first.
 
 ## The engine against PPSSPP
 
-`tools/harness/compare_ui.py`, 20 of 20 claims on four menus: the engine (`socom_ui_shot`) draws all 560 draws in order, with the same vertices within 1.5
-of 1/20 pixel, the same textures (but for one picture of a mission) and colors within 1. Taken from PPSSPP, as the engine has no player yet: frames, alphas that
+`tools/harness/compare_ui.py`, 20 of 20 claims on four menus: the engine, given a moment (`socom_ui_shot`), draws all 560 draws in order, with the same vertices within 1.5
+of 1/20 pixel, the same textures (but for one picture of a mission) and colors within 1. Taken from PPSSPP, so that drawing is tested alone: frames, alphas that
 code sets, values of variables. The frames are found by which fit best, so that they fit says little; that all draws then fit says much.
 
 The pictures are alike (0.995 and 0.997 of correlation where nothing else is on the screen) but PPSSPP's are darker: the game draws into

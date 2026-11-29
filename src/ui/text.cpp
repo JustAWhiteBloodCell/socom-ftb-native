@@ -10,7 +10,7 @@ namespace {
 
 constexpr float kPixel = 20;
 constexpr float kMargin = 40;      // at the right of every box
-constexpr float kWrapMargin = 80;  // and more where lines are broken
+constexpr float kWrapMargin = 100;  // and more where lines are broken
 constexpr float kScalable = 1024;
 constexpr std::uint32_t kDollar = '$', kSpace = ' ', kBroken = 0xFFFD;
 
@@ -46,6 +46,12 @@ struct Item {
 	bool ends = false;  // a line mark, with nothing to show
 };
 
+float advanceOf(const formats::MovieFont &font, std::uint32_t code, float scale) {
+	const auto glyph = std::ranges::lower_bound(font.glyphs, code, {}, &formats::Glyph::code);
+	// The game's advances are whole units.
+	return glyph == font.glyphs.end() || glyph->code != code ? 0 : std::trunc(static_cast<float>(glyph->advance) * scale);
+}
+
 std::vector<Item> itemsOf(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, float scale,
 						  const PictureWidth &pictures) {
 	std::vector<Item> out;
@@ -70,16 +76,15 @@ std::vector<Item> itemsOf(const formats::MovieFont &font, const formats::TextFie
 		if (code == kDollar || glyph == font.glyphs.end() || glyph->code != code) {
 			continue;
 		}
-		// The game's advances are whole units.
 		out.push_back({.glyph = static_cast<std::size_t>(glyph - font.glyphs.begin()),
-					   .width = std::trunc(static_cast<float>(glyph->advance) * scale),
+					   .width = advanceOf(font, code, scale),
 					   .space = code == kSpace});
 	}
 	return out;
 }
 
 // Where each line ends, in items.
-std::vector<std::size_t> linesOf(const std::vector<Item> &items, bool wraps, float room) {
+std::vector<std::size_t> linesOf(const std::vector<Item> &items, bool wraps, float room, float space) {
 	std::vector<std::size_t> ends;
 	float width = 0;
 	std::size_t start = 0;  // of the line
@@ -100,7 +105,8 @@ std::vector<std::size_t> linesOf(const std::vector<Item> &items, bool wraps, flo
 		if (wraps && !items[i].space && i > start && width + word > room) {
 			ends.push_back(i);
 			start = i;
-			width = 0;
+			// The game counts the space that the line was broken at.
+			width = space;
 		}
 		width += word;
 		i = end;
@@ -117,7 +123,7 @@ Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std
 	const auto items = itemsOf(font, field, text, out.scale, pictures);
 	const float left = field.box[0];
 	const float room = static_cast<float>(field.box[2]) - kMargin - left;
-	const auto ends = linesOf(items, field.wraps, room - kWrapMargin);
+	const auto ends = linesOf(items, field.wraps, room - kWrapMargin, advanceOf(font, kSpace, out.scale));
 	std::size_t i = 0;
 	for (std::size_t line = 0; line < ends.size(); ++line) {
 		float width = 0;

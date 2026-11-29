@@ -5,11 +5,11 @@ containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
 converted assets, and `convert` makes textures (cached) and lit, posed models (not). `assets` loads a level or model with its
 textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
-window. `socom_assets_view` shows a disc's models. `ui` draws still menus. The rest is design.
+window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
                                                                |
-    platform (SDL3) -> input map -> simulation (state) -> render (Vulkan), audio
+    platform (SDL3) -> input map -> simulation (state) -> render (Vulkan or OpenGL), audio
 
 | Module | Job | May depend on |
 |---|---|---|
@@ -18,16 +18,16 @@ window. `socom_assets_view` shows a disc's models. `ui` draws still menus. The r
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
-| `ui` | Lay out texts and draw movies, as triangles | `formats` |
+| `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | `formats` |
-| `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
+| `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
 | `apps` | Programs: the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 
-- **D1** SDL3 and Vulkan only. Window, controllers and audio output go through SDL3.
+- **D1** SDL3, and Vulkan or OpenGL, only. Window, controllers and audio output go through SDL3.
 - **D2** Accurate targets PSP-like output (480x272, matching filtering and depth behaviour), close but
   not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
 - **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
@@ -47,7 +47,7 @@ window. `socom_assets_view` shows a disc's models. `ui` draws still menus. The r
   position formats and the Fireteam Bravo 1 layout are refused by name. Class markers are never matched.
 - **D14** Texture records are found by the third object table, never by their marker. A record must be used up
   exactly by its image and palette: a check that only asks whether data fits can pass a wrong layout.
-- **D15** `render` needs Vulkan 1.3 and knows no window. It draws into its own image, at the PSP's 480x272 times
+- **D15** `render` needs Vulkan 1.3 or OpenGL 3.3 (D40) and knows no window. It draws into its own image, at the PSP's 480x272 times
   a scale, and `platform` blits that, letterboxed. Accurate is scale 1, one sample and nearest upscaling;
   Enhanced is scale 3, four samples and smooth upscaling.
 - **D16** Colors are UNORM from end to end, as the PSP neither stores nor blends with gamma.
@@ -93,14 +93,20 @@ window. `socom_assets_view` shows a disc's models. `ui` draws still menus. The r
 - **D34** `sim` steps 60 times a second, always by the same time; the game has no fixed step. What does not change (`Ground`, the
   numbers in `rules.h`) is not state. Every field of the state is listed once in `save.cpp`, for saving and loading alike.
 - **D35** Something stands as the game's sphere of radius 6 does, found from above with no step of search. Walls are kept away from
-  by a second sphere above what can be stepped on. Numbers the game does not tell are marked `ours` in `rules.h`.
-- **D36** What is too steep to stand on is moved out of sideways like a wall, to where what is below it holds, instead of refusing the
-  step: refusing jams for good where a slope meets a falling floor. A step that would throw someone about is not made.
+  by two more above it, as the game does. Faces have one side. Numbers the game does not tell are marked `ours` in `rules.h`.
+- **D36** Faces either hold (up to 50 degrees) or are walls, so a step is: out of walls sideways, then onto what holds. A step that
+  would end in a wall or throw someone out backwards is not made. Between 40 and 50 degrees what holds is slid down.
 - **D37** The game's loop is in `apps`: it reads input once for every step, steps as often as the speed asks for, and only then looks at
   the state to pose, light and draw. The character's motions are not in the state, so loading one fades into whatever it plays.
 - **D38** A material can be flat: its positions are clip coordinates and the scene's transform is left out. `socom_play` draws
   its overlay that way, in the same picture as the rest, so it also works without a window. The overlay reads the
   simulation and is no part of it; its letters are its own, not the game's.
 - **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
-  simulation state. `ui` makes plain triangles and knows no renderer. The parser refuses a thing that holds itself or a later one, and drawing
+  simulation state. `ui` makes plain triangles and knows no renderer. A
+  `PlayerState` is plain data that the simulation keeps and saves; the program answers movies through a `Host`, which the simulation has to be.
+  Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
+- **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,
+  settings and checks are the same, and the pixel tests run on both. Which one: Vulkan on a graphics card, else OpenGL on one, else
+  Vulkan without one; `SOCOM_RENDERER` (`auto`, `vulkan`, `opengl`) says otherwise. OpenGL's functions are found at run time. What has
+  not changed since the frame before is not sent again, as through a virtual machine that is slow. Without a window the context is EGL's.

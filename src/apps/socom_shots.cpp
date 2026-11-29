@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	const std::string directory = argv[1];
-	const auto device = render::Device::create({.instanceExtensions = {}});
+	const auto device = render::Device::create({});
 	if (!device) {
 		std::fprintf(stderr, "%s\n", device.error().message.c_str());
 		return 1;

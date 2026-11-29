@@ -1,6 +1,7 @@
 # Interface: menus
 
-FTB2, `tools/harness/watch_ui_menus.py`: `make` boots, walks the menus and saves states; `check` has 37 of 37 claims.
+FTB2, `tools/harness/watch_ui_menus.py`: `make` boots, walks the menus and saves states; `check` has 38 of 38 claims. `compare_ui_play.py`: the engine plays seven menu
+movies from their first frame as PPSSPP does, all 1,348 frames the same draws (below).
 
 ## Screens
 
@@ -58,6 +59,30 @@ Focus is the film's own variable (a number) and a frame of the clip of each butt
 A timeline goes **one frame on each game frame**. The movie's rate is not used: films of 24 and 30 a second went one key
 a frame in frames of 11.5 to 13 ms in a mission and 16.7 ms in menus (confirmed, the mission's one over 50 frames; control: not two).
 So on a faster or slower machine fades last shorter or longer. How fast the real PSP draws is unknown (O2).
+
+## How a movie plays
+
+Each game frame, of every movie that is open, in their order:
+
+1. The **code** of the frames that timelines had come to in the frame before, parents first.
+2. All timelines go on: to where they were **sent**, else to the next frame if they play, round at the end. A goto only sends, and stops; a play after it lets it go on.
+   A timeline that is sent to the frame it is at runs that frame's code again (menus wait so). Code that sends a clip is seen a frame later.
+3. The **handlers** of what was pressed. What they set is seen by code in the next frame, what they send goes in the next.
+
+A clip stays as long as its depth has the same thing from key to key, and else is new. Variables are **one set for a movie**: `_level0:x`, `/:x` and `x` are the same,
+also in clips (likely: clips set plain names that only the main timeline reads, and read others that only it sets; no movie that was compared tells).
+Targets are names of keys with `/` between. An alpha set by code is in percent, cut to 256ths.
+Names of properties are SWF's: 2 the x scale, 4 the frame, 6 alpha, 7 visible; others are not on the disc.
+
+Evidence: `tools/harness/compare_ui_play.py`, 13 of 13 claims in four scenarios, with lobby_Main and mainMenu, lobby_Extras and ExtrasMenu, lobby_Mission and
+MissionBriefing (each pair at once, sharing variables) and IntelDatabase. Draws of each frame are compared as in `compare_ui.py`, with all of a
+surface's textures by number. A press is seen one frame after it was given to PPSSPP; a frame more or less does not fit in any scenario. When a movie's first
+draw is its first or second step was found by which fits; texts of the program's variables and variables of scripts that the movies do not
+set are given from PPSSPP. The orders above were found by what did not fit: code before timelines (alphas and texts were a frame early), handlers last
+(menus that send from a handler were a frame early).
+
+Not compared: Deploy and the campaign's map, whose code waits for the program's `OpsMap_` variables; the HUD; popups; the keyboard. All 100 movies run 400 steps
+in the engine with buttons pressed and nothing given, without an unknown opcode, a bad jump or a loop (static, `disc_movies`).
 
 ## Popups
 

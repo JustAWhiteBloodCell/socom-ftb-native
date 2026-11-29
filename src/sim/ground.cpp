@@ -71,10 +71,8 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 			if (!std::isnormal(length)) {
 				continue;  // without area
 			}
-			// Which way a polygon is wound says nothing, so it has two sides.
-			const float sign = triangle.normal[1] < 0 ? -1.0f : 1.0f;
 			for (float &value : triangle.normal) {
-				value *= sign / length;
+				value /= length;
 			}
 			const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
 			const auto [lowX, highX] = std::minmax({c[0][0], c[1][0], c[2][0]});
@@ -115,11 +113,11 @@ void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const
 	}
 }
 
-std::optional<Ground::Support> Ground::support(float x, float z, float highest, Over over) const {
+std::optional<Ground::Support> Ground::support(float x, float z, float highest) const {
 	constexpr float r = rules::kBody;
 	std::optional<Support> best, water;
 	near(x - r, z - r, x + r, z + r, [&](const Triangle &triangle) {
-		if (over == Over::NothingSteep && triangle.normal[1] > kUpright && triangle.normal[1] < rules::kGround) {
+		if (triangle.normal[1] < rules::kHolds) {
 			return;
 		}
 		auto &found = triangle.material == rules::kWater ? water : best;
@@ -134,12 +132,10 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest, 
 		};
 		const auto &c = triangle.corners;
 		const Vector &n = triangle.normal;
-		if (n[1] > kUpright) {
-			const float px = x - r * n[0], pz = z - r * n[2];
-			if (insideFromAbove(c, px, pz)) {
-				const float py = c[0][1] - (n[0] * (px - c[0][0]) + n[2] * (pz - c[0][2])) / n[1];
-				touch(py + r * n[1], {px, py, pz}, true);
-			}
+		const float px = x - r * n[0], pz = z - r * n[2];
+		if (insideFromAbove(c, px, pz)) {
+			const float py = c[0][1] - (n[0] * (px - c[0][0]) + n[2] * (pz - c[0][2])) / n[1];
+			touch(py + r * n[1], {px, py, pz}, true);
 		}
 		for (std::size_t i = 0; i < 3; ++i) {
 			// On an edge the sphere is as high as the highest point over it that it can have: where the
@@ -184,26 +180,36 @@ std::optional<float> Ground::water(float x, float z, float lowest) const {
 	return best;
 }
 
-std::array<float, 2> Ground::clear(const Vector &center, float radius) const {
+std::array<float, 2> Ground::clear(const Vector &feet) const {
+	constexpr float radius = rules::kWall;
 	std::array<float, 2> move{};
 	float most = 1e-4f;  // Of the triangles, the one that asks for the farthest move.
-	near(center[0] - radius, center[2] - radius, center[0] + radius, center[2] + radius, [&](const Triangle &triangle) {
-		const Vector point = closestOnTriangle(triangle.corners, triangle.normal, center);
-		Vector away = sub(center, point);
-		const float flat = std::sqrt(away[0] * away[0] + away[2] * away[2]);
-		const float room = radius * radius - away[1] * away[1];
-		if (flat * flat >= room) {
+	near(feet[0] - radius, feet[2] - radius, feet[0] + radius, feet[2] + radius, [&](const Triangle &triangle) {
+		const Vector &n = triangle.normal;
+		if (triangle.material == rules::kWater || n[1] < rules::kCeiling) {
 			return;
 		}
-		if (flat < 1e-4f) {
-			// Right on it: out by its own direction, if that is sideways.
-			away = {triangle.normal[0], 0, triangle.normal[2]};
-		}
-		const float length = std::sqrt(away[0] * away[0] + away[2] * away[2]);
-		const float need = std::sqrt(room) - flat;
-		if (length > 1e-4f && need > most) {
-			most = need;
-			move = {away[0] / length * need, away[2] / length * need};
+		for (const float height : rules::kWallHeights) {
+			const Vector center{feet[0], feet[1] + height, feet[2]};
+			const Vector point = closestOnTriangle(triangle.corners, n, center);
+			Vector away = sub(center, point);
+			const float off = std::sqrt(dot(away, away));
+			if (off >= radius || dot(n, sub(center, triangle.corners[0])) <= 0) {
+				continue;
+			}
+			const bool face = dot(away, n) > 0.999f * off;
+			const float up = away[1] / radius;
+			// The faces that hold are what is walked on. Edges are gone over or under.
+			if (face ? n[1] >= rules::kHolds : up > rules::kOver || up < rules::kUnder) {
+				continue;
+			}
+			const float flat = std::sqrt(away[0] * away[0] + away[2] * away[2]);
+			// Out of a face until it is as far as the radius, out of an edge at the height that it has.
+			const float need = face ? (radius - off) / flat * off : std::sqrt(radius * radius - away[1] * away[1]) - flat;
+			if (need > most) {
+				most = need;
+				move = {away[0] / flat * need, away[2] / flat * need};
+			}
 		}
 	});
 	return move;

@@ -1,7 +1,8 @@
-#include "ui/still.h"
+#include "ui/code.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace socom::ui {
 
@@ -44,13 +45,17 @@ const MovieKey *keyAt(const formats::MovieLayer &layer, std::uint16_t frame) {
 	return after == layer.keys.begin() ? nullptr : &*std::prev(after);
 }
 
-class Stage {
+class Painter {
 public:
-	Stage(const formats::MovieLibrary &library, const Movie &movie, const formats::Texts *texts, const Still &still)
-		: library_(library), movie_(movie), texts_(texts), still_(still) {}
+	using ValueOf = std::function<std::optional<std::string>(std::string_view)>;
 
-	std::expected<std::vector<Draw>, Error> draw() {
-		timeline(movie_.main, still_.frame, {}, {256, 256, 256, 256}, "");
+	Painter(const formats::MovieLibrary &library, const Movie &movie, const formats::Texts *texts, ValueOf values)
+		: library_(library), movie_(movie), texts_(texts), values_(std::move(values)) {}
+
+	// One of the two says what clips are like.
+	std::expected<std::vector<Draw>, Error> draw(const Still *still, const Instance *root) {
+		still_ = still;
+		timeline(movie_.main, still != nullptr ? still->frame : root->frame, {}, {256, 256, 256, 256}, "", root);
 		if (tooMuch_) {
 			return std::unexpected(Error{formats::ErrorCode::Unsupported, "movie shows more than is sensible"});
 		}
@@ -58,8 +63,11 @@ public:
 	}
 
 private:
-	void timeline(const Timeline &one, std::uint16_t frame, const MovieMatrix &matrix, const Tint &tint, const std::string &path) {
-		for (const formats::MovieLayer &layer : one.layers) {
+	// instance: of this timeline, if a player has it.
+	void timeline(const Timeline &one, std::uint16_t frame, const MovieMatrix &matrix, const Tint &tint, const std::string &path,
+				  const Instance *instance) {
+		for (std::size_t at = 0; at < one.layers.size(); ++at) {
+			const formats::MovieLayer &layer = one.layers[at];
 			const MovieKey *key = keyAt(layer, frame);
 			if (key == nullptr) {
 				continue;
@@ -71,29 +79,71 @@ private:
 				return;
 			}
 			const auto [kind, index] = movie_.dictionary[key->thing];
-			const MovieMatrix own = product(matrix, movie_.matrices[key->matrix]);
+			const MovieMatrix &placed = movie_.matrices[key->matrix];
 			Tint color{};
 			for (std::size_t i = 0; i < 4; ++i) {
 				color[i] = std::clamp(tint[i] * movie_.colors[key->color][i] >> 8, 0, kMaxTint);
 			}
-			const std::string here = path.empty() ? std::to_string(layer.depth) : path + "/" + std::to_string(layer.depth);
 			++depth_;
 			switch (kind) {
-			case ThingKind::Shape: shape(index, own, color); break;
-			case ThingKind::Text: text(movie_.texts[index], own, color); break;
-			case ThingKind::Clip: nested(movie_.clips[index], own, color, here); break;
-			case ThingKind::Button: nested(movie_.buttons[index].states, own, color, here); break;
+			case ThingKind::Shape: shape(index, product(matrix, placed), color); break;
+			case ThingKind::Text: text(movie_.texts[index], product(matrix, placed), color); break;
+			case ThingKind::Clip:
+			case ThingKind::Button: {
+				const Timeline &inner = kind == ThingKind::Clip ? movie_.clips[index] : movie_.buttons[index].states;
+				const std::string here = path.empty() ? std::to_string(layer.depth) : path + "/" + std::to_string(layer.depth);
+				if (instance == nullptr) {
+					fromStill(inner, product(matrix, placed), color, here);
+				} else {
+					fromPlayer(inner, matrix, placed, color, here, *instance, at);
+				}
+				break;
+			}
 			default: break;
 			}
 			--depth_;
 		}
 	}
 
-	void nested(const Timeline &one, const MovieMatrix &matrix, Tint tint, const std::string &path) {
-		const auto found = still_.clips.find(path);
-		const ClipState state = found == still_.clips.end() ? ClipState{} : found->second;
+	void fromStill(const Timeline &inner, const MovieMatrix &matrix, Tint tint, const std::string &path) {
+		ClipState state;
+		if (still_ != nullptr) {
+			if (const auto found = still_->clips.find(path); found != still_->clips.end()) {
+				state = found->second;
+			}
+		}
 		tint[3] = std::min(tint[3] * std::min<int>(state.alpha, 256) >> 8, kMaxTint);
-		timeline(one, state.frame, matrix, tint, path);
+		timeline(inner, state.frame, matrix, tint, path, nullptr);
+	}
+
+	void fromPlayer(const Timeline &inner, const MovieMatrix &matrix, MovieMatrix placed, Tint tint, const std::string &path, const Instance &parent,
+					std::size_t layer) {
+		const auto child = std::ranges::lower_bound(parent.children, layer, {}, &Instance::layer);
+		if (child == parent.children.end() || child->layer != layer || !child->visible) {
+			return;
+		}
+		if (child->x) {
+			placed.x = *child->x * kPixel;
+		}
+		if (child->y) {
+			placed.y = *child->y * kPixel;
+		}
+		// A scale that code sets is in place of the key's, along the same direction.
+		const auto stretch = [](double &p, double &q, double percent) {
+			const double length = std::hypot(p, q);
+			p = length > 0 ? p / length * percent / 100 : percent / 100;
+			q = length > 0 ? q / length * percent / 100 : 0;
+		};
+		if (child->scaleX) {
+			stretch(placed.a, placed.b, *child->scaleX);
+		}
+		if (child->scaleY) {
+			stretch(placed.d, placed.c, *child->scaleY);
+		}
+		if (child->alpha) {
+			tint[3] = tint[3] * static_cast<int>(*child->alpha * 256 / 100) >> 8;
+		}
+		timeline(inner, child->frame, product(matrix, placed), tint, path, &*child);
 	}
 
 	void shape(std::size_t index, const MovieMatrix &m, const Tint &tint) {
@@ -117,17 +167,17 @@ private:
 		}
 	}
 
-	std::string_view shown(const formats::TextField &field) const {
+	std::string shown(const formats::TextField &field) const {
 		if (field.variable) {
-			if (const auto found = still_.values.find(std::string(movie_.string(*field.variable))); found != still_.values.end()) {
-				return found->second;
+			if (auto value = values_(movie_.string(*field.variable))) {
+				return std::move(*value);
 			}
 		}
 		if (field.firstString) {
-			return movie_.string(*field.firstString);
+			return std::string(movie_.string(*field.firstString));
 		}
 		if (field.firstText != 0 && texts_ != nullptr) {
-			return texts_->find(movie_.hashes[field.firstText - 1u]).value_or(std::string_view{});
+			return std::string(texts_->find(movie_.hashes[field.firstText - 1u]).value_or(std::string_view{}));
 		}
 		return {};
 	}
@@ -189,7 +239,7 @@ private:
 			const double x = static_cast<double>(placed.x) - clip->box[0];
 			const double y = static_cast<double>(placed.line) * field.size - clip->box[1];
 			inPicture_ = true;
-			timeline(*clip, 0, product(m, {1, 0, 0, 1, x, y}), tint, "{" + placed.name);
+			timeline(*clip, 0, product(m, {1, 0, 0, 1, x, y}), tint, "{" + placed.name, nullptr);
 			inPicture_ = false;
 		}
 	}
@@ -197,7 +247,8 @@ private:
 	const formats::MovieLibrary &library_;
 	const Movie &movie_;
 	const formats::Texts *texts_;
-	const Still &still_;
+	ValueOf values_;
+	const Still *still_ = nullptr;
 	std::vector<Draw> draws_;
 	std::size_t steps_ = 0;
 	std::size_t vertices_ = 0;
@@ -210,7 +261,22 @@ private:
 
 std::expected<std::vector<Draw>, Error> drawStill(const formats::MovieLibrary &library, const formats::Movie &movie, const formats::Texts *texts,
 												  const Still &still) {
-	return Stage(library, movie, texts, still).draw();
+	const auto values = [&](std::string_view name) -> std::optional<std::string> {
+		const auto found = still.values.find(std::string(name));
+		return found == still.values.end() ? std::nullopt : std::optional(found->second);
+	};
+	return Painter(library, movie, texts, values).draw(&still, nullptr);
+}
+
+std::expected<std::vector<Draw>, Error> Player::draw(const PlayerState &state, const Host &host) const {
+	const auto values = [&](std::string_view name) -> std::optional<std::string> {
+		if (const auto given = host.get(plainName(name))) {
+			return toText(*given);
+		}
+		const auto found = state.variables.find(plainName(name));
+		return found == state.variables.end() ? std::nullopt : std::optional(toText(found->second));
+	};
+	return Painter(library_, movie_, texts_, values).draw(nullptr, &state.root);
 }
 
 }  // namespace socom::ui

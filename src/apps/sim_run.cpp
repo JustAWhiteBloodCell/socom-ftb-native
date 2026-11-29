@@ -2,6 +2,7 @@
 // how many steps, the stick's x and y as bytes, and L, R, triangle and right as 0 or 1.
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 
 #include "assets/library.h"
 #include "sim/rules.h"
@@ -10,18 +11,29 @@
 using namespace socom;
 
 int main(int argc, char **argv) {
-	if (argc != 8) {
-		std::fprintf(stderr, "usage: sim_run IMAGE FILE X Y Z YAW STANCE\n");
+	if (argc != 8 && argc != 9) {
+		std::fprintf(stderr, "usage: sim_run IMAGE FILE X Y Z YAW STANCE [POLYGONS]\n");
 		return 2;
 	}
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string());
 	auto library = store ? assets::Library::open(argv[1], std::move(*store)) : std::unexpected(disc::Error{});
 	const auto entries = library ? (*library)->entries(argv[2]) : std::unexpected(disc::Error{});
-	const auto polygons = entries && !entries->empty() ? (*library)->collision(argv[2], entries->front().index) : std::unexpected(disc::Error{});
+	auto polygons = entries && !entries->empty() ? (*library)->collision(argv[2], entries->front().index) : std::unexpected(disc::Error{});
 	if (!polygons) {
 		std::fprintf(stderr, "no collision: %s\n", polygons.error().message.c_str());
 		return 1;
+	}
+	if (argc == 9) {
+		// More to walk on, one polygon a line: how many corners, then the corners.
+		std::ifstream in(argv[8]);
+		for (std::size_t corners = 0; in >> corners && corners <= 8;) {
+			formats::CollisionPolygon polygon;
+			for (std::size_t i = 0; i < corners; ++i) {
+				in >> polygon.corners.emplace_back()[0] >> polygon.corners.back()[1] >> polygon.corners.back()[2];
+			}
+			polygons->push_back(polygon);
+		}
 	}
 	const sim::Ground ground(*polygons);
 	const auto number = [&](int i) { return std::strtof(argv[i], nullptr); };

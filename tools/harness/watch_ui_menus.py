@@ -197,8 +197,10 @@ def check(disc, directory):
             got = len(lines(psp, libs, helped, text))
             claims.check(got == rows, f"{what}: {got} lines")
         # A wide word, and then one as long as it takes: where the text goes on in a second line.
-        kept = [n for n in range(9) if len(lines(psp, libs, helped, b"A" * 10 + b" " + b"A" * 10 + b"i" * n)) == 1]
-        claims.check(kept == [0, 1], "a line of 2,120 units is kept and one of 2,180 broken, with room for 2,250 less 80")
+        kept = [n for n in range(4) if len(lines(psp, libs, helped, b"A" * 10 + b" " + b"A" * 10 + b"'" * n)) == 1]
+        claims.check(kept == [0, 1, 2], "a first line of 2,140 units is kept and one of 2,180 broken, with room for 2,250")
+        kept = [n for n in range(6) if len(lines(psp, libs, helped, b"A" * 15 + b" " + b"A" * 10 + b" " + b"A" * 9 + b"'" * n)) == 2]
+        claims.check(kept == [0, 1, 2, 3], f"after a break one of 2,080 is kept and one of 2,120 broken: {kept}")
     return claims.done()
 
 
