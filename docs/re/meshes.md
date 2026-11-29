@@ -22,7 +22,7 @@ State blocks are 140 bytes each and start at 80, the second group right after th
 with command 20. After the last block come the draw lists, one per block (both groups), each at the next multiple of 64. The
 bytes between two lists are not always zero, so find a list by its alignment and never by scanning. A list is
 a vertex format (12) first, then only vertex, address, base, offset and draw commands, at least one draw in
-the first list, and a return (confirmed). What the second group is for is a guess: a second material pass.
+the first list, and a return (confirmed). What the second group is for is unknown; it is not a pass after the others ([fog.md](fog.md)).
 
 ## Vertices, FTB2
 
@@ -51,6 +51,7 @@ unweighted meshes more than 98% of triangles that are counterclockwise from the 
 
 | Offset | Meaning | Confidence |
 |---|---|---|
+| 04 | Command 1F: fog on | confirmed |
 | 0C | Command 1D: hide back faces | confirmed |
 | 14 | Command E7: 1 stops depth writes | confirmed |
 | 74 | Hash of the texture ([textures.md](textures.md)) | confirmed |
@@ -100,5 +101,5 @@ then the box, found the bones in front.
 
 - Where FTB1 keeps its draw lists. Word 70 is 80 plus a multiple of 180 for 10,183 of 11,073 objects, but no
   clean draw list starts there.
-- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)). FTB1 vertices. The bones themselves.
+- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)). FTB1 vertices.
 - Most of the second table's objects. They are scene nodes ([levels.md](levels.md)).

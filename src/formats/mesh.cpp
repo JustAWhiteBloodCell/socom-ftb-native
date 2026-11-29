@@ -126,6 +126,7 @@ Material readMaterial(std::span<const std::byte> block) {
 	material.texture = le32(block, 0x74);
 	material.culled = (le32(block, 0x0C) & 1) != 0;
 	material.writesDepth = (le32(block, 0x14) & 1) == 0;
+	material.fogged = (le32(block, 0x04) & 1) != 0;
 	material.uvScale = {readFloat(block, 0x100), readFloat(block, 0x104)};
 	material.uvOffset = {readFloat(block, 0x108), readFloat(block, 0x10C)};
 	const std::uint32_t color = le32(block, 0xFC);
@@ -210,7 +211,11 @@ std::array<float, 3> position(std::span<const std::byte> object, const DrawList 
 MeshVertex vertex(std::span<const std::byte> object, const DrawList &list, std::size_t index) {
 	const VertexFormat &format = list.format;
 	const std::size_t at = list.vertices + format.stride * index;
-	MeshVertex out{.position = position(object, list, index), .uv = {}, .color = std::nullopt, .normal = std::nullopt};
+	MeshVertex out{.weights = {}, .position = position(object, list, index), .uv = {}, .color = std::nullopt, .normal = std::nullopt};
+	// Only 8-bit weights are on the disc.
+	for (std::size_t i = 0; i < format.weights && (format.bits >> 9 & 3) == 1; ++i) {
+		out.weights[i] = static_cast<float>(std::to_integer<std::uint32_t>(object[at + i])) / 128;
+	}
 	for (std::size_t axis = 0; axis < 2; ++axis) {
 		const std::size_t uv = at + format.uv;
 		const auto byteAt = [&](std::size_t i) { return std::to_integer<std::uint32_t>(object[uv + i]); };

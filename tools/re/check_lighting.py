@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """usage: check_lighting.py DIRECTORY
 
-Check every claim marked confirmed and static in docs/re/lighting.md on all UNIV entries of FTB2.
+Check every claim marked confirmed and static in docs/re/lighting.md and fog.md on all UNIV entries of FTB2.
 """
 import collections
 import math
@@ -17,6 +17,13 @@ def universes(data):
         if data[at + 64:at + 68] == b"UNIV":
             offset, size = struct.unpack_from("<2I", data, at + 72)
             yield data[base + offset:base + offset + size]
+
+
+def fog_of(entry):
+    """(color, start, end, far, end again) of an entry."""
+    at, = struct.unpack_from("<I", entry, 0x180)
+    end, far, start, again = struct.unpack_from("<4f", entry, at + 0x1AC)
+    return struct.unpack_from("<3f", entry, at + 0x160), start, end, far, again
 
 
 def main():
@@ -36,6 +43,9 @@ def main():
             claim(all(0 < math.hypot(*v[:3]) < 1e4 for v in vectors[:3]), "the first three are directions, not zero")
             colors = (vectors[3], vectors[4], vectors[6])  # the third light's is never used, and nonsense in one entry
             claim(all(0 <= x <= 1 and abs(x * 255 - round(x * 255)) < 0.02 for v in colors for x in v[:3]), "70, 80 and A0 are colors, whole 255ths from 0 to 1")
+            color, start, end, far, again = fog_of(entry)
+            claim(all(0 <= c <= 1 and abs(c * 255 - round(c * 255)) < 0.02 for c in color), "the fog color is whole 255ths from 0 to 1")
+            claim(0 <= start < end <= far and end == again, "fog starts before it ends, no farther than what is seen")
             distinct.add(entry[0x40:0xB0])
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")

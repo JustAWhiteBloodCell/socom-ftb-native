@@ -45,7 +45,7 @@ std::expected<Picture, render::Error> draw(render::Renderer &renderer, const std
 										   const std::vector<std::uint32_t> &indices, const render::Material &material = {},
 										   const render::Matrix &transform = kIdentity, std::array<float, 4> clear = {0, 0, 0, 1}) {
 	const render::Batch batch{0, static_cast<std::uint32_t>(indices.size()), material};
-	return renderer.render({vertices, indices, transform, clear, {&batch, 1}});
+	return renderer.render({vertices, indices, transform, clear, {&batch, 1}, {}});
 }
 
 std::size_t colors(const Picture &p) {
@@ -116,7 +116,7 @@ void testMaterials(render::Renderer &renderer, const std::string &name) {
 	quad(vertices, indices, 0, -1, 1, 1, 0.5f, {200, 20, 0, 128});
 	const auto blended = [&](Blend blend) {
 		const std::array<render::Batch, 2> batches{{{0, 6, {}}, {6, 6, {.blend = blend}}}};
-		return renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, batches});
+		return renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, batches, {}});
 	};
 	const struct {
 		Blend blend;
@@ -145,7 +145,7 @@ void testMaterials(render::Renderer &renderer, const std::string &name) {
 	quad(depth, depthIndices, -1, -1, 1, 1, 0.7f, kGreen);
 	for (const bool write : {true, false}) {
 		const std::array<render::Batch, 2> batches{{{0, 6, {.writeDepth = write}}, {6, 6, {}}}};
-		const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches});
+		const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches, {}});
 		check(p && at(*p, 0, 0) == (write ? kRed : kGreen), name + " depth writes");
 	}
 	// A discarded pixel must not hide what is behind it, either. Alpha 1 stays.
@@ -156,7 +156,7 @@ void testMaterials(render::Renderer &renderer, const std::string &name) {
 				depth[i].color[3] = alpha;
 			}
 			const std::array<render::Batch, 2> batches{{{0, 6, {.discardClear = discard}}, {6, 6, {}}}};
-			const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches});
+			const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches, {}});
 			check(p && at(*p, 0, 0)[0] == (discard && alpha == 0 ? 0 : 255), name + " discard");
 		}
 	}
@@ -181,10 +181,38 @@ void testMaterials(render::Renderer &renderer, const std::string &name) {
 
 	const std::array<render::Batch, 1> past{{{6, 9, {}}}}, odd{{{0, 4, {}}}}, far{{{13, 0xFFFFFFFF, {}}}};
 	for (const auto &bad : {past, odd, far}) {
-		check(!renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, bad}), name + " bad batch");
+		check(!renderer.render({vertices, indices, kIdentity, {0, 0, 0, 1}, bad, {}}), name + " bad batch");
 	}
-	const auto none = renderer.render({vertices, indices, kIdentity, {0, 1, 0, 1}, {}});
+	const auto none = renderer.render({vertices, indices, kIdentity, {0, 1, 0, 1}, {}, {}});
 	check(none && at(*none, 0, 0) == kGreen, name + " no batches");
+}
+
+void testFog(render::Renderer &renderer, const std::string &name) {
+	// Fog: w is made to be 10 + 10 x, so 0 on the left and 20 on the right. From 5 to 15 it goes from none to all.
+	render::Matrix deep = kIdentity;
+	deep[3] = 10;
+	deep[15] = 10;
+	std::vector<Vertex> sheet;
+	std::vector<std::uint32_t> sheetIndices;
+	// Clip space is divided by w, so that this fills the picture from x -0.5 to 1.
+	for (const auto &[x, y] : {std::pair{-0.5f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-0.5f, 1.0f}}) {
+		const float w = 10 + 10 * x;
+		sheet.push_back({{x, y * w, 0}, {200, 0, 0, 255}});
+	}
+	sheetIndices = {0, 1, 2, 0, 2, 3};
+	const auto foggy = [&](bool fogged, render::Fog fog) {
+		const render::Batch batch{0, 6, {.fogged = fogged}};
+		return renderer.render({sheet, sheetIndices, deep, {0, 0, 0, 1}, {&batch, 1}, fog});
+	};
+	// The left edge is at w 5 and the right one at w 20, on the picture at -0.1 and 0.05.
+	const render::Fog fog{{0, 0, 1}, 5, 15};
+	const auto seen = foggy(true, fog), off = foggy(false, fog), none = foggy(true, {}), odd = foggy(true, {{0, 0, 1}, 15, 5});
+	check(seen && at(*seen, -0.098f, 0)[0] > 190 && at(*seen, 0.048f, 0)[0] < 30 && at(*seen, 0.048f, 0)[2] > 220, name + " fog grows with distance");
+	// It is worked out at the corners, where it is none and all, and runs evenly between them. Worked out for each pixel, w 10
+	// would be half in fog instead of a third.
+	check(seen && std::abs(at(*seen, 0, 0)[0] - 133) < 8, name + " fog of corners");
+	check(off && at(*off, 0.048f, 0) == Color{200, 0, 0, 255} && none && at(*none, 0.048f, 0) == Color{200, 0, 0, 255} && odd &&
+			  at(*odd, 0.048f, 0) == Color{200, 0, 0, 255}, name + " no fog");
 }
 
 void testMode(const render::Device &device, const render::Settings &settings, const std::string &name) {
@@ -227,6 +255,7 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 
 	testTextures(*renderer, name);
 	testMaterials(*renderer, name);
+	testFog(*renderer, name);
 
 	// Far more than the small scenes before it needed: the buffers have to grow.
 	std::vector<Vertex> many;
@@ -238,7 +267,7 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	const auto grown = draw(*renderer, many, manyIndices);
 	check(grown && at(*grown, 0.75f, 0.75f) == kGreen && at(*grown, -0.85f, -0.85f) == kRed, name + " larger scene");
 
-	const auto empty = renderer->render({{}, {}, kIdentity, {0, 1, 0, 1}, {}});
+	const auto empty = renderer->render({{}, {}, kIdentity, {0, 1, 0, 1}, {}, {}});
 	check(empty && colors(*empty) == 1 && at(*empty, 0, 0) == kGreen, name + " empty scene");
 	const std::vector<std::uint32_t> bad{0, 1, 3}, partial{0, 1};
 	check(!draw(*renderer, slanted, bad), name + " index out of range");

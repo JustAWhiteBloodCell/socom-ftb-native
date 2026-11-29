@@ -24,6 +24,13 @@ struct Texture {
 };
 
 // One ASST or ISLE entry, ready to draw.
+// A mesh of an asset that is not a level, for posing it again.
+struct Piece {
+	std::vector<std::byte> object;
+	formats::Mesh mesh;
+	std::optional<formats::Skeleton> skeleton;
+};
+
 struct Asset {
 	convert::Model model;
 	std::map<std::uint32_t, Texture> textures;  // by hash, those the model uses
@@ -33,8 +40,14 @@ struct Asset {
 	std::size_t objects = 0;     // of a level: shown scene nodes with a mesh
 	std::size_t hidden = 0;      // and those that are hidden
 	std::size_t missingTextures = 0;
+	std::optional<formats::Fog> fog;  // of a level
+	std::vector<Piece> pieces;
+	std::optional<formats::Universe> universe;  // that lights them
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };
+
+// The model of an asset that is not a level, with its skinned meshes posed by a clip.
+[[nodiscard]] convert::Model posed(const Asset &asset, const formats::Clip &clip, float seconds);
 
 struct EntryInfo {
 	std::size_t index = 0;  // in its file
@@ -56,6 +69,9 @@ public:
 	// atStart: hide what a mission there starts without, as far as its files tell.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
 												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
+
+	// The clips of every BONE entry of the disc, in its order. Entries that cannot be read are left out.
+	[[nodiscard]] const std::vector<formats::Clip> &clips();
 
 	[[nodiscard]] const cache::Store &store() const { return store_; }
 
@@ -80,6 +96,7 @@ private:
 	cache::Store store_;
 	std::map<std::string, Records> fileRecords_;
 	std::optional<std::map<std::uint32_t, Place>> discIndex_;
+	std::optional<std::vector<formats::Clip>> clips_;
 	std::optional<std::vector<std::pair<std::string, formats::Universe>>> universes_;  // with the file of each
 };
 

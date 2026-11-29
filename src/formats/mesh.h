@@ -43,6 +43,7 @@ struct Material {
 	std::uint32_t texture = 0;  // hash of a texture record, 0 for none
 	bool culled = false;        // hide triangles that are clockwise seen from the viewer
 	bool writesDepth = true;
+	bool fogged = true;
 	std::array<float, 2> uvScale{1, 1};
 	std::array<float, 2> uvOffset{};  // where the game starts; it moves some
 	std::array<std::uint8_t, 4> color{255, 255, 255, 255};  // RGBA, for vertices without one
@@ -63,6 +64,7 @@ struct Mesh {
 [[nodiscard]] std::array<float, 3> position(std::span<const std::byte> object, const DrawList &list, std::size_t index);
 
 struct MeshVertex {
+	std::array<float, 8> weights{};  // as many as the format has
 	std::array<float, 3> position{};
 	std::array<float, 2> uv{};  // before the material's scale and offset
 	std::optional<std::array<std::uint8_t, 4>> color;  // RGBA

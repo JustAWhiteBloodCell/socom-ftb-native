@@ -51,7 +51,7 @@ struct Drawable {
 		}
 		for (const convert::Model::Batch &batch : asset.model.batches) {
 			const auto texture = out.textures.find(batch.material.texture);
-			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .discardClear = true};
+			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .fogged = batch.material.fogged, .discardClear = true};
 			material.blend = render::Blend::Mix;
 			if (texture != out.textures.end()) {
 				material.texture = &texture->second;
@@ -143,22 +143,28 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
+	"       socom_assets_view IMAGE FILE [--mode accurate|enhanced] [--play] [--no-fog] [--frames N] [--picture OUT.ppm [--matrix 16 NUMBERS]]\n"
 	"  --picture draws one picture without a window; --matrix gives its transform, column by column.\n"
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
 	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, H shows or\n"
-	"  hides what a mission starts without, Escape quits.\n";
+	"  hides what a mission starts without, T G play the next or previous animation, B stops it, F turns\n"
+	"  fog on and off, Escape quits.\n";
 
 }  // namespace
 
 int main(int argc, char **argv) {
 	long frames = -1;
+	bool play = false, foggy = true;
 	std::string image, wanted, picture;
 	std::optional<render::Matrix> matrix;
 	auto settings = render::Settings::enhanced();
 	for (int i = 1; i < argc; ++i) {
 		const std::string arg = argv[i];
-		if (arg == "--frames" && i + 1 < argc) {
+		if (arg == "--no-fog") {
+			foggy = false;
+		} else if (arg == "--play") {
+			play = true;
+		} else if (arg == "--frames" && i + 1 < argc) {
 			frames = std::strtol(argv[++i], nullptr, 10);
 		} else if (arg == "--picture" && i + 1 < argc) {
 			picture = argv[++i];
@@ -217,6 +223,7 @@ int main(int argc, char **argv) {
 	std::size_t entry = 0;
 	std::optional<std::size_t> mesh;
 	bool atStart = true;
+	std::optional<std::size_t> clip = play && !library.clips().empty() ? std::optional<std::size_t>(0) : std::nullopt;
 	assets::Asset asset;
 	const auto loadAsset = [&]() -> std::expected<void, std::string> {
 		auto loaded = library.load(file, entries[entry].index, mesh, atStart);
@@ -241,7 +248,14 @@ int main(int argc, char **argv) {
 		return fail(done.error());
 	}
 	Camera camera = Camera::over(asset.model);
-	const std::array<float, 4> clear{0.25f, 0.3f, 0.35f, 1};
+	const auto fog = [&]() -> render::Fog {
+		return foggy && asset.fog ? render::Fog{asset.fog->color, asset.fog->start, asset.fog->end} : render::Fog{};
+	};
+	// What is too far to see looks like the fog.
+	const auto clear = [&]() -> std::array<float, 4> {
+		const auto c = asset.fog ? asset.fog->color : std::array{0.25f, 0.3f, 0.35f};
+		return {c[0], c[1], c[2], 1};
+	};
 
 	if (!picture.empty()) {
 		auto device = render::Device::create({.instanceExtensions = {}});
@@ -250,7 +264,7 @@ int main(int argc, char **argv) {
 		}
 		auto renderer = render::Renderer::create(**device, settings);
 		auto drawable = renderer ? Drawable::make(*renderer, asset) : std::unexpected(renderer.error());
-		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear, drawable->batches})
+		auto drawn = drawable ? renderer->render({drawable->vertices, asset.model.indices, matrix.value_or(camera.matrix()), clear(), drawable->batches, fog()})
 							  : std::unexpected(drawable.error());
 		if (!drawn) {
 			return fail(drawn.error().message);
@@ -295,6 +309,7 @@ int main(int argc, char **argv) {
 		return fail(done.error().message);
 	}
 	for (long frame = 0; frames < 0 || frame < frames; ++frame) {
+		bool clipChanged = false;
 		bool reload = false, keepCamera = false, remakeRenderer = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -319,6 +334,16 @@ int main(int argc, char **argv) {
 					reload = true;
 					keepCamera = true;
 					break;
+				case SDLK_T:
+				case SDLK_G:
+					if (const std::size_t count = library.clips().size(); count != 0) {
+						const std::size_t step = event.key.key == SDLK_T ? 1 : count - 1;
+						clip = clip ? (*clip + step) % count : 0;
+						clipChanged = true;
+					}
+					break;
+				case SDLK_F: foggy = !foggy; break;
+				case SDLK_B: clip.reset(); break;
 				case SDLK_R: camera = Camera::over(asset.model); break;
 				case SDLK_N:
 				case SDLK_P:
@@ -355,12 +380,27 @@ int main(int argc, char **argv) {
 				return fail(done.error().message);
 			}
 		}
+		if (clipChanged) {
+			const formats::Clip &now = library.clips()[*clip];
+			std::printf("animation %zu of %zu: %08x, %zu frames, %.2f seconds\n", *clip + 1, library.clips().size(), now.hash, now.frames,
+						static_cast<double>(now.seconds));
+			std::fflush(stdout);
+		}
+		// Only vertices move: the triangles and materials stay as they are.
+		const convert::Model moved = clip && !asset.pieces.empty()
+										 ? assets::posed(asset, library.clips()[*clip], static_cast<float>(SDL_GetTicks()) / 1000)
+										 : convert::Model{};
+		const convert::Model &shown = moved.vertices.empty() ? asset.model : moved;
+		for (std::size_t i = 0; i < drawable->vertices.size(); ++i) {
+			drawable->vertices[i].position = shown.vertices[i].position;
+			drawable->vertices[i].color = shown.vertices[i].color;
+		}
 		const bool *keys = SDL_GetKeyboardState(nullptr);
 		const auto axis = [&](SDL_Scancode plus, SDL_Scancode minus) { return (keys[plus] ? 1.0f : 0.0f) - (keys[minus] ? 1.0f : 0.0f); };
 		camera.move(axis(SDL_SCANCODE_W, SDL_SCANCODE_S), axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q));
 		camera.yaw += axis(SDL_SCANCODE_RIGHT, SDL_SCANCODE_LEFT) * 0.03f;
 		camera.pitch = std::clamp(camera.pitch + axis(SDL_SCANCODE_UP, SDL_SCANCODE_DOWN) * 0.03f, -1.55f, 1.55f);
-		if (auto done = (*window)->present(*renderer, {drawable->vertices, asset.model.indices, camera.matrix(), clear, drawable->batches}); !done) {
+		if (auto done = (*window)->present(*renderer, {drawable->vertices, asset.model.indices, camera.matrix(), clear(), drawable->batches, fog()}); !done) {
 			return fail(done.error().message);
 		}
 	}

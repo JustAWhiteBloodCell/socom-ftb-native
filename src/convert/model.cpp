@@ -11,6 +11,28 @@ constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};
 
 constexpr unsigned kTriangles = 3, kStrip = 4, kFan = 5;
 
+// Moves a vertex by its bones, as the PSP does: the weights are not made to add up to 1.
+void skin(formats::MeshVertex &v, const formats::DrawList &list, std::span<const Matrix> bones) {
+	if (list.bones.empty()) {
+		return;
+	}
+	const auto position = v.position;
+	const auto normal = v.normal.value_or(std::array<float, 3>{});
+	std::array<float, 3> moved{}, turned{};
+	for (std::size_t i = 0; i < list.bones.size(); ++i) {
+		const Matrix &m = list.bones[i] < bones.size() ? bones[list.bones[i]] : formats::node::kIdentity;
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			const float part = normal[0] * m[axis] + normal[1] * m[4 + axis] + normal[2] * m[8 + axis];
+			turned[axis] += v.weights[i] * part;
+			moved[axis] += v.weights[i] * (position[0] * m[axis] + position[1] * m[4 + axis] + position[2] * m[8 + axis] + m[12 + axis]);
+		}
+	}
+	v.position = moved;
+	if (v.normal) {
+		v.normal = turned;
+	}
+}
+
 // Adds the triangles of one draw, whose first vertex is at base.
 void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, std::uint32_t base) {
 	const std::uint32_t triangles = draw.primitive == kTriangles ? draw.count / 3u : draw.count < 3 ? 0 : draw.count - 2u;
@@ -28,14 +50,18 @@ void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, 
 
 }  // namespace
 
-void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe) {
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe,
+			std::span<const Matrix> bones) {
 	for (std::size_t i = 0; i < mesh.lists.size(); ++i) {
 		const formats::DrawList &list = mesh.lists[i];
 		const formats::Material &material = mesh.materials[i];
 		const auto base = static_cast<std::uint32_t>(model.vertices.size());
 		const auto first = static_cast<std::uint32_t>(model.indices.size());
 		for (std::size_t v = 0; v < list.count; ++v) {
-			const formats::MeshVertex in = vertex(object, list, v);
+			formats::MeshVertex in = vertex(object, list, v);
+			if (!bones.empty()) {
+				skin(in, list, bones);
+			}
 			Model::Vertex out{in.position, material.color, {}};
 			if (universe != nullptr && in.normal && (list.format.weights != 0 || !in.color)) {
 				const auto lit = light(*universe, *in.normal, kWhite, 1);

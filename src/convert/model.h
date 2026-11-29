@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "convert/pose.h"
 #include "formats/level.h"
 #include "formats/mesh.h"
 #include "formats/universe.h"
@@ -29,10 +30,12 @@ struct Model {
 	std::size_t otherPrimitives = 0;  // draws of points, lines and sprites, which are left out
 };
 
-// Adds every list of a mesh. Skinned meshes get the pose they are stored in. With a universe, weighted lists
+// Adds every list of a mesh. Weighted vertices are moved by the bones, or stay as
+// they are stored if there are none. With a universe, weighted lists
 // and those without vertex colors get its light, at full brightness. All others, and everything without one, get
 // their vertex colors or else the material's.
-void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe = nullptr);
+void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe = nullptr,
+			std::span<const Matrix> bones = {});
 
 // The same, moved by a placement and with its color.
 void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Placement &placement);

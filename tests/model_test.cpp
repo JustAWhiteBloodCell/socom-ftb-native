@@ -6,6 +6,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 
 #include "assets/library.h"
 #include "convert/lighting.h"
@@ -342,6 +343,32 @@ void testUniverse() {
 	Bytes third = good;
 	put(third, 0x90, 0xBF800000);
 	check(formats::parseUniverse(third).has_value(), "the third light does not matter");
+	check(u && !u->fog, "no fog");
+	Bytes misty = good;
+	misty.resize(0x200 + 0x1B8);
+	put(misty, 0x180, 0x200);
+	for (std::size_t i = 0; i < 3; ++i) {
+		putFloat(misty, 0x200 + 0x160 + 4 * i, 0.25f * static_cast<float>(i));
+	}
+	putFloat(misty, 0x200 + 0x1AC, 900);
+	putFloat(misty, 0x200 + 0x1B0, 1000);
+	putFloat(misty, 0x200 + 0x1B4, 300);
+	const auto fog = formats::parseUniverse(misty);
+	check(fog && fog->fog && fog->fog->color == std::array{0.0f, 0.25f, 0.5f} && fog->fog->start == 300 && fog->fog->end == 900, "fog");
+	const auto clear = [&](const std::string &what, const std::function<void(Bytes &)> &change) {
+		Bytes changed = misty;
+		change(changed);
+		const auto result = formats::parseUniverse(changed);
+		check(result && !result->fog, what);
+	};
+	clear("object outside", [](Bytes &b) { put(b, 0x180, 0x201); });
+	clear("object far outside", [](Bytes &b) { put(b, 0x180, 0xFFFFFFFF); });
+	clear("fog that is cut", [](Bytes &b) { b.pop_back(); });
+	clear("fog color", [](Bytes &b) { putFloat(b, 0x360, 1.5f); });
+	clear("fog before the camera", [](Bytes &b) { putFloat(b, 0x3B4, -1); });
+	clear("fog that ends where it starts", [](Bytes &b) { putFloat(b, 0x3B4, 900); });
+	clear("fog without an end", [](Bytes &b) { put(b, 0x3AC, 0x7F800000); });
+	clear("fog that is no number", [](Bytes &b) { put(b, 0x3AC, 0x7FC00000); });
 	good.pop_back();
 	check(!formats::parseUniverse(good), "cut");
 }
@@ -381,6 +408,35 @@ void testModel() {
 	check(moved.vertices[5].color == std::array<std::uint8_t, 4>{1, 0, 0, 255} && moved.vertices[4].color == std::array<std::uint8_t, 4>{0, 0, 0, 255}, "placed color");
 	check(moved.batches.size() == 2 && moved.batches[1].first == 3, "placed batch");
 
+	// Two bones: one moves by 100, the other by 10. Weights are 128ths and need not add up.
+	Bytes jointed = makeMesh({{0x40003}, 0, true, true});
+	const std::size_t start = formats::parseMesh(jointed)->lists[0].vertices;
+	put(jointed, 0x80 + 0x140, 0x12000000 | 0x182 | 7u << 2 | 1u << 9 | 1u << 14);
+	jointed[start - 4] = std::byte{1};
+	jointed[start - 3] = std::byte{0};
+	for (std::size_t i = 0; i < 3; ++i) {
+		jointed[start + 24 * i] = std::byte{64};
+		jointed[start + 24 * i + 1] = static_cast<std::byte>(i == 0 ? 64 : 32);
+	}
+	const auto shift = [](float x) {
+		convert::Matrix m = formats::node::kIdentity;
+		m[12] = x;
+		return m;
+	};
+	const std::vector<convert::Matrix> bones{shift(100), shift(10)};
+	convert::Model skin;
+	convert::append(skin, jointed, *formats::parseMesh(jointed), nullptr, bones);
+	// Half of (x + 10) plus half, or a quarter, of (x + 100).
+	check(skin.vertices[0].position == std::array{55.0f, 1.0f, 2.0f}, "skinned");
+	check(skin.vertices[1].position == std::array{0.75f * 10 + 5 + 25, 0.75f * 11, 0.75f * 12}, "weights are not made to add up");
+	convert::Model few;
+	convert::append(few, jointed, *formats::parseMesh(jointed), nullptr, std::span(bones).first(1));
+	check(few.vertices[0].position == std::array{50.0f, 1.0f, 2.0f}, "a bone that is not there does not move");
+	convert::Model plain;
+	const Bytes rigid = makeMesh({{0x40003}});
+	convert::append(plain, rigid, *formats::parseMesh(rigid), nullptr, bones);
+	check(plain.vertices[2].position == std::array{20.0f, 21.0f, 22.0f}, "unweighted vertices stay");
+
 	convert::Model two;
 	for (int i = 0; i < 2; ++i) {
 		const Bytes object = makeMesh({{0x40003}});
@@ -397,6 +453,9 @@ Bytes makeUniverse(float ambient) {
 		putFloat(out, 0x50 + i, 1);
 		putFloat(out, 0xA0 + i, ambient);
 	}
+	out.resize(0x200 + 0x1B8);
+	put(out, 0x180, 0x200);
+	putFloat(out, 0x3AC, 900);
 	return out;
 }
 
@@ -423,6 +482,12 @@ void testLights() {
 		check(lights(both, "A.ZDB", 1) == "A.ZDB" && lights(both, "SUB/Y.ZDB", 1) == "SUB/Y.ZDB", "its own directory's");
 		check(lights(both, "SUB/X.ZDB", 0) == "SUB/Y.ZDB", "from another file there");
 		check(lights(both, "A.ZDB", 2).empty(), "a level has none");
+		const auto here = (*both)->load("A.ZDB", 2), model_ = (*both)->load("A.ZDB", 1);
+		check(here && here->fog && here->fog->end == 900 && model_ && !model_->fog, "a level has its directory's fog");
+	}
+	if (auto lone = open("lone.iso", makeDisc({{"A.ZDB;1", one}}, {{"X.ZDB;1", makeZdb({{"ISLE", level}})}}))) {
+		const auto there = (*lone)->load("SUB/X.ZDB", 0);
+		check(there && !there->fog, "but not another directory's");
 	}
 	if (auto first = open("first.iso", makeDisc({{"A.ZDB;1", one}}, {{"X.ZDB;1", other}}))) {
 		check(lights(first, "SUB/X.ZDB", 0) == "A.ZDB", "the first on the disc");

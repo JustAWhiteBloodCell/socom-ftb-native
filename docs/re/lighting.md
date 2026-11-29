@@ -11,6 +11,7 @@ three frames of one mission; `tools/harness/compare_lighting.py` against PPSSPP'
 | 40, 50, 60 | Directions that three lights shine in: three floats, not of length 1, and a zero | first two confirmed |
 | 70, 80, 90 | Their colors, 0 to 1 | first two confirmed |
 | A0 | Ambient color | confirmed |
+| 180 | Offset of an object with the fog ([fog.md](fog.md)) | confirmed |
 | the rest | Unknown | unknown |
 
 The third light was never on. Its color is out of range in one entry (a menu's). In each level's directory one

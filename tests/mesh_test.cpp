@@ -199,6 +199,7 @@ void testVertices() {
 void testMaterials() {
 	Bytes bytes = makeMesh(twoLists());
 	const std::size_t second = 0x80 + 0x140;
+	put(bytes, second + 0x04, 0x1F000001);
 	put(bytes, second + 0x0C, 0x1D000001);
 	put(bytes, second + 0x14, 0xE7000001);
 	put(bytes, second + 0x74, 0xCAFEF00D);
@@ -210,8 +211,8 @@ void testMaterials() {
 	check(mesh && mesh->materials.size() == 2, "materials");
 	if (mesh && mesh->materials.size() == 2) {
 		const Material &a = mesh->materials[0], &b = mesh->materials[1];
-		check(a.texture == 0 && !a.culled && a.writesDepth, "first material");
-		check(b.texture == 0xCAFEF00D && b.culled && !b.writesDepth && b.uvScale == std::array{0.5f, 1.5f} &&
+		check(a.texture == 0 && !a.fogged && !a.culled && a.writesDepth, "first material");
+		check(b.texture == 0xCAFEF00D && b.fogged && b.culled && !b.writesDepth && b.uvScale == std::array{0.5f, 1.5f} &&
 				  b.uvOffset == std::array{2.5f, 3.5f} && b.color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x80}, "second material");
 	}
 }

@@ -15,11 +15,18 @@ struct Placement {
 	std::array<std::uint8_t, 4> color{};  // RGBA; multiplies the vertex colors
 };
 
+struct Step {
+	bool placed = false;    // of placements, else of meshes
+	std::size_t index = 0;
+	bool operator==(const Step &) const = default;
+};
+
 struct Level {
 	std::size_t part = 0;             // index of the part that has the world
 	std::size_t regions = 0;
 	std::vector<std::size_t> meshes;  // offsets of those drawn where they are
 	std::vector<Placement> placements;
+	std::vector<Step> order;  // of the two, by region and cell. The first region is the sky.
 	std::vector<Placement> objects;  // meshes of scene nodes that the file shows, with their parents' matrices
 	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };

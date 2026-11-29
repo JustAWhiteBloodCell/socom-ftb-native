@@ -27,7 +27,8 @@ def float24(argument):
 
 
 def draws(psp, start, with_state=False):
-    """(state block, view matrix, ambient color) of each 3D draw of a display list, and the last of every command."""
+    """(state block, view matrix, ambient color) of each 3D draw of a display list, and the last of every command.
+    with_state: also the address of the draw list, and the raw bone matrices."""
     pages = {}
 
     def read(at):
@@ -37,6 +38,7 @@ def draws(psp, start, with_state=False):
         return struct.unpack_from("<I", pages[page], at & 0xFFF)[0]
 
     pc, base, stack, block, view, index, last = start & 0x3FFFFFFF, 0, [], None, [0.0] * 12, 0, {}
+    bones, bone = [0] * 96, 0
     for _ in range(400_000):
         at, command = pc, read(pc)
         code, argument = command >> 24, command & 0xFFFFFF
@@ -60,8 +62,15 @@ def draws(psp, start, with_state=False):
         elif code == VIEW:
             view[index % 12] = float24(argument)
             index += 1
+        elif code == 0x2A:
+            bone = argument & 127
+        elif code == 0x2B:
+            bones[bone % 96] = argument
+            bone += 1
+        elif code == VERTEX_TYPE:
+            last["list"] = at
         elif code == PRIM and block and not last.get(VERTEX_TYPE, SCREEN) & SCREEN:
-            yield (block, tuple(view), last.get(AMBIENT)) + ((dict(last),) if with_state else ())
+            yield (block, tuple(view), last.get(AMBIENT)) + ((dict(last, bones=tuple(bones)),) if with_state else ())
 
 
 def without_camera(view, camera):

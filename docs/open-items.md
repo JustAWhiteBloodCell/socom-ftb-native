@@ -12,9 +12,9 @@
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
   between runs. Exact runs need a saved state (see harness.md).
-- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No fog,
-  mipmaps or skinning, and lighting is done when a model is loaded. The order the game draws in is unknown; the viewer keeps the file's, with adding and
-  subtracting batches last. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
+- **O8** The renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
+  Lighting and skinning are done on the CPU. The order the game draws in is known for regions only; the viewer keeps the file's, with adding
+  and subtracting batches last. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
   Moving textures are not shown.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
 - **O10** The viewer has only run on the software driver: the GPU driver fails to start in the sandbox here. GTK
@@ -33,3 +33,5 @@
 - **O15** What a mission starts without is known from its files (actions.md), but not what it then shows or hides by
   itself. The viewer takes all ACTN entries of a level's directory together, also where each belongs to another kind
   of multiplayer game. The rule was seen in one mission; the test profile could start no other.
+- **O16** Animations: which clip belongs to what, blending, events, clips that do not repeat, and what the game turns by itself
+  are unknown. Clip hashes have no names yet.

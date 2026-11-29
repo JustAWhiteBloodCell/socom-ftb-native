@@ -1,19 +1,18 @@
 #include "formats/level.h"
 
 #include <algorithm>
-#include <bit>
 #include <ranges>
 #include <set>
 #include <string>
 
-#include "formats/bytes.h"
+#include "formats/node.h"
 
 namespace socom::formats {
 
 namespace {
 
 constexpr std::size_t kParent = 0x58;  // as much as is read of the world's parent
-constexpr std::size_t kNode = 0xD4;    // and of a node below it
+constexpr std::size_t kNode = node::kSize;
 constexpr std::size_t kMaxDepth = 64;  // the disc has 8
 constexpr std::size_t kTable = 0x160;
 constexpr std::size_t kMaxRegions = 64;
@@ -22,59 +21,24 @@ constexpr std::size_t kCell = 24;
 constexpr std::size_t kPlacement = 0x60;
 constexpr std::size_t kAlign = 16;
 
-using Matrix = std::array<float, 16>;
-constexpr Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+using node::fits;
+using node::isPlacement;
+using node::kIdentity;
+using node::Matrix;
+using node::multiply;
+using node::readList;
+using node::readMatrix;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "level: " + what}; }
 
-bool fits(std::span<const std::byte> bytes, std::size_t at, std::size_t size) {
-	return at <= bytes.size() && size <= bytes.size() - at;
-}
-
 std::uint32_t le16(std::span<const std::byte> bytes, std::size_t at) {
 	return std::to_integer<std::uint32_t>(bytes[at]) | std::to_integer<std::uint32_t>(bytes[at + 1]) << 8;
-}
-
-Matrix readMatrix(std::span<const std::byte> bytes, std::size_t at) {
-	Matrix out{};
-	for (std::size_t i = 0; i < out.size(); ++i) {
-		out[i] = std::bit_cast<float>(le32(bytes, at + 4 * i));
-	}
-	return out;
-}
-
-bool isPlacement(const Matrix &m) { return m[3] == 0 && m[7] == 0 && m[11] == 0 && m[15] == 1; }
-
-// First a, then b.
-Matrix multiply(const Matrix &a, const Matrix &b) {
-	Matrix out{};
-	for (std::size_t row = 0; row < 4; ++row) {
-		for (std::size_t column = 0; column < 4; ++column) {
-			for (std::size_t k = 0; k < 4; ++k) {
-				out[4 * row + column] += a[4 * row + k] * b[4 * k + column];
-			}
-		}
-	}
-	return out;
 }
 
 std::array<std::uint8_t, 4> readColor(std::span<const std::byte> bytes, std::size_t at) {
 	const std::uint32_t color = le32(bytes, at);
 	return {static_cast<std::uint8_t>(color >> 16), static_cast<std::uint8_t>(color >> 8), static_cast<std::uint8_t>(color),
 			static_cast<std::uint8_t>(color >> 24)};
-}
-
-// A node's list of offsets, whose begin and end are stored at `at`.
-std::expected<std::vector<std::size_t>, Error> readList(std::span<const std::byte> entry, std::size_t at) {
-	const std::size_t begin = le32(entry, at), end = le32(entry, at + 4);
-	if (begin > end || end > entry.size() || (end - begin) % 4 != 0) {
-		return std::unexpected(corrupt("list of a node"));
-	}
-	std::vector<std::size_t> out;
-	for (std::size_t i = begin; i < end; i += 4) {
-		out.push_back(le32(entry, i));
-	}
-	return out;
 }
 
 // Reads the nodes below the world.
@@ -106,17 +70,17 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		if (!seen.insert(now.node).second || now.depth > kMaxDepth) {
 			return std::unexpected(corrupt("node tree"));
 		}
-		const Matrix own = readMatrix(entry, now.node + 0x10);
+		const Matrix own = readMatrix(entry, now.node + node::kMatrix);
 		if (!isPlacement(own)) {
 			return std::unexpected(corrupt("node matrix"));
 		}
-		const auto children = readList(entry, now.node + 0x50);
-		const auto meshes = readList(entry, now.node + 0x9C);
+		const auto children = readList(entry, now.node + node::kChildren);
+		const auto meshes = readList(entry, now.node + node::kMeshes);
 		if (!children || !meshes) {
 			return std::unexpected(!children ? children.error() : meshes.error());
 		}
 		const Matrix matrix = multiply(own, now.parent);
-		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + 4));
+		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + node::kHash));
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {
 				return std::unexpected(corrupt("not a mesh of the part"));
@@ -181,8 +145,18 @@ std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::siz
 		if ((cellMeshes != 0 && le16(entry, cell) != meshCount) || (cellPlacements != 0 && le16(entry, cell + 16) != placementCount)) {
 			return std::unexpected(corrupt("cell ranges"));
 		}
+		for (std::size_t k = 0; k < cellMeshes; ++k) {
+			level.order.push_back({false, level.meshes.size() + meshCount + k});
+		}
+		for (std::size_t k = 0; k < cellPlacements; ++k) {
+			level.order.push_back({true, level.placements.size() + placementCount + k});
+		}
 		meshCount += cellMeshes;
 		placementCount += cellPlacements;
+		// Checked here too, so that a hostile region cannot make a long list before it is refused.
+		if (meshCount > room / 4 || placementCount > room / kPlacement) {
+			return std::unexpected(corrupt("region outside its place"));
+		}
 	}
 	std::size_t at = kRegionHeader + kCell * cells;
 	if (meshList != (meshCount == 0 ? 0 : at)) {

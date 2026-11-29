@@ -135,6 +135,8 @@ void testLevel() {
 		return;
 	}
 	check((*level)->part == 1 && (*level)->regions == 3, "world");
+	const std::vector<Step> order{{false, 0}, {true, 0}, {true, 1}, {false, 1}, {true, 2}, {true, 3}, {false, 2}};
+	check((*level)->order == order, "order");
 	check((*level)->meshes == std::vector<std::size_t>{0x20, 0x30, 0x50}, "meshes");
 	const auto &p = (*level)->placements;
 	check(p.size() == 4 && p[0].mesh == 0x40 && p[3].mesh == 0x50, "placements");
