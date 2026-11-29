@@ -19,7 +19,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
-| `sim` | Fixed-step game state, save and load | asset types only |
+| `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
 | `apps` | Programs: the viewer and the tools that check a disc. Nothing may depend on them | everything above |
@@ -88,3 +88,7 @@ window. `socom_assets_view` shows a disc's models. The rest is design.
   `turnsPerSecond` times its step, so the simulation can save it, and a change of speed does not make the pose jump.
 - **D33** `convert::Motion` is all that an animated character's next step depends on, the pose it fades from included, as plain
   data. It steps by a time that its caller gives. A change of mind in the middle of a fade fades from what is shown.
+- **D34** `sim` steps 60 times a second, always by the same time; the game has no fixed step. What does not change (`Ground`, the
+  numbers in `rules.h`) is not state. Every field of the state is listed once in `save.cpp`, for saving and loading alike.
+- **D35** Something stands as the game's sphere of radius 6 does, found from above with no step of search. Walls are kept away from
+  by a second sphere above what can be stepped on. Numbers the game does not tell are marked `ours` in `rules.h`.

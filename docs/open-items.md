@@ -40,3 +40,7 @@
   and which of two files with a number it takes. Blends by speed are read and mixed, but the turns of blends that stay in
   place were not watched, so swimming goes round in a thirtieth of a second. 227 of 367 clips, 181 of 317 actions
   and 22 of 39 styles have no name.
+- **O17** Walking in the engine: how high a step is climbed (6.5, from a name in the data), sliding, the height of the body, what is kept
+  while falling, other speeds than full and half while turning, and turning while walking back are ours. Ceilings, other characters and
+  moving things are not collided with. All nodes of a level collide except those it starts without. Numbers
+  of the game's data files are in `rules.h`, not read from the disc.

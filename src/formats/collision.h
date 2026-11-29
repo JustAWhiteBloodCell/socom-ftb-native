@@ -1,0 +1,21 @@
+#pragma once
+
+#include <array>
+#include <set>
+
+#include "formats/parts.h"
+
+namespace socom::formats {
+
+// docs/re/gameplay-collision.md: what a level is made of for things that move in it.
+struct CollisionPolygon {
+	std::vector<std::array<float, 3>> corners;  // 3 to 8, in the world
+	std::uint32_t material = 0;
+};
+
+// Reads the polygons of a level's nodes, those of nodes that stand for another one included. None if no part has a
+// world. parts must be the result of parsing entry. Nodes with a hash in hide, and what is below them, are left out.
+[[nodiscard]] std::expected<std::vector<CollisionPolygon>, Error> parseCollision(std::span<const std::byte> entry, const std::vector<Part> &parts,
+																				 const std::set<std::uint32_t> &hide = {});
+
+}  // namespace socom::formats

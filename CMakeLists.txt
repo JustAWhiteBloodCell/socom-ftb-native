@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/skeleton.cpp
 	src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -74,6 +74,10 @@ add_executable(level_test tests/level_test.cpp)
 target_link_libraries(level_test PRIVATE socom_formats)
 add_test(NAME level COMMAND level_test)
 
+add_executable(collision_test tests/collision_test.cpp)
+target_link_libraries(collision_test PRIVATE socom_formats)
+add_test(NAME collision COMMAND collision_test)
+
 add_executable(texture_test tests/texture_test.cpp)
 target_link_libraries(texture_test PRIVATE socom_formats)
 add_test(NAME texture COMMAND texture_test)
@@ -82,6 +86,8 @@ add_library(socom_convert STATIC src/convert/lighting.cpp src/convert/model.cpp 
 target_link_libraries(socom_convert PUBLIC socom_cache socom_formats)
 add_executable(disc_animsets src/apps/disc_animsets.cpp)
 target_link_libraries(disc_animsets PRIVATE socom_formats)
+add_executable(disc_collision src/apps/disc_collision.cpp)
+target_link_libraries(disc_collision PRIVATE socom_formats)
 add_executable(disc_animations src/apps/disc_animations.cpp)
 target_link_libraries(disc_animations PRIVATE socom_convert)
 add_executable(light_vertices src/apps/light_vertices.cpp)
@@ -102,6 +108,12 @@ add_test(NAME store COMMAND store_test)
 add_executable(pixels_test tests/pixels_test.cpp)
 target_link_libraries(pixels_test PRIVATE socom_formats)
 add_test(NAME pixels COMMAND pixels_test)
+
+add_library(socom_sim STATIC src/sim/ground.cpp src/sim/save.cpp src/sim/simulation.cpp)
+target_link_libraries(socom_sim PUBLIC socom_formats PRIVATE ZLIB::ZLIB)
+add_executable(sim_test tests/sim_test.cpp)
+target_link_libraries(sim_test PRIVATE socom_sim ZLIB::ZLIB)
+add_test(NAME sim COMMAND sim_test)
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 find_package(SDL3 REQUIRED)

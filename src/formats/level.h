@@ -41,4 +41,7 @@ struct Level {
 [[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
 																	 const std::set<std::uint32_t> &hide = {});
 
+// Where a part's world is: the only child of its last second-table object, if it has the part's hash.
+[[nodiscard]] std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part);
+
 }  // namespace socom::formats

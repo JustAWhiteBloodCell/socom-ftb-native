@@ -1,0 +1,217 @@
+#include "sim/ground.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "sim/rules.h"
+
+namespace socom::sim {
+
+namespace {
+
+constexpr float kCell = 32;
+constexpr std::size_t kMostCells = 1024;  // of a triangle
+constexpr float kUpright = 1e-3f;         // a face whose normal is less up than this holds nothing
+constexpr float kFarthest = 2e6f;
+constexpr float kSame = 1e-3f;            // heights closer than this are the same
+
+Vector sub(const Vector &a, const Vector &b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+float dot(const Vector &a, const Vector &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+Vector cross(const Vector &a, const Vector &b) { return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
+Vector along(const Vector &a, const Vector &d, float t) { return {a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t}; }
+
+// Whether a point is inside a triangle, seen from above.
+bool insideFromAbove(const std::array<Vector, 3> &c, float x, float z) {
+	bool positive = false, negative = false;
+	for (std::size_t i = 0; i < 3; ++i) {
+		const Vector &a = c[i], &b = c[(i + 1) % 3];
+		const float side = (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
+		positive = positive || side > 0;
+		negative = negative || side < 0;
+	}
+	return !(positive && negative);
+}
+
+Vector closestOnSegment(const Vector &a, const Vector &b, const Vector &p) {
+	const Vector d = sub(b, a);
+	const float length = dot(d, d);
+	return along(a, d, length > 0 ? std::clamp(dot(sub(p, a), d) / length, 0.0f, 1.0f) : 0.0f);
+}
+
+Vector closestOnTriangle(const std::array<Vector, 3> &c, const Vector &normal, const Vector &p) {
+	// Inside the prism over the triangle the closest point is on the face.
+	bool inside = true;
+	for (std::size_t i = 0; i < 3; ++i) {
+		inside = inside && dot(cross(normal, sub(c[(i + 1) % 3], c[i])), sub(p, c[i])) * dot(cross(normal, sub(c[(i + 1) % 3], c[i])), sub(c[(i + 2) % 3], c[i])) >= 0;
+	}
+	if (inside) {
+		return along(p, normal, -dot(normal, sub(p, c[0])));
+	}
+	Vector best = closestOnSegment(c[0], c[1], p);
+	for (std::size_t i = 1; i < 3; ++i) {
+		const Vector other = closestOnSegment(c[i], c[(i + 1) % 3], p);
+		const Vector a = sub(p, best), b = sub(p, other);
+		if (dot(b, b) < dot(a, a)) {
+			best = other;
+		}
+	}
+	return best;
+}
+
+}  // namespace
+
+Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
+	for (const formats::CollisionPolygon &polygon : polygons) {
+		// Some are not flat, so each is taken as triangles.
+		for (std::size_t i = 2; i < polygon.corners.size(); ++i) {
+			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material};
+			const auto &c = triangle.corners;
+			triangle.normal = cross(sub(c[1], c[0]), sub(c[2], c[0]));
+			const float length = std::sqrt(dot(triangle.normal, triangle.normal));
+			if (!std::isnormal(length)) {
+				continue;  // without area
+			}
+			// Which way a polygon is wound says nothing, so it has two sides.
+			const float sign = triangle.normal[1] < 0 ? -1.0f : 1.0f;
+			for (float &value : triangle.normal) {
+				value *= sign / length;
+			}
+			const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
+			const auto [lowX, highX] = std::minmax({c[0][0], c[1][0], c[2][0]});
+			const auto [lowZ, highZ] = std::minmax({c[0][2], c[1][2], c[2][2]});
+			const auto index = static_cast<std::uint32_t>(triangles_.size());
+			triangles_.push_back(triangle);
+			const auto wide = static_cast<std::size_t>(cell(highX) - cell(lowX) + 1), deep = static_cast<std::size_t>(cell(highZ) - cell(lowZ) + 1);
+			if (wide * deep > kMostCells) {
+				large_.push_back(index);
+				continue;
+			}
+			for (std::int32_t x = cell(lowX); x <= cell(highX); ++x) {
+				for (std::int32_t z = cell(lowZ); z <= cell(highZ); ++z) {
+					cells_[{x, z}].push_back(index);
+				}
+			}
+		}
+	}
+}
+
+template <typename F>
+void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const {
+	// Nothing is out there, and such numbers have no cell. This also leaves out what is not a number.
+	if (!(lowX > -kFarthest && lowZ > -kFarthest && highX < kFarthest && highZ < kFarthest)) {
+		return;
+	}
+	for (const std::uint32_t index : large_) {
+		f(triangles_[index]);
+	}
+	const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
+	for (std::int32_t x = cell(lowX); x <= cell(highX); ++x) {
+		for (std::int32_t z = cell(lowZ); z <= cell(highZ); ++z) {
+			const auto found = cells_.find({x, z});
+			for (const std::uint32_t index : found == cells_.end() ? std::span<const std::uint32_t>{} : std::span(found->second)) {
+				f(triangles_[index]);
+			}
+		}
+	}
+}
+
+std::optional<Ground::Support> Ground::support(float x, float z, float highest) const {
+	constexpr float r = rules::kBody;
+	std::optional<Support> best, water;
+	near(x - r, z - r, x + r, z + r, [&](const Triangle &triangle) {
+		auto &found = triangle.material == rules::kWater ? water : best;
+		const float sink = triangle.material == rules::kSoft ? rules::kSink : 0;
+		// The sphere's middle is at height y when it touches a point of the triangle.
+		const auto touch = [&](float y, const Vector &point, bool face) {
+			const float feet = y - r - sink;
+			if (feet > highest || (found && (feet < found->feet - kSame || (feet < found->feet + kSame && (found->face || !face))))) {
+				return;
+			}
+			found = Support{feet, {(x - point[0]) / r, (y - point[1]) / r, (z - point[2]) / r}, face};
+		};
+		const auto &c = triangle.corners;
+		const Vector &n = triangle.normal;
+		if (n[1] > kUpright) {
+			const float px = x - r * n[0], pz = z - r * n[2];
+			if (insideFromAbove(c, px, pz)) {
+				const float py = c[0][1] - (n[0] * (px - c[0][0]) + n[2] * (pz - c[0][2])) / n[1];
+				touch(py + r * n[1], {px, py, pz}, true);
+			}
+		}
+		for (std::size_t i = 0; i < 3; ++i) {
+			// On an edge the sphere is as high as the highest point over it that it can have: where the
+			// way up along the edge and the way down around the sphere are equally steep.
+			const Vector &a = c[i], d = sub(c[(i + 1) % 3], a);
+			const float flat = d[0] * d[0] + d[2] * d[2];
+			const float toX = x - a[0], toZ = z - a[2];
+			float t = 0;
+			if (flat > 0) {
+				const float middle = (toX * d[0] + toZ * d[2]) / flat;
+				const float aside = toX * toX + toZ * toZ - middle * middle * flat;
+				if (aside >= r * r) {
+					continue;
+				}
+				const float off = std::sqrt((r * r - aside) / (flat * (flat + d[1] * d[1]))) * d[1];
+				t = std::clamp(middle + off, 0.0f, 1.0f);
+			}
+			// This has the corners too. An upright edge has only its start here; its end is the next one's.
+			const Vector point = along(a, d, t);
+			const float away = (x - point[0]) * (x - point[0]) + (z - point[2]) * (z - point[2]);
+			if (away < r * r) {
+				touch(point[1] + std::sqrt(r * r - away), point, false);
+			}
+		}
+	});
+	return best ? best : water;
+}
+
+std::array<float, 2> Ground::clear(const Vector &center, float radius) const {
+	std::array<float, 2> move{};
+	float most = 1e-4f;  // Of the triangles, the one that asks for the farthest move.
+	near(center[0] - radius, center[2] - radius, center[0] + radius, center[2] + radius, [&](const Triangle &triangle) {
+		const Vector point = closestOnTriangle(triangle.corners, triangle.normal, center);
+		Vector away = sub(center, point);
+		const float flat = std::sqrt(away[0] * away[0] + away[2] * away[2]);
+		const float room = radius * radius - away[1] * away[1];
+		if (flat * flat >= room) {
+			return;
+		}
+		if (flat < 1e-4f) {
+			// Right on it: out by its own direction, if that is sideways.
+			away = {triangle.normal[0], 0, triangle.normal[2]};
+		}
+		const float length = std::sqrt(away[0] * away[0] + away[2] * away[2]);
+		const float need = std::sqrt(room) - flat;
+		if (length > 1e-4f && need > most) {
+			most = need;
+			move = {away[0] / length * need, away[2] / length * need};
+		}
+	});
+	return move;
+}
+
+float Ground::open(const Vector &from, const Vector &to) const {
+	const Vector way = sub(to, from);
+	float part = 1;
+	near(std::min(from[0], to[0]), std::min(from[2], to[2]), std::max(from[0], to[0]), std::max(from[2], to[2]), [&](const Triangle &triangle) {
+		const float slope = dot(triangle.normal, way);
+		if (triangle.material == rules::kWater || std::abs(slope) < 1e-6f) {
+			return;
+		}
+		const float t = dot(triangle.normal, sub(triangle.corners[0], from)) / slope;
+		if (t < 0 || t >= part) {
+			return;
+		}
+		const Vector point = along(from, way, t);
+		for (std::size_t i = 0; i < 3; ++i) {
+			const Vector edge = sub(triangle.corners[(i + 1) % 3], triangle.corners[i]);
+			if (dot(cross(triangle.normal, edge), sub(point, triangle.corners[i])) * dot(cross(triangle.normal, edge), sub(triangle.corners[(i + 2) % 3], triangle.corners[i])) < 0) {
+				return;
+			}
+		}
+		part = t;
+	});
+	return part;
+}
+
+}  // namespace socom::sim
