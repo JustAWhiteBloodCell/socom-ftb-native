@@ -4,6 +4,7 @@
 #include <string>
 
 #include "platform/window.h"
+#include "render/frustum.h"
 
 using namespace socom;
 using render::Picture;
@@ -240,6 +241,58 @@ void testFlat(render::Renderer &renderer, const std::string &name) {
 	check(next && at(*next, -0.75f, 0) == kBlack && at(*next, 0.75f, 0) == kRed, name + " flat only where it says so");
 }
 
+void testGeometry(render::Renderer &renderer, const std::string &name) {
+	// Two squares that stay, and between their batches one that is sent.
+	std::vector<Vertex> vertices, sent;
+	std::vector<std::uint32_t> indices, order;
+	quad(vertices, indices, -1, -1, 0, 1, 0.5f, kRed);
+	quad(vertices, indices, 0, -1, 1, 1, 0.5f, kGreen);
+	quad(sent, order, -0.5f, -0.5f, 0.5f, 0.5f, 0.4f, {0, 0, 255, 255});
+	const auto still = renderer.makeGeometry(vertices, indices);
+	check(still && still->indices() == 12, name + " geometry");
+	if (!still) {
+		return;
+	}
+	const auto drawn = [&](std::span<const render::Batch> batches) { return renderer.render({sent, order, kIdentity, {0, 0, 0, 1}, batches, {}}); };
+	const std::array<render::Batch, 3> batches{{{6, 6, {}, &*still}, {0, 6, {}}, {0, 6, {}, &*still}}};
+	for (int k = 0; k < 3; ++k) {
+		const auto p = drawn(batches);
+		check(p && at(*p, -0.75f, 0) == kRed && at(*p, 0.75f, 0) == kGreen && at(*p, 0, 0) == Color{0, 0, 255, 255}, name + " geometry that stays");
+	}
+	const auto alone = renderer.render({{}, {}, kIdentity, {0, 0, 0, 1}, std::span(batches).first(1), {}});
+	check(alone && at(*alone, 0.75f, 0) == kGreen && at(*alone, -0.75f, 0) == kBlack, name + " nothing sent");
+	const std::array<render::Batch, 1> past{{{6, 9, {}, &*still}}}, sentPast{{{6, 6, {}}}};
+	check(!drawn(past) && !drawn(sentPast), name + " batch past its triangles");
+	const std::vector<std::uint32_t> bad{0, 1, 8}, partial{0, 1};
+	check(!renderer.makeGeometry(vertices, bad) && !renderer.makeGeometry(vertices, partial) && !renderer.makeGeometry(vertices, {}), name + " bad geometry");
+	// Destroyed between pictures.
+	{
+		const auto brief = renderer.makeGeometry(sent, order);
+		const render::Batch one{0, 6, {}, brief ? &*brief : nullptr};
+		check(brief && drawn({&one, 1}).has_value(), name + " geometry for a while");
+	}
+	check(drawn(batches).has_value(), name + " after it has gone");
+}
+
+void testFrustum() {
+	// Seen from 0, along z, a quarter of a circle wide, from 1 to 100.
+	render::Matrix m{};
+	m[0] = m[5] = m[11] = 1;
+	m[10] = 100.0f / 99;
+	m[14] = -100.0f / 99;
+	const render::Frustum frustum(m);
+	const auto sees = [&](std::array<float, 3> low, std::array<float, 3> high) { return frustum.sees({low, high}); };
+	check(sees({-1, -1, 9}, {1, 1, 11}) && sees({-500, -500, -500}, {500, 500, 500}), "in sight");
+	check(sees({9, 0, 9}, {12, 1, 11}) && sees({0, 0, 99}, {1, 1, 120}) && sees({0, 0, 0.5f}, {0.1f, 0.1f, 1.5f}), "partly in sight");
+	check(!sees({12, 0, 9}, {13, 1, 11}) && !sees({-13, 0, 9}, {-12, 1, 11}) && !sees({0, 12, 9}, {1, 13, 11}) && !sees({0, -13, 9}, {1, -12, 11}), "beside it");
+	check(!sees({-1, -1, -11}, {1, 1, -9}) && !sees({-1, -1, 0.1f}, {1, 1, 0.9f}) && !sees({0, 0, 102}, {1, 1, 120}), "behind, too near and too far");
+	check(sees({10.0005f, 0, 9}, {11, 1, 10}), "room for rounding");
+	render::Box box;
+	box.add({1, -2, 3});
+	box.add({-1, 2, 4});
+	check(box.low == std::array{-1.0f, -2.0f, 3.0f} && box.high == std::array{1.0f, 2.0f, 4.0f}, "a box of points");
+}
+
 void testMode(const render::Device &device, const render::Settings &settings, const std::string &name) {
 	auto renderer = render::Renderer::create(device, settings);
 	check(renderer.has_value(), name + (renderer ? "" : ": " + renderer.error().message));
@@ -298,6 +351,7 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	testMaterials(*renderer, name);
 	testFog(*renderer, name);
 	testFlat(*renderer, name);
+	testGeometry(*renderer, name);
 
 	// Far more than the small scenes before it needed: the buffers have to grow.
 	std::vector<Vertex> many;
@@ -384,6 +438,7 @@ void testChoice() {
 
 int main() {
 	testLetterbox();
+	testFrustum();
 	testChoice();
 	for (const auto &[api, name] : {std::pair{render::Api::Vulkan, std::string("vulkan ")}, std::pair{render::Api::OpenGl, std::string("opengl ")}}) {
 		auto device = render::Device::create({.api = api, .software = true});

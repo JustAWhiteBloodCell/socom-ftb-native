@@ -59,7 +59,8 @@ struct Drawable {
 		}
 	}
 
-	static std::expected<Drawable, render::Error> make(render::Renderer &renderer, const assets::Asset &asset) {
+	// colorsStay: nobody gives the vertices less alpha than they have.
+	static std::expected<Drawable, render::Error> make(render::Renderer &renderer, const assets::Asset &asset, bool colorsStay = false) {
 		Drawable out;
 		out.vertices.reserve(asset.model.vertices.size());
 		for (const convert::Model::Vertex &v : asset.model.vertices) {
@@ -73,6 +74,13 @@ struct Drawable {
 			}
 			out.textures.emplace(hash, std::move(*made));
 		}
+		std::map<std::uint32_t, bool> solid;  // textures without a pixel that is not opaque
+		for (const auto &[hash, texture] : asset.textures) {
+			bool &all = solid[hash] = true;
+			for (std::size_t i = 3; i < texture.picture.rgba.size(); i += 4) {
+				all = all && texture.picture.rgba[i] == 255;
+			}
+		}
 		for (const convert::Model::Batch &batch : asset.model.batches) {
 			const auto texture = out.textures.find(batch.material.texture);
 			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .fogged = batch.material.fogged, .discardClear = true};
@@ -80,6 +88,13 @@ struct Drawable {
 			if (texture != out.textures.end()) {
 				material.texture = &texture->second;
 				material.blend = blendOf(asset.textures.at(batch.material.texture).blend);
+			}
+			// What covers all that is behind it looks the same, and is drawn faster, when it is said to.
+			const auto opaque = [&](std::uint32_t index) { return asset.model.vertices[index].color[3] == 255; };
+			if (colorsStay && (material.blend == render::Blend::Mix || material.blend == render::Blend::None) && (texture == out.textures.end() || solid[batch.material.texture]) &&
+				std::ranges::all_of(std::span(asset.model.indices).subspan(batch.first, batch.count), opaque)) {
+				material.blend = render::Blend::None;
+				material.discardClear = false;
 			}
 			out.batches.push_back({batch.first, batch.count, material});
 		}

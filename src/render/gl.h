@@ -53,7 +53,9 @@ public:
 
 	std::uint32_t samples() const override { return samples_; }
 	[[nodiscard]] std::expected<std::unique_ptr<TextureData>, Error> makeTexture(const Picture &picture, const Sampling &sampling) override;
+	[[nodiscard]] std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) override;
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene) override;
+	[[nodiscard]] std::expected<void, Error> finish(const Scene &scene) override;
 
 	// Checks the scene and draws it. The result is left in framebuffer(), its first row the uppermost.
 	[[nodiscard]] std::expected<void, Error> draw(const Scene &scene);
@@ -62,7 +64,12 @@ public:
 private:
 	explicit GlRenderer(const GlDevice &device) : device_(&device) {}
 	[[nodiscard]] std::expected<void, Error> makeImages();
-	[[nodiscard]] std::expected<void, Error> makeProgram();
+	struct Program {
+		GLuint name = 0;
+		GLint transform = -1, fog = -1, uvShift = -1, fogColor = -1;
+	};
+	[[nodiscard]] std::expected<void, Error> makeProgram(Program &program, bool discards);
+	void makeArray(GLuint array, GLuint vertices, GLuint indices);
 
 	const GlDevice *device_;
 	Settings settings_;
@@ -77,9 +84,9 @@ private:
 	};
 	void store(Stored &buffer, GLenum target, std::span<const std::byte> bytes);
 
-	GLuint program_ = 0, array_ = 0;
+	std::array<Program, 2> programs_;  // by whether they discard
+	GLuint array_ = 0;
 	Stored vertices_, indices_;
-	GLint transform_ = -1, fog_ = -1, uvShift_ = -1, fogColor_ = -1, discardClear_ = -1;
 	std::unique_ptr<TextureData> white_;
 };
 

@@ -22,6 +22,23 @@ private:
 	std::unique_ptr<TextureData> data_;
 };
 
+// What triangles are to the backend that made them.
+struct GeometryData {
+	virtual ~GeometryData() = default;
+};
+
+// Triangles that stay on the device as they are. Must be destroyed before its renderer.
+class Geometry {
+public:
+	Geometry(std::unique_ptr<GeometryData> data, std::size_t indices) : data_(std::move(data)), indices_(indices) {}
+	const GeometryData &data() const { return *data_; }
+	std::size_t indices() const { return indices_; }
+
+private:
+	std::unique_ptr<GeometryData> data_;
+	std::size_t indices_;
+};
+
 // Draws scenes into its own image, with one graphics interface.
 class Backend {
 public:
@@ -32,7 +49,11 @@ public:
 	virtual std::uint32_t samples() const = 0;
 	// The picture's size has been checked.
 	[[nodiscard]] virtual std::expected<std::unique_ptr<TextureData>, Error> makeTexture(const Picture &picture, const Sampling &sampling) = 0;
+	// There are some, and they have been checked.
+	[[nodiscard]] virtual std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) = 0;
 	[[nodiscard]] virtual std::expected<Picture, Error> render(const Scene &scene) = 0;
+	// Draws, and waits until it is done.
+	[[nodiscard]] virtual std::expected<void, Error> finish(const Scene &scene) = 0;
 };
 
 enum class Api {
@@ -70,6 +91,8 @@ protected:
 [[nodiscard]] std::expected<Api, Error> choose();
 
 [[nodiscard]] constexpr Extent extentOf(const Settings &settings) { return {kPspScreen.width * settings.scale, kPspScreen.height * settings.scale}; }
+// Whether indices are whole triangles of so many vertices.
+[[nodiscard]] std::expected<void, Error> checkTriangles(std::size_t vertices, std::span<const std::uint32_t> indices);
 // Whether the indices and batches of a scene are in it.
 [[nodiscard]] std::expected<void, Error> checkScene(const Scene &scene);
 

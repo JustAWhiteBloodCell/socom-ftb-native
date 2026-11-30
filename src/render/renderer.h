@@ -17,8 +17,14 @@ public:
 	// Copies the picture to the device. Waits for it.
 	[[nodiscard]] std::expected<Texture, Error> makeTexture(const Picture &picture, const Sampling &sampling);
 
+	// The same for triangles.
+	[[nodiscard]] std::expected<Geometry, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices);
+
 	// Draws and reads the picture back. Waits for the device.
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene) { return backend_->render(scene); }
+
+	// Draws and waits for the device, for who measures.
+	[[nodiscard]] std::expected<void, Error> finish(const Scene &scene) { return backend_->finish(scene); }
 
 	// For who shows the picture in a window.
 	Backend &backend() { return *backend_; }

@@ -77,6 +77,10 @@ public:
 	// The largest supported sample count that is not above wanted.
 	VkSampleCountFlagBits samples(std::uint32_t wanted) const;
 
+	// Waits until nothing that was submitted is under way, before what it may use goes. Costs nothing if nothing was since the last time.
+	void settle() const;
+	void submitted() const { busy_ = true; }
+
 	[[nodiscard]] std::expected<Memory, Error> allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags flags) const;
 
 private:
@@ -88,6 +92,7 @@ private:
 	std::uint32_t family_ = 0;
 	std::string name_;
 	bool hardware_ = false;
+	mutable bool busy_ = false;  // something was submitted and not waited for
 };
 
 struct Buffer {
@@ -104,6 +109,8 @@ struct Image {
 };
 
 [[nodiscard]] std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage);
+// Which only the device sees.
+[[nodiscard]] std::expected<Buffer, Error> makeDeviceBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage);
 [[nodiscard]] std::expected<Image, Error> makeImage(const VulkanDevice &device, Extent extent, VkFormat format,
 													VkSampleCountFlagBits samples, VkImageUsageFlags usage,
 													VkImageAspectFlags aspect);

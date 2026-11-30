@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "platform/presenter.h"
+#include "render/phases.h"
 #include "render/vulkan_renderer.h"
 
 namespace socom::platform {
@@ -28,10 +29,15 @@ private:
 	std::vector<VkImage> images_;
 	std::vector<render::SemaphoreHandle> rendered_;  // one per image
 	Extent extent_;
-	render::SemaphoreHandle acquired_;
-	render::FenceHandle fence_;
+	// Of each picture that can be under way.
+	struct Frame {
+		render::SemaphoreHandle acquired;
+		render::FenceHandle fence;  // signalled when it is free
+		VkCommandBuffer commands = VK_NULL_HANDLE;
+	};
+	std::array<Frame, render::VulkanRenderer::kFrames> frames_;
+	std::size_t frame_ = 0;  // the next
 	render::PoolHandle pool_;
-	VkCommandBuffer commands_ = VK_NULL_HANDLE;
 };
 
 std::expected<void, Error> VulkanPresenter::open(const char *title, Extent size, bool fullscreen) {
@@ -60,20 +66,6 @@ std::expected<void, Error> VulkanPresenter::open(const char *title, Extent size,
 		return std::unexpected(Error{"the graphics queue cannot present to this window"});
 	}
 
-	VkSemaphoreCreateInfo semaphoreInfo{};
-	semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-	VkSemaphore semaphore = VK_NULL_HANDLE;
-	if (const VkResult r = vkCreateSemaphore(vk, &semaphoreInfo, nullptr, &semaphore); r != VK_SUCCESS) {
-		return render::failed("vkCreateSemaphore", r);
-	}
-	acquired_ = render::SemaphoreHandle(vk, semaphore);
-	VkFenceCreateInfo fenceInfo{};
-	fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-	VkFence fence = VK_NULL_HANDLE;
-	if (const VkResult r = vkCreateFence(vk, &fenceInfo, nullptr, &fence); r != VK_SUCCESS) {
-		return render::failed("vkCreateFence", r);
-	}
-	fence_ = render::FenceHandle(vk, fence);
 	VkCommandPoolCreateInfo poolInfo{};
 	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
 	poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -83,13 +75,30 @@ std::expected<void, Error> VulkanPresenter::open(const char *title, Extent size,
 		return render::failed("vkCreateCommandPool", r);
 	}
 	pool_ = render::PoolHandle(vk, pool);
-	VkCommandBufferAllocateInfo allocate{};
-	allocate.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	allocate.commandPool = pool;
-	allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-	allocate.commandBufferCount = 1;
-	if (const VkResult r = vkAllocateCommandBuffers(vk, &allocate, &commands_); r != VK_SUCCESS) {
-		return render::failed("vkAllocateCommandBuffers", r);
+	for (Frame &frame : frames_) {
+		VkSemaphoreCreateInfo semaphoreInfo{};
+		semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+		VkSemaphore semaphore = VK_NULL_HANDLE;
+		if (const VkResult r = vkCreateSemaphore(vk, &semaphoreInfo, nullptr, &semaphore); r != VK_SUCCESS) {
+			return render::failed("vkCreateSemaphore", r);
+		}
+		frame.acquired = render::SemaphoreHandle(vk, semaphore);
+		VkFenceCreateInfo fenceInfo{};
+		fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+		fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+		VkFence fence = VK_NULL_HANDLE;
+		if (const VkResult r = vkCreateFence(vk, &fenceInfo, nullptr, &fence); r != VK_SUCCESS) {
+			return render::failed("vkCreateFence", r);
+		}
+		frame.fence = render::FenceHandle(vk, fence);
+		VkCommandBufferAllocateInfo allocate{};
+		allocate.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		allocate.commandPool = pool;
+		allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		allocate.commandBufferCount = 1;
+		if (const VkResult r = vkAllocateCommandBuffers(vk, &allocate, &frame.commands); r != VK_SUCCESS) {
+			return render::failed("vkAllocateCommandBuffers", r);
+		}
 	}
 	return {};
 }
@@ -100,8 +109,9 @@ VulkanPresenter::~VulkanPresenter() {
 	}
 	// In reverse order of creation, all before the device and the surface they need.
 	pool_.reset();
-	fence_.reset();
-	acquired_.reset();
+	for (Frame &frame : frames_) {
+		frame = {};
+	}
 	rendered_.clear();
 	swapchain_.reset();
 	if (surface_ != VK_NULL_HANDLE) {
@@ -149,7 +159,11 @@ std::expected<void, Error> VulkanPresenter::makeSwapchain() {
 	VkSwapchainCreateInfoKHR info{};
 	info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
 	info.surface = surface_;
-	info.minImageCount = std::max(caps.minImageCount, 2u);
+	// One is shown, one waits for that, and one is drawn.
+	info.minImageCount = std::max(caps.minImageCount, 3u);
+	if (caps.maxImageCount != 0) {
+		info.minImageCount = std::min(info.minImageCount, caps.maxImageCount);
+	}
 	info.imageFormat = format->format;
 	info.imageColorSpace = format->colorSpace;
 	info.imageExtent = {extent.width, extent.height};
@@ -196,57 +210,65 @@ std::expected<void, Error> VulkanPresenter::present(render::Renderer &renderer, 
 			return {};
 		}
 	}
+	Frame &frame = frames_[frame_];
 	std::uint32_t index = 0;
-	const VkResult acquired = vkAcquireNextImageKHR(vk, swapchain_.get(), UINT64_MAX, acquired_.get(), VK_NULL_HANDLE, &index);
+	const VkResult acquired = vkAcquireNextImageKHR(vk, swapchain_.get(), UINT64_MAX, frame.acquired.get(), VK_NULL_HANDLE, &index);
 	if (acquired == VK_ERROR_OUT_OF_DATE_KHR) {
+		vkDeviceWaitIdle(vk);
 		swapchain_.reset();
 		return {};
 	}
 	if (acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR) {
 		return render::failed("vkAcquireNextImageKHR", acquired);
 	}
+	render::lap(scene.phases, "acquire");
 	VkCommandBufferBeginInfo begin{};
 	begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-	if (const VkResult r = vkBeginCommandBuffer(commands_, &begin); r != VK_SUCCESS) {
+	if (const VkResult r = vkBeginCommandBuffer(frame.commands, &begin); r != VK_SUCCESS) {
 		return render::failed("vkBeginCommandBuffer", r);
 	}
 	auto &backend = static_cast<render::VulkanRenderer &>(renderer.backend());
-	if (auto done = backend.record(commands_, scene); !done) {
+	if (auto done = backend.record(frame.commands, scene, frame_); !done) {
 		return done;
 	}
 	const VkImage target = images_[index];
-	render::transition(commands_, target, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	render::transition(frame.commands, target, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	const VkClearColorValue black{};
 	const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-	vkCmdClearColorImage(commands_, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
-	render::transition(commands_, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	vkCmdClearColorImage(frame.commands, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+	render::transition(frame.commands, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	const Rect box = letterbox(extent_);
 	VkImageBlit blit{};
 	blit.srcSubresource = blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
 	blit.srcOffsets[1] = {static_cast<std::int32_t>(renderer.extent().width), static_cast<std::int32_t>(renderer.extent().height), 1};
 	blit.dstOffsets[0] = {box.x, box.y, 0};
 	blit.dstOffsets[1] = {box.x + box.width, box.y + box.height, 1};
-	vkCmdBlitImage(commands_, backend.image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target,
+	vkCmdBlitImage(frame.commands, backend.image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target,
 				   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit,
 				   renderer.settings().smoothUpscale ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
-	render::transition(commands_, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-	if (const VkResult r = vkEndCommandBuffer(commands_); r != VK_SUCCESS) {
+	render::transition(frame.commands, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+	if (const VkResult r = vkEndCommandBuffer(frame.commands); r != VK_SUCCESS) {
 		return render::failed("vkEndCommandBuffer", r);
 	}
-	const VkSemaphore wait = acquired_.get();
+	const VkSemaphore wait = frame.acquired.get();
 	const VkSemaphore signal = rendered_[index].get();
-	const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+	// Only what goes into the window waits for it.
+	const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
 	VkSubmitInfo submit{};
 	submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 	submit.waitSemaphoreCount = 1;
 	submit.pWaitSemaphores = &wait;
 	submit.pWaitDstStageMask = &stage;
 	submit.commandBufferCount = 1;
-	submit.pCommandBuffers = &commands_;
+	submit.pCommandBuffers = &frame.commands;
 	submit.signalSemaphoreCount = 1;
 	submit.pSignalSemaphores = &signal;
-	if (const VkResult r = vkQueueSubmit(device_->queue(), 1, &submit, fence_.get()); r != VK_SUCCESS) {
+	// Only now, so that what fails before leaves the frame free.
+	const VkFence done = frame.fence.get();
+	vkResetFences(vk, 1, &done);
+	device_->submitted();
+	if (const VkResult r = vkQueueSubmit(device_->queue(), 1, &submit, done); r != VK_SUCCESS) {
 		return render::failed("vkQueueSubmit", r);
 	}
 	const VkSwapchainKHR swapchain = swapchain_.get();
@@ -258,10 +280,12 @@ std::expected<void, Error> VulkanPresenter::present(render::Renderer &renderer, 
 	info.pSwapchains = &swapchain;
 	info.pImageIndices = &index;
 	const VkResult presented = vkQueuePresentKHR(device_->queue(), &info);
-	// One frame in flight: simple, and the renderer's buffers are free again when this returns.
-	const VkFence fence = fence_.get();
+	render::lap(scene.phases, "present");
+	// Not for this picture but for the one before it, and here: what the next one shows is read after that, so it is no older than it has to be.
+	frame_ = (frame_ + 1) % frames_.size();
+	const VkFence fence = frames_[frame_].fence.get();
 	const VkResult waited = vkWaitForFences(vk, 1, &fence, VK_TRUE, UINT64_MAX);
-	vkResetFences(vk, 1, &fence);
+	render::lap(scene.phases, "wait");
 	if (waited != VK_SUCCESS) {
 		return render::failed("vkWaitForFences", waited);
 	}

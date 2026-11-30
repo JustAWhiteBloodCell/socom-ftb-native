@@ -65,17 +65,25 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 	return VulkanDevice::make({}, options.software);
 }
 
-std::expected<void, Error> checkScene(const Scene &scene) {
-	if (scene.indices.size() % 3 != 0) {
+std::expected<void, Error> checkTriangles(std::size_t vertices, std::span<const std::uint32_t> indices) {
+	if (indices.size() % 3 != 0) {
 		return std::unexpected(Error{"indices are not whole triangles"});
 	}
-	for (const std::uint32_t index : scene.indices) {
-		if (index >= scene.vertices.size()) {
+	for (const std::uint32_t index : indices) {
+		if (index >= vertices) {
 			return std::unexpected(Error{"index past the last vertex"});
 		}
 	}
+	return {};
+}
+
+std::expected<void, Error> checkScene(const Scene &scene) {
+	if (auto fine = checkTriangles(scene.vertices.size(), scene.indices); !fine) {
+		return fine;
+	}
 	for (const Batch &batch : scene.batches) {
-		if (batch.first > scene.indices.size() || batch.count > scene.indices.size() - batch.first || batch.count % 3 != 0) {
+		const std::size_t all = batch.geometry != nullptr ? batch.geometry->indices() : scene.indices.size();
+		if (batch.first > all || batch.count > all - batch.first || batch.count % 3 != 0) {
 			return std::unexpected(Error{"batch is not whole triangles of the scene"});
 		}
 	}
@@ -103,6 +111,20 @@ std::expected<Texture, Error> Renderer::makeTexture(const Picture &picture, cons
 		return std::unexpected(data.error());
 	}
 	return Texture(std::move(*data));
+}
+
+std::expected<Geometry, Error> Renderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+	if (auto fine = checkTriangles(vertices.size(), indices); !fine) {
+		return std::unexpected(fine.error());
+	}
+	if (indices.empty()) {
+		return std::unexpected(Error{"geometry without triangles"});
+	}
+	auto data = backend_->makeGeometry(vertices, indices);
+	if (!data) {
+		return std::unexpected(data.error());
+	}
+	return Geometry(std::move(*data), indices.size());
 }
 
 }  // namespace socom::render

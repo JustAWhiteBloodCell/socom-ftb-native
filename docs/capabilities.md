@@ -38,7 +38,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | launcher | launcher | src/launcher/* src/user/* src/apps/socom_launcher.cpp tests/launcher_test.cpp tools/launch.sh tools/appimage.sh |
 | hud | hud, reticle, compass, tactical map | src/hud/* docs/re/ui-hud.md tests/hud_test.cpp tools/harness/watch_ui_hud.py src/formats/hud_scene.* src/apps/hud_view.* tests/hud_scene_test.cpp tools/harness/compare_hud.py tools/re/check_ui_hud.py src/formats/map_lines.* tests/map_lines_test.cpp src/apps/hud_input.* |
 | overlay | overlay | src/apps/overlay.* |
-| renderer | vulkan, opengl, renderer, shader | src/render/* src/platform/window* src/platform/presenter.h src/platform/letterbox.cpp src/apps/cube.h src/apps/socom_shots.cpp src/apps/socom_view.cpp src/apps/socom_assets_view.cpp tests/render_test.cpp tools/compare_renderers.py |
+| renderer | vulkan, opengl, renderer, shader | src/render/* src/platform/window* src/platform/presenter.h src/platform/letterbox.cpp src/apps/cube.h src/apps/scenery.* src/apps/socom_shots.cpp src/apps/socom_view.cpp src/apps/socom_assets_view.cpp tests/render_test.cpp tests/scenery_test.cpp tools/compare_renderers.py |
 | controls | gamepad, keyboard, controls | src/platform/controls.* src/platform/bindings.* tests/bindings_test.cpp |
 | sound | sound, audio, music, voice | src/audio/* src/formats/sound* docs/re/sound* tests/sound_test.cpp tools/harness/watch_sound* tools/re/check_sound* |
 | multiplayer | multiplayer, network | src/net/* docs/re/net* |

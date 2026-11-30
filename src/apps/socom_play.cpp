@@ -9,16 +9,15 @@
 
 #include "character.h"
 #include "chase.h"
-#include "crowd.h"
-#include "drawable.h"
-#include "effects.h"
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
 #include "overlay.h"
 #include "overrides/open.h"
+#include "scenery.h"
 #include "platform/controls.h"
 #include "platform/window.h"
+#include "render/phases.h"
 #include "formats/names.h"
 #include "sim/action.h"
 #include "sim/ai.h"
@@ -40,7 +39,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--page map|pause|team|controls] [--frames N] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
@@ -50,6 +49,8 @@ const char *const kUsage =
 	"  --overlay starts with the details on, --no-hud is without the HUD, --page map|pause|team|controls shows one in the picture.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
+	"  --bench draws N pictures without a window, a step and a turn of 2 degrees each after what --do says, and prints how long their parts take, in ms.\n"
+	"  --phases prints that of a window's pictures at the end.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n"
@@ -83,156 +84,11 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 // Other things that are drawn as people are: keys among the types.
 constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
 constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
-using Things = std::map<std::uint32_t, const assets::Asset *>;
-
-// The level, the character and the other people together, in the renderer's terms.
-struct Scenery {
-	apps::Drawable level, character;
-	apps::Drawable effects;  // only textures
-	std::map<std::uint32_t, apps::Drawable> people;  // by type
-	std::vector<render::Vertex> vertices;
-	std::vector<std::uint32_t> indices;
-	std::vector<render::Batch> batches;
-	std::set<std::uint32_t> turned;  // vertices that are not where the level has them
-
-	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things, const assets::Asset &effects) {
-		auto first = apps::Drawable::make(renderer, level);
-		auto second = apps::Drawable::make(renderer, person);
-		auto third = apps::Drawable::make(renderer, effects);
-		if (!first || !second || !third) {
-			return std::unexpected(!first ? first.error() : !second ? second.error() : third.error());
-		}
-		Scenery out{std::move(*first), std::move(*second), std::move(*third), {}, {}, {}, {}, {}};
-		for (const auto &[type, other] : crowd.types()) {
-			auto made = apps::Drawable::make(renderer, other.asset());
-			if (!made) {
-				return std::unexpected(made.error());
-			}
-			out.people.emplace(type, std::move(*made));
-		}
-		for (const auto &[key, thing] : things) {
-			auto made = apps::Drawable::make(renderer, *thing);
-			if (!made) {
-				return std::unexpected(made.error());
-			}
-			out.people.emplace(key, std::move(*made));
-		}
-		out.vertices = out.level.vertices;
-		out.vertices.insert(out.vertices.end(), out.character.vertices.begin(), out.character.vertices.end());
-		out.indices = level.model.indices;
-		const auto offset = static_cast<std::uint32_t>(out.level.vertices.size());
-		for (const std::uint32_t index : person.model.indices) {
-			out.indices.push_back(index + offset);
-		}
-		return out;
-	}
-
-	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const std::set<std::uint32_t> &gone, const std::vector<sim::Ground::Turn> &turns, bool shown, const render::Matrix &seen, float seconds) {
-		level.sort(asset, apps::eyeOf(seen));
-		level.scroll(asset, seconds);
-		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
-			vertices[level.vertices.size() + i] = {person.vertices[i].position, person.vertices[i].color, person.vertices[i].uv};
-		}
-		for (const std::uint32_t vertex : turned) {
-			vertices[vertex] = level.vertices[vertex];
-		}
-		turned.clear();
-		for (const sim::Ground::Turn &turn : turns) {
-			for (const convert::Model::Batch &batch : asset.model.batches) {
-				if (batch.below == turn.node) {
-					const auto of = std::span(asset.model.indices).subspan(batch.first, batch.count);
-					turned.insert(of.begin(), of.end());
-				}
-			}
-		}
-		// Each is of one node: what is placed has its own vertices.
-		for (const sim::Ground::Turn &turn : turns) {
-			for (const convert::Model::Batch &batch : asset.model.batches) {
-				for (const std::uint32_t vertex : batch.below == turn.node ? std::span(asset.model.indices).subspan(batch.first, batch.count) : std::span<const std::uint32_t>{}) {
-					vertices[vertex].position = sim::Ground::turned(turn, level.vertices[vertex].position);
-				}
-			}
-		}
-		// Before what is drawn at the end of a frame.
-		batches.clear();
-		const auto add = [&](std::size_t from, std::size_t to) {
-			for (std::size_t i = from; i < to; ++i) {
-				if (!gone.contains(asset.model.batches[level.source[i]].below)) {
-					batches.push_back(level.batches[i]);
-				}
-			}
-		};
-		add(0, level.late);
-		for (render::Batch batch : shown ? character.batches : std::vector<render::Batch>{}) {
-			batch.first += static_cast<std::uint32_t>(asset.model.indices.size());
-			batches.push_back(batch);
-		}
-		// Without the overlay and the others of the picture before.
-		vertices.resize(level.vertices.size() + character.vertices.size());
-		indices.resize(asset.model.indices.size() + person.indices.size());
-		for (const apps::Crowd::Shown &other : others) {
-			const auto found = people.find(other.type);
-			if (found == people.end()) {
-				continue;
-			}
-			const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
-			for (const convert::Model::Vertex &v : other.model.vertices) {
-				vertices.push_back({v.position, v.color, v.uv});
-			}
-			for (const std::uint32_t index : other.model.indices) {
-				indices.push_back(base + index);
-			}
-			for (render::Batch batch : found->second.batches) {
-				batch.first += first;
-				batches.push_back(batch);
-			}
-		}
-		add(level.late, level.batches.size());
-	}
-
-	// After what update drew.
-	void add(const apps::Effects::Shown &shown, const assets::Asset &asset) {
-		const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
-		vertices.insert(vertices.end(), shown.vertices.begin(), shown.vertices.end());
-		for (const std::uint32_t index : shown.indices) {
-			indices.push_back(base + index);
-		}
-		for (const auto &run : shown.runs) {
-			const auto texture = effects.textures.find(run.texture);
-			if (texture == effects.textures.end()) {
-				continue;
-			}
-			render::Material material{};
-			material.texture = &texture->second;
-			material.blend = apps::blendOf(asset.textures.at(run.texture).blend);
-			material.writeDepth = false;
-			material.fogged = material.blend == render::Blend::Mix;
-			material.discardClear = true;
-			batches.push_back({first + run.first, run.count, material});
-		}
-	}
-
-	void cover(apps::HudView &hud) { hud.draw(vertices, indices, batches); }
-
-	// Over everything that update drew.
-	void cover(const apps::Flat &flat) {
-		const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
-		vertices.insert(vertices.end(), flat.vertices.begin(), flat.vertices.end());
-		for (const std::uint32_t index : flat.indices) {
-			indices.push_back(base + index);
-		}
-		render::Material material{};
-		material.blend = render::Blend::Mix;
-		material.writeDepth = false;
-		material.flat = true;
-		batches.push_back({first, static_cast<std::uint32_t>(flat.indices.size()), material});
-	}
-};
-
 }  // namespace
 
 int main(int argc, char **argv) {
-	long frames = -1;
+	long frames = -1, bench = 0;
+	bool timed = false;
 	bool overlay = false, showHud = true, fullscreen = false, showControls = false;
 	auto page = hud::Page::Playing;
 	auto scheme = platform::Scheme::Modern;
@@ -277,6 +133,10 @@ int main(int argc, char **argv) {
 			overlay = true;
 		} else if (arg == "--frames" && i + 1 < argc) {
 			frames = std::strtol(argv[++i], nullptr, 10);
+		} else if (arg == "--bench" && i + 1 < argc) {
+			bench = std::strtol(argv[++i], nullptr, 10);
+		} else if (arg == "--phases") {
+			timed = true;
 		} else if (arg == "--do" && i + 1 < argc) {
 			const auto step = parseStep(argv[++i]);
 			if (!step) {
@@ -461,13 +321,21 @@ int main(int argc, char **argv) {
 			carried.emplace(kGrenades[i], std::move(*asset));
 		}
 	}
-	Things things;
+	apps::Scenery::Things things;
 	for (const auto &[key, asset] : carried) {
 		things.emplace(key, &asset);
 	}
 	if (armed) {
 		things.emplace(kArmedOtherwise, &armed->asset());
 	}
+	// All that is drawn: keys of things are among the types.
+	const auto known = [&] {
+		apps::Scenery::Things all = things;
+		for (const auto &[type, other] : crowd.types()) {
+			all.emplace(type, &other.asset());
+		}
+		return all;
+	};
 	const auto otherwise = [&] { return armed && state.player.second; };
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
@@ -594,13 +462,14 @@ int main(int argc, char **argv) {
 		return {c[0], c[1], c[2], 1};
 	};
 
-	if (!picture.empty()) {
+	render::Phases phases;
+	if (!picture.empty() || bench > 0) {
 		auto device = render::Device::create({});
 		if (!device) {
 			return fail(device.error().message);
 		}
 		auto renderer = render::Renderer::create(**device, settings);
-		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd, things, looks) : std::unexpected(renderer.error());
+		auto scenery = renderer ? apps::Scenery::make(*renderer, *level, character.asset(), known(), looks) : std::unexpected(renderer.error());
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
@@ -620,6 +489,43 @@ int main(int argc, char **argv) {
 				look({});
 			}
 		}
+		for (long k = 0; k < bench + 30 && bench > 0; ++k) {
+			if (k == 30) {
+				phases.clear();  // the first pictures make what later ones have
+			}
+			phases.skip();
+			sim::Input around;
+			around.twoSticks = true;
+			around.lookX = 200;
+			advance(around);
+			phases.lap("step");
+			const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+			const render::Matrix seen = camera.matrix();
+			const auto model = character.model(state.player);
+			const auto shown = others(camera);
+			phases.lap("people");
+			scenery->update(*level, model, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+			phases.lap("gather");
+			if (effects) {
+				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
+			}
+			phases.lap("effects");
+			if (hud && showHud) {
+				hud->see(seen);
+				scenery->cover(*hud);
+			}
+			phases.lap("hud");
+			if (auto done = renderer->finish(scenery->scene(seen, clear(), fog(), &phases)); !done) {
+				return fail(done.error().message);
+			}
+			phases.count();
+		}
+		if (bench > 0) {
+			const render::Scene drawn = scenery->scene({}, {}, {});
+			std::printf("%s: level %zu vertices in %zu batches; sent %zu vertices, drawn %zu batches\n", (*device)->name().c_str(), level->model.vertices.size(), level->model.batches.size(), drawn.vertices.size(), drawn.batches.size());
+			phases.print();
+			return 0;
+		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, 0);
@@ -638,7 +544,7 @@ int main(int argc, char **argv) {
 		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
-		const auto drawn = renderer->render({scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()});
+		const auto drawn = renderer->render(scenery->scene(seen, clear(), fog()));
 		if (!drawn) {
 			return fail(drawn.error().message);
 		}
@@ -654,6 +560,7 @@ int main(int argc, char **argv) {
 		return out.flush() ? 0 : fail(picture + ": cannot write");
 	}
 
+	render::Phases *const measured = timed ? &phases : nullptr;
 	auto window = platform::Window::create("socom-me", {1440, 816}, fullscreen);
 	if (!window) {
 		return fail(window.error().message);
@@ -663,7 +570,7 @@ int main(int argc, char **argv) {
 		return fail(std::string("no gamepads: ") + SDL_GetError());
 	}
 	std::optional<render::Renderer> renderer;
-	std::optional<Scenery> scenery;
+	std::optional<apps::Scenery> scenery;
 	const apps::HudRelease release(hud);
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		scenery.reset();
@@ -675,7 +582,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(made.error());
 		}
 		renderer.emplace(std::move(*made));
-		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd, things, looks);
+		auto drawn = apps::Scenery::make(*renderer, *level, character.asset(), known(), looks);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -841,6 +748,7 @@ int main(int argc, char **argv) {
 			std::printf("mission lost\n");
 			return apps::kLost;
 		}
+		render::lap(measured, "step");
 		++pictures;
 		if (now - counted >= kCount) {
 			rate = static_cast<float>(pictures) * 1e9f / static_cast<float>(now - counted);
@@ -849,10 +757,15 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		const auto model = character.model(state.player);
+		const auto shown = others(camera);
+		render::lap(measured, "people");
+		scenery->update(*level, model, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		render::lap(measured, "gather");
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
+		render::lap(measured, "effects");
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}
@@ -867,9 +780,18 @@ int main(int argc, char **argv) {
 		} else if (!hinted && now - begun < kHint) {
 			scenery->cover(apps::layOut({platform::hint(scheme, controls->device())}));
 		}
-		if (auto done = (*window)->present(*renderer, {scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()}); !done) {
+		render::lap(measured, "hud");
+		if (auto done = (*window)->present(*renderer, scenery->scene(seen, clear(), fog(), measured)); !done) {
 			return fail(done.error().message);
 		}
+		phases.count();
+		if (measured != nullptr && frame == 30) {
+			phases.clear();  // the first pictures make what later ones have
+		}
+	}
+	if (measured != nullptr) {
+		std::printf("%s\n", (*window)->device().name().c_str());
+		phases.print();
 	}
 	return 0;
 }

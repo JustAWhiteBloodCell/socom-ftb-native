@@ -15,7 +15,7 @@
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
   between runs. Exact runs need a saved state (see harness.md).
-- **O8** The Vulkan renderer has one frame in flight and host-visible vertex buffers copied every frame. No mipmaps.
+- **O8** No mipmaps: they would be faster and calmer, but change the pictures.
   Lighting and skinning are done on the CPU. Accurate does not reproduce the PSP's filtering, dithering or depth behaviour yet.
 - **O9** The Vulkan validation layers are not in the SDK, so nothing has been run under them.
 - **O10** Vulkan has only run on the software driver: the machine here is a virtual one that passes on OpenGL (virgl) but
@@ -85,8 +85,6 @@
 - **O25** Controls (D53): the mouse, the right stick and the triggers have not been tried by hand. Keys cannot be changed, and the speed of looking is fixed, also through binoculars.
   Target lock turns the player as on a PSP whatever the mouse does. The mouse does nothing on the pages of the HUD and in the menus. A click or key that goes down and up between two steps is lost.
 - **O26** The help of the controls (F2 in `socom_play`) covers missions only: the keys of `socom_menu` are only in its usage, and the game's own pause menu has no entry for it.
-- **O27** Wanted, and nobody has it yet (`renderer`): significant optimizations, as `socom_play` runs badly for the user. Where and on which machine is not written down, and no profile was made. Seen on 2026-11-30 on one machine, a
-  release build in a window, the player standing at the start: 45 % of a core in Enhanced and about 70 % in Accurate, nearly all on one thread, in two missions, each sampled once for 5 s. Pictures come at the display's rate there, so it says nothing of
-  fights or of other cards. A step of the simulation takes under 0.2 ms in four missions (start, walking and firing, few people awake), so drawing is the likely place. From the code, each picture sorts the level's parts, skins and lights people on the
-  CPU, puts the vertices of people and effects together anew, goes through all batches of the level, and copies all vertices to the card (O8). Which of these costs most is to be measured first. Likely: the level in buffers that stay on the card, skinning
-  on the card, leaving out what is not seen, fewer draws, more than one frame in flight, mipmaps. Pictures must stay the same (`tools/compare_renderers.py`) and so must the simulation.
+- **O27** Optimizations (`renderer`). Measured with `socom_play --bench` on one machine (Iris Pro 580), 300 pictures while turning at the start of three missions: before, 12 to 19 ms a picture in Enhanced,
+  of which the card took 8 to 11 while the program waited, and 2 to 7 went into posing and lighting people. The level now stays on the card, what is not seen is left out, opaque parts are drawn without
+  blending, and two pictures can be under way: 7 to 10 ms, the same bytes. Left: people are posed and lit on the CPU (1.5 to 5 ms); the card's work in Enhanced (3.5 to 5.5 ms); no profile of fights or other cards.

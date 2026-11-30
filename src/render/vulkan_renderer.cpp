@@ -1,7 +1,10 @@
 #include "render/vulkan_renderer.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+
+#include "render/phases.h"
 
 namespace socom::render {
 
@@ -35,7 +38,7 @@ struct VertexPush {
 };
 struct FragmentPush {
 	std::array<float, 3> fogColor;
-	std::uint32_t discardClear;
+	float unused;
 };
 constexpr std::uint32_t kFragmentPush = 80;
 static_assert(sizeof(VertexPush) == kFragmentPush && sizeof(FragmentPush) == 16);
@@ -56,7 +59,8 @@ std::expected<ShaderHandle, Error> makeShader(const VulkanDevice &device, std::s
 std::expected<void, Error> upload(const VulkanDevice &device, std::optional<Buffer> &buffer, std::span<const std::byte> data,
 								  VkBufferUsageFlags usage) {
 	if (!buffer || buffer->size < data.size()) {
-		auto made = makeHostBuffer(device, data.size(), usage);
+		// With room, as the next picture may need a little more.
+		auto made = makeHostBuffer(device, std::max<VkDeviceSize>(data.size() + data.size() / 2, 64 * 1024), usage);
 		if (!made) {
 			return std::unexpected(made.error());
 		}
@@ -232,8 +236,14 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 	info.pColorBlendState = &blend;
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
-	for (std::size_t i = 0; i < pipelines_.size(); ++i) {
-		const auto mode = static_cast<Blend>(i);
+	// A shader that can discard keeps the card from dropping what is hidden before it is shaded, so there is one that cannot.
+	const VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
+	VkBool32 discards = VK_FALSE;
+	const VkSpecializationInfo special{1, &entry, sizeof(discards), &discards};
+	stages[1].pSpecializationInfo = &special;
+	for (std::size_t i = 0; i < pipelines_[0].size() * pipelines_.size(); ++i) {
+		discards = i >= pipelines_[0].size() ? VK_TRUE : VK_FALSE;
+		const auto mode = static_cast<Blend>(i % pipelines_[0].size());
 		const bool scaled = mode == Blend::Mix || mode == Blend::Add || mode == Blend::Subtract;
 		attachment.blendEnable = mode == Blend::None ? VK_FALSE : VK_TRUE;
 		attachment.srcColorBlendFactor = scaled ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
@@ -247,27 +257,29 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline); r != VK_SUCCESS) {
 			return failed("vkCreateGraphicsPipelines", r);
 		}
-		pipelines_[i] = PipelineHandle(device_->get(), pipeline);
+		pipelines_[discards][i % pipelines_[0].size()] = PipelineHandle(device_->get(), pipeline);
 	}
 	return {};
 }
 
-std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene) {
+std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, std::size_t frame) {
 	if (auto fine = checkScene(scene); !fine) {
 		return fine;
 	}
-	const bool draws = !scene.indices.empty() && !scene.batches.empty();
-	if (draws) {
-		auto vertices = upload(*device_, vertices_, std::as_bytes(scene.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+	lap(scene.phases, "check");
+	Stream &stream = streams_[frame];
+	if (!scene.indices.empty()) {
+		auto vertices = upload(*device_, stream.vertices, std::as_bytes(scene.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 		if (!vertices) {
 			return vertices;
 		}
-		auto indices = upload(*device_, indices_, std::as_bytes(scene.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+		auto indices = upload(*device_, stream.indices, std::as_bytes(scene.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 		if (!indices) {
 			return indices;
 		}
 	}
 
+	lap(scene.phases, "upload");
 	const bool multisampled = static_cast<bool>(multisampled_.handle);
 	transition(commands, resolved_.handle.get(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 	if (multisampled) {
@@ -303,35 +315,53 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 	info.pColorAttachments = &color;
 	info.pDepthAttachment = &depth;
 	vkCmdBeginRendering(commands, &info);
-	if (draws) {
-		const float range = scene.fog.end - scene.fog.start;
-		const bool foggy = range > 0;
-		VertexPush vertexPush{scene.transform, {}, {}};
-		FragmentPush fragmentPush{scene.fog.color, 0};
-		const VkBuffer buffer = vertices_->handle.get();
-		const VkDeviceSize offset = 0;
-		vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
-		vkCmdBindIndexBuffer(commands, indices_->handle.get(), 0, VK_INDEX_TYPE_UINT32);
-		for (const Batch &batch : scene.batches) {
-			const Material &material = batch.material;
-			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[static_cast<std::size_t>(material.blend)].get());
+	const float range = scene.fog.end - scene.fog.start;
+	const bool foggy = range > 0;
+	VertexPush vertexPush{scene.transform, {}, {}};
+	const FragmentPush fragmentPush{scene.fog.color, 0};
+	vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(fragmentPush), &fragmentPush);
+	// Only what is not as in the batch before.
+	const Batch *before = nullptr;
+	for (const Batch &batch : scene.batches) {
+		if (batch.count == 0) {
+			continue;
+		}
+		const Material &material = batch.material;
+		const Material *last = before != nullptr ? &before->material : nullptr;
+		if (before == nullptr || before->geometry != batch.geometry) {
+			const auto *still = batch.geometry != nullptr ? &static_cast<const VulkanGeometry &>(batch.geometry->data()) : nullptr;
+			const VkBuffer buffer = still != nullptr ? still->vertices.handle.get() : stream.vertices->handle.get();
+			const VkDeviceSize offset = 0;
+			vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
+			vkCmdBindIndexBuffer(commands, still != nullptr ? still->indices.handle.get() : stream.indices->handle.get(), 0, VK_INDEX_TYPE_UINT32);
+		}
+		if (last == nullptr || last->blend != material.blend || last->discardClear != material.discardClear) {
+			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[material.discardClear ? 1 : 0][static_cast<std::size_t>(material.blend)].get());
+		}
+		if (last == nullptr || last->texture != material.texture) {
 			const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
 			const VkDescriptorSet set = static_cast<const VulkanTexture &>(texture).set;
 			vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 0, 1, &set, 0, nullptr);
+		}
+		if (last == nullptr || last->hideClockwise != material.hideClockwise) {
 			vkCmdSetCullMode(commands, material.hideClockwise ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE);
+		}
+		if (last == nullptr || last->writeDepth != material.writeDepth) {
 			vkCmdSetDepthWriteEnable(commands, material.writeDepth ? VK_TRUE : VK_FALSE);
+		}
+		if (last == nullptr || last->fogged != material.fogged || last->flat != material.flat || last->uvShift != material.uvShift) {
 			// Without fog all of it is seen.
 			vertexPush.fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
 			vertexPush.transform = material.flat ? kIdentity : scene.transform;
 			vertexPush.uvShift = material.uvShift;
-			fragmentPush.discardClear = material.discardClear ? 1 : 0;
 			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertexPush), &vertexPush);
-			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(fragmentPush), &fragmentPush);
-			vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
 		}
+		vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
+		before = &batch;
 	}
 	vkCmdEndRendering(commands);
 	transition(commands, resolved_.handle.get(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	lap(scene.phases, "record");
 	return {};
 }
 
@@ -380,7 +410,7 @@ std::expected<void, Error> VulkanRenderer::run(const std::function<std::expected
 
 std::expected<std::unique_ptr<TextureData>, Error> VulkanRenderer::makeTexture(const Picture &picture, const Sampling &sampling) {
 	const auto [width, height] = picture.extent;
-	auto made = std::make_unique<VulkanTexture>();
+	auto made = std::make_unique<VulkanTexture>(*device_);
 	VulkanTexture &texture = *made;
 	auto image = makeImage(*device_, picture.extent, kColor, VK_SAMPLE_COUNT_1_BIT,
 						   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -447,14 +477,58 @@ std::expected<std::unique_ptr<TextureData>, Error> VulkanRenderer::makeTexture(c
 	return made;
 }
 
+std::expected<std::unique_ptr<GeometryData>, Error> VulkanRenderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+	const auto first = std::as_bytes(vertices), second = std::as_bytes(indices);
+	auto staging = makeHostBuffer(*device_, first.size() + second.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+	auto there = makeDeviceBuffer(*device_, first.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+	auto order = makeDeviceBuffer(*device_, second.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+	if (!staging || !there || !order) {
+		return std::unexpected(!staging ? staging.error() : !there ? there.error() : order.error());
+	}
+	std::memcpy(staging->mapped, first.data(), first.size());
+	std::memcpy(static_cast<std::byte *>(staging->mapped) + first.size(), second.data(), second.size());
+	const auto copied = run([&](VkCommandBuffer commands) -> std::expected<void, Error> {
+		const VkBufferCopy one{0, 0, first.size()}, two{first.size(), 0, second.size()};
+		vkCmdCopyBuffer(commands, staging->handle.get(), there->handle.get(), 1, &one);
+		vkCmdCopyBuffer(commands, staging->handle.get(), order->handle.get(), 1, &two);
+		VkMemoryBarrier2 barrier{};
+		barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+		barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+		barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+		barrier.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
+		barrier.dstAccessMask = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT;
+		VkDependencyInfo dependency{};
+		dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+		dependency.memoryBarrierCount = 1;
+		dependency.pMemoryBarriers = &barrier;
+		vkCmdPipelineBarrier2(commands, &dependency);
+		return {};
+	});
+	if (!copied) {
+		return std::unexpected(copied.error());
+	}
+	auto made = std::make_unique<VulkanGeometry>(*device_);
+	made->vertices = std::move(*there);
+	made->indices = std::move(*order);
+	return made;
+}
+
+std::expected<void, Error> VulkanRenderer::finish(const Scene &scene) {
+	device_->settle();
+	auto done = run([&](VkCommandBuffer commands) { return record(commands, scene, 0); });
+	lap(scene.phases, "wait");
+	return done;
+}
+
 std::expected<Picture, Error> VulkanRenderer::render(const Scene &scene) {
 	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * 4)};
 	auto readback = makeHostBuffer(*device_, picture.rgba.size(), VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 	if (!readback) {
 		return std::unexpected(readback.error());
 	}
+	device_->settle();
 	const auto done = run([&](VkCommandBuffer commands) -> std::expected<void, Error> {
-		if (auto recorded = record(commands, scene); !recorded) {
+		if (auto recorded = record(commands, scene, 0); !recorded) {
 			return recorded;
 		}
 		VkBufferImageCopy region{};

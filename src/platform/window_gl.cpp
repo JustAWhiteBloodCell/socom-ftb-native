@@ -1,5 +1,6 @@
 #include "platform/presenter.h"
 #include "render/gl.h"
+#include "render/phases.h"
 
 namespace socom::platform {
 
@@ -76,6 +77,7 @@ std::expected<void, Error> GlPresenter::present(render::Renderer &renderer, cons
 	if (!SDL_GL_SwapWindow(window_)) {
 		return sdlError("SDL_GL_SwapWindow");
 	}
+	render::lap(scene.phases, "present");
 	// Some drivers, as that of a virtual machine, do not wait for the display. No more pictures than it can show.
 	const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_));
 	if (mode != nullptr && mode->refresh_rate > 1) {
@@ -87,6 +89,7 @@ std::expected<void, Error> GlPresenter::present(render::Renderer &renderer, cons
 		const auto each = static_cast<Uint64>(1e9f / mode->refresh_rate);
 		next_ = now > next_ + each ? now + each : next_ + each;
 	}
+	render::lap(scene.phases, "pace");
 	return {};
 }
 

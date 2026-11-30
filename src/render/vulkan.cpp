@@ -146,7 +146,9 @@ std::expected<Memory, Error> VulkanDevice::allocate(const VkMemoryRequirements &
 	return std::unexpected(Error{"no suitable memory type"});
 }
 
-std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage) {
+namespace {
+
+std::expected<Buffer, Error> makeBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags kind) {
 	VkBufferCreateInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	info.size = size;
@@ -160,7 +162,7 @@ std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDevice
 	buffer.size = size;
 	VkMemoryRequirements needs{};
 	vkGetBufferMemoryRequirements(device.get(), handle, &needs);
-	auto memory = device.allocate(needs, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+	auto memory = device.allocate(needs, kind);
 	if (!memory) {
 		return std::unexpected(memory.error());
 	}
@@ -168,10 +170,31 @@ std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDevice
 	if (const VkResult r = vkBindBufferMemory(device.get(), handle, buffer.memory.get(), 0); r != VK_SUCCESS) {
 		return failed("vkBindBufferMemory", r);
 	}
-	if (const VkResult r = vkMapMemory(device.get(), buffer.memory.get(), 0, VK_WHOLE_SIZE, 0, &buffer.mapped); r != VK_SUCCESS) {
+	return buffer;
+}
+
+}  // namespace
+
+std::expected<Buffer, Error> makeHostBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage) {
+	auto buffer = makeBuffer(device, size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+	if (!buffer) {
+		return buffer;
+	}
+	if (const VkResult r = vkMapMemory(device.get(), buffer->memory.get(), 0, VK_WHOLE_SIZE, 0, &buffer->mapped); r != VK_SUCCESS) {
 		return failed("vkMapMemory", r);
 	}
 	return buffer;
+}
+
+std::expected<Buffer, Error> makeDeviceBuffer(const VulkanDevice &device, VkDeviceSize size, VkBufferUsageFlags usage) {
+	return makeBuffer(device, size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+}
+
+void VulkanDevice::settle() const {
+	if (busy_) {
+		vkDeviceWaitIdle(device_);
+		busy_ = false;
+	}
 }
 
 std::expected<Image, Error> makeImage(const VulkanDevice &device, Extent extent, VkFormat format, VkSampleCountFlagBits samples,

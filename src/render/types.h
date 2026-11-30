@@ -41,6 +41,8 @@ struct Vertex {
 // Column-major, to Vulkan clip space (y down, depth 0 to 1).
 using Matrix = std::array<float, 16>;
 
+class Geometry;
+class Phases;
 class Texture;
 
 enum class Filter { Nearest, Linear };
@@ -63,6 +65,7 @@ struct Material {
 	std::array<float, 2> uvShift{};  // added to the texture coordinates
 	bool discardClear = false;  // skip pixels whose alpha is 0
 	bool flat = false;  // positions are clip coordinates already: the scene's transform is not used
+	bool operator==(const Material &) const = default;
 };
 
 // Indices first to first + count are drawn with the material.
@@ -70,6 +73,7 @@ struct Batch {
 	std::uint32_t first = 0;
 	std::uint32_t count = 0;
 	Material material;
+	const Geometry *geometry = nullptr;  // none: the scene's own triangles. Made by the renderer that draws the scene.
 };
 
 struct Fog {
@@ -78,6 +82,7 @@ struct Fog {
 	float end = 0;    // no more than start: none
 };
 
+// Its own triangles are sent to the device for each picture.
 struct Scene {
 	std::span<const Vertex> vertices;
 	std::span<const std::uint32_t> indices;  // triangles
@@ -85,6 +90,7 @@ struct Scene {
 	std::array<float, 4> clear{0, 0, 0, 1};
 	std::span<const Batch> batches;  // drawn in order
 	Fog fog{};
+	Phases *phases = nullptr;  // who measures
 };
 
 struct Picture {
