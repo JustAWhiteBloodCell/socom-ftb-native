@@ -21,6 +21,9 @@ struct Input {
 	bool reload = false;    // square, held for a moment
 	bool mode = false;      // left on the pad, for a moment; longer, it opens the wheel of what is carried
 	bool circle = false;
+	// Not of the PSP's: the stick's x always steps aside, and where the player looks is turned by look. docs/architecture.md, D53
+	bool twoSticks = false;
+	std::int16_t lookX = 0, lookY = 0;  // to the right and up in this step, in hundredths of a degree
 	bool operator==(const Input &) const = default;
 };
 
@@ -63,7 +66,7 @@ struct Player {
 	Vector tilt{0, 1, 0};       // the direction up from the slope that counts for their speed
 	bool backing = false;       // rather than stepping aside, when going both ways
 	bool across = false;        // crawling aside rather than ahead or back
-	bool freeLook = false;
+	bool freeLook = false;      // the pitch is theirs. With two sticks it always is
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	float health = 1;                               // 0: dead
 	Gun gun, other;   // the weapon in the hands, or that was before a grenade, and the one that is not
@@ -220,6 +223,13 @@ struct State {
 
 // Goes on by one step.
 void step(const Ground &ground, State &state, const Input &input);
+
+// The part of it that goes somewhere: without what the stick looks around with.
+[[nodiscard]] Input going(const Player &player, Input input);
+// Whether the stick's x steps aside.
+[[nodiscard]] bool sideways(const Input &input);
+// How far look turns in one step, in radians.
+[[nodiscard]] float lookOf(std::int16_t value);
 
 // Without the buttons that choose something while the wheel is open.
 [[nodiscard]] Input beside(const Player &player, Input input);

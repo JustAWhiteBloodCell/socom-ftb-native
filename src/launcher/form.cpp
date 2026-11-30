@@ -18,6 +18,7 @@ const char *nameOf(Item item) {
 	case Item::Look: return "Look";
 	case Item::Graphics: return "Graphics";
 	case Item::Window: return "Window";
+	case Item::Controls: return "Controls";
 	case Item::Start: return "Start at";
 	case Item::Campaign: return "Campaign";
 	case Item::Play: return "Play";
@@ -97,6 +98,7 @@ void Form::change(int by) {
 	case Item::Look: settings_.look = static_cast<Look>(turn(static_cast<int>(settings_.look), 2)); break;
 	case Item::Graphics: settings_.graphics = static_cast<Graphics>(turn(static_cast<int>(settings_.graphics), 3)); break;
 	case Item::Window: settings_.fullscreen = !settings_.fullscreen; break;
+	case Item::Controls: settings_.controls = static_cast<Controls>(turn(static_cast<int>(settings_.controls), 2)); break;
 	case Item::Start: settings_.start = static_cast<Start>(turn(static_cast<int>(settings_.start), 2)); break;
 	case Item::Campaign: newCampaign_ = !newCampaign_; break;
 	case Item::Browse:
@@ -123,8 +125,8 @@ Asked Form::choose() {
 Box Form::boxOf(Item item) {
 	const float y = 48 + 20 * static_cast<float>(item);
 	switch (item) {
-	case Item::Play: return {kMargin, 238, 288, 28};
-	case Item::Quit: return {312, 238, kWidth - kMargin - 312, 28};
+	case Item::Play: return {kMargin, 240, 288, 26};
+	case Item::Quit: return {312, 240, kWidth - kMargin - 312, 26};
 	// Below it is what the image was found to be.
 	case Item::Browse:
 	case Item::Image: return {kMargin, y, kWidth - 2 * kMargin, 18};
@@ -155,6 +157,7 @@ std::string Form::valueOf(Item item) const {
 	case Item::Graphics:
 		return settings_.graphics == Graphics::Vulkan ? "Vulkan" : settings_.graphics == Graphics::OpenGl ? "OpenGL" : "Automatic";
 	case Item::Window: return settings_.fullscreen ? "Full screen" : "Window";
+	case Item::Controls: return settings_.controls == Controls::Modern ? "Modern (F2 shows them)" : "Legacy, as on a PSP";
 	case Item::Start: return settings_.start == Start::Boot ? "The game's start-up" : "Main menu";
 	case Item::Campaign: return newCampaign_ ? "New, replaces the saved one" : "Go on with the saved one";
 	case Item::Browse:

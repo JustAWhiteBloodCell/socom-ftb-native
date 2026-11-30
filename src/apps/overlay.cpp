@@ -83,8 +83,9 @@ std::vector<std::string> describe(const Facts &facts) {
 	lines.push_back(std::format("speed {:.1f}  ahead {:.1f}  right {:.1f}  fall {:.1f}  slide {:.1f}", std::hypot(p.velocity[0], p.velocity[1]), tidy(-p.velocity[1]),
 								tidy(p.velocity[0]), tidy(p.fall), tidy(p.slide)));
 	lines.push_back(std::format("{}{}, {}", nameOf(p.stance), p.change > 0 ? std::format(" to {}", nameOf(p.next)) : std::string(), p.grounded ? "on the ground" : "in the air"));
-	lines.push_back(std::format("step aside {}  target lock {}  look around {}", onOff(facts.input.strafe), onOff(facts.input.lock), onOff(p.freeLook)));
-	lines.push_back(std::format("stick {:.2f} {:.2f}", tidy(sim::deflection(facts.input.stickX)), tidy(-sim::deflection(facts.input.stickY))));
+	lines.push_back(std::format("step aside {}  target lock {}  look around {}", onOff(sim::sideways(facts.input)), onOff(facts.input.lock), onOff(p.freeLook)));
+	lines.push_back(std::format("stick {:.2f} {:.2f}{}", tidy(sim::deflection(facts.input.stickX)), tidy(-sim::deflection(facts.input.stickY)),
+								facts.input.twoSticks ? std::format("  look {:.2f} {:.2f}", tidy(0.01f * facts.input.lookX), tidy(0.01f * facts.input.lookY)) : std::string()));
 	lines.push_back(std::format("look {}  {}x{}  antialiasing {}  smooth {}  depth {}", accurate ? "accurate" : enhanced ? "enhanced" : "custom", facts.extent.width,
 								facts.extent.height, facts.samples > 1 ? std::format("{}x", facts.samples) : std::string("off"), onOff(facts.settings.smoothUpscale),
 								facts.settings.fineDepth ? "fine" : "16 bit"));

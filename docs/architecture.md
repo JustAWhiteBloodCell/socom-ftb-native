@@ -145,4 +145,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   for files with SDL's dialogs, so it needs nothing that the engine does not, is the same on Linux, Windows and macOS, and starts and can tell what is wrong where
   the engine's graphics do not. Beginning a new campaign is chosen each time and never kept.
 - **D52** OpenGL can be left out (`SOCOM_OPENGL`, off on macOS), and without EGL it draws only in a window. On Windows names of files are UTF-8, by the programs' manifest.
+- **D53** There are two schemes of controls, modern and legacy, in one table of actions and what they are bound to (`src/platform/bindings.*`). It is what the input is read
+  from and what the help is made of. The simulation knows no scheme: `sim::Input` has the PSP's stick and buttons, a mark that the stick goes both ways, and how far to look in the
+  step, in whole hundredths of a degree, so that it repeats exactly. A state needs no new field: with two sticks the pitch is the player's, as when looking around on a PSP. A state saved so
+  and loaded with the legacy scheme is looking around, until its button is pressed. Looking opens the cone of fire as much as turning as fast with a PSP's stick would; that is ours.
 - **D53** Effects of shots are the disc's scripts, run by the program that draws (`apps::Effects`) from the shots and blasts in the state, with a randomness of its own: they change nothing in the simulation and are not saved. A shot says who fired it, as the state has no other way to tell.

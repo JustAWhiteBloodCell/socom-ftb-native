@@ -70,6 +70,7 @@ void testSettings(const std::filesystem::path &scratch) {
 	check(some.images.size() == Settings::kMostImages && some.images[0].starts_with("/a b/8") && some.images[1].starts_with("/a b/11"), "the last ones come first");
 	some.look = launcher::Look::Accurate;
 	some.graphics = launcher::Graphics::OpenGl;
+	some.controls = launcher::Controls::Legacy;
 	some.fullscreen = true;
 	some.start = launcher::Start::Boot;
 	check(launcher::read(launcher::write(some)) == some && launcher::read(launcher::write({})) == Settings{}, "come back");
@@ -97,9 +98,10 @@ void testArguments() {
 	using Words = std::vector<std::string>;
 	check(launcher::arguments(some, false) == Words{"/a.iso", "--mode", "enhanced"}, "as it is at first");
 	some.look = launcher::Look::Accurate;
+	some.controls = launcher::Controls::Legacy;
 	some.fullscreen = true;
 	some.start = launcher::Start::Boot;
-	check(launcher::arguments(some, true) == Words{"/a.iso", "--mode", "accurate", "--fullscreen", "--boot", "--new"}, "all changed");
+	check(launcher::arguments(some, true) == Words{"/a.iso", "--mode", "accurate", "--controls", "legacy", "--fullscreen", "--boot", "--new"}, "all changed");
 	check(std::strcmp(launcher::renderer(launcher::Graphics::Automatic), "auto") == 0 && std::strcmp(launcher::renderer(launcher::Graphics::Vulkan), "vulkan") == 0 &&
 			  std::strcmp(launcher::renderer(launcher::Graphics::OpenGl), "opengl") == 0,
 		  "renderers");
@@ -151,7 +153,7 @@ void testForm(const std::filesystem::path &scratch) {
 	check(form.settings().images.front() == other && !form.disc().playable(), "the one before");
 	form.change(-1);
 	check(form.settings().images.front() == good && form.disc().playable(), "and back");
-	for (const Item item : {Item::Look, Item::Window, Item::Start}) {
+	for (const Item item : {Item::Look, Item::Window, Item::Controls, Item::Start}) {
 		focus(form, item);
 		const Settings before = form.settings();
 		check(form.choose() == Asked::Nothing && form.settings() != before, "changes");

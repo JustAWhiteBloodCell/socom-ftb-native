@@ -16,7 +16,7 @@ constexpr float kDegrees = 360 / kTurn;
 
 // What the stick asks for, to the right and back.
 Flat asked(const Input &input) {
-	const Flat stick{input.strafe ? deflection(input.stickX) : 0, deflection(input.stickY)};
+	const Flat stick{sideways(input) ? deflection(input.stickX) : 0, deflection(input.stickY)};
 	const float squared = stick[0] * stick[0] + stick[1] * stick[1];
 	if (squared <= rules::kLeastStick) {
 		return {};
@@ -256,6 +256,19 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	return state;
 }
 
+bool sideways(const Input &input) { return input.strafe || input.twoSticks; }
+
+float lookOf(std::int16_t value) { return static_cast<float>(value) * 0.01f / kDegrees; }
+
+Input going(const Player &player, Input input) {
+	if (input.twoSticks && player.binoculars) {
+		input.stickX = input.stickY = 128;
+	} else if (!input.twoSticks && player.freeLook) {
+		input.stickY = 128;
+	}
+	return input;
+}
+
 Input beside(const Player &player, Input input) {
 	if (player.gun.modeHeld >= rules::kModeHeld) {
 		input.strafe = input.lock = input.stance = input.fire = input.reload = input.circle = false;
@@ -265,7 +278,7 @@ Input beside(const Player &player, Input input) {
 		input.strafe = input.lock = input.stance = input.fire = input.reload = input.freeLook = false;
 	}
 	if (player.acting != Act::None || player.health <= 0) {
-		input = {};
+		input = Input{.twoSticks = input.twoSticks};
 	}
 	return input;
 }
@@ -286,7 +299,9 @@ void step(const Ground &ground, State &state, const Input &raw) {
 		player.next = static_cast<Stance>((of(player.stance) + 1) % 3);
 		player.change = rules::kStanceChange[of(player.stance)];
 	}
-	if (input.freeLook && !player.heldFreeLook && !player.binoculars) {
+	if (input.twoSticks) {
+		player.freeLook = true;
+	} else if (input.freeLook && !player.heldFreeLook && !player.binoculars) {
 		player.freeLook = !player.freeLook;
 		player.pitch = rules::kPitchRest;
 	}
@@ -294,14 +309,14 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	player.heldFreeLook = input.freeLook;
 
 	if (player.freeLook) {
-		player.pitch = std::clamp(player.pitch - deflection(input.stickY) * rules::kPitchRate * rules::kStep, rules::kPitchLow, rules::kPitchHigh);
+		const float up = input.twoSticks ? lookOf(input.lookY) : -deflection(input.stickY) * rules::kPitchRate * rules::kStep;
+		player.pitch = std::clamp(player.pitch + up, rules::kPitchLow, rules::kPitchHigh);
 	}
-	// Looking around, the stick's y is for that.
-	Input moving = input;
-	if (player.freeLook) {
-		moving.stickY = 128;
-	}
-	if (!input.strafe) {
+	const Input moving = going(player, input);
+	if (input.twoSticks) {
+		player.yaw -= lookOf(input.lookX);
+		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
+	} else if (!input.strafe) {
 		player.yaw += turnRate(player.stance, deflection(input.stickX), -deflection(moving.stickY)) * rules::kStep;
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	}

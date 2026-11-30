@@ -18,10 +18,11 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
+	"  --controls are those of missions, which F2 shows there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
@@ -79,6 +80,7 @@ struct Options {
 	bool boot = false;
 	bool fresh = false;
 	bool fullscreen = false;
+	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
 	render::Settings settings = render::Settings::enhanced();
@@ -95,6 +97,12 @@ std::optional<Options> parse(int argc, char **argv) {
 				return std::nullopt;
 			}
 			out.settings = mode == "accurate" ? render::Settings::accurate() : render::Settings::enhanced();
+		} else if (arg == "--controls" && more) {
+			const std::string which = argv[++i];
+			if (which != "modern" && which != "legacy") {
+				return std::nullopt;
+			}
+			out.scheme = which == "modern" ? platform::Scheme::Modern : platform::Scheme::Legacy;
 		} else if (arg == "--frames" && more) {
 			out.frames = std::strtol(argv[++i], nullptr, 10);
 		} else if (arg == "--picture" && more) {
@@ -321,7 +329,7 @@ std::expected<bool, std::string> runMission(const std::string &directory, const 
 	program += ".exe";
 #endif
 	const char *mode = settings == render::Settings::accurate() ? "accurate" : "enhanced";
-	std::vector<std::string> words{program, options.image, directory, "--mode", mode};
+	std::vector<std::string> words{program, options.image, directory, "--mode", mode, "--controls", options.scheme == platform::Scheme::Modern ? "modern" : "legacy"};
 	if (options.fullscreen) {
 		words.push_back("--fullscreen");
 	}
@@ -352,7 +360,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	if (!window) {
 		return std::unexpected(window.error().message);
 	}
-	auto controls = platform::Controls::create();
+	auto controls = platform::Controls::create(options.scheme);
 	if (!controls) {
 		return std::unexpected(std::string("no gamepads: ") + SDL_GetError());
 	}

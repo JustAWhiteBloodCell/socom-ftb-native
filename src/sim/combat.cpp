@@ -209,12 +209,25 @@ std::uint8_t modeAfter(std::uint8_t modes, std::uint8_t now) {
 	return firstMode(modes);
 }
 
+// How far aside the one stick of a PSP is for someone who stands still and turns as fast: 0 to 1. So looking with two opens
+// the cone as much, which is ours.
+float asStick(Stance stance, float rate) {
+	float low = 0, high = 1;
+	for (int i = 0; i < 12; ++i) {
+		const float middle = (low + high) / 2;
+		(std::abs(turnRate(stance, middle, 0)) < std::abs(rate) ? low : high) = middle;
+	}
+	return high;
+}
+
 // How much of what opens the cone is going on, 0 to 1.
 float unsteadiness(const Player &player, const Input &input) {
-	const float x = deflection(input.stickX), y = player.freeLook ? 0 : deflection(input.stickY);
-	const float going = std::min(std::hypot(input.strafe ? x : 0, y), 1.0f) * (input.lock ? rules::kLocked : 1);
-	const float turning = input.strafe || player.lockedOn != kNobody ? 0 : (std::abs(x) - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
-	return std::max(going, turning);
+	const Input moving = going(player, input);
+	const float x = deflection(moving.stickX), y = deflection(moving.stickY);
+	const float speed = std::min(std::hypot(sideways(input) ? x : 0, y), 1.0f) * (input.lock ? rules::kLocked : 1);
+	const float turn = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) / rules::kStep) : input.strafe ? 0 : std::abs(x);
+	const float turning = player.lockedOn != kNobody ? 0 : (turn - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
+	return std::max(speed, turning);
 }
 
 void steady(const formats::Firearm &weapon, Player &player, const Input &input) {

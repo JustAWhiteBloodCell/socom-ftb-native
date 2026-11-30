@@ -40,23 +40,20 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--page map|pause|team|controls] [--frames N] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
-	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads, V changes how it fires; held, it opens the wheel of what is carried, with Q and Shift for\n"
-	"  the weapons, Space and G for grenades to be thrown by holding Space, R for a medkit and C for binoculars,\n"
-	"  in which G takes a photo and C puts them away. A tap of R restrains, plants a charge or picks up what is in front of the player. On a gamepad as on a PSP:\n"
-	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
-	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
-	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
-	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
-	"  up and down, Enter or X. G (circle) opens the orders for the teammate: the arrows, Enter or X, and G again. --page map|pause|team shows one in the picture.\n"
+	"  --controls: modern, as it is without, goes with W A S D or the left stick and looks with the mouse or the right one. legacy is as on a PSP.\n"
+	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use. Escape quits.\n"
+	"  A tap of the button to act restrains, plants a charge or picks up what is in front of the player; held, it reloads. The one for the mode, held, opens the wheel.\n"
+	"  --overlay starts with the details on, --no-hud is without the HUD, --page map|pause|team|controls shows one in the picture.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
-	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n"
+	"  With RIGHT and UP, degrees in each step, it looks by them and the stick is as in the modern scheme.\n";
 
 std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
 	for (const std::string &file : library.files()) {
@@ -71,14 +68,16 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 // A part of what --do says.
 std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	int count = 0;
-	float x = 0, y = 0;
+	float x = 0, y = 0, right = 0, up = 0;
 	std::array<char, 10> buttons{};
-	if (std::sscanf(text, "%d,%f,%f,%9[LRTDXSFO-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
+	const int found = std::sscanf(text, "%d,%f,%f,%9[LRTDXSFO-],%f,%f", &count, &x, &y, buttons.data(), &right, &up);
+	if ((found != 4 && found != 6) || !(std::abs(right) <= 300) || !(std::abs(up) <= 300) || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
 		return std::nullopt;
 	}
 	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
 	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
-	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F'), has('O')}};
+	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F'), has('O'),
+									   found == 6, static_cast<std::int16_t>(std::lround(right * 100)), static_cast<std::int16_t>(std::lround(up * 100))}};
 }
 
 // Other things that are drawn as people are: keys among the types.
@@ -234,8 +233,9 @@ struct Scenery {
 
 int main(int argc, char **argv) {
 	long frames = -1;
-	bool overlay = false, showHud = true, fullscreen = false;
+	bool overlay = false, showHud = true, fullscreen = false, showControls = false;
 	auto page = hud::Page::Playing;
+	auto scheme = platform::Scheme::Modern;
 	std::vector<std::pair<int, sim::Input>> script;
 	std::string image, levelText, picture, personText;
 	std::size_t personMesh = 0;
@@ -258,10 +258,17 @@ int main(int argc, char **argv) {
 			seed = text == "none" ? std::nullopt : std::optional<std::uint64_t>(std::strtoull(text.c_str(), nullptr, 10));
 		} else if (arg == "--page" && i + 1 < argc) {
 			const std::string which = argv[++i];
-			if (which != "map" && which != "pause" && which != "team") {
+			if (which != "map" && which != "pause" && which != "team" && which != "controls") {
 				return fail(kUsage);
 			}
-			page = which == "map" ? hud::Page::Map : which == "pause" ? hud::Page::Pause : hud::Page::Team;
+			showControls = which == "controls";
+			page = showControls ? hud::Page::Playing : which == "map" ? hud::Page::Map : which == "pause" ? hud::Page::Pause : hud::Page::Team;
+		} else if (arg == "--controls" && i + 1 < argc) {
+			const std::string which = argv[++i];
+			if (which != "modern" && which != "legacy") {
+				return fail(kUsage);
+			}
+			scheme = which == "modern" ? platform::Scheme::Modern : platform::Scheme::Legacy;
 		} else if (arg == "--no-hud") {
 			showHud = false;
 		} else if (arg == "--fullscreen") {
@@ -273,7 +280,7 @@ int main(int argc, char **argv) {
 		} else if (arg == "--do" && i + 1 < argc) {
 			const auto step = parseStep(argv[++i]);
 			if (!step) {
-				return fail(std::string("--do ") + argv[i] + ": not STEPS,X,Y,BUTTONS\n" + kUsage);
+				return fail(std::string("--do ") + argv[i] + ": not STEPS,X,Y,BUTTONS or STEPS,X,Y,BUTTONS,RIGHT,UP\n" + kUsage);
 			}
 			script.push_back(*step);
 		} else if (arg == "--picture" && i + 1 < argc) {
@@ -523,8 +530,13 @@ int main(int argc, char **argv) {
 		effects->step(sim::rules::kStep);
 	};
 	const auto advance = [&](sim::Input input) {
-		if (inverted && state.player.freeLook) {
-			input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
+		if (inverted && (input.twoSticks || state.player.freeLook)) {
+			// What the stick or the look does up and down.
+			if (input.twoSticks) {
+				input.lookY = static_cast<std::int16_t>(-std::max<int>(input.lookY, -INT16_MAX));
+			} else {
+				input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
+			}
 		}
 		last = input;
 		ground.without(sim::unseen(story, state));
@@ -534,10 +546,7 @@ int main(int argc, char **argv) {
 		sim::act(ground, story, state, input);
 		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate);
 		sim::step(story, state, skipped, &ground);
-		sim::Input moving = input;
-		if (state.player.freeLook) {
-			moving.stickY = 128;
-		}
+		const sim::Input moving = sim::going(state.player, input);
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		if (armed) {
 			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
@@ -623,7 +632,9 @@ int main(int argc, char **argv) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}
-		if (overlay) {
+		if (showControls) {
+			scenery->cover(apps::layOut(platform::help(scheme, platform::Device::Keyboard)));
+		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
 		const auto drawn = renderer->render({scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()});
@@ -646,7 +657,7 @@ int main(int argc, char **argv) {
 	if (!window) {
 		return fail(window.error().message);
 	}
-	auto controls = platform::Controls::create();
+	auto controls = platform::Controls::create(scheme);
 	if (!controls) {
 		return fail(std::string("no gamepads: ") + SDL_GetError());
 	}
@@ -677,8 +688,12 @@ int main(int argc, char **argv) {
 	const auto saved = *directory / "quick.save";
 	advance({});
 	float speed = 1, owed = 0;
+	// The controls, which the game waits for, and for a while how to see them.
+	bool helping = false, hinted = false;
+	constexpr std::uint64_t kHint = 8'000'000'000;
 	apps::HudInput pages;
 	std::uint64_t before = SDL_GetTicksNS();
+	const std::uint64_t begun = before;
 	// How many pictures were shown in the last half second.
 	constexpr std::uint64_t kCount = 500'000'000;
 	std::uint64_t counted = before, pictures = 0;
@@ -688,48 +703,54 @@ int main(int argc, char **argv) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			controls->handle(event);
-			pages.handle(event);
 			if (event.type == SDL_EVENT_QUIT) {
 				return 0;
 			}
-			if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) {
-				continue;
-			}
-			switch (event.key.key) {
-			case SDLK_ESCAPE: return 0;
-			case SDLK_F1: overlay = !overlay; break;
-			case SDLK_H: showHud = !showHud; break;
-			case SDLK_1: speed = 0.5f; break;
-			case SDLK_2: speed = 1; break;
-			case SDLK_3: speed = 2; break;
-			case SDLK_M:
-				settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
-				again = true;
-				break;
-			case SDLK_F5: {
-				const auto bytes = sim::save(state, origin);
-				std::ofstream out(saved, std::ios::binary);
-				out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-				std::printf("%s\n", out.flush() ? "saved" : "could not save");
-				break;
-			}
-			case SDLK_F9: {
-				std::ifstream in(saved, std::ios::binary);
-				const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-				const auto loaded = sim::load(std::as_bytes(std::span(text)), origin);
-				const bool whole = loaded && sim::fits(story, *loaded);
-				if (whole) {
-					state = *loaded;
-					if (effects) {
-						effects->clear();
-					}
-					gather();
-					again = true;
+			for (const platform::Action action : platform::actionsOf(scheme, event)) {
+				if (action == platform::Action::Help || (helping && action == platform::Action::Quit)) {
+					helping = !helping;
+					hinted = true;
+					continue;
 				}
-				std::printf("%s\n", whole ? "loaded" : loaded ? "of another mission" : loaded.error().c_str());
-				break;
-			}
-			default: break;
+				if (!helping) {
+					pages.press(action);
+				}
+				switch (action) {
+				case platform::Action::Quit: return 0;
+				case platform::Action::Overlay: overlay = !overlay; break;
+				case platform::Action::Hud: showHud = !showHud; break;
+				case platform::Action::Slow: speed = 0.5f; break;
+				case platform::Action::Normal: speed = 1; break;
+				case platform::Action::Fast: speed = 2; break;
+				case platform::Action::Picture:
+					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+					again = true;
+					break;
+				case platform::Action::Save: {
+					const auto bytes = sim::save(state, origin);
+					std::ofstream out(saved, std::ios::binary);
+					out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+					std::printf("%s\n", out.flush() ? "saved" : "could not save");
+					break;
+				}
+				case platform::Action::Load: {
+					std::ifstream in(saved, std::ios::binary);
+					const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+					const auto loaded = sim::load(std::as_bytes(std::span(text)), origin);
+					const bool whole = loaded && sim::fits(story, *loaded);
+					if (whole) {
+						state = *loaded;
+						if (effects) {
+							effects->clear();
+						}
+						gather();
+						again = true;
+					}
+					std::printf("%s\n", whole ? "loaded" : loaded ? "of another mission" : loaded.error().c_str());
+					break;
+				}
+				default: break;
+				}
 			}
 			std::fflush(stdout);
 		}
@@ -742,8 +763,12 @@ int main(int argc, char **argv) {
 		// After a long pause, as of a window that is moved, it does not catch up.
 		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
 		before = now;
+		controls->capture(!helping && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
+		if (helping) {
+			owed = 0;
+		}
 		if (hud && hud->page() == hud::Page::Playing) {
-			(void)pages.read();
+			(void)pages.read(controls->held());
 			if (pages.takePause()) {
 				hud->show(hud::Page::Pause);
 			} else if (pages.takeMap()) {
@@ -764,7 +789,10 @@ int main(int argc, char **argv) {
 				sim::Input input;
 				input.stickX = all.stickX;
 				input.stickY = all.stickY;
-				menu = pages.read();
+				input.twoSticks = all.twoSticks;
+				input.lookX = all.lookX;
+				input.lookY = all.lookY;
+				menu = pages.read(controls->held());
 				advance(input);
 				menu = {};
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
@@ -780,7 +808,7 @@ int main(int argc, char **argv) {
 				advance(controls->read());
 				continue;
 			}
-			look(pages.read());
+			look(pages.read(controls->held()));
 			const auto choice = hud ? hud->takeChoice() : std::nullopt;
 			if (choice == apps::HudView::Choice::Abort) {
 				return 0;
@@ -831,8 +859,12 @@ int main(int argc, char **argv) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}
-		if (overlay) {
+		if (helping) {
+			scenery->cover(apps::layOut(platform::help(scheme, controls->device())));
+		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts((*window)->device(), *renderer, camera, speed, rate))));
+		} else if (!hinted && now - begun < kHint) {
+			scenery->cover(apps::layOut({platform::hint(scheme, controls->device())}));
 		}
 		if (auto done = (*window)->present(*renderer, {scenery->vertices, scenery->indices, seen, clear(), scenery->batches, fog()}); !done) {
 			return fail(done.error().message);

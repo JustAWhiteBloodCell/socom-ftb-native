@@ -235,7 +235,7 @@ if(TARGET OpenGL::EGL)
 	target_link_libraries(socom_render PRIVATE OpenGL::EGL)
 endif()
 
-add_library(socom_platform STATIC src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp
+add_library(socom_platform STATIC src/platform/bindings.cpp src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp
 	src/platform/window_vulkan.cpp)
 if(SOCOM_OPENGL)
 	target_sources(socom_platform PRIVATE src/platform/window_gl.cpp)
@@ -281,6 +281,10 @@ add_test(NAME play COMMAND play_test)
 add_executable(effects_test tests/effects_test.cpp)
 target_link_libraries(effects_test PRIVATE socom_play_parts)
 add_test(NAME effects COMMAND effects_test)
+
+add_executable(bindings_test tests/bindings_test.cpp src/apps/hud_input.cpp)
+target_link_libraries(bindings_test PRIVATE socom_play_parts socom_platform)
+add_test(NAME bindings COMMAND bindings_test)
 
 add_executable(socom_play src/apps/socom_play.cpp)
 target_sources(socom_play PRIVATE src/apps/hud_input.cpp)

@@ -37,6 +37,7 @@ std::string write(const Settings &settings) {
 	}
 	out += std::string("look=") + (settings.look == Look::Accurate ? "accurate" : "enhanced") + "\n";
 	out += std::string("graphics=") + renderer(settings.graphics) + "\n";
+	out += std::string("controls=") + (settings.controls == Controls::Legacy ? "legacy" : "modern") + "\n";
 	out += std::string("window=") + (settings.fullscreen ? "fullscreen" : "window") + "\n";
 	out += std::string("start=") + (settings.start == Start::Boot ? "boot" : "menu") + "\n";
 	return out;
@@ -64,6 +65,8 @@ Settings read(std::string_view text) {
 			out.look = Look::Accurate;
 		} else if (name == "graphics" && (value == "vulkan" || value == "opengl")) {
 			out.graphics = value == "vulkan" ? Graphics::Vulkan : Graphics::OpenGl;
+		} else if (name == "controls" && value == "legacy") {
+			out.controls = Controls::Legacy;
 		} else if (name == "window" && value == "fullscreen") {
 			out.fullscreen = true;
 		} else if (name == "start" && value == "boot") {
@@ -115,6 +118,9 @@ std::vector<std::string> arguments(const Settings &settings, bool newCampaign) {
 		out.push_back(settings.images.front());
 	}
 	out.insert(out.end(), {"--mode", settings.look == Look::Accurate ? "accurate" : "enhanced"});
+	if (settings.controls == Controls::Legacy) {
+		out.insert(out.end(), {"--controls", "legacy"});
+	}
 	if (settings.fullscreen) {
 		out.emplace_back("--fullscreen");
 	}

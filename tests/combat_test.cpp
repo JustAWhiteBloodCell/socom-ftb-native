@@ -651,6 +651,16 @@ void testCone() {
 		run(ground, arsenal, state, input, 30);
 		return state.player.gun.cone - 4.4f;
 	};
+	const auto looking = [&](std::int16_t x) {
+		state = scene(ground, arsenal, 100);
+		Input input;
+		input.twoSticks = true;
+		input.lookX = x;
+		run(ground, arsenal, state, input, 30);
+		return state.player.gun.cone - 4.4f;
+	};
+	// Crouching, a PSP's stick turns by 2.7 degrees in a step all the way aside, and by 0.45 as far as is steady.
+	check(close(looking(270), 4.89f, 0.03f) && close(looking(-270), 4.89f, 0.03f) && close(looking(44), 0) && looking(55) > 0 && close(looking(INT16_MIN), 5, 0.01f), "looking with two sticks, as if turning");
 	check(close(turning(255), 4.89f, 0.01f) && close(turning(204), 0) && turning(230) > 1.8f && turning(230) < 2.6f, "turning, if it is fast");
 	state = scene(ground, arsenal, 100);
 	state.player.stance = Stance::Standing;

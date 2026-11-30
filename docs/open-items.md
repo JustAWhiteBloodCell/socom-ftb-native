@@ -82,9 +82,6 @@
   in a real window, Play, the programs it runs and coming back were tried on Linux; the file dialog, dropping files, gamepad and full screen were not. Letters other than ASCII are shown as `?`.
 - **O24** With GCC older than 16, `maybe-uninitialized` and `free-nonheap-object` are warnings and no errors (`CMakeLists.txt`): GCC 14 gives them for `src/sim/ai_way.cpp`,
   `src/cache/store.cpp` and `src/ui/code.cpp`. The first was read and is false; the other two point into the standard library and were not traced. Goes once the Linux build (Debian 13) has a newer GCC.
-- **O25** Wanted, and nobody has it yet (`controls`; perhaps the UI session): modern controls beside the PSP's, which stay as they are (legacy) and can be chosen. Keyboard and mouse: W A S D move, A and D
-  aside, and the mouse looks. Gamepad: the left stick moves and the right one looks. Today there is one fixed scheme: one stick that turns, Q and E or L to step aside, no mouse. `sim::Input` has
-  one stick and the buttons of the PSP, so moving and looking at once needs new fields there (turn and pitch per step, kept exact for determinism), and then how the player and
-  the camera take them, with target lock, the map and the orders for the teammate. Both schemes must run in the same simulation. The modern one is to be the default (the user, 2026-11-30).
-- **O26** Wanted, and nobody has it yet (`controls`, `menus`): a help menu of some kind that shows the controls, for the scheme and device in use (O25). It should take the
-  names from the same table the input is read from, so that the two cannot differ. Today the keys are only in the README and in the usage of `socom_play`.
+- **O25** Controls (D53): the mouse, the right stick and the triggers have not been tried by hand. Keys cannot be changed, and the speed of looking is fixed, also through binoculars.
+  Target lock turns the player as on a PSP whatever the mouse does. The mouse does nothing on the pages of the HUD and in the menus. A click or key that goes down and up between two steps is lost.
+- **O26** The help of the controls (F2 in `socom_play`) covers missions only: the keys of `socom_menu` are only in its usage, and the game's own pause menu has no entry for it.

@@ -10,6 +10,7 @@ namespace socom::launcher {
 
 enum class Look { Enhanced, Accurate };
 enum class Graphics { Automatic, Vulkan, OpenGl };
+enum class Controls { Modern, Legacy };
 enum class Start { MainMenu, Boot };
 
 // What the player chose. Paths are UTF-8.
@@ -17,6 +18,7 @@ struct Settings {
 	std::vector<std::string> images;  // the one to play first, then the ones before
 	Look look = Look::Enhanced;
 	Graphics graphics = Graphics::Automatic;
+	Controls controls = Controls::Modern;
 	bool fullscreen = false;
 	Start start = Start::MainMenu;
 

@@ -373,6 +373,50 @@ void testLook() {
 	check(!state.player.freeLook && close(state.player.pitch, rules::kPitchRest), "back");
 }
 
+void testTwoSticks() {
+	const Ground ground(std::vector{plane(0)});
+	constexpr float kDegree = 0.0174533f;
+	State state = start(ground, {0, 0, 0}, 0);
+	step(ground, state, {.twoSticks = true, .lookX = -3000, .lookY = 1000});
+	check(close(state.player.yaw, 30 * kDegree) && close(state.player.pitch, rules::kPitchRest + 10 * kDegree) && state.player.velocity == std::array<float, 2>{}, "looks at once, to the left and up");
+	step(ground, state, {.twoSticks = true, .lookX = 4000});
+	check(close(state.player.yaw, 350 * kDegree), "and to the right");
+	steps(ground, state, {.twoSticks = true, .lookY = INT16_MAX}, 2);
+	check(close(state.player.pitch, rules::kPitchHigh), "up to a limit");
+	steps(ground, state, {.twoSticks = true, .lookY = INT16_MIN}, 2);
+	check(close(state.player.pitch, rules::kPitchLow), "down to a limit");
+
+	// The stick goes as with the button for it on a PSP, and does not turn.
+	State two = start(ground, {0, 0, 0}, 1), one = two;
+	steps(ground, two, {.stickX = 216, .stickY = 20, .twoSticks = true}, 60);
+	steps(ground, one, {.stickX = 216, .stickY = 20, .strafe = true}, 60);
+	check(two.player.position == one.player.position && two.player.yaw == one.player.yaw && two.player.position != Vector{}, "goes both ways as a PSP's does");
+	// Both at once, whatever was looked around with before.
+	two.player.freeLook = true;
+	const Vector before = two.player.position;
+	steps(ground, two, {.stickY = 0, .twoSticks = true, .lookX = 100, .lookY = 50}, 30);
+	check(two.player.position != before && close(two.player.yaw, 1 - 30 * kDegree) && close(two.player.pitch, rules::kPitchRest + 15 * kDegree), "goes and looks");
+	step(ground, two, {.freeLook = true, .twoSticks = true});
+	check(two.player.freeLook && close(two.player.pitch, rules::kPitchRest + 15 * kDegree), "the button to look around is not needed");
+
+	two.player.acting = Act::Use;
+	const Player still = two.player;
+	step(ground, two, {.stickX = 0, .twoSticks = true, .lookX = 500, .lookY = 500});
+	check(two.player.yaw == still.yaw && two.player.pitch == still.pitch && two.player.position == still.position, "not while something is done by hand");
+	two.player.acting = Act::None;
+	two.player.binoculars = true;
+	two.player.velocity = {};
+	const Vector there = two.player.position;
+	step(ground, two, {.stickX = 0, .stickY = 0, .twoSticks = true, .lookX = 500});
+	check(two.player.position == there && two.player.yaw != still.yaw, "with binoculars they only look");
+
+	// With one stick, what is new counts for nothing.
+	State plain = start(ground, {0, 0, 0}, 0), same = plain;
+	steps(ground, plain, {.stickX = 220, .stickY = 10}, 30);
+	steps(ground, same, {.stickX = 220, .stickY = 10, .lookX = 900, .lookY = -900}, 30);
+	check(plain == same, "one stick as before");
+}
+
 void testGround() {
 	// Straight up a slope, the way along x is slower by the square of how much its normal is up.
 	const float slope = 0.5f, ny = 1 / std::sqrt(1 + slope * slope);
@@ -631,7 +675,8 @@ std::vector<CollisionPolygon> rough(unsigned seed) {
 
 Input randomInput(std::mt19937 &random) {
 	return {.stickX = static_cast<std::uint8_t>(random()), .stickY = static_cast<std::uint8_t>(random() % 3 == 0 ? random() : 0), .strafe = random() % 4 == 0,
-			.lock = random() % 8 == 0, .stance = random() % 32 == 0, .freeLook = random() % 64 == 0};
+			.lock = random() % 8 == 0, .stance = random() % 32 == 0, .freeLook = random() % 64 == 0,
+			.twoSticks = random() % 2 == 0, .lookX = static_cast<std::int16_t>(random()), .lookY = static_cast<std::int16_t>(random())};
 }
 
 void testRepeats() {
@@ -983,6 +1028,7 @@ int main() {
 	testWays();
 	testStance();
 	testLook();
+	testTwoSticks();
 	testGround();
 	testFall();
 	testRepeats();

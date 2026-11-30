@@ -19,8 +19,8 @@ struct Disc {
 // Opens the image and looks whether it is of a game that can be played.
 [[nodiscard]] Disc inspect(const std::string &image);
 
-enum class Item { Browse, Image, Look, Graphics, Window, Start, Campaign, Play, Quit };
-inline constexpr std::array<Item, 9> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Start, Item::Campaign, Item::Play, Item::Quit};
+enum class Item { Browse, Image, Look, Graphics, Window, Controls, Start, Campaign, Play, Quit };
+inline constexpr std::array<Item, 10> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Controls, Item::Start, Item::Campaign, Item::Play, Item::Quit};
 enum class Asked { Nothing, Browse, Play, Quit };
 
 struct Color {
