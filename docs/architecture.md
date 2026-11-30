@@ -18,6 +18,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
+| `script` | Run the scripts of the disc: flow, variables, waits | `formats` |
 | `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | `formats` |
@@ -105,7 +106,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation state. `ui` makes plain triangles and knows no renderer. A
   `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState`, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
-  `socom_menu` keeps variables and counts what it cannot do, and tells it.
+  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
 - **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,
@@ -116,5 +117,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   Where the weapon is comes from the animation and is part of the pose. Clothes of another climate are other textures, put in when it is loaded.
 - **D42** Who is in a mission is chosen once, from a seed, when it starts (`sim::populate`), and is part of the state from then on. The choice is ours; what can be
   chosen is the disc's. Drawing poses one character of each type and puts its model wherever one of them stands in sight.
-- **D43** A mission's scripts and objectives run in the simulation (`sim::step` with a `Story`). The scripts as they are on the disc are no part of the state; where each block
-  of each is, all variables and the next random number are. A state that is loaded must fit the story. A command that is not known does nothing and is counted.
+- **D43** Scripts run in `script::Runner`, one for menus and missions alike. Its `State` is plain data: variables, what runs and where, waits, the random
+  seed. Flow, VALVE, WAIT and calls are the runner's; every other command goes to a `Machine` that the owner of the scripts has, which does it, counts it, or has it
+  asked again in the next step. `formats::parseProgram` refuses scripts that do not nest; a block that runs too long in a step, or too many of them, are stopped and counted.
+- **D44** A mission's scripts and objectives run in the simulation (`sim::step` with a `Story`), which is the `Machine` of its scripts. What is on the disc is no part of the state;
+  what `script::State` has, and through its variables how far the objectives are, is. A state that is loaded must fit the story. A command that is not known does nothing and is counted.

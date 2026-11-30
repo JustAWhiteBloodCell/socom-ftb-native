@@ -13,7 +13,6 @@ namespace {
 
 constexpr std::uint32_t kMagic = 0x53434F53;  // "SOCS"
 constexpr std::size_t kMostText = 256;
-constexpr std::size_t kMostScripts = 4096, kMostBlocks = 1024, kMostVariables = 65536;
 constexpr float kFarthest = 1e6f;  // what a number in a state can be
 
 // Every field of a state, in order: for saving and for loading.
@@ -57,22 +56,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.asleep);
 		archive(person.restrained);
 	}
-	archive.pairs(state.variables);
-	archive.length(state.scripts, kMostScripts);
-	for (auto &script : state.scripts) {
-		archive(script.running);
-		archive(script.invalid);
-		archive(script.self);
-		archive.length(script.blocks, kMostBlocks);
-		for (auto &block : script.blocks) {
-			archive(block.status);
-			archive(block.position);
-			archive(block.waiting);
-			archive(block.waited);
-			archive(block.length);
-		}
-	}
-	archive(state.random);
+	archive.scripts(state.scripts);
 	archive(state.done);
 }
 
@@ -93,12 +77,10 @@ public:
 	void length(const std::vector<T> &list, std::size_t) {
 		number(list.size(), 4);
 	}
-	void pairs(const std::map<std::uint32_t, std::uint32_t> &map) {
-		number(map.size(), 4);
-		for (const auto &[key, value] : map) {
-			number(key, 4);
-			number(value, 4);
-		}
+	void scripts(const script::State &state) {
+		const std::vector<std::byte> all = script::write(state);
+		number(all.size(), 4);
+		bytes.insert(bytes.end(), all.begin(), all.end());
 	}
 	template <typename T>
 	void operator()(const T &value) {
@@ -144,14 +126,17 @@ public:
 		good = good && size <= most && size <= bytes_.size() - at_;
 		list.resize(good ? static_cast<std::size_t>(size) : 0);
 	}
-	void pairs(std::map<std::uint32_t, std::uint32_t> &map) {
+	void scripts(script::State &state) {
 		const std::uint64_t size = number(4);
-		good = good && size <= kMostVariables;
-		for (std::uint64_t i = 0; good && i < size; ++i) {
-			const auto key = static_cast<std::uint32_t>(number(4));
-			// In order, as they are saved.
-			good = good && (map.empty() || map.rbegin()->first < key);
-			map[key] = static_cast<std::uint32_t>(number(4));
+		if (!good || size > bytes_.size() - at_) {
+			good = false;
+			return;
+		}
+		auto read = script::read(bytes_.subspan(at_, static_cast<std::size_t>(size)));
+		at_ += static_cast<std::size_t>(size);
+		good = read.has_value();
+		if (good) {
+			state = std::move(*read);
 		}
 	}
 	template <typename T>
@@ -167,10 +152,6 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Stance::Prone);
 			value = good ? static_cast<Stance>(raw) : Stance::Standing;
-		} else if constexpr (std::is_same_v<T, ScriptState::Status>) {
-			const std::uint64_t raw = number(1);
-			good = good && raw <= static_cast<std::uint64_t>(ScriptState::Status::Done);
-			value = good ? static_cast<ScriptState::Status>(raw) : ScriptState::Status::Waiting;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}

@@ -255,7 +255,7 @@ int main(int argc, char **argv) {
 			if (!scripts) {
 				return fail(scripts.error().message);
 			}
-			story = {mission->people, mission->regions, std::move(scripts->scripts), std::move(scripts->variables)};
+			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables)};
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
 			state.people.insert(state.people.begin(), mate);
 		}
 	}
-	state.random = seed.value_or(0);
+	state.scripts.random ^= seed.value_or(0) << 8;
 	sim::begin(story, state);
 	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);

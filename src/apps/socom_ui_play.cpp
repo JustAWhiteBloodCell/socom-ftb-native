@@ -5,6 +5,8 @@
 //     give NAME VALUE        what one of those is
 //     open MOVIE             its name without .swf. From the next step on it plays, after those that are open
 //     session MOVIE          a movie that opens others itself. Then there is one "frame all" for each step
+//     scripts               the menus' scripts of the disc run too, and the program is that of socom_menu. Then "host" is not needed
+//     start SCRIPT          runs one to its end, with no movie open
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
 // of the program's variables that the movie sets.
@@ -16,7 +18,7 @@
 #include <sstream>
 
 #include "assets/interface.h"
-#include "ui/session.h"
+#include "menu.h"
 
 using namespace socom;
 
@@ -97,6 +99,8 @@ int main(int argc, char **argv) {
 	const ui::Session session(*entry, &*texts);
 	std::optional<ui::SessionState> together;
 	ScriptHost host;
+	std::optional<formats::Program> scripts;
+	std::optional<apps::MenuProgram> program;
 	std::string line;
 	while (std::getline(script, line)) {
 		std::istringstream words(line);
@@ -108,6 +112,25 @@ int main(int argc, char **argv) {
 			host.prefixes.insert(what);
 		} else if (kind == "give") {
 			host.given[what] = value;
+			if (program) {
+				program->set(what, value);
+			}
+		} else if (kind == "scripts") {
+			auto loaded = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
+			if (!loaded) {
+				return fail(loaded.error().message);
+			}
+			scripts = std::move(*loaded);
+			program.emplace(apps::Worlds{&*scripts, nullptr});
+		} else if (kind == "start") {
+			if (!program) {
+				return fail("no scripts");
+			}
+			program->call("zanim_Play", what);
+			ui::SessionState nothing;
+			for (int i = 0; i < 600 && !program->scripts().threads.empty(); ++i) {
+				program->step(session, nothing);
+			}
 		} else if (kind == "session") {
 			together.emplace();
 			if (!session.open(*together, what)) {
@@ -124,7 +147,7 @@ int main(int argc, char **argv) {
 		} else if (kind == "step") {
 			const auto pressed = static_cast<std::uint32_t>(std::stoul(what, nullptr, 16));
 			if (together) {
-				const auto draws = session.step(*together, pressed, host);
+				const auto draws = program ? session.step(*together, pressed, *program) : session.step(*together, pressed, host);
 				const auto again = session.load(session.save(*together));
 				if (!again || *again != *together) {
 					return fail("the state did not come back: " + (again ? std::string("it differs") : again.error()));
@@ -134,6 +157,9 @@ int main(int argc, char **argv) {
 				}
 				std::printf("frame all\n");
 				print(*draws);
+				if (program) {
+					program->step(session, *together);
+				}
 			}
 			for (auto &[name, player, state] : open) {
 				player.advance(state);
@@ -152,6 +178,11 @@ int main(int argc, char **argv) {
 			}
 		} else {
 			return fail("script: " + line);
+		}
+	}
+	if (program) {
+		for (const auto &[what, times] : program->undone()) {
+			std::printf("call %s\n", what.c_str());
 		}
 	}
 	for (const auto &[name, player, state] : open) {

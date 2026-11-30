@@ -21,7 +21,8 @@ began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has 
 - `END_WHILE` goes back to its `WHILE` and rests there until the next frame (confirmed: blocks were seen at it).
 - `LOOP` (10) with 1 and FFFFFFFF begins its block anew, for ever (likely: scripts that end with it still ran after more than 43 s).
 - 7E prints a text and nothing else (likely: its operands are text).
-- Whether CALL_ANIMATION starts a script again that runs is unknown. The engine does not.
+- A call of a script that runs does nothing, whether its flag is 0 or 200, and with 200 the caller does not wait (confirmed, `tools/harness/watch_story_calls.py`, 5 of 5; that it
+  goes on at once was reported, within 6 ms). Stopped and called again it starts anew (confirmed). That a block that runs is not called again either is a guess.
 - `INSTATE` other than 16, and `INVIEW`, are not in the engine.
 
 **The variable a script is for.** A `VALVE` with 3 in the second byte of its kind means a variable that the script does not name: symbol 0 in all 1,494 uses (confirmed).
@@ -56,4 +57,5 @@ end. It sets what would be done by hand (charges, photos, things to pick up) and
 
 - Only scripts with 1 in word 4 were started at first. Four more ran in the game: those of tasks.
 - `END_WHILE` was made to go on at once. A snapshot of the game had 14 blocks standing at their `WHILE`.
+- A script that is called while it runs was started a second time by one of the two runners there were, and the call was ignored by the other. Both were guesses.
 - Ten seconds without an active objective were taken to end every mission. The third would end before its hostages are found.

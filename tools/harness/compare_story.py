@@ -29,7 +29,6 @@ MISSIONS = [("mission-stand", "MOUNTAIN_SP", "MOUNTAIN.ZDB", 1), ("mission2", "P
             ("mission3", "HEROIN_COMPLEX_SP", "HEROIN_C.ZDB", 0), ("mission4", "VILLA_SP", "VILLA_SP.ZDB", 2)]
 CALLED, RUNNING, ENDED = 1, 4, 5  # states of a script, and the last two of a block
 AUTOMATIC, WAITS = 1, 0x104
-STATUS = {1: 0, 4: 1, 5: 2}
 
 
 def running_scripts(memory, run, folder, common):
@@ -104,7 +103,7 @@ def main(disc, states, extracted, program):
                     continue
                 for block, (_, _, status, position) in enumerate(mine):
                     total += 1
-                    same = any(STATUS.get(there) == status and (there != RUNNING or place == position) for _, there, place in (parts[block], later[number][4][block]))
+                    same = any((there == RUNNING) == bool(status) and (there != RUNNING or place == position) for _, there, place in (parts[block], later[number][4][block]))
                     right += same
                     if not same:
                         elsewhere.add(number)

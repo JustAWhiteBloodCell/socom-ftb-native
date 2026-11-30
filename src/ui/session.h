@@ -48,6 +48,9 @@ public:
 
 	// False if the library has no such movie.
 	bool open(SessionState &state, std::string_view name) const;
+	bool open(SessionState &state, std::uint32_t hash) const;
+	// Gone from the next frame on.
+	void close(SessionState &state, std::uint32_t hash) const;
 	// One frame of all movies, and what is seen of it. Each is drawn before its own code runs and after that of those below it, as in the game.
 	[[nodiscard]] std::expected<std::vector<Draw>, Error> step(SessionState &state, std::uint32_t pressed, Outside &outside) const;
 	[[nodiscard]] std::vector<std::byte> save(const SessionState &state) const;

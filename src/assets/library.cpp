@@ -312,11 +312,11 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			return std::unexpected(entries.error());
 		}
 		for (const auto &entry : *entries) {
-			auto scripts = formats::parseScripts(entry);
-			if (!scripts) {
-				return std::unexpected(scripts.error());
+			auto program = formats::parseProgram(entry);
+			if (!program) {
+				return std::unexpected(program.error());
 			}
-			std::ranges::move(*scripts, std::back_inserter(out.scripts));
+			std::ranges::move(program->scripts, std::back_inserter(out.program.scripts));
 		}
 	}
 	for (const std::string &file : {own->global, own->mission}) {

@@ -15,6 +15,7 @@
 #include "formats/characters.h"
 #include "formats/collision.h"
 #include "formats/mission.h"
+#include "formats/program.h"
 #include "formats/script.h"
 #include "formats/zdb.h"
 
@@ -110,7 +111,7 @@ public:
 	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
 	// What runs in a mission: the scripts of its files, and variables with the values they start with.
 	struct Scripts {
-		std::vector<formats::Script> scripts;
+		formats::Program program;
 		std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;
 	};
 	[[nodiscard]] std::expected<Scripts, Error> scripts(const std::string &level);

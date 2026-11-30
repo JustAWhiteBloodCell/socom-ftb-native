@@ -3,7 +3,7 @@
 #include <map>
 
 #include "formats/mission.h"
-#include "formats/script.h"
+#include "formats/program.h"
 #include "sim/simulation.h"
 
 namespace socom::sim {
@@ -12,12 +12,12 @@ namespace socom::sim {
 struct Story {
 	formats::Mission mission;
 	formats::Regions regions;
-	std::vector<formats::Script> scripts;
+	formats::Program program;
 	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;  // and what they start with
 };
 
 // How often a step met a command that does nothing here, by its number.
-using Skipped = std::map<std::uint32_t, std::uint64_t>;
+using Skipped = std::map<std::uint16_t, std::uint64_t>;
 
 // Gives a state the variables and scripts of a story that begins. Its people must be there.
 void begin(const Story &story, State &state);

@@ -30,7 +30,7 @@ its owners and is not covered by the license below.
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). `socom_menu` plays the menus with keyboard or gamepad: movies open, close and ask by themselves, and 1,379 of 1,382 frames of three walks are drawn as in PPSSPP. No sound, scripts, profiles or network behind them, so the campaign cannot be entered; no HUD |
+| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). `socom_menu` plays the menus with keyboard or gamepad: movies open, close and ask by themselves, and 2,329 of 2,333 frames of five walks are drawn as in PPSSPP. Their scripts run, so the campaign opens up to its map and difficulty ([spec](docs/re/ui-scripts.md)). No films, sound, profiles or network behind them; no HUD |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
@@ -89,7 +89,7 @@ tools/menu.sh /path/to/disc.iso
 ```
 
 Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select, R starts over, M changes the look,
-Escape quits. What the menus asked for that the engine cannot do yet is told at the end.
+Escape quits. `--boot` starts as the game does. What the menus asked for that the engine cannot do yet is told at the end.
 
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has

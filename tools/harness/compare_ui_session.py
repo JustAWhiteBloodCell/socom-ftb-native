@@ -25,12 +25,17 @@ WALKS = {
     "profile": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 220: "down", 250: "cross", 300: "down", 330: "right", 360: "circle", 400: "circle"}, 500, "lobby_Main"),
     "popup": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 230: "right", 260: "right", 300: "cross", 330: "down", 350: "down", 380: "cross", 430: "left",
                            450: "right", 470: "cross", 500: "down", 530: "circle"}, 600, "lobby_Main"),
+    "yes": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 230: "right", 260: "right", 300: "cross", 330: "down", 350: "down", 380: "cross", 430: "left",
+                         450: "cross"}, 560, "lobby_Main"),
+    "campaign": ("ui-campaign", {2: "circle", 60: "circle", 140: "cross", 300: "cross", 340: "right", 370: "down", 400: "left", 430: "up"}, 480, "lobby_Main"),
 }
 # Read off the bars of the options, in hundredths of their full width, so the bars themselves prove nothing.
 OPTIONS = {"uivar_MUSIC_VOLUME": 85, "uivar_DIALOG_VOLUME": 100, "uivar_SOUND_VOLUME": 100, "uivar_STICK_SENSITIVITY": 64, "uivar_STICK_DEADZONE": 20}
 LATE, POPUP = 1, 0x8737774D
+# Walks in which the engine runs the menus' scripts too.
+SCRIPTED = {"yes", "campaign"}
 # Frames that differ, not understood: docs/re/ui-menus.md.
-UNLIKE = {"extras": 2, "popup": 1}
+UNLIKE = {"extras": 2, "popup": 1, "campaign": 1}
 
 
 def main(disc, directory, program, only=None):
@@ -59,13 +64,16 @@ def compare(claims, lib, frames, presses, walk, first, program, disc, work):
                     variable = variable.removeprefix("local_") if variable.removeprefix("local_").split("_")[0] in PREFIXES else variable
                     if variable.split("_")[0] in PREFIXES and not variable.startswith("popup_"):
                         places[i, variable].add((m[4], m[5] + film.texts[index][5]))
-    script = [f"host {p}" for p in PREFIXES if p != "popup"] + [f"session {first}"] + [f"give {k} {v}" for k, v in OPTIONS.items()]
+    script = [f"host {p}" for p in PREFIXES if p != "popup"] + (["scripts", "start ResetCampaignData"] if walk in SCRIPTED else []) + [f"session {first}"] + [f"give {k} {v}" for k, v in OPTIONS.items()]
     values = {}
     for i, film in enumerate(lib.movies):
         if any(i in seen for seen, *_ in frames):
             values |= given(film, frames[max(begin - 1, 0)][2])
     script += [f"give {k} {v}" for k, v in values.items()]
     bits = {n - begin + LATE: BITS[b] for n, b in presses.items() if n >= begin}
+    if walk == "campaign":
+        # The state is from after the first entry into the campaign, which takes this back.
+        script.append("give valve_CampaignDataReset 0")
     for n in range(begin, len(frames)):
         for (i, variable), at in places.items():
             for (x, y), text in frames[n][1].get(i, {}).items():

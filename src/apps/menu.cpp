@@ -5,6 +5,8 @@
 #include <charconv>
 #include <cmath>
 
+#include "formats/names.h"
+
 namespace socom::apps {
 
 namespace {
@@ -19,6 +21,12 @@ constexpr std::array<std::pair<std::string_view, std::uint32_t>, 12> kButtons{{
 	{"l", ui::kLeftShoulder}, {"r", ui::kRightShoulder}, {"triangle", ui::kTriangle}, {"circle", ui::kCircle}, {"cross", ui::kCross}, {"square", ui::kSquare},
 	{"select", ui::kSelect}, {"start", ui::kStart}, {"up", ui::kUp}, {"right", ui::kRight}, {"down", ui::kDown}, {"left", ui::kLeft}}};
 
+constexpr std::string_view kVariable = "valve_";  // of scripts
+
+// Names of what scripts call, to tell what is not done.
+constexpr std::array<std::string_view, 11> kCalls{"FadeAllSounds", "StopAllSounds", "PlayMPEG", "ForceKillLoadScreen", "StartLoadScreen", "WaitForLoadScreen", "ProfileHandler",
+	"MemcardHandler", "StoreOptions", "FlashPopup", "KillPopUp"};
+
 bool ours(std::string_view name) {
 	const std::size_t end = name.find('_');
 	return end != std::string_view::npos && std::ranges::contains(kPrefixes, name.substr(0, end));
@@ -26,26 +34,144 @@ bool ours(std::string_view name) {
 
 }  // namespace
 
-MenuProgram::MenuProgram() {
+// What scripts ask of the program, docs/re/ui-scripts.md.
+class MenuMachine final : public script::Machine {
+public:
+	MenuMachine(MenuProgram &program, const ui::Session &session, ui::SessionState &menus) : program_(program), session_(session), menus_(menus) {}
+
+	Done run(script::State &, const formats::Script &script, const formats::Command &command) override {
+		using formats::Op;
+		const std::uint32_t first = command.operands.empty() ? 0 : command.operands[0];
+		if (command.is(Op::FlashPlay)) {
+			if (!session_.open(menus_, first)) {
+				program_.call("missing_movie", hex(first));
+			}
+		} else if (command.is(Op::FlashStop)) {
+			session_.close(menus_, first);
+		} else if (command.is(Op::Region)) {
+			region(script, command);
+		} else if (command.is(Op::Program)) {
+			ask(script, command);
+		} else if (command.number != kText) {
+			program_.call("script command " + hex(command.number), "");
+		}
+		return Done::Yes;
+	}
+
+	bool test(script::State &, const formats::Script &script, const formats::Command &command) override {
+		program_.call("script test " + (command.is(formats::Op::Program) ? hex(nameOf(script, command, 0)) : "command " + hex(command.number)), "");
+		return false;
+	}
+
+	std::optional<std::uint32_t> entered;
+
+private:
+	static constexpr std::uint16_t kText = 0x7E;  // only has a text in it, which nothing on the screen shows
+
+	static std::string hex(std::uint32_t value) {
+		std::array<char, 8> digits{};
+		for (std::size_t i = 0; i < 8; ++i) {
+			digits[i] = "0123456789ABCDEF"[value >> (28 - 4 * i) & 0xF];
+		}
+		return {digits.data(), digits.size()};
+	}
+
+	static std::uint32_t nameOf(const formats::Script &script, const formats::Command &command, std::size_t operand) {
+		const std::uint32_t number = operand < command.operands.size() ? command.operands[operand] : 0;
+		return number != 0 && number < script.symbols.size() ? script.symbols[number] : 0;
+	}
+
+	// Sets how far a mission is, or a variable from that.
+	void region(const formats::Script &script, const formats::Command &command) {
+		if (command.operands.size() < 3) {
+			program_.call("script command 0000005A", "");
+			return;
+		}
+		const std::uint32_t mission = command.operands[0];
+		if (command.operands[1] == 0xFFFFFFFF) {
+			if (program_.regions_.size() < kMostValues || program_.regions_.contains(mission)) {
+				program_.regions_[mission] = command.operands[2];
+			}
+		} else if (const std::uint32_t name = nameOf(script, command, 1)) {
+			const auto found = program_.regions_.find(mission);
+			program_.scripts_.set(name, found == program_.regions_.end() ? 0 : found->second);
+		}
+	}
+
+	void ask(const formats::Script &script, const formats::Command &command) {
+		const std::uint32_t name = nameOf(script, command, 0);
+		if (name == formats::nameHash("SetMission")) {
+			program_.mission_ = nameOf(script, command, 1);
+		} else if (name == formats::nameHash("SwitchMenu")) {
+			entered = program_.mission_;
+		} else if (name == formats::nameHash("ClearUIVar") || name == formats::nameHash("CopyUIVar")) {
+			program_.call("script call " + hex(name), hex(nameOf(script, command, 1)));
+		} else {
+			const auto known = std::ranges::find(kCalls, name, [](std::string_view one) { return formats::nameHash(one); });
+			program_.call(known == kCalls.end() ? "script call " + hex(name) : "script call " + std::string(*known), "");
+		}
+	}
+
+	MenuProgram &program_;
+	const ui::Session &session_;
+	ui::SessionState &menus_;
+};
+
+MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) {
 	// What a new profile has, read off the bars of the options: hundredths of their full width.
 	values_ = {{"uivar_MUSIC_VOLUME", 85.0}, {"uivar_DIALOG_VOLUME", 100.0}, {"uivar_SOUND_VOLUME", 100.0}, {"uivar_STICK_SENSITIVITY", 64.0}, {"uivar_STICK_DEADZONE", 20.0},
 			   {"game_time", 0.0}};
 }
 
-void MenuProgram::step() {
+void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) {
+	menus = {};
+	scripts_.threads.clear();
+	world_ = world;
+	if (world_ != nullptr) {
+		script::Runner(*world_).load(scripts_);
+	}
+}
+
+void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	++steps_;
 	values_.insert_or_assign("game_time", std::round(steps_ * 1000.0 / 60) / 1000);
+	if (world_ == nullptr) {
+		return;
+	}
+	MenuMachine machine(*this, session, menus);
+	script::Runner(*world_).step(scripts_, machine);
+	if (!machine.entered) {
+		return;
+	}
+	const std::uint32_t next = *machine.entered;
+	if (next == formats::nameHash("ui_movie") && worlds_.films != nullptr) {
+		enter(worlds_.films, menus);
+	} else if (next == formats::nameHash("ui") || next == formats::nameHash("ui_flash")) {
+		enter(worlds_.menus, menus);
+	} else {
+		call("script call SwitchMenu", "to a world that is not here");
+	}
 }
 
 std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
+	if (name.starts_with(kVariable)) {
+		return ui::Value{static_cast<double>(scripts_.variable(formats::nameHash(name.substr(kVariable.size()))))};
+	}
 	if (!ours(name)) {
 		return std::nullopt;
+	}
+	if (auto value = getMap(name)) {
+		return value;
 	}
 	const auto found = values_.find(name);
 	return found == values_.end() ? ui::Value{std::string{}} : found->second;
 }
 
 bool MenuProgram::set(std::string_view name, const ui::Value &value) {
+	if (name.starts_with(kVariable)) {
+		scripts_.set(formats::nameHash(name.substr(kVariable.size())), static_cast<std::uint32_t>(std::clamp(ui::toNumber(value), 0.0, 16777215.0)));
+		return true;
+	}
 	if (!ours(name)) {
 		return false;
 	}
@@ -56,6 +182,12 @@ bool MenuProgram::set(std::string_view name, const ui::Value &value) {
 }
 
 void MenuProgram::call(std::string_view command, std::string_view argument) {
+	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
+		return;
+	}
+	if (callMap(command, argument)) {
+		return;
+	}
 	std::string what(command);
 	if (!argument.empty()) {
 		what += ' ';
@@ -64,6 +196,78 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (undone_.size() < kMostUndone || undone_.contains(what)) {
 		++undone_[std::move(what)];
 	}
+}
+
+namespace {
+
+std::string_view word(std::string_view &text) {
+	const std::size_t begin = std::min(text.find_first_not_of(' '), text.size());
+	const std::size_t end = std::min(text.find(' ', begin), text.size());
+	const std::string_view out = text.substr(begin, end - begin);
+	text.remove_prefix(end);
+	return out;
+}
+
+std::optional<std::uint32_t> number(std::string_view text) {
+	std::uint32_t value = 0;
+	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+	return error == std::errc{} && end == text.data() + text.size() ? std::optional(value) : std::nullopt;
+}
+
+}  // namespace
+
+bool MenuProgram::callMap(std::string_view command, std::string_view argument) {
+	constexpr std::string_view kPrefix = "OpsMap_";
+	constexpr std::uint32_t kPlaces = 256;
+	if (!command.starts_with(kPrefix)) {
+		return false;
+	}
+	command.remove_prefix(kPrefix.size());
+	if (command == "SetMission") {
+		const std::string_view name = word(argument);
+		if (const auto place = number(word(argument)); place && *place < kPlaces) {
+			map_.missions[*place] = formats::nameHash(name);
+			return true;
+		}
+	} else if (command == "SetNeighbor") {
+		const auto from = number(word(argument));
+		const std::string_view way = word(argument);
+		const auto to = number(word(argument));
+		if (from && to && *from < kPlaces && *to < kPlaces && way.size() == 1) {
+			map_.beside[{*from, way[0]}] = *to;
+			return true;
+		}
+	} else if (command.starts_with("Go") && command.size() > 2) {
+		// Not onto one that is locked.
+		if (const auto found = map_.beside.find({map_.now, command[2]}); found != map_.beside.end() && status(found->second).value_or(0) != 0) {
+			map_.before = map_.now;
+			map_.now = found->second;
+		}
+		return true;
+	} else if (command == "AcknowledgeSelectionChange") {
+		map_.before = map_.now;
+		return true;
+	}
+	return false;
+}
+
+std::optional<ui::Value> MenuProgram::getMap(std::string_view name) const {
+	constexpr std::string_view kStatus = "OpsMap_Status";
+	if (name == "OpsMap_CurrentSelection" || name == "OpsMap_PreviousSelection") {
+		return ui::Value{static_cast<double>(name == "OpsMap_CurrentSelection" ? map_.now : map_.before)};
+	}
+	const auto place = name.starts_with(kStatus) ? number(name.substr(kStatus.size())) : std::nullopt;
+	const auto how = place ? status(*place) : std::nullopt;
+	return how ? std::optional(ui::Value{static_cast<double>(*how)}) : std::nullopt;
+}
+
+std::optional<std::uint32_t> MenuProgram::status(std::uint32_t place) const {
+	const auto mission = map_.missions.find(place);
+	if (mission == map_.missions.end()) {
+		return std::nullopt;
+	}
+	const auto found = regions_.find(mission->second);
+	return found == regions_.end() ? 0 : found->second;
 }
 
 std::optional<std::uint32_t> buttonNamed(std::string_view name) {

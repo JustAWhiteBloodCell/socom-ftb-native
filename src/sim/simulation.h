@@ -1,7 +1,6 @@
 #pragma once
 
-#include <map>
-
+#include "script/runner.h"
 #include "sim/ground.h"
 
 namespace socom::sim {
@@ -54,33 +53,12 @@ inline constexpr std::size_t kMostPeople = 256;
 inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
 inline constexpr int kMostOfGroup = 64;
 inline constexpr float kMostHealth = 1000;
-inline constexpr float kLongest = 1e6f;  // seconds that a script can wait
-
-// How far a script of the mission is.
-struct ScriptState {
-	enum class Status : std::uint8_t { Waiting, Running, Done };
-	struct Block {
-		Status status = Status::Waiting;
-		std::uint32_t position = 0;  // in its words, of the command it is at
-		bool waiting = false;        // it has waited at that command before
-		float waited = 0, length = 0;  // seconds
-		bool operator==(const Block &) const = default;
-	};
-	bool running = false;
-	bool invalid = false;    // does not start any more
-	std::uint32_t self = 0;  // the variable of the task or objective that it is for, or 0
-	std::vector<Block> blocks;
-	bool operator==(const ScriptState &) const = default;
-};
-
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
 	Player player;
 	std::vector<Person> people;
-	std::map<std::uint32_t, std::uint32_t> variables;  // by the CRC-32 of their names
-	std::vector<ScriptState> scripts;                  // in the story's order
-	std::uint64_t random = 0;                          // for what the story leaves to chance
+	script::State scripts;  // of the story, with its variables
 	float done = 0;                                    // how long all objectives have been done
 	bool operator==(const State &) const = default;
 };

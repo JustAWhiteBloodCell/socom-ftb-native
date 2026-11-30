@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string_view>
 
 #include "assets/library.h"
@@ -17,9 +18,33 @@ namespace {
 
 using formats::Mission;
 
+// Words of commands on the disc.
+std::size_t words(const formats::Command &command) {
+	std::size_t out = 1 + command.operands.size();
+	for (const formats::Command &condition : command.conditions) {
+		out += words(condition);
+	}
+	return out;
+}
+
+// Which command a block is at: the WAIT that it waits for, or else what is next.
+std::size_t waitsAt(const formats::Block &block, const script::Thread &thread) {
+	const bool waits = thread.wait != 0 && thread.at > 0 && block.commands[thread.at - 1].is(formats::Op::Wait);
+	const bool calls = thread.waitsFor != 0 && thread.at > 0;
+	return thread.at - (waits || calls ? 1u : 0u);
+}
+
+std::size_t wordsBefore(const formats::Block &block, std::size_t command) {
+	std::size_t out = 0;
+	for (std::size_t i = 0; i < command; ++i) {
+		out += words(block.commands[i]);
+	}
+	return out;
+}
+
 // Whether there was anything to do for a task.
 bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &state, const Mission::Task &task) {
-	if (!state.variables.contains(task.variable) || sim::value(state, task.variable) == 1) {
+	if (!state.scripts.variables.contains(task.variable) || sim::value(state, task.variable) == 1) {
 		return false;
 	}
 	switch (task.kind) {
@@ -63,7 +88,7 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 	}
 	default:
 		// With hands: not in the engine yet.
-		state.variables[task.variable] = 1;
+		state.scripts.set(task.variable, 1);
 		return true;
 	}
 }
@@ -145,7 +170,7 @@ int main(int argc, char **argv) {
 		}
 		++missions;
 		const sim::Ground ground(*polygons);
-		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->scripts), std::move(scripts->variables)};
+		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables)};
 		sim::State state;
 		if (*start) {
 			state = sim::start(ground, (*start)->position, (*start)->heading);
@@ -160,11 +185,12 @@ int main(int argc, char **argv) {
 		for (double at = 0; at < seconds && !play; at += static_cast<double>(sim::rules::kStep)) {
 			sim::step(story, state, skipped);
 		}
-		std::size_t running = 0;
-		for (const sim::ScriptState &script : state.scripts) {
-			running += script.running ? 1u : 0u;
+		std::set<std::uint32_t> running;
+		for (const script::Thread &thread : state.scripts.threads) {
+			running.insert(thread.script);
 		}
-		std::printf("%s: %zu scripts, %zu running, %zu variables, %s;", file.c_str(), state.scripts.size(), running, state.variables.size(), sim::fits(story, state) ? "fits" : "DOES NOT FIT");
+		std::printf("%s: %zu scripts, %zu running, %zu variables, %u problems, %s;", file.c_str(), story.program.scripts.size(), running.size(), state.scripts.variables.size(), state.scripts.problems,
+					sim::fits(story, state) ? "fits" : "DOES NOT FIT");
 		for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
 			std::printf("%c", "-a!x"[static_cast<std::size_t>(sim::standing(story, state, i))]);
 		}
@@ -174,13 +200,15 @@ int main(int argc, char **argv) {
 		}
 		std::printf("\n");
 		if (argc == 4) {
-			for (const auto &[name, value] : state.variables) {
+			for (const auto &[name, value] : state.scripts.variables) {
 				std::printf("variable %08x %x\n", name, value);
 			}
-			for (std::size_t i = 0; i < state.scripts.size(); ++i) {
-				for (std::size_t k = 0; k < state.scripts[i].blocks.size(); ++k) {
-					const sim::ScriptState::Block &block = state.scripts[i].blocks[k];
-					std::printf("block %zu %08x %zu %d %d %u\n", i, story.scripts[i].name, k, state.scripts[i].running ? 1 : 0, static_cast<int>(block.status), block.position);
+			for (std::uint32_t i = 0; i < story.program.scripts.size(); ++i) {
+				const formats::Script &script = story.program.scripts[i];
+				for (std::uint32_t k = 0; k < script.blocks.size(); ++k) {
+					const auto thread = std::ranges::find_if(state.scripts.threads, [&](const script::Thread &one) { return one.script == i && one.block == k; });
+					std::printf("block %u %08x %u %d %d %zu\n", i, script.name, k, running.contains(i) ? 1 : 0, thread != state.scripts.threads.end() ? 1 : 0,
+								thread != state.scripts.threads.end() ? wordsBefore(script.blocks[k], waitsAt(script.blocks[k], *thread)) : 0);
 				}
 			}
 		}
