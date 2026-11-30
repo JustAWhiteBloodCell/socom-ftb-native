@@ -42,6 +42,9 @@ struct Gun {
 };
 inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
+// Something that is done by hand and takes a while.
+enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo };
+
 // What is in the hands.
 enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
 
@@ -70,6 +73,12 @@ struct Player {
 	bool chosen = false;  // something, since the wheel was opened
 	std::array<std::uint8_t, 2> grenades{};
 	std::uint8_t medkits = 0;
+	Act acting = Act::None;
+	std::uint32_t actingOn = 0;  // a place in the people or a number of a task
+	float actingLeft = 0;
+	float tapHeld = 0;           // how long the button for it has been down
+	bool heldCircle = false;     // in the step before
+	bool binoculars = false;
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
@@ -97,6 +106,14 @@ inline constexpr std::size_t kMostPeople = 256;
 inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
 inline constexpr int kMostOfGroup = 64;
 inline constexpr float kMostHealth = 1000;
+// A charge that will go off.
+struct Charge {
+	std::uint32_t task = 0;  // the number of the one that it is for
+	float left = 0;
+	bool operator==(const Charge &) const = default;
+};
+inline constexpr std::size_t kMostCharges = 64, kMostHandled = 1024;
+
 // A grenade on its way.
 struct Thrown {
 	std::uint8_t sort = 0;  // which of the two that the player has
@@ -125,6 +142,8 @@ struct State {
 	std::vector<Shot> shots;                           // of the last step
 	std::vector<Thrown> thrown;
 	std::vector<Vector> blasts;                        // of the last step
+	std::vector<Charge> charges;
+	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;
 };
 

@@ -384,6 +384,12 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 		player.chosen = true;
 		return;
 	}
+	if (input.stance) {
+		// Looked through with the camera that looks around.
+		player.binoculars = player.freeLook = true;
+		player.chosen = true;
+		return;
+	}
 	Hands wanted = player.hands;
 	if (input.strafe && arsenal.weapon) {
 		wanted = Hands::First;
@@ -526,6 +532,12 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	}
 	if (open && !player.chosen) {
 		choose(arsenal, player, raw);
+	}
+	// Any press of it, once the wheel is closed, puts them away.
+	if (player.binoculars && raw.stance && !raw.mode && !player.chosen) {
+		player.binoculars = player.freeLook = false;
+		player.pitch = rules::kPitchRest;
+		player.heldStance = true;
 	}
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	lock(ground, arsenal, state, input);

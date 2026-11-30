@@ -130,3 +130,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.
 - **D47** Shooting is a step of its own after the one that moves the player (`sim::step` with an `Arsenal`). Weapons' numbers and whole bodies are the disc's and no part of the state; points left, the cone, waits,
   the seed of the scatter and the shots of the last step are. Shots are rays that begin beside the player on the reticle's line, so that nothing depends on poses, which the simulation does not have.
+- **D48** Actions by hand are a step of their own (`sim::act`), before the story's, which only asks what is `handled`. What is offered is worked out from the state each time (`sim::offered`), so that a HUD can tell it too. Where things are comes from the
+  level's nodes (`Story::places`), by the hashes in the tasks.

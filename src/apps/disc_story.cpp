@@ -170,7 +170,7 @@ int main(int argc, char **argv) {
 		}
 		++missions;
 		const sim::Ground ground(*polygons);
-		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables)};
+		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables), {}};
 		sim::State state;
 		if (*start) {
 			state = sim::start(ground, (*start)->position, (*start)->heading);

@@ -14,6 +14,7 @@ struct Story {
 	formats::Regions regions;
 	formats::Program program;
 	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;  // and what they start with
+	std::map<std::uint32_t, Vector> places;  // of the level's nodes, by their hash
 };
 
 // How often a step met a command that does nothing here, by its number.

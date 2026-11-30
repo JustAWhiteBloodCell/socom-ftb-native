@@ -252,6 +252,13 @@ Input beside(const Player &player, Input input) {
 	if (player.gun.modeHeld >= rules::kModeHeld) {
 		input.strafe = input.lock = input.stance = input.fire = input.reload = input.circle = false;
 	}
+	if (player.binoculars) {
+		// They only look.
+		input.strafe = input.lock = input.stance = input.fire = input.reload = input.freeLook = false;
+	}
+	if (player.acting != Act::None) {
+		input = {};
+	}
 	return input;
 }
 
@@ -271,7 +278,7 @@ void step(const Ground &ground, State &state, const Input &raw) {
 		player.next = static_cast<Stance>((of(player.stance) + 1) % 3);
 		player.change = rules::kStanceChange[of(player.stance)];
 	}
-	if (input.freeLook && !player.heldFreeLook) {
+	if (input.freeLook && !player.heldFreeLook && !player.binoculars) {
 		player.freeLook = !player.freeLook;
 		player.pitch = rules::kPitchRest;
 	}

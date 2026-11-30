@@ -67,6 +67,12 @@ void fields(Archive &archive, S &state) {
 		archive(value);
 	}
 	archive(p.medkits);
+	archive(p.acting);
+	archive(p.actingOn);
+	archive(p.actingLeft);
+	archive(p.tapHeld);
+	archive(p.heldCircle);
+	archive(p.binoculars);
 	for (auto &value : p.parts) {
 		archive(value);
 	}
@@ -123,6 +129,15 @@ void fields(Archive &archive, S &state) {
 		for (auto &value : at) {
 			archive(value);
 		}
+	}
+	archive.length(state.charges, kMostCharges);
+	for (auto &charge : state.charges) {
+		archive(charge.task);
+		archive(charge.left);
+	}
+	archive.length(state.handled, kMostHandled);
+	for (auto &task : state.handled) {
+		archive(task);
 	}
 }
 
@@ -222,6 +237,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Hands::OtherGrenade);
 			value = good ? static_cast<Hands>(raw) : Hands::First;
+		} else if constexpr (std::is_same_v<T, Act>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Act::Photo);
+			value = good ? static_cast<Act>(raw) : Act::None;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}

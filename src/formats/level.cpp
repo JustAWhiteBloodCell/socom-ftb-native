@@ -83,6 +83,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 			return std::unexpected(!children ? children.error() : meshes.error());
 		}
 		const Matrix matrix = multiply(own, now.parent);
+		level.places.try_emplace(le32(entry, now.node + node::kHash), std::array{matrix[12], matrix[13], matrix[14]});
 		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + node::kHash));
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {

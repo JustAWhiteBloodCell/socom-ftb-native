@@ -50,10 +50,12 @@ struct Mission {
 		std::size_t kind = 0;
 	};
 	struct Task {
-		std::uint32_t kind = 0;  // 2 and 3 take and restrain somebody, 11 is to kill, 12 to be somewhere
+		std::uint32_t kind = 0;  // 2 and 3 take and restrain somebody, 5 picks something up, 6 photographs, 8 demolishes, 11 is to kill, 12 to be somewhere
 		std::uint32_t variable = 0;  // by its name: 1 when it is done
 		std::uint32_t script = 0;    // of kind 0: the one that does it, or 0
 		std::uint32_t then = 0;      // a script that is called when it is done, or 0
+		std::uint32_t node = 0;      // of kinds 5 to 8: of the level, what it is about
+		std::uint32_t title = 0;     // of those: the same for all of which one is to be found, or 0
 		std::size_t group = 0;       // of kinds 2 and 3
 		std::vector<std::uint32_t> regions;  // of kind 12, their numbers
 		std::vector<std::size_t> areas;      // of kind 11

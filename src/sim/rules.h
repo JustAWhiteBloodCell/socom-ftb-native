@@ -92,6 +92,15 @@ inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast 
 inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
 inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
 inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
+// gameplay-missions.md
+inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kRestraining = 2.8f;
+inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
+inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
+inline constexpr float kReachUp = 20;  // ours
+inline constexpr std::size_t kMostToChoose = 3;  // ours: one longer set is all to be found
+inline constexpr float kTap = 0.17f;   // a longer press is none
+inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours
+
 // Grenades.
 inline constexpr float kDrop = 98, kFuse = 2.55f;
 struct Throw {

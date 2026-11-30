@@ -22,6 +22,8 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 | | 44 | Flags: bit 0 secondary, bit 4 bonus, neither primary. 40 and 4 unknown | likely |
 | | 60 | Vector of vectors (sets) of task numbers. **All** sets must be done, as far as their targets are in this run | confirmed for two objectives; a set reads as a sub-objective |
 | Task | 78 | Low 5 bits: its kind (below). The rest is usually 7FFFE0 | confirmed |
+| | 7C | Of kinds 5 to 8: the hash of a node of the level, which is where it is done | confirmed static, 184 of 184 in the missions for one player; live for a charge and for intel, whose places were found by names that hash to it |
+| | 80 | Of things to find, the same word for those of which one is in a run (as A01 to A03), 0 for those that are all there | likely: the three of eighteen seen in the second mission do not fit. One set of 15 has one word too |
 | | 54 | Vector of regions, of kind 12 only | confirmed |
 | | D8 | Vector of areas, of kind 11 only | confirmed |
 | Area | 04 | How many of the listed groups are in a run: 1 and 2 of 4 and 4 gave three groups with six characters | confirmed for the third mission; in the second the groups have one character each |

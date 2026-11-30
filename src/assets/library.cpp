@@ -465,6 +465,19 @@ std::expected<std::optional<formats::Placing>, Error> Library::start(const std::
 	return std::nullopt;
 }
 
+std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> Library::places(const std::string &file, std::size_t index) {
+	const auto data = read(file, index);
+	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
+	auto level = parts ? formats::parseLevel(*data, *parts) : std::unexpected(parts.error());
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	if (!*level) {
+		return std::unexpected(Error{ErrorCode::Unsupported, file + ": no level"});
+	}
+	return std::move((*level)->places);
+}
+
 std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(const std::string &file, std::size_t index) {
 	const auto data = read(file, index);
 	if (!data) {

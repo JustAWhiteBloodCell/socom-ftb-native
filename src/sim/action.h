@@ -1,0 +1,21 @@
+#pragma once
+
+#include "sim/story.h"
+
+namespace socom::sim {
+
+// What can be done by hand, where the player stands and looks. docs/re/gameplay-missions.md
+struct Offer {
+	Act act = Act::None;
+	std::uint32_t which = 0;  // a place in the people, to restrain; else the number of a task
+	bool operator==(const Offer &) const = default;
+};
+[[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
+
+// Goes on by one step: what is begun, and goes on, by hand. After the steps that move the player and shoot, before the story's.
+void act(const Ground &ground, const Story &story, State &state, const Input &input);
+
+// Which things to find are in this run, by its seed: one of each set of which all have the same title. Those of the others get no variable.
+[[nodiscard]] std::vector<bool> inThisRun(const Story &story, std::uint64_t seed);
+
+}  // namespace socom::sim

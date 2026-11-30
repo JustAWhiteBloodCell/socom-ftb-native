@@ -124,7 +124,7 @@ sim::Story tasks() {
 	Mission &m = out.mission;
 	m.groups = {{"foe", {}, {}, 0}, {"friend", {}, {}, 0}, {"other", {}, {}, 0}, {"absent", {}, {}, 0}};
 	m.areas = {{{1, 0, 0}, {0}}};
-	m.tasks = {{11, 1000, 0, 0, 0, {}, {0}}, {12, 1001, 0, 0, 0, {63, 64}, {}}, {3, 1002, 0, 700, 1, {}, {}}, {3, 1003, 0, 0, 2, {}, {}}, {3, 1004, 0, 0, 3, {}, {}}, {0, 1005, 500, 0, 0xFFFF, {}, {}}, {12, 1006, 0, 0, 0, {64}, {}}, {8, 1007, 0, 0, 0xFFFF, {}, {}}};
+	m.tasks = {{11, 1000, 0, 0, 0, 0, 0, {}, {0}}, {12, 1001, 0, 0, 0, 0, 0, {63, 64}, {}}, {3, 1002, 0, 700, 0, 0, 1, {}, {}}, {3, 1003, 0, 0, 0, 0, 2, {}, {}}, {3, 1004, 0, 0, 0, 0, 3, {}, {}}, {0, 1005, 500, 0, 0, 0, 0xFFFF, {}, {}}, {12, 1006, 0, 0, 0, 0, 0, {64}, {}}, {8, 1007, 0, 0, 0, 0, 0xFFFF, {}, {}}};
 	const auto objective = [](std::uint32_t number, bool primary, bool last, bool fromStart, bool atEnd, const std::vector<std::vector<std::size_t>> &sets) {
 		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, primary, last, fromStart, atEnd, sets};
 	};

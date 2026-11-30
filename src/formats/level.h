@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -32,6 +33,7 @@ struct Level {
 	std::size_t far = 0;                // so many steps are of regions drawn before all others, and before early objects
 	std::vector<Placement> earlyObjects;  // of nodes that the world lists for it, and what is below them
 	std::vector<Placement> objects;       // the other meshes of scene nodes that are shown, with their parents' matrices
+	std::map<std::uint32_t, std::array<float, 3>> places;  // of nodes by their hash, shown or not; of several the first
 	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };
 

@@ -123,6 +123,9 @@ public:
 	};
 	[[nodiscard]] std::expected<Scripts, Error> scripts(const std::string &level);
 
+	// Where the named nodes of a level are.
+	[[nodiscard]] std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> places(const std::string &file, std::size_t index);
+
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);
 

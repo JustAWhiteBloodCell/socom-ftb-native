@@ -17,6 +17,7 @@
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "formats/names.h"
+#include "sim/action.h"
 #include "sim/combat.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -42,7 +43,8 @@ const char *const kUsage =
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
 	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads, V changes how it fires; held, it opens the wheel of what is carried, with Q and Shift for\n"
-	"  the weapons, Space and G for grenades to be thrown by holding Space, and R for a medkit. On a gamepad as on a PSP:\n"
+	"  the weapons, Space and G for grenades to be thrown by holding Space, R for a medkit and C for binoculars,\n"
+	"  in which G takes a photo and C puts them away. A tap of R restrains, plants a charge or picks up what is in front of the player. On a gamepad as on a PSP:\n"
 	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
@@ -277,7 +279,11 @@ int main(int argc, char **argv) {
 			if (!scripts) {
 				return fail(scripts.error().message);
 			}
-			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables)};
+			auto places = library.places(*levelFile, levelIndex);
+			if (!places) {
+				return fail(places.error().message);
+			}
+			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places)};
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
@@ -354,6 +360,7 @@ int main(int argc, char **argv) {
 		last = input;
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
+		sim::act(ground, story, state, input);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {

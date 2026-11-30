@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "formats/names.h"
+#include "sim/action.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
@@ -18,7 +19,7 @@ using formats::Op;
 using formats::Script;
 
 // Kinds of tasks.
-constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kKill = 11, kBeThere = 12;
+constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8, kKill = 11, kBeThere = 12;
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5;
 
@@ -126,8 +127,12 @@ bool meant(const Story &story, const Mission::Task &task, const Person &person) 
 }
 
 // Whether a task that has a variable is done, as far as there is something to do it with.
-bool doneNow(const Story &story, const State &state, const Mission::Task &task) {
+bool doneNow(const Story &story, const State &state, std::size_t number) {
+	const Mission::Task &task = story.mission.tasks[number];
 	switch (task.kind) {
+	case kPickUp:
+	case kPhotograph:
+	case kDemolish: return std::ranges::contains(state.handled, static_cast<std::uint32_t>(number));
 	case kTake:
 	case kRestrain: return std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.restrained; });
 	case kKill:
@@ -160,7 +165,7 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 			}
 			if (value(state, task.variable) == 0 && deadNow(state, task)) {
 				settle(task.variable, 2, task.then);
-			} else if (value(state, task.variable) == 0 && (active || task.kind != kBeThere) && doneNow(story, state, task)) {
+			} else if (value(state, task.variable) == 0 && (active || task.kind != kBeThere) && doneNow(story, state, number)) {
 				// A place counts only when one is asked to be there.
 				settle(task.variable, 1, task.then);
 			}
@@ -224,8 +229,12 @@ void begin(const Story &story, State &state) {
 		}
 	}
 	// What is not there in this run has no variable.
-	for (const Mission::Task &task : story.mission.tasks) {
-		const bool there = task.kind == kTake || task.kind == kRestrain ? std::ranges::contains(state.people, task.group, &Person::group)
+	const std::vector<bool> chosen = inThisRun(story, state.random);
+	state.handled.clear();
+	state.charges.clear();
+	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+		const Mission::Task &task = story.mission.tasks[i];
+		const bool there = !chosen[i] ? false : task.kind == kTake || task.kind == kRestrain ? std::ranges::contains(state.people, task.group, &Person::group)
 						   : task.kind == kKill ? std::ranges::any_of(state.people, [&](const Person &person) { return meant(story, task, person); }) : true;
 		if (there) {
 			state.scripts.set(task.variable, 0);
@@ -260,8 +269,9 @@ void step(const Story &story, State &state, Skipped &skipped) {
 	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;
 	for (const auto &[kind, name] : {std::pair{kRestrain, kFound}, std::pair{kTake, kTaken}}) {
 		std::uint32_t count = 0;
-		for (const Mission::Task &task : story.mission.tasks) {
-			count += task.kind == kind && state.scripts.variables.contains(task.variable) && doneNow(story, state, task) ? 1u : 0u;
+		for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+			const Mission::Task &task = story.mission.tasks[i];
+			count += task.kind == kind && state.scripts.variables.contains(task.variable) && doneNow(story, state, i) ? 1u : 0u;
 		}
 		if (count != 0) {
 			state.scripts.set(name, count);

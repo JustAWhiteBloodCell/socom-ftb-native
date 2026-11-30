@@ -170,7 +170,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		}
 	}
 	for (const std::size_t at : *tasks) {
-		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x50) & 0xFFFF, {}, {}};
+		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x7C), in.word(at + 0x80), in.word(at + 0x50) & 0xFFFF, {}, {}};
 		const auto regions = in.words(at + 0x54);
 		auto own = in.words(at + 0xD8);
 		if (!regions || !own) {
