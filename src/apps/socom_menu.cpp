@@ -185,7 +185,34 @@ struct Menus {
 	}
 };
 
-int drawOne(Menus &menus, const assets::Screens &screens, const Options &options) {
+// Pictures of missions on a screen, from the disc.
+struct Pictures {
+	vfs::IsoTree &tree;
+	cache::Store &store;
+	apps::MenuProgram::Pictures shown{};
+
+	void show(const apps::MenuProgram &program, render::Renderer &renderer, apps::Screen &screen) {
+		if (program.pictures() == shown) {
+			return;
+		}
+		shown = program.pictures();
+		screen.clear();
+		if (shown.shown.empty()) {
+			return;
+		}
+		const auto directory = assets::findMission(tree, shown.mission);
+		for (const auto &[texture, hash] : shown.shown) {
+			const auto picture = directory ? assets::loadPicture(tree, store, *directory, hash) : std::unexpected(directory.error());
+			if (!picture) {
+				std::fprintf(stderr, "a picture of the mission: %s\n", picture.error().message.c_str());
+			} else if (!screen.show(renderer, texture, *picture)) {
+				std::fprintf(stderr, "a picture of the mission cannot be shown\n");
+			}
+		}
+	}
+};
+
+int drawOne(Menus &menus, const assets::Screens &screens, const Options &options, Pictures pictures) {
 	std::vector<ui::Draw> draws;
 	for (long i = 0; i < options.frames; ++i) {
 		auto drawn = menus.advance(0);
@@ -200,6 +227,9 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	}
 	auto renderer = render::Renderer::create(**device, options.settings);
 	auto screen = renderer ? apps::Screen::make(*renderer, screens) : std::unexpected(renderer.error());
+	if (screen) {
+		pictures.show(menus.program, *renderer, *screen);
+	}
 	const auto picture = screen ? renderer->render(screen->scene(draws)) : std::unexpected(screen.error());
 	if (!picture) {
 		return fail(picture.error().message);
@@ -240,7 +270,7 @@ std::expected<void, std::string> runMission(const std::string &image, const std:
 }
 
 // Until the player quits, which is nothing, or starts a mission.
-std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings) {
+std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures) {
 	const Options &options = menus.options;
 	auto window = platform::Window::create("socom-me", {1440, 816});
 	if (!window) {
@@ -264,6 +294,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 			return std::unexpected(drawn.error());
 		}
 		screen.emplace(std::move(*drawn));
+		pictures.shown = {};
 		return {};
 	};
 	if (auto done = remake(); !done) {
@@ -313,6 +344,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				return started;
 			}
 		}
+		pictures.show(menus.program, *renderer, *screen);
 		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
 			return std::unexpected(done.error().message);
 		}
@@ -354,11 +386,11 @@ int main(int argc, char **argv) {
 		return fail("no movie " + options->movie);
 	}
 	if (!options->picture.empty()) {
-		return drawOne(menus, *screens, *options);
+		return drawOne(menus, *screens, *options, {*tree, *store});
 	}
 	render::Settings settings = options->settings;
 	for (;;) {
-		const auto started = play(menus, *screens, settings);
+		const auto started = play(menus, *screens, settings, {*tree, *store});
 		if (!started) {
 			return fail(started.error());
 		}

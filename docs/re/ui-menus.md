@@ -92,8 +92,8 @@ in the engine with buttons pressed and nothing given, without an unknown opcode,
 ## How movies open and close each other
 
 A walk is played by the engine from its first movie on; all that opens and closes follows from the movies' calls. All draws of all frames are compared, in order.
-`tools/harness/compare_ui_session.py`: 7 of 7 claims in six walks from lobby_Main: extras and back (412 of 414 frames), the profile and its options
-(434 of 434), the profile's data with a question that is answered no (533 of 534) and yes (494 of 494), and the campaign with its map, with one mission (456 of 457) and with all (876 of 877); the last three with the scripts
+`tools/harness/compare_ui_session.py`: 8 of 8 claims in seven walks, six from lobby_Main: extras and back (412 of 414 frames), the profile and its options
+(434 of 434), the profile's data with a question that is answered no (533 of 534) and yes (494 of 494), and the campaign with its map, with one mission (456 of 457) and with all (876 of 877); and one through the lobby of a mission (653 of 653, [ui-missions.md](ui-missions.md)); the last four with the scripts
 running ([ui-scripts.md](ui-scripts.md)). **Five frames differ and are not understood**: in two of the first walk and one of each of the campaign's, at the start
 of a lobby's fade, one label of the map is a line higher than PPSSPP's; in one of the last a tab lights up a frame late, as if a loop of two frames were at
 its other one (guess). The claims allow these numbers.
@@ -109,6 +109,9 @@ its other one (guess). The claims allow these numbers.
 | `system_PlayAsPopup` | Opens, pauses all others and takes all buttons | guess |
 | `system_Pause`, `system_UnPause` | Stays as it is, drawn. Both are called in two of the walks | likely |
 | `system_SetHidden` movie `true` or `false` | Is played and not drawn. Seen in the same frame if it is above the one that asks | confirmed |
+| `system_ScrollTextStart` | NAME(variable) LINES(n): of a text with that variable only n lines are there, from the first | confirmed, 653 frames |
+| `system_ScrollTextDown`, `_Up` | One line, not past the last n or the first. **The first one after a start only goes to the top** | confirmed for both; the ends one-off |
+| `system_ScrollTextStop` | Nothing changes. Started again, the text stays where it was until it is scrolled; opened again, the movie has it from the top | confirmed; the rest one-off |
 | `system_SetLazyEvaluate`, `_SetActiveEvaluate` | How often texts are looked at (guess). No difference was seen | guess |
 | `system_IsPlaying_` movie | A variable: 1 if it is open | guess |
 

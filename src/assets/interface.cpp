@@ -1,5 +1,7 @@
 #include "assets/interface.h"
 
+#include "formats/parts.h"
+
 namespace socom::assets {
 
 namespace {
@@ -26,6 +28,9 @@ std::expected<std::vector<std::byte>, Error> entryOf(vfs::IsoTree &tree, const s
 	return firstOf(tree, *found, type);
 }
 
+// Of a file with a mission for one player, by its key.
+bool ofMission(std::string_view key) { return key.ends_with("/sp.zdb") || key.ends_with("/sp1.zdb") || key.ends_with("/sp2.zdb"); }
+
 }  // namespace
 
 std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file) {
@@ -45,7 +50,7 @@ std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTre
 
 std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission) {
 	for (const auto &[key, file] : tree.entries()) {
-		if (!key.ends_with("/sp.zdb") && !key.ends_with("/sp1.zdb") && !key.ends_with("/sp2.zdb")) {
+		if (!ofMission(key)) {
 			continue;
 		}
 		const auto entry = firstOf(tree, file, "MSNd");
@@ -55,6 +60,44 @@ std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t 
 		}
 	}
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
+}
+
+std::expected<Screens::Texture, Error> loadPicture(vfs::IsoTree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash) {
+	for (const auto &[key, file] : tree.entries()) {
+		if (!ofMission(key) || file.path.substr(0, file.path.rfind('/') + 1) != directory) {
+			continue;
+		}
+		formats::FileSource source(tree, file);
+		const auto zdb = formats::Zdb::open(source);
+		if (!zdb) {
+			return std::unexpected(zdb.error());
+		}
+		for (const formats::ZdbEntry &entry : zdb->entries()) {
+			const auto data = entry.typeName() == "ASST" ? zdb->load(entry) : std::vector<std::byte>{};
+			if (!data) {
+				return std::unexpected(data.error());
+			}
+			const auto parts = data->empty() ? std::vector<formats::Part>{} : formats::parseParts(*data);
+			if (!parts) {
+				return std::unexpected(parts.error());
+			}
+			for (const formats::Part &part : *parts) {
+				for (const formats::ObjectRange &range : part.textures) {
+					const auto record = std::span<const std::byte>(*data).subspan(range.offset, range.size);
+					const auto info = formats::parseTexture(record);
+					if (!info || info->hash != hash) {
+						continue;
+					}
+					auto picture = convert::convertTexture(store, record);
+					if (!picture) {
+						return std::unexpected(picture.error());
+					}
+					return Screens::Texture{std::move(*picture), info->clamped, hash};
+				}
+			}
+		}
+	}
+	return std::unexpected(Error{ErrorCode::OutOfRange, "no such picture in the files of " + directory});
 }
 
 std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
@@ -77,7 +120,7 @@ std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &stor
 		if (!picture) {
 			return std::unexpected(picture.error());
 		}
-		screens.textures.push_back({std::move(*picture), info->clamped});
+		screens.textures.push_back({std::move(*picture), info->clamped, info->hash});
 	}
 	return screens;
 }

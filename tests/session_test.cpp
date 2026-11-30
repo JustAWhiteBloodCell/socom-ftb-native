@@ -279,6 +279,62 @@ void testPopups() {
 	}
 }
 
+void testWindow() {
+	std::string how = "NAME(told) LINES(2)";
+	MovieDef m = film(ui::movieHash("a"), 0xFF0000FF, {{ui::kCross, ask("system_ScrollTextStart", how)}, {ui::kDown, ask("system_ScrollTextDown", "")},
+		{ui::kUp, ask("system_ScrollTextUp", "")}, {ui::kCircle, ask("system_ScrollTextStop", "")}, {ui::kLeft, ask("system_ScrollTextStart", "NAME(other) LINES(1)")},
+		{ui::kRight, ask("system_ScrollTextStart", "NAME(told) LINES(0)")}});
+	m.dictionary.push_back({5, 0});
+	m.texts = {{.variable = static_cast<int>(m.strings.size())}};
+	m.strings += std::string("told") + '\0';
+	m.main.layers.push_back({3, {{0, 3, 0, 0}}});
+	Run run(load({m}));
+	run.outside.own["told"] = std::string("A#NB#NAA#NBBB");
+	run.session.open(run.state, "a");
+	// The vertices of the text, of all that is drawn.
+	const auto seen = [&](std::uint32_t pressed = 0) {
+		const auto drawn = run.session.step(run.state, pressed, run.outside);
+		return drawn && drawn->size() > 1 ? drawn->back().vertices.size() / 6 : 0;
+	};
+	(void)seen();
+	check(seen(ui::kCross) == 7, "all of it");
+	const auto first = [&] { return run.state.open[0].window ? static_cast<int>(run.state.open[0].window->lines.first) : -1; };
+	check(seen() == 2 && first() == 0, "two lines");
+	const auto high = run.session.step(run.state, ui::kDown, run.outside);
+	check(seen() == 2 && first() == 0, "the first time only to the top");
+	(void)seen(ui::kDown);
+	const auto next = run.session.step(run.state, 0, run.outside);
+	check(next && high && next->back().vertices.size() == 18 && next->back().vertices[0].y == high->back().vertices[0].y && first() == 1, "the next one, where the first was");
+	(void)seen(ui::kDown);
+	check(seen(ui::kDown) == 5 && seen() == 5 && first() == 2, "the last two, and no further");
+	const auto again = run.session.load(run.session.save(run.state));
+	check(again && *again == run.state && again->open[0].window, "saved");
+	SessionState bad = run.state;
+	bad.open[0].window->lines.count = 0;
+	check(!run.session.load(run.session.save(bad)), "no lines");
+	bad.open[0].window = {"", {0, 2}};
+	check(!run.session.load(run.session.save(bad)), "of nothing");
+	(void)seen(ui::kCircle);
+	(void)seen(ui::kCross);
+	check(seen() == 5 && first() == 2, "stopped and started, where it was");
+	(void)seen(ui::kUp);
+	check(seen() == 2 && first() == 0, "until it is scrolled");
+	(void)seen(ui::kDown);
+	for (int i = 0; i < 4; ++i) {
+		(void)seen(ui::kUp);
+	}
+	check(seen() == 2 && first() == 0, "back");
+	run.outside.own["told"] = std::string("A");
+	(void)seen(ui::kDown);
+	check(seen() == 1 && first() == 0, "not where all is seen");
+	run.outside.own["told"] = std::string("A#NB#NAA#NBBB");
+	(void)seen(ui::kDown);
+	(void)seen(ui::kRight);
+	check(first() == 1 && run.outside.calls.back() == "system_ScrollTextStart NAME(told) LINES(0)", "no lines asked");
+	(void)seen(ui::kLeft);
+	check(seen(ui::kDown) == 7 && first() == 0, "another's");
+}
+
 void testSave() {
 	Run run(load({film(ui::movieHash("a"), 0xFF0000FF, {{ui::kCross, ask("system_PopupInit", "YESNO")}, {ui::kCircle, ask("system_Play", "b")}}, {}, 9),
 								film(ui::movieHash("b"), 0xFF00FF00, {}, [](Code &c) { c.push("n").push(0.5).op(0x1D); }, 5), film(kPopup, 0xFF00FF00, {})}));
@@ -355,6 +411,7 @@ int main() {
 	testOpening();
 	testCalls();
 	testPopups();
+	testWindow();
 	testSave();
 	return failures == 0 ? 0 : 1;
 }
