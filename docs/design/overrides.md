@@ -1,6 +1,6 @@
 # Overrides: files that are taken in place of the disc's
 
-Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 2 and 3 of section 9 and the `vfs` part of step 1, as `src/overrides` and `disc_overrides`, which lists a folder. **No game program takes overrides yet**: that waits for the fingerprint in saved states (step 4). Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
+Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 2 and 3 of section 9 and of step 1 the interface, `FileSource` and `assets/interface` (not yet `assets/library`), as `src/overrides` and `disc_overrides`, which lists a folder. **No game program takes overrides yet**: that waits for the fingerprint in saved states (step 4). Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
 request was read: the disc image, ISO or CSO.
 
 In one sentence: a file at the right path in a folder on your machine is taken instead of the disc's, and a *directory* with the name of an archive
@@ -93,6 +93,7 @@ ZDB: header and table made anew, data taken by range from the disc or from the f
 | `src/overrides` (new) | Reads the folder, makes the overlay. May depend on `vfs` and `formats` | overrides |
 | `assets/library`, `assets/interface` | Take the interface instead of `IsoTree` | shared, menus |
 | `socom_play`, `socom_menu`, the viewer | Open the disc through one function. `socom_menu` starts `socom_play` as another program and **must pass its override options on** | shared, menus |
+| `apps/hud_view` | Opens the disc by itself (`HudView::open`); has to be given the tree that its caller has | hud |
 | `tools/view.sh` | Lets the sandbox read the folder | tooling |
 | Checkers (`disc_*`, `tools/re`, the harness, `tools/screenshots.py`) | **None: they never see overrides**, as their evidence is about the disc | |
 

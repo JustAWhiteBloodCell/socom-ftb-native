@@ -37,22 +37,22 @@ bool ofMission(std::string_view key) { return key.ends_with("/sp.zdb") || key.en
 
 }  // namespace
 
-std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file) {
+std::expected<formats::MovieLibrary, Error> loadMovies(vfs::Tree &tree, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	return entry ? formats::parseMovies(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file) {
+std::expected<formats::Program, Error> loadProgram(vfs::Tree &tree, const std::string &file) {
 	const auto entry = entryOf(tree, file, "ZANM");
 	return entry ? formats::parseProgram(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree) {
+std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::Tree &tree) {
 	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/LIBMISSI.ZDB", "MINl");
 	return entry ? formats::parseMissionList(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission) {
+std::expected<std::string, Error> findMission(vfs::Tree &tree, std::uint32_t mission) {
 	for (const auto &[key, file] : tree.entries()) {
 		if (!ofMission(key)) {
 			continue;
@@ -160,7 +160,7 @@ std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such picture in the files of " + directory});
 }
 
-std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
+std::expected<Screens, Error> loadScreens(vfs::Tree &tree, cache::Store &store, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	if (!entry) {
 		return std::unexpected(entry.error());
@@ -185,7 +185,7 @@ std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &stor
 	return screens;
 }
 
-std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree) {
+std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree) {
 	for (const auto &[key, file] : tree.entries()) {
 		if (!key.ends_with(".zdb")) {
 			continue;
