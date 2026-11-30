@@ -311,17 +311,12 @@ int main(int argc, char **argv) {
 		const formats::Placing &first = **placing;
 		at = {first.position[0], first.position[1] + sim::rules::kClimb, first.position[2], first.heading / 0.0174533f};
 	}
-	// Where the player's team is, in missions whose scripts do not say. Which way they look is not known.
-	const auto named = [&](std::string_view name) -> std::optional<formats::Placing> {
-		if (about) {
-			if (const auto there = std::ranges::find(about->regions.places, name, &formats::Regions::Place::name); there != about->regions.places.end()) {
-				return formats::Placing{there->position, 0};
-			}
-		}
-		return std::nullopt;
+	// Where the mission has one of the first four, if its scripts do not say.
+	const auto named = [&](std::size_t which) -> std::optional<formats::Placing> {
+		return about && which < about->people.named.size() ? std::optional(sim::placingOf(about->people.named[which], about->regions)) : std::nullopt;
 	};
-	if (const auto there = named("s_able1"); !at && there) {
-		at = {there->position[0], there->position[1] + sim::rules::kClimb, there->position[2], 0};
+	if (const auto there = named(formats::Mission::kPlayer); !at && there) {
+		at = {there->position[0], there->position[1] + sim::rules::kClimb, there->position[2], there->heading / 0.0174533f};
 	}
 	if (!at) {
 		// Somewhere with ground: over the corner of a polygon in the middle of the list.
@@ -363,7 +358,7 @@ int main(int argc, char **argv) {
 		if (!there) {
 			return fail(there.error().message);
 		}
-		if (const auto where = !type ? std::nullopt : *there ? *there : named("s_able2")) {
+		if (const auto where = !type ? std::nullopt : *there ? *there : named(formats::Mission::kMate)) {
 			const formats::Placing &first = *where;
 			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
 			// The first after the player, as in the game.
@@ -375,6 +370,7 @@ int main(int argc, char **argv) {
 	sim::Arsenal arsenal;
 	if (const auto arms = library.arms(*levelFile)) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms);
+		sim::befriend(arsenal, story.mission);
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
 	}

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "formats/mission.h"
+#include "formats/names.h"
 
 using namespace socom;
 using formats::Mission;
@@ -223,6 +224,39 @@ void testMission() {
 	check(formats::parseMission(empty).has_value(), "an area without groups");
 }
 
+void testNamed() {
+	Bytes good(0x14 + 2 * 0x1BC);
+	put(good, 0, 0x14);
+	put(good, 4, static_cast<std::uint32_t>(good.size()));
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t at = 0x14 + 0x1BC * i;
+		putText(good, at, i == 0 ? "one" : "a_name_that_is_32_letters_longXX");
+		put(good, at + 0x24, 70 + static_cast<std::uint32_t>(i));
+		putText(good, at + 0x38, i == 0 ? "there" : "");
+		putFloat(good, at + 0x48, 4);
+		putFloat(good, at + 0x50, -5);
+		put(good, at + 0x54, 3);
+		put(good, at + 0x13C, i == 0 ? 0x80100006 : 0x40000000);
+	}
+	const auto read = formats::parseNamed(good);
+	check(read.has_value(), read ? "" : read.error().message);
+	if (!read) {
+		return;
+	}
+	check(read->size() == 2 && (*read)[0].name == formats::nameHash("one") && (*read)[0].type == 70 && (*read)[0].place == "there" && (*read)[0].way == 3 && (*read)[0].friendly, "a named character");
+	check((*read)[1].name == formats::nameHash("a_name_that_is_32_letters_longXX") && (*read)[1].place.empty() && (*read)[1].position == std::array<float, 3>{4, 0, -5} && !(*read)[1].friendly, "another");
+	hostile(good, [](const Bytes &bytes) { return formats::parseNamed(bytes).has_value(); }, "named characters", good.size());
+	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!formats::parseNamed(bad), what);
+	};
+	refused(0, 0x18, "begin elsewhere");
+	refused(4, 0x14 + 0x1BC + 4, "half a record");
+	refused(4, 0xFFFFFFFF, "end outside");
+	refused(0x14 + 0x48, 0x7FC00000, "nowhere");
+}
+
 // Two maps, the first with two regions of one name.
 Bytes makeRegions() {
 	Bytes out(0x400);
@@ -330,6 +364,7 @@ void testRegions() {
 
 int main() {
 	testMission();
+	testNamed();
 	testRegions();
 	return failures == 0 ? 0 : 1;
 }

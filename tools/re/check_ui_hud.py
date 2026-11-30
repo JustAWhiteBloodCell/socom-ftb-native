@@ -54,6 +54,20 @@ def main():
             claim(text in texts.hashes, "a record's 20 is a text of the table")
             claim(struct.pack("<I", kind) in people[0], "and its 24 is in the mission's CHAR entry")
             total["texts a word later"] += kind in texts.hashes
+        places = set()
+        for _, areas in entries(data, b"AIMm"):
+            top = u32(areas, 0)
+            for i in range(u32(areas, top)):
+                at = u32(areas, top + 0x14 + 4 * i)
+                places |= {areas[p + 8:p + 24].split(b"\0")[0] for p in range(u32(areas, at + 0x20), u32(areas, at + 0x24), 28)}
+        for i, at in enumerate(range(begin, end, RECORD)):
+            place = signs[0][at + 0x38:at + 0x48].split(b"\0")[0]
+            claim(not place or place in places, "a record's 38 is the name of a place, or none")
+            claim(u32(signs[0], at + 0x54) < 8, "its 54 is one of eight ways")
+            claim(i > 3 or u32(signs[0], at + 0x13C) >> 31 == 1, "bit 31 of 13C is set for the two teams")
+            claim(i not in (0, 2) or place, "the player and the teammate have a place")
+            total["besides"] += i > 3
+            total["placeless"] += i > 3 and not place
         numbers, others = set(), set()
         for _, areas in entries(data, b"AIMm"):
             top = u32(areas, 0)
@@ -106,7 +120,7 @@ def main():
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     print(f"  {'BAD' if total['texts a word later'] else 'ok '} control, a word later is a text too: {total['texts a word later']}")
-    print(f"  reported: {total['records']} records, {total['maps']} maps, {total['lines']} lines, "
+    print(f"  reported: {total['records']} records, {total['besides']} besides the teams, {total['placeless']} of them without a place, {total['maps']} maps, {total['lines']} lines, "
           f"{total['areas']} areas of objectives, {total['areas with a line']} with a line of type 6 of that number and {total['areas with a line of another type']} with one of another type")
     return 1 if sum(bad.values()) or total["texts a word later"] else 0
 

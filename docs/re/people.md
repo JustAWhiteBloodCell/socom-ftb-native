@@ -58,7 +58,7 @@ The same script that places the player places `able2` in 13 missions ([character
 
 ## Not known
 
-Characters that are not of a group (four in the second mission stood at one place, as if put aside); what chooses the places and types, so a run of the game
+Whether all characters with a record of their own in MSNv ([ui-hud.md](ui-hud.md#msnv)) are there from the start; the engine puts them all there. What chooses the places and types, so a run of the game
 cannot be repeated; patrols, stances and what they do.
 
 ## Wrong turns

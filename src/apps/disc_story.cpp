@@ -46,6 +46,52 @@ std::size_t wordsBefore(const formats::Block &block, std::size_t command) {
 	return out;
 }
 
+bool goTo(const sim::Story &story, const sim::Ground &ground, sim::State &state, std::uint32_t number) {
+	const auto *region = sim::regionOf(story, number);
+	if (region == nullptr || region->map >= story.regions.maps.size()) {
+		return false;
+	}
+	const auto &map = story.regions.maps[region->map];
+	const auto middle = [&](std::size_t axis, std::size_t i) {
+		return map.low[axis] + (static_cast<float>(region->first[i]) + static_cast<float>(region->across[i]) / 2) * formats::Regions::kCell;
+	};
+	const auto support = ground.support(middle(0, 0), middle(2, 1), map.high[1]);
+	state.player.position = {middle(0, 0), support ? support->feet : map.low[1], middle(2, 1)};
+	return true;
+}
+
+// Does what a script waits for, as far as that is about people and places. Whether there was anything to do.
+bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script &script) {
+	bool some = false;
+	const auto operand = [](const formats::Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0u; };
+	for (const formats::Block &block : script.blocks) {
+		for (const formats::Command &command : block.commands) {
+			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
+				constexpr std::uint32_t kEqual = 2, kHealth = 2, kRestrained = 0x16;
+				const auto who = [&](std::size_t at) {
+					const std::uint32_t symbol = operand(condition, at) >> 16;
+					return symbol < script.symbols.size() ? std::ranges::find(state.people, script.symbols[symbol], &sim::Person::name) : state.people.end();
+				};
+				if (condition.is(formats::Op::InRegion)) {
+					const std::uint32_t symbol = operand(condition, 5) >> 16;
+					const bool player = symbol < script.symbols.size() && script.symbols[symbol] == formats::nameHash("player");
+					some |= player && goTo(story, ground, state, operand(condition, 3));
+				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kRestrained) {
+					if (const auto person = who(2); person != state.people.end() && !person->restrained) {
+						person->restrained = some = true;
+					}
+				} else if (condition.is(formats::Op::Parameter) && operand(condition, 1) == (kEqual << 16 | kHealth) && operand(condition, 2) == 0) {
+					if (const auto person = who(3); person != state.people.end() && person->health > 0) {
+						person->health = 0;
+						some = true;
+					}
+				}
+			}
+		}
+	}
+	return some;
+}
+
 // Whether there was anything to do for a task.
 bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &state, const Mission::Task &task) {
 	if (task.variable != 0 && (!state.scripts.variables.contains(task.variable) || sim::value(state, task.variable) == 1)) {
@@ -69,26 +115,15 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 		return true;
 	case 12:
 		for (const std::uint32_t number : task.regions) {
-			if (const auto *region = sim::regionOf(story, number); region != nullptr && region->map < story.regions.maps.size()) {
-				const auto &map = story.regions.maps[region->map];
-				const auto middle = [&](std::size_t axis, std::size_t i) {
-					return map.low[axis] + (static_cast<float>(region->first[i]) + static_cast<float>(region->across[i]) / 2) * formats::Regions::kCell;
-				};
-				const auto support = ground.support(middle(0, 0), middle(2, 1), map.high[1]);
-				state.player.position = {middle(0, 0), support ? support->feet : map.low[1], middle(2, 1)};
+			if (goTo(story, ground, state, number)) {
 				return true;
 			}
 		}
 		return false;
 	case 0: {
-		// What its script waits for is not looked into: everyone who is hostile dies.
-		bool some = false;
-		for (sim::Person &person : state.people) {
-			const bool single = std::ranges::any_of(story.mission.tasks, [&](const Mission::Task &other) { return (other.kind == 2 || other.kind == 3) && other.group == person.group; });
-			some |= !single && person.group != sim::kNoGroup && person.health > 0;
-			person.health = single || person.group == sim::kNoGroup ? person.health : 0;
-		}
-		return some;
+		// What its script waits for.
+		const auto script = std::ranges::find(story.program.scripts, task.script, &formats::Script::name);
+		return script != story.program.scripts.end() && satisfy(story, ground, state, *script);
 	}
 	default:
 		// With hands, where it can be.

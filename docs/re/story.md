@@ -51,7 +51,7 @@ It is the one of the task or objective that the script was started for (likely):
 
 After 28 to 43 s, 152 of 153 blocks are at the same command as the game's, and one script ends early, which depends on variables of the campaign. Five scripts are left out: they name
 people who are in only one of the two runs. `disc_story IMAGE play` does what the objectives ask for, as the harness did in the game: missions 1 to 3 go through the same objectives in the same order and
-end, and so does the fifth, by the chain that the game has: photos, an object that is used, a region, the plane, the last five characters of whom two need not be there. It sets what would be done by hand (charges, photos, things to pick up) and kills without a weapon.
+end, and so does the fifth, by the chain that the game has: photos, an object that is used, a region, the plane, the last five characters of whom two need not be there. Of the other ten seven end too, which says that the commands suffice, not that the game goes that way. RIVERBED waits for someone to surrender, which is not built; the two of VILLAGE for more than the program does, and it was not found out whether the engine lacks something. It sets what would be done by hand (charges, photos, things to pick up) and kills without a weapon.
 
 ## Wrong turns
 

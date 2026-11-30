@@ -737,6 +737,16 @@ void testPeople() {
 	mission.groups[0].patrols = false;
 	check(routes(ways) == std::set<std::uint32_t>{kNobody}, "not those who do not");
 
+	// Those with names of their own, after the two teams.
+	mission.named.assign(4, {1, 1, "", {}, 0, true});
+	mission.named.push_back({500, 51, "there", {1, 2, 3}, 5, false});
+	mission.named.push_back({600, 61, "", {-40, 99, 60}, 0, true});
+	regions.places = {{"there", 0, {70, 0, 80}, false}};
+	there = people(1);
+	check(there.size() >= 2 && there[there.size() - 2].name == 500 && there[there.size() - 2].type == 51 && there[there.size() - 2].position[0] == 70 && close(there[there.size() - 2].position[1], 0, 0.1f) && close(there[there.size() - 2].yaw, -3.14159f / 4), "at a place, and the way they look");
+	check(there.back().name == 600 && there.back().position[2] == 60 && close(there.back().position[1], 100, 0.1f) && close(there.back().yaw, 3.14159f), "where it says");
+	mission.named.clear();
+
 	mission.groups[0].name = "nowhere";
 	mission.areas = {{{1, 0, 0}, {0}}};
 	check(people(1).empty(), "a group without a region");

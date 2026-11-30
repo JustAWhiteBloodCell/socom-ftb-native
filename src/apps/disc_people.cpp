@@ -76,7 +76,8 @@ int main(int argc, char **argv) {
 		}
 		const auto people = sim::populate(mission->people, mission->regions, ground, 1, *ways);
 		const auto arms = (*library)->arms(file);
-		const sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
+		sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
+		sim::befriend(arsenal, mission->people);
 		std::size_t hostile = 0, armed = 0, onWay = 0, patrols = 0, walk = 0;
 		std::set<std::uint32_t> types;
 		for (const sim::Person &person : people) {

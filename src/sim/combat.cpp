@@ -469,6 +469,14 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 
 const std::optional<formats::Firearm> &weaponOf(const Arsenal &arsenal, const Player &player) { return player.second ? arsenal.second : arsenal.weapon; }
 
+void befriend(Arsenal &arsenal, const formats::Mission &mission) {
+	for (const formats::Mission::Named &one : mission.named) {
+		if (const auto body = arsenal.bodies.find(one.type); one.friendly && body != arsenal.bodies.end()) {
+			body->second.hostile = false;
+		}
+	}
+}
+
 void arm(const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const auto loaded = [&](const std::optional<formats::Firearm> &weapon) {

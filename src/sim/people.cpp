@@ -161,6 +161,11 @@ std::optional<Vector> standingPlace(const Mission::Group &group, const std::arra
 	return Vector{x, best.value_or(group.height), z};
 }
 
+formats::Placing placingOf(const Mission::Named &one, const formats::Regions &regions) {
+	const auto place = std::ranges::find(regions.places, one.place, &formats::Regions::Place::name);
+	return {place != regions.places.end() && !one.place.empty() ? place->position : one.position, rules::kHalfTurn - static_cast<float>(one.way % 8) * rules::kHalfTurn / 4};
+}
+
 std::vector<Person> populate(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed, const formats::AiGrid &ways) {
 	Crowd crowd(mission, regions, ground, seed, ways);
 	for (const Mission::Area &area : mission.areas) {
@@ -178,6 +183,17 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 			const Mission::Single &single = set[crowd.random().below(set.size())];
 			crowd.put(single.group, {single.kind});
 		}
+	}
+	for (std::size_t i = Mission::kTeams; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {
+		const Mission::Named &one = mission.named[i];
+		const formats::Placing there = placingOf(one, regions);
+		const auto support = ground.support(there.position[0], there.position[2], there.position[1] + rules::kClimb);
+		Person person;
+		person.name = one.name;
+		person.type = one.type;
+		person.position = {there.position[0], support ? support->feet : there.position[1], there.position[2]};
+		person.yaw = there.heading;
+		crowd.people.push_back(person);
 	}
 	return std::move(crowd.people);
 }

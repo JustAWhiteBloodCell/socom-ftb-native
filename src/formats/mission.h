@@ -74,6 +74,17 @@ struct Mission {
 		bool atEnd = false;      // a way out that becomes active with nothing else left to do
 		std::vector<std::vector<std::size_t>> sets;  // of tasks
 	};
+	// Somebody with a name of their own. The first four are the two teams.
+	struct Named {
+		std::uint32_t name = 0;  // a hash
+		std::uint32_t type = 0;  // of character
+		std::string place;       // of the regions, or none
+		std::array<float, 3> position{};  // without a place
+		std::uint32_t way = 0;   // that they look: an eighth of a turn each, from -z to the right
+		bool friendly = false;
+	};
+	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2;
+	std::vector<Named> named;
 	std::vector<Task> tasks;
 	std::vector<Objective> objectives;
 	std::vector<std::vector<std::uint32_t>> kinds;  // names of types of characters
@@ -85,6 +96,9 @@ struct Mission {
 
 // Parses what is known of an MSNd entry.
 [[nodiscard]] std::expected<Mission, Error> parseMission(std::span<const std::byte> entry);
+
+// Parses what is known of an MSNv entry.
+[[nodiscard]] std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std::byte> entry);
 
 // Named places on the maps of a mission.
 struct Regions {

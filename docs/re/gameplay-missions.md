@@ -227,5 +227,5 @@ Not measured: whether walls block restraining or photos, the farthest photo, and
 
 ## Not known
 
-Secondary, bonus and crosstalk objectives; what chooses the places and groups of a run; `CHAR`, `MSNv`, `AIMm` and the other sections; how the
+Secondary, bonus and crosstalk objectives; what chooses the places and groups of a run; `CHAR`, `AIMm` and the other sections; how the
 results are counted; every other mission.

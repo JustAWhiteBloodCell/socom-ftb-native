@@ -131,6 +131,15 @@ void testRestraining() {
 	w.run(going, 30);
 	check(w.state.player.position[2] > 10, "and goes on");
 
+	// A friend with a name, but not others.
+	at(0, 20);
+	w.state.people[0].group = kNoGroup;
+	w.of.mission.named.assign(4, {});
+	w.of.mission.named.push_back({w.state.people[0].name, 0, "", {}, 0, true});
+	check(w.offer().act == Act::Restrain, "a friend");
+	w.of.mission.named.back().friendly = false;
+	check(w.offer().act == Act::None, "no friend");
+	w.of.mission.named.clear();
 	// The nearest of two.
 	at(0, 20);
 	w.state.people.push_back(w.state.people[0]);

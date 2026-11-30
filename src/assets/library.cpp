@@ -384,6 +384,14 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	if (!people || !regions) {
 		return std::unexpected(!people ? people.error() : regions.error());
 	}
+	const auto named = ofType(files->mission, "MSNv");
+	if (named && !named->empty()) {
+		auto read = formats::parseNamed(named->front());
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		people->named = std::move(*read);
+	}
 	return Population{std::move(*people), std::move(*regions)};
 }
 

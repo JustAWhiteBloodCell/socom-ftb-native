@@ -853,9 +853,20 @@ void testAgain() {
 	check(a == b && a.people[0].health < 1, "the same again");
 }
 
+void testFriends() {
+	Arsenal arsenal;
+	arsenal.bodies[5] = {{}, {}, true, {}};
+	arsenal.bodies[6] = {{}, {}, true, {}};
+	formats::Mission mission;
+	mission.named = {{1, 5, "", {}, 0, true}, {2, 6, "", {}, 0, false}, {3, 7, "", {}, 0, true}};
+	befriend(arsenal, mission);
+	check(!arsenal.bodies[5].hostile && arsenal.bodies[6].hostile && arsenal.bodies.size() == 2, "friends");
+}
+
 }  // namespace
 
 int main() {
+	testFriends();
 	testFiring();
 	testModes();
 	testWheel();

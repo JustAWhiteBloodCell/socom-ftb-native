@@ -3,6 +3,7 @@
 #include <map>
 
 #include "formats/characters.h"
+#include "formats/mission.h"
 #include "formats/weapon.h"
 #include "sim/simulation.h"
 
@@ -44,6 +45,9 @@ struct Arsenal {
 
 // Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.
 [[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms);
+
+// That a mission's friends are none to shoot at, though they are armed.
+void befriend(Arsenal &arsenal, const formats::Mission &mission);
 
 // Gives the player of a state that begins full magazines, and everyone there their parts and armour.
 void arm(const Arsenal &arsenal, State &state);

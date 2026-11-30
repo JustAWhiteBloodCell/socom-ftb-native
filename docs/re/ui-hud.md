@@ -106,7 +106,7 @@ places of 28 bytes (391 of 391 maps): a cell as in a region's number, a height, 
 | A yellow sign between them, and another at the compass | one-off, seen; the engine has neither, as the models were not looked for |
 | `s_able1` and `s_able2` are where the player and the teammate start in the second mission, to 0.3; four missions have the first | one-off |
 
-The engine starts a mission whose scripts do not place the player at `s_able1`, looking along z, as no heading was found.
+The engine starts a mission whose scripts do not place the player at the place of the player's record, and the teammate likewise ([MSNv](#msnv)).
 
 ## Team menu
 
@@ -136,7 +136,17 @@ ticks (names by CRC-32; those not known are hashes in the checker). 9 of 9 piece
 ## MSNv
 
 Words 0 and 4: begin (14) and end of records of 1BC bytes. A record has a name (32 bytes), at 20 the text of a callsign and at 24 the type of the mission's CHAR entry that it is of (all 73
-records of 14 missions, confirmed, static). The first four are the two teams of two, the player's first and third. What else it has is unknown.
+records of 14 missions, confirmed, static). The first four are the two teams of two, the player's first and third. Where
+they start, and how, is in the same record:
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 38 | Name of a place of AIMm, 16 characters, or none; then 48, 4C and 50 are a position | confirmed static that it is one; that they start there likely: the second mission's player and teammate, to 0.3, and the four characters it puts aside |
+| 54 | The way they look, 0 to 7, as of people: half a circle less an eighth for each | confirmed static that it is 0 to 7; the meaning likely: the players of three missions |
+| 13C | Bit 31: a friend. Set for the two teams, civilians, a captive and the squad, not for those to be fought | confirmed static for the teams; likely for the others, by their names |
+
+The records after the first four are of characters that scripts know by the CRC-32 of the record's name (one-off). Whether all of them are there
+from the start is not known; one without a place and at zero may be put somewhere by scripts (guess). What else a record has is unknown.
 
 ## Scripts
 
