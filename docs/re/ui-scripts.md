@@ -10,7 +10,8 @@ The language is in [gameplay-script.md](gameplay-script.md); the movies in [ui-m
 
 | Finding | Confidence |
 |---|---|
-| A script's symbol 1 is its name; symbol 0 is NA in all 12,963 | layout confirmed, static; that it is the name is confirmed by `zanim_Play`, below |
+| In the menus a script's symbol 1 is its name. Symbol 0 is NA in all 12,963 | layout confirmed, static; that it is the name is confirmed by `zanim_Play`, below |
+| Elsewhere the low byte of a script's first word seems to say which symbol is the name: 1 in all 174 here and in 12,168 on the disc, 2 in 780, 0 in 15. Found by the work on missions | likely; counts one-off. `formats::parseProgram` takes symbol 1 for all, which is wrong for 795 |
 | `zanim_Play` of movies names a script by symbol 1: 100 of 101 names are scripts of UI_FLASH.ZDB | confirmed, static; control with symbol 2: none |
 | The low byte of a block's second word: 2 starts with its script, 4 when it is called. All 25,354 have one of them; the only block of a script always 2; of called ones 1,740 have 4 and 55 have 2 | bytes confirmed, static; meaning likely |
 | The low half byte of a script's second word: 1 starts by itself when the world is entered; 2 not; 3 unknown | 1 and 2 likely: one script of the menus has 1, and it opens the first movie |
@@ -67,5 +68,6 @@ the movie asks for when a mission is chosen (`game_PreOpenCurrentMission`).
 
 - The map's walk failed at first on the status of one mission only: the engine's had not run the script of a new profile.
 - A variable that a script sets for the next entry made the lobby skip its opening.
+- Symbol 1 was first called the name of every script on the disc; only the menus' were looked at for that.
 - The engine first moved onto locked missions.
 - It first ran called scripts in the same step, which fits both walks too; the measurement in gameplay-script.md does not allow it.

@@ -66,3 +66,5 @@
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
   parts are at the end of each ui spec.
+- **O20** Scripts ([re/ui-scripts.md](re/ui-scripts.md)): `formats::parseProgram` takes symbol 1 as a script's name, which is wrong for 795 of 12,963, none of the menus'. A script that is started while it
+  runs runs twice, which is a guess. Another runner, for missions, is on its way to main and the two are to become one.
