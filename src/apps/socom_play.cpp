@@ -185,7 +185,7 @@ struct Scenery {
 
 int main(int argc, char **argv) {
 	long frames = -1;
-	bool overlay = false, showHud = true;
+	bool overlay = false, showHud = true, fullscreen = false;
 	auto page = hud::Page::Playing;
 	std::vector<std::pair<int, sim::Input>> script;
 	std::string image, levelText, picture, personText;
@@ -214,6 +214,8 @@ int main(int argc, char **argv) {
 			page = which == "map" ? hud::Page::Map : hud::Page::Pause;
 		} else if (arg == "--no-hud") {
 			showHud = false;
+		} else if (arg == "--fullscreen") {
+			fullscreen = true;
 		} else if (arg == "--overlay") {
 			overlay = true;
 		} else if (arg == "--frames" && i + 1 < argc) {
@@ -513,7 +515,7 @@ int main(int argc, char **argv) {
 		return out.flush() ? 0 : fail(picture + ": cannot write");
 	}
 
-	auto window = platform::Window::create("socom-me", {1440, 816});
+	auto window = platform::Window::create("socom-me", {1440, 816}, fullscreen);
 	if (!window) {
 		return fail(window.error().message);
 	}

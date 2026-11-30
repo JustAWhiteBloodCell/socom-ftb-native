@@ -1,5 +1,10 @@
 #include "render/vulkan.h"
 
+#ifdef __APPLE__
+#include <algorithm>
+#include <string_view>
+#endif
+
 namespace socom::render {
 
 std::unexpected<Error> failed(const char *what, VkResult result) {
@@ -24,8 +29,16 @@ std::expected<std::unique_ptr<VulkanDevice>, Error> VulkanDevice::make(const std
 	VkInstanceCreateInfo instanceInfo{};
 	instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 	instanceInfo.pApplicationInfo = &app;
-	instanceInfo.enabledExtensionCount = static_cast<std::uint32_t>(instanceExtensions.size());
-	instanceInfo.ppEnabledExtensionNames = instanceExtensions.data();
+	std::vector<const char *> wanted = instanceExtensions;
+#ifdef __APPLE__
+	// The drivers there are on top of Metal, and are listed only for who asks. Window systems may have asked already.
+	if (std::ranges::none_of(wanted, [](const char *one) { return std::string_view(one) == VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME; })) {
+		wanted.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+	}
+	instanceInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#endif
+	instanceInfo.enabledExtensionCount = static_cast<std::uint32_t>(wanted.size());
+	instanceInfo.ppEnabledExtensionNames = wanted.data();
 	if (const VkResult r = vkCreateInstance(&instanceInfo, nullptr, &device->instance_); r != VK_SUCCESS) {
 		return failed("vkCreateInstance", r);
 	}
@@ -71,15 +84,28 @@ std::expected<std::unique_ptr<VulkanDevice>, Error> VulkanDevice::make(const std
 	features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 	features.dynamicRendering = VK_TRUE;
 	features.synchronization2 = VK_TRUE;
-	const char *swapchain = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 	VkDeviceCreateInfo info{};
 	info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 	info.pNext = &features;
 	info.queueCreateInfoCount = 1;
 	info.pQueueCreateInfos = &queueInfo;
+	std::vector<const char *> extensions;
 	// A caller that brought instance extensions wants a window.
-	info.enabledExtensionCount = instanceExtensions.empty() ? 0 : 1;
-	info.ppEnabledExtensionNames = &swapchain;
+	if (!instanceExtensions.empty()) {
+		extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+	}
+#ifdef __APPLE__
+	// Must be asked for where it is offered, and only there. Its name is in no header that is not for betas.
+	std::uint32_t offered = 0;
+	vkEnumerateDeviceExtensionProperties(device->physical_, nullptr, &offered, nullptr);
+	std::vector<VkExtensionProperties> offers(offered);
+	vkEnumerateDeviceExtensionProperties(device->physical_, nullptr, &offered, offers.data());
+	if (std::ranges::any_of(offers, [](const VkExtensionProperties &one) { return std::string_view(one.extensionName) == "VK_KHR_portability_subset"; })) {
+		extensions.push_back("VK_KHR_portability_subset");
+	}
+#endif
+	info.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+	info.ppEnabledExtensionNames = extensions.data();
 	if (const VkResult r = vkCreateDevice(device->physical_, &info, nullptr, &device->device_); r != VK_SUCCESS) {
 		return failed("vkCreateDevice", r);
 	}

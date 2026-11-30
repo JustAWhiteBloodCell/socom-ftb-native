@@ -2,7 +2,9 @@
 
 #include <cstdlib>
 
+#if SOCOM_OPENGL
 #include "render/gl.h"
+#endif
 #include "render/vulkan.h"
 
 namespace socom::render {
@@ -13,6 +15,11 @@ std::expected<Api, Error> apiOfEnvironment() {
 	if (name.empty() || name == "auto") {
 		return Api::Automatic;
 	}
+#if !SOCOM_OPENGL
+	if (name == "opengl") {
+		return std::unexpected(Error{"SOCOM_RENDERER is opengl, which this was built without"});
+	}
+#endif
 	if (name == "vulkan" || name == "opengl") {
 		return name == "vulkan" ? Api::Vulkan : Api::OpenGl;
 	}
@@ -28,11 +35,15 @@ std::expected<Api, Error> choose() {
 	if (vulkan && (*vulkan)->hardware()) {
 		return Api::Vulkan;
 	}
+#if SOCOM_OPENGL
 	const auto gl = GlDevice::withoutWindow(false);
 	if (gl && ((*gl)->hardware() || !vulkan)) {
 		return Api::OpenGl;
 	}
 	return vulkan ? std::expected<Api, Error>(Api::Vulkan) : std::unexpected(Error{vulkan.error().message + "; " + gl.error().message});
+#else
+	return vulkan ? std::expected<Api, Error>(Api::Vulkan) : std::unexpected(vulkan.error());
+#endif
 }
 
 std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &options) {
@@ -45,7 +56,11 @@ std::expected<std::unique_ptr<Device>, Error> Device::create(const Options &opti
 		api = *chosen;
 	}
 	if (api == Api::OpenGl) {
+#if SOCOM_OPENGL
 		return GlDevice::withoutWindow(options.software);
+#else
+		return std::unexpected(Error{"OpenGL, which this was built without"});
+#endif
 	}
 	return VulkanDevice::make({}, options.software);
 }

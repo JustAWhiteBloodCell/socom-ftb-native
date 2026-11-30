@@ -18,8 +18,8 @@ public:
 	[[nodiscard]] virtual std::expected<void, Error> present(render::Renderer &renderer, const render::Scene &scene) = 0;
 };
 
-[[nodiscard]] std::expected<std::unique_ptr<Presenter>, Error> makeVulkanPresenter(const char *title, Extent size);
-[[nodiscard]] std::expected<std::unique_ptr<Presenter>, Error> makeGlPresenter(const char *title, Extent size);
+[[nodiscard]] std::expected<std::unique_ptr<Presenter>, Error> makeVulkanPresenter(const char *title, Extent size, bool fullscreen);
+[[nodiscard]] std::expected<std::unique_ptr<Presenter>, Error> makeGlPresenter(const char *title, Extent size, bool fullscreen);
 
 [[nodiscard]] std::unexpected<Error> sdlError(const char *what);
 

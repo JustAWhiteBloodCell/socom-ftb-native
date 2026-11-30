@@ -3,12 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <system_error>
 
 #include "cache/sha256.h"
+#include "user/directories.h"
 
 namespace socom::cache {
 
@@ -203,13 +203,7 @@ std::size_t Store::prune(std::span<const ConverterId> current) const {
 }
 
 std::optional<fs::path> userCacheDirectory() {
-	for (const auto &[variable, below] : {std::pair{"XDG_CACHE_HOME", ""}, std::pair{"HOME", ".cache"}}) {
-		const char *value = std::getenv(variable);
-		if (value != nullptr && fs::path(value).is_absolute()) {
-			return fs::path(value) / below / "socom-me";
-		}
-	}
-	return std::nullopt;
+	return user::cacheDirectory();
 }
 
 }  // namespace socom::cache

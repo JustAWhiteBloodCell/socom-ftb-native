@@ -17,7 +17,9 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `vfs` | ISO9660 and game archives as one file tree | `disc` |
 | `overrides` | Files of the player's in place of the disc's ([design](design/overrides.md)) | `vfs`, `cache` (its hash) |
 | `formats` | Parse game formats into plain structs | `vfs` |
-| `cache` | Keys, storage, invalidation | nothing |
+| `user` | Where a system keeps caches and what players made | nothing |
+| `launcher` | The choices before playing: settings, image, what is run | `vfs` |
+| `cache` | Keys, storage, invalidation | `user` |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
 | `script` | Run the scripts of the disc: flow, variables, waits | `formats` |
 | `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
@@ -26,7 +28,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
-| `apps` | Programs: the game (`socom_play`), its menus (`socom_menu`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
+| `apps` | Programs: the launcher (`socom_launcher`), its menus (`socom_menu`), the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 
@@ -35,7 +37,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
 - **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
 - **D4** The cache is disposable and lives in the user cache directory, never beside the disc image. What players made is not in it but
-  in `$XDG_DATA_HOME/socom-me` (by default `~/.local/share/socom-me`): the campaign. `quick.save` is still in the cache ([open-items.md](open-items.md)).
+  in the data directory of the system (`user`; on Linux `$XDG_DATA_HOME/socom-me`, by default `~/.local/share/socom-me`): the campaign and the launcher's settings. `quick.save` is still in the cache ([open-items.md](open-items.md)).
 - **D5** Native engine, not an emulator: no PSP CPU code runs in it.
 - **D6** Our save states are our own format. PPSSPP states belong to the harness only.
 - **D7** Build and test in the Flatpak SDK, through `tools/check.py`: it has zlib, SDL3 and Vulkan headers.
@@ -138,3 +140,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   Of two causes the one that ends it sooner counts. `socom_play` ends with 11, which the menus take as a mission that was left.
 - **D50** Enemies are a step of their own (`sim::think`) after the player's weapon and actions: the shots in the state are then the player's, which they hear, and theirs are added. What one makes of things is in `Person::mind`;
   what they shoot with is the arsenal's, by type. Whether a shot hits is a chance and not a ray, since poses and the player's shape in a stance are not in the simulation; walls count, as without a free line none is fired.
+- **D51** The launcher is a program of its own that runs `socom_menu`, as that runs `socom_play`. It draws with SDL's 2D renderer and its built-in letters and asks
+  for files with SDL's dialogs, so it needs nothing that the engine does not, is the same on Linux, Windows and macOS, and starts and can tell what is wrong where
+  the engine's graphics do not. Beginning a new campaign is chosen each time and never kept.
+- **D52** OpenGL can be left out (`SOCOM_OPENGL`, off on macOS), and without EGL it draws only in a window. On Windows names of files are UTF-8, by the programs' manifest.

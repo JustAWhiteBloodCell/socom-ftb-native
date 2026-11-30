@@ -15,7 +15,7 @@ class Presenter;
 class Window {
 public:
 	// With the graphics interface that render::choose picks.
-	[[nodiscard]] static std::expected<std::unique_ptr<Window>, Error> create(const char *title, Extent size);
+	[[nodiscard]] static std::expected<std::unique_ptr<Window>, Error> create(const char *title, Extent size, bool fullscreen = false);
 	Window(const Window &) = delete;
 	Window &operator=(const Window &) = delete;
 	~Window();

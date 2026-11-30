@@ -61,8 +61,7 @@ private:
 	std::size_t failedSaves_ = 0;
 };
 
-// The user's cache directory for this program: XDG_CACHE_HOME, or .cache under HOME. Nothing if neither is
-// an absolute path.
+// The user's cache directory for this program, see user::cacheDirectory.
 [[nodiscard]] std::optional<std::filesystem::path> userCacheDirectory();
 
 }  // namespace socom::cache
