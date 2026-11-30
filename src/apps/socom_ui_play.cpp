@@ -9,6 +9,8 @@
 //     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
 //     call NAME ARGUMENT    as a movie calls the program of the scripts
+//     finish won|left       back from the mission that is chosen on the map
+//     ask NAME              prints a variable of the program
 //     hud                   the HUD of missions. Then there is one "frame all" for each step
 //     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode, mission;
 //                           objective and choice add one
@@ -207,6 +209,13 @@ int main(int argc, char **argv) {
 				return fail("no scripts");
 			}
 			program->call(what, value);
+		} else if (kind == "finish") {
+			if (!program || !together) {
+				return fail("no scripts, or no session");
+			}
+			program->finish(what == "won" ? apps::MenuProgram::Over::Won : apps::MenuProgram::Over::Left, *together);
+		} else if (kind == "ask") {
+			std::printf("value %s %s\n", what.c_str(), program ? ui::toText(program->get(what).value_or(ui::Value{std::string{}})).c_str() : "");
 		} else if (kind == "session") {
 			together.emplace();
 			if (!session.open(*together, what)) {

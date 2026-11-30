@@ -69,6 +69,20 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
+## After a mission
+
+Read from the disc's scripts and movies; the engine goes through it with them, and nothing of it was compared with PPSSPP.
+
+| Finding | Confidence |
+|---|---|
+| The menus' script that starts by itself looks at `ui_mission_over`: 0 opens the movie 5461F82D, 4 the campaign's lobby, anything else the movie 00E0DAB1, what a mission came to | likely |
+| That movie calls 1 a success. If `gv_MissionType` is 1 and `MissionRedeploy` 0 it starts the script `ga_MissionUnlockLogic`, and goes on to the campaign's lobby or, after some missions, to a film | likely |
+| The script finds the mission by `gv_MissionNum`, its name's digit and the place of its letter: 11 for P1a, 23 for P2c. It sets that one to 2 if it was 1, and others to 1 | the numbers and that it sets each of the 14 to 2 confirmed, static; the rest likely |
+| With the first mission won in the engine, P1a is 2 and P2a, P2b and P2c are 1 | one-off, in the engine |
+| What the game gives for a mission that was left, or lost, and that 4 is the first of these | guess |
+
+What was earned (`MissionInfo_earnedCE`, `_earnedLI`, the statistics) is empty in the engine.
+
 ## Command equity
 
 `MissionInfo_totalCE` was read for 13 missions (one-off, in the recording of "missions"). The sum of the objectives' points (low half of 80) and of the tasks' (low half of 00), where of the

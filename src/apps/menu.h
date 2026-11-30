@@ -50,6 +50,9 @@ public:
 		bool operator==(const Pictures &) const = default;
 	};
 	const Pictures &pictures() const { return pictures_; }
+	// Back into the menus from the mission that is chosen on the map. The numbers are the game's own.
+	enum class Over : std::uint8_t { Won = 1, Left = 4 };
+	void finish(Over how, ui::SessionState &menus);
 	// Calls that nothing was done for, with their arguments, and how often. No more than so many are kept apart.
 	const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 
@@ -59,6 +62,7 @@ private:
 	// The campaign's map, as its movie describes it.
 	struct Map {
 		std::map<std::uint32_t, std::uint32_t> missions;                  // by places: hashes of names
+		std::map<std::uint32_t, std::uint32_t> numbers;                   // by those hashes: 23 for P2c
 		std::map<std::pair<std::uint32_t, char>, std::uint32_t> beside;   // by a place and a way, as L: a place
 		std::uint32_t now = 0, before = 0;
 	};

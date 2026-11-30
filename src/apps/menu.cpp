@@ -164,6 +164,18 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	}
 }
 
+void MenuProgram::finish(Over how, ui::SessionState &menus) {
+	const auto mission = map_.missions.find(map_.now);
+	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
+	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
+	set("gv_MissionNum", number == map_.numbers.end() ? 0 : number->second);
+	set("gv_MissionType", 1);  // of the story, not again
+	set("MissionRedeploy", 0);
+	set("ui_mission_over", static_cast<std::uint32_t>(how));
+	pictures_ = {};
+	enter(worlds_.menus, menus);
+}
+
 std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	if (name.starts_with(kVariable)) {
 		return ui::Value{static_cast<double>(scripts_.variable(formats::nameHash(name.substr(kVariable.size()))))};
@@ -244,6 +256,9 @@ bool MenuProgram::callMap(std::string_view command, std::string_view argument) {
 		const std::string_view name = word(argument);
 		if (const auto place = number(word(argument)); place && *place < kPlaces) {
 			map_.missions[*place] = formats::nameHash(name);
+			if (name.size() == 3 && name[0] == 'P' && name[1] >= '0' && name[1] <= '9' && name[2] >= 'a' && name[2] <= 'i') {
+				map_.numbers[formats::nameHash(name)] = static_cast<std::uint32_t>((name[1] - '0') * 10 + (name[2] - 'a') + 1);
+			}
 			return true;
 		}
 	} else if (command == "SetNeighbor") {

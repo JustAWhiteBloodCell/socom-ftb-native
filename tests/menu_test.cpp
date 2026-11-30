@@ -216,6 +216,14 @@ void testMap() {
 	check(!program.takeStarted(), "no mission yet");
 	program.call("game_LaunchCurrentMission", "");
 	check(program.takeStarted() == formats::nameHash("One") && !program.takeStarted(), "a mission, once");
+	check(program.get("valve_ui_mission_over") == ui::Value{0.0}, "no mission before");
+	ui::SessionState open;
+	session.open(open, 0x11223344u);
+	program.finish(MenuProgram::Over::Won, open);
+	check(open.open.empty() && program.get("valve_ui_mission_over") == ui::Value{1.0} && program.get("valve_gv_MissionNum") == ui::Value{0.0} && program.get("valve_gv_MissionType") == ui::Value{1.0}, "back, from one without a number");
+	program.call("OpsMap_SetMission", "P2c 0");
+	program.finish(MenuProgram::Over::Left, open);
+	check(program.get("valve_ui_mission_over") == ui::Value{4.0} && program.get("valve_gv_MissionNum") == ui::Value{23.0}, "and from one with");
 	for (const char *bad : {"One", "One x", "One 256", "", "One -1"}) {
 		program.call("OpsMap_SetMission", bad);
 	}

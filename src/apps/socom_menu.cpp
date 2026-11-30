@@ -66,6 +66,8 @@ std::uint32_t buttonOf(SDL_GamepadButton button) {
 	}
 }
 
+constexpr int kWon = 10;  // what socom_play ends with
+
 struct Options {
 	std::string image, movie, picture;
 	long frames = -1;
@@ -138,6 +140,11 @@ struct Menus {
 		// As for a new profile.
 		program.call("zanim_Play", "ResetCampaignData");
 		return session.open(state, options.movie);
+	}
+
+	void finish(apps::MenuProgram::Over how) {
+		empty = 0;
+		program.finish(how, state);
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
@@ -249,8 +256,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	return out.flush() ? 0 : fail(options.picture + ": cannot write");
 }
 
-// Runs the program that plays missions, which is beside this one, until it ends.
-std::expected<void, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings) {
+// Runs the program that plays missions, which is beside this one, until it ends. True if the mission is won.
+std::expected<bool, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings) {
 	std::error_code error;
 	const auto self = std::filesystem::read_symlink("/proc/self/exe", error);
 	const std::string program = (self.parent_path() / "socom_play").string();
@@ -263,10 +270,10 @@ std::expected<void, std::string> runMission(const std::string &image, const std:
 	int code = 0;
 	const bool ended = SDL_WaitProcess(process, true, &code);
 	SDL_DestroyProcess(process);
-	if (!ended || code != 0) {
+	if (!ended || (code != 0 && code != kWon)) {
 		return std::unexpected("the mission ended with " + std::to_string(code));
 	}
-	return {};
+	return code == kWon;
 }
 
 // Until the player quits, which is nothing, or starts a mission.
@@ -404,10 +411,10 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 		const auto place = assets::findMission(*tree, **started);
-		if (const auto done = place ? runMission(options->image, *place, settings) : std::unexpected(place.error().message); !done) {
-			std::fprintf(stderr, "%s\n", done.error().c_str());
+		const auto won = place ? runMission(options->image, *place, settings) : std::unexpected(place.error().message);
+		if (!won) {
+			std::fprintf(stderr, "%s\n", won.error().c_str());
 		}
-		// What comes after a mission is not done yet.
-		menus.start();
+		menus.finish(won && *won ? apps::MenuProgram::Over::Won : apps::MenuProgram::Over::Left);
 	}
 }
