@@ -90,6 +90,16 @@ Operands: 0, 0, 0, a viewer, a target.
 | It does not follow from the camera alone: its place and half angle (17.75, 32.5) are right for 123, without walls the wedge for 135 | confirmed |
 | A character as viewer: true in front of it after a delay, and behind when close; false for a teammate that looks at the player. So it is what the AI has noticed | one-off |
 
+## TEAM (9C), SIGNAL (97) and MAP (8B)
+
+`tools/harness/watch_gameplay_orders.py`, 16 of 16 claims, in the fourth mission.
+
+| Finding | Confidence |
+|---|---|
+| TEAM: operands 0, a bit, 0, the target. It sets that bit in word D8 of the character's object, for a man and the teammate, and leaves the player's. 10000000 is the one scripts use, with a surrender | confirmed |
+| MAP: operands 0, 2, 1 or 0, a region. 1 adds a marker with a name to the tactical map, 0 takes it back. So it is for showing | confirmed that it is written and taken back |
+| SIGNAL: operands 0, 2 or 3, the target, then zeros. 2 starts something for that character (43 words written), 3 wrote nothing without it. Scripts put 2 before and 3 after what a character is made to do | one-off |
+
 ## Wrong turns
 
 - The hash table at 09D22870 looks like names by index but is not the one that is used: the teammate's entry there is someone else's.

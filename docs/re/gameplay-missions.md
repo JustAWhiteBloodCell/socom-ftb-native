@@ -139,25 +139,9 @@ Read from the scripts that set an objective's variable or its activating one, an
 | 3 | INREGION, variables | CALL_ANIMATION, PARAM |
 | 4 | INSTATE, INVIEW, INREGION, PARAM, variables | STOP_ANIMATION, GOTO, STATE, TEAM, SIGNAL, STOP and CALL of scripts |
 
-All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT. So
-only INSTATE and INVIEW were missing for conditions ([gameplay-ai.md](gameplay-ai.md)). Unknown, and needed for the fourth: STOP_ANIMATION,
-INVALIDATE_ANIMATION, BREAK, SIGNAL, TEAM, MAP and OBJECT_ACTIVE_STATE.
-
-## Where and for how long actions work
-
-`tools/harness/watch_gameplay_ranges.py`, 14 of 14 claims, in the third mission. 08D3D444 is 1 while the prompt of an action is on screen, and
-08D3D44C is which one: 40000 for a charge, 80 for restraining (confirmed by those claims; that the prompt is what is drawn was seen by hand).
-
-| Finding | Confidence |
-|---|---|
-| Restraining is offered within 25 units of the character and up to about 75 degrees off ahead: 33 of 33 within 24.5 and 70, none of 80 beyond 25.5 or 95. The limit angle is between 70 and 95 | confirmed |
-| It takes 2.8 s from the press to stance 3, in which the player is in stance 8 | confirmed; the stance one-off |
-| A charge is offered only if the crosshair is on the charge's own object: 64 of 69 prompts in a fit. None within 40 to 70 units | one-off for the crosshair; confirmed for the distance and for facing away |
-| Of crosshair hits less than 40 from the eye, only 64 of 104 had a prompt; why the rest did not is unknown. So this rule alone is not the game's | one-off |
-| It goes off 9.62 s after the press and its variable `gv_...` becomes 1 then | confirmed, two charges; a third one-off |
-| A press of 40 to 150 ms plants; 200 ms and more does not. A 60 ms press was taken for doing nothing | confirmed |
-
-Not measured: picking up (a tap of Square close by, about 8 to 15 units, done by trying), photos, and whether walls block restraining.
+All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT. What the
+orders do is in [gameplay-script.md](gameplay-script.md) and [gameplay-ai.md](gameplay-ai.md); of those in the table only SIGNAL, and the
+other states of STATE, are unknown.
 
 ## Wrong turns
 
