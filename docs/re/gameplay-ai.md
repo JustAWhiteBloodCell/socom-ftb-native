@@ -137,7 +137,19 @@ it and out of its sight, turned by what is done. The rest of the enemies are dea
 | Killed at its side, at the edge of its view, it goes to 18 and then turns round in 3 to 6 s (two of two) | one-off |
 
 State 18 is also the state of a guard that patrols, so it is not only alarm. A test that killed all the other guards beside two of them was
-invalid: they walked about in the control too. Whether a guard that has noticed the player tells others is not known.
+invalid: they walked about in the control too.
+
+### One tells another
+
+`tools/harness/watch_gameplay_telling.py`, 7 of 7 claims, with Vulkan and with nothing drawn, in the fifth mission. An enemy that stands still, and
+behind walls from the player; another one is put 40 units from the player where it faces them, or faces away (the control).
+
+| Finding | Confidence |
+|---|---|
+| When the other notices the player, the first turns to face its place, through walls, within 0.6 s: 14 of 14 and 13 of 13 runs (those that did not face it already). Off by 7 and 10 degrees (median). Control: no turn in 15 and 11 runs | confirmed |
+| It stays where it is and idles on (state 5) for 3 s | confirmed |
+| It is so to 200 and 230 away in those runs, to 298 by hand | confirmed to 230 |
+| The player had not been hit before, and no word in memory falls the way a magazine would in 4.8 s, so it is likely a call rather than a shot heard | likely |
 
 ## The grid, and how enemies move
 
