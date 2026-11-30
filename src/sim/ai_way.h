@@ -12,4 +12,10 @@ namespace socom::sim {
 // on one map. docs/re/gameplay-ai.md
 [[nodiscard]] std::optional<std::array<float, 2>> wayTo(const formats::AiGrid &grid, const Ground &ground, const Vector &from, const Vector &to);
 
+// Whether nothing of a map is between a place and another, along x and z. Not if the first is above or below it.
+[[nodiscard]] bool clearOver(const formats::AiGrid::Map &map, const Vector &from, const std::array<float, 2> &to);
+
+// The middle of a cell some cells away, with nothing between it and who is fought, or nothing if there is none. random: changed.
+[[nodiscard]] std::optional<std::array<float, 2>> placeToFight(const formats::AiGrid &grid, const Vector &from, const Vector &foe, std::uint64_t &random);
+
 }  // namespace socom::sim

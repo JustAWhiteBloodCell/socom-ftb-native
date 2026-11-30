@@ -810,7 +810,8 @@ void testSave() {
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
 		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; }, [](State &s) { ++s.people[0].mind.route; }, [](State &s) { ++s.people[0].mind.point; },
-		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
+		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.placed = !s.people[0].mind.placed; }, [](State &s) { ++s.people[0].mind.place[0]; },
+		[](State &s) { ++s.people[0].mind.place[1]; }, [](State &s) { ++s.people[0].mind.stay; }, [](State &s) { ++s.people[0].mind.ask; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
 		[](State &s) { ++s.random; }, [](State &s) { s.shots.clear(); }, [](State &s) { s.shots.push_back({}); }, [](State &s) { ++s.shots[0].from[2]; },
 		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }, [](State &s) { ++s.shots[0].by; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
@@ -874,7 +875,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 51) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 68) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

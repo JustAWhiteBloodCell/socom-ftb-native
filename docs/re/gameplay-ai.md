@@ -273,15 +273,15 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 
 ## What the engine does of this
 
-`src/sim/ai.cpp`. It was written before *Where it goes in a fight*, which is not in it. Awake are the 8 with most points, and only they can be hit; patrols follow the routes, at 9.7 a second with stops of 2 to 3 s:
+`src/sim/ai.cpp`. In a fight they run to a cell 5 to 10 cells away with a clear line to the player by 40 a second, stand 0.75 s, and so on; every 10 s one in four of them stands for 2.5 s instead. They shoot only standing. Awake are the 8 with most points, and only they can be hit; patrols follow the routes, at 9.7 a second with stops of 2 to 3 s:
 of 499 enemies in the 14 missions 194 have a route, and 189 of them get on along it in a minute (`disc_people IMAGE`). From the findings above: sight to 170 and 60 degrees, the times until the player is noticed and shot at by distance, hearing (shots to 230, blasts to 70, steps to 17), telling others to 250,
 turning round 3 to 6 s after someone fell in view, bursts of shots 0.1 s apart with 1.4 to 4.6 s between. Damage is [weapons.md](weapons.md)'s, of the first weapon of their type.
 
 Ours, where nothing is known: three to five shots in a burst; which shots hit (0.6 of them near to 0.2 at the limit of sight, and 0.6 of that at a run) and where; that one who was alarmed sees the player
 to all sides and to 300, and looks for them for 20 s; that all parts of the level can be seen for who is awake, that the far distance is 795 everywhere, that 3 points are needed as what is drawn is not known, that being off the grid does not put anybody to sleep,
 and that scripts cannot keep an enemy asleep or awake; that one on patrol stands for 4 s to look at what they heard; heights of eyes and barrels; that somebody who is told or
-hears only turns. One who was alarmed runs after the player by 69 a second, knowing where they are, on the shortest way over cells with a clearance of 1 or more (`src/sim/ai_way.cpp`, looked for again every half second).
-Ours: they stand to shoot, run between bursts when farther than 60, stop at 30, keep 8 apart, do not go down more than 6.5, and look for a way of 20,000 cells at most on one map; whoever is on a cell
+hears only turns. One who was alarmed and does not see the player runs after them by 69 a second, knowing where they are, on the shortest way over cells with a clearance of 1 or more (`src/sim/ai_way.cpp`, looked for again every half second).
+Ours: that of two such cells at random the nearer to the player is taken, and after 4 s on the way another; that without cells they stand and shoot; who does not see the player stops at 30 from them, keep 8 apart, do not go down more than 6.5, and look for a way of 20,000 cells at most on one map; whoever is on a cell
 that nobody walks on begins from one up to three cells away that no wall is before. 458 of the 499 enemies in the 14 missions are on a map like that at the start (`disc_people IMAGE`; 448 when the cells were misread);
 the others stand where the cell is FF and do not run, and why they stand there is not known. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player.
 

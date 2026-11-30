@@ -207,6 +207,42 @@ void go(const Ground &ground, const formats::AiGrid &grid, State &state, std::si
 	}
 }
 
+// From place to place, and stands for a while at each. Who sees the player.
+void fight(const Ground &ground, const formats::AiGrid &grid, State &state, std::size_t who) {
+	Person &person = state.people[who];
+	Mind &mind = person.mind;
+	mind.stay = std::max(mind.stay - rules::kStep, 0.0f);
+	mind.ask = std::max(mind.ask - rules::kStep, 0.0f);
+	if (mind.placed) {
+		const bool arrived = std::hypot(mind.place[0] - person.position[0], mind.place[1] - person.position[2]) < rules::kThere;
+		if (!arrived && mind.stay > 0) {
+			go(ground, grid, state, who, {mind.place[0], person.position[1], mind.place[1]}, rules::kFightRun);
+		}
+		if (arrived || !mind.going) {
+			mind.placed = mind.going = false;
+			mind.stay = rules::kFightStand;
+		}
+		return;
+	}
+	mind.going = false;
+	// Not in the middle of a burst.
+	if (mind.stay > 0 || mind.burst > 0) {
+		return;
+	}
+	if (mind.ask <= 0) {
+		mind.ask = rules::kFightAsks;
+		if (chance(state.random) < rules::kFightStands) {
+			mind.stay = rules::kFightShoots;
+			return;
+		}
+	}
+	const auto place = placeToFight(grid, person.position, state.player.position, state.random);
+	mind.placed = place.has_value();
+	mind.place = place.value_or(std::array<float, 2>{});
+	mind.stay = place ? rules::kFightGivesUp : rules::kFightStand;
+	mind.plan = 0;
+}
+
 // To and fro between the points of a route, and stands for a while at each.
 void patrol(const Ground &ground, const formats::AiGrid &grid, const formats::Regions::Route &route, State &state, std::size_t who) {
 	Person &person = state.people[who];
@@ -266,9 +302,12 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			mind.startled = 0;
 			mind.wait = aimingTime(away);
 			mind.plan = 0;
+			// Shoots first, as soon as it is measured that they do.
+			mind.placed = false;
+			mind.stay = mind.wait + rules::kFightStand;
 			tell(arsenal, state, i);
 		} else if (mind.alarmed && (mind.unseen >= rules::kForgets || state.player.health <= 0)) {
-			mind.alarmed = mind.going = false;
+			mind.alarmed = mind.going = mind.placed = false;
 			mind.burst = 0;
 			mind.unseen = 0;
 		}
@@ -284,9 +323,12 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 		const auto &gun = bodyOf(arsenal, person)->gun;
 		if (mind.alarmed) {
-			// Runs when there is nobody to shoot at, and between bursts from far away.
-			const bool shoots = sees && gun && (away <= rules::kStandsToShoot || mind.burst > 0 || mind.wait < rules::kAimsFor);
-			if (gun && !shoots && away > rules::kNearEnough) {
+			// Who does not see the player goes to them.
+			if (gun && sees) {
+				fight(ground, grid, state, i);
+			} else if (gun && away > rules::kNearEnough) {
+				mind.placed = false;
+				mind.stay = 0;
 				go(ground, grid, state, i, state.player.position, rules::kTheirRun);
 			} else {
 				mind.going = false;

@@ -391,14 +391,49 @@ void testRunning() {
 	const float fastest = going(wall, round, state, 120);
 	check(fastest > 68 && fastest < 70 && state.people[0].mind.going, "runs");
 	going(wall, round, state, 480);
-	check(away(state) < 70 && state.people[0].position[2] < 50, "round the wall, to the player");
+	check(state.people[0].position[2] < 50, "round the wall");
 	check(state.people[0].position[1] == 0, "on the ground");
-	// In sight it stands and shoots, but comes nearer between bursts.
+	// In sight it runs from place to place, stands at each and shoots.
 	state = scene(open, {someone(0, 150, 180)});
-	going(open, all, state, 1200);
-	check(away(state) > 25 && away(state) < 65 && !state.people[0].mind.going, "nearer, but not too near");
+	std::vector<std::array<float, 2>> places;
+	std::size_t shots = 0, stood = 0, longest = 0, ran = 0;
+	float quickest = 0;
+	for (int i = 0; i < 60 * 120; ++i) {
+		const Vector before = state.people[0].position;
+		going(open, all, state, 1);
+		const float speed = std::hypot(state.people[0].position[0] - before[0], state.people[0].position[2] - before[2]) * 60;
+		quickest = std::max(quickest, speed);
+		if (speed > 1) {
+			stood = 0;
+			++ran;
+			check(state.shots.empty(), "does not shoot on the way");
+		} else {
+			longest = std::max(longest, ++stood);
+		}
+		shots += state.shots.size();
+		const Mind &mind = state.people[0].mind;
+		if (mind.placed && (places.empty() || places.back() != mind.place)) {
+			const std::array<float, 2> from = places.empty() ? std::array{0.0f, 150.0f} : places.back();
+			const float far = std::max(std::abs(mind.place[0] - from[0]), std::abs(mind.place[1] - from[1]));
+			check(far > 44 && far < 111, "a place some cells away");
+			places.push_back(mind.place);
+		}
+	}
+	check(places.size() > 12 && shots > 20 && quickest > 39 && quickest < 41, "from place to place, and shoots");
+	check(ran > 600 && longest > 140 && longest < 330, "stands now and then for longer");
+	check(away(state) < 120, "nearer in the end");
 	state = scene(open, {someone(0, 45, 180)});
-	check(going(open, all, state, 600) == 0, "near enough");
+	check(going(open, kNowhere, state, 600) == 0 && state.people[0].mind.alarmed, "without cells it stands and shoots");
+	// The same random numbers, the same place. None behind walls or where nobody goes.
+	std::uint64_t random = 5, again = 5;
+	check(placeToFight(all, {0, 0, 150}, {0, 0, 0}, random) == placeToFight(all, {0, 0, 150}, {0, 0, 0}, again) && random == again, "the same again");
+	const formats::AiGrid half = gridOf([](std::uint32_t, std::uint32_t z) { return z < 34; });
+	for (int i = 0; i < 50; ++i) {
+		const auto place = placeToFight(half, {0, 0, 130}, {0, 0, 0}, random);
+		check(place && (*place)[1] < 140, "where one can go");
+	}
+	check(!placeToFight(gridOf([](std::uint32_t, std::uint32_t z) { return z != 25; }), {0, 0, 190}, {0, 0, 0}, random), "none with a clear line");
+	check(!placeToFight(kNowhere, {0, 0, 190}, {0, 0, 0}, random) && !placeToFight(all, {0, 0, 900}, {0, 0, 0}, random), "off the map");
 	state = scene(open, {someone(0, 100, 0)});
 	check(going(open, all, state, 300) == 0, "not who has noticed nothing");
 	state = scene(open, {someone(0, 150, 180)});

@@ -108,6 +108,10 @@ struct Mind {
 	std::uint32_t point = 0;        // of it, that they go to
 	float stop = 0;                 // how long they still stand there
 	bool back = false;              // towards the beginning of it
+	bool placed = false;            // on the way to a place to shoot from
+	std::array<float, 2> place{};   // which is there
+	float stay = 0;                 // how long they still stand where they shoot from, or are still on the way
+	float ask = 0;                  // until it is asked again whether they rather stand
 	bool counted = false;           // has had points to be awake
 	bool operator==(const Mind &) const = default;
 };
