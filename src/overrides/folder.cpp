@@ -47,8 +47,13 @@ Descriptor openBelow(int directory, const std::string &name, int flags) {
 }
 
 Stamp stampOf(const struct stat &info) {
+#ifdef __APPLE__
+	const timespec &changed = info.st_mtimespec;
+#else
+	const timespec &changed = info.st_mtim;
+#endif
 	return {static_cast<std::uint64_t>(info.st_dev), static_cast<std::uint64_t>(info.st_ino), static_cast<std::uint64_t>(info.st_size),
-			static_cast<std::int64_t>(info.st_mtim.tv_sec), static_cast<std::int64_t>(info.st_mtim.tv_nsec)};
+			static_cast<std::int64_t>(changed.tv_sec), static_cast<std::int64_t>(changed.tv_nsec)};
 }
 
 std::expected<void, Error> readAll(int file, std::uint64_t offset, std::span<std::byte> out, const std::string &what) {
