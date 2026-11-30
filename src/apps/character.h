@@ -23,7 +23,8 @@ public:
 	[[nodiscard]] static convert::Model standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player,
 													 std::vector<convert::Matrix> carried = {});
 
-	Character(assets::Library &library, assets::Asset asset) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()) {}
+	// only: a clip that they play whatever the player does, by its number.
+	Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only = std::nullopt) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {}
 
 	// Goes on by a step of the simulation.
 	void step(const sim::Player &player, const std::array<float, 2> &aim, float seconds);
@@ -35,6 +36,7 @@ private:
 	assets::Library *library_;
 	assets::Asset asset_;
 	std::vector<convert::Motion> motions_;  // of each piece
+	std::optional<std::uint32_t> only_;
 	std::optional<Choice> playing_;
 };
 

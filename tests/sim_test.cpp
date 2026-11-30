@@ -721,7 +721,7 @@ void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
-	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
+	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
 	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, {}, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
@@ -754,7 +754,7 @@ void testSave() {
 		[](State &s) { ++s.player.gun.rounds; }, [](State &s) { ++s.player.gun.reserve; }, [](State &s) { ++s.player.gun.cone; }, [](State &s) { ++s.player.gun.settle; },
 		[](State &s) { ++s.player.gun.wait; }, [](State &s) { ++s.player.gun.ready; }, [](State &s) { ++s.player.gun.reload; }, [](State &s) { ++s.player.gun.reloadHeld; },
 		[](State &s) { ++s.player.gun.modeHeld; }, [](State &s) { ++s.player.gun.mode; }, [](State &s) { ++s.player.gun.burst; }, [](State &s) { s.player.gun.heldFire = false; }, [](State &s) { ++s.player.other.rounds; }, [](State &s) { ++s.player.other.reserve; }, [](State &s) { ++s.player.other.cone; }, [](State &s) { ++s.player.other.mode; }, [](State &s) { s.player.other.heldFire = false; },
-		[](State &s) { s.player.second = false; }, [](State &s) { s.player.hands = Hands::OtherGrenade; }, [](State &s) { ++s.player.swap; }, [](State &s) { ++s.player.throwing; }, [](State &s) { s.player.chosen = false; },
+		[](State &s) { s.player.second = false; }, [](State &s) { s.player.hands = Hands::OtherGrenade; }, [](State &s) { ++s.player.swap; }, [](State &s) { ++s.player.throwing; }, [](State &s) { ++s.player.threw; }, [](State &s) { s.player.chosen = false; },
 		[](State &s) { ++s.player.grenades[0]; }, [](State &s) { ++s.player.grenades[1]; }, [](State &s) { ++s.player.medkits; }, [](State &s) { ++s.player.parts[5]; }, [](State &s) { ++s.player.armour[0]; },
 		[](State &s) { s.thrown.clear(); }, [](State &s) { s.thrown.push_back({}); }, [](State &s) { ++s.thrown[0].sort; }, [](State &s) { ++s.thrown[0].position[1]; }, [](State &s) { ++s.thrown[0].velocity[2]; },
 		[](State &s) { ++s.thrown[0].left; }, [](State &s) { s.blasts.clear(); }, [](State &s) { ++s.blasts[0][2]; }, [](State &s) { s.player.acting = Act::Photo; }, [](State &s) { ++s.player.actingOn; }, [](State &s) { ++s.player.actingLeft; }, [](State &s) { ++s.player.tapHeld; }, [](State &s) { s.player.heldCircle = false; }, [](State &s) { s.player.binoculars = false; },
@@ -823,7 +823,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48) + 4 + script::write(state.scripts).size() + 4 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48) + 4 + script::write(state.scripts).size() + 4 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

@@ -191,11 +191,12 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	player.gun.settle = weapon.settle;
 }
 
-void load(Gun &gun, const formats::Firearm &weapon) {
+void load(Player &player, const formats::Firearm &weapon) {
+	Gun &gun = player.gun;
 	const auto more = static_cast<std::uint16_t>(std::min<int>(weapon.rounds - std::min(gun.rounds, weapon.rounds), gun.reserve));
 	gun.rounds = static_cast<std::uint16_t>(gun.rounds + more);
 	gun.reserve = static_cast<std::uint16_t>(gun.reserve - more);
-	gun.reload = rules::kReload;
+	gun.reload = player.second ? rules::kReloadSecond : rules::kReload[of(player.stance)];
 	gun.burst = 0;
 }
 
@@ -367,6 +368,7 @@ void throwOne(State &state) {
 	one.position = {player.position[0] - c * rules::kThrowRight, player.position[1] + eyeHeight(player) + rules::kThrowOverEye, player.position[2] + s * rules::kThrowRight};
 	one.velocity = {s * ahead + c * rules::kThrowInward, speed * std::sin(up), c * ahead - s * rules::kThrowInward};
 	one.left = rules::kFuse;
+	player.threw = rules::kThrowing[of(player.stance)];
 	state.thrown.push_back(one);
 	if (player.grenades[sort] == 0) {
 		player.hands = player.second ? Hands::Second : Hands::First;
@@ -543,6 +545,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	lock(ground, arsenal, state, input);
 
 	player.swap = std::max(player.swap - rules::kStep, 0.0f);
+	player.threw = std::max(player.threw - rules::kStep, 0.0f);
 	gun.wait = std::max(gun.wait - rules::kStep, 0.0f);
 	gun.ready = std::max(gun.ready - rules::kStep, 0.0f);
 	gun.reload = std::max(gun.reload - rules::kStep, 0.0f);
@@ -551,7 +554,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	// Once for each time that it is held.
 	const float held = input.reload ? std::min(gun.reloadHeld + rules::kStep, rules::kReloadHeld) : 0;
 	if (held >= rules::kReloadHeld && gun.reloadHeld < rules::kReloadHeld && gun.rounds < weapon.rounds && gun.reserve > 0) {
-		load(gun, weapon);
+		load(player, weapon);
 		gun.ready = rules::kReady;
 	}
 	gun.reloadHeld = held;
@@ -603,7 +606,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		gun.ready = rules::kReady;
 	}
 	if (gun.rounds == 0 && gun.reserve > 0) {
-		load(gun, weapon);
+		load(player, weapon);
 	}
 }
 

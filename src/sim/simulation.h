@@ -70,6 +70,7 @@ struct Player {
 	Hands hands = Hands::First;
 	float swap = 0;       // how long changing what is in the hands still takes
 	float throwing = 0;   // how long the button has been held to throw
+	float threw = 0;      // how long the body is still at it, for who looks
 	bool chosen = false;  // something, since the wheel was opened
 	std::array<std::uint8_t, 2> grenades{};
 	std::uint8_t medkits = 0;

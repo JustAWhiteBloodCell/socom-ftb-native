@@ -62,6 +62,7 @@ void fields(Archive &archive, S &state) {
 	archive(p.hands);
 	archive(p.swap);
 	archive(p.throwing);
+	archive(p.threw);
 	archive(p.chosen);
 	for (auto &value : p.grenades) {
 		archive(value);

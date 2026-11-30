@@ -183,6 +183,18 @@ void testReloading() {
 	check(run(ground, arsenal, state, press(), 60).empty(), "it takes a while");
 	run(ground, arsenal, state, {}, 60);
 	check(run(ground, arsenal, state, press(), 2).size() == 1, "and then it fires");
+	// As long as it takes in a stance.
+	for (const auto &[stance, steps] : {std::pair{Stance::Standing, 96}, std::pair{Stance::Crouching, 114}, std::pair{Stance::Prone, 102}}) {
+		state = scene(ground, arsenal, 100);
+		state.player.stance = stance;
+		state.player.gun.rounds = 5;
+		run(ground, arsenal, state, reload, 20);
+		run(ground, arsenal, state, {}, steps - 4);
+		check(state.player.gun.rounds == 30 && state.player.gun.reload > 0, "still at it");
+		run(ground, arsenal, state, {}, 8);
+		check(state.player.gun.reload == 0, "done");
+	}
+	state = scene(ground, arsenal, 100);
 	// Held on, it reloads once.
 	run(ground, arsenal, state, reload, 200);
 	state.player.gun.rounds = 5;
@@ -343,7 +355,7 @@ void testGrenades() {
 	// docs/re/weapons.md: a short press, crouching on level ground.
 	state = scene(ground, arsenal, 500);
 	thrown(state, 4);
-	check(state.thrown.size() == 1 && state.player.grenades[0] == 2 && state.player.gun.rounds == 30, "one is on its way");
+	check(state.thrown.size() == 1 && state.player.grenades[0] == 2 && state.player.gun.rounds == 30 && close(state.player.threw, 0.4f), "one is on its way");
 	float highest = 0, landed = 0;
 	int steps = 0;
 	const Vector from = state.thrown[0].position;
@@ -359,6 +371,7 @@ void testGrenades() {
 		}
 	}
 	check(std::abs(highest - 18.2f) < 0.5f && landed > 80 && landed < 100, "as high and as far as in the game: " + std::to_string(highest) + " " + std::to_string(landed));
+	check(state.player.threw == 0, "the throw is over");
 	check(steps > 150 && steps < 156, "goes off after 2.55 s");
 	state = scene(ground, arsenal, 500);
 	thrown(state, 150);

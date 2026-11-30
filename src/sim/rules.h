@@ -81,7 +81,11 @@ inline constexpr float kDamage = 35;    // points, times the weapon's and the am
 inline constexpr float kArmour = 0.99f;  // of what armour has left can be used up by a shot
 inline constexpr std::uint8_t kBurst = 3;
 inline constexpr float kReady = 5.5f;   // how long a weapon stays up after it was used
-inline constexpr float kReloadHeld = 0.32f, kReload = 1.88f;
+inline constexpr float kReloadHeld = 0.32f;
+// By stance, and of the second weapon: as long as the animation.
+inline constexpr std::array<float, 3> kReload{1.6f, 1.9f, 1.7f};
+inline constexpr float kReloadSecond = 1.6f;
+inline constexpr std::array<float, 3> kThrowing{1.6f, 0.4f, 0.93f};
 inline constexpr float kModeHeld = 0.35f;  // held for longer, it is not for the mode
 inline constexpr float kSwap = 1;  // to what is chosen on the wheel
 inline constexpr float kLeastHarm = 1;  // ours: a shot of fewer points is one that does not kill
