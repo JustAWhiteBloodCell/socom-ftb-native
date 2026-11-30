@@ -22,4 +22,7 @@ struct MissionCard {
 // The missions of a MINl entry that the story has. Others, which are made up as they come, are left out.
 [[nodiscard]] std::expected<std::vector<MissionCard>, Error> parseMissionList(std::span<const std::byte> entry);
 
+// The hash of the mission that an MSNd entry is, or of the level for one that is made up as it comes.
+[[nodiscard]] std::expected<std::uint32_t, Error> missionOf(std::span<const std::byte> entry);
+
 }  // namespace socom::formats

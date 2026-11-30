@@ -36,6 +36,12 @@ memory and in the engine, by one that sets all 14 to be played, and 13 are visit
 texts being the engine's own. The one that differs is the label of [ui-menus.md](ui-menus.md). The 14th, P6a, is nobody's neighbour. That the replaced script works confirms REGION_CMD, as
 does the way the missions' places lie beside each other.
 
+## To the mission
+
+The lobby of a mission follows from the map's movie, and ends with the call `game_LaunchCurrentMission` when the player deploys (confirmed in the engine, from the disc's data; not compared). Before it the
+movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1 and that nothing was saved. `MissionInfo_LongDescription` and intel are windows of lines
+(`system_ScrollTextStart`), which the engine does not have.
+
 ## Command equity
 
 `MissionInfo_totalCE` was read for 13 missions (one-off, in the recording of "missions"). The sum of the objectives' points (low half of 80) and of the tasks' (low half of 00), where of the

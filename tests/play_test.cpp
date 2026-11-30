@@ -224,6 +224,11 @@ void testOverlay() {
 	check(tells(lines, "standing, in the air") && tells(lines, "step aside off  target lock off  look around off") && tells(lines, "stick 0.00 0.00"), "nothing done");
 	check(tells(lines, "look enhanced  1440x816  antialiasing 4x  smooth on  depth fine") && tells(lines, "fog off"), "enhanced");
 	check(tells(lines, "game speed 1x  tick 90  time 1.5 s") && !tells(lines, "pictures/s"), "clock");
+	check(!tells(lines, "objectives"), "no mission");
+	facts.objectives = {sim::Standing::Done, sim::Standing::Waiting, sim::Standing::Active, sim::Standing::Failed};
+	check(tells(apps::describe(facts), "objectives  active 3  done 1  failed 4") && !tells(apps::describe(facts), "over"), "objectives");
+	facts.over = true;
+	check(tells(apps::describe(facts), "mission over, objectives  active 3"), "over");
 	facts.player.stance = sim::Stance::Crouching;
 	facts.player.next = sim::Stance::Prone;
 	facts.player.change = 0.1f;

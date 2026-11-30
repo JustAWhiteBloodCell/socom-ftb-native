@@ -7,6 +7,7 @@
 
 #include "render/types.h"
 #include "sim/simulation.h"
+#include "sim/story.h"
 
 namespace socom::apps {
 
@@ -23,6 +24,8 @@ struct Facts {
 	render::Extent extent;                  // what the settings came to on the device
 	std::uint32_t samples = 1;
 	std::optional<render::Fog> fog;
+	std::vector<sim::Standing> objectives;  // of the mission, in its order
+	bool over = false;                      // it has ended well
 };
 
 [[nodiscard]] std::vector<std::string> describe(const Facts &facts);

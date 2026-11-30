@@ -1,0 +1,302 @@
+#include "sim/story.h"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <optional>
+
+#include "formats/names.h"
+#include "sim/rules.h"
+
+namespace socom::sim {
+
+namespace {
+
+using formats::Command;
+using formats::Mission;
+using formats::Op;
+using formats::Script;
+
+// Kinds of tasks.
+constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kKill = 11, kBeThere = 12;
+// Parameters of characters that are known.
+constexpr std::uint32_t kHealth = 2, kAsleep = 5;
+
+template <typename T>
+std::optional<bool> compared(std::uint32_t operation, T a, T b) {
+	switch (operation) {
+	case 1: return a != b;
+	case 2: return a == b;
+	case 3: return a > b;
+	case 4: return a < b;
+	case 5: return a >= b;
+	case 6: return a <= b;
+	default: return std::nullopt;
+	}
+}
+
+std::uint32_t operand(const Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0; }
+
+// What scripts of a mission do besides their flow.
+class MissionMachine final : public script::Machine {
+public:
+	MissionMachine(const Story &story, State &state, Skipped &skipped) : story_(&story), state_(&state), skipped_(&skipped) {}
+
+	Done run(script::State &, const Script &script, const Command &command) override {
+		constexpr std::uint32_t kSet = 0xB;
+		if (command.is(Op::Debug)) {
+			return Done::Yes;
+		}
+		const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
+		if (!command.is(Op::Parameter) || operation != kSet || (parameter != kHealth && parameter != kAsleep)) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		const auto who = target(script, operand(command, 3), operand(command, 4));
+		if (who && parameter == kHealth) {
+			const float health = std::bit_cast<float>(operand(command, 2));
+			(*who == 0 ? state_->player.health : state_->people[*who - 1].health) = health >= 0 && health <= kMostHealth ? health : 0;
+		} else if (who && *who != 0) {
+			state_->people[*who - 1].asleep = operand(command, 2) != 0;
+		}
+		return Done::Yes;
+	}
+
+	bool test(script::State &, const Script &script, const Command &command) override {
+		if (command.is(Op::InRegion)) {
+			const auto who = target(script, operand(command, 5), operand(command, 6));
+			return who && inRegion(*story_, operand(command, 3), position(*who));
+		}
+		if (command.is(Op::InState)) {
+			constexpr std::uint32_t kRestrained = 0x16;
+			const auto who = target(script, operand(command, 2), operand(command, 3));
+			if (operand(command, 1) == kRestrained) {
+				return who && *who != 0 && state_->people[*who - 1].restrained;
+			}
+		}
+		if (command.is(Op::Parameter)) {
+			const auto who = target(script, operand(command, 3), operand(command, 4));
+			const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
+			std::optional<bool> known;
+			if (parameter == kHealth) {
+				known = compared(operation, who ? health(*who) : 0, std::bit_cast<float>(operand(command, 2)));
+			} else if (parameter == kAsleep) {
+				known = compared(operation, who && asleep(*who) ? 1u : 0u, operand(command, 2));
+			}
+			if (known) {
+				return who && *known;
+			}
+		}
+		// Not known: not true.
+		++(*skipped_)[command.number];
+		return false;
+	}
+
+private:
+	// Whom a command names: 0 is the player, and the people come after.
+	std::optional<std::size_t> target(const Script &script, std::uint32_t word, std::uint32_t index) const {
+		constexpr std::uint32_t kByName = 1, kByIndex = 2, kPlayer = 0x98197A65;  // of "player"
+		const std::uint32_t kind = word & 0xFFFF, symbol = word >> 16;
+		if (kind == kByIndex) {
+			return index <= state_->people.size() ? std::optional<std::size_t>(index) : std::nullopt;
+		}
+		if (kind != kByName || symbol >= script.symbols.size()) {
+			return std::nullopt;
+		}
+		const std::uint32_t name = script.symbols[symbol];
+		if (name == kPlayer) {
+			return 0;
+		}
+		const auto found = std::ranges::find(state_->people, name, &Person::name);
+		return found == state_->people.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - state_->people.begin()) + 1);
+	}
+
+	float health(std::size_t who) const { return who == 0 ? state_->player.health : state_->people[who - 1].health; }
+	bool asleep(std::size_t who) const { return who != 0 && state_->people[who - 1].asleep; }
+	const Vector &position(std::size_t who) const { return who == 0 ? state_->player.position : state_->people[who - 1].position; }
+
+	const Story *story_;
+	State *state_;
+	Skipped *skipped_;
+};
+
+// Whether a task of killing means someone.
+bool meant(const Story &story, const Mission::Task &task, const Person &person) {
+	return std::ranges::any_of(task.areas, [&](std::size_t area) { return std::ranges::contains(story.mission.areas[area].groups, person.group); });
+}
+
+// Whether a task that has a variable is done, as far as there is something to do it with.
+bool doneNow(const Story &story, const State &state, const Mission::Task &task) {
+	switch (task.kind) {
+	case kTake:
+	case kRestrain: return std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.restrained; });
+	case kKill:
+		return std::ranges::all_of(state.people, [&](const Person &person) { return person.health <= 0 || !meant(story, task, person); });
+	case kBeThere: return std::ranges::any_of(task.regions, [&](std::uint32_t region) { return inRegion(story, region, state.player.position); });
+	default: return false;
+	}
+}
+
+bool deadNow(const State &state, const Mission::Task &task) {
+	return (task.kind == kTake || task.kind == kRestrain) && std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.health <= 0; });
+}
+
+// What has come of an objective.
+void judge(const Story &story, State &state, const script::Runner &runner, const Mission::Objective &objective) {
+	if (value(state, objective.variable) != 0) {
+		return;
+	}
+	const bool active = value(state, objective.active) != 0;
+	const auto settle = [&](std::uint32_t variable, std::uint32_t what, std::uint32_t then) {
+		state.scripts.set(variable, what);
+		(void)runner.start(state.scripts, then, variable);
+	};
+	bool failed = false, done = true, any = false, some = false;
+	for (const std::vector<std::size_t> &set : objective.sets) {
+		for (const std::size_t number : set) {
+			const Mission::Task &task = story.mission.tasks[number];
+			if (!state.scripts.variables.contains(task.variable)) {
+				continue;  // not in this run
+			}
+			if (value(state, task.variable) == 0 && deadNow(state, task)) {
+				settle(task.variable, 2, task.then);
+			} else if (value(state, task.variable) == 0 && (active || task.kind != kBeThere) && doneNow(story, state, task)) {
+				// A place counts only when one is asked to be there.
+				settle(task.variable, 1, task.then);
+			}
+			const std::uint32_t now = value(state, task.variable);
+			any = true;
+			done = done && now == 1;
+			some = some || (now == 1 && task.kind == kRestrain);
+			failed = failed || now == 2;
+		}
+	}
+	if (!active) {
+		// Whom one has found, one is to find all of.
+		if (some) {
+			state.scripts.set(objective.active, 1);
+		}
+	} else if (failed || (done && any)) {
+		settle(objective.variable, failed ? 2 : 1, objective.then);
+	}
+}
+
+}  // namespace
+
+std::uint32_t value(const State &state, std::uint32_t variable) { return state.scripts.variable(variable); }
+
+const formats::Regions::Region *regionOf(const Story &story, std::uint32_t number) {
+	const auto found = std::ranges::find(story.regions.regions, number, &formats::Regions::Region::number);
+	return found == story.regions.regions.end() ? nullptr : &*found;
+}
+
+bool inRegion(const Story &story, std::uint32_t number, const Vector &position) {
+	const formats::Regions::Region *region = regionOf(story, number);
+	if (region == nullptr || region->map >= story.regions.maps.size()) {
+		return false;
+	}
+	const formats::Regions::Map &map = story.regions.maps[region->map];
+	if (position[1] < map.low[1] - rules::kMapEdge || position[1] > map.high[1] + rules::kMapEdge) {
+		return false;
+	}
+	const auto within = [&](std::size_t axis, std::size_t i) {
+		const float cell = std::floor((position[axis] - map.low[axis]) / formats::Regions::kCell) - static_cast<float>(region->first[i]);
+		return cell >= 0 && cell < static_cast<float>(region->across[i]);
+	};
+	return within(0, 0) && within(2, 1);
+}
+
+void begin(const Story &story, State &state) {
+	const std::uint64_t random = state.scripts.random;
+	state.scripts = {};
+	state.scripts.random = random;
+	for (const auto &[name, start] : story.variables) {
+		state.scripts.set(name, start);
+	}
+	for (Person &person : state.people) {
+		person.group = kNoGroup;
+		for (std::size_t i = 0; i < story.mission.groups.size() && person.group == kNoGroup; ++i) {
+			for (int number = 0; number < kMostOfGroup; ++number) {
+				if (formats::nameHash(story.mission.groups[i].name + "_Dyn_" + std::to_string(number)) == person.name) {
+					person.group = static_cast<std::uint32_t>(i);
+				}
+			}
+		}
+	}
+	// What is not there in this run has no variable.
+	for (const Mission::Task &task : story.mission.tasks) {
+		const bool there = task.kind == kTake || task.kind == kRestrain ? std::ranges::contains(state.people, task.group, &Person::group)
+						   : task.kind == kKill ? std::ranges::any_of(state.people, [&](const Person &person) { return meant(story, task, person); }) : true;
+		if (there) {
+			state.scripts.set(task.variable, 0);
+		}
+	}
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		state.scripts.set(objective.variable, value(state, objective.variable));
+		state.scripts.set(objective.active, objective.fromStart ? 1 : value(state, objective.active));
+	}
+	// As the game has them in every mission, whatever was done before.
+	for (const std::uint32_t name : {0x17C97491u, 0x3925310Eu, 0x94FB1CEDu}) {
+		state.scripts.set(name, 1);
+	}
+	const script::Runner runner(story.program);
+	// Those of tasks run too, and for their task.
+	for (const Mission::Task &task : story.mission.tasks) {
+		if (task.kind == kScriptTask) {
+			(void)runner.start(state.scripts, task.script, task.variable);
+		}
+	}
+	runner.load(state.scripts);
+	state.done = 0;
+}
+
+bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
+
+void step(const Story &story, State &state, Skipped &skipped) {
+	const script::Runner runner(story.program);
+	MissionMachine machine(story, state, skipped);
+	runner.step(state.scripts, machine);
+	// How many are restrained: those one is to find, and those one is to take.
+	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;
+	for (const auto &[kind, name] : {std::pair{kRestrain, kFound}, std::pair{kTake, kTaken}}) {
+		std::uint32_t count = 0;
+		for (const Mission::Task &task : story.mission.tasks) {
+			count += task.kind == kind && state.scripts.variables.contains(task.variable) && doneNow(story, state, task) ? 1u : 0u;
+		}
+		if (count != 0) {
+			state.scripts.set(name, count);
+		}
+	}
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		judge(story, state, runner, objective);
+	}
+	bool some = false, all = true, rest = true;
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		const bool done = value(state, objective.variable) == 1;
+		if (objective.primary) {
+			const bool active = value(state, objective.active) != 0;
+			some = some || active;
+			all = all && (done || (!active && !objective.last));
+			rest = rest && (done || objective.last);
+		}
+	}
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		if (objective.atEnd && rest) {
+			state.scripts.set(objective.active, 1);
+		}
+	}
+	state.done = some && all ? std::min(state.done + rules::kStep, rules::kEnding) : 0;
+}
+
+Standing standing(const Story &story, const State &state, std::size_t objective) {
+	const Mission::Objective &of = story.mission.objectives[objective];
+	switch (value(state, of.variable)) {
+	case 1: return Standing::Done;
+	case 2: return Standing::Failed;
+	default: return value(state, of.active) != 0 ? Standing::Active : Standing::Waiting;
+	}
+}
+
+bool over(const State &state) { return state.done >= rules::kEnding; }
+
+}  // namespace socom::sim

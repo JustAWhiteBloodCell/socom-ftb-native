@@ -6,6 +6,7 @@
 #include <random>
 #include <string>
 
+#include "formats/bytes.h"
 #include "script/runner.h"
 
 using namespace socom;
@@ -95,6 +96,7 @@ Bytes entry(const std::vector<ScriptDef> &scripts, std::size_t shift = 0) {
 		const std::size_t at = out.size();
 		put(out, 0x100 + 4 * i, static_cast<std::uint32_t>(at));
 		out.resize(at + 0x68);
+		put(out, at, 0x01000001);  // its name is symbol 1
 		put(out, at + 4, scripts[i].starts ? 0x21 : 0x22);
 		put(out, at + 0x28, static_cast<std::uint32_t>(out.size()));
 		put(out, at + 0x2C, kSymbols);
@@ -182,6 +184,20 @@ void testParse() {
 			check(first.blocks[0].commands.size() == 1 && first.blocks[0].commands[0].operands == Words{kA, 7, kSet}, "a command");
 		}
 	}
+	// Which of its symbols is the name.
+	Bytes named = entry({plain({})});
+	const std::size_t script = formats::le32(named, formats::le32(named, 0x40));
+	for (const std::uint32_t number : {0u, 2u}) {
+		put(named, script, 0x01000100 | number);
+		const auto program = formats::parseProgram(named);
+		check(program && program->scripts[0].name == hash(number), "another symbol is the name");
+	}
+	put(named, script, 0x010001FF);
+	check(!formats::parseProgram(named), "a name that is not there");
+	const Bytes variables{std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{7}, std::byte{0}, std::byte{0}, std::byte{9}};
+	const auto read = formats::parseVariables(variables);
+	check(read && read->size() == 1 && (*read)[0] == std::pair<std::uint32_t, std::uint32_t>{1, 7}, "a variable, without its tag");
+	check(!formats::parseVariables(std::span(variables).first(7)), "half a variable");
 	const auto refused = [](const std::vector<Words> &commands) { return !formats::parseProgram(entry({plain(commands)})); };
 	const Words yes = when({is(kA, 0)}), round = during({is(kA, 0)});
 	check(refused({kEndIf}) && refused({kElse}) && refused({kEndWhile}) && refused({yes}) && refused({round}), "ends without a beginning, or the other way round");
@@ -289,6 +305,8 @@ void testFlow() {
 	check(after(loop, 3) == Values{3, 0, 0} && after(loop, 4) == Values{3, 1, 0}, "once a step");
 	check(after({during({}), valve(kA, 1, kAdd), when({is(kA, 2)}), kBreak, kEndIf, kEndWhile, valve(kB, 1)}, 9) == Values{2, 1, 0}, "out of a loop");
 	check(after({valve(kA, 1), kBreak, valve(kB, 1)}, 3) == Values{1, 0, 0}, "out of what is none");
+	check(after({valve(kA, 1, kAdd), make(Op::Loop, {1, 0xFFFFFFFF}), valve(kB, 1)}, 5) == Values{5, 0, 0}, "the block again, once a step");
+	check(after({make(Op::Loop, {1, 3}), Words{1u << 20 | 0x10}, valve(kB, 1)}, 1, 2) == Values{0, 1, 0}, "another number of times is not known");
 	const std::vector<Words> late{valve(kA, 1), wait(0.1f), valve(kB, 1)};
 	check(after(late, 6) == Values{1, 0, 0} && after(late, 7) == Values{1, 1, 0}, "six steps");
 	const std::vector<Words> counted{frames(3), valve(kB, 1)};
@@ -380,12 +398,69 @@ void testCalls() {
 		check(run.value(kC) == 1 && run.value(kB) == 2 && run.state.threads.empty(), "and stops");
 	}
 	{
-		Run run({{kFirst, {{kA, 0x102, {make(Op::CallSequence, {kExtra}), frames(2), make(Op::StopSequence, {kExtra})}}, {kExtra, 0x104, {during({}), valve(kB, 1, kAdd), kEndWhile}}}, false}});
+		Run run({{kFirst, {{kA, 0x102, {make(Op::CallSequence, {kExtra}), make(Op::CallSequence, {kExtra}), frames(2), make(Op::CallSequence, {kExtra}), frames(2), make(Op::StopSequence, {kExtra})}},
+						  {kExtra, 0x104, {during({}), valve(kB, 1, kAdd), kEndWhile}}}, false}});
 		run.runner.start(run.state, hash(kFirst));
-		run.step();
+		run.step(20);
+		check(run.value(kB) == 4 && run.state.threads.empty(), "a block that runs is not called again: " + std::to_string(run.value(kB)));
+	}
+	{
+		// The one that is called counts, and takes a while.
+		const ScriptDef slow = plain({valve(kB, 1, kAdd), frames(6), valve(kC, 1, kAdd)}, kSecond);
+		Run run({plain({call(kSecond), call(kSecond), frames(3), call(kSecond, true), valve(kA, 1), frames(6), call(kSecond)}), slow});
 		run.runner.start(run.state, hash(kFirst));
-		run.step(9);
-		check(run.value(kB) == 4, "each run stops its own: " + std::to_string(run.value(kB)));
+		run.step(5);
+		check(run.value(kB) == 1 && run.value(kC) == 0 && run.value(kA) == 1, "one that runs goes on as it was, and nobody waits for it");
+		run.runner.start(run.state, hash(kSecond));
+		run.step(3);
+		check(run.value(kB) == 1 && run.value(kC) == 1, "not even when it is started from outside");
+		run.step(20);
+		check(run.value(kB) == 2 && run.value(kC) == 2, "when it has ended it starts again");
+	}
+	{
+		Run run({plain({call(kSecond), frames(2), make(Op::StopAnimation, {kSecond}), call(kSecond)}), plain({valve(kB, 1, kAdd), frames(60)}, kSecond)});
+		run.runner.start(run.state, hash(kFirst));
+		run.step(6);
+		check(run.value(kB) == 2, "and when it was stopped, at once: " + std::to_string(run.value(kB)));
+	}
+	{
+		Run run({plain({frames(2), call(kSecond)}), plain({valve(kB, 1, kAdd), frames(2)}, kSecond)});
+		run.runner.start(run.state, hash(kSecond));
+		run.runner.start(run.state, hash(kFirst));
+		run.step(5);
+		check(run.value(kB) == 2, "one that has ended in the same step: " + std::to_string(run.value(kB)));
+	}
+	{
+		// Both are called in one step, by two.
+		Run run({plain({call(kSecond)}), {kExtra, {{kA, 0x102, {call(kSecond)}}}, false}, plain({valve(kB, 1, kAdd), frames(3)}, kSecond)});
+		run.runner.start(run.state, hash(kFirst));
+		run.runner.start(run.state, hash(kExtra));
+		run.step(4);
+		check(run.value(kB) == 1, "nor twice in one step");
+	}
+	{
+		// What a script is for.
+		constexpr std::uint32_t kOwn = 0x300, kTask = 4711;
+		Run run({{kFirst, {{kA, 0x102, {valve(0, 5, kOwn | 0xB), make(Op::CallSequence, {kExtra}), call(kSecond)}}, {kExtra, 0x104, {when({is(0, 5, kOwn | 2)}), valve(kA, 1), kEndIf}}}, false},
+				 plain({when({is(0, 5, kOwn | 2)}), valve(kB, 1), kEndIf, valve(0, 6, kOwn | 0xB)}, kSecond)});
+		run.runner.start(run.state, hash(kFirst), kTask);
+		check(run.runner.load(run.runner.save(run.state)) == run.state && run.state.threads[0].self == kTask, "which is saved");
+		run.step(3);
+		check(run.state.variable(kTask) == 5 && run.value(kA) == 1, "the variable a script is for, in all of its blocks");
+		check(run.value(kB) == 0 && run.state.problems == 2, "and none for one that is for nothing");
+	}
+	{
+		Run run({{kFirst, {{kA, 0x102, {valve(kA, 1, kAdd), frames(9)}}}, true}});
+		run.runner.start(run.state, hash(kFirst), 7);
+		run.runner.load(run.state);
+		run.step(3);
+		check(run.value(kA) == 1 && run.state.threads.size() == 1 && run.state.threads[0].self == 7, "what runs already does not start by itself");
+	}
+	{
+		Run run({plain({call(kSecond), valve(kA, 1, kAdd)}), {kSecond, {}, false}});
+		run.runner.start(run.state, hash(kFirst));
+		run.step(2);
+		check(run.state.problems == 1, "one without blocks");
 	}
 	{
 		Run run({plain({call(kSecond)}), {kSecond, {{kA, 0x104, {valve(kA, 1)}}, {kB, 0x102, {valve(kB, 1)}}}, false}});
@@ -400,10 +475,11 @@ void testCalls() {
 		check(run.value(kA) == 1 && run.value(kB) == 0, "what starts by itself");
 	}
 	{
-		Run run({plain({call(kFirst), call(kFirst), valve(kA, 1, kAdd)})});
+		std::vector<BlockDef> many(1500, {kA, 0x102, {frames(9)}});
+		Run run({{kFirst, many, false}});
 		run.runner.start(run.state, hash(kFirst));
-		run.step(14);
-		check(run.state.threads.size() <= 1024 && run.state.problems > 0, "not without end");
+		run.step(2);
+		check(run.state.threads.size() == 1024 && run.state.problems > 0, "not without end");
 		check(run.runner.load(run.runner.save(run.state)) == run.state, "and can be saved");
 	}
 }

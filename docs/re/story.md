@@ -1,0 +1,61 @@
+# How a mission runs: which scripts start, and what objectives set off
+
+FTB2 (UCUS-98645). Evidence: static, `tools/re/check_story.py` on all ZANM and MSNd entries; live, `tools/harness/compare_story.py`, 18 of 18 claims on
+four missions: it compares where every block of every script is with the engine's after the same time. The commands are in
+[gameplay-script.md](gameplay-script.md), objectives and tasks in [gameplay-missions.md](gameplay-missions.md). Little-endian, offsets in bytes.
+
+## Scripts
+
+Those that run in a mission are the mission's own (`SP.ZDB`), the level's (`ISLAND_*`) and those of the directory's file with the UNIV entry (confirmed: all
+that ran were theirs, besides the scenes of `*_INS`).
+
+| Word | Meaning | Confidence |
+|---|---|---|
+| 0 of a script | The low byte is the number of the symbol that is its name | confirmed: in range for 12,963; live the game had that hash at 18 |
+| 4 | The low half byte. 1: it starts with the mission. 2: when it is called. 3 is unknown (328) | confirmed for 1: 58 of 58 had started; of the others over 90 % had not |
+| 4 of a block | 104: waits for CALL_SEQUENCE. 102: starts with its script; 2, in 28, is taken for the same | confirmed for 102: 148 of 148. 104: 6 of 9 in scripts that had started had not, and the 3 that had are called (one-off) |
+
+In memory, the high byte of a script's word 0 is 1 before it starts, 4 while it runs and 5 when it has ended, and word 8 the seconds since it
+began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has ended, and word 8 is the address of the command it is at (confirmed by the comparison).
+
+- `END_WHILE` goes back to its `WHILE` and rests there until the next frame (confirmed: blocks were seen at it).
+- `LOOP` (10) with 1 and FFFFFFFF begins its block anew, for ever (likely: scripts that end with it still ran after more than 43 s).
+- 7E prints a text and nothing else (likely: its operands are text).
+- A call of a script that runs does nothing, whether its flag is 0 or 200, and with 200 the caller does not wait (confirmed, `tools/harness/watch_story_calls.py`, 5 of 5; that it
+  goes on at once was reported, within 6 ms). Stopped and called again it starts anew (confirmed). That a block that runs is not called again either is a guess.
+- `INSTATE` other than 16, and `INVIEW`, are not in the engine.
+
+**The variable a script is for.** A `VALVE` with 3 in the second byte of its kind means a variable that the script does not name: symbol 0 in all 1,494 uses (confirmed).
+It is the one of the task or objective that the script was started for (likely): scripts of tasks set it to 1 at their end, and those that are called when a task is done ask whether it is 1 or 2.
+
+## Objectives and tasks
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 44 of an objective | Bit 3: a way out, of one task that is a region (30 of 30). The mission goes on until it is done | confirmed static; the meaning likely: missions 1 and 3 have one and end there, 2 has none and ends 10 s after the last objective. With its two active ones done and no hostage touched the third was still there after 90 s ([gameplay-missions.md](gameplay-missions.md), one-off) |
+| 7C | A script: 354 of 355. Called when the objective is done | confirmed that it is one; the call likely: in mission 2 the second one's makes the third active, as was seen |
+| 98 | Bits 1 and 2 without bit 5: active from the start | likely: so for 43 of 44 in four missions (one-off); a way out without bit 3 (2 of 3 seen) becomes active when all else is done (guess) |
+| 74 | Another script, in 273 objectives, none of them of missions 1 to 3 | unknown |
+| 6C of a task | A script in 1,817 of 1,881; called when the task is done or has failed | likely |
+| 74 | The script of a task of kind 0: 24 of 24; starts with the mission | confirmed static; live 4 of 4 |
+| A4 | Its variable: 1 when done | likely: live there was one for every task that was in the run and for no other that names people |
+
+- A task that is not in a run has no variable (confirmed for the people's, in four missions).
+- An objective that waits and has tasks of kind 3 becomes active with the first that is done (that they become active then is confirmed in missions 2 and 3; that it is by this rule is likely).
+- 17C97491, 3925310E and 94FB1CED are 1 in every mission, though no VALV entry says so (confirmed for four). FFAF352A counts the civilians that are restrained,
+  25509E5F the enemies (likely: their only users say so in the text of 7E).
+- 2FE5852A is 1 in VALV entries and 0 in all four missions: unknown.
+- Variables with tag 0A stay for the campaign: those of missions 2 to 4 that the engine lacks are such ones (likely).
+
+## What the engine makes of it
+
+After 28 to 43 s, 155 of 156 blocks of 51 scripts are at the same command as the game's. The other block and the two scripts that end early depend on variables
+of the campaign. `disc_story IMAGE play` does what the objectives ask for, as the harness did in the game: missions 1 to 3 go through the same objectives in the same order and
+end. It sets what would be done by hand (charges, photos, things to pick up) and kills without a weapon.
+
+## Wrong turns
+
+- Only scripts with 1 in word 4 were started at first. Four more ran in the game: those of tasks.
+- `END_WHILE` was made to go on at once. A snapshot of the game had 14 blocks standing at their `WHILE`.
+- A script that is called while it runs was started a second time by one of the two runners there were, and the call was ignored by the other. Both were guesses.
+- Ten seconds without an active objective were taken to end every mission. The third would end before its hostages are found.

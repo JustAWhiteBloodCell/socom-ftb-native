@@ -120,3 +120,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D43** Scripts run in `script::Runner`, one for menus and missions alike. Its `State` is plain data: variables, what runs and where, waits, the random
   seed. Flow, VALVE, WAIT and calls are the runner's; every other command goes to a `Machine` that the owner of the scripts has, which does it, counts it, or has it
   asked again in the next step. `formats::parseProgram` refuses scripts that do not nest; a block that runs too long in a step, or too many of them, are stopped and counted.
+- **D44** A mission's scripts and objectives run in the simulation (`sim::step` with a `Story`), which is the `Machine` of its scripts. What is on the disc is no part of the state;
+  what `script::State` has, and through its variables how far the objectives are, is. A state that is loaded must fit the story. A command that is not known does nothing and is counted.

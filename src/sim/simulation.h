@@ -1,5 +1,6 @@
 #pragma once
 
+#include "script/runner.h"
 #include "sim/ground.h"
 
 namespace socom::sim {
@@ -32,6 +33,7 @@ struct Player {
 	bool across = false;        // crawling aside rather than ahead or back
 	bool freeLook = false;
 	bool heldStance = false, heldFreeLook = false;  // in the step before
+	float health = 1;                               // 0: dead
 	bool operator==(const Player &) const = default;
 };
 
@@ -41,15 +43,23 @@ struct Person {
 	std::uint32_t type = 0;  // which of the mission's characters they are, by its name
 	Vector position{};       // of the feet
 	float yaw = 0;           // as a player's
+	std::uint32_t group = 0xFFFFFFFF;  // of the mission, or none
+	float health = 1;        // 0: dead
+	bool asleep = true;
+	bool restrained = false;
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;
-
+inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
+inline constexpr int kMostOfGroup = 64;
+inline constexpr float kMostHealth = 1000;
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
 	Player player;
 	std::vector<Person> people;
+	script::State scripts;  // of the story, with its variables
+	float done = 0;                                    // how long all objectives have been done
 	bool operator==(const State &) const = default;
 };
 

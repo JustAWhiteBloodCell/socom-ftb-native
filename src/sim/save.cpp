@@ -42,7 +42,8 @@ void fields(Archive &archive, S &state) {
 	archive(p.freeLook);
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
-	archive.length(state.people);
+	archive(p.health);
+	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
 		archive(person.type);
@@ -50,7 +51,13 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(person.yaw);
+		archive(person.group);
+		archive(person.health);
+		archive(person.asleep);
+		archive(person.restrained);
 	}
+	archive.scripts(state.scripts);
+	archive(state.done);
 }
 
 class Writer {
@@ -66,7 +73,15 @@ public:
 			bytes.push_back(static_cast<std::byte>(c));
 		}
 	}
-	void length(const std::vector<Person> &people) { number(people.size(), 4); }
+	template <typename T>
+	void length(const std::vector<T> &list, std::size_t) {
+		number(list.size(), 4);
+	}
+	void scripts(const script::State &state) {
+		const std::vector<std::byte> all = script::write(state);
+		number(all.size(), 4);
+		bytes.insert(bytes.end(), all.begin(), all.end());
+	}
 	template <typename T>
 	void operator()(const T &value) {
 		if constexpr (std::is_same_v<T, float>) {
@@ -104,10 +119,25 @@ public:
 		}
 		return out;
 	}
-	void length(std::vector<Person> &people) {
+	template <typename T>
+	void length(std::vector<T> &list, std::size_t most) {
 		const std::uint64_t size = number(4);
-		good = good && size <= kMostPeople;
-		people.resize(good ? static_cast<std::size_t>(size) : 0);
+		// Each takes a byte at least.
+		good = good && size <= most && size <= bytes_.size() - at_;
+		list.resize(good ? static_cast<std::size_t>(size) : 0);
+	}
+	void scripts(script::State &state) {
+		const std::uint64_t size = number(4);
+		if (!good || size > bytes_.size() - at_) {
+			good = false;
+			return;
+		}
+		auto read = script::read(bytes_.subspan(at_, static_cast<std::size_t>(size)));
+		at_ += static_cast<std::size_t>(size);
+		good = read.has_value();
+		if (good) {
+			state = std::move(*read);
+		}
 	}
 	template <typename T>
 	void operator()(T &value) {

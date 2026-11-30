@@ -625,7 +625,7 @@ void testPeople() {
 	const Ground ground(std::vector{plane(0), plane(100)});
 	formats::Regions regions;
 	regions.maps = {{{-500, -50, -300}, {500, 200, 300}}};
-	regions.regions = {{"one", 0, {0, 0}, {9, 9}}, {"two", 0, {10, 20}, {9, 9}}, {"one", 0, {30, 40}, {9, 9}}};
+	regions.regions = {{"one", 0, 0, {0, 0}, {9, 9}}, {"two", 64, 0, {10, 20}, {9, 9}}, {"one", 128, 0, {30, 40}, {9, 9}}};
 	Mission mission;
 	mission.kinds = {{11}, {21, 22}, {31}};
 	mission.lineups = {{{0, {1, 0}}, {1, {2, 0}}}, {{2, {0, 3}}}};
@@ -667,7 +667,7 @@ void testPeople() {
 	check(first && second, "one group of an area, either");
 	bool one = false, two = false, single = false, other = false;
 	mission.areas = {{{1, 0, 0}, {1}}};
-	mission.singles = {{{0, 0}, {0, 2}}};
+	mission.singles = {{{0, 0, 0}, {0, 0, 2}}};
 	for (std::uint64_t seed = 0; seed < 50; ++seed) {
 		const auto some = people(seed);
 		one |= count(some, 21) != 0;
@@ -688,7 +688,7 @@ void testPeople() {
 	check(people(3).size() == 1 && count(people(3), 31) == 1, "the third slot");
 
 	mission.areas.clear();
-	mission.singles = {{{0, 1}, {1, 1}}, {{2, 2}}};
+	mission.singles = {{{0, 0, 1}, {0, 1, 1}}, {{0, 2, 2}}};
 	there = people(5);
 	check(there.size() == 2 && there[0].type > 20 && there[1].type == 31, "one of each set");
 	mission.singles.clear();
@@ -722,7 +722,12 @@ void testSave() {
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true};
-	state.people = {{1, 2, {3, 4, 5}, 0.5f}, {6, 7, {8, 9, 10}, -0.5f}};
+	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false}};
+	state.scripts.variables = {{1, 2}, {3, 4}};
+	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
+	state.scripts.runs = 2;
+	state.scripts.invalid = {9};
+	state.done = 4;
 	const auto bytes = save(state, origin);
 	const auto back = load(bytes, origin);
 	check(back && *back == state, back ? "saved and loaded" : back.error());
@@ -737,7 +742,9 @@ void testSave() {
 		[](State &s) { s.player.freeLook = false; },
 		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; },
 		[](State &s) { s.people.pop_back(); }, [](State &s) { s.people.clear(); }, [](State &s) { s.people.push_back({}); }, [](State &s) { ++s.people[1].name; }, [](State &s) { ++s.people[1].type; },
-		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; }};
+		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; },
+		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { ++s.player.health; },
+		[](State &s) { ++s.scripts.variables[3]; }, [](State &s) { s.scripts.threads[0].at = 7; }, [](State &s) { ++s.scripts.random; }, [](State &s) { ++s.done; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
 		State other = state;
 		changes[i](other);
@@ -777,6 +784,7 @@ void testSave() {
 	insane([](State &s) { s.player.stance = static_cast<Stance>(3); }, "a stance that is none");
 	insane([](State &s) { s.people[1].position[2] = 2e6f; }, "someone too far");
 	insane([](State &s) { s.people.resize(kMostPeople + 1); }, "too many people");
+	insane([](State &s) { s.scripts.random = 0; }, "scripts that cannot be");
 	State crowded = state;
 	crowded.people.resize(kMostPeople);
 	check(load(save(crowded, origin), origin) == crowded, "as many as there can be");
@@ -797,11 +805,21 @@ void testSave() {
 	bad.push_back(std::byte{0});
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
-	bad[bad.size() - (4 + 2 * 24) - 1] = std::byte{2};  // before the people
+// The last of the player's, before their health and everything else.
+	const std::size_t rest = 4 + 4 + 2 * 34 + 4 + script::write(state.scripts).size() + 4;
+	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
 	bad[8] = bad[9] = bad[10] = bad[11] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
+	// Scripts that are longer than everything.
+	bad = inside;
+	const std::size_t length = bad.size() - 4 - script::write(state.scripts).size() - 4;
+	bad[length + 3] = std::byte{0xFF};
+	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
+	bad = inside;
+	bad[length] = static_cast<std::byte>(std::to_integer<int>(bad[length]) - 4);
+	refused(sealed(bad), "damaged", "scripts that are shorter", origin);
 	refused(save(state, {std::string(300, 'x'), ""}), "damaged", "a long name", {std::string(300, 'x'), ""});
 	std::mt19937 random(3);
 	for (int n = 0; n < 20000; ++n) {

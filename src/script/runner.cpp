@@ -20,7 +20,7 @@ constexpr std::size_t kMostThreads = 1024, kMostVariables = 16384;
 constexpr std::uint32_t kMostCommands = 20'000;  // of one block in one step
 constexpr std::uint32_t kLongestWait = 60 * 60 * 24;
 constexpr std::uint32_t kMagic = 0x53435253;  // "SRCS"
-constexpr std::uint32_t kVersion = 2;
+constexpr std::uint32_t kVersion = 3;
 
 std::optional<std::uint32_t> operand(const Command &command, std::size_t i) {
 	return i < command.operands.size() ? std::optional(command.operands[i]) : std::nullopt;
@@ -61,8 +61,9 @@ void State::set(std::uint32_t name, std::uint32_t value) {
 // One step of one block.
 class Step {
 public:
-	Step(const Runner &runner, State &state, Machine &machine, Thread &thread)
-		: runner_(runner), state_(state), machine_(machine), thread_(thread), script_(runner.program_.scripts[thread.script]), block_(script_.blocks[thread.block]) {}
+	// pending: what others have called in this step.
+	Step(const Runner &runner, State &state, Machine &machine, Thread &thread, const std::vector<Thread> &pending)
+		: runner_(runner), state_(state), machine_(machine), thread_(thread), pending_(pending), script_(runner.program_.scripts[thread.script]), block_(script_.blocks[thread.block]) {}
 
 	// False when the block is at its end.
 	bool run() {
@@ -120,6 +121,16 @@ private:
 		case Op::Break:
 			thread_.at = std::min(c.next + 1, static_cast<std::uint32_t>(block_.commands.size()));
 			return true;
+		case Op::Loop: {
+			// The block again. Other numbers than for ever are not known.
+			constexpr std::uint32_t kForEver = 0xFFFFFFFF;
+			if (operand(c, 1) != kForEver) {
+				++state_.problems;
+				return true;
+			}
+			thread_.at = 0;
+			return false;
+		}
 		case Op::Wait: return wait(c);
 		case Op::WaitUntil:
 			if (!holds(c)) {
@@ -161,7 +172,11 @@ private:
 			}
 			const auto number = static_cast<std::uint32_t>(found - script_.blocks.begin());
 			if (c.is(Op::CallSequence)) {
-				started.push_back({thread_.script, number, 0, 0, 0, thread_.run});
+				// One that runs goes on.
+				const auto same = [&](const Thread &one) { return one.run == thread_.run && one.block == number; };
+				if (std::ranges::none_of(state_.threads, same) && std::ranges::none_of(started, same)) {
+					started.push_back({thread_.script, number, 0, 0, 0, thread_.run, thread_.self});
+				}
 			} else {
 				stoppedBlocks.push_back(number);
 			}
@@ -236,12 +251,16 @@ private:
 	};
 
 	std::optional<Valve> valve(const Command &c) {
-		constexpr std::uint32_t kNumber = 2, kVariable = 0x1A;
-		const auto name = symbol(script_, operand(c, 0));
+		constexpr std::uint32_t kNumber = 2, kOwn = 3, kVariable = 0x1A;
+		auto name = symbol(script_, operand(c, 0));
 		const auto second = operand(c, 1), kind = operand(c, 2);
 		const std::uint32_t source = kind.value_or(0) >> 8 & 0xFF;
+		if (source == kOwn) {
+			// Of what the script runs for, whatever is named.
+			name = thread_.self != 0 ? std::optional(thread_.self) : std::nullopt;
+		}
 		const auto other = source == kVariable ? symbol(script_, second) : std::nullopt;
-		if (!name || !kind || (source != kNumber && !other)) {
+		if (!name || !kind || (source != kNumber && source != kOwn && !other)) {
 			++state_.problems;
 			return std::nullopt;
 		}
@@ -310,12 +329,18 @@ private:
 			++state_.problems;
 			return true;
 		}
+		// One that runs goes on as it was, and nobody waits for it.
+		const auto same = [&](const Thread &one) { return one.script == *number && one.run != 0; };
+		const bool runs = std::ranges::any_of(state_.threads, same) && !std::ranges::contains(stopped, *number);
+		if (runs || std::ranges::any_of(pending_, same) || std::ranges::any_of(called, same)) {
+			return true;
+		}
 		const std::uint32_t run = ++state_.runs;
 		const auto &blocks = runner_.program_.scripts[*number].blocks;
 		bool any = false;
 		for (std::uint32_t i = 0; i < blocks.size(); ++i) {
 			if (blocks[i].starts) {
-				called.push_back({*number, i, 0, 0, 0, run});
+				called.push_back({*number, i, 0, 0, 0, run, 0});
 				any = true;
 			}
 		}
@@ -336,11 +361,15 @@ private:
 	State &state_;
 	Machine &machine_;
 	Thread &thread_;
+	const std::vector<Thread> &pending_;
 	const Script &script_;
 	const Block &block_;
 };
 
-std::uint32_t Runner::begin(State &state, std::uint32_t script) const {
+void Runner::begin(State &state, std::uint32_t script, std::uint32_t self) const {
+	if (std::ranges::contains(state.threads, script, &Thread::script)) {
+		return;
+	}
 	const std::uint32_t run = ++state.runs;
 	const auto &blocks = program_.scripts[script].blocks;
 	for (std::uint32_t i = 0; i < blocks.size(); ++i) {
@@ -351,25 +380,24 @@ std::uint32_t Runner::begin(State &state, std::uint32_t script) const {
 			++state.problems;
 			break;
 		}
-		state.threads.push_back({script, i, 0, 0, 0, run});
+		state.threads.push_back({script, i, 0, 0, 0, run, self});
 	}
-	return run;
 }
 
 void Runner::load(State &state) const {
 	for (std::uint32_t i = 0; i < program_.scripts.size(); ++i) {
 		if (program_.scripts[i].starts) {
-			begin(state, i);
+			begin(state, i, 0);
 		}
 	}
 }
 
-bool Runner::start(State &state, std::uint32_t name) const {
+bool Runner::start(State &state, std::uint32_t name, std::uint32_t self) const {
 	const auto found = std::ranges::find(program_.scripts, name, &Script::name);
 	if (found == program_.scripts.end()) {
 		return false;
 	}
-	begin(state, static_cast<std::uint32_t>(found - program_.scripts.begin()));
+	begin(state, static_cast<std::uint32_t>(found - program_.scripts.begin()), self);
 	return true;
 }
 
@@ -387,7 +415,7 @@ void Runner::step(State &state, Machine &machine) const {
 			continue;
 		}
 		Thread thread = state.threads[i];
-		Step one(*this, state, machine, thread);
+		Step one(*this, state, machine, thread, called);
 		ended[i] = !one.run();
 		state.threads[i] = thread;
 		if (ended[i]) {
@@ -440,11 +468,8 @@ void put(std::vector<std::byte> &out, std::uint64_t value, std::size_t size) {
 
 }  // namespace
 
-std::vector<std::byte> Runner::save(const State &state) const {
+std::vector<std::byte> write(const State &state) {
 	std::vector<std::byte> out;
-	put(out, kMagic, 4);
-	put(out, kVersion, 4);
-	put(out, program_.scripts.size(), 4);
 	put(out, state.runs, 4);
 	put(out, state.random, 8);
 	put(out, state.problems, 4);
@@ -459,14 +484,14 @@ std::vector<std::byte> Runner::save(const State &state) const {
 	}
 	put(out, state.threads.size(), 4);
 	for (const Thread &one : state.threads) {
-		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run}) {
+		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run, one.self}) {
 			put(out, value, 4);
 		}
 	}
 	return out;
 }
 
-std::expected<State, std::string> Runner::load(std::span<const std::byte> bytes) const {
+std::expected<State, std::string> read(std::span<const std::byte> bytes) {
 	std::size_t at = 0;
 	bool good = true;
 	const auto number = [&](std::size_t size) {
@@ -478,15 +503,6 @@ std::expected<State, std::string> Runner::load(std::span<const std::byte> bytes)
 		return value;
 	};
 	const auto word = [&] { return static_cast<std::uint32_t>(number(4)); };
-	if (word() != kMagic) {
-		return std::unexpected("not saved scripts");
-	}
-	if (const std::uint32_t version = word(); version != kVersion) {
-		return std::unexpected("saved by version " + std::to_string(version) + ", this is " + std::to_string(kVersion));
-	}
-	if (word() != program_.scripts.size()) {
-		return std::unexpected("of other scripts");
-	}
 	State state;
 	state.runs = word();
 	state.random = number(8);
@@ -509,15 +525,48 @@ std::expected<State, std::string> Runner::load(std::span<const std::byte> bytes)
 	good = good && threads <= kMostThreads;
 	for (std::uint32_t i = 0; good && i < threads; ++i) {
 		Thread one;
-		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run}) {
+		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run, &one.self}) {
 			*value = word();
 		}
-		good = good && one.script < program_.scripts.size() && one.block < program_.scripts[one.script].blocks.size() &&
-			   one.at <= program_.scripts[one.script].blocks[one.block].commands.size() && one.wait <= kLongestWait && one.run != 0 && one.run <= state.runs &&
-			   one.waitsFor <= state.runs && one.waitsFor != one.run;
+		good = good && one.wait <= kLongestWait && one.run != 0 && one.run <= state.runs && one.waitsFor <= state.runs && one.waitsFor != one.run;
 		state.threads.push_back(one);
 	}
 	if (!good || at != bytes.size()) {
+		return std::unexpected("damaged");
+	}
+	return state;
+}
+
+bool Runner::fits(const State &state) const {
+	return std::ranges::all_of(state.threads, [&](const Thread &one) {
+		return one.script < program_.scripts.size() && one.block < program_.scripts[one.script].blocks.size() && one.at <= program_.scripts[one.script].blocks[one.block].commands.size();
+	});
+}
+
+std::vector<std::byte> Runner::save(const State &state) const {
+	std::vector<std::byte> out;
+	put(out, kMagic, 4);
+	put(out, kVersion, 4);
+	put(out, program_.scripts.size(), 4);
+	const std::vector<std::byte> all = write(state);
+	out.insert(out.end(), all.begin(), all.end());
+	return out;
+}
+
+std::expected<State, std::string> Runner::load(std::span<const std::byte> bytes) const {
+	constexpr std::size_t kHeader = 12;
+	const auto word = [&](std::size_t at) { return bytes.size() >= at + 4 ? formats::le32(bytes, at) : 0; };
+	if (word(0) != kMagic) {
+		return std::unexpected("not saved scripts");
+	}
+	if (word(4) != kVersion) {
+		return std::unexpected("saved by version " + std::to_string(word(4)) + ", this is " + std::to_string(kVersion));
+	}
+	if (bytes.size() < kHeader || word(8) != program_.scripts.size()) {
+		return std::unexpected("of other scripts");
+	}
+	auto state = read(bytes.subspan(kHeader));
+	if (state && !fits(*state)) {
 		return std::unexpected("damaged");
 	}
 	return state;

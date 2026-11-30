@@ -147,10 +147,12 @@ std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
 			}
 			script.symbols.push_back(le32(entry, symbols + 4 * number));
 		}
-		if (script.symbols.size() < 2) {
+		// The low byte says which of its symbols is its name.
+		const std::size_t named = le32(entry, at) & 0xFF;
+		if (named >= script.symbols.size()) {
 			return std::unexpected(corrupt("no name"));
 		}
-		script.name = script.symbols[1];
+		script.name = script.symbols[named];
 		for (std::size_t block = code; block < code + length;) {
 			const std::size_t size = node::fits(entry, block, kBlock) ? le32(entry, block + 0xC) : 0;
 			const std::size_t name = size != 0 ? le32(entry, block) : 0;
@@ -168,6 +170,17 @@ std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
 			block += size;
 		}
 		out.scripts.push_back(std::move(script));
+	}
+	return out;
+}
+
+std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parseVariables(std::span<const std::byte> entry) {
+	if (entry.size() % 8 != 0) {
+		return std::unexpected(corrupt("variables"));
+	}
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> out;
+	for (std::size_t at = 0; at < entry.size(); at += 8) {
+		out.emplace_back(le32(entry, at), le32(entry, at + 4) & 0xFFFFFF);
 	}
 	return out;
 }

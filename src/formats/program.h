@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "disc/disc.h"
@@ -15,9 +16,9 @@ using disc::ErrorCode;
 // The scripts of a ZANM entry, docs/re/gameplay-script.md.
 
 enum class Op : std::uint16_t {
-	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30,
+	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10,
 	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
-	Region = 0x5A, Valve = 0x63,
+	Region = 0x5A, Valve = 0x63, Debug = 0x7E, InState = 0x87, Parameter = 0x8E, InRegion = 0x92,
 };
 
 struct Command {
@@ -48,5 +49,8 @@ struct Program {
 };
 
 [[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
+
+// A VALV entry: names of variables and the values they start with.
+[[nodiscard]] std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parseVariables(std::span<const std::byte> entry);
 
 }  // namespace socom::formats

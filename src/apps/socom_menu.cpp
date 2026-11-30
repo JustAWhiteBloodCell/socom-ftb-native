@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 
 #include "menu.h"
@@ -211,20 +212,44 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		}
 	}
 	std::printf("drawn by %s\n", (*device)->name().c_str());
+	if (const auto started = menus.program.takeStarted()) {
+		std::printf("started mission %08X\n", *started);
+	}
 	menus.tell();
 	return out.flush() ? 0 : fail(options.picture + ": cannot write");
 }
 
-int play(Menus &menus, const assets::Screens &screens, const Options &options) {
+// Runs the program that plays missions, which is beside this one, until it ends.
+std::expected<void, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings) {
+	std::error_code error;
+	const auto self = std::filesystem::read_symlink("/proc/self/exe", error);
+	const std::string program = (self.parent_path() / "socom_play").string();
+	const char *mode = settings == render::Settings::accurate() ? "accurate" : "enhanced";
+	const std::array<const char *, 6> arguments{program.c_str(), image.c_str(), directory.c_str(), "--mode", mode, nullptr};
+	SDL_Process *process = error ? nullptr : SDL_CreateProcess(arguments.data(), false);
+	if (process == nullptr) {
+		return std::unexpected("cannot run " + program + ": " + (error ? error.message() : std::string(SDL_GetError())));
+	}
+	int code = 0;
+	const bool ended = SDL_WaitProcess(process, true, &code);
+	SDL_DestroyProcess(process);
+	if (!ended || code != 0) {
+		return std::unexpected("the mission ended with " + std::to_string(code));
+	}
+	return {};
+}
+
+// Until the player quits, which is nothing, or starts a mission.
+std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings) {
+	const Options &options = menus.options;
 	auto window = platform::Window::create("socom-me", {1440, 816});
 	if (!window) {
-		return fail(window.error().message);
+		return std::unexpected(window.error().message);
 	}
 	auto controls = platform::Controls::create();
 	if (!controls) {
-		return fail(std::string("no gamepads: ") + SDL_GetError());
+		return std::unexpected(std::string("no gamepads: ") + SDL_GetError());
 	}
-	render::Settings settings = options.settings;
 	std::optional<render::Renderer> renderer;
 	std::optional<apps::Screen> screen;
 	const auto remake = [&]() -> std::expected<void, render::Error> {
@@ -242,7 +267,7 @@ int play(Menus &menus, const assets::Screens &screens, const Options &options) {
 		return {};
 	};
 	if (auto done = remake(); !done) {
-		return fail(done.error().message);
+		return std::unexpected(done.error().message);
 	}
 	std::printf("drawn by %s\n", (*window)->device().name().c_str());
 	constexpr std::uint64_t kSecond = 1'000'000'000;
@@ -255,8 +280,7 @@ int play(Menus &menus, const assets::Screens &screens, const Options &options) {
 		while (SDL_PollEvent(&event)) {
 			controls->handle(event);
 			if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)) {
-				menus.tell();
-				return 0;
+				return std::nullopt;
 			}
 			if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
 				pressed |= buttonOf(static_cast<SDL_GamepadButton>(event.gbutton.button));
@@ -272,7 +296,7 @@ int play(Menus &menus, const assets::Screens &screens, const Options &options) {
 		}
 		if (again) {
 			if (auto done = remake(); !done) {
-				return fail(done.error().message);
+				return std::unexpected(done.error().message);
 			}
 		}
 		const std::uint64_t now = SDL_GetTicksNS();
@@ -282,17 +306,19 @@ int play(Menus &menus, const assets::Screens &screens, const Options &options) {
 		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
 			auto drawn = menus.advance(std::exchange(pressed, 0));
 			if (!drawn) {
-				return fail(drawn.error().message);
+				return std::unexpected(drawn.error().message);
 			}
 			draws = std::move(*drawn);
+			if (const auto started = menus.program.takeStarted()) {
+				return started;
+			}
 		}
 		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
-			return fail(done.error().message);
+			return std::unexpected(done.error().message);
 		}
 		std::fflush(stdout);
 	}
-	menus.tell();
-	return 0;
+	return std::nullopt;
 }
 
 }  // namespace
@@ -327,5 +353,24 @@ int main(int argc, char **argv) {
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}
-	return options->picture.empty() ? play(menus, *screens, *options) : drawOne(menus, *screens, *options);
+	if (!options->picture.empty()) {
+		return drawOne(menus, *screens, *options);
+	}
+	render::Settings settings = options->settings;
+	for (;;) {
+		const auto started = play(menus, *screens, settings);
+		if (!started) {
+			return fail(started.error());
+		}
+		if (!*started) {
+			menus.tell();
+			return 0;
+		}
+		const auto place = assets::findMission(*tree, **started);
+		if (const auto done = place ? runMission(options->image, *place, settings) : std::unexpected(place.error().message); !done) {
+			std::fprintf(stderr, "%s\n", done.error().c_str());
+		}
+		// What comes after a mission is not done yet.
+		menus.start();
+	}
 }

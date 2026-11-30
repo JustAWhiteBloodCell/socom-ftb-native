@@ -1,5 +1,6 @@
 #include "formats/mission.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 
@@ -168,11 +169,32 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 			}
 		}
 	}
+	for (const std::size_t at : *tasks) {
+		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x50) & 0xFFFF, {}, {}};
+		const auto regions = in.words(at + 0x54);
+		auto own = in.words(at + 0xD8);
+		if (!regions || !own) {
+			return std::unexpected(corrupt("task"));
+		}
+		if (std::ranges::any_of(*own, [&](std::size_t area) { return area >= out.areas.size(); })) {
+			return std::unexpected(corrupt("task of an area that is not there"));
+		}
+		for (const std::size_t region : *regions) {
+			task.regions.push_back(static_cast<std::uint32_t>(region));
+		}
+		task.areas = std::move(*own);
+		out.tasks.push_back(std::move(task));
+	}
 	for (const std::size_t at : *objectives) {
 		const auto sets = in.nested(at + 0x60);
 		if (!sets) {
 			return std::unexpected(sets.error());
 		}
+		constexpr std::uint32_t kSecondary = 1, kBonus = 0x10, kLast = 8;          // of word 44
+		constexpr std::uint32_t kStarts = 2 | 4, kByScript = 8, kNotYet = 0x20;  // of word 98
+		const std::uint32_t flags = in.word(at + 0x44), more = in.word(at + 0x98);
+		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, (more & (kStarts | kNotYet)) == kStarts,
+								  (flags & kLast) != 0 && (more & kByScript) == 0, *sets});
 		for (const std::vector<std::size_t> &set : *sets) {
 			std::vector<Mission::Single> singles;
 			for (const std::size_t number : set) {
@@ -183,7 +205,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 				if (const std::uint32_t kind = in.word(task + 0x78) & 31; kind != kTake && kind != kRestrain) {
 					continue;
 				}
-				const Mission::Single single{in.word(task + 0x50) & 0xFFFF, in.word(task + 0x14) & 0xFFFF};
+				const Mission::Single single{number, in.word(task + 0x50) & 0xFFFF, in.word(task + 0x14) & 0xFFFF};
 				if (single.group >= out.groups.size() || single.kind >= out.kinds.size()) {
 					return std::unexpected(corrupt("task of somebody who is not there"));
 				}
@@ -236,7 +258,7 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 			if ((number & 63) != i) {
 				return std::unexpected(corrupt("region of another map"));
 			}
-			out.regions.push_back({text(entry, at + 0x10), i, {number >> 6 & 0x1FFF, number >> 19}, {across & 0xFFFF, across >> 16}});
+			out.regions.push_back({text(entry, at + 0x10), number, i, {number >> 6 & 0x1FFF, number >> 19}, {across & 0xFFFF, across >> 16}});
 		}
 	}
 	return out;

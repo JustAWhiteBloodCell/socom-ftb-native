@@ -19,6 +19,7 @@ struct Thread {
 	std::uint32_t wait = 0;               // steps that are left to wait
 	std::uint32_t waitsFor = 0;           // a run of a script that has to end first. 0: none
 	std::uint32_t run = 0;                // of which run of the script this is a part
+	std::uint32_t self = 0;               // the variable the run is for, as a task's, or 0
 	bool operator==(const Thread &) const = default;
 };
 
@@ -56,23 +57,29 @@ class Runner {
 public:
 	explicit Runner(const formats::Program &program) : program_(program) {}
 
-	// What starts by itself when the program is loaded.
+	// What starts by itself when the program is loaded, and does not run yet.
 	void load(State &state) const;
-	// False if there is no such script.
-	bool start(State &state, std::uint32_t name) const;
+	// False if there is no such script. One that runs goes on as it was, docs/re/story.md.
+	bool start(State &state, std::uint32_t name, std::uint32_t self = 0) const;
 	void stop(State &state, std::uint32_t name) const;
 	// One step of 1/60 s of all that runs.
 	void step(State &state, Machine &machine) const;
 
+	// Whether a state can be one of this program.
+	[[nodiscard]] bool fits(const State &state) const;
 	[[nodiscard]] std::vector<std::byte> save(const State &state) const;
 	// The state, if it is whole and fits the program. Otherwise why not.
 	[[nodiscard]] std::expected<State, std::string> load(std::span<const std::byte> bytes) const;
 
 private:
 	friend class Step;
-	std::uint32_t begin(State &state, std::uint32_t script) const;
+	void begin(State &state, std::uint32_t script, std::uint32_t self) const;
 
 	const formats::Program &program_;
 };
+
+// A state by itself, as part of another one. Reading it says why not; whether it fits a program is still to be asked.
+[[nodiscard]] std::vector<std::byte> write(const State &state);
+[[nodiscard]] std::expected<State, std::string> read(std::span<const std::byte> bytes);
 
 }  // namespace socom::script

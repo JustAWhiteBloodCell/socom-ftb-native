@@ -1,5 +1,6 @@
 #include "overlay.h"
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -90,6 +91,18 @@ std::vector<std::string> describe(const Facts &facts) {
 	lines.push_back(facts.fog && facts.fog->end > facts.fog->start ? std::format("fog {:.0f} to {:.0f}", facts.fog->start, facts.fog->end) : "fog off");
 	lines.push_back(std::format("game speed {:g}x  tick {}  time {:.1f} s{}", facts.speed, facts.tick, static_cast<double>(facts.tick) * static_cast<double>(sim::rules::kStep),
 								facts.framesPerSecond ? std::format("  {:.0f} pictures/s", *facts.framesPerSecond) : std::string()));
+	if (!facts.objectives.empty()) {
+		std::string text = facts.over ? "mission over, objectives" : "objectives";
+		for (const auto &[which, name] : {std::pair{sim::Standing::Active, "active"}, std::pair{sim::Standing::Done, "done"}, std::pair{sim::Standing::Failed, "failed"}}) {
+			if (std::ranges::contains(facts.objectives, which)) {
+				text += std::format("  {}", name);
+			}
+			for (std::size_t i = 0; i < facts.objectives.size(); ++i) {
+				text += facts.objectives[i] == which ? std::format(" {}", i + 1) : "";
+			}
+		}
+		lines.push_back(text);
+	}
 	lines.push_back(facts.device);
 	lines.emplace_back("F1 hides this");
 	return lines;

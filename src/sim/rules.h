@@ -9,6 +9,8 @@ namespace socom::sim::rules {
 
 inline constexpr float kStep = 1.0f / 60;  // ours: the game has no fixed step
 inline constexpr float kHalfTurn = 3.14159265f;
+inline constexpr float kEnding = 10;    // seconds after the last objective that a mission ends
+inline constexpr float kMapEdge = 10;   // ours: how far above or below a map's box still counts
 
 // gameplay-collision.md
 inline constexpr float kBody = 6;           // radius of the sphere that stands

@@ -15,6 +15,7 @@
 #include "formats/characters.h"
 #include "formats/collision.h"
 #include "formats/mission.h"
+#include "formats/program.h"
 #include "formats/script.h"
 #include "formats/zdb.h"
 
@@ -108,6 +109,12 @@ public:
 		formats::Regions regions;
 	};
 	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
+	// What runs in a mission: the scripts of its files, and variables with the values they start with.
+	struct Scripts {
+		formats::Program program;
+		std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;
+	};
+	[[nodiscard]] std::expected<Scripts, Error> scripts(const std::string &level);
 
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);

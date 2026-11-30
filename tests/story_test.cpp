@@ -1,0 +1,284 @@
+#include <algorithm>
+#include <bit>
+#include <cstdio>
+#include <limits>
+#include <string>
+
+#include "formats/names.h"
+#include "sim/rules.h"
+#include "sim/save.h"
+#include "sim/story.h"
+
+using namespace socom;
+using formats::Block;
+using formats::Command;
+using formats::Mission;
+using formats::Op;
+using formats::Script;
+using Words = std::vector<std::uint32_t>;
+using Code = std::vector<Command>;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+template <typename T>
+std::vector<T> operator+(std::vector<T> a, const std::vector<T> &b) {
+	a.insert(a.end(), b.begin(), b.end());
+	return a;
+}
+
+std::uint32_t bits(float value) { return std::bit_cast<std::uint32_t>(value); }
+enum : std::uint32_t { kEqual = 2, kSet = 0xB, kNumber = 0x200, kOwn = 0x300 };
+Code made(Op op, const Words &operands = {}, const Code &conditions = {}) { return {{static_cast<std::uint16_t>(op), operands, conditions, 0, 0}}; }
+Code is(std::uint32_t symbol, std::uint32_t value) { return made(Op::Valve, {symbol, value, kNumber | kEqual}); }
+Code set(std::uint32_t symbol, std::uint32_t value) { return made(Op::Valve, {symbol, value, kNumber | kSet}); }
+Code until(const Code &conditions) { return made(Op::WaitUntil, {0x300, 0}, conditions); }
+// The places an IF leads to are those after it: at the beginning of a block, or after one command.
+Code when(const Code &conditions, const Code &then, std::uint32_t before = 0) {
+	Code out = made(Op::If, {1}, conditions) + then + made(Op::EndIf, {1});
+	out.front().next = before + static_cast<std::uint32_t>(out.size()) - 1;
+	return out;
+}
+Code choose(const Code &conditions, const Code &then, const Code &otherwise, std::uint32_t before) {
+	Code out = made(Op::If, {1}, conditions) + then + made(Op::Else, {1}) + otherwise + made(Op::EndIf, {1});
+	const auto arm = before + 1 + static_cast<std::uint32_t>(then.size()), end = before + static_cast<std::uint32_t>(out.size()) - 1;
+	out.front().next = arm;
+	out[arm - before].next = out[arm - before].end = out.front().end = end;
+	return out;
+}
+
+// A story of one script, which symbols 100 and up.
+sim::Story storyOf() {
+	sim::Story out;
+	Script script{1, true, {}, {}};
+	for (std::uint32_t i = 0; i < 20; ++i) {
+		script.symbols.push_back(100 + i);
+	}
+	out.program.scripts.push_back(script);
+	return out;
+}
+
+// A story with one map of 100 by 100 cells, a region of number 64 in cells 1 to 2 along x and 0 to 4 along z, and a player at 15 0 5.
+sim::Story plot() {
+	sim::Story out = storyOf();
+	out.regions.maps = {{{0, -10, 0}, {1000, 50, 1000}}};
+	out.regions.regions = {{"place", 64, 0, {1, 0}, {2, 5}}};
+	return out;
+}
+
+sim::Person someone(const std::string &name, std::uint32_t group = sim::kNoGroup) {
+	sim::Person out;
+	out.name = formats::nameHash(name);
+	out.group = group;
+	return out;
+}
+
+void testCharacters() {
+	sim::Story story = plot();
+	const auto run = [&](const Code &code, const sim::Vector &at = {15, 0, 5}) {
+		Script &script = story.program.scripts[0];
+		script.blocks = {{10, true, code}};
+		script.symbols[8] = formats::nameHash("player");
+		script.symbols[9] = formats::nameHash("guard");
+		script.symbols[10] = formats::nameHash("nobody");
+		sim::State state;
+		state.player.position = at;
+		state.people = {someone("guard"), someone("other")};
+		state.people[0].position = {500, 0, 500};
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		sim::step(story, state, skipped);
+		return state;
+	};
+	const auto truth = [&](const Code &conditions, const sim::Vector &at = {15, 0, 5}) { return sim::value(run(when(conditions, set(3, 1)), at), 103) == 1; };
+	const Words player{8u << 16 | 1, 0xFFFFFFFF}, guard{9u << 16 | 1, 0xFFFFFFFF}, nobody{10u << 16 | 1, 0xFFFFFFFF};
+	const auto region = [](const Words &who, std::uint32_t number = 64) { return made(Op::InRegion, Words{0, 0, 0, number, 0} + who + Words{0x100}); };
+	check(truth(region(player)) && !truth(region(guard)) && !truth(region(nobody)) && !truth(region(player, 65)), "in a region, by name");
+	check(truth(region({2, 0})) && !truth(region({2, 1})) && !truth(region({2, 9})) && !truth(region({3, 0})), "by index");
+	check(!truth(region(player), {9.9f, 0, 5}) && truth(region(player), {29.9f, 0, 49.9f}) && !truth(region(player), {30.1f, 0, 5}) && !truth(region(player), {15, 0, 50.1f}) && !truth(region(player), {15, 0, -1}), "the sides of a region");
+	check(truth(region(player), {15, 59, 5}) && !truth(region(player), {15, 61, 5}) && !truth(region(player), {15, -21, 5}), "and how high");
+	enum : std::uint32_t { kHealth = 2, kAsleep = 5 };
+	const auto parameter = [](std::uint32_t operation, std::uint32_t which, std::uint32_t value, const Words &who) { return made(Op::Parameter, Words{0, operation << 16 | which, value} + who); };
+	check(truth(parameter(3, kHealth, bits(0.9f), guard)) && !truth(parameter(2, kHealth, bits(0), guard)) && truth(parameter(2, kHealth, bits(1), player)) && !truth(parameter(2, kHealth, bits(0), nobody)), "health");
+	check(truth(parameter(2, kAsleep, 1, guard)) && !truth(parameter(3, kHealth, bits(0), {99u << 16 | 1, 0xFFFFFFFF})) && !truth(parameter(2, kAsleep, 1, player)) && !truth(parameter(2, 7, 2, guard)), "asleep");
+	const sim::State after = run(parameter(kSet, kHealth, bits(0), guard) + parameter(kSet, kHealth, bits(0.5f), player) + parameter(kSet, kAsleep, 0, {2, 1}) + parameter(kSet, kHealth, bits(-3), {2, 2}));
+	check(after.people[0].health == 0 && after.player.health == 0.5f && !after.people[0].asleep && after.people[1].health == 0 && after.people[1].asleep, "set");
+	const sim::State odd = run(parameter(kSet, kHealth, bits(std::numeric_limits<float>::infinity()), guard) + parameter(kSet, kAsleep, 1, player) + parameter(kSet, kHealth, 0, nobody));
+	check(odd.people[0].health == 0 && sim::load(sim::save(odd, {}), {}).has_value(), "set to what cannot be");
+	check(run(parameter(0xC, kHealth, bits(0), guard)).people[0].health == 1, "another change of health is not known");
+	const Code restrained = made(Op::InState, Words{0, 0x16} + guard);
+	check(!truth(restrained) && !truth(made(Op::InState, Words{0, 0x16} + player)), "nobody is restrained");
+}
+
+// Objectives: kill the groups of an area, be somewhere, restrain two, and a script's; the last is a way out.
+sim::Story tasks() {
+	sim::Story out = plot();
+	Mission &m = out.mission;
+	m.groups = {{"foe", {}, {}, 0}, {"friend", {}, {}, 0}, {"other", {}, {}, 0}, {"absent", {}, {}, 0}};
+	m.areas = {{{1, 0, 0}, {0}}};
+	m.tasks = {{11, 1000, 0, 0, 0, {}, {0}}, {12, 1001, 0, 0, 0, {63, 64}, {}}, {3, 1002, 0, 700, 1, {}, {}}, {3, 1003, 0, 0, 2, {}, {}}, {3, 1004, 0, 0, 3, {}, {}}, {0, 1005, 500, 0, 0xFFFF, {}, {}}, {12, 1006, 0, 0, 0, {64}, {}}, {8, 1007, 0, 0, 0xFFFF, {}, {}}};
+	const auto objective = [](std::uint32_t number, bool primary, bool last, bool fromStart, bool atEnd, const std::vector<std::vector<std::size_t>> &sets) {
+		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, primary, last, fromStart, atEnd, sets};
+	};
+	m.objectives = {objective(0, true, false, true, false, {{0}}), objective(1, true, false, true, false, {{1}}), objective(2, true, false, false, false, {{2, 4}, {3}}),
+					objective(3, false, false, true, false, {{5}}), objective(4, true, true, false, true, {{6}}), objective(5, false, false, true, false, {{4}})};
+	out.program.scripts[0].starts = false;
+	out.program.scripts[0].blocks.clear();
+	// Called when the first is done; counts, and looks at what it is for.
+	out.program.scripts.push_back({700, false, {600, 601}, {{0, true, made(Op::Valve, {0, 1, kNumber | 0xC}) + choose(made(Op::Valve, {0, 1, kOwn | kEqual}), set(1, 1), set(1, 2), 1)}}});
+	out.program.scripts.push_back({500, false, {600, 602, 603}, {{0, true, until(is(2, 1)) + made(Op::Valve, {0, 1, kOwn | kSet}) + set(1, 1)}}});
+	return out;
+}
+
+void testObjectives() {
+	const sim::Story story = tasks();
+	sim::State state;
+	state.player.position = {500, 0, 500};
+	state.people = {someone("foe_Dyn_0"), someone("foe_Dyn_1"), someone("friend_Dyn_0"), someone("other_Dyn_0"), someone("able2")};
+	sim::begin(story, state);
+	sim::Skipped skipped;
+	const auto go = [&](int steps = 1) {
+		for (int i = 0; i < steps; ++i) {
+			sim::step(story, state, skipped);
+		}
+	};
+	const auto stands = [&](std::size_t objective, sim::Standing wanted, const std::string &what) { check(sim::standing(story, state, objective) == wanted, what); };
+	using enum sim::Standing;
+	check(state.people[1].group == 0 && state.people[2].group == 1 && state.people[4].group == sim::kNoGroup, "groups by name");
+	check(state.scripts.variables.contains(1000) && state.scripts.variables.contains(1003) && !state.scripts.variables.contains(1004), "a task of somebody who is not there has no variable");
+	check(state.scripts.threads.size() == 1 && state.scripts.threads[0].script == 2 && state.scripts.threads[0].self == 1005, "a task's script runs");
+	go(5);
+	stands(0, Active, "active from the start");
+	stands(2, Waiting, "waiting");
+	stands(4, Waiting, "the way out is closed");
+	stands(5, Active, "one whose people are all absent is not done");
+	state.people[0].health = 0;
+	go();
+	stands(0, Active, "one of two");
+	state.people[1].health = 0;
+	go(3);
+	stands(0, Done, "with the last");
+	check(sim::value(state, 1000) == 1 && sim::value(state, 600) == 1 && sim::value(state, 601) == 1, "its script is called, once, for what is done");
+	state.player.position = {15, 0, 5};
+	go();
+	stands(1, Done, "there, in one of its regions");
+	stands(4, Waiting, "a place counts only when it is asked for");
+	go(700);
+	check(!sim::over(state), "not over: there is a way out");
+	state.people[2].restrained = true;
+	go(3);
+	stands(2, Active, "with the first, one is to find all");
+	check(sim::value(state, 0xFFAF352A) == 1 && sim::value(state, 600) == 2, "counted, and its script called");
+	state.people[3].restrained = true;
+	state.player.position = {500, 0, 500};
+	go(2);
+	stands(2, Done, "all that are in this run, of all sets");
+	go();
+	stands(4, Active, "the way out, with nothing else left");
+	go(700);
+	check(!sim::over(state), "nor when it is open");
+	state.player.position = {15, 0, 5};
+	go(2);
+	stands(4, Done, "out");
+	check(!sim::over(state), "a while after");
+	go(590);
+	check(!sim::over(state), "not yet");
+	go(15);
+	check(sim::over(state), "over");
+	stands(3, Active, "what does not count");
+	state.scripts.set(603, 1);
+	go(2);
+	stands(3, Done, "a script's own");
+	check(sim::fits(story, state) && sim::load(sim::save(state, {}), {}) == state, "all of it is saved");
+
+	// Failing.
+	sim::State lost;
+	lost.player.position = {500, 0, 500};
+	lost.people = {someone("friend_Dyn_0"), someone("other_Dyn_0")};
+	sim::begin(story, lost);
+	check(!lost.scripts.variables.contains(1000), "nobody to kill, no task");
+	lost.scripts.set(3002, 1);
+	lost.people[0].health = 0;
+	for (int i = 0; i < 3; ++i) {
+		sim::step(story, lost, skipped);
+	}
+	check(sim::standing(story, lost, 2) == Failed && sim::value(lost, 1002) == 2 && sim::value(lost, 601) == 2, "one who is to be found dies, and the script is told");
+
+	// Without a way out it is over with the last that is active.
+	sim::Story open = story;
+	open.mission.objectives.resize(2);
+	sim::State quick;
+	quick.player.position = {15, 0, 5};
+	quick.people = {someone("foe_Dyn_0")};
+	quick.people[0].health = 0;
+	sim::begin(open, quick);
+	for (int i = 0; i < 620; ++i) {
+		sim::step(open, quick, skipped);
+	}
+	check(sim::over(quick), "over without a way out");
+	open.mission.objectives.clear();
+	sim::begin(open, quick);
+	for (int i = 0; i < 700; ++i) {
+		sim::step(open, quick, skipped);
+	}
+	check(!sim::over(quick), "nothing to do is not done");
+	// Saved at any time, it goes on the same.
+	sim::State once;
+	once.people = {someone("foe_Dyn_0")};
+	sim::begin(story, once);
+	for (int i = 0; i < 200; ++i) {
+		const auto copy = sim::load(sim::save(once, {}), {});
+		check(copy.has_value(), "saved on the way");
+		if (copy) {
+			sim::State other = *copy;
+			sim::step(story, other, skipped);
+			sim::step(story, once, skipped);
+			check(other == once, "and goes on the same");
+		}
+	}
+}
+
+void testFits() {
+	sim::Story story = storyOf();
+	story.program.scripts[0].blocks = {{10, true, until(is(1, 1)) + set(0, 1)}};
+	sim::State state;
+	sim::begin(story, state);
+	sim::Skipped skipped;
+	sim::step(story, state, skipped);
+	check(sim::fits(story, state) && state.scripts.threads.size() == 1, "it fits");
+	const auto refused = [&](std::uint32_t script, std::uint32_t block, std::uint32_t at) {
+		sim::State bad = state;
+		bad.scripts.threads[0].script = script;
+		bad.scripts.threads[0].block = block;
+		bad.scripts.threads[0].at = at;
+		return !sim::fits(story, bad);
+	};
+	check(!refused(0, 0, 2) && refused(0, 0, 3) && refused(0, 1, 0) && refused(1, 0, 0), "another script, block or place");
+	story.variables = {{5, 6}, {5, 8}, {0x17C97491, 0}};
+	state.scripts.random = 99;
+	sim::begin(story, state);
+	check(sim::value(state, 5) == 8 && sim::value(state, 6) == 0 && sim::value(state, 0x17C97491) == 1 && state.scripts.random == 99, "they start with it, but for what is always so");
+	Command told = made(Op::Debug)[0];
+	told.operands = {0, 0xFFFFFFFF, 0x41};
+	story.program.scripts[0].blocks = {{10, true, Code{told} + made(Op::Region, {1}) + set(0, 1)}};
+	sim::begin(story, state);
+	sim::step(story, state, skipped);
+	check(sim::value(state, 100) == 1 && skipped == sim::Skipped{{0x5A, 1}}, "what is not known is counted, a text is not");
+}
+
+}  // namespace
+
+int main() {
+	testCharacters();
+	testObjectives();
+	testFits();
+	return failures == 0 ? 0 : 1;
+}
