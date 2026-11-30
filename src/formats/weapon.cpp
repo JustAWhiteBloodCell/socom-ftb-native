@@ -43,7 +43,8 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 	}
 	Firearms out;
 	for (const std::size_t at : *ammunition) {
-		out.ammunition.push_back({le32(entry, at + kName), low(entry, at + 0x1A8)});
+		const std::uint32_t blast = le32(entry, at + 0x198);
+		out.ammunition.push_back({le32(entry, at + kName), low(entry, at + 0x1A8), low(entry, at + 0x198), static_cast<float>(blast >> 16)});
 	}
 	for (const std::size_t at : *weapons) {
 		const std::size_t p = le32(entry, at + 0x19C);
@@ -53,6 +54,7 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 		const auto number = [&](std::size_t from) { return std::bit_cast<float>(le32(entry, from)); };
 		Firearm weapon;
 		weapon.name = le32(entry, at + kName);
+		weapon.sort = le32(entry, at + 0x1A4);
 		weapon.ammunition = le32(entry, p + 4);
 		weapon.damage = low(entry, p + 8);
 		weapon.magazines = static_cast<std::uint16_t>(le32(entry, p + 0x10) & 0x7FFF);

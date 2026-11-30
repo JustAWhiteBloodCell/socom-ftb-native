@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 #include <utility>
 
 #include "sim/rules.h"
@@ -111,7 +112,7 @@ bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &pla
 		return false;
 	}
 	const Vector eye = eyeOf(player, eyeHeight(player)), chest = chestOf(person);
-	if (length(minus(chest, eye)) > arsenal.weapon->lock) {
+	if (length(minus(chest, eye)) > weaponOf(arsenal, player)->lock) {
 		return false;
 	}
 	const Vector head{player.position[0], player.position[1] + eyeHeight(player), player.position[2]};
@@ -154,7 +155,7 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 
 void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
-	const formats::Firearm &weapon = *arsenal.weapon;
+	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	const Vector eye = eyeOf(player, eyeHeight(player));
 	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
 	// From beside the player's head, along what the reticle is on.
@@ -178,8 +179,9 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	const Vector hit = plus(from, minus(end, from), met.part);
 	if (met.who != kNobody) {
 		Person &person = state.people[met.who];
-		if (const Arsenal::Body *body = bodyOf(arsenal, person)) {
-			hurt(*body, person, met.where, pointsAt(arsenal, met.part * weapon.farthest));
+		const float points = pointsAt(arsenal, player, met.part * weapon.farthest);
+		if (const Arsenal::Body *body = bodyOf(arsenal, person); body != nullptr && points >= rules::kLeastHarm) {
+			hurt(*body, person, met.where, points);
 		}
 	}
 	state.shots.push_back({from, hit, met.who});
@@ -240,54 +242,8 @@ void steady(const formats::Firearm &weapon, Player &player, const Input &input) 
 	gun.cone = std::max(gun.cone, rules::kRestingCone * cone.base);
 }
 
-}  // namespace
-
-Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
-	Arsenal out;
-	for (std::size_t i = 0; i < characters.types.size(); ++i) {
-		const formats::Characters::Type &type = characters.types[i];
-		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty()});
-	}
-	if (!characters.types.empty() && !characters.types.front().items.empty()) {
-		const auto found = std::ranges::find(firearms.weapons, characters.types.front().items.front(), &formats::Firearm::name);
-		if (found != firearms.weapons.end() && found->ammunition < firearms.ammunition.size() && found->interval > 0) {
-			out.weapon = *found;
-			out.damage = rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage;
-		}
-	}
-	return out;
-}
-
-void arm(const Arsenal &arsenal, State &state) {
-	if (arsenal.weapon) {
-		const formats::Firearm &weapon = *arsenal.weapon;
-		const int all = weapon.magazines * weapon.rounds;
-		state.player.gun = {};
-		state.player.gun.rounds = weapon.rounds;
-		state.player.gun.mode = firstMode(weapon.modes);
-		state.player.gun.reserve = static_cast<std::uint16_t>(std::clamp(all - weapon.rounds, 0, 0xFFFF));
-		state.player.gun.cone = rules::kRestingCone * weapon.cones[of(state.player.stance)].base;
-	}
-	for (Person &person : state.people) {
-		if (const Arsenal::Body *body = bodyOf(arsenal, person)) {
-			person.parts = body->whole;
-			person.armour = body->armour;
-		}
-	}
-}
-
-float pointsAt(const Arsenal &arsenal, float distance) {
-	const float near = arsenal.weapon->effective, far = arsenal.weapon->farthest;
-	if (distance > far) {
-		return 0;
-	}
-	if (distance <= near) {
-		return arsenal.damage;
-	}
-	return arsenal.damage * (1 - (distance * distance - near * near) / (far * far - near * near));
-}
-
-void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points) {
+template <typename Someone>
+void hurtBody(const Arsenal::Body &body, Someone &person, std::size_t part, float points) {
 	const float stopped = std::min(points, person.armour[part] * rules::kArmour);
 	person.armour[part] -= stopped;
 	points -= stopped;
@@ -315,18 +271,266 @@ void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float poi
 	}
 }
 
-void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input) {
-	state.shots.clear();
-	Player &player = state.player;
-	Gun &gun = player.gun;
-	const bool pressed = input.fire && !gun.heldFire;
-	gun.heldFire = input.fire;
-	if (!arsenal.weapon || player.health <= 0) {
+// Of shots that do not kill.
+bool harmless(const Arsenal &arsenal, const Player &player) { return (player.second ? arsenal.secondDamage : arsenal.damage) < rules::kLeastHarm; }
+
+// How many fragments reach someone, and where.
+template <typename Someone>
+void hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Arsenal::Body &body, Someone &person, const Vector &at, std::uint64_t &random) {
+	const Vector chest{person.position[0], person.position[1] + rules::kChest, person.position[2]}, from{at[0], at[1] + 1, at[2]};
+	const float away = length(minus(chest, from));
+	if (away > grenade.radius || person.health <= 0 || ground.open(from, chest) < 1) {
 		return;
 	}
-	const formats::Firearm &weapon = *arsenal.weapon;
+	const int count = static_cast<int>(std::lround(fragmentsAt(away)));
+	constexpr std::array<std::size_t, 5> kOthers{0, 1, 2, 4, 5};
+	for (int i = 0; i < count; ++i) {
+		const float which = chance(random);
+		const std::size_t part = which < rules::kTorsoShare ? kTorso : kOthers[std::min<std::size_t>(static_cast<std::size_t>((which - rules::kTorsoShare) / (1 - rules::kTorsoShare) * 5), 4)];
+		hurtBody(body, person, part, grenade.points * (std::is_same_v<Someone, Player> ? rules::kToPlayer : 1));
+	}
+}
+
+void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
+	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
+	state.blasts.push_back(one.position);
+	for (Person &person : state.people) {
+		const Arsenal::Body *body = bodyOf(arsenal, person);
+		if (body != nullptr && there(state.player, person)) {
+			hurtByBlast(ground, grenade, *body, person, one.position, state.random);
+		}
+	}
+	hurtByBlast(ground, grenade, arsenal.player, state.player, one.position, state.random);
+}
+
+// One step of what was thrown.
+void fly(const Ground &ground, Thrown &one) {
+	if (one.velocity == Vector{}) {
+		return;
+	}
+	one.velocity[1] -= rules::kDrop * rules::kStep;
+	const Vector to = plus(one.position, one.velocity, rules::kStep);
+	const float open = ground.open(one.position, to);
+	if (open >= 1) {
+		one.position = to;
+		return;
+	}
+	// Not quite to what it hits, so that it stays on this side.
+	const Vector way = minus(to, one.position);
+	one.position = plus(one.position, way, std::max(open - 0.05f / std::max(length(way), 0.05f), 0.0f));
+	const auto under = ground.support(one.position[0], one.position[2], one.position[1] + 1);
+	Vector normal{0, 1, 0};
+	if (under && one.position[1] - under->feet < 2) {
+		normal = under->normal;
+	} else {
+		// A wall, straight against the way it goes.
+		const float across = std::hypot(one.velocity[0], one.velocity[2]);
+		normal = across > 1e-3f ? Vector{-one.velocity[0] / across, 0, -one.velocity[2] / across} : normal;
+	}
+	const float against = dot(one.velocity, normal);
+	const Vector along = plus(one.velocity, normal, -against);
+	one.velocity = plus(scaled(along, rules::kBounceOn), normal, -std::min(against, 0.0f) * rules::kBounceOff);
+	if (length(one.velocity) < rules::kRests) {
+		one.velocity = {};
+	}
+}
+
+void fly(const Ground &ground, const Arsenal &arsenal, State &state) {
+	std::vector<Thrown> left;
+	for (Thrown one : state.thrown) {
+		one.left -= rules::kStep;
+		fly(ground, one);
+		if (one.sort >= arsenal.grenades.size()) {
+			continue;
+		}
+		// What falls out of the level does not go off.
+		if (one.left <= 0) {
+			goOff(ground, arsenal, state, one);
+		} else if (one.position[1] > -rules::kLowest) {
+			left.push_back(one);
+		}
+	}
+	state.thrown = std::move(left);
+}
+
+void throwOne(State &state) {
+	Player &player = state.player;
+	const std::uint8_t sort = player.hands == Hands::Grenade ? 0 : 1;
+	if (player.grenades[sort] == 0 || state.thrown.size() >= kMostThrown) {
+		return;
+	}
+	--player.grenades[sort];
+	const float speed = throwSpeed(player.throwing), up = rules::kThrowUp + std::max(player.pitch - rules::kPitchRest, 0.0f);
+	const float s = std::sin(player.yaw), c = std::cos(player.yaw), ahead = speed * std::cos(up);
+	Thrown one;
+	one.sort = sort;
+	one.position = {player.position[0] - c * rules::kThrowRight, player.position[1] + eyeHeight(player) + rules::kThrowOverEye, player.position[2] + s * rules::kThrowRight};
+	one.velocity = {s * ahead + c * rules::kThrowInward, speed * std::sin(up), c * ahead - s * rules::kThrowInward};
+	one.left = rules::kFuse;
+	state.thrown.push_back(one);
+	if (player.grenades[sort] == 0) {
+		player.hands = player.second ? Hands::Second : Hands::First;
+		player.swap = rules::kSwap;
+	}
+}
+
+// What is pressed while the wheel is open.
+void choose(const Arsenal &arsenal, Player &player, const Input &input) {
+	if (input.reload && player.medkits > 0 && player.health < 1) {
+		// At once, and not the armour.
+		player.health = 1;
+		player.parts = arsenal.player.whole;
+		--player.medkits;
+		player.chosen = true;
+		return;
+	}
+	Hands wanted = player.hands;
+	if (input.strafe && arsenal.weapon) {
+		wanted = Hands::First;
+	} else if (input.lock && arsenal.second) {
+		wanted = Hands::Second;
+	} else if (input.fire && player.grenades[0] > 0) {
+		wanted = Hands::Grenade;
+	} else if (input.circle && player.grenades[1] > 0) {
+		wanted = Hands::OtherGrenade;
+	}
+	if (wanted == player.hands) {
+		return;
+	}
+	player.chosen = true;
+	player.hands = wanted;
+	player.swap = rules::kSwap;
+	player.throwing = 0;
+	if ((wanted == Hands::First && player.second) || (wanted == Hands::Second && !player.second)) {
+		const float held = player.gun.modeHeld;
+		std::swap(player.gun, player.other);
+		player.second = !player.second;
+		player.gun.modeHeld = held;
+		player.gun.reload = 0;
+	}
+	player.gun.burst = 0;
+	player.gun.ready = rules::kReady;
+}
+
+}  // namespace
+
+Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
+	Arsenal out;
+	for (std::size_t i = 0; i < characters.types.size(); ++i) {
+		const formats::Characters::Type &type = characters.types[i];
+		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty()});
+	}
+	if (characters.types.empty()) {
+		return out;
+	}
+	const formats::Characters::Type &player = characters.types.front();
+	out.player = {player.whole, player.armour, false};
+	std::size_t weapons = 0, grenades = 0;
+	for (std::size_t i = 0; i < player.items.size(); ++i) {
+		const auto found = std::ranges::find(firearms.weapons, player.items[i], &formats::Firearm::name);
+		if (found == firearms.weapons.end() || found->ammunition >= firearms.ammunition.size()) {
+			continue;
+		}
+		const formats::Ammunition &ammunition = firearms.ammunition[found->ammunition];
+		const int all = found->magazines * found->rounds;
+		if (found->sort == formats::kGrenade) {
+			// A place on the wheel each, whether it goes off with fragments or not.
+			if (grenades < out.grenades.size() && ammunition.blast > 0) {
+				out.grenades[grenades] = {rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255))};
+			}
+			++grenades;
+		} else if (found->sort == formats::kEquipment) {
+			out.medkits = static_cast<std::uint8_t>(std::min(all, 255));
+		} else if (weapons < 2 && i == weapons && found->interval > 0) {
+			(weapons == 0 ? out.weapon : out.second) = *found;
+			(weapons == 0 ? out.damage : out.secondDamage) = rules::kDamage * found->damage * ammunition.damage;
+			++weapons;
+		}
+	}
+	return out;
+}
+
+const std::optional<formats::Firearm> &weaponOf(const Arsenal &arsenal, const Player &player) { return player.second ? arsenal.second : arsenal.weapon; }
+
+void arm(const Arsenal &arsenal, State &state) {
+	Player &player = state.player;
+	const auto loaded = [&](const std::optional<formats::Firearm> &weapon) {
+		Gun gun;
+		if (weapon) {
+			gun.rounds = weapon->rounds;
+			gun.mode = firstMode(weapon->modes);
+			gun.reserve = static_cast<std::uint16_t>(std::clamp(weapon->magazines * weapon->rounds - weapon->rounds, 0, 0xFFFF));
+			gun.cone = rules::kRestingCone * weapon->cones[of(player.stance)].base;
+		}
+		return gun;
+	};
+	player.gun = loaded(arsenal.weapon);
+	player.other = loaded(arsenal.second);
+	player.grenades = {arsenal.grenades[0].count, arsenal.grenades[1].count};
+	player.medkits = arsenal.medkits;
+	player.parts = arsenal.player.whole;
+	player.armour = arsenal.player.armour;
+	for (Person &person : state.people) {
+		if (const Arsenal::Body *body = bodyOf(arsenal, person)) {
+			person.parts = body->whole;
+			person.armour = body->armour;
+		}
+	}
+}
+
+float pointsAt(const Arsenal &arsenal, const Player &player, float distance) {
+	const formats::Firearm &weapon = *weaponOf(arsenal, player);
+	const float near = weapon.effective, far = weapon.farthest, all = player.second ? arsenal.secondDamage : arsenal.damage;
+	if (distance > far) {
+		return 0;
+	}
+	return distance <= near ? all : all * (1 - (distance * distance - near * near) / (far * far - near * near));
+}
+
+void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points) { hurtBody(body, person, part, points); }
+
+void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points) { hurtBody(body, player, part, points * rules::kToPlayer); }
+
+float fragmentsAt(float away) {
+	std::size_t i = 1;
+	while (i + 1 < rules::kReach.size() && away > rules::kReach[i].away) {
+		++i;
+	}
+	const rules::Reach &a = rules::kReach[i - 1], &b = rules::kReach[i];
+	return a.fragments + (b.fragments - a.fragments) * std::clamp((away - a.away) / (b.away - a.away), 0.0f, 1.0f);
+}
+
+float throwSpeed(float held) {
+	std::size_t i = 1;
+	while (i + 1 < rules::kThrows.size() && held > rules::kThrows[i].held) {
+		++i;
+	}
+	const rules::Throw &a = rules::kThrows[i - 1], &b = rules::kThrows[i];
+	return a.speed + (b.speed - a.speed) * std::clamp((held - a.held) / (b.held - a.held), 0.0f, 1.0f);
+}
+
+void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &raw) {
+	state.shots.clear();
+	state.blasts.clear();
+	fly(ground, arsenal, state);
+	Player &player = state.player;
+	Gun &gun = player.gun;
+	// While the wheel is open the buttons choose from it.
+	const bool open = raw.mode && gun.modeHeld >= rules::kModeHeld;
+	const Input input = beside(player, raw);
+	const bool pressed = input.fire && !gun.heldFire;
+	const bool released = !raw.fire && gun.heldFire;
+	gun.heldFire = raw.fire;
+	if (!weaponOf(arsenal, player) || player.health <= 0) {
+		return;
+	}
+	if (open && !player.chosen) {
+		choose(arsenal, player, raw);
+	}
+	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	lock(ground, arsenal, state, input);
 
+	player.swap = std::max(player.swap - rules::kStep, 0.0f);
 	gun.wait = std::max(gun.wait - rules::kStep, 0.0f);
 	gun.ready = std::max(gun.ready - rules::kStep, 0.0f);
 	gun.reload = std::max(gun.reload - rules::kStep, 0.0f);
@@ -343,12 +547,29 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	if (input.mode) {
 		gun.modeHeld = std::min(gun.modeHeld + rules::kStep, rules::kModeHeld);
 	} else {
+		player.chosen = false;
 		if (gun.modeHeld > 0 && gun.modeHeld < rules::kModeHeld) {
 			gun.mode = modeAfter(weapon.modes, gun.mode);
 		}
 		gun.modeHeld = 0;
 	}
 
+	if (player.hands == Hands::Grenade || player.hands == Hands::OtherGrenade) {
+		gun.burst = 0;
+		if (player.swap > 0 || open) {
+			player.throwing = 0;
+		} else if (input.fire && (pressed || player.throwing > 0)) {
+			player.throwing = std::min(player.throwing + rules::kStep, rules::kThrows.back().held);
+		} else if (released && player.throwing > 0) {
+			throwOne(state);
+			player.throwing = 0;
+		}
+		return;
+	}
+	if (player.swap > 0) {
+		gun.burst = 0;
+		return;
+	}
 	if (pressed) {
 		// Who has it lowered raises it first.
 		if (gun.ready > 0) {
@@ -366,7 +587,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		shoot(ground, arsenal, state);
 		--gun.rounds;
 		gun.burst = gun.burst == kEndless ? gun.burst : static_cast<std::uint8_t>(gun.burst - 1);
-		gun.wait = weapon.interval;
+		gun.wait = harmless(arsenal, player) ? rules::kPump : weapon.interval;
 		gun.ready = rules::kReady;
 	}
 	if (gun.rounds == 0 && gun.reserve > 0) {

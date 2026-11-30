@@ -210,6 +210,262 @@ void testReloading() {
 	check(shots == 5 && state.player.gun.rounds == 0, "then there is nothing to shoot");
 }
 
+// With a second weapon whose shots do not kill, grenades and medkits.
+Arsenal makeFull() {
+	Arsenal out = makeArsenal();
+	out.second = rifle();
+	out.second->modes = formats::kSingle;
+	out.second->rounds = 8;
+	out.second->magazines = 8;
+	out.second->farthest = 225;
+	out.second->interval = 0.7f;
+	out.secondDamage = 0.035f;
+	out.grenades = {{{98, 110, 3}, {}}};
+	out.medkits = 5;
+	out.player = {{56, 14, 14, 210, 14, 14}, {70, 14, 14, 14, 14, 14}, false};
+	return out;
+}
+
+Input wheel(const std::function<void(Input &)> &more = {}) {
+	Input input;
+	input.mode = true;
+	if (more) {
+		more(input);
+	}
+	return input;
+}
+
+// Opens the wheel, presses something on it, lets go.
+void pick(const Ground &ground, const Arsenal &arsenal, State &state, const std::function<void(Input &)> &what) {
+	run(ground, arsenal, state, wheel(), 22);
+	run(ground, arsenal, state, wheel(what), 2);
+	run(ground, arsenal, state, {}, 1);
+}
+
+void testWheel() {
+	const Ground ground = flat();
+	const Arsenal arsenal = makeFull();
+	State state = scene(ground, arsenal, 100);
+	check(state.player.gun.rounds == 30 && state.player.other.rounds == 8 && state.player.other.reserve == 56, "both are full");
+	check(state.player.grenades == std::array<std::uint8_t, 2>{3, 0} && state.player.medkits == 5 && close(state.player.parts[kTorso], 210) && close(state.player.armour[kHead], 70), "and the rest");
+	pick(ground, arsenal, state, [](Input &i) { i.lock = true; });
+	check(state.player.second && state.player.hands == Hands::Second && state.player.gun.rounds == 8 && state.player.other.rounds == 30, "the second one");
+	check(state.player.gun.mode == formats::kSingle && state.player.other.mode == formats::kBurst, "the modes are as they were");
+	check(run(ground, arsenal, state, press(), 50).empty(), "not at once");
+	run(ground, arsenal, state, {}, 12);
+	check(run(ground, arsenal, state, press(), 2).size() == 1 && state.player.gun.rounds == 7 && state.people[0].health == 1, "up already, and it does not hurt");
+	check(state.people[0].armour == arsenal.bodies.at(kEnemy).armour , "nor the armour");
+	run(ground, arsenal, state, {}, 90);
+	check(run(ground, arsenal, state, press(), 2).empty(), "slow");
+	run(ground, arsenal, state, {}, 30);
+	check(run(ground, arsenal, state, press(), 2).size() == 1, "but not for ever");
+	pick(ground, arsenal, state, [](Input &i) { i.lock = true; });
+	check(state.player.swap == 0, "the same again changes nothing");
+	pick(ground, arsenal, state, [](Input &i) { i.strafe = true; });
+	check(!state.player.second && state.player.gun.rounds == 30 && state.player.other.rounds == 6, "back to the first");
+	check(state.player.lockedOn == kNobody, "what chooses does not lock");
+
+	// One choice for each time that it is opened.
+	run(ground, arsenal, state, {}, 100);
+	run(ground, arsenal, state, wheel(), 22);
+	run(ground, arsenal, state, wheel([](Input &i) { i.lock = true; }), 2);
+	run(ground, arsenal, state, wheel([](Input &i) { i.strafe = true; }), 2);
+	check(state.player.second, "only the first choice counts");
+	run(ground, arsenal, state, {}, 1);
+	// Nor when it is closed again in the same step.
+	state = scene(ground, arsenal, 100);
+	run(ground, arsenal, state, wheel(), 22);
+	Input late;
+	late.lock = true;
+	run(ground, arsenal, state, late, 2);
+	check(!state.player.second, "let go of, it is closed");
+	// What is pressed too soon is not for the wheel.
+	state = scene(ground, arsenal, 100);
+	run(ground, arsenal, state, wheel(), 10);
+	run(ground, arsenal, state, wheel([](Input &i) { i.lock = true; }), 2);
+	check(!state.player.second && state.player.lockedOn == 0, "before it is open they are for what they always are");
+	// While it is open the player is not told to do those things.
+	state = scene(ground, arsenal, 100);
+	run(ground, arsenal, state, wheel(), 22);
+	const Input all = wheel([](Input &i) { i.strafe = i.lock = i.stance = i.fire = i.reload = i.circle = true; });
+	check(beside(state.player, all) == wheel(), "masked");
+	check(beside(Player{}, all) == all, "not without it");
+	step(ground, state, all);
+	check(state.player.change == 0, "the stance stays");
+
+	// Without the thing there is nothing to choose.
+	Arsenal bare = makeArsenal();
+	state = scene(ground, bare, 100);
+	for (const auto &what : std::vector<std::function<void(Input &)>>{[](Input &i) { i.lock = true; }, [](Input &i) { i.fire = true; }, [](Input &i) { i.circle = true; }, [](Input &i) { i.reload = true; }}) {
+		pick(ground, bare, state, what);
+		check(state.player.hands == Hands::First && state.player.swap == 0, "nothing there");
+	}
+}
+
+void testMedkit() {
+	const Ground ground = flat();
+	const Arsenal arsenal = makeFull();
+	State state = scene(ground, arsenal, 100);
+	const auto use = [&] { pick(ground, arsenal, state, [](Input &i) { i.reload = true; }); };
+	use();
+	check(state.player.medkits == 5, "not for the healthy");
+	hurt(arsenal.player, state.player, kTorso, 100);
+	check(close(state.player.health, 1 - (55 - 13.86f) / 210, 1e-4f), "the player takes 0.55 of it");
+	hurt(arsenal.player, state.player, 4, 200);
+	check(state.player.parts[4] == 0 && state.player.health < 0.8f, "and has parts");
+	const auto armour = state.player.armour;
+	use();
+	check(state.player.health == 1 && state.player.parts == arsenal.player.whole && state.player.armour == armour && state.player.medkits == 4, "whole, but for the armour");
+	check(state.player.gun.rounds == 30 && state.player.gun.reload == 0, "and nothing is reloaded");
+	state.player.medkits = 0;
+	state.player.health = 0.5f;
+	use();
+	check(close(state.player.health, 0.5f), "none left");
+}
+
+void testGrenades() {
+	const Ground ground = flat();
+	const Arsenal arsenal = makeFull();
+	check(close(fragmentsAt(0), 12) && close(fragmentsAt(25), 12) && close(fragmentsAt(35), 3) && close(fragmentsAt(40), 2.5f) && close(fragmentsAt(109), 1), "by how far away");
+	check(close(throwSpeed(0), 115) && close(throwSpeed(0.2f), 124.1f) && close(throwSpeed(9), 238.7f), "by how long it is held");
+	const auto thrown = [&](State &state, int held) {
+		pick(ground, arsenal, state, [](Input &i) { i.fire = true; });
+		run(ground, arsenal, state, {}, 70);
+		run(ground, arsenal, state, press(), held);
+		run(ground, arsenal, state, {}, 1);
+	};
+	State state = scene(ground, arsenal, 500);
+	pick(ground, arsenal, state, [](Input &i) { i.fire = true; });
+	check(state.player.hands == Hands::Grenade && state.thrown.empty(), "in the hands");
+	run(ground, arsenal, state, press(), 30);
+	run(ground, arsenal, state, {}, 1);
+	check(state.thrown.empty() && state.player.grenades[0] == 3, "not at once");
+	// docs/re/weapons.md: a short press, crouching on level ground.
+	state = scene(ground, arsenal, 500);
+	thrown(state, 4);
+	check(state.thrown.size() == 1 && state.player.grenades[0] == 2 && state.player.gun.rounds == 30, "one is on its way");
+	float highest = 0, landed = 0;
+	int steps = 0;
+	const Vector from = state.thrown[0].position;
+	check(close(from[0], -5.9f, 0.3f) && close(from[1], 15.9f, 0.5f), "from over the shoulder");
+	while (!state.thrown.empty() && steps < 400) {
+		const Thrown one = state.thrown[0];
+		highest = std::max(highest, one.position[1]);
+		landed = landed == 0 && one.position[1] < 1 ? one.position[2] : landed;
+		run(ground, arsenal, state, {}, 1);
+		++steps;
+		if (!state.blasts.empty()) {
+			check(state.blasts[0][2] > landed && state.blasts[0][2] < landed + 25 && state.blasts[0][1] > -0.1f && state.blasts[0][1] < 1, "it bounces a little and lies");
+		}
+	}
+	check(std::abs(highest - 18.2f) < 0.5f && landed > 80 && landed < 100, "as high and as far as in the game: " + std::to_string(highest) + " " + std::to_string(landed));
+	check(steps > 150 && steps < 156, "goes off after 2.55 s");
+	state = scene(ground, arsenal, 500);
+	thrown(state, 150);
+	check(close(std::hypot(state.thrown[0].velocity[1], state.thrown[0].velocity[2]), 238.7f, 2), "thrown hard");
+	// Three, and then the rifle again.
+	state = scene(ground, arsenal, 500);
+	thrown(state, 4);
+	for (int i = 0; i < 2; ++i) {
+		run(ground, arsenal, state, press(), 4);
+		run(ground, arsenal, state, {}, 1);
+	}
+	check(state.thrown.size() == 3 && state.player.grenades[0] == 0 && state.player.hands == Hands::First, "all of them");
+	run(ground, arsenal, state, {}, 80);
+	check(!run(ground, arsenal, state, press(), 2).empty() || state.player.gun.ready > 0, "and the rifle is there again");
+
+	// What it does, by how far away they are.
+	const auto lost = [&](float away, const Ground &on) {
+		float sum = 0;
+		for (std::uint64_t i = 0; i < 40; ++i) {
+			State one = scene(on, arsenal, 500);
+			one.random = i;
+			one.player.position = {0, 0, -1000};
+			Person strong;
+			strong.type = kEnemy;
+			strong.asleep = false;
+			strong.position = {away, 0, 100};
+			strong.parts = arsenal.bodies.at(kEnemy).whole;
+			one.people = {strong};
+			one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
+			step(on, arsenal, one, {});
+			check(one.blasts.size() == 1 && one.thrown.empty(), "it goes off");
+			sum += 1 - one.people[0].health;
+		}
+		return sum / 40;
+	};
+	check(lost(15, ground) > 0.99f, "near by it kills");
+	const float near = lost(45, ground), far = lost(90, ground);
+	check(near > far + 0.1f && far > 0.4f, "farther away less: " + std::to_string(near) + " " + std::to_string(far));
+	check(lost(112, ground) == 0, "too far");
+	check(lost(40, flat({{{{20, -10, -500}, {20, -10, 500}, {20, 100, 500}, {20, 100, -500}}, 12}})) == 0, "behind a wall");
+	// The player too, and less.
+	state = scene(ground, arsenal, 500);
+	state.thrown = {{0, {0, 0.5f, 50}, {}, 0.001f}};
+	step(ground, arsenal, state, {});
+	check(state.player.health < 1 && state.player.health > 0.05f, "its own thrower: " + std::to_string(state.player.health));
+	state = scene(ground, arsenal, 500);
+	state.player.position = {0, 0, 0};
+	state.player.armour = {};
+	state.thrown = {{0, {0, 0.5f, 70}, {}, 0.001f}};
+	step(ground, arsenal, state, {});
+	check(state.player.health > 1 - 53.95f / 210 && state.player.health < 1, "by 0.55 of it");
+	// It comes to rest, and stays.
+	state = scene(ground, arsenal, 500);
+	thrown(state, 4);
+	run(ground, arsenal, state, {}, 140);
+	const Thrown lies = state.thrown[0];
+	run(ground, arsenal, state, {}, 5);
+	check(lies.velocity == Vector{} && state.thrown[0].position == lies.position, "lies still");
+	// Upwards, if one looks up.
+	state = scene(ground, arsenal, 500);
+	state.player.pitch += 0.5f;
+	thrown(state, 4);
+	check(state.thrown[0].velocity[1] > 60, "up");
+	// None left, and no more than there can be.
+	state = scene(ground, arsenal, 500);
+	state.player.hands = Hands::Grenade;
+	state.player.grenades = {};
+	run(ground, arsenal, state, press(), 3);
+	run(ground, arsenal, state, {}, 1);
+	check(state.thrown.empty(), "none left");
+	state.player.grenades = {1, 0};
+	state.thrown.assign(kMostThrown, Thrown{0, {0, 5, 400}, {}, 2});
+	run(ground, arsenal, state, press(), 3);
+	run(ground, arsenal, state, {}, 1);
+	check(state.thrown.size() == kMostThrown && state.player.grenades[0] == 1, "no more than there can be");
+	// After the last one the rifle has to be taken again.
+	state = scene(ground, arsenal, 500);
+	state.player.hands = Hands::Grenade;
+	state.player.grenades = {1, 0};
+	run(ground, arsenal, state, press(), 3);
+	run(ground, arsenal, state, {}, 1);
+	check(state.player.hands == Hands::First && close(state.player.swap, rules::kSwap), "the last one");
+	// A button that was down before does not throw.
+	state = scene(ground, arsenal, 500);
+	pick(ground, arsenal, state, [](Input &i) { i.fire = true; });
+	run(ground, arsenal, state, press(), 100);
+	run(ground, arsenal, state, {}, 1);
+	check(state.thrown.empty(), "held since before");
+	// A wall throws it back; what falls out of the level is gone.
+	const Ground walled = flat({wall(50, 0, 100)});
+	state = scene(walled, arsenal, 500);
+	state.thrown = {{0, {0, 12, 30}, {0, 20, 110}, 2}};
+	float most = 0;
+	for (int i = 0; i < 90 && !state.thrown.empty(); ++i) {
+		step(walled, arsenal, state, {});
+		most = state.thrown.empty() ? most : std::max(most, state.thrown[0].position[2]);
+	}
+	check(most < 50 && !state.thrown.empty() && state.thrown[0].position[2] < 48, "off a wall");
+	const Ground empty(std::vector<formats::CollisionPolygon>{});
+	state = start(empty, {0, 0, 0}, 0);
+	arm(arsenal, state);
+	state.thrown = {{0, {0, -rules::kLowest + 1, 0}, {0, -500, 0}, 2}, {7, {}, {}, 2}};
+	step(empty, arsenal, state, {});
+	step(empty, arsenal, state, {});
+	check(state.thrown.empty() && state.blasts.empty(), "out of the level, and what no one has");
+}
+
 // docs/re/weapons.md: what single hits took off in the game.
 void testHurting() {
 	const Arsenal arsenal = makeArsenal();
@@ -250,8 +506,8 @@ void testHurting() {
 	hurt(body, one, kTorso, 35);
 	check(close(one.health, 0.9621f) && close(one.armour[kTorso], 0.3f), "much armour");
 
-	check(close(pointsAt(arsenal, 450), 35) && close(pointsAt(arsenal, 800), 0) && pointsAt(arsenal, 800.1f) == 0, "by distance");
-	check(close(pointsAt(arsenal, 600), 35 * (1 - (600.f * 600 - 450 * 450) / (800.f * 800 - 450 * 450))), "in between");
+	check(close(pointsAt(arsenal, Player{}, 450), 35) && close(pointsAt(arsenal, Player{}, 800), 0) && pointsAt(arsenal, Player{}, 800.1f) == 0, "by distance");
+	check(close(pointsAt(arsenal, Player{}, 600), 35 * (1 - (600.f * 600 - 450 * 450) / (800.f * 800 - 450 * 450))), "in between");
 }
 
 void testHitting() {
@@ -512,11 +768,39 @@ void testArsenal() {
 		}
 		characters.types.push_back(type);
 	}
-	formats::Firearms firearms{{rifle()}, {{0, 0.4f}}};
+	formats::Firearms firearms{{rifle()}, {{0, 0.4f, 0, 0}}};
 	Arsenal made = arsenal(characters, firearms);
 	check(made.weapon && close(made.damage, 35) && made.bodies.size() == 6, "made");
 	check(!made.bodies.at(13).hostile && made.bodies.at(14).hostile && !made.bodies.at(15).hostile, "the teams and the unarmed are no targets");
 	check(close(made.bodies.at(12).whole[kTorso], 6) && close(made.bodies.at(12).armour[5], 12), "bodies");
+	formats::Firearm grenade = rifle(), smoke = rifle(), kit = rifle(), pistol = rifle();
+	grenade.name = 20;
+	grenade.sort = smoke.sort = formats::kGrenade;
+	grenade.magazines = 3;
+	grenade.rounds = 1;
+	grenade.damage = 1;
+	grenade.ammunition = 1;
+	smoke.name = 21;
+	kit.name = 22;
+	kit.sort = formats::kEquipment;
+	kit.magazines = 5;
+	kit.rounds = 1;
+	pistol.name = 2;
+	pistol.ammunition = 2;
+	formats::Firearms more{{rifle(), pistol, grenade, smoke, kit}, {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0.2f, 0, 0}}};
+	characters.types[0].items = {1, 2, 22, 20, 21};
+	made = arsenal(characters, more);
+	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
+	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[1].count == 0, "grenades that go off");
+	characters.types[0].items = {1, 2, 20, 20, 20, 20};
+	made = arsenal(characters, more);
+	check(made.grenades[0].count == 3 && made.grenades[1].count == 3, "two kinds at most");
+	characters.types[0].items = {1, 2, 22, 21, 20};
+	made = arsenal(characters, more);
+	check(made.grenades[0].count == 0 && made.grenades[1].count == 3, "each has its place");
+	check(close(made.player.whole[kTorso], 4) && close(made.player.armour[0], 7), "the player's body");
+	characters.types[0].items = {20, 1, 2};
+	check(!arsenal(characters, more).weapon, "the weapons come first");
 	characters.types[0].items = {9};
 	check(!arsenal(characters, firearms).weapon, "a weapon that is not there");
 	characters.types[0].items.clear();
@@ -561,6 +845,9 @@ void testAgain() {
 int main() {
 	testFiring();
 	testModes();
+	testWheel();
+	testMedkit();
+	testGrenades();
 	testReloading();
 	testHurting();
 	testHitting();

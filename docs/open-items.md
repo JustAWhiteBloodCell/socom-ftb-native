@@ -69,7 +69,7 @@
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
   parts are at the end of each ui spec.
-- **O21** Shooting ([re/weapons.md](re/weapons.md)): only the first of the player's items; what is on the wheel besides (a second weapon, grenades, medkits, binoculars) and scopes are not used. Where a
+- **O21** Shooting ([re/weapons.md](re/weapons.md)): of the wheel there are no binoculars, nor grenades that do not go off with fragments; it is not drawn, and neither are grenades on their way, explosions and another weapon in the hands. Scopes are not used. Where a
   shot starts, the shapes that are hit (everyone is hit as if standing), who counts as an enemy, and whom target lock takes are ours; it turns the player but not the camera's pitch. A long press
   for a second reload, as measured, is not modelled. Bullets are stopped by all that is collided with except water. There are no sounds, flashes, tracers or marks, and no animation of firing or reloading. Since what
   wakes people is not known, everyone within 600 can be hit. The dead lie in the pose of someone who is prone, at once. Nobody shoots at the player. `State::shots` is for those who will hear them. The damage of 35 points

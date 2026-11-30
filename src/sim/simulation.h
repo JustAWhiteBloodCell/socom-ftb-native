@@ -18,7 +18,8 @@ struct Input {
 	bool freeLook = false;  // right on the pad
 	bool fire = false;      // cross
 	bool reload = false;    // square, held for a moment
-	bool mode = false;      // left on the pad, for a moment
+	bool mode = false;      // left on the pad, for a moment; longer, it opens the wheel of what is carried
+	bool circle = false;
 	bool operator==(const Input &) const = default;
 };
 
@@ -41,6 +42,9 @@ struct Gun {
 };
 inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
+// What is in the hands.
+enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
+
 struct Player {
 	Vector position{};          // of the feet
 	std::array<float, 2> velocity{};  // to the right and back, in the player's own frame
@@ -58,7 +62,15 @@ struct Player {
 	bool freeLook = false;
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	float health = 1;                               // 0: dead
-	Gun gun;
+	Gun gun, other;   // the weapon in the hands, or that was before a grenade, and the one that is not
+	bool second = false;  // gun is the second one
+	Hands hands = Hands::First;
+	float swap = 0;       // how long changing what is in the hands still takes
+	float throwing = 0;   // how long the button has been held to throw
+	bool chosen = false;  // something, since the wheel was opened
+	std::array<std::uint8_t, 2> grenades{};
+	std::uint8_t medkits = 0;
+	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
 	bool operator==(const Player &) const = default;
@@ -85,6 +97,15 @@ inline constexpr std::size_t kMostPeople = 256;
 inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
 inline constexpr int kMostOfGroup = 64;
 inline constexpr float kMostHealth = 1000;
+// A grenade on its way.
+struct Thrown {
+	std::uint8_t sort = 0;  // which of the two that the player has
+	Vector position{}, velocity{};
+	float left = 0;         // until it goes off
+	bool operator==(const Thrown &) const = default;
+};
+inline constexpr std::size_t kMostThrown = 16;
+
 // A shot of the step that was. It is also what can be heard.
 struct Shot {
 	Vector from{}, to{};
@@ -102,6 +123,8 @@ struct State {
 	float done = 0;                                    // how long all objectives have been done
 	std::uint64_t random = 0;                          // of shots
 	std::vector<Shot> shots;                           // of the last step
+	std::vector<Thrown> thrown;
+	std::vector<Vector> blasts;                        // of the last step
 	bool operator==(const State &) const = default;
 };
 
@@ -110,6 +133,9 @@ struct State {
 
 // Goes on by one step.
 void step(const Ground &ground, State &state, const Input &input);
+
+// Without the buttons that choose something while the wheel is open.
+[[nodiscard]] Input beside(const Player &player, Input input);
 
 // What a stick byte means: -1 to 1, 0 in the dead zone.
 [[nodiscard]] float deflection(std::uint8_t byte);

@@ -43,9 +43,11 @@ sim::Input Controls::read() const {
 	const bool *keys = SDL_GetKeyboardState(nullptr);
 	const auto axis = [this](SDL_GamepadAxis which) { return gamepad_ != nullptr ? static_cast<int>(SDL_GetGamepadAxis(gamepad_, which)) : 0; };
 	const auto button = [this](SDL_GamepadButton which) { return gamepad_ != nullptr && SDL_GetGamepadButton(gamepad_, which); };
-	const bool left = keys[SDL_SCANCODE_Q], right = keys[SDL_SCANCODE_E];
+	// With the wheel they choose, and do not go anywhere.
+	const bool wheel = keys[SDL_SCANCODE_V];
+	const bool left = keys[SDL_SCANCODE_Q] && !wheel, right = keys[SDL_SCANCODE_E] && !wheel;
 	sim::Input input;
-	input.strafe = left || right || button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+	input.strafe = left || right || (wheel && keys[SDL_SCANCODE_Q]) || button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
 	input.stickX = byteOf(axis(SDL_GAMEPAD_AXIS_LEFTX), left || keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT], right || keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT]);
 	input.stickY = byteOf(axis(SDL_GAMEPAD_AXIS_LEFTY), keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP], keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]);
 	input.lock = keys[SDL_SCANCODE_LSHIFT] || button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
@@ -53,7 +55,8 @@ sim::Input Controls::read() const {
 	input.freeLook = keys[SDL_SCANCODE_F] || button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
 	input.fire = keys[SDL_SCANCODE_SPACE] || button(SDL_GAMEPAD_BUTTON_SOUTH);
 	input.reload = keys[SDL_SCANCODE_R] || button(SDL_GAMEPAD_BUTTON_WEST);
-	input.mode = keys[SDL_SCANCODE_V] || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+	input.circle = keys[SDL_SCANCODE_G] || button(SDL_GAMEPAD_BUTTON_EAST);
+	input.mode = wheel || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
 	return input;
 }
 

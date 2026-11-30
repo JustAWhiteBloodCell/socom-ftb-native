@@ -43,19 +43,36 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
 	archive(p.health);
-	auto &gun = p.gun;
-	archive(gun.rounds);
-	archive(gun.reserve);
-	archive(gun.cone);
-	archive(gun.settle);
-	archive(gun.wait);
-	archive(gun.ready);
-	archive(gun.reload);
-	archive(gun.reloadHeld);
-	archive(gun.modeHeld);
-	archive(gun.mode);
-	archive(gun.burst);
-	archive(gun.heldFire);
+	for (auto *one : {&p.gun, &p.other}) {
+		auto &gun = *one;
+		archive(gun.rounds);
+		archive(gun.reserve);
+		archive(gun.cone);
+		archive(gun.settle);
+		archive(gun.wait);
+		archive(gun.ready);
+		archive(gun.reload);
+		archive(gun.reloadHeld);
+		archive(gun.modeHeld);
+		archive(gun.mode);
+		archive(gun.burst);
+		archive(gun.heldFire);
+	}
+	archive(p.second);
+	archive(p.hands);
+	archive(p.swap);
+	archive(p.throwing);
+	archive(p.chosen);
+	for (auto &value : p.grenades) {
+		archive(value);
+	}
+	archive(p.medkits);
+	for (auto &value : p.parts) {
+		archive(value);
+	}
+	for (auto &value : p.armour) {
+		archive(value);
+	}
 	archive(p.lockedOn);
 	archive(p.lockTurn);
 	archive.length(state.people, kMostPeople);
@@ -89,6 +106,23 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(shot.who);
+	}
+	archive.length(state.thrown, kMostThrown);
+	for (auto &one : state.thrown) {
+		archive(one.sort);
+		for (auto &value : one.position) {
+			archive(value);
+		}
+		for (auto &value : one.velocity) {
+			archive(value);
+		}
+		archive(one.left);
+	}
+	archive.length(state.blasts, kMostThrown);
+	for (auto &at : state.blasts) {
+		for (auto &value : at) {
+			archive(value);
+		}
 	}
 }
 
@@ -184,6 +218,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Stance::Prone);
 			value = good ? static_cast<Stance>(raw) : Stance::Standing;
+		} else if constexpr (std::is_same_v<T, Hands>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Hands::OtherGrenade);
+			value = good ? static_cast<Hands>(raw) : Hands::First;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}

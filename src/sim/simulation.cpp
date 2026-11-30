@@ -248,9 +248,17 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	return state;
 }
 
-void step(const Ground &ground, State &state, const Input &input) {
+Input beside(const Player &player, Input input) {
+	if (player.gun.modeHeld >= rules::kModeHeld) {
+		input.strafe = input.lock = input.stance = input.fire = input.reload = input.circle = false;
+	}
+	return input;
+}
+
+void step(const Ground &ground, State &state, const Input &raw) {
 	++state.tick;
 	Player &player = state.player;
+	const Input input = beside(player, raw);
 
 	if (player.change > 0) {
 		player.change -= rules::kStep;

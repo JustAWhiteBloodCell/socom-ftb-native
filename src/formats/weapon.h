@@ -21,6 +21,7 @@ struct Firearm {
 		bool operator==(const Cone &) const = default;
 	};
 	std::uint32_t name = 0;
+	std::uint32_t sort = 0;      // as PRIMARY
 	std::size_t ammunition = 0;  // its place in the list
 	float damage = 0;            // times that of the ammunition
 	std::uint16_t magazines = 0, rounds = 0;  // and how many rounds one takes
@@ -30,11 +31,13 @@ struct Firearm {
 	float settle = 0;            // seconds before the cone gets smaller
 	std::array<Cone, 3> cones{};  // standing, crouching, prone
 };
+inline constexpr std::uint32_t kGrenade = 0x55A51DAB, kEquipment = 0x97FACB6C;  // sorts, CRC-32 of texts that are not known
 inline constexpr std::uint8_t kSingle = 1, kBurst = 4, kAutomatic = 8;
 
 struct Ammunition {
 	std::uint32_t name = 0;
 	float damage = 0;
+	float blast = 0, radius = 0;  // of what goes off
 };
 
 struct Firearms {

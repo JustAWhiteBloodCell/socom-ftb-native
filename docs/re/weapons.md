@@ -90,7 +90,35 @@ torso's points over its whole.
 | A shot then hits though the enemy is up to 26 lower | confirmed |
 | Who of several is chosen, whether a wall prevents it, and what the camera's pitch does | unknown |
 
+## The wheel
+
+`tools/harness/watch_combat_wheel.py`, 27 of 27 claims, in the second mission. The player's items there are the rifle, SUPER90nl (a shotgun that does
+not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shotgun, in two HK5 (confirmed). The names' texts are in the files. An item's class, at 1A4 of a weapon, is
+55A51DAB for grenades and 97FACB6C for what is used up and is no weapon (likely).
+
+| Finding | Confidence |
+|---|---|
+| Left held for 0.35 s or more opens it; then L, R, cross, circle, square and triangle choose, 20 ms are enough. At 0.25 s it is not open | confirmed |
+| What is chosen can be used about 1 s later (0.7 no, 1.2 yes) and is up already | confirmed |
+| The second weapon fires once for a press; the next 1.8 to 2.1 s later, though its parameter 18 says 699 ms | confirmed |
+| A shot of it on a hostage at 20, 60 and 100 takes neither points nor armour. Its ammunition's damage is 1 thousandth | confirmed |
+| The hostage was in state 1B after it, and not after one that went elsewhere | one-off |
+| A medkit is used when it is chosen, and gives all points back at once, but not the armour. There are 5 | confirmed; 5 from the screen |
+| Grenades: 3 of each | confirmed for the M67 |
+| Cross held and let go of throws. The speed goes from 115 for a tap to 239 for 1.8 s: 143 at 0.5, 169 at 0.9, 200 at 1.3 | confirmed |
+| It leaves about 6 to the right and 2.7 over the eye (crouching), 11 degrees up, and falls by 98 a second each second | confirmed |
+| Looking up by 30 degrees it goes higher; looking down by 24 it goes as at level | one-off |
+| On the ground it goes on at a quarter of its speed, and lies soon | confirmed |
+| It goes off 2.55 s after it was let go of | confirmed |
+| Within 110 someone is hit by fragments of **98** points each, in various parts: 12 or 13 up to 25 away, 4 at 32, 3 at 35, 2 at 45, 1 from 60 on. Beyond 110 none | confirmed, the numbers for one throw each |
+| The ammunition's 198 has 110 in its upper half and 700 in its lower: the radius, and 98 is 35 x 0.7 x 4 | likely |
+| The player loses **0.55** of what others do: 53.9. With that, enemies' hits of 0.11 and 0.074 of 210 are 35 x 1.2 and 35 x 0.8, weapons of 3000 and 2000 | confirmed for the first; likely |
+| What Mark 141, smoke and gas do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+
 ## What is ours
+
+That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Grenades that do not go off with
+fragments, and binoculars, are not carried.
 
 Where shots begin (beside the player, on the reticle's line), the shapes of a body, that everyone stands, that only those in sight are locked on
 to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water.

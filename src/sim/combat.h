@@ -16,8 +16,16 @@ struct Arsenal {
 		bool hostile = false;  // to the player: what target lock is for
 		bool operator==(const Body &) const = default;
 	};
-	std::optional<formats::Firearm> weapon;  // the player's
-	float damage = 0;                        // of a shot of it, in points, near by
+	struct Grenade {
+		float points = 0;  // of one fragment
+		float radius = 0;
+		std::uint8_t count = 0;
+	};
+	std::optional<formats::Firearm> weapon, second;  // the player's
+	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
+	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
+	std::uint8_t medkits = 0;
+	Body player;
 	std::map<std::uint32_t, Body> bodies;    // by type of character
 };
 
@@ -32,8 +40,19 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 
 // Takes points off one part of someone.
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points);
+// The player, who takes less of it.
+void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points);
 
-// What a shot of a weapon does at a distance, in points.
-[[nodiscard]] float pointsAt(const Arsenal &arsenal, float distance);
+// The weapon in the player's hands, or that was before a grenade.
+[[nodiscard]] const std::optional<formats::Firearm> &weaponOf(const Arsenal &arsenal, const Player &player);
+
+// What a shot of it does at a distance, in points.
+[[nodiscard]] float pointsAt(const Arsenal &arsenal, const Player &player, float distance);
+
+// How many fragments of a grenade reach someone, if any do.
+[[nodiscard]] float fragmentsAt(float away);
+
+// The speed of a throw, by how long the button was held.
+[[nodiscard]] float throwSpeed(float held);
 
 }  // namespace socom::sim

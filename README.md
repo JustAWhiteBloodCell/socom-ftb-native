@@ -40,7 +40,7 @@ its owners and is not covered by the license below.
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Scripts, variables and objectives run: after the same time 155 of 156 blocks of scripts are where the game's are, in four missions ([spec](docs/re/story.md)). A test program takes missions 1 to 3 to their ends. By hand enemies can be shot; not yet charges, restraining or photos. `F1` shows the objectives |
 | Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. They do nothing yet but be shot. Which of the possible ones are there is chosen by a seed |
-| Shooting | The player's rifle: bursts and single shots, reloading, scatter, damage by part of the body, armour and distance, and target lock, with the weapons' numbers from the disc ([spec](docs/re/weapons.md)), measured live on one rifle. The dead lie down. No other weapons, grenades, sounds or effects, and nobody shoots back |
+| Shooting | The player's weapons from the wheel, grenades and medkits. The rifle: bursts and single shots, reloading, scatter, damage by part of the body, armour and distance, and target lock, with the weapons' numbers from the disc ([spec](docs/re/weapons.md)), measured live on one rifle. The dead lie down. Grenades are not drawn; no smoke, stun or gas, sounds or effects, and nobody shoots back |
 | What others do, sound, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
@@ -80,7 +80,7 @@ Walk about, as the player of a mission and from where it starts:
 tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
-W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, Space to fire, R held to reload, V for bursts or single shots, 1 2 3 for the speed, F5 and F9 to
+W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, Space to fire, R held to reload, V for bursts or single shots or, held, the wheel (Q and Shift weapons, Space and G grenades, R medkit), 1 2 3 for the speed, F5 and F9 to
 save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), H the HUD, Tab the map (W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to you), P pauses (up, down, Enter), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
 
 Play the menus, from the main lobby:
