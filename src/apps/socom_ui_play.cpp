@@ -4,6 +4,7 @@
 //     host PREFIX            names that start with it and _ are the program's
 //     give NAME VALUE        what one of those is
 //     open MOVIE             its name without .swf. From the next step on it plays, after those that are open
+//     session MOVIE          a movie that opens others itself. Then there is one "frame all" for each step
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
 // of the program's variables that the movie sets.
@@ -15,13 +16,13 @@
 #include <sstream>
 
 #include "assets/interface.h"
-#include "ui/player.h"
+#include "ui/session.h"
 
 using namespace socom;
 
 namespace {
 
-class ScriptHost final : public ui::Host {
+class ScriptHost final : public ui::Host, public ui::Outside {
 public:
 	std::set<std::string> prefixes;
 	std::map<std::string, std::string> given;
@@ -51,6 +52,16 @@ private:
 		return end != std::string_view::npos && prefixes.contains(std::string(name.substr(0, end)));
 	}
 };
+
+void print(const std::vector<ui::Draw> &draws) {
+	for (const ui::Draw &draw : draws) {
+		std::printf("%d %d %d %d %d", draw.texture ? static_cast<int>(*draw.texture) : -1, draw.color[0], draw.color[1], draw.color[2], draw.color[3]);
+		for (const ui::Vertex &v : draw.vertices) {
+			std::printf(" %.3f %.3f", static_cast<double>(v.x), static_cast<double>(v.y));
+		}
+		std::printf("\n");
+	}
+}
 
 int fail(const std::string &what) {
 	std::fprintf(stderr, "%s\n", what.c_str());
@@ -83,6 +94,8 @@ int main(int argc, char **argv) {
 		ui::PlayerState state;
 	};
 	std::vector<Open> open;
+	const ui::Session session(*entry, &*texts);
+	std::optional<ui::SessionState> together;
 	ScriptHost host;
 	std::string line;
 	while (std::getline(script, line)) {
@@ -95,6 +108,11 @@ int main(int argc, char **argv) {
 			host.prefixes.insert(what);
 		} else if (kind == "give") {
 			host.given[what] = value;
+		} else if (kind == "session") {
+			together.emplace();
+			if (!session.open(*together, what)) {
+				return fail("no movie " + what);
+			}
 		} else if (kind == "open") {
 			const std::string name = what + ".swf";
 			const auto hash = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(name.data()), name.size()));
@@ -105,27 +123,31 @@ int main(int argc, char **argv) {
 			open.push_back({what, ui::Player(*entry, *movie, &*texts), {}});
 		} else if (kind == "step") {
 			const auto pressed = static_cast<std::uint32_t>(std::stoul(what, nullptr, 16));
-			for (auto &[name, player, state] : open) {
-				player.step(state, pressed, host);
-				// What is saved has to come back as it was.
-				const auto again = player.load(player.save(state));
-				if (!again || *again != state) {
-					return fail(name + ": the state did not come back: " + (again ? std::string("it differs") : again.error()));
+			if (together) {
+				const auto draws = session.step(*together, pressed, host);
+				const auto again = session.load(session.save(*together));
+				if (!again || *again != *together) {
+					return fail("the state did not come back: " + (again ? std::string("it differs") : again.error()));
 				}
+				if (!draws) {
+					return fail(draws.error().message);
+				}
+				std::printf("frame all\n");
+				print(*draws);
 			}
 			for (auto &[name, player, state] : open) {
-				std::printf("frame %s\n", name.c_str());
+				player.advance(state);
 				const auto draws = player.draw(state, host);
 				if (!draws) {
 					return fail(draws.error().message);
 				}
-				for (const ui::Draw &draw : *draws) {
-					std::printf("%d %d %d %d %d", draw.texture ? static_cast<int>(*draw.texture) : -1, draw.color[0], draw.color[1], draw.color[2],
-								draw.color[3]);
-					for (const ui::Vertex &v : draw.vertices) {
-						std::printf(" %.3f %.3f", static_cast<double>(v.x), static_cast<double>(v.y));
-					}
-					std::printf("\n");
+				std::printf("frame %s\n", name.c_str());
+				print(*draws);
+				player.act(state, pressed, host);
+				// What is saved has to come back as it was.
+				const auto again = player.load(player.save(state));
+				if (!again || *again != state) {
+					return fail(name + ": the state did not come back: " + (again ? std::string("it differs") : again.error()));
 				}
 			}
 		} else {

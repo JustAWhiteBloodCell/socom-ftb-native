@@ -30,7 +30,7 @@ its owners and is not covered by the license below.
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). The engine plays menus and answers buttons as PPSSPP does, frame by frame in seven of them; no program shows them yet |
+| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). `socom_menu` plays the menus with keyboard or gamepad: movies open, close and ask by themselves, and 1,379 of 1,382 frames of three walks are drawn as in PPSSPP. No sound, scripts, profiles or network behind them, so the campaign cannot be entered; no HUD |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
@@ -81,6 +81,15 @@ tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 
 W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to
 save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
+
+Play the menus, from the main lobby:
+
+```bash
+tools/menu.sh /path/to/disc.iso
+```
+
+Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select, R starts over, M changes the look,
+Escape quits. What the menus asked for that the engine cannot do yet is told at the end.
 
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has

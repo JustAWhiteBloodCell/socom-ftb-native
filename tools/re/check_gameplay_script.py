@@ -16,6 +16,7 @@ from check_gameplay_zrdr import entries  # noqa: E402
 BLOCK_HEADER, COMMANDS = 0x1C, 172
 IF, ELSEIF, ELSE, ENDIF, WHILE, END_WHILE, VALVE, WAIT_UNTIL = 0x04, 0x05, 0x06, 0x07, 0x2C, 0x2D, 0x63, 0x12
 RECORD = 100
+ACTIVE_STATE, ITSELF = 0x14, (0xF9, 0xFA)
 
 
 def u32(entry, at):
@@ -61,6 +62,14 @@ def blocks(entry, animation):
             raise ValueError("a block is outside")
         yield at, length
         at += length
+
+
+def objects_of(entry, animation):
+    """The symbol numbers of an animation's objects, or None."""
+    count, at = entry[animation + 0x3A], u32(entry, animation + 0x44)
+    if count and at + 8 * count > len(entry):
+        return None
+    return [u32(entry, at + 8 * i) >> 8 & 0xFF for i in range(count)]
 
 
 def commands(entry, at, end, bits=4):
@@ -112,6 +121,8 @@ def main():
                 totals["animations"] += 1
                 own = locals_of(entry, animation)
                 claim(all(i < len(names) for i in own) and len(set(own)) == len(own), "an animation's symbols are different and in the entry's list")
+                objects = objects_of(entry, animation)
+                claim(objects is not None and all(o < len(own) for o in objects), "an animation's objects are in the entry and name its symbols")
                 try:
                     parts = list(blocks(entry, animation))
                 except ValueError:
@@ -162,6 +173,12 @@ def main():
                             claim(inside is not None, "the conditions of IF, ELSEIF, WHILE and WAIT_UNTIL are commands that use it up")
                             for _, kind, _, _ in inside or ():
                                 totals[f"conditions that are VALVE"] += kind == VALVE
+                        if op == ACTIVE_STATE and objects is not None:
+                            which, state = u32(entry, c + 4) >> 16, u32(entry, c + 4) & 0xFFFF
+                            claim(state in (0, 1), "OBJECT_ACTIVE_STATE is given 0 or 1")
+                            claim(which in ITSELF or which < len(objects) and names[own[objects[which]]] != 0,
+                                  "OBJECT_ACTIVE_STATE names an object of its animation, or F9 or FA")
+                            totals["OBJECT_ACTIVE_STATE of the animation's objects"] += which < len(objects)
                         if op == VALVE:
                             claim(u32(entry, c + 4) < len(own), "VALVE names one of the animation's symbols")
                     claim(balanced and not nest, "IF and WHILE nest properly in a block")

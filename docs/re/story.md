@@ -20,9 +20,8 @@ began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has 
 
 - `END_WHILE` goes back to its `WHILE` and rests there until the next frame (confirmed: blocks were seen at it).
 - `LOOP` (10) with 1 and FFFFFFFF begins its block anew, for ever (likely: scripts that end with it still ran after more than 43 s).
-- `BREAK` (31) leaves the innermost loop (likely: no block was seen to disagree).
 - 7E prints a text and nothing else (likely: its operands are text).
-- `CALL_ANIMATION` starts the script named by byte 3 of its first operand. Whether one that runs is started again is unknown.
+- Whether CALL_ANIMATION starts a script again that runs is unknown. The engine does not.
 - `INSTATE` other than 16, and `INVIEW`, are not in the engine.
 
 **The variable a script is for.** A `VALVE` with 3 in the second byte of its kind means a variable that the script does not name: symbol 0 in all 1,494 uses (confirmed).

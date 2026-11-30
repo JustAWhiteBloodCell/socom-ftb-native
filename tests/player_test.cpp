@@ -7,6 +7,7 @@
 #include <string>
 
 #include "movie_builder.h"
+#include "movie_code.h"
 #include "ui/code.h"
 #include "ui/player.h"
 
@@ -47,65 +48,18 @@ public:
 	void call(std::string_view command, std::string_view argument) override { calls.push_back(std::string(command) + " " + std::string(argument)); }
 };
 
-// Code, with the movie's strings as it goes.
-class Code {
-public:
-	explicit Code(std::string &strings) : strings_(strings) {}
-	Code &push(const std::string &text) { return op(0x96).raw("\0", 1).number(string(text)); }
-	Code &push(const char *text) { return push(std::string(text)); }
-	Code &push(int value) { return push(static_cast<double>(value)); }
-	Code &push(double value) { return op(0x96).raw("\1", 1).number(std::bit_cast<std::uint32_t>(static_cast<float>(value))); }
-	Code &pushHash(std::uint32_t which) { return op(0x96).raw("\0", 1).number(which << 16); }
-	Code &op(int code) {
-		bytes += static_cast<char>(code);
-		return *this;
-	}
-	Code &url(const std::string &what, const std::string &argument) { return op(0x83).number(string(what)).number(string(argument)); }
-	Code &target(const std::string &name) { return op(0x8B).number(string(name)); }
-	Code &label(const std::string &name) { return op(0x8C).number(string(name)); }
-	Code &frame(int n) { return op(0x81).half(n); }
-	Code &jump(int by) { return op(0x99).half(by); }
-	Code &jumpIf(int by) { return op(0x9D).half(by); }
-	Code &gotoExpression(int play) { return op(0x9F).raw(play != 0 ? "\1" : "\0", 1); }
-	Code &url2() { return op(0x9A).raw("\0", 1); }
-	Code &end() { return op(0); }
-	std::string bytes;
-
-private:
-	Code &raw(const char *data, std::size_t size) {
-		bytes.append(data, size);
-		return *this;
-	}
-	Code &number(std::uint32_t v) {
-		for (int i = 0; i < 4; ++i) {
-			bytes += static_cast<char>(v >> (8 * i));
-		}
-		return *this;
-	}
-	Code &half(int v) {
-		bytes += static_cast<char>(v);
-		bytes += static_cast<char>(v >> 8);
-		return *this;
-	}
-	std::uint32_t string(const std::string &text) {
-		std::size_t at = 0;
-		while (at < strings_.size()) {
-			const std::string here = strings_.c_str() + at;
-			if (here == text) {
-				return static_cast<std::uint32_t>(at);
-			}
-			at += here.size() + 1;
-		}
-		strings_ += text + '\0';
-		return static_cast<std::uint32_t>(at);
-	}
-	std::string &strings_;
-};
-
 int nameOf(std::string &strings, const std::string &text) {
 	// As Code puts it there.
 	const Code code = Code(strings).label(text);
 	return static_cast<unsigned char>(code.bytes[1]) | static_cast<unsigned char>(code.bytes[2]) << 8;
+}
+
+// What has to happen before the next picture: what came of the last one, then the timelines.
+void frame(const ui::Player &player, PlayerState &state, std::uint32_t pressed, ui::Host &host) {
+	if (state.started) {
+		player.act(state, pressed, host);
+	}
+	player.advance(state);
 }
 
 struct Loaded {
@@ -135,8 +89,8 @@ Value result(const std::function<void(Code &)> &write, TestHost &host, std::uint
 	m.main.code = {{0, -1, code.bytes}};
 	const Loaded loaded = load(m);
 	PlayerState state;
-	loaded.player().step(state, 0, host);
-	loaded.player().step(state, 0, host);
+	frame(loaded.player(), state, 0, host);
+	frame(loaded.player(), state, 0, host);
 	if (problems != nullptr) {
 		*problems = state.problems;
 	}
@@ -214,8 +168,8 @@ void testOpcodes() {
 	cut.main.code = {{0, -1, std::string("\x96\0\0", 3)}};
 	const Loaded loaded = load(cut);
 	PlayerState state;
-	loaded.player().step(state, 0, host);
-	loaded.player().step(state, 0, host);
+	frame(loaded.player(), state, 0, host);
+	frame(loaded.player(), state, 0, host);
 	check(state.problems == 1, "cut code");
 }
 
@@ -244,7 +198,7 @@ std::vector<int> frames(const Loaded &loaded, int steps) {
 	PlayerState state;
 	std::vector<int> out;
 	for (int i = 0; i < steps; ++i) {
-		loaded.player().step(state, 0, host);
+		frame(loaded.player(), state, 0, host);
 		out.push_back(state.root.frame);
 	}
 	return out;
@@ -272,7 +226,7 @@ void testTimelines() {
 	check(frames(movie(6, {{1, [](Code &c) { c.push(3).gotoExpression(1); }}}), 4) == Frames{0, 1, 2, 3}, "by expression, from 1");
 	check(frames(movie(6, {{1, [](Code &c) { c.push("f4").gotoExpression(0); }}, {4, [](Code &) {}}}), 4) == Frames{0, 1, 4, 4}, "by expression, a label");
 	check(frames(movie(6, {{1, [](Code &c) { c.frame(6); }}}), 4) == Frames{0, 1, 2, 3}, "goto past the end does nothing");
-	check(frames(movie(6, {{1, [](Code &c) { c.label("nowhere"); }}}), 4) == Frames{0, 1, 2, 3}, "goto to no label does nothing");
+	check(frames(movie(6, {{1, [](Code &c) { c.label("nowhere").op(0x06); }}}), 4) == Frames{0, 1, 1, 1}, "goto to no label stays, and goes there again");
 	check(frames(movie(6, {{1, [](Code &c) { c.op(0x04); }}, {2, [](Code &c) { c.op(0x05); }}}), 4) == Frames{0, 1, 2, 1}, "next and previous");
 
 	// A frame that sends to itself runs its code each time.
@@ -285,7 +239,7 @@ void testTimelines() {
 	TestHost host;
 	PlayerState state;
 	for (int i = 0; i < 6; ++i) {
-		loop.player().step(state, 0, host);
+		frame(loop.player(), state, 0, host);
 	}
 	check(state.root.frame == 1 && toText(state.variables["n"]) == "4", "idle: " + toText(state.variables["n"]));
 
@@ -295,7 +249,7 @@ void testTimelines() {
 	const Loaded single = load(m);
 	PlayerState once;
 	for (int i = 0; i < 4; ++i) {
-		single.player().step(once, 0, host);
+		frame(single.player(), once, 0, host);
 	}
 	check(toText(once.variables["n"]) == "1", "code of an only frame");
 }
@@ -325,16 +279,19 @@ void testClips() {
 	const ui::Player player = loaded.player();
 	TestHost host;
 	PlayerState state;
-	const auto step = [&](std::uint32_t pressed = 0) { player.step(state, pressed, host); };
+	const auto step = [&](std::uint32_t pressed = 0) { frame(player, state, pressed, host); };
 	step();
 	check(state.root.children.size() == 1 && state.root.children[0].children.size() == 1 && state.root.children[0].thing == 3, "clips are made");
 	const auto drawn = [&] { return player.draw(state, host)->size(); };
 	check(drawn() == 1, "a clip in a clip is drawn");
 	step(0x10);
-	check(state.root.children.size() == 2 && toText(state.variables["pressed"]) == "A" && !state.variables.contains("other"), "a button's handler, once the button is there");
-	check(state.root.children[0].frame == 0 && state.root.children[0].sent, "what a handler sends on goes a frame later");
+	check(state.root.children.size() == 2 && !state.variables.contains("pressed"), "no handler before the button is drawn");
+	check(drawn() == 1, "a text of nothing");
+	player.act(state, 0x10, host);
+	check(toText(state.variables["pressed"]) == "A" && !state.variables.contains("other"), "a button's handler");
+	check(state.root.children[0].frame == 0 && state.root.children[0].sent, "what a handler sends on goes in the next frame");
 	check(drawn() == 2, "a text shows what a handler set");
-	step();
+	player.advance(state);
 	check(state.root.frame == 2 && state.root.children[0].frame == 1, "sent by a handler");
 	check(state.root.children[0].children[0].frame == 0 && !state.root.children[0].alpha, "code of a frame is not seen in it");
 	step();
@@ -359,10 +316,10 @@ void testClips() {
 	const Loaded changed = load(m);
 	PlayerState s;
 	for (int i = 0; i < 3; ++i) {
-		changed.player().step(s, 0, host);
+		frame(changed.player(), s, 0, host);
 	}
 	const auto before = changed.player().draw(s, host);
-	changed.player().step(s, 0, host);
+	frame(changed.player(), s, 0, host);
 	const auto after = changed.player().draw(s, host);
 	check(before && after && (*before)[0].color[3] == 255 && (*after)[0].color[3] == 127 && (*after)[0].vertices[0].x == 200 &&
 			  (*after)[0].vertices[0].y == 400 && (*after)[0].vertices[1].x == 500 && (*after)[0].vertices[2].y == 450, "properties");
@@ -370,7 +327,7 @@ void testClips() {
 	const Loaded hidden = load(m);
 	PlayerState h;
 	for (int i = 0; i < 4; ++i) {
-		hidden.player().step(h, 0, host);
+		frame(hidden.player(), h, 0, host);
 	}
 	check(h.root.children.size() == 2 && hidden.player().draw(h, host)->empty(), "hidden");
 	check(!h.root.children[0].visible, "flag");
@@ -383,7 +340,7 @@ void testClips() {
 	PlayerState c;
 	std::vector<int> at;
 	for (int i = 0; i < 4; ++i) {
-		coming.player().step(c, 0, host);
+		frame(coming.player(), c, 0, host);
 		at.push_back(c.root.children.empty() ? -1 : c.root.children[0].frame);
 	}
 	check(at == std::vector<int>{0, 1, -1, 0}, "same clip, no clip, new clip");
@@ -391,7 +348,7 @@ void testClips() {
 	const Loaded other = load(m);
 	PlayerState o;
 	for (int i = 0; i < 3; ++i) {
-		other.player().step(o, 0, host);
+		frame(other.player(), o, 0, host);
 	}
 	check(o.root.children[0].thing == 3 && o.root.children[0].frame == 0 && o.root.children[0].children.size() == 1, "another clip is new");
 
@@ -404,7 +361,7 @@ void testClips() {
 	PlayerState n;
 	std::vector<int> there;
 	for (int i = 0; i < 4; ++i) {
-		named.player().step(n, 0, host);
+		frame(named.player(), n, 0, host);
 		there.push_back(n.root.children[0].frame);
 	}
 	check(there == std::vector<int>{0, 0, 0, 1}, "a name from the key that gives it");
@@ -427,7 +384,7 @@ void testLimits() {
 	const Loaded bomb = load(m);
 	TestHost host;
 	PlayerState state;
-	bomb.player().step(state, 0, host);
+	frame(bomb.player(), state, 0, host);
 	check(state.problems > 0, "too many clips");
 	m = {};
 	for (int i = 0; i < 5000; ++i) {
@@ -437,8 +394,8 @@ void testLimits() {
 	m.main.layers = {{1, {{0, 5000, 0, 0}}}};
 	const Loaded chain = load(m);
 	PlayerState deep;
-	chain.player().step(deep, 0, host);
-	chain.player().step(deep, 0, host);
+	frame(chain.player(), deep, 0, host);
+	frame(chain.player(), deep, 0, host);
 	std::size_t depth = 0;
 	for (const Instance *i = &deep.root; !i->children.empty(); i = &i->children[0]) {
 		++depth;
@@ -453,7 +410,7 @@ void testSave() {
 	TestHost host;
 	PlayerState state;
 	for (int i = 0; i < 5; ++i) {
-		player.step(state, i == 2 ? 0x30 : 0, host);
+		frame(player, state, i == 2 ? 0x30 : 0, host);
 	}
 	state.variables["number"] = 0.1;
 	state.root.children[0].x = -3.25;
@@ -466,8 +423,8 @@ void testSave() {
 		return;
 	}
 	for (int i = 0; i < 4; ++i) {
-		player.step(state, 0x10, host);
-		player.step(*again, 0x10, host);
+		frame(player, state, 0x10, host);
+		frame(player, *again, 0x10, host);
 	}
 	check(*again == state, "and goes on alike");
 	std::size_t loadedCut = 0;
@@ -502,9 +459,9 @@ void testSave() {
 		}
 		if (auto wild = player.load(copy)) {
 			++survived;
-			player.step(*wild, 0xFFFF, host);
+			frame(player, *wild, 0xFFFF, host);
 			(void)player.draw(*wild, host);
-			player.step(*wild, 0, host);
+			frame(player, *wild, 0, host);
 		}
 	}
 	check(survived > 50 && survived < 19'000, "damaged states that load: " + std::to_string(survived));
@@ -530,8 +487,8 @@ void testHostileCode() {
 		PlayerState a, b;
 		TestHost one, two;
 		for (int k = 0; k < 6; ++k) {
-			loaded.player().step(a, 0x10, one);
-			loaded.player().step(b, 0x10, two);
+			frame(loaded.player(), a, 0x10, one);
+			frame(loaded.player(), b, 0x10, two);
 			(void)loaded.player().draw(a, one);
 		}
 		if (!(a == b) || one.calls != two.calls) {

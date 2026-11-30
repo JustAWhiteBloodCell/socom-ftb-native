@@ -32,19 +32,10 @@ public:
 	Stepper(const Movie &movie, const formats::Texts *texts, PlayerState &state, Host &host)
 		: movie_(movie), texts_(texts), state_(state), host_(host) {}
 
-	void step(std::uint32_t pressed) {
-		if (state_.started) {
-			std::vector<Instance *> path;
-			runEntered(state_.root, path);
-			advance(state_.root, true);
-		} else {
-			state_.started = true;
-			state_.root = {};
-		}
-		std::size_t count = 0;
-		place(state_.root, true, 0, count);
+	void act(std::uint32_t pressed) {
 		std::vector<Instance *> path;
 		handle(state_.root, pressed, path);
+		runEntered(state_.root, path);
 	}
 
 private:
@@ -66,11 +57,24 @@ private:
 		path.pop_back();
 	}
 
+public:
+	static void goOn(const Movie &movie, PlayerState &state) {
+		if (state.started) {
+			advance(movie, state.root, true);
+		} else {
+			state.started = true;
+			state.root = {};
+		}
+		std::size_t count = 0;
+		place(movie, state, state.root, true, 0, count);
+	}
+
+private:
 	// Goes where it was sent, or on if it plays. A single frame that plays is not new again.
-	void advance(Instance &instance, bool root) {
-		const std::uint16_t frames = timelineOf(movie_, instance, root).frames;
+	static void advance(const Movie &movie, Instance &instance, bool root) {
+		const std::uint16_t frames = timelineOf(movie, instance, root).frames;
 		instance.entered = false;
-		const bool button = !root && movie_.dictionary[instance.thing].kind == ThingKind::Button;
+		const bool button = !root && movie.dictionary[instance.thing].kind == ThingKind::Button;
 		if (instance.sent) {
 			instance.frame = instance.next;
 			instance.entered = true;
@@ -80,25 +84,25 @@ private:
 		}
 		instance.sent = false;
 		for (Instance &child : instance.children) {
-			advance(child, false);
+			advance(movie, child, false);
 		}
 	}
 
 	// Makes the clips that the frame has, and drops those that it has not. One that is still the same thing stays as it is.
-	void place(Instance &instance, bool root, std::size_t depth, std::size_t &count) {
-		const Timeline &one = timelineOf(movie_, instance, root);
+	static void place(const Movie &movie, PlayerState &state, Instance &instance, bool root, std::size_t depth, std::size_t &count) {
+		const Timeline &one = timelineOf(movie, instance, root);
 		std::vector<Instance> now;
 		for (std::size_t layer = 0; layer < one.layers.size() && depth < kDeepest; ++layer) {
 			const MovieKey *key = keyAt(one.layers[layer], instance.frame);
 			if (key == nullptr) {
 				continue;
 			}
-			const ThingKind kind = movie_.dictionary[key->thing].kind;
+			const ThingKind kind = movie.dictionary[key->thing].kind;
 			if (kind != ThingKind::Clip && kind != ThingKind::Button) {
 				continue;
 			}
 			if (++count > kMostInstances) {
-				++state_.problems;
+				++state.problems;
 				break;
 			}
 			const auto old = std::ranges::lower_bound(instance.children, layer, {}, &Instance::layer);
@@ -113,7 +117,7 @@ private:
 		}
 		instance.children = std::move(now);
 		for (Instance &child : instance.children) {
-			place(child, false, depth + 1, count);
+			place(movie, state, child, false, depth + 1, count);
 		}
 	}
 
@@ -260,7 +264,9 @@ private:
 
 }  // namespace
 
-void Player::step(PlayerState &state, std::uint32_t pressed, Host &host) const { Stepper(movie_, texts_, state, host).step(pressed); }
+void Player::advance(PlayerState &state) const { Stepper::goOn(movie_, state); }
+
+void Player::act(PlayerState &state, std::uint32_t pressed, Host &host) const { Stepper(movie_, texts_, state, host).act(pressed); }
 
 std::vector<std::byte> Player::save(const PlayerState &state) const {
 	Writer out;

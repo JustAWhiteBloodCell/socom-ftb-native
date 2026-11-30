@@ -220,7 +220,8 @@ void testCalls() {
 	story.scripts.push_back({105, false, {100, 101, 102, 103}, {{0, false, set(3, 1)}}});
 	Run run(story);
 	check(!run.state.scripts[1].running && run.state.scripts[0].blocks[1].status == ScriptState::Status::Waiting, "what is called waits");
-	run.steps(2);
+	check(run.steps(1)[0] == 1 && run[2] == 0, "what is called starts in the next step");
+	run.steps(1);
 	check(run[0] == 1 && run[1] == 1 && run[2] == 1 && run[3] == 0, "a called block, and the first script of the name");
 	check(run.skipped[command::kCallBlock] == 1 && run.skipped[command::kCallScript] == 1, "calls of what is not there");
 	run.steps(70);
@@ -228,6 +229,27 @@ void testCalls() {
 	sim::Story block = storyOf({made(command::kCallBlock, {20}) + seconds(0.5f) + made(command::kCallBlock, {20})});
 	block.scripts[0].blocks.push_back({20, true, made(command::kVariable, {0, 1, kNumber | 0xC}) + seconds(1)});
 	check(Run(block).steps(50)[0] == 1 && Run(block).steps(200)[0] == 1, "nor is a block that runs");
+	// A call that waits, and what else scripts do to each other. The other one counts in 0 and takes a second.
+	const auto with = [](const Words &code) {
+		sim::Story of = storyOf({code});
+		of.scripts[0].symbols[6] = 1;
+		of.scripts.push_back({105, false, {100, 106}, {{0, false, made(command::kVariable, {0, 1, kNumber | 0xC}) + seconds(1) + set(1, 1)}}});
+		return Run(of);
+	};
+	const Words call = made(command::kCallScript, {5u << 24});
+	Run patient = with(made(command::kCallScript, {5u << 24 | 0x200}) + set(1, 1));
+	check(patient.steps(50)[0] == 1 && patient[1] == 0 && patient.steps(20)[1] == 1, "a caller that waits");
+	Run lone = with(made(command::kCallScript, {6u << 24 | 0x200}) + set(1, 1));
+	check(lone.steps(3)[1] == 1, "one does not wait for oneself");
+	Run stopped = with(call + seconds(0.5f) + made(command::kStopScript, {5}) + seconds(1) + call + seconds(2) + set(1, 1));
+	check(stopped.steps(80)[0] == 1 && stopped[6] == 0 && !stopped.state.scripts[1].running, "a script that is stopped");
+	check(stopped.steps(60)[0] == 2 && stopped.steps(60)[6] == 1, "and called again");
+	Run invalid = with(call + seconds(0.5f) + made(command::kInvalidate, {5}) + seconds(1) + made(command::kCallScript, {5u << 24 | 0x200}) + set(1, 1));
+	check(invalid.steps(80)[6] == 1 && invalid.steps(60)[0] == 1 && invalid[1] == 1, "one that is invalid goes on, but does not start, and nobody waits for it");
+	Run itself = with(made(command::kStopScript, {6}) + set(1, 1));
+	check(itself.steps(5)[1] == 0 && !itself.state.scripts[0].running, "a script that stops itself");
+	Run nobody = with(made(command::kStopScript, {7}) + made(command::kInvalidate, {7}) + made(command::kStopScript, {99}) + set(1, 1));
+	check(nobody.steps(1)[1] == 1 && nobody.skipped[command::kStopScript] == 2 && nobody.skipped[command::kInvalidate] == 1, "and of those that are not there");
 	// One that runs is not started anew.
 	Run twice([] {
 		sim::Story of = storyOf({made(command::kCallScript, {5u << 24}) + seconds(0.5f) + made(command::kCallScript, {5u << 24}) + seconds(1) + made(command::kCallScript, {5u << 24})});

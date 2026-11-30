@@ -67,6 +67,7 @@ struct ScriptState {
 		bool operator==(const Block &) const = default;
 	};
 	bool running = false;
+	bool invalid = false;    // does not start any more
 	std::uint32_t self = 0;  // the variable of the task or objective that it is for, or 0
 	std::vector<Block> blocks;
 	bool operator==(const ScriptState &) const = default;

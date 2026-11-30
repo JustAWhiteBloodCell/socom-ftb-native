@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Compare the engine's menus with PPSSPP's while they open and close each other. Takes an FTB2 ISO, its extracted files and the
+socom_ui_play program.
+
+    compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY [WALK]
+
+Needs the states that watch_ui_menus.py makes. The engine opens the first movie of a walk and gets the same presses; which movies
+follow is up to the movies. All draws of every frame are compared, in order. Variables of scripts are given once, at the start; texts of
+the program's variables as they are drawn.
+"""
+import collections
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+from compare_ui_play import BITS, LIBRARY, PREFIXES, TEXT, given, record, same
+from psp import ROOT, HarnessError, launch
+from watch_ui_common import STATES, Claims, libraries, movie, placements
+
+# state, what is pressed at which frame, frames, the first movie
+WALKS = {
+    "extras": ("ui-saved", {2: "cross", 100: "down", 120: "down", 140: "down", 160: "cross", 250: "cross", 280: "down", 300: "down", 320: "circle", 350: "circle",
+                            450: "down"}, 480, "lobby_Main"),
+    "profile": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 220: "down", 250: "cross", 300: "down", 330: "right", 360: "circle", 400: "circle"}, 500, "lobby_Main"),
+    "popup": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 230: "right", 260: "right", 300: "cross", 330: "down", 350: "down", 380: "cross", 430: "left",
+                           450: "right", 470: "cross", 500: "down", 530: "circle"}, 600, "lobby_Main"),
+}
+# Read off the bars of the options, in hundredths of their full width, so the bars themselves prove nothing.
+OPTIONS = {"uivar_MUSIC_VOLUME": 85, "uivar_DIALOG_VOLUME": 100, "uivar_SOUND_VOLUME": 100, "uivar_STICK_SENSITIVITY": 64, "uivar_STICK_DEADZONE": 20}
+LATE, POPUP = 1, 0x8737774D
+# Frames that differ, not understood: docs/re/ui-menus.md.
+UNLIKE = {"extras": 2, "popup": 1}
+
+
+def main(disc, directory, program, only=None):
+    claims, libs = Claims(), libraries(directory)
+    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True) as psp:
+        psp.run_for(1_000_000)
+        for name, (state, presses, count, first) in WALKS.items():
+            if only and name != only:
+                continue
+            psp.load(STATES / f"{state}.ppst")
+            psp.client.call("input.buttons.send", buttons=dict.fromkeys(BITS, False))
+            lib, frames = record(psp, presses, count, libs)
+            compare(claims, lib, frames, presses, name, first, program, disc, pathlib.Path(work))
+    return claims.done()
+
+
+def compare(claims, lib, frames, presses, walk, first, program, disc, work):
+    number = next(i for i, m in enumerate(lib.movies) if m.hash == movie(first))
+    begin = next(n for n, (seen, *_) in enumerate(frames) if number in seen)
+    places = collections.defaultdict(set)
+    for i, film in enumerate(lib.movies):
+        if any(i in seen for seen, *_ in frames):
+            for kind, index, m, _ in placements(film, film.main):
+                if kind == TEXT and film.texts[index][0] != 0xFFFF:
+                    variable = film.strings[film.texts[index][0]:].split(b"\0")[0].decode()
+                    variable = variable.removeprefix("local_") if variable.removeprefix("local_").split("_")[0] in PREFIXES else variable
+                    if variable.split("_")[0] in PREFIXES and not variable.startswith("popup_"):
+                        places[i, variable].add((m[4], m[5] + film.texts[index][5]))
+    script = [f"host {p}" for p in PREFIXES if p != "popup"] + [f"session {first}"] + [f"give {k} {v}" for k, v in OPTIONS.items()]
+    values = {}
+    for i, film in enumerate(lib.movies):
+        if any(i in seen for seen, *_ in frames):
+            values |= given(film, frames[max(begin - 1, 0)][2])
+    script += [f"give {k} {v}" for k, v in values.items()]
+    bits = {n - begin + LATE: BITS[b] for n, b in presses.items() if n >= begin}
+    for n in range(begin, len(frames)):
+        for (i, variable), at in places.items():
+            for (x, y), text in frames[n][1].get(i, {}).items():
+                if any(abs(x - p) <= 10.5 and abs(y - q) <= 10.5 for p, q in at):
+                    script.append(f"give {variable} {text}")
+        script.append(f"step {bits.get(n - begin, 0):X}")
+    (work / "script").write_text("\n".join(script) + "\n")
+    done = subprocess.run(["flatpak", "run", f"--filesystem={ROOT}", f"--filesystem={disc}:ro", f"--command={program}", "org.freedesktop.Sdk", str(disc),
+                           LIBRARY, str(work / "script")], capture_output=True, text=True)
+    if done.returncode:
+        raise HarnessError(done.stderr)
+    ours, told = [], []
+    for line in done.stdout.splitlines():
+        words = line.split(" ")
+        if words[0] == "frame":
+            ours.append([])
+        elif words[0] in ("call", "set", "problems"):
+            told.append((len(ours), line))
+        else:
+            v = [float(w) for w in words[5:]]
+            ours[-1].append((int(words[0]), tuple(map(int, words[1:5])), list(zip(v[::2], v[1::2]))))
+    theirs = [frames[n][3] for n in range(begin, len(frames))]
+    good = [same(a, b) for a, b in zip(ours, theirs)]
+    wrong = [n for n, ok in enumerate(good) if not ok]
+    shown = []
+    for seen, *_ in frames[begin:]:
+        names = tuple(lib.movies[i].hash for i in seen)
+        if not shown or shown[-1] != names:
+            shown.append(names)
+    claims.check(len(wrong) <= UNLIKE.get(walk, 0), f"{walk}: {sum(good)} of {len(good)} frames are the same draws, {len(shown)} sets of movies" + (f"; not {wrong[:12]}" if wrong else ""))
+    if walk == "popup":
+        there = [n for n, (seen, *_) in enumerate(frames) if any(lib.movies[i].hash == POPUP for i in seen)]
+        claims.check(len(there) > 20 and there[-1] < len(frames) - 20, f"a popup is there for {len(there)} of these, with a button pressed, and goes")
+    for n in wrong[:2]:
+        at = next((k for k, (a, b) in enumerate(zip(ours[n], theirs[n])) if not same([a], [b])), None)
+        print(f"    frame {n}: {len(ours[n])} and {len(theirs[n])} draws, the first other is {at}: "
+              + ("" if at is None else f"{ours[n][at][:2]} {ours[n][at][2][:1]} against {theirs[n][at][:2]} {theirs[n][at][2][:1]}")
+              + f"; PPSSPP draws {[f'{lib.movies[i].hash:08X}' for i in frames[begin + n][0]]}")
+    calls = collections.Counter(line for _, line in told if line.startswith("call"))
+    print(f"    asked of the program: {len(calls)} calls not answered here", flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (4, 5):
+        sys.exit("usage: compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY [WALK]")
+    sys.exit(main(pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], pathlib.Path(sys.argv[3]).resolve(), sys.argv[4] if len(sys.argv) == 5 else None))

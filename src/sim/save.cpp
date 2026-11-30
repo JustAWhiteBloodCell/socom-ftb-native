@@ -61,6 +61,7 @@ void fields(Archive &archive, S &state) {
 	archive.length(state.scripts, kMostScripts);
 	for (auto &script : state.scripts) {
 		archive(script.running);
+		archive(script.invalid);
 		archive(script.self);
 		archive.length(script.blocks, kMostBlocks);
 		for (auto &block : script.blocks) {

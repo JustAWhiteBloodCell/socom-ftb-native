@@ -724,7 +724,7 @@ void testSave() {
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true};
 	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false}};
 	state.variables = {{1, 2}, {3, 4}};
-	state.scripts = {{true, 5, {{ScriptState::Status::Running, 1, true, 2, 3}, {}}}, {}};
+	state.scripts = {{true, true, 5, {{ScriptState::Status::Running, 1, true, 2, 3}, {}}}, {}};
 	state.random = 77;
 	state.done = 4;
 	const auto bytes = save(state, origin);
@@ -744,7 +744,7 @@ void testSave() {
 		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; },
 		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { ++s.player.health; },
 		[](State &s) { ++s.variables[3]; }, [](State &s) { s.variables[2] = 1; }, [](State &s) { s.variables.clear(); }, [](State &s) { ++s.random; }, [](State &s) { ++s.done; }, [](State &s) { s.scripts.pop_back(); },
-		[](State &s) { s.scripts[0].running = false; }, [](State &s) { ++s.scripts[0].self; }, [](State &s) { s.scripts[0].blocks.pop_back(); }, [](State &s) { s.scripts[0].blocks[0].status = ScriptState::Status::Done; },
+		[](State &s) { s.scripts[0].running = false; }, [](State &s) { s.scripts[0].invalid = false; }, [](State &s) { ++s.scripts[0].self; }, [](State &s) { s.scripts[0].blocks.pop_back(); }, [](State &s) { s.scripts[0].blocks[0].status = ScriptState::Status::Done; },
 		[](State &s) { ++s.scripts[0].blocks[0].position; }, [](State &s) { s.scripts[0].blocks[0].waiting = false; }, [](State &s) { ++s.scripts[0].blocks[0].waited; }, [](State &s) { ++s.scripts[0].blocks[0].length; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
 		State other = state;
@@ -814,7 +814,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 4 + 2 * 34 + 4 + 2 * 8 + 4 + (1 + 4 + 4 + 2 * 14) + (1 + 4 + 4) + 8 + 4;
+	const std::size_t rest = 4 + 4 + 2 * 34 + 4 + 2 * 8 + 4 + (2 + 4 + 4 + 2 * 14) + (2 + 4 + 4) + 8 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -822,7 +822,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Two variables in the wrong order. They come after the people.
 	bad = inside;
-	const std::size_t pairs = bad.size() - (8 + 4) - (4 + (1 + 4 + 4 + 2 * 14) + (1 + 4 + 4)) - 2 * 8;
+	const std::size_t pairs = bad.size() - (8 + 4) - (4 + (2 + 4 + 4 + 2 * 14) + (2 + 4 + 4)) - 2 * 8;
 	std::swap_ranges(bad.begin() + static_cast<std::ptrdiff_t>(pairs), bad.begin() + static_cast<std::ptrdiff_t>(pairs) + 8, bad.begin() + static_cast<std::ptrdiff_t>(pairs) + 8);
 	refused(sealed(bad), "damaged", "variables in the wrong order", origin);
 	refused(save(state, {std::string(300, 'x'), ""}), "damaged", "a long name", {std::string(300, 'x'), ""});

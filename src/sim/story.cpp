@@ -66,6 +66,11 @@ public:
 				state_->scripts[i].running = false;
 			}
 		}
+		// What was called starts in the next step.
+		for (const std::size_t i : called_) {
+			start(story_->scripts[i], state_->scripts[i]);
+		}
+		called_.clear();
 	}
 
 private:
@@ -76,7 +81,7 @@ private:
 		self_ = state_->scripts[script].self;
 		ScriptState::Block &at = state_->scripts[script].blocks[block];
 		if (at.waiting) {
-			at.waited += rules::kStep;
+			at.waited = std::min(at.waited + rules::kStep, kLongest);
 		}
 		for (std::size_t i = 0; i < kMostCommands; ++i) {
 			if (at.position >= words.size()) {
@@ -94,6 +99,9 @@ private:
 				at.waited = 0;
 				at.position += static_cast<std::uint32_t>(length);
 				continue;
+			}
+			if (number == command::kCallScript && !called(script, from, at, operands)) {
+				return;
 			}
 			switch (number) {
 			case command::kIf:
@@ -127,9 +135,32 @@ private:
 				break;
 			default:
 				act(script, number, operands);
+				if (!state_->scripts[script].running) {
+					return;  // it has stopped itself
+				}
 				at.position += static_cast<std::uint32_t>(length);
 			}
 		}
+	}
+
+	// Calls a script, and says whether to go on at once or later.
+	bool called(std::size_t script, const Script &from, ScriptState::Block &at, Words operands) {
+		constexpr std::uint32_t kWaits = 0x200;
+		const std::uint32_t word = operands.empty() ? 0xFFFFFFFF : operands[0];
+		const auto found = word >> 24 < from.symbols.size() ? std::ranges::find(story_->scripts, from.symbols[word >> 24], &Script::name) : story_->scripts.end();
+		if (found == story_->scripts.end()) {
+			++(*skipped_)[command::kCallScript];
+			return true;
+		}
+		const auto number = static_cast<std::size_t>(found - story_->scripts.begin());
+		if (!at.waiting) {
+			called_.push_back(number);
+			// One that calls itself would wait for itself.
+			at.waiting = (word & kWaits) != 0 && number != script && !state_->scripts[number].invalid;
+			return !at.waiting;
+		}
+		at.waiting = state_->scripts[number].running;
+		return !at.waiting;
 	}
 
 	bool passed(const Script &script, ScriptState::Block &at, std::uint32_t number, Words operands) {
@@ -319,6 +350,7 @@ private:
 		const Script &from = story_->scripts[script];
 		switch (number) {
 		case command::kEndIf:
+		case command::kCallScript:
 		case command::kDebug: return;
 		case command::kVariable: {
 			if ((operand(2) >> 8 & 0xFF) == kOwn) {
@@ -344,9 +376,23 @@ private:
 			}
 			break;
 		}
-		case command::kCallScript: {
-			const std::size_t symbol = operand(0) >> 24;
-			if (symbol < from.symbols.size() && call(from.symbols[symbol])) {
+		case command::kStopScript:
+		case command::kInvalidate: {
+			if (operand(0) >= from.symbols.size()) {
+				break;
+			}
+			bool found = false;
+			for (std::size_t i = 0; i < story_->scripts.size(); ++i) {
+				if (story_->scripts[i].name == from.symbols[operand(0)]) {
+					found = true;
+					if (number == command::kStopScript) {
+						state_->scripts[i].running = false;
+					} else {
+						state_->scripts[i].invalid = true;
+					}
+				}
+			}
+			if (found) {
 				return;
 			}
 			break;
@@ -388,7 +434,7 @@ private:
 
 public:
 	// Starts the first script of a name, unless it runs.
-	bool call(std::uint32_t name, std::uint32_t self = 0) {
+	bool call(std::uint32_t name, std::uint32_t self) {
 		const auto found = std::ranges::find(story_->scripts, name, &Script::name);
 		if (found == story_->scripts.end()) {
 			return false;
@@ -398,7 +444,7 @@ public:
 	}
 
 	static void start(const Script &script, ScriptState &state, std::uint32_t self = 0) {
-		if (state.running) {
+		if (state.running || state.invalid) {
 			return;
 		}
 		state.running = true;
@@ -446,6 +492,7 @@ private:
 
 	static constexpr std::uint32_t kOwn = 3;  // the variable a script is for, rather than one by its name
 	std::uint32_t self_ = 0;                  // of the script that runs now
+	std::vector<std::size_t> called_;         // in this step
 	const Story *story_;
 	State *state_;
 	Skipped *skipped_;

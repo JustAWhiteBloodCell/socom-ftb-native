@@ -318,7 +318,8 @@ private:
 				return go(code.frame);
 			}
 		}
-		return true;
+		// A label that is not there leads to the frame it is at, whose code runs again: a menu waits so for a popup's answer.
+		return go(target_->frame);
 	}
 
 	// The timeline a name leads to: names of clips with slashes between, from here or, after a slash, from the root.

@@ -28,7 +28,7 @@ struct Placing {
 // Numbers of commands. docs/re/gameplay-script.md
 namespace command {
 inline constexpr std::uint32_t kIf = 0x04, kElseIf = 0x05, kElse = 0x06, kEndIf = 0x07, kRandom = 0x0C, kLoop = 0x10, kWait = 0x11, kWaitUntil = 0x12, kWhile = 0x2C, kEndWhile = 0x2D,
-							   kExpression = 0x30, kBreak = 0x31, kCallScript = 0x32, kCallBlock = 0x37, kVariable = 0x63, kDebug = 0x7E, kInState = 0x87, kParameter = 0x8E,
+							   kExpression = 0x30, kBreak = 0x31, kCallScript = 0x32, kStopScript = 0x33, kInvalidate = 0x36, kCallBlock = 0x37, kVariable = 0x63, kDebug = 0x7E, kInState = 0x87, kParameter = 0x8E,
 							   kInRegion = 0x92;
 // Its number and its length in words, from its first word.
 constexpr std::uint32_t number(std::uint32_t word) { return word & 0xFFFF; }
