@@ -53,6 +53,7 @@ sim::Input Controls::read() const {
 	input.freeLook = keys[SDL_SCANCODE_F] || button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
 	input.fire = keys[SDL_SCANCODE_SPACE] || button(SDL_GAMEPAD_BUTTON_SOUTH);
 	input.reload = keys[SDL_SCANCODE_R] || button(SDL_GAMEPAD_BUTTON_WEST);
+	input.mode = keys[SDL_SCANCODE_V] || button(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
 	return input;
 }
 

@@ -18,6 +18,7 @@ struct Input {
 	bool freeLook = false;  // right on the pad
 	bool fire = false;      // cross
 	bool reload = false;    // square, held for a moment
+	bool mode = false;      // left on the pad, for a moment
 	bool operator==(const Input &) const = default;
 };
 
@@ -32,6 +33,8 @@ struct Gun {
 	float ready = 0;      // until it is lowered: 0 is lowered
 	float reload = 0;     // until it can be fired again
 	float reloadHeld = 0; // how long the button has been down
+	float modeHeld = 0;   // the same of the one for the mode
+	std::uint8_t mode = 0;   // of firing, as in formats::Firearm
 	std::uint8_t burst = 0;  // shots still to come
 	bool heldFire = false;   // in the step before
 	bool operator==(const Gun &) const = default;

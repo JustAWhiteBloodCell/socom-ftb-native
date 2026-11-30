@@ -197,6 +197,26 @@ void load(Gun &gun, const formats::Firearm &weapon) {
 	gun.burst = 0;
 }
 
+// The mode that a weapon starts in: bursts of the rifle's two.
+std::uint8_t firstMode(std::uint8_t modes) {
+	for (const std::uint8_t mode : {formats::kAutomatic, formats::kBurst}) {
+		if ((modes & mode) != 0) {
+			return mode;
+		}
+	}
+	return formats::kSingle;
+}
+
+// The one after another: those that are lower, then the first again. With three the order is ours.
+std::uint8_t modeAfter(std::uint8_t modes, std::uint8_t now) {
+	for (int lower = now >> 1; lower > 0; lower >>= 1) {
+		if ((modes & lower & (formats::kSingle | formats::kBurst | formats::kAutomatic)) != 0) {
+			return static_cast<std::uint8_t>(lower);
+		}
+	}
+	return firstMode(modes);
+}
+
 // How much of what opens the cone is going on, 0 to 1.
 float unsteadiness(const Player &player, const Input &input) {
 	const float x = deflection(input.stickX), y = player.freeLook ? 0 : deflection(input.stickY);
@@ -244,6 +264,7 @@ void arm(const Arsenal &arsenal, State &state) {
 		const int all = weapon.magazines * weapon.rounds;
 		state.player.gun = {};
 		state.player.gun.rounds = weapon.rounds;
+		state.player.gun.mode = firstMode(weapon.modes);
 		state.player.gun.reserve = static_cast<std::uint16_t>(std::clamp(all - weapon.rounds, 0, 0xFFFF));
 		state.player.gun.cone = rules::kRestingCone * weapon.cones[of(state.player.stance)].base;
 	}
@@ -319,10 +340,19 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	}
 	gun.reloadHeld = held;
 
+	if (input.mode) {
+		gun.modeHeld = std::min(gun.modeHeld + rules::kStep, rules::kModeHeld);
+	} else {
+		if (gun.modeHeld > 0 && gun.modeHeld < rules::kModeHeld) {
+			gun.mode = modeAfter(weapon.modes, gun.mode);
+		}
+		gun.modeHeld = 0;
+	}
+
 	if (pressed) {
 		// Who has it lowered raises it first.
 		if (gun.ready > 0) {
-			gun.burst = (weapon.modes & formats::kAutomatic) != 0 ? kEndless : (weapon.modes & formats::kBurst) != 0 ? rules::kBurst : 1;
+			gun.burst = gun.mode == formats::kAutomatic ? kEndless : gun.mode == formats::kBurst ? rules::kBurst : 1;
 		}
 		gun.ready = rules::kReady;
 	}

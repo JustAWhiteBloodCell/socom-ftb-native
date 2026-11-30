@@ -39,14 +39,14 @@ const char *const kUsage =
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
-	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads. On a gamepad as on a PSP:\n"
-	"  left stick, L and R shoulder buttons, north, south and west buttons, right on the pad.\n"
+	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads, V changes how it fires. On a gamepad as on a PSP:\n"
+	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
-	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire) and S (reload), or - for none.\n";
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload) and F (mode of firing), or - for none.\n";
 
 std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
 	for (const std::string &file : library.files()) {
@@ -63,12 +63,12 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	int count = 0;
 	float x = 0, y = 0;
 	std::array<char, 8> buttons{};
-	if (std::sscanf(text, "%d,%f,%f,%7[LRTDXS-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
+	if (std::sscanf(text, "%d,%f,%f,%7[LRTDXSF-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
 		return std::nullopt;
 	}
 	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
 	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
-	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S')}};
+	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F')}};
 }
 
 // The level, the character and the other people together, in the renderer's terms.

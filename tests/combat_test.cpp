@@ -128,6 +128,45 @@ void testFiring() {
 	check(run(ground, arsenal, state, press(), 60).empty() && state.player.gun.rounds == 0, "nor those without a weapon");
 }
 
+void testModes() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	Input left;
+	left.mode = true;
+	State state = scene(ground, arsenal, 100);
+	const auto tap = [&](int steps) {
+		run(ground, arsenal, state, left, steps);
+		const std::uint8_t held = state.player.gun.mode;
+		run(ground, arsenal, state, {}, 1);
+		return held;
+	};
+	check(state.player.gun.mode == formats::kBurst, "bursts first");
+	check(tap(3) == formats::kBurst && state.player.gun.mode == formats::kSingle, "another when it is let go of");
+	raise(ground, arsenal, state);
+	check(run(ground, arsenal, state, press(), 60).size() == 1, "one at a time");
+	tap(18);
+	check(state.player.gun.mode == formats::kBurst, "0.3 s is a tap");
+	tap(24);
+	check(state.player.gun.mode == formats::kBurst, "0.4 s is not");
+	run(ground, arsenal, state, left, 100);
+	run(ground, arsenal, state, {}, 1);
+	check(state.player.gun.mode == formats::kBurst, "nor is longer");
+	const auto order = [&](std::uint8_t modes) {
+		arsenal.weapon->modes = modes;
+		state = scene(ground, arsenal, 100);
+		std::vector<int> out{state.player.gun.mode};
+		for (int i = 0; i < 3; ++i) {
+			tap(2);
+			out.push_back(state.player.gun.mode);
+		}
+		return out;
+	};
+	check(order(13) == std::vector<int>{8, 4, 1, 8}, "three");
+	check(order(9) == std::vector<int>{8, 1, 8, 1}, "automatic and single");
+	check(order(1) == std::vector<int>{1, 1, 1, 1}, "only one");
+	check(order(3) == std::vector<int>{1, 1, 1, 1} && order(0) == std::vector<int>{1, 1, 1, 1}, "what is not known is left out");
+}
+
 void testReloading() {
 	const Ground ground = flat();
 	const Arsenal arsenal = makeArsenal();
@@ -521,6 +560,7 @@ void testAgain() {
 
 int main() {
 	testFiring();
+	testModes();
 	testReloading();
 	testHurting();
 	testHitting();

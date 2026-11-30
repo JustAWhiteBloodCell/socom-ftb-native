@@ -201,6 +201,38 @@ def firing(b, claims):
         claims.check(len(times) >= 2 and all(low <= g <= high for g in np.diff(times)), f"parameter 18 made {value}: {times} ms")
 
 
+def modes(b, claims):
+    psp = b.psp
+    mode = lambda: u32(psp, b.held) & 0xF
+
+    def hold(ms):
+        before = mode()
+        buttons(psp, left=True)
+        psp.run_for(ms * 1000)
+        during = mode()
+        buttons(psp, left=False)
+        psp.run_for(150_000)
+        return before, during, mode()
+    for ms, changes in ((20, True), (150, True), (300, True), (400, False), (600, False)):
+        b.load(b.ready_state)
+        b.raised()
+        psp.run_for(300_000)
+        got = hold(ms)
+        claims.check(got == (4, 4, 1 if changes else 4), f"left for {ms} ms: mode before, while held and after {got}")
+    b.load(b.ready_state)
+    b.raised()
+    psp.run_for(300_000)
+    row = [hold(60)[2] for _ in range(4)]
+    claims.check(row == [1, 4, 1, 4], f"four taps: {row}")
+    b.load(b.ready_state)
+    b.raised()
+    psp.run_for(300_000)
+    hold(60)
+    n = b.rounds()
+    b.press(600, 100)
+    claims.check(n - b.rounds() == 1, f"with single a press of 0.6 s fires {n - b.rounds()}")
+
+
 def reloading(b, claims):
     psp = b.psp
     b.load(b.ready_state)
@@ -523,6 +555,8 @@ def main(disc, directory, state):
         b = Bench(psp, directory, state, where)
         print("firing", flush=True)
         firing(b, claims)
+        print("modes", flush=True)
+        modes(b, claims)
         print("reloading", flush=True)
         reloading(b, claims)
         print("the cone", flush=True)

@@ -52,6 +52,8 @@ void fields(Archive &archive, S &state) {
 	archive(gun.ready);
 	archive(gun.reload);
 	archive(gun.reloadHeld);
+	archive(gun.modeHeld);
+	archive(gun.mode);
 	archive(gun.burst);
 	archive(gun.heldFire);
 	archive(p.lockedOn);

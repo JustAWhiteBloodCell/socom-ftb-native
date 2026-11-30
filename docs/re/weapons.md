@@ -1,7 +1,7 @@
 # Weapons: shooting, what is hit and what that does
 
 FTB2 (UCUS-98645). Evidence: static, `tools/re/check_weapons.py` on the WEAP entry of `GLOBAL.ZDB` and all 137 CHAR entries; live,
-`tools/harness/watch_combat.py`, on the player's rifle (M16A2) in the second mission, 52 of 52 claims. Other weapons were only read,
+`tools/harness/watch_combat.py`, on the player's rifle (M16A2) in the second mission, 59 of 59 claims. Other weapons were only read,
 not fired. Little-endian, offsets from the start of the entry. Names are the CRC-32 of a text. A frame's time is not fixed
 ([gameplay-player.md](gameplay-player.md)), so times are to about 20 ms.
 
@@ -21,7 +21,7 @@ A weapon (offsets in its record) has the offset of its parameters at 19C. They s
 | 04 | Number of its kind of ammunition | confirmed |
 | 08, low half | Damage, in thousandths | confirmed: 1250, 2500, 5000 |
 | 10 | Rounds that a magazine takes, over 15 bits with the number of magazines | confirmed that they are in range; the meaning for the rifle |
-| 14, low bits | How it fires: 1 single, 4 bursts, 8 automatic. The rifle has 1 and 4 and starts with bursts | likely; a change in memory made no difference |
+| 14, low bits | How it can fire: 1 single, 4 bursts, 8 automatic. The rifle has 1 and 4 and starts with bursts | confirmed for the rifle; 8 likely, from the teammate's weapon |
 | 14, over 15 bits | A multiple of the rounds, often four times | confirmed, its use unknown |
 | 18, low half | Milliseconds between shots | confirmed: 74, 200, 400 |
 | 28 | Farthest range: nothing is hit beyond | confirmed |
@@ -52,6 +52,10 @@ other words did nothing to the damage (one-off).
 | The scatter starts near the player's own body, not at the eye: on the ground at 19, 66 and 105 ahead it was 0.26, 1.1 and 1.7 units | one-off |
 | The aim does not move with shots | one-off |
 | Where along the reticle's line a shot starts, and whether what stands beside the player's weapon stops it | unknown |
+
+**Modes**: left on the pad for up to 0.3 s changes to the other way of firing, when it is let go of; for 0.4 s and more it does not, and the
+wheel opens (confirmed). With single a press fires one (confirmed). The mode is in bits 0 to 3 of the word that has the rounds (confirmed). The order of three modes is not known. On the
+wheel, while left is held: L the first weapon, R the second, cross and circle grenades, square medkits, triangle binoculars (one-off, from the screen; what they do was not measured).
 
 Square held for 0.25 s does nothing. Held for 0.4 s it reloads: the magazine is full about 0.33 s after the press, and the weapon fires again
 about 2.2 s after it. Only the rounds that are missing are taken from the rest (one-off: 24/265 on the screen after 5). After the last

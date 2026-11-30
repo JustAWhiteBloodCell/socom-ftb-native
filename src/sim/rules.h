@@ -82,6 +82,7 @@ inline constexpr float kArmour = 0.99f;  // of what armour has left can be used 
 inline constexpr std::uint8_t kBurst = 3;
 inline constexpr float kReady = 5.5f;   // how long a weapon stays up after it was used
 inline constexpr float kReloadHeld = 0.32f, kReload = 1.88f;
+inline constexpr float kModeHeld = 0.35f;  // held for longer, it is not for the mode
 inline constexpr float kRestingCone = 1.1f;  // times the weapon's
 inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast as one can
 inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
