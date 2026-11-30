@@ -56,4 +56,15 @@ std::expected<std::vector<MissionCard>, Error> parseMissionList(std::span<const 
 	return out;
 }
 
+std::expected<std::uint32_t, Error> missionOf(std::span<const std::byte> entry) {
+	if (entry.size() < kHeader) {
+		return std::unexpected(corrupt("a mission shorter than its header"));
+	}
+	const std::size_t card = le32(entry, kSections);
+	if (!node::fits(entry, card, 8)) {
+		return std::unexpected(corrupt("mission"));
+	}
+	return le32(entry, card + 4);
+}
+
 }  // namespace socom::formats

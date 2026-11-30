@@ -38,6 +38,9 @@ struct Screens {
 // What the campaign's map tells of the missions of the story.
 [[nodiscard]] std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree);
 
+// The directory of the disc that has a mission of the story, with / at its end.
+[[nodiscard]] std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission);
+
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);
 

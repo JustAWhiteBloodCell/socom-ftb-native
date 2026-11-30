@@ -200,6 +200,8 @@ target_link_libraries(play_test PRIVATE socom_play_parts)
 add_test(NAME play COMMAND play_test)
 add_executable(socom_play src/apps/socom_play.cpp)
 target_link_libraries(socom_play PRIVATE socom_play_parts socom_platform)
+# Menus run it.
+add_dependencies(socom_menu socom_play)
 add_executable(sim_run src/apps/sim_run.cpp)
 target_link_libraries(sim_run PRIVATE socom_assets socom_sim)
 add_executable(disc_story src/apps/disc_story.cpp)

@@ -62,7 +62,7 @@
   Variables of the campaign begin as in a new one. How many items a run has, and what becomes of an objective that fails, is not known. WAIT_UNTIL looks in every step, not every few.
 - **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, apart from `socom_play`, which shows no menu or HUD. The menus' scripts run. Behind them are no sounds, films,
   profiles, memory card, keyboard or network: calls for those are counted and told, and menus that wait for them stay. The way into the campaign and its map work, with films left out; the
-  map does not show the command equity of a mission, whose rule is unknown ([re/ui-missions.md](re/ui-missions.md)), nor anything of one that is played again, and choosing a mission ends there. Five of 3,210 frames of the walks
+  map does not show the command equity of a mission, whose rule is unknown ([re/ui-missions.md](re/ui-missions.md)), nor anything of one that is played again, and the briefing, intel and armory of the mission's lobby are empty. A mission is played by another program, which the menus run with a window of its own; what comes after it, as its result and the next missions, is not done. Five of 3,210 frames of the walks
   differ from PPSSPP and are not understood ([re/ui-menus.md](re/ui-menus.md)). Holding a button does not repeat.
   A picture in a text is taken from its first frame. Pictures that
   code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances

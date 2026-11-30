@@ -74,6 +74,12 @@ int main() {
 	for (std::size_t n = 0; n < 0x300; ++n) {
 		check(!formats::parseMissionList(std::span(good).first(n)), "cut at " + std::to_string(n));
 	}
+	Bytes one(0xA0);
+	put(one, 0x1C, 0x90);
+	put(one, 0x94, 0x1234);
+	check(formats::missionOf(one) == 0x1234u && !formats::missionOf(std::span(one).first(0x8F)) && !formats::missionOf(std::span(one).first(0x97)), "which mission");
+	put(one, 0x1C, 0xFFFFFFFC);
+	check(!formats::missionOf(one), "outside");
 	std::mt19937 random(4);
 	for (int i = 0; i < 20'000; ++i) {
 		Bytes bad = good;

@@ -38,6 +38,8 @@ public:
 
 	const std::map<std::string, ui::Value, std::less<>> &values() const { return values_; }
 	const script::State &scripts() const { return scripts_; }
+	// The mission that menus have started, once.
+	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
 	// Calls that nothing was done for, with their arguments, and how often. No more than so many are kept apart.
 	const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 
@@ -65,6 +67,7 @@ private:
 	std::uint32_t mission_ = 0;  // the world that comes next, as a hash
 	std::map<std::uint32_t, std::uint32_t> regions_;  // how far the missions are: 0 locked, 1 story, 2 again. By hashes of their names
 	Map map_;
+	std::optional<std::uint32_t> started_;
 };
 
 // The condition of a button by its name, as "cross". None if there is no such.

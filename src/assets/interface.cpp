@@ -43,6 +43,20 @@ std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTre
 	return entry ? formats::parseMissionList(*entry) : std::unexpected(entry.error());
 }
 
+std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission) {
+	for (const auto &[key, file] : tree.entries()) {
+		if (!key.ends_with("/sp.zdb") && !key.ends_with("/sp1.zdb") && !key.ends_with("/sp2.zdb")) {
+			continue;
+		}
+		const auto entry = firstOf(tree, file, "MSNd");
+		const auto name = entry ? formats::missionOf(*entry) : std::unexpected(entry.error());
+		if (name && *name == mission) {
+			return file.path.substr(0, file.path.rfind('/') + 1);
+		}
+	}
+	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
+}
+
 std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	if (!entry) {

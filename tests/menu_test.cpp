@@ -26,7 +26,7 @@ void check(bool ok, const std::string &what) {
 void testVariables() {
 	MenuProgram program;
 	check(!program.get("loc_x") && !program.get("valve") && !program.get("Valve_x"), "the movie's own");
-	check(!program.set("loc_x", 1.0) && program.values().size() == 6, "and not kept");
+	check(!program.set("loc_x", 1.0) && program.values().size() == 7, "and not kept");
 	check(program.get("valve_x") == ui::Value{0.0} && program.get("uivar_x") == ui::Value{std::string{}}, "nothing yet");
 	check(program.set("valve_x", 3.0) && program.get("valve_x") == ui::Value{3.0}, "kept");
 	check(program.get("uivar_MUSIC_VOLUME") == ui::Value{85.0}, "an option");
@@ -176,6 +176,9 @@ void testMap() {
 	program.call("OpsMap_GoLeft", "");
 	program.call("OpsMap_GoLeft", "");
 	check(now() == "01", "back, and not further");
+	check(!program.takeStarted(), "no mission yet");
+	program.call("game_LaunchCurrentMission", "");
+	check(program.takeStarted() == formats::nameHash("One") && !program.takeStarted(), "a mission, once");
 	for (const char *bad : {"One", "One x", "One 256", "", "One -1"}) {
 		program.call("OpsMap_SetMission", bad);
 	}
