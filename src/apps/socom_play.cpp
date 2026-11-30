@@ -11,6 +11,7 @@
 #include "chase.h"
 #include "crowd.h"
 #include "drawable.h"
+#include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
 #include "overlay.h"
@@ -33,8 +34,6 @@ int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
 	return 1;
 }
-
-constexpr int kWon = 10;  // ends with this, for socom_menu
 
 const char *const kUsage =
 	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
@@ -570,7 +569,7 @@ int main(int argc, char **argv) {
 		}
 		if (sim::over(state)) {
 			std::printf("mission won\n");
-			return kWon;
+			return apps::kWon;
 		}
 		++pictures;
 		if (now - counted >= kCount) {

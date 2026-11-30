@@ -12,6 +12,9 @@
 
 namespace socom::apps {
 
+// What socom_play ends with when the mission is won, for socom_menu.
+inline constexpr int kWon = 10;
+
 // What of the menus stays when they end.
 struct Campaign {
 	std::map<std::uint32_t, std::uint32_t> regions;    // how far the missions are, by hashes of their names

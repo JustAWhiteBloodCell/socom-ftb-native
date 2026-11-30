@@ -67,8 +67,6 @@ std::uint32_t buttonOf(SDL_GamepadButton button) {
 	}
 }
 
-constexpr int kWon = 10;  // what socom_play ends with
-
 struct Options {
 	std::string image, movie, picture;
 	long frames = -1;
@@ -316,10 +314,10 @@ std::expected<bool, std::string> runMission(const std::string &image, const std:
 	int code = 0;
 	const bool ended = SDL_WaitProcess(process, true, &code);
 	SDL_DestroyProcess(process);
-	if (!ended || (code != 0 && code != kWon)) {
+	if (!ended || (code != 0 && code != apps::kWon)) {
 		return std::unexpected("the mission ended with " + std::to_string(code));
 	}
-	return code == kWon;
+	return code == apps::kWon;
 }
 
 // Until the player quits, which is nothing, or starts a mission.
