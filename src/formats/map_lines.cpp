@@ -14,7 +14,7 @@ constexpr float kCell = 10;
 constexpr std::uint32_t kType = 0xF, kFilled = 0x2000;
 constexpr std::size_t kObjectives = 0x2C, kTasks = 0x3C, kObjective = 0xA0, kTask = 0xF0;
 // Of objectives, and of tasks, whose texts are there instead where a set is one task.
-constexpr std::size_t kTitle = 0x0C, kDescription = 0x18, kFlags = 0x44, kAreas = 0x48, kSets = 0x60, kTaskTitle = 0x80, kTaskDescription = 0x8C;
+constexpr std::size_t kTitle = 0x0C, kDescription = 0x18, kAt = 0x3C, kFlags = 0x44, kAreas = 0x48, kSets = 0x60, kTaskTitle = 0x80, kTaskDescription = 0x8C;
 constexpr std::uint32_t kSecondary = 1;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "tactical map: " + what}; }
@@ -84,12 +84,16 @@ std::expected<std::vector<ObjectiveText>, Error> parseObjectiveTexts(std::span<c
 	}
 	std::vector<ObjectiveText> out;
 	for (std::size_t at = first; at < last; at += kObjective) {
-		ObjectiveText one{le32(entry, at + kTitle), le32(entry, at + kDescription), (le32(entry, at + kFlags) & kSecondary) != 0, 1, {}};
+		ObjectiveText one{le32(entry, at + kTitle), le32(entry, at + kDescription), (le32(entry, at + kFlags) & kSecondary) != 0, 1, {}, {}};
 		const auto areas = node::readList(entry, at + kAreas);
 		if (!areas) {
 			return std::unexpected(corrupt("areas of an objective"));
 		}
 		one.areas.assign(areas->begin(), areas->end());
+		one.at = {std::bit_cast<float>(le32(entry, at + kAt)), std::bit_cast<float>(le32(entry, at + kAt + 4))};
+		if (!(std::abs(one.at[0]) < 1e6f) || !(std::abs(one.at[1]) < 1e6f)) {
+			return std::unexpected(corrupt("place of an objective"));
+		}
 		const std::size_t sets = le32(entry, at + kSets), setsEnd = le32(entry, at + kSets + 4);
 		if (sets > setsEnd || setsEnd > entry.size() || (setsEnd - sets) % 16 != 0) {
 			return std::unexpected(corrupt("sets"));

@@ -22,6 +22,7 @@ public:
 	// What the HUD is told besides the state.
 	struct Seen {
 		const sim::Arsenal *arsenal = nullptr;  // of the mission, if it has one
+		const sim::Story *story = nullptr;
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;

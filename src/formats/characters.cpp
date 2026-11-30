@@ -141,7 +141,7 @@ std::expected<Weapons, Error> parseWeapons(std::span<const std::byte> entry) {
 	}
 	Weapons out;
 	for (const std::size_t at : *attachments) {
-		out.attachments.push_back({le32(entry, at + 0x190), le32(entry, at + 0x19C)});
+		out.attachments.push_back({le32(entry, at + 0x190), le32(entry, at + 0x19C), le32(entry, at + 0x198)});
 	}
 	std::size_t listed = 0;
 	for (const std::size_t at : *weapons) {
@@ -153,7 +153,7 @@ std::expected<Weapons, Error> parseWeapons(std::span<const std::byte> entry) {
 		if (auto done = checkRecords(entry, *points, kPoint, 0); !done) {
 			return std::unexpected(done.error());
 		}
-		Weapons::Weapon weapon{le32(entry, at + 0x190), le32(entry, at + 0x1A0), le32(entry, at + 0x1A4), {}};
+		Weapons::Weapon weapon{le32(entry, at + 0x190), le32(entry, at + 0x1A0), le32(entry, at + 0x1A4), {}, le32(entry, at + 0x198)};
 		for (const std::size_t point : *points) {
 			const std::size_t number = le32(entry, point + 4);
 			const auto place = readPlace(entry, point + 8);

@@ -53,10 +53,12 @@ struct Weapons {
 		std::uint32_t model = 0;  // 0: none
 		std::uint32_t sort = 0;   // as PRIMARY
 		std::vector<Point> points;
+		std::uint32_t text = 0;  // what it is called, in the disc's table
 	};
 	struct Attachment {
 		std::uint32_t name = 0;
 		std::uint32_t model = 0;
+		std::uint32_t text = 0;
 	};
 	std::vector<Weapon> weapons;
 	std::vector<Attachment> attachments;

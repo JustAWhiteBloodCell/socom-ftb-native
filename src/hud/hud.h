@@ -30,6 +30,7 @@ struct Objective {
 	bool secondary = false;
 	bool done = false;
 	std::vector<std::uint32_t> areas;  // of the map
+	std::optional<std::array<float, 2>> at{};  // x and z of what it is about, if that is known
 	bool operator==(const Objective &) const = default;
 };
 

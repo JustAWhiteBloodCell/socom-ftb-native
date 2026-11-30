@@ -63,6 +63,67 @@ std::expected<assets::Texture, std::string> textureOf(cache::Store &store, std::
 	return std::unexpected("a texture of the HUD is missing");
 }
 
+using Place = std::array<float, 2>;
+
+std::optional<Place> middle(const std::vector<Place> &places) {
+	if (places.empty()) {
+		return std::nullopt;
+	}
+	Place sum{};
+	for (const Place &p : places) {
+		sum = {sum[0] + p[0], sum[1] + p[1]};
+	}
+	const auto count = static_cast<float>(places.size());
+	return Place{sum[0] / count, sum[1] / count};
+}
+
+// Where the map goes for an objective, docs/re/ui-hud.md. Of things that are no people nothing is known.
+std::optional<Place> placeOf(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text) {
+	constexpr std::uint32_t kTake = 2, kRestrain = 3, kKill = 11, kBeThere = 12;
+	const auto people = [&](const std::vector<std::size_t> &groups) {
+		std::vector<Place> places;
+		for (const sim::Person &person : state.people) {
+			if (person.health > 0 && !person.restrained && std::ranges::contains(groups, person.group)) {
+				places.push_back({person.position[0], person.position[2]});
+			}
+		}
+		return middle(places);
+	};
+	const auto &objectives = story.mission.objectives;
+	for (const auto &set : number < objectives.size() ? std::span(objectives[number].sets) : std::span<const std::vector<std::size_t>>{}) {
+		std::vector<Place> places;
+		const auto add = [&](const std::optional<Place> &place) {
+			if (place) {
+				places.push_back(*place);
+			}
+		};
+		for (const std::size_t one : set) {
+			const formats::Mission::Task &task = story.mission.tasks[one];
+			if (task.kind == kTake || task.kind == kRestrain) {
+				add(people({task.group}));
+			} else if (task.kind == kKill) {
+				for (const std::size_t area : task.areas) {
+					add(people(story.mission.areas[area].groups));
+				}
+			} else if (task.kind == kBeThere) {
+				for (const std::uint32_t region : task.regions) {
+					if (const auto *found = sim::regionOf(story, region); found != nullptr && found->map < story.regions.maps.size()) {
+						const auto &low = story.regions.maps[found->map].low;
+						const auto along = [&](std::size_t k, std::size_t axis) {
+							return low[axis] + (static_cast<float>(found->first[k]) + static_cast<float>(found->across[k]) / 2) * formats::Regions::kCell;
+						};
+						places.push_back({along(0, 0), along(1, 2)});
+					}
+				}
+			}
+		}
+		if (const auto place = middle(places)) {
+			return place;
+		}
+	}
+	return text.areas.empty() ? std::nullopt : std::optional(text.at);
+}
+
 }  // namespace
 
 std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::string &image, cache::Store store, assets::Library &library, const std::string &level) {
@@ -197,7 +258,8 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			continue;
 		}
 		const auto text = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
-		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas});
+		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
+									seen.story != nullptr ? placeOf(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {

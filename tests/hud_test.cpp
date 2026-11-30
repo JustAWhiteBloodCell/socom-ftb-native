@@ -189,6 +189,15 @@ void testPages() {
 	check(state.selected == 1, "and back");
 	go({.pressed = ui::kUp});
 	check(state.selected == 0, "to the first");
+	facts.objectives[1].at = {700, 800};
+	go({.pressed = ui::kUp});
+	check(state.selected == 1 && near(state.map.centre[0], 700) && near(state.map.centre[1], 800), "there");
+	go({.right = 1}, 30);
+	go({.pressed = ui::kCircle});
+	check(near(state.map.centre[0], 700), "there again");
+	go({.pressed = ui::kDown});
+	check(state.selected == 0 && near(state.map.centre[0], 700), "nowhere that is known");
+	go({.pressed = ui::kSquare});
 	go({.zoomIn = true}, 60);
 	check(near(state.map.scale, 0.3f), "nearer");
 	go({.zoomIn = true}, 600);

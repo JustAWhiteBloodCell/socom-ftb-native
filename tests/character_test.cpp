@@ -104,6 +104,7 @@ Bytes makeWeapons() {
 	list(0x94, 0x110, {kAttachment, kAttachment + 0x200});
 	put(out, kWeapon + 0x190, 0xAA);
 	put(out, kWeapon + 0x194, kWeapon);
+	put(out, kWeapon + 0x198, 0xEE);
 	put(out, kWeapon + 0x1A0, 0xBB);
 	list(kWeapon + 0x1E0, 0x120, {kPoint, kPoint + 0x20});
 	for (std::uint32_t i = 0; i < 2; ++i) {
@@ -112,6 +113,7 @@ Bytes makeWeapons() {
 		putFloats(out, kPoint + 0x20 * i + 8, {static_cast<float>(i), 5, 6, 0, 0, 0});
 		put(out, kAttachment + 0x200 * i + 0x190, 0xC0 + i);
 		put(out, kAttachment + 0x200 * i + 0x194, static_cast<std::uint32_t>(kAttachment + 0x200 * i));
+		put(out, kAttachment + 0x200 * i + 0x198, 0xF0 + i);
 		put(out, kAttachment + 0x200 * i + 0x19C, 0xD0 + i);
 	}
 	return out;
@@ -195,7 +197,7 @@ void testPlace() {
 void testWeapons() {
 	const Bytes good = makeWeapons();
 	const auto read = formats::parseWeapons(good);
-	check(read && read->weapons.size() == 1 && read->weapons[0].name == 0xAA && read->weapons[0].model == 0xBB, "weapons");
+	check(read && read->weapons.size() == 1 && read->weapons[0].name == 0xAA && read->weapons[0].model == 0xBB && read->weapons[0].text == 0xEE && read->attachments[1].text == 0xF1, "weapons");
 	check(read && read->attachments.size() == 2 && read->attachments[1].name == 0xC1 && read->attachments[1].model == 0xD1, "attachments");
 	check(read && read->weapons[0].points.size() == 2 && read->weapons[0].points[0].attachment == 1 && read->weapons[0].points[1].attachment == 0 && close(read->weapons[0].points[1].place[12], 1), "points");
 	hostile(good, [](const Bytes &bytes) { return formats::parseWeapons(bytes).has_value(); }, "weapons", kAttachment + 0x200 + 0x1A0);

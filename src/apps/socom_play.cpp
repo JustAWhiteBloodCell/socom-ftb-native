@@ -43,7 +43,7 @@ const char *const kUsage =
 	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
-	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player. P or Start pauses:\n"
+	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload) and F (mode of firing), or - for none.\n";
@@ -338,7 +338,7 @@ int main(int argc, char **argv) {
 		}
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}

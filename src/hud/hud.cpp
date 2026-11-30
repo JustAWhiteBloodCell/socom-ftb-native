@@ -199,9 +199,18 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 		if ((buttons.pressed & ui::kSquare) != 0) {
 			map.centre = facts.at;
 		}
+		const auto go = [&] {
+			if (state.selected >= 0 && static_cast<std::size_t>(state.selected) < facts.objectives.size()) {
+				map.centre = facts.objectives[static_cast<std::size_t>(state.selected)].at.value_or(map.centre);
+			}
+		};
+		if ((buttons.pressed & ui::kCircle) != 0) {
+			go();
+		}
 		const int count = static_cast<int>(facts.objectives.size()), by = ((buttons.pressed & ui::kDown) != 0 ? 1 : 0) - ((buttons.pressed & ui::kUp) != 0 ? 1 : 0);
 		if (by != 0 && count > 0) {
 			state.selected = state.selected < 0 ? 0 : (state.selected + by + count) % count;
+			go();
 			for (State::Movie &movie : state.movies) {
 				movie.events.insert(kList);
 			}
