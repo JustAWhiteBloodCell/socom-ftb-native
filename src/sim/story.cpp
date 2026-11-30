@@ -378,28 +378,6 @@ bool becomesOne(const formats::Program &program, std::uint32_t variable) {
 
 }  // namespace
 
-void placeDoors(Story &story, std::span<const formats::CollisionPolygon> polygons) {
-	std::map<std::uint32_t, std::pair<Vector, Vector>> boxes;
-	for (const formats::CollisionPolygon &polygon : polygons) {
-		for (const Vector &corner : polygon.below != 0 ? polygon.corners : std::vector<Vector>{}) {
-			auto &[low, high] = boxes.try_emplace(polygon.below, corner, corner).first->second;
-			for (std::size_t axis = 0; axis < 3; ++axis) {
-				low[axis] = std::min(low[axis], corner[axis]);
-				high[axis] = std::max(high[axis], corner[axis]);
-			}
-		}
-	}
-	for (const formats::Usable &one : story.usables) {
-		const auto box = boxes.find(one.node);
-		const auto place = story.places.find(one.node);
-		if (one.how == 0 && box != boxes.end() && place != story.places.end()) {
-			const auto &[low, high] = box->second;
-			// As high as it was: how far up one reaches is from there.
-			place->second = {(low[0] + high[0]) / 2, place->second[1], (low[2] + high[2]) / 2};
-		}
-	}
-}
-
 std::vector<Ground::Turn> turns(const Story &story, const State &state) {
 	std::vector<Ground::Turn> out;
 	for (const Turned &one : state.turned) {

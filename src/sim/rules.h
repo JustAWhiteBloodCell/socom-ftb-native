@@ -142,6 +142,7 @@ inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kR
 inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
 inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
 inline constexpr float kReachUp = 20;  // ours
+inline constexpr float kDoorReach = 40.5f, kOpening = 0.7f;
 inline constexpr std::size_t kMostToChoose = 3;  // ours: one longer set is all to be found
 inline constexpr float kTap = 0.17f;   // a longer press is none
 inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours

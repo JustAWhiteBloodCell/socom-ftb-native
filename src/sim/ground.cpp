@@ -342,7 +342,7 @@ std::optional<Ground::Struck> Ground::struck(const Vector &from, const Vector &t
 			return false;
 		}
 		const float side = dot(triangle.normal, way) > 0 ? -1.0f : 1.0f;
-		out = Struck{t, triangle.material, {triangle.normal[0] * side, triangle.normal[1] * side, triangle.normal[2] * side}};
+		out = Struck{t, triangle.material, {triangle.normal[0] * side, triangle.normal[1] * side, triangle.normal[2] * side}, triangle.below};
 		return true;
 	});
 	return out;

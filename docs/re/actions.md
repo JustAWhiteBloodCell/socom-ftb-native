@@ -50,5 +50,8 @@ Way 0 of use: 138 in the missions for one player. Their scripts ([gameplay-scrip
 | 8 to B | One it turns to: about its own y | confirmed for three doors |
 | D | In how many seconds, at a steady rate | confirmed for three doors, within 0.03 |
 
-With the variable at 0 the script sets it to 1 and turns it one way; with 1 it sets 0 and turns it back, in other times (static, one-off). The variable is 1 some 0.7 s after the button,
+With the variable at 0 the script sets it to 1 and turns it one way; with 1 it sets 0 and turns it back, in other times (confirmed for three doors).
+Either is offered when the crosshair is on the door as it is turned, its point up to 40 or 41 from the player along the ground (confirmed: 38 and not 43, opening three doors; one-off:
+40 and not 41 at one door from either side, some 42 shutting it). The edges of the door are seen from 4 to the right of the player (one-off). The 30 at 44 of the record of that door is no limit (one-off).
+In our engine the scripts of all 89 doors that have polygons in the 14 missions open and shut them. Other objects of way 0 have none; most of those are not in their level. The variable is 1 some 0.7 s after the button,
 when the door begins to turn (one-off, three doors). Commands 8C, 80 and 90 before that were not looked into.

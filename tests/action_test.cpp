@@ -292,6 +292,34 @@ void testUsing() {
 		w.run({}, 65);
 		check(value(w.state, 310) == 1 && value(w.state, 300) == (sets ? 1u : 0u), "a script is started for it");
 	}
+	// A door is what the crosshair is on, and shut again as it was opened.
+	{
+		World d;
+		const formats::CollisionPolygon leaf{{{-20, 0, 30}, {0, 0, 30}, {0, 60, 30}, {-20, 60, 30}}, 12, 9};
+		d.ground = Ground(std::vector{floorOf(2000), leaf});
+		d.of.usables = {{9, 300, 0, 30, -1, 50}};
+		d.of.program.scripts = {{50, false, {300}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x30B}, {}, 0, 0}}}}}};
+		const auto at = [&](float x, float z, float yaw = 0) {
+			d.restart();
+			d.state.player.position = {x, 1, z};
+			d.state.player.yaw = yaw;
+			return d.offer() == Offer{Act::Use, 0};
+		};
+		check(at(-10, 0) && at(-10, -10) && !at(-10, -12) && at(-10, 15), "as far as in the game");
+		check(at(-15, 0) && at(3, 0) && !at(-19, 0) && !at(6, 0) && !at(-10, 0, 3) && at(-10, 60, 3.1415927f), "what one looks at, from both sides");
+		check(at(-10, 0), "so it is");
+		d.tap();
+		d.run({}, 30);
+		check(value(d.state, 300) == 0, "it takes a while");
+		d.run({}, 15);
+		check(value(d.state, 300) == 1 && d.offer() == Offer{Act::Use, 0}, "and again");
+		for (const std::uint32_t no : {2u, 3u}) {
+			d.state.scripts.set(300, no);
+			check(d.offer().act == Act::None, "not when its variable is " + std::to_string(no));
+		}
+		d.ground = Ground(std::vector{floorOf(2000), wall(25), leaf});
+		check(!at(-10, 0), "not through a wall");
+	}
 	// Those that mean something: a script asks at the variable, or they tell of what one asks at.
 	const formats::Script asks{51, true, {310, 320}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::WaitUntil), {0x300, 0}, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x202}, {}, 0, 0}}, 0, 0}}}}};
 	const formats::Usable tells{9, 300, 2, 15, 10, 50}, looked{8, 310, 2, 15, 10, 0}, neither{8, 320, 2, 15, 10, 52};

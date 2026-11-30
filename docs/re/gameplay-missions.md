@@ -160,8 +160,8 @@ From reading the routines that offer the prompt, and where said from trying it. 
 
 | Finding | Confidence |
 |---|---|
-| its variable is not 2 or 3. At the plane 0 and 1 offer it, 2 and 3 do not | one-off, at one place |
-| the crosshair is on it, and the point where is nearer on the ground than the float at 44 of its record (30 for all read), and in height than the one at 48 (-1: any) | likely |
+| its variable is not 2 or 3. At the plane 0 and 1 offer it, 2 and 3 do not | one-off, at one place; 0 and 1 confirmed for three doors |
+| the crosshair is on it, and the point where is nearer on the ground than the float at 44 of its record (30 for all read), and in height than the one at 48 (-1: any) | likely; the crosshair one-off for a door, where it was 40 and not 30 ([actions.md](actions.md)) |
 | the low four bits of word 3C say how it is used; 2 here, with action 1000 | likely |
 | A charge is another case: the crosshair's object must have one to take, and be nearer than 19.9 (the square below 396) in space. It has nothing to do with the variable | likely. This explains why only some hits nearer than 40 had a prompt, below |
 | Variables: 0 to be used, 1 done, 2 not used in this run, 3 not yet (above), 4 not in this mission | 0, 1 and 3 confirmed in the fifth mission; 2 and 4 likely |

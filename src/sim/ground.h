@@ -23,6 +23,9 @@ public:
 	// Leaves out what is of these nodes from now on, and nothing else.
 	void without(const std::set<std::uint32_t> &nodes);
 
+	// Whether anything is of this node, there or not.
+	[[nodiscard]] bool has(std::uint32_t node) const { return ofNode_.contains(node); }
+
 	// Nodes that are turned about an axis through a place, a right-handed angle; all others are as the level has them.
 	struct Turn {
 		std::uint32_t node = 0;
@@ -56,6 +59,7 @@ public:
 		float part = 0;
 		std::uint32_t material = 0;
 		Vector normal{};  // towards where it came from
+		std::uint32_t node = 0;  // what it is of, of those apart
 	};
 	[[nodiscard]] std::optional<Struck> struck(const Vector &from, const Vector &to) const;
 

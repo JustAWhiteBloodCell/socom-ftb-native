@@ -2,7 +2,6 @@
 
 #include <map>
 #include <set>
-#include <span>
 #include <optional>
 
 #include "formats/actions.h"
@@ -30,9 +29,6 @@ struct Story {
 
 // Those that are not there now, or are below one that is not.
 [[nodiscard]] std::set<std::uint32_t> unseen(const Story &story, const State &state);
-
-// Moves the places of doors from their hinges to their middles, which is where they are used.
-void placeDoors(Story &story, std::span<const formats::CollisionPolygon> polygons);
 
 // How nodes of the level are turned now.
 [[nodiscard]] std::vector<Ground::Turn> turns(const Story &story, const State &state);

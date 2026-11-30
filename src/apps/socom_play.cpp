@@ -410,7 +410,6 @@ int main(int argc, char **argv) {
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
 	story.nodes = level->apart;
-	sim::placeDoors(story, *polygons);
 	sim::begin(story, state);
 	std::optional<apps::Effects> effects;
 	assets::Asset looks;

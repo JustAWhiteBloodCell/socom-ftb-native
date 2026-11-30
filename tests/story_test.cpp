@@ -198,11 +198,6 @@ void testCharacters() {
 	check(half.size() == 1 && half[0].angle > 0.6f && half[0].angle < 1.2f, "at a steady rate");
 	check(std::abs(std::abs(opened(quarter, 30, 2).at(0).angle) - 3.14159f) < 1e-3f && std::abs(opened(quarter + turn(0xFA0061, -1.5707963f, 0), 30).at(0).angle) < 1.6f, "relative to how it is");
 	check(opened(turn(0xFA0060, 1, 1), 5).empty() && opened(turn(0x10061, 1, 1), 5).empty() && opened(turn(0xFA0061, 1, -1), 5).empty() && opened(turn(0xFA0061, 1, std::numeric_limits<float>::infinity()), 5).empty(), "other ways are not known");
-	story.usables = {{501, 120, 0, 30, -1, 1}, {502, 121, 2, 30, -1, 1}};
-	story.places = {{501, {0, 1, 0}}, {502, {0, 1, 0}}};
-	sim::placeDoors(story, std::vector<formats::CollisionPolygon>{{{{0, 5, 0}, {20, 5, 0}, {20, 25, 2}}, 12, 501}, {{{0, 5, 0}, {20, 5, 0}, {20, 25, 2}}, 12, 502}, {{{90, 5, 0}, {90, 5, 9}, {91, 5, 0}}, 12, 0}});
-	check(story.places.at(501) == sim::Vector{10, 1, 1} && story.places.at(502) == sim::Vector{0, 1, 0}, "a door is used at its middle");
-	story.places.clear();
 	story.usables.clear();
 	check(sim::switchable({}, {}, {{501, 120, 0, 30, -1, 1}, {502, 121, 2, 30, -1, 1}, {503, 122, 0, 30, -1, 0}}) == std::set<std::uint32_t>{501}, "doors can be turned");
 	story.nodes.clear();
