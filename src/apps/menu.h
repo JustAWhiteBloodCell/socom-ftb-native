@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "assets/interface.h"
 #include "formats/mission_list.h"
 #include "script/runner.h"
 #include "ui/session.h"
@@ -19,6 +20,8 @@ struct Worlds {
 	const formats::Program *films = nullptr;
 	const std::vector<formats::MissionCard> *missions = nullptr;
 	const formats::Texts *texts = nullptr;
+	const std::map<std::uint32_t, assets::Team> *teams = nullptr;  // by missions
+	const std::vector<std::pair<std::uint32_t, std::uint32_t>> *variables = nullptr;  // of scripts, and what they start with
 };
 
 // What menus get from the program: variables, time and scripts. There are no missions, sounds, profiles, films or network behind it yet, so
@@ -66,6 +69,7 @@ private:
 	const formats::MissionCard *card() const;
 	// The most that the player's influence has of its intel.
 	const formats::Intel *intel() const;
+	bool callArmory(std::string_view command);
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
 	std::optional<std::uint32_t> status(std::uint32_t place) const;

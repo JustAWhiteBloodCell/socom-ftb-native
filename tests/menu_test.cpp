@@ -150,7 +150,13 @@ void testMap() {
 		{formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}};
 	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0xEFD5D065, "BAD"}}));
 	check(texts.has_value(), "texts");
-	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr});
+	assets::Team team;
+	team[1].things = {{{0xA9, 1}, {}, {0xA5, 3}, {}, {}}};
+	team[1].attachments = {0, 0xA3, 0};
+	const std::map<std::uint32_t, assets::Team> teams{{formats::nameHash("One"), team}};
+	const std::vector<std::pair<std::uint32_t, std::uint32_t>> variables{{formats::nameHash("gv_start"), 7}};
+	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables});
+	check(program.get("valve_gv_start") == ui::Value{7.0}, "variables start");
 	const auto info = [&](const char *what) { return ui::toText(*program.get(std::string("MissionInfo_") + what)); };
 	const auto now = [&] { return ui::toText(*program.get("OpsMap_CurrentSelection")) + ui::toText(*program.get("OpsMap_PreviousSelection")); };
 	for (const char *what : {"One 0", "Two 1", "Three 2"}) {
@@ -180,9 +186,24 @@ void testMap() {
 	program.set("valve_PLAYER_LI", 200.0);
 	program.call("MissionInfo_SetIntelTexture", "b.dds");
 	check(info("IntelDossier") == "MORE" && info("IntelTextureCaption") == "SEEN" && program.pictures().shown.at(formats::nameHash("b.dds")) == 0x78, "more intel");
+	const auto armory = [&](const char *what) { return ui::toText(*program.get(std::string("armory_") + what)); };
+	program.set("valve_UiCharSet", 2.0);
+	program.call("armory_UpdateArmory", "");
+	check(armory("primaryWeaponName").empty(), "not what is being changed");
+	program.set("valve_ArmorySelDir", 2.0);
+	program.call("armory_UpdateArmory", "");
+	check(armory("primaryWeaponName") == "SEEN" && armory("secondaryWeaponName").empty() && armory("equipName1") == "DO" && armory("quantityEq1") == "x 3" && armory("quantityEq2").empty() && armory("primAttachName2") == "LAND", "what the second has");
+	program.set("valve_UiCharSet", 1.0);
+	program.call("armory_UpdateArmory", "");
+	check(armory("primaryWeaponName").empty() && armory("equipName1").empty() && armory("primAttachName2").empty(), "and the first");
+	for (const double nobody : {0.0, 5.0}) {
+		program.set("valve_UiCharSet", nobody);
+		program.call("armory_UpdateArmory", "");
+	}
+	check(program.undone().at("armory_UpdateArmory") == 3, "what is not done is told");
 	program.call("MissionInfo_Term", "");
 	check(program.pictures().shown.empty(), "gone");
-	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 2, "into a variable");
+	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 3, "into a variable");
 	program.call("OpsMap_GoRight", "");
 	check(now() == "10", "moved");
 	check(info("Name").empty(), "not of one that is made up as it comes");
@@ -202,7 +223,7 @@ void testMap() {
 		program.call("OpsMap_SetNeighbor", bad);
 	}
 	program.call("OpsMap_Other", "");
-	check(program.undone().size() == 13, "what makes no sense is told");
+	check(program.undone().size() == 14, "what makes no sense is told");
 }
 
 void testPresses() {

@@ -121,6 +121,11 @@ private:
 };
 
 MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) {
+	if (worlds_.variables != nullptr) {
+		for (const auto &[name, value] : *worlds_.variables) {
+			scripts_.set(name, value);
+		}
+	}
 	// What a new profile has, read off the bars of the options: hundredths of their full width.
 	values_ = {{"uivar_MUSIC_VOLUME", 85.0}, {"uivar_DIALOG_VOLUME", 100.0}, {"uivar_SOUND_VOLUME", 100.0}, {"uivar_STICK_SENSITIVITY", 64.0}, {"uivar_STICK_DEADZONE", 20.0},
 			   {"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
@@ -191,7 +196,7 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
 	}
-	if (callMap(command, argument) || callInfo(command, argument)) {
+	if (callMap(command, argument) || callInfo(command, argument) || callArmory(command)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
@@ -311,6 +316,38 @@ std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
 		: what == "IntelDossier" && known != nullptr ? known->text : what == "IntelTextureCaption" && known != nullptr ? known->caption : 0;
 	const auto found = text != 0 ? worlds_.texts->find(text) : std::nullopt;
 	return found ? std::optional(ui::Value{std::string(*found)}) : std::nullopt;
+}
+
+// Shows what one of the team has, docs/re/ui-missions.md. Changing it is not done.
+bool MenuProgram::callArmory(std::string_view command) {
+	constexpr std::uint32_t kRefresh = 2;
+	constexpr std::array<std::string_view, 5> kThings{"armory_primaryWeaponName", "armory_secondaryWeaponName", "armory_equipName1", "armory_equipName2", "armory_equipName3"};
+	constexpr std::array<std::string_view, 5> kCounts{"", "", "armory_quantityEq1", "armory_quantityEq2", "armory_quantityEq3"};
+	constexpr std::array<std::string_view, 3> kAttachments{"armory_primAttachName1", "armory_primAttachName2", "armory_secAttachName"};
+	const formats::MissionCard *mission = card();
+	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
+	if (command != "armory_UpdateArmory" || mission == nullptr || worlds_.teams == nullptr || worlds_.texts == nullptr || who < 1 || who > std::tuple_size_v<assets::Team> ||
+		scripts_.variable(formats::nameHash("ArmorySelDir")) != kRefresh) {
+		return false;
+	}
+	const auto team = worlds_.teams->find(mission->mission);
+	if (team == worlds_.teams->end()) {
+		return false;
+	}
+	const assets::Loadout &has = team->second[who - 1];
+	const auto put = [&](std::string_view name, std::uint32_t text) {
+		values_.insert_or_assign(std::string(name), ui::Value{std::string(worlds_.texts->find(text).value_or(std::string_view{}))});
+	};
+	for (std::size_t i = 0; i < kThings.size(); ++i) {
+		put(kThings[i], has.things[i].text);
+		if (!kCounts[i].empty()) {
+			values_.insert_or_assign(std::string(kCounts[i]), ui::Value{has.things[i].text == 0 ? std::string{} : "x " + std::to_string(has.things[i].count)});
+		}
+	}
+	for (std::size_t i = 0; i < kAttachments.size(); ++i) {
+		put(kAttachments[i], has.attachments[i]);
+	}
+	return true;
 }
 
 bool MenuProgram::callInfo(std::string_view command, std::string_view argument) {

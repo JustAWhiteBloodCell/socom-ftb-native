@@ -86,6 +86,20 @@ def main():
                         claim(record(data, picture), "its pictures are textures of 256 by 128 of the mission's own file")
                     elif not theirs & pictures[name]:
                         wrong["another mission's pictures"] += sum(record(data, p) for p in theirs)
+    common = next(p for p in files if p.name.upper() == "GLOBAL.ZDB").read_bytes()
+    _, arms = next(entries(common, b"WEAP"))
+    weapons, attachments = ({u32(arms, at + 0x190): at for at in (u32(arms, k) for k in range(u32(arms, where), u32(arms, where + 4), 4))} for where in (0x64, 0x94))
+    for path in files:
+        data = path.read_bytes()
+        if not any(u32(one, u32(one, 0x1C) + 4) in cards for _, one in entries(data, b"MSNd") if u32(one, 0x1C) < u32(one, 0x20)):
+            continue
+        _, people = next(entries(data, b"CHAR"))
+        for at in (u32(people, u32(people, 0x24) + 4 * i) for i in range(4)):
+            items = [u32(people, k) for k in range(u32(people, at + 0x300), u32(people, at + 0x304), 4)]
+            claim(len(items) == 8 and all(i in weapons for i in items[:5]) and all(i in attachments for i in items[5:]), "one of the two teams has five weapons and then three attachments")
+            claim(all(u32(arms, (weapons | attachments)[i] + 0x198) in texts.hashes for i in items), "each is called a text of the table, at 198")
+            claim([u32(arms, weapons[i] + 0x1A4) for i in items[:2]] == [crc("PRIMARY"), crc("SECONDARY")], "the first two are of the classes PRIMARY and SECONDARY")
+            wrong["the second two are"] += [u32(arms, weapons[i] + 0x1A4) for i in items[2:4]] == [crc("PRIMARY"), crc("SECONDARY")]
     flash = next(p for p in files if p.name.upper() == "FLASH_SP.ZDB").read_bytes()
     for name in ("mission_briefing.dds", "mission_intel.dds"):
         claim(record(flash, crc(name), (8, 8)), "the menus' library has an 8 by 8 texture of the hash of mission_briefing.dds, and of mission_intel.dds")

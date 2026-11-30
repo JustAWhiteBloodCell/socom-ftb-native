@@ -46,7 +46,8 @@ SCRIPTED = {"yes", "campaign", "missions", "lobby"}
 # And in which the map's own script is replaced, in both, by one that sets all missions to be played.
 UNLOCKED, MAP_SCRIPT = {"missions"}, "OpsMapVO"
 # What the engine has to know itself in those walks.
-OWN = tuple("MissionInfo_" + what for what in "Name Terrain Description LongDescription IntelDossier IntelTextureCaption DeployText".split())
+OWN = tuple("MissionInfo_" + what for what in "Name Terrain Description LongDescription IntelDossier IntelTextureCaption DeployText".split()) + tuple("armory_" + what for what in (
+    "primaryWeaponName secondaryWeaponName equipName1 equipName2 equipName3 quantityEq1 quantityEq2 quantityEq3 primAttachName1 primAttachName2 secAttachName".split()))
 MISSIONS = "P1a P2a P2b P2c P3a P4a P4b P5a P6a P7a P7b P7c P7d P8a".split()
 # The lobby of a mission is opened by itself, as by the map.
 AFTER_MAP = ["call OpsMap_SetMission P1a 0", f"start {MAP_SCRIPT}"]

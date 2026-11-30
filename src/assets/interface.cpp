@@ -1,12 +1,16 @@
 #include "assets/interface.h"
 
+#include <algorithm>
+
+#include "formats/characters.h"
 #include "formats/parts.h"
+#include "formats/weapon.h"
 
 namespace socom::assets {
 
 namespace {
 
-std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const vfs::Entry &file, std::string_view type) {
+std::expected<std::vector<std::byte>, Error> firstOf(vfs::Tree &tree, const vfs::Entry &file, std::string_view type) {
 	formats::FileSource source(tree, file);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
@@ -20,7 +24,7 @@ std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const v
 	return std::unexpected(Error{ErrorCode::OutOfRange, file.path + ": no " + std::string(type) + " entry"});
 }
 
-std::expected<std::vector<std::byte>, Error> entryOf(vfs::IsoTree &tree, const std::string &file, std::string_view type) {
+std::expected<std::vector<std::byte>, Error> entryOf(vfs::Tree &tree, const std::string &file, std::string_view type) {
 	const vfs::Entry *found = tree.find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
@@ -60,6 +64,53 @@ std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t 
 		}
 	}
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
+}
+
+std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> loadVariables(vfs::Tree &tree) {
+	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "VALV");
+	return entry ? formats::parseVariables(*entry) : std::unexpected(entry.error());
+}
+
+std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree) {
+	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "WEAP");
+	const auto named = entry ? formats::parseWeapons(*entry) : std::unexpected(entry.error());
+	const auto firearms = entry ? formats::parseFirearms(*entry) : std::unexpected(entry.error());
+	if (!named || !firearms) {
+		return std::unexpected(!named ? named.error() : firearms.error());
+	}
+	std::map<std::uint32_t, Team> out;
+	for (const auto &[key, file] : tree.entries()) {
+		if (!ofMission(key)) {
+			continue;
+		}
+		const auto story = firstOf(tree, file, "MSNd"), people = firstOf(tree, file, "CHAR");
+		if (!story || !people) {
+			return std::unexpected(!story ? story.error() : people.error());
+		}
+		const auto mission = formats::missionOf(*story);
+		const auto characters = formats::parseCharacters(*people);
+		if (!mission || !characters) {
+			return std::unexpected(!mission ? mission.error() : characters.error());
+		}
+		Team team;
+		for (std::size_t i = 0; i < std::min(team.size(), characters->types.size()); ++i) {
+			const std::vector<std::uint32_t> &items = characters->types[i].items;
+			Loadout &one = team[i];
+			for (std::size_t k = 0; k < std::min(items.size(), one.things.size() + one.attachments.size()); ++k) {
+				if (k < one.things.size()) {
+					const auto weapon = std::ranges::find(named->weapons, items[k], &formats::Weapons::Weapon::name);
+					const auto numbers = std::ranges::find(firearms->weapons, items[k], &formats::Firearm::name);
+					if (weapon != named->weapons.end() && numbers != firearms->weapons.end()) {
+						one.things[k] = {weapon->text, numbers->magazines};
+					}
+				} else if (const auto found = std::ranges::find(named->attachments, items[k], &formats::Weapons::Attachment::name); found != named->attachments.end()) {
+					one.attachments[k - one.things.size()] = found->text;
+				}
+			}
+		}
+		out.insert_or_assign(*mission, team);
+	}
+	return out;
 }
 
 std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash) {

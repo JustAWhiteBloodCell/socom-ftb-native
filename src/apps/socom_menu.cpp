@@ -378,10 +378,15 @@ int main(int argc, char **argv) {
 	const auto scripts = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
 	const auto films = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
 	const auto missions = assets::loadMissions(*tree);
-	if (!scripts || !films || !missions) {
-		return fail((!scripts ? scripts.error() : !films ? films.error() : missions.error()).message);
+	const auto teams = assets::loadTeams(*tree);
+	const auto variables = assets::loadVariables(*tree);
+	if (!variables) {
+		return fail(variables.error().message);
 	}
-	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts}, *options);
+	if (!scripts || !films || !missions || !teams) {
+		return fail((!scripts ? scripts.error() : !films ? films.error() : !missions ? missions.error() : teams.error()).message);
+	}
+	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts, &*teams, &*variables}, *options);
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}
