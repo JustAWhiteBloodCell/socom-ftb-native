@@ -14,16 +14,16 @@ ISO or CSO image of a disc you own.
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| Running through that level | Wading, which slows |
+| Stepping aside in that level, rifle in hand | Wading, which slows |
 |---|---|
 | ![A character seen from behind in a level](docs/screenshots/walking.png) | ![A character in a pond](docs/screenshots/wading.png) |
 
-| A whole level from above, without fog | A character running at 45 units a second |
+| A whole level from above, without fog | Another mission's player |
 |---|---|
-| ![A level from above](docs/screenshots/level.png) | ![A character](docs/screenshots/character.png) |
+| ![A level from above](docs/screenshots/level.png) | ![A character in other clothes at a river](docs/screenshots/character.png) |
 
 Pictures are the engine's own output, with content read from a disc at run time. They show the games' art, which belongs to
-its owners and is not covered by the license below. The software driver drew them.
+its owners and is not covered by the license below.
 
 | Part, on Fireteam Bravo 2 (UCUS-98645) | State |
 |---|---|
@@ -36,9 +36,10 @@ its owners and is not covered by the license below. The software driver drew the
 | Accurate and enhanced looks, cache of converted textures | Works |
 | Vulkan and OpenGL | Both draw the same pictures, at most 0.005% of the pixels apart. The engine picks one that a graphics card runs; `SOCOM_RENDERER=vulkan` or `opengl` picks it by hand |
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
+| The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Objectives and scripts read by checkers; the first four missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
-| Other characters, weapons, sound, missions, multiplayer in the engine | Not started |
+| Other characters, shooting, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
 Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in
@@ -71,10 +72,10 @@ Or a character, playing a clip, or an action with `--action forward --speed 45` 
 tools/view.sh /path/to/disc.iso MOUNTAIN_SP/VCOMMON_SP --mesh 1 --play
 ```
 
-Walk about, from where the first mission starts:
+Walk about, as the player of a mission and from where it starts:
 
 ```bash
-tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M --at -279.2 -23.9 0.5 45
+tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
 W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to

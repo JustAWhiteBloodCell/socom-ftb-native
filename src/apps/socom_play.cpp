@@ -27,7 +27,8 @@ int fail(const std::string &message) {
 
 const char *const kUsage =
 	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--mode accurate|enhanced] [--overlay] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
-	"  LEVEL is any part of the path of a file with a level, FILE of one with characters.\n"
+	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
+	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
 	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
@@ -121,7 +122,7 @@ int main(int argc, char **argv) {
 	long frames = -1;
 	bool overlay = false;
 	std::vector<std::pair<int, sim::Input>> script;
-	std::string image, levelText, picture, personText = "MOUNTAIN_SP/VCOMMON_SP";
+	std::string image, levelText, picture, personText;
 	std::size_t personMesh = 0;
 	std::optional<std::array<float, 4>> at;
 	auto settings = render::Settings::enhanced();
@@ -171,22 +172,39 @@ int main(int argc, char **argv) {
 	}
 	assets::Library &library = **opened;
 	const auto id = library.discId();
-	const auto levelFile = findFile(library, levelText, true), personFile = findFile(library, personText, false);
-	if (!id || !levelFile || !personFile) {
-		return fail(!id ? id.error().message : !levelFile ? "no level has \"" + levelText + "\" in its path" : "no file with models has \"" + personText + "\" in its path");
+	const auto levelFile = findFile(library, levelText, true);
+	if (!id || !levelFile) {
+		return fail(!id ? id.error().message : "no level has \"" + levelText + "\" in its path");
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
 	auto level = library.load(*levelFile, levelIndex);
-	auto person = library.load(*personFile, library.entries(*personFile)->front().index, personMesh);
+	// The mission's player, or a mesh that is asked for.
+	const auto loadPerson = [&]() -> std::expected<assets::Asset, assets::Error> {
+		if (personText.empty()) {
+			return library.player(*levelFile);
+		}
+		const auto file = findFile(library, personText, false);
+		if (!file) {
+			return std::unexpected(assets::Error{assets::ErrorCode::OutOfRange, "no file with models has \"" + personText + "\" in its path"});
+		}
+		return library.load(*file, library.entries(*file)->front().index, personMesh);
+	};
+	auto person = loadPerson();
+	const auto placing = library.start(*levelFile);
 	const auto polygons = library.collision(*levelFile, levelIndex);
-	if (!level || !person || !polygons) {
-		return fail(!level ? level.error().message : !person ? person.error().message : polygons.error().message);
+	if (!level || !person || !polygons || !placing) {
+		return fail(!level ? level.error().message : !person ? person.error().message + ": --character picks another" : !polygons ? polygons.error().message : placing.error().message);
 	}
 	if (person->pieces.empty() || !person->pieces.front().skeleton) {
-		return fail("mesh " + std::to_string(personMesh + 1) + " of " + *personFile + " is no character");
+		return fail("mesh " + std::to_string(personMesh + 1) + " of \"" + personText + "\" is no character");
 	}
 	const sim::Ground ground(*polygons);
 	const sim::Origin origin{*id, *levelFile};
+	if (!at && *placing) {
+		// Over the ground, and falls to it.
+		const formats::Placing &first = **placing;
+		at = {first.position[0], first.position[1] + sim::rules::kClimb, first.position[2], first.heading / 0.0174533f};
+	}
 	if (!at) {
 		// Somewhere with ground: over the corner of a polygon in the middle of the list.
 		const auto &corner = polygons->empty() ? std::array<float, 3>{} : (*polygons)[polygons->size() / 2].corners.front();

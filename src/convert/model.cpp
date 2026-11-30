@@ -33,6 +33,19 @@ void skin(formats::MeshVertex &v, const formats::DrawList &list, std::span<const
 	}
 }
 
+void move(formats::MeshVertex &v, const Matrix &m) {
+	const auto position = v.position;
+	const auto normal = v.normal.value_or(std::array<float, 3>{});
+	std::array<float, 3> turned{};
+	for (std::size_t axis = 0; axis < 3; ++axis) {
+		turned[axis] = normal[0] * m[axis] + normal[1] * m[4 + axis] + normal[2] * m[8 + axis];
+		v.position[axis] = position[0] * m[axis] + position[1] * m[4 + axis] + position[2] * m[8 + axis] + m[12 + axis];
+	}
+	if (v.normal) {
+		v.normal = turned;
+	}
+}
+
 // Adds the triangles of one draw, whose first vertex is at base.
 void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, std::uint32_t base) {
 	const std::uint32_t triangles = draw.primitive == kTriangles ? draw.count / 3u : draw.count < 3 ? 0 : draw.count - 2u;
@@ -51,7 +64,7 @@ void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, 
 }  // namespace
 
 void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe,
-			std::span<const Matrix> bones) {
+			std::span<const Matrix> bones, const Matrix *place) {
 	for (std::size_t i = 0; i < mesh.lists.size(); ++i) {
 		const formats::DrawList &list = mesh.lists[i];
 		const formats::Material &material = mesh.materials[i];
@@ -61,6 +74,9 @@ void append(Model &model, std::span<const std::byte> object, const formats::Mesh
 			formats::MeshVertex in = vertex(object, list, v);
 			if (!bones.empty()) {
 				skin(in, list, bones);
+			}
+			if (place != nullptr && list.bones.empty()) {
+				move(in, *place);
 			}
 			Model::Vertex out{in.position, material.color, {}};
 			if (universe != nullptr && in.normal && (list.format.weights != 0 || !in.color)) {

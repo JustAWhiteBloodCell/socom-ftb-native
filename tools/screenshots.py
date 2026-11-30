@@ -22,9 +22,9 @@ SHOTS = [
     ("mission-enhanced", "MOUNTAIN_SP/ISLAND_M", ["--mode", "enhanced", "--matrix", *START]),
     ("mission-accurate", "MOUNTAIN_SP/ISLAND_M", ["--mode", "accurate", "--matrix", *START]),
     ("level", "VILLAGE_SP1/ISLAND_V", ["--mode", "enhanced", "--no-fog"]),
-    ("walking", "MOUNTAIN_SP/ISLAND_M", ["--at", "-279.2", "-23.9", "0.5", "45", "--do", "50,0,1,-"], "play.sh"),
-    ("wading", "MOUNTAIN_SP/ISLAND_M", ["--at", "-279.2", "-23.9", "0.5", "45", "--do", "210,-1,.5,L", "--do", "25,0,1,-"], "play.sh"),
-    ("character", "MOUNTAIN_SP/VCOMMON_SP.ZDB", ["--mesh", "1", "--look", "3.6", "-0.15", "1.5", "--mode", "enhanced", "--action", "forward", "--speed", "45", "--at", "0.35"]),
+    ("walking", "MOUNTAIN_SP/ISLAND_M", ["--do", "30,-1,0,L"], "play.sh"),
+    ("wading", "MOUNTAIN_SP/ISLAND_M", ["--do", "210,-1,.5,L", "--do", "25,0,1,-"], "play.sh"),
+    ("character", "VILLAGE_SP1/ISLAND_V", ["--do", "30,0,0,-"], "play.sh"),
 ]
 
 

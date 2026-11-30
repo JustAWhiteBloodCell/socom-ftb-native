@@ -49,8 +49,10 @@
   walks into such places and claims nothing about them. Backing aside depends on the length of a
   frame in the game; the engine's is 1/60 s ([re/speeding-up.md](re/speeding-up.md)). Water deeper than 14 slows no more, which is ours.
   All nodes of a level collide except those it starts without. Numbers of the game's data files are in `rules.h`, not read from the disc.
-- **O18** `socom_play`: one level and one character, chosen by name. The player's own clothes and gear are not put on, and where a mission
-  starts is not read from the disc, so `--at` gives it. Which way a character leans or looks, the camera's pull-in at walls, its
+- **O18** `socom_play`: one level and its player, as the mission starts them; levels for several players have none, so `--character` gives one. One
+  mission's start is not found ([re/characters.md](re/characters.md)), so it begins somewhere on the ground, as levels for several players do. Equipment that is chosen before a mission is not. What a character
+  holds changes only with the animation: no other weapon is taken, and the second always hangs at the thigh. The satchel is hidden by its
+  name, as it was seen; the rule is not known. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
 - **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, apart from `socom_play`, which shows no menu or HUD. Behind them are no sounds, scripts,

@@ -311,6 +311,12 @@ void testLight() {
 			const std::array<std::uint8_t, 4> own = colored ? std::array<std::uint8_t, 4>{4, 3, 2, 1} : std::array<std::uint8_t, 4>{0x10, 0x20, 0x30, 0x80};
 			const std::array<std::uint8_t, 4> up{255, 51, 102, 255}, down{51, 51, 102, 255};
 			check(model.vertices[0].color == (shone ? up : own) && model.vertices[1].color == (shone ? down : own), "lit model " + std::to_string(c.format));
+			// Upside down, the other one is lit.
+			const convert::Matrix over{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1};
+			convert::Model turned;
+			convert::append(turned, object, *mesh, universe, {}, &over);
+			const bool moves = mesh->lists[0].bones.empty();
+			check(turned.vertices[0].color == (shone ? (moves ? down : up) : own) && turned.vertices[1].color == (shone ? (moves ? up : down) : own), "lit as it is turned " + std::to_string(c.format));
 		}
 	}
 }
@@ -436,6 +442,13 @@ void testModel() {
 	const Bytes rigid = makeMesh({{0x40003}});
 	convert::append(plain, rigid, *formats::parseMesh(rigid), nullptr, bones);
 	check(plain.vertices[2].position == std::array{20.0f, 21.0f, 22.0f}, "unweighted vertices stay");
+
+	// Carried: what has no weights is put there, and what has them is not.
+	const convert::Matrix carried = shift(1000);
+	convert::Model worn;
+	convert::append(worn, rigid, *formats::parseMesh(rigid), nullptr, {}, &carried);
+	convert::append(worn, jointed, *formats::parseMesh(jointed), nullptr, bones, &carried);
+	check(worn.vertices[2].position == std::array{1020.0f, 21.0f, 22.0f} && worn.vertices[3].position == std::array{55.0f, 1.0f, 2.0f}, "carried");
 
 	convert::Model two;
 	for (int i = 0; i < 2; ++i) {

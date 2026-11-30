@@ -112,3 +112,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   settings and checks are the same, and the pixel tests run on both. Which one: Vulkan on a graphics card, else OpenGL on one, else
   Vulkan without one; `SOCOM_RENDERER` (`auto`, `vulkan`, `opengl`) says otherwise. OpenGL's functions are found at run time. What has
   not changed since the frame before is not sent again, as through a virtual machine that is slow. Without a window the context is EGL's.
+- **D41** A character is an asset of pieces: the first has the skeleton, and what is worn or held is moved with its nodes, as `Carried` says.
+  Where the weapon is comes from the animation and is part of the pose. Clothes of another climate are other textures, put in when it is loaded.

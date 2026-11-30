@@ -1,0 +1,83 @@
+# Characters: what they wear and hold, and where the player starts
+
+FTB2 (UCUS-98645). Evidence: static, `tools/re/check_characters.py` on all 137 CHAR entries, the WEAP entry and the scripts of the disc;
+live, `tools/harness/watch_outfit.py`, 11 of 11 claims on the player of one mission. Little-endian, offsets from the start of the entry.
+Names are the CRC-32 of a text; many of the texts are in the same files. Nodes as in [levels.md](levels.md), bones as in [skeletons.md](skeletons.md).
+
+A vector is 20 bytes: begin, end, end of its room, bytes in all, and its own offset.
+
+## CHAR entries
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 24 | Vector of characters, 4D4 bytes each | confirmed |
+| 38 | Vector of gear, 24 bytes each | confirmed |
+| 4C | Another vector | unknown |
+| 60, 64 | Mounts and how many, 128 bytes each | confirmed |
+
+A character:
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Name | likely |
+| 04 | Model: the hash of an object of the second table ([parts.md](parts.md)), or 0 | confirmed |
+| 2D8 | Vector of textures in pairs: the second in place of the first | confirmed pairs; that it is drawn so was only seen (one-off) |
+| 2EC | Vector with one name, as SEAL | likely |
+| 300 | Vector of weapons and attachments by their names. The CRC-32 of `test` stands for nothing | confirmed |
+| 32C | Vector of numbers of gear | confirmed |
+
+A piece of gear: name at 0C, model at 10, name of its mount at 14, its own offset at 20 (confirmed). The models of a file `X.ZDB` are in
+`VCOMMON_X.ZDB` of the same directory, or in `GLOBAL.ZDB`: 13,290 of 13,294 pieces (likely). The other 4 are one piece, in four levels for
+several players, whose model was not found.
+
+A mount: name at 00, 1 at 04, the hash of a bone at 0C, a position at 10 and three angles at 1C (confirmed). What is on it has the matrix
+Rx Ry Rz, in row vectors, and that position, relative to the bone: 7 of 7 of the player's within 0.000003, and no other order or sign of the
+angles fits (confirmed).
+
+The player is the first character of a mission's story file (`SP.ZDB`, `SP1.ZDB`, `SP2.ZDB`). All 14 are SEALs with the same rifle among their
+items (confirmed). In the mission the player was an instance of that model with exactly that gear, each piece on its mount (confirmed). One
+piece, the satchel, was hidden. The teammate's gear was not the second character's list; equipment can be changed before a
+mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess).
+
+## WEAP entry, in GLOBAL.ZDB
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 64 | Begin and end of a list of weapons | confirmed |
+| 94 | Begin and end of a list of attachments, 19 | confirmed |
+
+Both: name at 190, own offset at 194. A weapon has its model at 1A0 (an object of `GLOBAL.ZDB`, or 0), its class at 1A4 (likely) and a
+list of points at 1E0. An attachment has its model at 19C (17 of 19 in `GLOBAL.ZDB`).
+
+A point is 20 bytes: its own offset, the number of an attachment (its place in the list at 94), a position and three angles (confirmed layout; live
+for two attachments). An attachment for which a weapon has no point is not on it.
+
+## What is held
+
+The track `weapon` of a clip ([animations.md](animations.md)) is where the weapon is, relative to the right hand, the node with hash F708CF93: 253 of 296 clips
+have it, and all of them move that node (confirmed). Live, the rifle was where 145 of those clips have it. It is the first of the player's items. The second hung at the
+mount 80F960DE, on the thigh (confirmed for the player). What happens to it when weapons are changed was not watched, nor how other classes of
+weapon are carried. 13 clips have a track `rifle` and 7 a track `pistol`; they are not used.
+
+## Where the player starts
+
+A mission's `*_INS.ZDB` has scripts ([gameplay-script.md](gameplay-script.md)). Command 15 puts an object at a place and command 16 turns it:
+
+| Operand | Meaning |
+|---|---|
+| first, high half | Number of an object of the script |
+| first, low half | 1 or 2, unknown |
+| then | x, y, z; of 16 angles in radians, y the turn |
+
+A script's objects: 8 bytes each, from the offset at 44 of the animation, as many as the byte at 3A. Bits 8 to 15 of the first word are the
+number of a symbol of the animation, whose own list of 16-bit numbers is at the offset at 28, 2C of them (confirmed: 354 of 354 commands name an object that is
+there; counted from 1 it is another one).
+
+The symbol `player` is placed once, with a position and a rotation, in 13 of the 14 missions (confirmed). None of
+POPPY_FIELD_SP's insertion scripts does; it may begin with a scene of its own (guess). A character looks along its own -z, so the heading is the turn plus half a circle. Live: in the first
+mission the player faced that way and had gone straight ahead from that place (confirmed for that mission). The height is a little off the ground.
+
+## Wrong turns
+
+- Mounts were first taken as 120 bytes: the first of each entry fitted and no other.
+- The symbols of a script were first read from the wrong place, which made the objects seem to count from 1.
