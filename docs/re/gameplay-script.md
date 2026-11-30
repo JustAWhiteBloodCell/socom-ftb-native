@@ -1,7 +1,7 @@
 # ZANM and ACTN: the mission scripts
 
 FTB2. Static: `tools/re/check_gameplay_script.py`, all 241 ZANM and 55 ACTN entries, no exceptions. Live:
-`tools/harness/watch_gameplay_script.py`, 19 of 19 claims, and `watch_gameplay_operands.py`, 51 of 51, in one mission. The
+`tools/harness/watch_gameplay_script.py`, 19 of 19 claims, `watch_gameplay_operands.py`, 51 of 51, and `watch_gameplay_calls.py`, 16 of 16, in one mission. The
 second writes short programs of its own over a wait of a running script and sees which of their calls the game makes. Little-endian, offsets from the start of the entry. The
 container is in [zdb.md](zdb.md). **ZANM is the script language**: it holds mission logic, AI orders, effects and camera work.
 Nothing of the scripts' own text is given here.
@@ -47,6 +47,12 @@ ENDIF and WHILE to END_WHILE nest properly in every block (confirmed). Word 4 of
 and ENDIF carry the same (confirmed for IF). The high half of word 4 of WHILE is the offset in the block of its END_WHILE, and that of
 END_WHILE of its WHILE (confirmed); the low half of WHILE is 0 with conditions and 1 without any (one-off).
 
+## Objects of an animation
+
+An animation has a list of objects: their number is the byte at 3A, the list is at the place in 44, 8 bytes each (confirmed, all 12,963 animations).
+The second byte of an object is the number of the animation's symbol it stands for; the rest is unknown. Object 0 is empty in those read, 1 is
+the animation itself. 3,022 uses of OBJECT_ACTIVE_STATE name an object of the list (1,564), or F9 or FA (1,458); the state is always 0 or 1.
+
 ## Commands
 
 The game has a table of 172 rows of 5 words at 09B94640: the CRC-32 of the name, its number, and three routines (start,
@@ -62,8 +68,11 @@ every frame, end; 0 for none). Any name can be checked by hashing. All 172 names
 | 12 | WAIT_UNTIL | Until the conditions hold. Operands: the second byte of the first is how often it looks, in frames; the first byte counts; then 0 | confirmed |
 | 2C, 2D | WHILE END_WHILE | As named; a WHILE with no condition is for ever | structure confirmed, rest likely |
 | 30 | EXPRESSION | Joins conditions (below) | confirmed |
-| 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script in 8,648 of 9,247 cases. One lower is too in 2,818; of the rest, byte 3 alone names one in 5,830 and one lower alone in 195 (one-off) | likely |
-| 33, 36 | STOP_ANIMATION, INVALIDATE_ANIMATION | Operand: a symbol | guess |
+| 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script, which starts on the next frame. Flag 200 in that word makes the caller wait until it is over; without it (0 and 4 seen) both go on | confirmed |
+| 31 | BREAK | Leaves the WHILE it is in, also out of an IF in it | confirmed |
+| 33 | STOP_ANIMATION | Operand: a symbol. Ends the script of that name that runs; a later call starts it again | confirmed |
+| 36 | INVALIDATE_ANIMATION | Operand: a symbol. The script does not start when called; one that runs goes on | confirmed |
+| 14 | OBJECT_ACTIVE_STATE | Operand: an object of the animation in the high half (below; F9 and FA are the animation itself), in the low half 0 to hide it and 1 to show it | confirmed for one object |
 | 37, 38 | CALL_SEQUENCE, STOP_SEQUENCE | Operand: a symbol that names a block of the same animation: 2,008 of 2,011 calls and all 129 stops | confirmed for calls by the checker, the 3 exceptions are unexplained |
 | 63 | VALVE | Operands: a symbol, a value, a kind (below) | confirmed |
 

@@ -139,9 +139,8 @@ Read from the scripts that set an objective's variable or its activating one, an
 | 3 | INREGION, variables | CALL_ANIMATION, PARAM |
 | 4 | INSTATE, INVIEW, INREGION, PARAM, variables | STOP_ANIMATION, GOTO, STATE, TEAM, SIGNAL, STOP and CALL of scripts |
 
-All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT. So
-only INSTATE and INVIEW were missing for conditions ([gameplay-ai.md](gameplay-ai.md)). Unknown, and needed for the fourth: STOP_ANIMATION,
-INVALIDATE_ANIMATION, BREAK, SIGNAL, TEAM, MAP and OBJECT_ACTIVE_STATE.
+All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT; the last
+three of the orders in the table are in [gameplay-script.md](gameplay-script.md) and [gameplay-ai.md](gameplay-ai.md). SIGNAL's effect is still unknown.
 
 ## Where and for how long actions work
 
