@@ -4,7 +4,7 @@ namespace socom::assets {
 
 namespace {
 
-std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const vfs::Entry &file, std::string_view type) {
+std::expected<std::vector<std::byte>, Error> firstOf(vfs::Tree &tree, const vfs::Entry &file, std::string_view type) {
 	formats::FileSource source(tree, file);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
@@ -18,7 +18,7 @@ std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const v
 	return std::unexpected(Error{ErrorCode::OutOfRange, file.path + ": no " + std::string(type) + " entry"});
 }
 
-std::expected<std::vector<std::byte>, Error> entryOf(vfs::IsoTree &tree, const std::string &file, std::string_view type) {
+std::expected<std::vector<std::byte>, Error> entryOf(vfs::Tree &tree, const std::string &file, std::string_view type) {
 	const vfs::Entry *found = tree.find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
@@ -28,22 +28,22 @@ std::expected<std::vector<std::byte>, Error> entryOf(vfs::IsoTree &tree, const s
 
 }  // namespace
 
-std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file) {
+std::expected<formats::MovieLibrary, Error> loadMovies(vfs::Tree &tree, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	return entry ? formats::parseMovies(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file) {
+std::expected<formats::Program, Error> loadProgram(vfs::Tree &tree, const std::string &file) {
 	const auto entry = entryOf(tree, file, "ZANM");
 	return entry ? formats::parseProgram(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree) {
+std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::Tree &tree) {
 	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/LIBMISSI.ZDB", "MINl");
 	return entry ? formats::parseMissionList(*entry) : std::unexpected(entry.error());
 }
 
-std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission) {
+std::expected<std::string, Error> findMission(vfs::Tree &tree, std::uint32_t mission) {
 	for (const auto &[key, file] : tree.entries()) {
 		if (!key.ends_with("/sp.zdb") && !key.ends_with("/sp1.zdb") && !key.ends_with("/sp2.zdb")) {
 			continue;
@@ -57,7 +57,7 @@ std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t 
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
 }
 
-std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
+std::expected<Screens, Error> loadScreens(vfs::Tree &tree, cache::Store &store, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	if (!entry) {
 		return std::unexpected(entry.error());
@@ -82,7 +82,7 @@ std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &stor
 	return screens;
 }
 
-std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree) {
+std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree) {
 	for (const auto &[key, file] : tree.entries()) {
 		if (!key.ends_with(".zdb")) {
 			continue;

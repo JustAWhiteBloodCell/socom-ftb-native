@@ -27,21 +27,21 @@ struct Screens {
 };
 
 // The first FSHl entry of a file of the disc. Any case of letters.
-[[nodiscard]] std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file);
+[[nodiscard]] std::expected<Screens, Error> loadScreens(vfs::Tree &tree, cache::Store &store, const std::string &file);
 
 // Its movies alone.
-[[nodiscard]] std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file);
+[[nodiscard]] std::expected<formats::MovieLibrary, Error> loadMovies(vfs::Tree &tree, const std::string &file);
 
 // The scripts of the first ZANM entry of a file.
-[[nodiscard]] std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file);
+[[nodiscard]] std::expected<formats::Program, Error> loadProgram(vfs::Tree &tree, const std::string &file);
 
 // What the campaign's map tells of the missions of the story.
-[[nodiscard]] std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree);
+[[nodiscard]] std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::Tree &tree);
 
 // The directory of the disc that has a mission of the story, with / at its end.
-[[nodiscard]] std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission);
+[[nodiscard]] std::expected<std::string, Error> findMission(vfs::Tree &tree, std::uint32_t mission);
 
 // The disc's first table of texts.
-[[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);
+[[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree);
 
 }  // namespace socom::assets
