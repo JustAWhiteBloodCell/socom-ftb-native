@@ -29,6 +29,7 @@ struct Objective {
 	std::string title, description;
 	bool secondary = false;
 	bool done = false;
+	std::vector<std::uint32_t> areas;  // of the map
 	bool operator==(const Objective &) const = default;
 };
 

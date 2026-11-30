@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
+#include <utility>
 
 #include "formats/names.h"
 
@@ -17,9 +19,10 @@ constexpr std::uint32_t kPopupMovie = 0x8737774D;  // its name is not known
 // The texts of a popup's buttons, by the hashes of their key names.
 constexpr std::uint32_t kOk = 0x1D129628, kYes = 0xBF260190, kNo = 0xC0D462B0;
 constexpr std::uint32_t kMagic = 0x53554F53;  // "SOUS"
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2;
 constexpr std::size_t kMostVariables = 256;
 constexpr std::size_t kLongestText = 8192;
+constexpr std::size_t kMostLines = 256;
 
 std::string_view firstWord(std::string_view &text) {
 	while (text.starts_with(' ')) {
@@ -103,6 +106,12 @@ public:
 			}
 		} else if (command == "system_SetLazyEvaluate" || command == "system_SetActiveEvaluate") {
 			// How often texts are looked at. Here it is always when they are drawn.
+		} else if (command == "system_ScrollTextStart") {
+			start(argument);
+		} else if (command == "system_ScrollTextStop") {
+			// It stays as it is.
+		} else if (command == "system_ScrollTextUp" || command == "system_ScrollTextDown") {
+			scroll(command == "system_ScrollTextDown");
 		} else if (command == "system_PopupInit") {
 			const std::string_view kind = firstWord(rest);
 			ask(same(kind, "YESNO") ? 2 : 1, firstWord(rest));
@@ -136,6 +145,62 @@ private:
 		made.hash = hash;
 		made.popup = popup;
 		state_.open.push_back(std::move(made));
+	}
+
+	// "NAME(variable) LINES(13)". Anything else is no window.
+	static std::optional<Player::Window> windowOf(std::string_view text) {
+		Player::Window out;
+		std::size_t lines = 0;
+		for (std::string_view word = firstWord(text); !word.empty(); word = firstWord(text)) {
+			const std::size_t open = word.find('(');
+			if (open == std::string_view::npos || !word.ends_with(')')) {
+				return std::nullopt;
+			}
+			const std::string_view inside = word.substr(open + 1, word.size() - open - 2);
+			if (word.starts_with("NAME(")) {
+				out.variable = inside;
+			} else if (word.starts_with("LINES(")) {
+				const auto [end, error] = std::from_chars(inside.data(), inside.data() + inside.size(), lines);
+				lines = error == std::errc{} && end == inside.data() + inside.size() ? lines : 0;
+			}
+		}
+		out.lines.count = std::min(lines, kMostLines);
+		return out.variable.empty() || out.variable.size() > kLongestText || lines == 0 ? std::nullopt : std::optional(std::move(out));
+	}
+
+	void start(std::string_view argument) {
+		auto window = windowOf(argument);
+		OpenMovie *self = open(self_);
+		if (self == nullptr || !window) {
+			outside_.call("system_ScrollTextStart", argument);
+			return;
+		}
+		// Started again, it stays where it is until it is scrolled.
+		if (self->window && self->window->variable == window->variable) {
+			window->lines.first = self->window->lines.first;
+		}
+		self->window = std::move(window);
+	}
+
+	void scroll(bool down) {
+		OpenMovie *self = open(self_);
+		if (self == nullptr || !self->window) {
+			return;
+		}
+		Lines &lines = self->window->lines;
+		// The first time it only goes to the top.
+		if (std::exchange(self->window->fresh, false)) {
+			lines.first = 0;
+			return;
+		}
+		if (!down) {
+			lines.first -= lines.first > 0;
+			return;
+		}
+		const Movie *movie = session_.find(self_);
+		const auto text = get(self->window->variable);
+		const auto all = movie != nullptr && text ? Player(session_.library_, *movie, session_.texts_).linesOf(self->window->variable, toText(*text)) : std::nullopt;
+		lines.first += all && lines.first + lines.count < *all;
 	}
 
 	void close(std::uint32_t hash) {
@@ -217,7 +282,7 @@ std::expected<std::vector<Draw>, Error> Session::step(SessionState &state, std::
 			player.advance(state.open[i].state);
 		}
 		if (!state.open[i].hidden) {
-			auto drawn = player.draw(state.open[i].state, host);
+			auto drawn = player.draw(state.open[i].state, host, state.open[i].window ? &*state.open[i].window : nullptr);
 			if (!drawn) {
 				return drawn;
 			}
@@ -307,6 +372,13 @@ std::vector<std::byte> Session::save(const SessionState &state) const {
 		const auto bytes = movie == nullptr ? std::vector<std::byte>{} : Player(library_, *movie, texts_).save(one.state);
 		put(out, bytes.size(), 4);
 		out.insert(out.end(), bytes.begin(), bytes.end());
+		put(out, one.window ? 1 : 0, 1);
+		if (one.window) {
+			put(out, one.window->variable);
+			put(out, one.window->lines.first, 4);
+			put(out, one.window->lines.count, 4);
+			put(out, one.window->fresh ? 1 : 0, 1);
+		}
 	}
 	put(out, state.popup.size(), 4);
 	for (const auto &[name, value] : state.popup) {
@@ -349,6 +421,15 @@ std::expected<SessionState, std::string> Session::load(std::span<const std::byte
 			return std::unexpected(playing.error());
 		}
 		one.state = std::move(*playing);
+		if (in.flag()) {
+			Player::Window window;
+			window.variable = in.text();
+			window.lines.first = in.number(4);
+			window.lines.count = in.number(4);
+			window.fresh = in.flag();
+			in.good = in.good && !window.variable.empty() && window.lines.count > 0 && window.lines.count <= kMostLines;
+			one.window = std::move(window);
+		}
 		state.open.push_back(std::move(one));
 	}
 	const std::uint64_t variables = in.number(4);

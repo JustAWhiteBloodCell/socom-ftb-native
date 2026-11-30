@@ -1,4 +1,5 @@
 // A list of missions that is made here.
+#include <array>
 #include <cstdio>
 #include <random>
 #include <string>
@@ -25,7 +26,7 @@ void put(Bytes &out, std::size_t at, std::uint32_t value) {
 	}
 }
 
-constexpr std::uint32_t kRecords = 0x20, kRecord = 0x38, kFirst = 0x100, kSecond = 0x300;
+constexpr std::uint32_t kRecords = 0x20, kRecord = 0x38, kFirst = 0x100, kSecond = 0x300, kIntel = 0xD0;
 
 // A place, a mission of the story, and one that is made up.
 Bytes make() {
@@ -38,11 +39,17 @@ Bytes make() {
 		put(out, kRecords + number * kRecord + 0x30, block);
 		put(out, block + 0x1C, block + 0x90);
 		put(out, block + 0x20, block + 0x90 + size);
-		for (std::uint32_t i = 0; i < 10; ++i) {
+		put(out, kRecords + number * kRecord + 0x24, kIntel);
+		put(out, kRecords + number * kRecord + 0x2C, 2);
+		for (std::uint32_t i = 0; i < 11; ++i) {
 			put(out, block + 0x90 + 4 * i, 0x100 * number + i);
 		}
 		put(out, block + 0x94, name);
 	};
+	const std::array<std::uint32_t, 8> intel{0xFFFFFFCE, 0x11, 0, 0, 0xC8, 0x21, 0x22, 0x23};
+	for (std::uint32_t i = 0; i < intel.size(); ++i) {
+		put(out, kIntel + 4 * i, intel[i]);
+	}
 	mission(1, 0xBBBB, kFirst, 0x8C);
 	mission(2, 0xCCCC, kSecond, 0x118);
 	return out;
@@ -56,7 +63,8 @@ int main() {
 	check(list && list->size() == 1, list ? "the story's" : list.error().message);
 	if (list && list->size() == 1) {
 		const formats::MissionCard &one = (*list)[0];
-		check(one.mission == 0xBBBB && one.level == 0x102 && one.title == 0x103 && one.briefing == 0x104 && one.terrain == 0x105 && one.overview == 0x108, "what it says");
+		check(one.mission == 0xBBBB && one.level == 0x102 && one.title == 0x103 && one.briefing == 0x104 && one.terrain == 0x105 && one.overview == 0x108 && one.orders == 0x109 && one.picture == 0x10A, "what it says");
+		check(one.intel == std::vector<formats::Intel>{{-50, 0x11, 0, 0}, {200, 0x21, 0x22, 0x23}}, "its intel");
 	}
 	const auto refused = [&](std::size_t at, std::uint32_t value) {
 		Bytes bad = good;
@@ -67,6 +75,8 @@ int main() {
 	check(refused(kRecords + kRecord + 0x30, 0x4FF) && refused(kRecords + kRecord + 0x30, 0xFFFFFFF0), "a mission outside");
 	check(refused(kFirst + 0x1C, 0x4F0) && refused(kFirst + 0x20, 0x600) && refused(kFirst + 0x1C, 0xFFFFFFF0), "a section outside");
 	check(refused(kFirst + 0x94, 0xCCCC), "another name");
+	check(refused(kRecords + kRecord + 0x24, 0x4F1) && refused(kRecords + kRecord + 0x24, 0xFFFFFFF0) && refused(kRecords + kRecord + 0x2C, 65) && refused(kRecords + kRecord + 0x2C, 0xFFFFFFFF), "intel outside");
+	check(refused(kIntel, 200) && refused(kIntel + 0x10, 0xFFFFFF00), "intel out of order");
 	Bytes outside = good;
 	put(outside, kFirst + 0x1C, 0x4F0);
 	put(outside, kFirst + 0x20, 0x4F0 + 0x8C);

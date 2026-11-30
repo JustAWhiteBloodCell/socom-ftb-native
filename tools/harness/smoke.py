@@ -35,7 +35,7 @@ def main(disc):
     marker = os.urandom(16)
     with launch(disc) as psp:
         print("version", psp.client.call("version", name="socom-me", version="1"))
-        print("booted", psp.client.call("game.status")["game"])
+        print("booted", psp.client.call("game.status")["game"], "with", psp.graphics)
         psp.run_for(12_000_000)
         # The end of the stack/heap gap is the least likely place for the game to overwrite.
         address = USER_RAM + 0x17FF000

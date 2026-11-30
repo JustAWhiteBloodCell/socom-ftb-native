@@ -26,7 +26,7 @@ void check(bool ok, const std::string &what) {
 void testVariables() {
 	MenuProgram program;
 	check(!program.get("loc_x") && !program.get("valve") && !program.get("Valve_x"), "the movie's own");
-	check(!program.set("loc_x", 1.0) && program.values().size() == 7, "and not kept");
+	check(!program.set("loc_x", 1.0) && program.values().size() == 8, "and not kept");
 	check(program.get("valve_x") == ui::Value{0.0} && program.get("uivar_x") == ui::Value{std::string{}}, "nothing yet");
 	check(program.set("valve_x", 3.0) && program.get("valve_x") == ui::Value{3.0}, "kept");
 	check(program.get("uivar_MUSIC_VOLUME") == ui::Value{85.0}, "an option");
@@ -146,8 +146,9 @@ void testMap() {
 	const formats::MovieLibrary library = twoMovies();
 	const ui::Session session(library, nullptr);
 	ui::SessionState state;
-	const std::vector<formats::MissionCard> cards{{formats::nameHash("One"), 7, 0xA1, 0xA2, 0xA3, 0xA4}, {formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1}};
-	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA3, "LAND"}, {0xA4, "WHAT"}}));
+	const std::vector<formats::MissionCard> cards{{formats::nameHash("One"), 7, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x77, {{-50, 0xA6, 0, 0}, {0, 0xA7, 0, 0}, {200, 0xA8, 0x78, 0xA9}}},
+		{formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}};
+	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0xEFD5D065, "BAD"}}));
 	check(texts.has_value(), "texts");
 	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr});
 	const auto info = [&](const char *what) { return ui::toText(*program.get(std::string("MissionInfo_") + what)); };
@@ -166,7 +167,22 @@ void testMap() {
 	program.step(session, state);
 	check(ui::toText(*program.get("OpsMap_Status0")) == "1" && ui::toText(*program.get("OpsMap_Status1")) == "2" && ui::toText(*program.get("OpsMap_Status2")) == "0", "how far they are");
 	check(info("Name") == "TITLE" && info("Terrain") == "LAND" && info("Description") == "WHAT" && info("totalCE").empty() && info("Other").empty(), "what is told of a mission");
-	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 1, "into a variable");
+	check(info("LongDescription") == "LONG" && info("DeployText") == "DO" && info("IntelDossier") == "LITTLE" && info("IntelTextureCaption").empty(), "and before it");
+	check(ui::toText(*program.get("game_playerLI")) == "BAD" && ui::toText(*program.get("game_playerCE")) == "0", "of a new profile");
+	check(program.pictures().shown.empty(), "no pictures");
+	program.call("MissionInfo_SetMapTexture", "a.dds");
+	const apps::MenuProgram::Pictures one{formats::nameHash("One"), {{formats::nameHash("a.dds"), 0x77}}};
+	check(program.pictures() == one, "a picture");
+	program.call("MissionInfo_SetIntelTexture", "b.dds");
+	check(program.pictures() == one && program.undone().contains("MissionInfo_SetIntelTexture b.dds"), "none of the intel");
+	program.set("valve_PLAYER_LI", 199.0);
+	check(info("IntelDossier") == "LITTLE", "just not");
+	program.set("valve_PLAYER_LI", 200.0);
+	program.call("MissionInfo_SetIntelTexture", "b.dds");
+	check(info("IntelDossier") == "MORE" && info("IntelTextureCaption") == "SEEN" && program.pictures().shown.at(formats::nameHash("b.dds")) == 0x78, "more intel");
+	program.call("MissionInfo_Term", "");
+	check(program.pictures().shown.empty(), "gone");
+	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 2, "into a variable");
 	program.call("OpsMap_GoRight", "");
 	check(now() == "10", "moved");
 	check(info("Name").empty(), "not of one that is made up as it comes");
@@ -186,7 +202,7 @@ void testMap() {
 		program.call("OpsMap_SetNeighbor", bad);
 	}
 	program.call("OpsMap_Other", "");
-	check(program.undone().size() == 12, "what makes no sense is told");
+	check(program.undone().size() == 13, "what makes no sense is told");
 }
 
 void testPresses() {

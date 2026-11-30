@@ -207,7 +207,7 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 		}
 		const int count = static_cast<int>(facts.objectives.size()), by = ((buttons.pressed & ui::kDown) != 0 ? 1 : 0) - ((buttons.pressed & ui::kUp) != 0 ? 1 : 0);
 		if (by != 0 && count > 0) {
-			state.selected = std::clamp(state.selected + by, 0, count - 1);
+			state.selected = state.selected < 0 ? 0 : (state.selected + by + count) % count;
 			for (State::Movie &movie : state.movies) {
 				movie.events.insert(kList);
 			}

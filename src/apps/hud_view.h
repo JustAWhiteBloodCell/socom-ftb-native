@@ -67,4 +67,20 @@ private:
 	std::optional<Screen> screen_;
 };
 
+// Releases a HUD, if there still is one, when it goes. To be declared after the renderer that the HUD is prepared for.
+class HudRelease {
+public:
+	explicit HudRelease(const std::unique_ptr<HudView> &hud) : hud_(hud) {}
+	HudRelease(const HudRelease &) = delete;
+	HudRelease &operator=(const HudRelease &) = delete;
+	~HudRelease() {
+		if (hud_) {
+			hud_->release();
+		}
+	}
+
+private:
+	const std::unique_ptr<HudView> &hud_;
+};
+
 }  // namespace socom::apps

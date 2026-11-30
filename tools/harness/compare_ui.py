@@ -291,7 +291,7 @@ def main(disc, directory, program, folder=None):
     data = next(p for p in sorted(pathlib.Path(directory).rglob("*")) if p.name.upper() == "STATES.ZDB").read_bytes()
     texts = Texts(next(e for _, e in entries(data, b"LOCZ")))
     (ROOT / ".harness").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True) as psp:
+    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True, graphics="software") as psp:
         psp.run_for(1_000_000)
         pictures = {}
         for name, shown in SCREENS.items():

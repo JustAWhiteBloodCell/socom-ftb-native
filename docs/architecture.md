@@ -106,7 +106,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation and is no part of it; its letters are its own, not the game's.
 - **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
   simulation state. `ui` makes plain triangles and knows no renderer. A
-  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState`, and the popup's variables.
+  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
   `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
@@ -128,3 +128,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.
 - **D46** `vfs::Tree` is what files are read through: a disc, or `overrides::Overlay` on one. Overrides are read and hashed once, at the start, never through links; a bad set
   is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.
+- **D47** Shooting is a step of its own after the one that moves the player (`sim::step` with an `Arsenal`). Weapons' numbers and whole bodies are the disc's and no part of the state; points left, the cone, waits,
+  the seed of the scatter and the shots of the last step are. Shots are rays that begin beside the player on the reticle's line, so that nothing depends on poses, which the simulation does not have.

@@ -7,10 +7,10 @@
   vertices, textures and draw state, and levels to placed objects. FTB1 draw lists, bones, second-table objects and other types are unknown.
 - **O3** clang-format and clang-tidy are not installed; only the compiler and `tools/check.py` enforce style.
 - **O4** Cross-platform float determinism is undecided (one platform first).
-- **O5** Exact repeats are proven only from an early menu, for about 3.5 s of emulated time, on one machine, with
-  the software renderer. In a mission they fail: runs part after 1 to 5.5 s in most cases, by a few CPU ticks, cause
-  unknown ([re/gameplay-state.md](re/gameplay-state.md)). Compare there with a tolerance, not by RAM hashes. Network and other
-  renderers are untested.
+- **O5** Exact repeats hold within one renderer, software or Vulkan: to 5.5 s from an early menu and from four states in missions, on one machine. Earlier, on another
+  machine, runs in a mission parted after 1 to 5.5 s by a few CPU ticks ([re/gameplay-state.md](re/gameplay-state.md)), cause unknown, so compare there with a tolerance, not by RAM hashes.
+  Between the two renderers a mission parts in the first frame, why is not known ([harness.md](harness.md)). Network, and Vulkan on other cards, are untested. About half of the
+  `watch_*` and all `compare_*` scripts have not been run since Vulkan became the default; those that read pictures ask for software.
 - **O6** Live evidence covers ZDB loads at boot on FTB2 only. FTB1, level loads and the ZAR directory read are
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ
@@ -57,15 +57,20 @@
   name, as it was seen; the rule is not known. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
-- **O20** Missions ([re/story.md](re/story.md)): scripts and objectives run, but there is no hand in them yet: no charges, pick-ups, photos or restraining, and nobody can be
-  killed but by a script. Conditions INVIEW and most of INSTATE are never true, parameters other than health and sleep are not there, and most orders (GOTO, MESSAGE, sound, HUD, objects) do nothing.
+- **O20** Missions ([re/story.md](re/story.md)): scripts and objectives run, but there is no hand in them yet: no charges, pick-ups, photos or restraining, and people are
+  killed only by scripts and the player's rifle. Conditions INVIEW and most of INSTATE are never true, parameters other than health and sleep are not there, and most orders (GOTO, MESSAGE, sound, HUD, objects) do nothing.
   Variables of the campaign begin as in a new one. How many items a run has, and what becomes of an objective that fails, is not known. WAIT_UNTIL looks in every step, not every few.
-- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, and `socom_play` shows the HUD, which only looks: what its movies set of scripts' variables stays its own. It has no ammunition, fire mode, concealment, actions, teammate's state or team menu; its map has no areas of objectives, and its pages close without their movies' ends ([re/ui-hud.md](re/ui-hud.md)). The menus' scripts run. Behind them are no sounds, films,
+- **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, and `socom_play` shows the HUD, which only looks: what its movies set of scripts' variables stays its own. It has no ammunition, fire mode, concealment, actions, teammate's state or team menu; its map does not go to objectives, and its pages close without their movies' ends ([re/ui-hud.md](re/ui-hud.md)). The menus' scripts run. Behind them are no sounds, films,
   profiles, memory card, keyboard or network: calls for those are counted and told, and menus that wait for them stay. The way into the campaign and its map work, with films left out; the
-  map does not show the command equity of a mission, whose rule is unknown ([re/ui-missions.md](re/ui-missions.md)), nor anything of one that is played again, and the briefing, intel and armory of the mission's lobby are empty. A mission is played by another program, which the menus run with a window of its own; what comes after it, as its result and the next missions, is not done. Five of 3,210 frames of the walks
+  map does not show the command equity of a mission, whose rule is unknown ([re/ui-missions.md](re/ui-missions.md)), nor anything of one that is played again, and of the mission's lobby the armory is empty, as are the air strikes and supply drops, and influence is always that of a new profile. A mission is played by another program, which the menus run with a window of its own; what comes after it, as its result and the next missions, is not done. Five of 3,863 frames of the walks
   differ from PPSSPP and are not understood ([re/ui-menus.md](re/ui-menus.md)). Holding a button does not repeat.
   A picture in a text is taken from its first frame. Pictures that
   code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
   parts are at the end of each ui spec.
+- **O21** Shooting ([re/weapons.md](re/weapons.md)): only the first of the player's items; what is on the wheel besides (a second weapon, grenades, medkits, binoculars) and scopes are not used. Where a
+  shot starts, the shapes that are hit (everyone is hit as if standing), who counts as an enemy, and whom target lock takes are ours; it turns the player but not the camera's pitch. A long press
+  for a second reload, as measured, is not modelled. Bullets are stopped by all that is collided with except water. There are no sounds, flashes, tracers or marks, and no animation of firing or reloading. Since what
+  wakes people is not known, everyone within 600 can be hit. The dead lie in the pose of someone who is prone, at once. Nobody shoots at the player. `State::shots` is for those who will hear them. The damage of 35 points
+  and the resting cone's 1.1 were measured with one rifle.

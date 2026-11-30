@@ -49,8 +49,8 @@ class Painter {
 public:
 	using ValueOf = std::function<std::optional<std::string>(std::string_view)>;
 
-	Painter(const formats::MovieLibrary &library, const Movie &movie, const formats::Texts *texts, ValueOf values)
-		: library_(library), movie_(movie), texts_(texts), values_(std::move(values)) {}
+	Painter(const formats::MovieLibrary &library, const Movie &movie, const formats::Texts *texts, ValueOf values, const Player::Window *window = nullptr)
+		: library_(library), movie_(movie), texts_(texts), values_(std::move(values)), window_(window) {}
 
 	// One of the two says what clips are like.
 	std::expected<std::vector<Draw>, Error> draw(const Still *still, const Instance *root) {
@@ -60,6 +60,13 @@ public:
 			return std::unexpected(Error{formats::ErrorCode::Unsupported, "movie shows more than is sensible"});
 		}
 		return std::move(draws_);
+	}
+
+	Laid lay(const formats::TextField &field, std::string_view text, const std::optional<Lines> &only) const {
+		return layOut(library_.fonts[field.font], field, text, [&](std::string_view name) -> std::optional<float> {
+			const Timeline *clip = picture(name);
+			return clip == nullptr ? std::nullopt : std::optional(static_cast<float>(clip->box[2] - clip->box[0]));
+		}, only);
 	}
 
 private:
@@ -182,6 +189,10 @@ private:
 		return {};
 	}
 
+	std::optional<Lines> linesOf(const formats::TextField &field) const {
+		return window_ != nullptr && field.variable && plainName(movie_.string(*field.variable)) == window_->variable ? std::optional(window_->lines) : std::nullopt;
+	}
+
 	// A clip that some key of the main timeline has a name for.
 	const Timeline *picture(std::string_view name) const {
 		// A text in a picture has none, or it could show itself.
@@ -201,10 +212,7 @@ private:
 
 	void text(const formats::TextField &field, const MovieMatrix &m, const Tint &tint) {
 		const formats::MovieFont &font = library_.fonts[field.font];
-		const Laid laid = layOut(font, field, shown(field), [&](std::string_view name) -> std::optional<float> {
-			const Timeline *clip = picture(name);
-			return clip == nullptr ? std::nullopt : std::optional(static_cast<float>(clip->box[2] - clip->box[0]));
-		});
+		const Laid laid = lay(field, shown(field), linesOf(field));
 		const formats::Color color = tinted(field.color, tint);
 		MovieMatrix base = m;
 		base.x += m.c * field.size;
@@ -249,6 +257,7 @@ private:
 	const Movie &movie_;
 	const formats::Texts *texts_;
 	ValueOf values_;
+	const Player::Window *window_;
 	const Still *still_ = nullptr;
 	std::vector<Draw> draws_;
 	std::size_t steps_ = 0;
@@ -269,7 +278,7 @@ std::expected<std::vector<Draw>, Error> drawStill(const formats::MovieLibrary &l
 	return Painter(library, movie, texts, values).draw(&still, nullptr);
 }
 
-std::expected<std::vector<Draw>, Error> Player::draw(const PlayerState &state, const Host &host) const {
+std::expected<std::vector<Draw>, Error> Player::draw(const PlayerState &state, const Host &host, const Window *window) const {
 	const auto values = [&](std::string_view name) -> std::optional<std::string> {
 		if (const auto given = host.get(plainName(name))) {
 			return toText(*given);
@@ -277,7 +286,17 @@ std::expected<std::vector<Draw>, Error> Player::draw(const PlayerState &state, c
 		const auto found = state.variables.find(plainName(name));
 		return found == state.variables.end() ? std::nullopt : std::optional(toText(found->second));
 	};
-	return Painter(library_, movie_, texts_, values).draw(nullptr, &state.root);
+	return Painter(library_, movie_, texts_, values, window).draw(nullptr, &state.root);
+}
+
+std::optional<std::size_t> Player::linesOf(std::string_view variable, std::string_view text) const {
+	const auto field = std::ranges::find_if(movie_.texts, [&](const formats::TextField &one) {
+		return one.variable && plainName(movie_.string(*one.variable)) == variable;
+	});
+	if (field == movie_.texts.end()) {
+		return std::nullopt;
+	}
+	return Painter(library_, movie_, texts_, [](std::string_view) { return std::nullopt; }).lay(*field, text, std::nullopt).lines;
 }
 
 }  // namespace socom::ui

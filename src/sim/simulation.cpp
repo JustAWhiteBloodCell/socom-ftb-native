@@ -217,6 +217,23 @@ float turnRate(Stance stance, float deflection, float forward) {
 	return deflection > 0 ? -rate : rate;
 }
 
+float eyeHeight(Stance stance) { return rules::kEyeHeights[of(stance)]; }
+
+float eyeHeight(const Player &player) { return eyeHeight(player.change > 0 ? player.next : player.stance); }
+
+Vector eyeOf(const Player &player, float height) {
+	constexpr auto &kPoints = rules::kEyePoints;
+	std::size_t i = 1;
+	while (i + 1 < kPoints.size() && player.pitch > kPoints[i].pitch) {
+		++i;
+	}
+	const rules::EyePoint &a = kPoints[i - 1], &b = kPoints[i];
+	const float part = std::clamp((player.pitch - a.pitch) / (b.pitch - a.pitch), 0.0f, 1.0f);
+	const float up = a.up + (b.up - a.up) * part - kPoints[2].up + height, back = a.back + (b.back - a.back) * part;
+	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
+	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + up, player.position[2] + s * rules::kEyeRight - c * back};
+}
+
 State start(const Ground &ground, const Vector &position, float yaw, Stance stance) {
 	State state;
 	Player &player = state.player;

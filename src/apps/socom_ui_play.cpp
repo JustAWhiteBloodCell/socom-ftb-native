@@ -8,6 +8,7 @@
 //     scripts               the menus' scripts of the disc run too, and the program is that of socom_menu. Then "host" is not needed
 //     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
+//     call NAME ARGUMENT    as a movie calls the program of the scripts
 //     hud                   the HUD of missions. Then there is one "frame all" for each step
 //     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode, mission;
 //                           objective and choice add one
@@ -149,7 +150,7 @@ int main(int argc, char **argv) {
 			} else if (one == "mission") {
 				facts.mission = value;
 			} else if (one == "objective") {
-				facts.objectives.push_back({{}, value, false, false});
+				facts.objectives.push_back({{}, value, false, false, {}});
 			} else if (one == "choice") {
 				facts.choices.push_back(value);
 			} else if (one == "mode") {
@@ -192,6 +193,11 @@ int main(int argc, char **argv) {
 			for (int i = 0; i < 600 && !program->scripts().threads.empty(); ++i) {
 				program->step(session, nothing);
 			}
+		} else if (kind == "call") {
+			if (!program) {
+				return fail("no scripts");
+			}
+			program->call(what, value);
 		} else if (kind == "session") {
 			together.emplace();
 			if (!session.open(*together, what)) {

@@ -216,6 +216,9 @@ void testLayout() {
 	check(lay(field(560, formats::Align::Left, true), "AA AA").glyphs.back().y == 0 && lay(field(559, formats::Align::Left, true), "AA AA").glyphs.back().y == 200,
 		  "broken where it no longer fits");
 	check(lay(field(600), "AA AA A").glyphs.back().y == 0, "not broken");
+	const auto part = ui::layOut(font, field(1000), "A#NB{X}#NAA#NB", pictures, ui::Lines{1, 2});
+	check(part.lines == 4 && places(part) == Places{{-40, 0}, {-40, 200}, {60, 200}} && part.pictures.size() == 1 && part.pictures[0].line == 0, "some of the lines");
+	check(ui::layOut(font, field(1000), "A#NB", pictures, ui::Lines{4000000000u, 2}).glyphs.empty() && lay(field(1000), "").lines == 1, "none of the lines");
 	const auto withPicture = ui::layOut(font, field(1000), "A{X}B{Y}A{", pictures);
 	check(withPicture.pictures.size() == 1 && withPicture.pictures[0].name == "X" && withPicture.pictures[0].x == 60 && places(withPicture) ==
 		  Places{{-40, 0}, {380, 0}, {500, 0}}, "picture");

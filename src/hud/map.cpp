@@ -24,6 +24,10 @@ constexpr Look look(std::uint8_t r, std::uint8_t g, std::uint8_t b, int line, in
 constexpr std::array<Look, 9> kLooks{look(255, 255, 255, 15, 6), look(0, 240, 0, 0, 0), look(148, 126, 91, 6, 3), look(81, 176, 110, 7, 7), look(87, 112, 176, 7, 7), look(255, 139, 40, 7, 7),
 									 look(176, 60, 161, 0, 0), look(130, 130, 20, 4, 3), look(176, 60, 161, 7, 4)};
 
+// The type of the areas of objectives. The game has their alpha go up and down, from about 4 to 13 of 15.
+constexpr std::uint8_t kObjective = 6;
+constexpr formats::Color kChosen{176, 60, 161, 8 * 17};
+
 // How far a point is inside an edge of the window.
 float inside(const Point &p, std::size_t edge) {
 	const float v = p[edge % 2];
@@ -73,14 +77,15 @@ Point onMap(const MapView &view, const Point &place) {
 	return {kMapMiddle[0] + (place[0] - view.centre[0]) * view.scale, kMapMiddle[1] + (place[1] - view.centre[1]) * view.scale};
 }
 
-std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view) {
+std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view, std::span<const std::uint32_t> chosen) {
 	std::vector<ui::Draw> out;
 	for (const bool areas : {true, false}) {
 		for (const formats::MapLine &line : lines) {
-			if (line.type >= kLooks.size() || (areas && !line.filled)) {
+			const bool objective = line.type == kObjective && std::ranges::contains(chosen, line.number);
+			if (line.type >= kLooks.size() || (areas && !line.filled && !objective)) {
 				continue;
 			}
-			const formats::Color color = areas ? kLooks[line.type].area : kLooks[line.type].line;
+			const formats::Color color = objective ? kChosen : areas ? kLooks[line.type].area : kLooks[line.type].line;
 			std::vector<Point> points;
 			for (const Point &p : line.points) {
 				points.push_back(onMap(view, p));

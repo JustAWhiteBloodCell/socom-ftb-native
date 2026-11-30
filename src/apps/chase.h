@@ -11,8 +11,7 @@ struct Chase {
 	float yaw = 0;
 	float pitch = 0;
 
-	// How high the camera is goes over to what a stance wants, so that a change of stance does not jump.
-	static float height(sim::Stance stance);
+	// height: of the eye, which goes over to what a stance wants, so that a change of stance does not jump.
 	static Chase behind(const sim::Ground &ground, const sim::Player &player, float height);
 	[[nodiscard]] render::Matrix matrix() const;
 };

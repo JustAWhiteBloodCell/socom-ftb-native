@@ -29,7 +29,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
 add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
-	src/formats/texts.cpp src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
+	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
 add_library(socom_overrides STATIC src/overrides/folder.cpp src/overrides/overlay.cpp)
@@ -167,11 +167,18 @@ add_executable(pixels_test tests/pixels_test.cpp)
 target_link_libraries(pixels_test PRIVATE socom_formats)
 add_test(NAME pixels COMMAND pixels_test)
 
-add_library(socom_sim STATIC src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp)
+add_library(socom_sim STATIC src/sim/combat.cpp src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp)
 target_link_libraries(socom_sim PUBLIC socom_script PRIVATE ZLIB::ZLIB)
 add_executable(sim_test tests/sim_test.cpp)
 target_link_libraries(sim_test PRIVATE socom_sim ZLIB::ZLIB)
 add_test(NAME sim COMMAND sim_test)
+
+add_executable(weapon_test tests/weapon_test.cpp)
+target_link_libraries(weapon_test PRIVATE socom_formats)
+add_test(NAME weapon COMMAND weapon_test)
+add_executable(combat_test tests/combat_test.cpp)
+target_link_libraries(combat_test PRIVATE socom_sim)
+add_test(NAME combat COMMAND combat_test)
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 find_package(SDL3 REQUIRED)

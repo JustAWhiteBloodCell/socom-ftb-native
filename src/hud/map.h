@@ -20,8 +20,8 @@ inline constexpr std::array<float, 2> kMapMiddle{350, 152};
 // Of a place in the level, in pixels.
 [[nodiscard]] std::array<float, 2> onMap(const MapView &view, const std::array<float, 2> &place);
 
-// Areas and then lines, cut at the window.
-[[nodiscard]] std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view);
+// Areas and then lines, cut at the window. chosen: the numbers of areas of objectives that are shown.
+[[nodiscard]] std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view, std::span<const std::uint32_t> chosen = {});
 
 // A line of text. x and y: of its baseline's left end. Nothing if there is no such font.
 [[nodiscard]] ui::Draw drawText(const formats::MovieLibrary &library, std::uint16_t font, float x, float y, std::string_view text, formats::Color color);

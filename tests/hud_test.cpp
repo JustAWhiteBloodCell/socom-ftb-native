@@ -162,7 +162,7 @@ void testPages() {
 	Facts facts = someFacts();
 	facts.mission = "PLACE";
 	facts.at = {100, 200};
-	facts.objectives = {{"A", "DO A", false, false}, {"B", "DO B", true, false}};
+	facts.objectives = {{"A", "DO A", false, false, {}}, {"B", "DO B", true, false, {}}};
 	facts.choices = {"GO", "STAY", "LEAVE"};
 	(void)made->step(state, facts);
 	const auto variable = [&](const std::string &name) {
@@ -184,9 +184,11 @@ void testPages() {
 	go({});
 	check(state.selected == 1 && variable("kept_hudTacmap_objDescription") == "DO B", "the next");
 	go({.pressed = ui::kDown});
-	check(state.selected == 1, "no further");
-	go({.pressed = ui::kUp}, 4);
-	check(state.selected == 0, "nor back");
+	check(state.selected == 0, "round to the first");
+	go({.pressed = ui::kUp});
+	check(state.selected == 1, "and back");
+	go({.pressed = ui::kUp});
+	check(state.selected == 0, "to the first");
 	go({.zoomIn = true}, 60);
 	check(near(state.map.scale, 0.3f), "nearer");
 	go({.zoomIn = true}, 600);
@@ -236,8 +238,11 @@ void testDrawing() {
 	const MapView view{{0, 0}, 1};
 	const auto at = hud::onMap({{10, 20}, 0.5f}, {30, 60});
 	check(near(at[0], 360) && near(at[1], 172), "on the map");
-	const auto white = drawMap({{0, false, {{0, 0}, {10, 0}}}}, view);
-	check(drawMap({{0, false, {{0, 0}, {10, 0}, {10, 10}}}}, view).size() == 1, "no area");
+	const auto white = drawMap({{0, false, 0, {{0, 0}, {10, 0}}}}, view);
+	check(drawMap({{0, false, 0, {{0, 0}, {10, 0}, {10, 10}}}}, view).size() == 1, "no area");
+	const std::vector<formats::MapLine> places{{6, false, 4, {{0, 0}, {10, 0}, {10, 10}}}, {6, false, 5, {{0, 0}, {10, 0}, {10, 10}}}};
+	const std::vector<std::uint32_t> four{4}, none{9};
+	check(drawMap(places, view).empty() && drawMap(places, view, none).empty() && drawMap(places, view, four).size() == 2 && drawMap(places, view, four)[0].color[0] == 176, "the area of an objective");
 	check(white.size() == 1 && white[0].color == formats::Color{255, 255, 255, 255} && white[0].vertices.size() == 6 && !white[0].texture, "a line");
 	if (!white.empty()) {
 		float top = 1e9f, bottom = 0, right = 0;
@@ -248,9 +253,9 @@ void testDrawing() {
 		}
 		check(near(bottom - top, 20) && near(right, 360 * 20), "a pixel wide");
 	}
-	check(drawMap({{0, false, {{-5000, 0}, {-400, 0}}}}, view).empty() && drawMap({{6, false, {{0, 0}, {1, 1}}}}, view).empty() && drawMap({{99, false, {{0, 0}, {1, 1}}}}, view).empty() &&
-			  drawMap({{0, false, {{0, 0}}}}, view).empty() && drawMap({{0, false, {{0, 0}, {0, 0}}}}, view).empty(), "nothing to see");
-	const auto area = drawMap({{4, true, {{-1000, -1000}, {1000, -1000}, {1000, 1000}, {-1000, 1000}}}}, view);
+	check(drawMap({{0, false, 0, {{-5000, 0}, {-400, 0}}}}, view).empty() && drawMap({{6, false, 0, {{0, 0}, {1, 1}}}}, view).empty() && drawMap({{99, false, 0, {{0, 0}, {1, 1}}}}, view).empty() &&
+			  drawMap({{0, false, 0, {{0, 0}}}}, view).empty() && drawMap({{0, false, 0, {{0, 0}, {0, 0}}}}, view).empty(), "nothing to see");
+	const auto area = drawMap({{4, true, 0, {{-1000, -1000}, {1000, -1000}, {1000, 1000}, {-1000, 1000}}}}, view);
 	float most = 0, least = 1e9f;
 	check(area.size() == 1 && area[0].color == formats::Color{87, 112, 176, 119}, "an area, whose border is not seen");
 	float covered = 0;

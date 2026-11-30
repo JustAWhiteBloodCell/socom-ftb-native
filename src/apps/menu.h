@@ -40,6 +40,13 @@ public:
 	const script::State &scripts() const { return scripts_; }
 	// The mission that menus have started, once.
 	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
+	// Pictures of a mission in place of textures of the library, both as hashes.
+	struct Pictures {
+		std::uint32_t mission = 0;
+		std::map<std::uint32_t, std::uint32_t> shown;
+		bool operator==(const Pictures &) const = default;
+	};
+	const Pictures &pictures() const { return pictures_; }
 	// Calls that nothing was done for, with their arguments, and how often. No more than so many are kept apart.
 	const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 
@@ -55,6 +62,11 @@ private:
 	bool callMap(std::string_view command, std::string_view argument);
 	std::optional<ui::Value> getMap(std::string_view name) const;
 	std::optional<ui::Value> getInfo(std::string_view what) const;
+	// The card of the mission that is chosen on the map, if it is one of the story.
+	const formats::MissionCard *card() const;
+	// The most that the player's influence has of its intel.
+	const formats::Intel *intel() const;
+	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
 	std::optional<std::uint32_t> status(std::uint32_t place) const;
 
@@ -67,6 +79,7 @@ private:
 	std::uint32_t mission_ = 0;  // the world that comes next, as a hash
 	std::map<std::uint32_t, std::uint32_t> regions_;  // how far the missions are: 0 locked, 1 story, 2 again. By hashes of their names
 	Map map_;
+	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
 };
 

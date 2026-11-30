@@ -43,6 +43,21 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
 	archive(p.health);
+	auto &gun = p.gun;
+	archive(gun.rounds);
+	archive(gun.reserve);
+	archive(gun.cone);
+	archive(gun.settle);
+	archive(gun.wait);
+	archive(gun.ready);
+	archive(gun.reload);
+	archive(gun.reloadHeld);
+	archive(gun.modeHeld);
+	archive(gun.mode);
+	archive(gun.burst);
+	archive(gun.heldFire);
+	archive(p.lockedOn);
+	archive(p.lockTurn);
 	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
@@ -55,9 +70,26 @@ void fields(Archive &archive, S &state) {
 		archive(person.health);
 		archive(person.asleep);
 		archive(person.restrained);
+		for (auto &value : person.parts) {
+			archive(value);
+		}
+		for (auto &value : person.armour) {
+			archive(value);
+		}
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
+	archive(state.random);
+	archive.length(state.shots, kMostShots);
+	for (auto &shot : state.shots) {
+		for (auto &value : shot.from) {
+			archive(value);
+		}
+		for (auto &value : shot.to) {
+			archive(value);
+		}
+		archive(shot.who);
+	}
 }
 
 class Writer {

@@ -61,7 +61,7 @@ def main(disc, directory, state):
         seen[what] += 1
         wrong[what] += not ok
 
-    with launch(disc, stopped=True) as psp:
+    with launch(disc, stopped=True, graphics="software") as psp:
         psp.run_for(1_000_000)
         psp.load(state)
         psp.run_for(100_000)
@@ -75,7 +75,7 @@ def main(disc, directory, state):
         universe, = [u for p in sorted(folder.iterdir()) if p.suffix.lower() == ".zdb" for u in universes(p.read_bytes())]
         color, start, end, _, _ = fog_of(universe)
         packed = sum(round(c * 255) << 8 * i for i, c in enumerate(color))
-    with launch(disc, stopped=True) as psp:  # anew: a mission uses the memory that this draws into
+    with launch(disc, stopped=True, graphics="software") as psp:  # anew: a mission uses the memory that this draws into
         psp.run_to(ENQUEUE)
         quads = list(fogged_quads(psp, packed, start, end))
     for block, _, _, last in found:

@@ -17,6 +17,7 @@
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "formats/names.h"
+#include "sim/combat.h"
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
@@ -38,14 +39,14 @@ const char *const kUsage =
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
-	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
-	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
+	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads, V changes how it fires. On a gamepad as on a PSP:\n"
+	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
-	"  up and right being positive, and buttons of L (aside), R (lock), T (stance) and D (look around), or - for none.\n";
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload) and F (mode of firing), or - for none.\n";
 
 std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
 	for (const std::string &file : library.files()) {
@@ -62,12 +63,12 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	int count = 0;
 	float x = 0, y = 0;
 	std::array<char, 8> buttons{};
-	if (std::sscanf(text, "%d,%f,%f,%7[LRTD-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
+	if (std::sscanf(text, "%d,%f,%f,%7[LRTDXSF-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
 		return std::nullopt;
 	}
 	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
 	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
-	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D')}};
+	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F')}};
 }
 
 // The level, the character and the other people together, in the renderer's terms.
@@ -290,7 +291,15 @@ int main(int argc, char **argv) {
 			state.people.insert(state.people.begin(), mate);
 		}
 	}
+	sim::Arsenal arsenal;
+	if (const auto arms = library.arms(*levelFile)) {
+		arsenal = sim::arsenal(arms->characters, arms->firearms);
+	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
+		return fail(arms.error().message);
+	}
+	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
+	state.random = seed.value_or(0);
 	sim::begin(story, state);
 	const sim::State beginning = state;
 	sim::Skipped skipped;
@@ -313,7 +322,7 @@ int main(int argc, char **argv) {
 	apps::Character character(library, std::move(*person));
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
-	float height = apps::Chase::height(state.player.stance);
+	float height = sim::eyeHeight(state.player.stance);
 	sim::Input last;
 	const auto objectives = [&] {
 		std::vector<sim::Standing> out;
@@ -341,16 +350,17 @@ int main(int argc, char **argv) {
 		}
 		last = input;
 		sim::step(ground, state, input);
+		sim::step(ground, arsenal, state, input);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {
 			moving.stickY = 128;
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
-		crowd.step(sim::rules::kStep);
+		crowd.step(state.people, sim::rules::kStep);
 		look(input, {});
 		// As fast as a change of stance takes.
-		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
+		const float wanted = sim::eyeHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
 	};
 	const auto fog = [&] {
@@ -378,6 +388,7 @@ int main(int argc, char **argv) {
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
+		const apps::HudRelease release(hud);
 		if (const auto done = hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{}; !done) {
 			return fail(done.error().message);
 		}
@@ -428,6 +439,7 @@ int main(int argc, char **argv) {
 	}
 	std::optional<render::Renderer> renderer;
 	std::optional<Scenery> scenery;
+	const apps::HudRelease release(hud);
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		scenery.reset();
 		if (hud) {

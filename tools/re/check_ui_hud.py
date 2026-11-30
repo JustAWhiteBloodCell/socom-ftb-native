@@ -14,7 +14,7 @@ from check_gameplay_zrdr import entries  # noqa: E402
 from check_ui_scripts import crc  # noqa: E402
 from check_ui_text import Texts  # noqa: E402
 
-RECORD, NODE, LINE = 0x1BC, 0xF0, 0x18
+RECORD, NODE, LINE, OBJECTIVE = 0x1BC, 0xF0, 0x18, 0xA0
 DIAL, PLAYER, MATE = 0xE521309C, 0x9D1E069E, 0xFE851903
 DOT, UP, DOWN, LEFT, RIGHT = 0xCA825A56, 0xBA3DB7DD, 0x2702F26B, 0xDB760438, 0x266F33F0
 PIECES = {("compass", DIAL, "plate"), ("compass", "player"), ("compass", DIAL, PLAYER), ("compass", DIAL, MATE)} | {("reticule", "XM8_auto_burst", n) for n in (DOT, UP, DOWN, LEFT, RIGHT)}
@@ -54,6 +54,20 @@ def main():
             claim(text in texts.hashes, "a record's 20 is a text of the table")
             claim(struct.pack("<I", kind) in people[0], "and its 24 is in the mission's CHAR entry")
             total["texts a word later"] += kind in texts.hashes
+        numbers, others = set(), set()
+        for _, areas in entries(data, b"AIMm"):
+            top = u32(areas, 0)
+            for i in range(u32(areas, top)):
+                at = u32(areas, top + 0x14 + 4 * i)
+                for line in range(u32(areas, at + 0xC4), u32(areas, at + 0xC8), LINE):
+                    how = u32(areas, line + 0x10)
+                    (numbers if how & 15 == 6 else others).add(how >> 5 & 0xFF)
+        for _, story in entries(data, b"MSNd"):
+            for at in range(u32(story, 0x2C), u32(story, 0x30), OBJECTIVE):
+                for number in offsets(story, at + 0x48):
+                    total["areas"] += 1
+                    total["areas with a line"] += number in numbers
+                    total["areas with a line of another type"] += number in others
     for path in files:
         for _, areas in entries(path.read_bytes(), b"AIMm"):
             top = u32(areas, 0)
@@ -92,7 +106,8 @@ def main():
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     print(f"  {'BAD' if total['texts a word later'] else 'ok '} control, a word later is a text too: {total['texts a word later']}")
-    print(f"  reported: {total['records']} records, {total['maps']} maps, {total['lines']} lines")
+    print(f"  reported: {total['records']} records, {total['maps']} maps, {total['lines']} lines, "
+          f"{total['areas']} areas of objectives, {total['areas with a line']} with a line of type 6 of that number and {total['areas with a line of another type']} with one of another type")
     return 1 if sum(bad.values()) or total["texts a word later"] else 0
 
 

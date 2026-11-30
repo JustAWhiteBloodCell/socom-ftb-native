@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,12 +29,21 @@ struct Laid {
 	float scale = 1;  // of glyphs
 	std::vector<PlacedGlyph> glyphs;
 	std::vector<PlacedPicture> pictures;
+	std::size_t lines = 0;
 };
 
 // The width of a picture that a name in braces stands for, or none if there is none of that name.
 using PictureWidth = std::function<std::optional<float>(std::string_view name)>;
 
-// What the font lacks is left out, as are control characters and dollar signs.
-[[nodiscard]] Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, const PictureWidth &pictures);
+// Some of the lines of a text.
+struct Lines {
+	std::size_t first = 0;
+	std::size_t count = 0;
+	bool operator==(const Lines &) const = default;
+};
+
+// What the font lacks is left out, as are control characters and dollar signs. With only, those lines are there, the first of them in the place of the first.
+[[nodiscard]] Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, const PictureWidth &pictures,
+						   const std::optional<Lines> &only = std::nullopt);
 
 }  // namespace socom::ui

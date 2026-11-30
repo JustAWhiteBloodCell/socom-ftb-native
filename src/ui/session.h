@@ -30,6 +30,7 @@ struct OpenMovie {
 	bool hidden = false;  // played, not drawn
 	bool popup = false;   // takes all the buttons
 	bool closing = false; // gone in the next frame
+	std::optional<Player::Window> window{};  // a text of it that is scrolled
 	bool operator==(const OpenMovie &) const = default;
 };
 

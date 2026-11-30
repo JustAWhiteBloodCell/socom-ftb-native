@@ -71,7 +71,7 @@ int main() {
 	if (maps && maps->size() == 1 && (*maps)[0].lines.size() == 2) {
 		const auto &map = (*maps)[0];
 		check(map.low == std::array<float, 2>{-100, -200} && map.high == std::array<float, 2>{900, 800}, "its box");
-		check(map.lines[0].type == 2 && !map.lines[0].filled && map.lines[1].type == 4 && map.lines[1].filled && map.lines[0].points.size() == 2 && map.lines[1].points.size() == 1, "lines");
+		check(map.lines[0].type == 2 && !map.lines[0].filled && map.lines[1].type == 4 && map.lines[1].filled && map.lines[1].number == 0x65 && map.lines[0].points.size() == 2 && map.lines[1].points.size() == 1, "lines");
 		const auto &p = map.lines[0].points;
 		check(near(p[0][0], 0) && near(p[0][1], 0) && near(p[1][0], 15) && near(p[1][1], 29802) && near(map.lines[1].points[0][0], 81810) && near(map.lines[1].points[0][1], -190), "points");
 	}
@@ -103,9 +103,12 @@ int main() {
 		put(story, at + 0x0C, 0x10 + i);
 		put(story, at + 0x18, 0x20 + i);
 		put(story, at + 0x44, flags);
+		put(story, at + 0x48, 0x580 + 4 * i);
+		put(story, at + 0x4C, 0x580 + 4 * i + (i == 1 ? 4u : 0u));
 		put(story, at + 0x60, sets);
 		put(story, at + 0x64, sets + 16 * count);
 	};
+	put(story, 0x584, 0x77u);
 	objective(0, 0x40, kSets, 1);
 	objective(1, 0x05, kSets + 0x10, 2);
 	objective(2, 0x10, 0, 0);
@@ -121,7 +124,7 @@ int main() {
 	if (texts && texts->size() == 3) {
 		const auto &t = *texts;
 		check(t[0].title == 0x30 && t[0].description == 0x20 && !t[0].secondary && t[0].parts == 1, "the task's title, where it has one");
-		check(t[1].title == 0x11 && t[1].description == 0x40 && t[1].secondary && t[1].parts == 2, "and its description");
+		check(t[1].title == 0x11 && t[1].description == 0x40 && t[1].secondary && t[1].parts == 2 && t[1].areas == std::vector<std::uint32_t>{0x77} && t[0].areas.empty(), "and its description, and an area");
 		check(t[2].title == 0x12 && t[2].description == 0x22 && t[2].parts == 0, "no tasks");
 	}
 	const auto refusedStory = [&](std::size_t at, std::uint32_t value) {
@@ -129,6 +132,7 @@ int main() {
 		put(bad, at, value);
 		return !formats::parseObjectiveTexts(bad);
 	};
+	check(refusedStory(kObjectives + 0x4C, 0x1000) && refusedStory(kObjectives + 0x4C, 0x582), "areas outside");
 	check(refusedStory(0x30, 0x1000) && refusedStory(0x30, kObjectives + 8) && refusedStory(0x40, 0x1000) && refusedStory(kObjectives + 0x64, 0x1000) &&
 			  refusedStory(kObjectives + 0x64, kSets + 8) && refusedStory(kSets + 4, 0x1000), "objectives outside");
 	Bytes strange = story;

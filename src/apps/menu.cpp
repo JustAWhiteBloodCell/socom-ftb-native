@@ -22,6 +22,9 @@ constexpr std::array<std::pair<std::string_view, std::uint32_t>, 12> kButtons{{
 	{"select", ui::kSelect}, {"start", ui::kStart}, {"up", ui::kUp}, {"right", ui::kRight}, {"down", ui::kDown}, {"left", ui::kLeft}}};
 
 constexpr std::string_view kVariable = "valve_";  // of scripts
+// What a new profile's influence is called. The other three words and from where on they are used are unknown.
+constexpr std::uint32_t kPoor = 0xEFD5D065;
+constexpr std::string_view kInfluence = "PLAYER_LI";  // one of those
 
 // Names of what scripts call, to tell what is not done.
 constexpr std::array<std::string_view, 11> kCalls{"FadeAllSounds", "StopAllSounds", "PlayMPEG", "ForceKillLoadScreen", "StartLoadScreen", "WaitForLoadScreen", "ProfileHandler",
@@ -120,7 +123,10 @@ private:
 MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) {
 	// What a new profile has, read off the bars of the options: hundredths of their full width.
 	values_ = {{"uivar_MUSIC_VOLUME", 85.0}, {"uivar_DIALOG_VOLUME", 100.0}, {"uivar_SOUND_VOLUME", 100.0}, {"uivar_STICK_SENSITIVITY", 64.0}, {"uivar_STICK_DEADZONE", 20.0},
-			   {"game_time", 0.0}, {"game_MemcardIsDone", 1.0}};
+			   {"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	if (const auto poor = worlds_.texts != nullptr ? worlds_.texts->find(kPoor) : std::nullopt) {
+		values_.insert_or_assign("game_playerLI", ui::Value{std::string(*poor)});
+	}
 }
 
 void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) {
@@ -185,7 +191,7 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
 	}
-	if (callMap(command, argument)) {
+	if (callMap(command, argument) || callInfo(command, argument)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
@@ -271,20 +277,65 @@ std::optional<ui::Value> MenuProgram::getMap(std::string_view name) const {
 	return how ? std::optional(ui::Value{static_cast<double>(*how)}) : std::nullopt;
 }
 
-// Of the mission that is chosen on the map, if it is one of the story.
-std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
+const formats::MissionCard *MenuProgram::card() const {
 	constexpr std::uint32_t kStory = 1;
 	const auto mission = map_.missions.find(map_.now);
-	if (mission == map_.missions.end() || status(map_.now) != kStory || worlds_.missions == nullptr || worlds_.texts == nullptr) {
-		return std::nullopt;
+	if (mission == map_.missions.end() || status(map_.now) != kStory || worlds_.missions == nullptr) {
+		return nullptr;
 	}
 	const auto card = std::ranges::find(*worlds_.missions, mission->second, &formats::MissionCard::mission);
-	if (card == worlds_.missions->end()) {
+	return card == worlds_.missions->end() ? nullptr : &*card;
+}
+
+const formats::Intel *MenuProgram::intel() const {
+	const formats::MissionCard *mission = card();
+	const formats::Intel *out = nullptr;
+	// Variables of scripts are not less than 0.
+	const auto influence = static_cast<std::int64_t>(scripts_.variable(formats::nameHash(kInfluence)));
+	for (const formats::Intel &one : mission != nullptr ? std::span(mission->intel) : std::span<const formats::Intel>{}) {
+		if (one.influence <= influence) {
+			out = &one;
+		}
+	}
+	return out;
+}
+
+std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
+	const formats::MissionCard *mission = card();
+	if (mission == nullptr || worlds_.texts == nullptr) {
 		return std::nullopt;
 	}
-	const std::uint32_t text = what == "Name" ? card->title : what == "Terrain" ? card->terrain : what == "Description" ? card->overview : 0;
+	const formats::Intel *known = intel();
+	const std::uint32_t text = what == "Name" ? mission->title : what == "Terrain" ? mission->terrain : what == "Description" ? mission->overview
+		: what == "LongDescription" ? mission->briefing : what == "DeployText" ? mission->orders
+		: what == "IntelDossier" && known != nullptr ? known->text : what == "IntelTextureCaption" && known != nullptr ? known->caption : 0;
 	const auto found = text != 0 ? worlds_.texts->find(text) : std::nullopt;
 	return found ? std::optional(ui::Value{std::string(*found)}) : std::nullopt;
+}
+
+bool MenuProgram::callInfo(std::string_view command, std::string_view argument) {
+	if (command == "MissionInfo_Term") {
+		pictures_ = {};
+		return true;
+	}
+	const bool map = command == "MissionInfo_SetMapTexture";
+	const formats::MissionCard *mission = card();
+	if ((!map && command != "MissionInfo_SetIntelTexture") || mission == nullptr) {
+		return false;
+	}
+	const formats::Intel *known = intel();
+	const std::uint32_t picture = map ? mission->picture : known != nullptr ? known->picture : 0;
+	if (picture == 0 || argument.empty()) {
+		return false;
+	}
+	if (pictures_.mission != mission->mission) {
+		pictures_ = {mission->mission, {}};
+	}
+	constexpr std::size_t kMost = 16;
+	if (pictures_.shown.size() < kMost) {
+		pictures_.shown[formats::nameHash(argument)] = picture;
+	}
+	return true;
 }
 
 std::optional<std::uint32_t> MenuProgram::status(std::uint32_t place) const {
