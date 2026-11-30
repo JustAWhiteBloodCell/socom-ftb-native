@@ -7,6 +7,7 @@
 
 #include "formats/names.h"
 #include "hud/hud.h"
+#include "hud/messages.h"
 #include "movie_builder.h"
 #include "movie_code.h"
 
@@ -283,6 +284,23 @@ void testDrawing() {
 	const auto movies = library();
 	const ui::Draw text = hud::drawText(movies, 0, 10, 20, "AB", {1, 2, 3, 4});
 	check(text.texture.has_value() && text.vertices.size() == 12 && text.color == formats::Color{1, 2, 3, 4} && hud::drawText(movies, 9, 0, 0, "A", {}).vertices.empty(), "a text");
+	// Messages: the last one lowest, in the middle, and gone after a while.
+	std::vector<hud::Message> said;
+	hud::pass(said, 0.5f, std::vector<std::string>{"A", "AB"});
+	check(said.size() == 2 && said[0].age == 0, "said");
+	auto lines = hud::drawMessages(movies, said);
+	const auto middleOf = [](const ui::Draw &draw) {
+		const auto [first, last] = std::ranges::minmax(draw.vertices, {}, &ui::Vertex::x);
+		return (first.x + last.x) / 2;
+	};
+	check(lines.size() == 2 && near(middleOf(lines[0]), 4800) && near(middleOf(lines[1]), 4800) && near(lines[1].vertices[0].y - lines[0].vertices[0].y, 240) && lines[1].color[3] == 249, "lines");
+	hud::pass(said, 5.5f, std::vector<std::string>{"B"});
+	lines = hud::drawMessages(movies, said);
+	check(said.size() == 3 && lines[0].color[3] == 124 && lines[2].color[3] == 249, "fade");
+	hud::pass(said, 0.5f, {});
+	check(said.size() == 1 && said[0].text == "B", "are gone");
+	hud::pass(said, 0, std::vector<std::string>(9, "A"));
+	check(said.size() == 6 && said[0].text == "A", "no more than there is room for");
 }
 
 void testReticle() {

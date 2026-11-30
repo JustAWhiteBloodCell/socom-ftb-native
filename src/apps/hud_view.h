@@ -7,6 +7,7 @@
 #include "drawable.h"
 #include "formats/map_lines.h"
 #include "hud/hud.h"
+#include "hud/messages.h"
 #include "screen.h"
 #include "sim/combat.h"
 #include "sim/story.h"
@@ -65,6 +66,10 @@ private:
 	std::optional<hud::Hud> hud_;
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
+	std::vector<hud::Message> messages_;
+	bool wasDown_ = false, hadFailed_ = false;  // the teammate, and the mission, in the step before
+	std::string failed_;
+	std::map<std::string, std::string> down_, lost_;  // what is said of someone, by their callsign
 	std::map<hud::Hud::Piece::What, Model> models_;
 	std::optional<Screen> screen_;
 };

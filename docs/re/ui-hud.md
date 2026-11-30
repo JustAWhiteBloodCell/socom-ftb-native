@@ -79,6 +79,19 @@ Start opens it. The movie pausemenu asks for `PauseMenu_Count`, `_Item_N` and `_
 (confirmed by `compare_hud.py` with seven items, 124 of 125 frames, the other being a press seen a frame early; the map's movie is 126 of 126). The game has seven: resume, help, restart, abort, y axis, compass, marks. The engine has the four whose texts are of the table and that it can do. That a
 mission waits while a page is there is likely (both say resume); the engine does so.
 
+## Messages
+
+What a mission tells is text that no movie has. Draws of frames, second mission, one run each of the death of the player, the teammate and a hostage; the scripts were not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| In font 0, color D7EFFE, alpha 249, in the middle of the screen; the last line on 264, those before 12 pixels higher each. A text of two lines takes two | one-off, three runs |
+| Seen for 6 s, the last of which it fades in proportion to time; one of two lines for 7 s | one-off |
+| The player's death: 0.8 to 1 s later that the mission has failed, and that they have to be taken out. The teammate's: at once that they are struck down; 19.2 s later that the mission has failed and that they have to be taken out. A hostage's: at once that the primary objective has failed, with its title on a second line; 5.9 s later that the mission has failed, and why | one-off |
+| Those of people are four texts each of the table, one for each callsign, by these hashes: 1B6027C3, 833E636D, C3650A25, F9BD596F struck down; 30296088, 501E9073, 552DD841, 5B10C481 to be taken out; 7C03F1A4 that the mission has failed | one-off |
+
+The engine tells these but for objectives, whose first line was found in no table, and why a mission has failed by an objective. At most six lines are ours.
+
 ## How movies are told
 
 A movie that shows something has a button with condition 1000. When a value is new, the program has that handler run: it calls `system_StartEvents`, reads `system_CurrentEvent` until it is 0, and calls
@@ -112,4 +125,4 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 
 ## Unknown
 
-What concealment, the state of the AI and the fire mode are; how the HUD is hidden in cutscenes, messages and subtitles (a prefix exists), damage and hit marks, target lock marks, timers, scopes, action prompts' conditions.
+What concealment, the state of the AI and the fire mode are; how the HUD is hidden in cutscenes, other messages, subtitles (a prefix exists), the distance and letter at what is to be gone to, damage and hit marks, target lock marks, timers, scopes, action prompts' conditions.
