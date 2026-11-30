@@ -1,0 +1,43 @@
+# Builds on the systems that tools/check.py does not: Windows and macOS. No disc and no graphics card, so nothing is drawn.
+name: systems
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: systems-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p
+      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
+      # All that does not compile is told, not only the first.
+      - run: cmake --build build/release -- -k 0
+      - run: ctest --test-dir build/release --output-on-failure -E '^render$'
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc
+      # GCC, as everywhere else: Apple's library lacks parts of C++23.
+      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)"
+      - run: cmake --build build/release -- -k 0
+      - run: ctest --test-dir build/release --output-on-failure -E '^render$'
