@@ -6,31 +6,60 @@
 #include <string_view>
 #include <utility>
 
+#include "script/runner.h"
 #include "ui/session.h"
 
 namespace socom::apps {
 
-// What menus get from the program. There are no missions, sounds, scripts, profiles or network behind it yet: variables keep what menus set, and what
-// cannot be done is counted, so that it can be told.
+// The scripts behind menus, one program for each world they can be in. A missing one is told when it is asked for.
+struct Worlds {
+	const formats::Program *menus = nullptr;
+	const formats::Program *films = nullptr;
+};
+
+// What menus get from the program: variables, time and scripts. There are no missions, sounds, profiles, films or network behind it yet, so
+// what cannot be done is counted, so that it can be told, and goes on as if it were done.
 class MenuProgram final : public ui::Outside {
 public:
-	MenuProgram();
+	explicit MenuProgram(Worlds worlds = {});
 
-	// One more step of 1/60 s.
-	void step();
+	// One more step of 1/60 s, after that of the movies: runs the scripts, which open and close movies.
+	void step(const ui::Session &session, ui::SessionState &menus);
+	// Into a world: its movies are gone, and what starts by itself there does.
+	void enter(const formats::Program *world, ui::SessionState &menus);
 
 	std::optional<ui::Value> get(std::string_view name) const override;
 	bool set(std::string_view name, const ui::Value &value) override;
 	void call(std::string_view command, std::string_view argument) override;
 
 	const std::map<std::string, ui::Value, std::less<>> &values() const { return values_; }
+	const script::State &scripts() const { return scripts_; }
 	// Calls that nothing was done for, with their arguments, and how often. No more than so many are kept apart.
 	const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 
 private:
+	friend class MenuMachine;
+
+	// The campaign's map, as its movie describes it.
+	struct Map {
+		std::map<std::uint32_t, std::uint32_t> missions;                  // by places: hashes of names
+		std::map<std::pair<std::uint32_t, char>, std::uint32_t> beside;   // by a place and a way, as L: a place
+		std::uint32_t now = 0, before = 0;
+	};
+	bool callMap(std::string_view command, std::string_view argument);
+	std::optional<ui::Value> getMap(std::string_view name) const;
+	// Of the mission at a place: 0 locked, 1 story, 2 again.
+	std::optional<std::uint32_t> status(std::uint32_t place) const;
+
+	Worlds worlds_;
+	const formats::Program *world_;
+	script::State scripts_;
 	std::map<std::string, ui::Value, std::less<>> values_;
 	std::map<std::string, std::uint32_t, std::less<>> undone_;
 	std::uint32_t steps_ = 0;
+	std::uint32_t mission_ = 0;  // the world that comes next, as a hash
+	std::map<std::uint32_t, std::uint32_t> regions_;  // how far the missions are: 0 locked, 1 story, 2 again. By hashes of their names
+	Map map_;
 };
 
 // The condition of a button by its name, as "cross". None if there is no such.

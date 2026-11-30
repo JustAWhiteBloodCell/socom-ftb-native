@@ -1,0 +1,52 @@
+#pragma once
+
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
+
+#include "disc/disc.h"
+
+namespace socom::formats {
+
+using disc::Error;
+using disc::ErrorCode;
+
+// The scripts of a ZANM entry, docs/re/gameplay-script.md.
+
+enum class Op : std::uint16_t {
+	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30,
+	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
+	Region = 0x5A, Valve = 0x63,
+};
+
+struct Command {
+	std::uint16_t number = 0;               // an Op, or one that is not known here
+	std::vector<std::uint32_t> operands;    // without conditions
+	std::vector<Command> conditions;        // of If, ElseIf, While and WaitUntil
+	// Where it leads, as a place in the block: from If, ElseIf and Else to the next arm or the end, from While to its end and back, from Break to the end.
+	std::uint32_t next = 0;
+	std::uint32_t end = 0;  // of ElseIf and Else: the EndIf, for who comes there from the arm before
+	bool is(Op op) const { return number == static_cast<std::uint16_t>(op); }
+};
+
+struct Block {
+	std::uint32_t name = 0;   // a hash
+	bool starts = false;      // with its script, and not only when it is called
+	std::vector<Command> commands;
+};
+
+struct Script {
+	std::uint32_t name = 0;   // a hash
+	bool starts = false;      // when the entry is loaded
+	std::vector<std::uint32_t> symbols;  // hashes, which operands number
+	std::vector<Block> blocks;
+};
+
+struct Program {
+	std::vector<Script> scripts;
+};
+
+[[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
+
+}  // namespace socom::formats

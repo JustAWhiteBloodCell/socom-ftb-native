@@ -177,8 +177,13 @@ const Movie *Session::find(std::uint32_t hash) const {
 	return found == library_.movies.end() ? nullptr : &*found;
 }
 
-bool Session::open(SessionState &state, std::string_view name) const {
-	const std::uint32_t hash = movieHash(name);
+bool Session::open(SessionState &state, std::string_view name) const { return open(state, movieHash(name)); }
+
+void Session::close(SessionState &state, std::uint32_t hash) const {
+	std::erase_if(state.open, [&](const OpenMovie &one) { return one.hash == hash; });
+}
+
+bool Session::open(SessionState &state, std::uint32_t hash) const {
 	if (find(hash) == nullptr || state.open.size() >= kMostOpen) {
 		return false;
 	}

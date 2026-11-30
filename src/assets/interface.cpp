@@ -18,23 +18,28 @@ std::expected<std::vector<std::byte>, Error> firstOf(vfs::IsoTree &tree, const v
 	return std::unexpected(Error{ErrorCode::OutOfRange, file.path + ": no " + std::string(type) + " entry"});
 }
 
-std::expected<std::vector<std::byte>, Error> libraryOf(vfs::IsoTree &tree, const std::string &file) {
+std::expected<std::vector<std::byte>, Error> entryOf(vfs::IsoTree &tree, const std::string &file, std::string_view type) {
 	const vfs::Entry *found = tree.find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
 	}
-	return firstOf(tree, *found, "FSHl");
+	return firstOf(tree, *found, type);
 }
 
 }  // namespace
 
 std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file) {
-	const auto entry = libraryOf(tree, file);
+	const auto entry = entryOf(tree, file, "FSHl");
 	return entry ? formats::parseMovies(*entry) : std::unexpected(entry.error());
 }
 
+std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file) {
+	const auto entry = entryOf(tree, file, "ZANM");
+	return entry ? formats::parseProgram(*entry) : std::unexpected(entry.error());
+}
+
 std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
-	const auto entry = libraryOf(tree, file);
+	const auto entry = entryOf(tree, file, "FSHl");
 	if (!entry) {
 		return std::unexpected(entry.error());
 	}
