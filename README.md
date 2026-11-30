@@ -107,7 +107,7 @@ so far been run with OpenGL on one graphics card, in a virtual machine, and on t
 
 ### Windows and macOS
 
-Not tried yet ([open items](docs/open-items.md), O23), so expect to fix things. GitHub builds both on each push to main (`.github/workflows/systems.yml`). It needs a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, and
+Not tried yet ([open items](docs/open-items.md), O23), so expect to fix things. GitHub builds both on each push to main (`.github/workflows/systems.yml`), and an AppImage for Linux (x86-64, Debian 13 or newer) among the files of each run, for those who are signed in there. It needs a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, and
 `glslc`: on Windows those of MSYS2, on macOS those of Homebrew with MoltenVK. Then, in either:
 
 ```bash

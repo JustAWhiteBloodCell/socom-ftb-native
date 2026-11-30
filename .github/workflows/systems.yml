@@ -1,4 +1,4 @@
-# Builds on the systems that tools/check.py does not: Windows and macOS. No disc and no graphics card, so nothing is drawn.
+# Builds on the three systems. No disc and no graphics card; nothing here has game content.
 name: systems
 on:
   push:
@@ -8,8 +8,60 @@ permissions:
   contents: read
 concurrency:
   group: systems-${{ github.ref }}
-  cancel-in-progress: true
+  # Pushes come often, and a run that is cut short says nothing.
+  cancel-in-progress: false
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    # What the AppImage starts on is this or newer.
+    container: debian:trixie
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl file git desktop-file-utils g++ cmake ninja-build glslc \
+            zlib1g-dev libvulkan-dev libegl-dev libgl-dev libopengl-dev mesa-vulkan-drivers libegl1 libgl1-mesa-dri \
+            libwayland-dev wayland-protocols libwayland-bin libxkbcommon-dev libdecor-0-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libxtst-dev libgles-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Debian's is tied to the libraries of Debian's desktops. This one looks for them when it runs.
+      - run: |
+          curl -fsSLo sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.4.14/SDL3-3.4.14.tar.gz
+          echo '30d4aa2b3037718142b32dffd4e72f917ebb6cc5227150e7bb9c45efb2153aeb  sdl.tar.gz' | sha256sum -c
+          mkdir /tmp/sdl
+          tar -xzf sdl.tar.gz -C /tmp/sdl --strip-components 1
+          cmake -S /tmp/sdl -B /tmp/sdl/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/opt/sdl 2>&1 | tee log.txt
+          cmake --build /tmp/sdl/build --target install 2>&1 | tail -3
+          cp /tmp/sdl/LICENSE.txt /opt/sdl/LICENSE.txt
+      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/sdl -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc'
+      - run: cmake --build build/release -- -k 0 2>&1 | tee -a log.txt
+      - run: ctest --test-dir build/release --output-on-failure 2>&1 | tee -a log.txt
+      # Both are of one release, and refused if they are not what they were.
+      - run: |
+          curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSLo runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c <<'END'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime
+          END
+          chmod +x appimagetool
+          SOCOM_LICENSES=/opt/sdl/LICENSE.txt tools/appimage.sh build/release AppDir socom-me-x86_64.AppImage ./appimagetool runtime 2>&1 | tee -a log.txt
+      # It opens and draws once, from inside.
+      - run: |
+          SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./socom-me-x86_64.AppImage --appimage-extract-and-run --picture drawn.bmp 2>&1 | tee -a log.txt
+          test -s drawn.bmp
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: socom-me-x86_64.AppImage
+          path: socom-me-x86_64.AppImage
+          if-no-files-found: error
+      - if: failure()
+        run: bash tools/annotate.sh log.txt
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -27,11 +79,16 @@ jobs:
           pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
       # All that does not compile is told, not only the first.
-      - run: cmake --build build/release -- -k 0
-      - run: ctest --test-dir build/release --output-on-failure -E '^render$'
+      - run: set -o pipefail; cmake --build build/release -- -k 0 2>&1 | tee log.txt
+      - run: set -o pipefail; ctest --test-dir build/release --output-on-failure -E '^render$' 2>&1 | tee -a log.txt
+      - if: failure()
+        run: bash tools/annotate.sh log.txt
   macos:
     runs-on: macos-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,5 +96,7 @@ jobs:
       - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc
       # GCC, as everywhere else: Apple's library lacks parts of C++23.
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)"
-      - run: cmake --build build/release -- -k 0
-      - run: ctest --test-dir build/release --output-on-failure -E '^render$'
+      - run: cmake --build build/release -- -k 0 2>&1 | tee log.txt
+      - run: ctest --test-dir build/release --output-on-failure -E '^render$' 2>&1 | tee -a log.txt
+      - if: failure()
+        run: bash tools/annotate.sh log.txt
