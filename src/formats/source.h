@@ -22,17 +22,17 @@ public:
 	[[nodiscard]] virtual std::expected<void, Error> read(std::uint64_t offset, std::span<std::byte> out) = 0;
 };
 
-// A file of a disc. The tree must outlive it.
+// A file of a tree, which must outlive it.
 class FileSource final : public Source {
 public:
-	FileSource(vfs::IsoTree &tree, vfs::Entry file) : tree_(tree), file_(std::move(file)) {}
+	FileSource(vfs::Tree &tree, vfs::Entry file) : tree_(tree), file_(std::move(file)) {}
 	std::uint64_t size() const override { return file_.size; }
 	std::expected<void, Error> read(std::uint64_t offset, std::span<std::byte> out) override {
 		return tree_.read(file_, offset, out);
 	}
 
 private:
-	vfs::IsoTree &tree_;
+	vfs::Tree &tree_;
 	vfs::Entry file_;
 };
 

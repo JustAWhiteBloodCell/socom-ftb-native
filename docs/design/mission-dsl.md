@@ -1,0 +1,348 @@
+# A language for missions
+
+Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9); nothing is built yet**. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
+
+    disc  --decompile-->  quarry.mission  --compile-->  overrides/UCUS-98645/mission-quarry/  -->  engine
+            + names            (you edit)                 disc-format entries
+
+Three ideas carry the design:
+
+1. **It compiles to the disc's own entries** (MSNd, ZANM, AIMm ...), not to a format of the engine's. So the engine needs no second way to load a mission, and PPSSPP can be a judge later.
+2. **A source has a base**: a mission on your disc, pinned by hash. What we do not understand is taken from the base when compiling. It is neither lost nor copied into the source.
+3. **A source is complete in names**: it lists every hash it has a label for, so it compiles the same without your mapping files.
+
+Confidence words are those of rule 4; `unknown` is added where nothing is known. Counts marked (C) are as in overrides.md.
+
+## 1. What a mission is made of
+
+Where: *mission* is `SP.ZDB` (or SP1, SP2) of the mission's directory, *level* its `ISLAND_*.ZDB`, *common* the directory's file with the UNIV entry, *scenes* `*_INS` and `*_EXT`.
+"Says" is how the language says it. **base** means that it is taken from the base and can only be chosen, not written, until it is known.
+
+### Place
+
+| Item | Lives in | How well known | Says |
+|---|---|---|---|
+| Map: geometry, placed objects, collision | level, ISLE | confirmed ([levels.md](../re/levels.md), [gameplay-collision.md](../re/gameplay-collision.md)) | `base` picks the directory; editing it is out of scope |
+| Its maps (floors, areas) and their boxes | mission AIMm; level AIMi | confirmed ([gameplay-ai.md](../re/gameplay-ai.md)) | `map ground` in a region; boxes are base |
+| Where one can walk | level AIMi | confirmed: FF cells and rows; other bits of a cell unknown | base; used to check that people stand on ground |
+| Regions | mission AIMm | confirmed as rectangles for flags F0000000, 20, 29, 2D; other flags unknown (two maps, shapes) | `region yard on ground cells ...`; others `region x like base` |
+| Hidden at the start | common, ACTN | confirmed for one mission; 3 of 67 unexplained; which groups it picks is a guess ([actions.md](../re/actions.md)) | `hide crane` |
+| Usable things (charges, pick-ups, photos) | ACTN, tasks | unknown where a task says its target; ranges partly confirmed ([gameplay-missions.md](../re/gameplay-missions.md)) | base, by `like` |
+| Fog, light, sky | common UNIV; level ISLE | confirmed ([fog.md](../re/fog.md), [lighting.md](../re/lighting.md)); per directory, so both of its missions have it | `fog from 80 to 400 color ...`; light is base |
+| Weather | | unknown: no such thing was found; perhaps scripts or particles (guess) | base |
+
+### People
+
+| Item | Lives in | How well known | Says |
+|---|---|---|---|
+| Player's start | scenes, ZANM commands 15 and 16 | confirmed for 13 of 14 statically, live for one; POPPY_FIELD_SP unknown ([characters.md](../re/characters.md)) | `start player at (x, y, z) facing 90` |
+| Player's outfit and weapons | mission CHAR, first character | confirmed static for 14, live for one. Most of its 4D4 bytes unknown | `player wears ... carries ...` |
+| Equipment chosen before | perhaps CCCD | guess | base |
+| Teammate, start and outfit | CHAR, third character; same script | confirmed (4 of 4; 13 missions) ([people.md](../re/people.md)) | `start teammate at ...` |
+| Types of characters | mission CHAR | layout of model, textures, gear, weapons confirmed; rest unknown | `type raider like @7 { carries ... }` |
+| Kinds, line-ups | MSNd sections 6, 5 | confirmed; what chooses among a kind's three lists unknown | `kind`, `lineup` |
+| Groups, cells, three slots | MSNd section 4 | confirmed | `group` |
+| How many appear | MSNd section 3, areas: three counts | confirmed for first and second; third likely. Choice is random, its source unknown | `area ... { 1 of [...] }` |
+| Hostages and men to take | tasks of kind 2, 3: group and kind | confirmed; which ones of a set are there unknown | `task ... = restrain one civilian of group pens` |
+| People without a group | | unknown (four seen in one mission) | base |
+| Which way they look, stance, patrols | | one-off; unknown | base |
+| AI parameters and targets | `mission.rdr` (ZRDR); script commands 7B to A1 | ZRDR layout confirmed, meaning of keys one-off; PARAM 2 and 5, GOTO 5 and 10005, STATE 6 confirmed, other AI commands unknown or one-off | `settings { ... }` as a tree; commands as below |
+| Weapons, gear | CHAR (who has what), GLOBAL WEAP (what there is) | who has what confirmed; a weapon's numbers unknown (combat session) | names in `carries`; a weapon's numbers are not a mission's |
+
+### Course
+
+| Item | Lives in | How well known | Says |
+|---|---|---|---|
+| Objectives | MSNd section 1 | variable, activation, sets confirmed; flags, from the start, way out likely; word 74 unknown | `objective` |
+| Their titles and place on the map | words 34, 3C, 40 | guess | `title`, `marker` |
+| Tasks | MSNd section 2 | kinds 0, 3, 11, 12 and 2 confirmed in part; targets of 5, 6, 7, 8 unknown; kind 1 unknown | `task` |
+| Points (command equity) | objective 80, task 00 | unknown: the sum fits 9 of 13 ([ui-missions.md](../re/ui-missions.md)) | `points 50`, with a warning |
+| Scripts and blocks | mission, level, common, scenes: ZANM | structure confirmed on all 12,963; other words of a script's header unknown | `script`, blocks |
+| How they start | word 4 of script and block | 1 confirmed, 2 likely, 3 unknown (328 scripts); blocks 102 confirmed, 104 likely ([story.md](../re/story.md)) | `starts`, `called`, `mode 3` |
+| Variables, starting values | mission and GLOBAL VALV | layout confirmed; that they are read was not watched; tags unknown, 0A campaign likely | `variable gate_open = 0` |
+| Conditions | in ZANM | comparing variables, chance, INREGION, PARAM 2 and 5, joining confirmed; INSTATE 6 and 16 confirmed, others one-off; INVIEW of the player confirmed as a fit | section 2 |
+| Commands | in ZANM | 89 of 172 numbers used; about 35 have a spec, many of those in part. The most used, 1E (11,419), and SOUND 21 (9,896) are **unknown** | known by name, others `op 0x1E [...]` |
+| Scenes at start and end | scenes: ZANM, ASST; films PMF | unknown beyond placing | base |
+| The end, and what follows | way out; ten seconds | likely; results unknown | `way out` |
+
+### Told to the player
+
+| Item | Lives in | How well known | Says |
+|---|---|---|---|
+| Texts | STATES LOCZ, by CRC-32 of a key | confirmed ([ui-text.md](../re/ui-text.md)); parts of the head unknown | `text QUARRY_T1 "..."` |
+| Title, terrain, overview | LIBMISSI MINl **and** MSNd, the same | confirmed ([ui-missions.md](../re/ui-missions.md)) | `card { ... }` |
+| Briefing, list of what is to do | same | likely | `card` |
+| Intel | MINl, 10 bytes each | unknown | base |
+| Help texts, weapon lists in the menus | `mission.rdr` | one-off | `settings` |
+| Place in the campaign | movie 93146C2C (14 missions and their neighbours); REGION_CMD | confirmed that it names them; the engine finds a mission by its MSNd name | keeps the base's place. **A fifteenth mission needs the movie changed: not in this design** |
+| Sounds, voices, music | BANK, `SOUNDS/*.ZAR`, command 21 | unknown | base; `op 0x21` |
+| Made-up missions (`DYNAMIC.ZDB`) | their MSNd, MINl | layout as above; how they are made unknown | not yet |
+| MISN, MSNv, MSNi, MSNu, MSNl, SKB_, UI__ entries | mission, level, common (C) | **unknown: nobody has looked at them** | base |
+
+## 2. The language
+
+### Which way: compared
+
+| | Own language | TOML or JSON | Lua or Python |
+|---|---|---|---|
+| People, regions, objectives | reads well | reads well | reads well |
+| 25,354 blocks of nested conditions | reads well | unreadable: `{op="if", all=[{var="gate",is=1}]}` | reads well, but the script must become data, so `if` cannot be Lua's own `if` |
+| Decompile and back | one form per thing | easy | a program cannot be got back: loops and helpers are gone |
+| Untrusted source | a parser with limits | a parser with limits | runs a stranger's program |
+| What it needs | a parser of some 1,000 lines | a parser too: none is in the engine | an interpreter, a new dependency |
+| Error messages | about missions | about brackets | about Lua |
+
+**Recommended: an own, small language.** Declarations and scripts share one syntax. No loops or functions at compile time; `include "file"` is the only way to share. C++ in `src/dsl`, on the same terms as
+the parsers (bounds, errors, tests). Editing helpers of other languages can still write it as text.
+
+### A complete example
+
+Made up for this document: no such level, people or texts are on the disc. (With a real base the names after `like` would be your disc's.)
+
+```
+socom-mission 1
+game UCUS-98645
+base "PSP_GAME/USRDIR/RUN/QUARRY_SP"
+pin  SP.ZDB MSNd 5b1e09...            # written by the tool: SHA-256 of what it was made from
+
+names {
+	gate_open, siren, alarm_level       # true names: the hash is their CRC-32
+	crane     = #7A3F1C22               # a label for a hash whose true name nobody knows
+	raider_a  = #11D0E6B4
+	raider_b  = #C2094AF7
+	rifle     = #5E33A901
+}
+
+text QUARRY_TITLE  "Quiet Quarry"
+text QUARRY_CLEAR  "Clear the yard"
+text QUARRY_OUT    "Leave by the gate"
+card { title QUARRY_TITLE }
+
+hide crane
+start player   at (120, 4.5, -310) facing 90
+start teammate at (110, 4.5, -318) facing 90
+player carries [rifle]
+
+region yard on ground cells (12, 40) size (30, 22)
+region gate on ground cells (44, 47) size (4, 6)
+
+kind   raider = [raider_a, raider_b]
+lineup pair   = [raider 1..2]
+group  yard_men like @3 in yard { cells [(2, 3), (9, 14)]  height 4.5  first lineup pair x 1 }
+group  shed_men like @3 in yard { cells [(20, 5), (21, 8)] height 4.5  first raider 1 }
+area   yard_area { 1 of [yard_men, shed_men] }      # one of the two, at random
+
+variable gate_open   = 0
+variable alarm_level = 0
+
+task clear  = eliminate [yard_area]
+task leave  = reach [gate]
+
+objective o_clear primary from start {
+	title QUARRY_CLEAR   needs [[clear]]   then open_gate
+}
+objective o_out primary way out {
+	title QUARRY_OUT     active gate_open  needs [[leave]]
+}
+
+script open_gate called {
+	object arm = crane
+	main {
+		wait 1.5s
+		show arm
+		set gate_open = 1
+	}
+}
+
+script watch_gate starts {
+	main {
+		wait until every 10f: in_region(player, gate) and alarm_level < 2
+		if chance 0.5 {
+			set alarm_level += 1
+			call siren and wait
+		} elseif gate_open == 0, alarm_level == 1 {
+			call sequence late
+		}
+	}
+	late on call {
+		op 0x1E flags 0 [00010002 3F800000]     # a command without a spec, kept as it is
+	}
+}
+
+script siren called like @12 { main { wait 2s..5s } }
+```
+
+Rules worth knowing:
+
+- **`and`, `or` go left to right without precedence**, as the game does (confirmed). The compiler warns when a line of yours mixes them without parentheses. A comma is the "no join" form, which means and;
+  it is kept apart so that a file comes back byte for byte.
+- Numbers: 24-bit whole for variables, floats as written shortest; `1.5s`, `10f` (frames), `2s..5s` (random). Rare forms with the same meaning (WAIT kinds 09 and 0A) carry a mark: `wait 1.5s form 0A`.
+- `#hhhhhhhh` is a hash anywhere a name can be. `@12` is the record with that number in the base.
+- `like X` copies what the language does not say from a record of the base. A new record of a partly known kind must have it, or compiling is refused, naming the words that nobody knows.
+- `raw 0x48 = 00000003` sets a word by hand, with a warning.
+- The depth words of IF, the jumps of WHILE, offsets, lengths and counts are never written: the compiler works them out. Order of declarations is the order of records.
+- Comments and layout are yours; the decompiler writes one fixed layout.
+
+## 3. Decompiling and compiling
+
+**What exact means**, four tests, per entry type:
+
+| | Test | Where needed |
+|---|---|---|
+| R1 | Unedited: entry, parsed into source, **written anew with every offset, count and jump worked out again and unknown words kept**: the same bytes. (Copying the base would pass without proving anything, so the test may not.) | on every entry of the type on the disc, before the type may be written |
+| R2 | Edited: source, compiled, decompiled: the same source but for layout | tests on made-up data |
+| R3 | The engine reads the compiled entry as what the source says; unedited missions still go through their objectives as `disc_story` does | the disc, missions 1 to 3 |
+| R4 | The game plays it | PPSSPP, needs the ISO copy of overrides.md section 8 |
+
+The promise to an author: **an unedited mission compiles to the same bytes; an edited one means what it says, and differs in bytes only where it was edited or had to move.** A type that fails R1 stays the disc's and says so; it is never written approximately.
+
+**How the unknown survives**
+
+| Unknown | Kept how |
+|---|---|
+| Words of a record | from the base's record `@n`, pinned by hash; another disc's or a changed base is refused |
+| Whole entries (MISN, BANK ...) | not written at all, so the disc's are used |
+| Commands | number, flags and operands as words, in place |
+| Symbol numbers inside unknown operands | **symbol, object and block lists only grow at the end**, never reorder, so a number in an unknown operand still means the same |
+| Places or jumps inside unknown words | the one real danger: if a word nobody understands is an offset, it is wrong once things move. Until a type passes R1 *and* the move test (below), edits that change its size are refused |
+
+The move test: compile with a harmless extra record or command in front, decompile, and compare all but the moved. It shows that known offsets are right. It cannot show that an unknown word is not an
+offset, so such words are also looked at for values that always lie inside the entry. What remains is `likely`, and R4 is the judge.
+
+**What works at which stage**: the *engine* reads only the words it has specs for, so its missions can be edited freely early on. The *game* reads all, so for PPSSPP only R4 counts. The tool says for each compiled entry which of the two it vouches for.
+
+**Files that compiling may write**, into the set `mission-NAME` that it owns (it overwrites no set that it did not make):
+mission `MSNd AIMm CHAR ZANM VALV ZRDR`, scenes `ZANM`, common `ACTN UNIV ZANM`, level `ZANM`, and by key in `STATES.ZDB` LOCZ and `LIBMISSI.ZDB` MINl. The last two are shared by all missions, which is why overrides.md makes them directories.
+
+**Facts that are missing**, most useful first. "Free" means nobody held it on 2026-11-29.
+
+| Fact | For | Who could find it |
+|---|---|---|
+| Other words of a ZANM script's header; whether any is an offset | adding scripts and commands | script-commands (free; gameplay RE wrote the spec) |
+| Operands of the commands, at least which are symbols, objects, floats; commands 1E and 21 first | reading scripts; names in them | script-commands, sound (free) |
+| What names the target of tasks of kinds 5 to 8, kind 1 | objectives with charges, intel, photos | missions (free; gameplay RE) |
+| Order of the vectors' data in MSNd, unknown words of its records, section 0 | R1 of MSNd | missions |
+| Objective words 34, 3C, 40, 74, 98 for certain | titles, markers, activation | missions |
+| Region flags other than four | regions on other maps or shapes | ai (held by gameplay RE) |
+| Who chooses groups, places, the three lists of a kind (difficulty?) | exact numbers of people | people (free) |
+| MISN, MSNv, MSNi, MSNu, MSNl, `mission.rdr` keys | "everything about the mission" | missions |
+| VALV tags | variables that stay | script-commands |
+| Intel records, command equity | card, points | menus (held by UI) |
+| Weapons' numbers | none here: not a mission's | combat (held by the engine session) |
+
+## 4. Names
+
+Names on the disc are mostly only CRC-32 hashes (confirmed for texts, variables of movies, clips; symbols likely): 6,278 of 43,317 symbols match text on the disc (one-off). Groups, regions and key names are text. Objects, tasks and blocks have numbers.
+
+Two sorts, never mixed up:
+
+- A **true name** is text whose CRC-32 *is* the hash. Anyone can check it. In a source it stands alone: `gate_open`.
+- A **label** is ours or yours for a hash. In a source it always stands with the hash: `crane = #7A3F1C22`.
+
+| Mapping | Where | Made by |
+|---|---|---|
+| Operations: number, operand shapes, **our own** word (`wait`, `set`, `show`) | repository, `src/dsl` | us, from the specs |
+| Fields: `height` is at FC of a group | repository | us, from the specs |
+| Names found on your disc | `$XDG_CACHE_HOME/socom-me/names/UCUS-98645/disc.names` | a tool, again at any time |
+| Names guessed by matching (as `name_clips.py` does) | same directory, `guessed.names` | a tool; each marked `guess`, as a few match by chance |
+| Your labels | `$XDG_DATA_HOME/socom-me/names/UCUS-98645/mine.names` | you; never overwritten |
+| Decompiled missions | `$XDG_DATA_HOME/socom-me/missions/UCUS-98645/` | the decompiler |
+| What a source uses | in the source's `names` block | decompiler, you |
+
+A mapping file is lines: `variable #7A3F1C22 gate_open true` (kind, hash, name, `true`, `guess` or `label`). **They serve the decompiler, the listing and the editor, never the compiler.** Order: yours, disc, guessed, else `var_7A3F1C22`.
+
+- **Names you invent** get their CRC-32 as hash, as the game's do. Exact case; texts' keys in capitals.
+- **Typing errors**: a name in no declaration and not in `names` is an error, so a slip never quietly becomes a new variable.
+- **Collisions**: checked against all hashes of the same kind on your disc and in the source, and refused with "pick another name". By chance one in about 100,000 per new name against 43,317 symbols. Empty text (hash 0) and `test`, which stand for nothing, are refused.
+  A hash with two true names cannot be told apart and gets both listed. Symbol *numbers* within one script are the compiler's affair, at most 256 of them where a command has one byte (likely).
+- **Rename**: changing a label changes nothing compiled. Changing a true name changes its hash everywhere in the source, and the tool lists other scripts of the disc that use the old one.
+
+**Rule 1, said plainly.** In the repository: the language, our words, numbers, offsets, hashes (as the specs have them), this made-up example and made-up test data. Not in the repository: decompiled missions or pieces, texts, names found on the disc or guessed from it, mapping files, compiled sets.
+The tools refuse to write those into a git work tree unless below `.harness/`. A bug report with a decompiled line in it is game content too.
+
+Conflicts with the rules that I do not decide (section 8): the specs already quote some of the game's command names; a *playable* sample mission in the repository would be a "hand-made substitute"; decompiled scripts can be read as "decompiler output".
+
+## 5. Checking and running
+
+One tool, `socom_mission`:
+
+| | |
+|---|---|
+| `list IMAGE` | missions, and how much of each has a spec |
+| `decompile IMAGE MOUNTAIN_SP` | source, into your missions directory; refuses to overwrite an edited one |
+| `check FILE` | all errors, no output files |
+| `compile FILE` | checks, then writes the set |
+| `play FILE` | compiles, and starts `socom_play` with only that set |
+| `names IMAGE` | makes `disc.names` |
+
+What errors look like (with slips put into the example):
+
+```
+quarry.mission:43:30: error: unknown name 'gate_opn'
+    	title QUARRY_OUT     active gate_opn  needs [[leave]]
+    	                            ^ did you mean 'gate_open' (line 7)?
+quarry.mission:29:1: error: group 'yard_men': cell (9, 14) is where nobody can stand
+quarry.mission:57:3: warning: 'and' and 'or' mixed: read left to right; add parentheses
+quarry.mission:66:3: note: op 0x1E has no spec; the engine does nothing for it and counts it
+```
+
+- All errors at once, with line and column, at most 100. Any error: nothing is written; the set is replaced whole or not at all.
+- Beyond syntax: every reference exists and has the right kind; the numbers of the specs (an area has at least as many groups as it asks for; a way out has one task, a region); people and starts on ground where the AI can walk;
+  scripts nobody starts, variables nobody sets, objectives that can never become active (warnings).
+- Last, the engine's own parsers read what was compiled.
+- While playing, the set has a map from scripts and commands to lines (`_lines.map`), so that the overlay (F1) and counted commands can say `quarry.mission:66`. The same seed and inputs repeat a run (fixed step).
+- Untrusted source: limits on file (4 MiB), nesting (64), includes (inside the mission's own directory only, no links), records and symbols as the entry's fields allow.
+
+## 6. Versions
+
+- `socom-mission 1` on the first line. A source of a newer version is refused, an older one is read; a release that changes meaning raises it and comes with a one-way upgrade that shows its changes. An operation that gets a spec later keeps its `op` form as readable for good; the decompiler writes the new word.
+- `pin` ties a source to the bytes it was made from; another disc revision is refused, with what differs.
+- Mapping files have a version line. `disc.names` is made anew if the tool's version or the disc's ID changes. Yours are read by any later version.
+- Compiled sets record tool version, source hash and pins in `_compiled.txt`, so the tool can say "older than its source". Their fingerprint (overrides.md) guards saved states; nothing here adds to that.
+
+## 7. Steps, after approval
+
+Each is testable by itself. Nothing starts before its overrides step.
+
+| | Step | Test | Capability, waits for |
+|---|---|---|---|
+| 1 | Container, MSNd, ZANM and AIMm **writers as checkers**: R1 and the move test on the disc | all entries of the type | mission-dsl (`tools/re/check_dsl*`); facts from missions and script-commands as they fail |
+| 2 | Syntax, names, errors; no disc | made-up sources, broken ones, limits | mission-dsl |
+| 3 | `names`, `decompile` of ZANM and VALV; the operations table | R1 through source on 167 entries with scripts | mission-dsl; 1, 2 |
+| 4 | Compile scripts that do not grow; `play` | change a wait and a variable, see it in the engine (R3) | overrides steps 3 to 5 |
+| 5 | People, regions, objectives, tasks of known kinds | R1 to R3; a made-up mission in `sim` tests | 1; parsers of people's `formats/mission` as they are |
+| 6 | Growing: new scripts, groups, objectives, with `like` | move test; R3 | header facts from script-commands |
+| 7 | Start, hide, fog, texts, card | engine shows them | overrides step 6; menus for MINl |
+| 8 | `settings` (ZRDR), CHAR | R1 on 176 and 137 entries | missions, people |
+| 9 | PPSSPP: R4 on an unedited, then a small edited mission | the existing `watch_gameplay_mission.py` still passes; then an edit is seen | overrides step 7, tooling |
+| later | Fifteenth mission, made-up missions, sounds, scenes | | menus, sound |
+
+Useful early: step 3 alone gives the research sessions readable scripts of all missions on your machine.
+
+**Risks**
+
+| Risk | Against it |
+|---|---|
+| An unknown word is an offset or number, and breaks when things move | lists only grow; no resizing before R1 and the move test; R4 |
+| About 35 of the 89 used commands have a spec, so decompiled scripts are partly `op` lines | counts in `list`; each new spec improves them without a change of sources |
+| The engine does less than the language says (no charges, AI, sound yet), so a mission looks right and cannot be played | `check` notes what the engine does not do |
+| The real game's memory is small: bigger missions may not load | R4; not a concern of the engine |
+| Two missions need one shared entry | tables as directories |
+| Others work on the same parsers | writers live in `src/dsl`; parsers stay their owners', changes by asking |
+| Game content slips into the repository through sources or reports | tools refuse git work trees; the gate refuses file types it does not list (`.mission` stays unlisted) |
+
+## 8. Decisions for you
+
+| | Question | Recommendation |
+|---|---|---|
+| M-1 | Target: the disc's entries through overrides, or a format of the engine's own? | The disc's entries. Slower to start, but exact, and the game itself can judge |
+| M-2 | Own language, or one embedded in an existing format? | Own, small |
+| M-3 | Unknown data from a pinned base on the disc, or written out in the source as raw bytes? | Base: readable, and a source with only your own work has no game bytes in it. `raw` for single words |
+| M-4 | **Rule 2**: does "no decompiler output" cover decompiled mission scripts? | Treat it as covered for the repository (rule 1 covers it anyway), allowed on your machine: scripts are data, read by our specs, no game code |
+| M-5 | **Rule 1**: the specs quote about 35 of the game's command names. May the language use them? | Our own words for what we know, numbers for the rest. What the specs quote may stay, or be replaced: your call |
+| M-6 | **Rule 1**: may the repository ever hold a *playable* sample mission made by us? | No; made-up fixtures inside tests only, and the example above |
+| M-7 | First: replace existing missions only, or a fifteenth? | Replace only |
+| M-8 | R1 before a type is written at all? | Yes |
+| M-9 | File names and words: `.mission`, `socom_mission`, `objective`, `task` ... | As shown |
+
+Together with O-1 to O-6 of overrides.md. The first three here and O-2, O-3, O-5 there change what is built; the others can follow.
