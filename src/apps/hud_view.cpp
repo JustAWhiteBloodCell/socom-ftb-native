@@ -1,10 +1,12 @@
 #include "hud_view.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 #include "formats/hud_scene.h"
 #include "formats/names.h"
+#include "sim/rules.h"
 
 namespace socom::apps {
 
@@ -179,7 +181,13 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	};
 	hud::Facts facts;
 	facts.player = {name(playerType_), state.player.health, static_cast<int>(state.player.stance), hud::kNotKnown};
-	facts.push = seen.push;
+	if (seen.arsenal != nullptr && seen.arsenal->weapon) {
+		const sim::Gun &gun = state.player.gun;
+		const auto stance = static_cast<std::size_t>(state.player.stance);
+		facts.ammunition = std::to_string(gun.rounds) + "/" + std::to_string(gun.reserve);
+		facts.fireMode = std::bit_width(gun.mode);  // 1 single, 3 bursts; 4 automatic is a guess
+		facts.opened = gun.cone - sim::rules::kRestingCone * seen.arsenal->weapon->cones[std::min(stance, seen.arsenal->weapon->cones.size() - 1)].base;
+	}
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;
 	// In the order of Choice.

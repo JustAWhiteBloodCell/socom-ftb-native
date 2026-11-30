@@ -332,14 +332,13 @@ int main(int argc, char **argv) {
 		return out;
 	};
 	bool inverted = false;
-	const auto look = [&](const sim::Input &input, const hud::Buttons &buttons) {
+	const auto look = [&](const hud::Buttons &buttons) {
 		if (!hud) {
 			return;
 		}
-		const float push = std::min(std::hypot(sim::deflection(input.stickX), sim::deflection(input.stickY)), 1.f);
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {push, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}
@@ -358,7 +357,7 @@ int main(int argc, char **argv) {
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		crowd.step(state.people, sim::rules::kStep);
-		look(input, {});
+		look({});
 		// As fast as a change of stance takes.
 		const float wanted = sim::eyeHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
@@ -401,7 +400,7 @@ int main(int argc, char **argv) {
 		if (hud && page != hud::Page::Playing) {
 			hud->show(page);
 			for (int k = 0; k < 30; ++k) {
-				look({}, {});
+				look({});
 			}
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
@@ -545,7 +544,7 @@ int main(int argc, char **argv) {
 				advance(controls->read());
 				continue;
 			}
-			look({}, pages.read());
+			look(pages.read());
 			const auto choice = hud ? hud->takeChoice() : std::nullopt;
 			if (choice == apps::HudView::Choice::Abort) {
 				return 0;
