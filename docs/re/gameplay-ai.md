@@ -56,7 +56,7 @@ Operands: 0, the target, a speed, flags, then points. The last word is a cell, `
 | Flags 5: it walks to the cell (ends within 0.9 cells of the centre, three directions). Flags 1 and 4 did the same | confirmed; 1 and 4 one-off |
 | Speed is a fraction of 65 units/s: 16.8, 33.4 and 64.9 for 0.25, 0.5 and 1 | confirmed |
 | Flags D, 9 and 11 come with more words, probably more points. One word did not walk | unknown |
-| Flags 20001, 60001, 8020001 go elsewhere or nowhere; their last word is not a cell | unknown |
+| Flags 20001, 60001, 8020001 and so on name a patrol route (*Patrols*) | confirmed |
 | A cell that cannot be reached is ignored; a character with its own patrol goes back to it | one-off |
 
 A walking GOTO works on a character that is awake and has no orders of its own. The teammate did not obey one, presumably because it follows the player.
@@ -107,7 +107,7 @@ figures are from samples by hand with other enemies.
 
 | Finding | Confidence |
 |---|---|
-| Characters farther than 650 from the player are all asleep (parameter 5). Nearer, some are and some are not: in 646 samples nobody is awake beyond about 620; at 100 to 600 a free line of sight goes with being awake, but some are awake without one. The rule is not known | confirmed for 650; the rest one-off |
+| Who is awake is below (*Who is awake*). Earlier this said that beyond 650 all sleep, which is so in that level only | confirmed |
 | An enemy that stands still does not notice the player through walls (0 of 161 here, 0 of 403 by hand). A walking one did in 1 of 34 samples by hand, where it may have come into view in the meantime | confirmed for the first |
 | It sees the player within about 60 degrees on either side of its facing and none beyond 100. Of those within 48 degrees and 120 units 15 of 22 were seen within half a second | confirmed |
 | The range is between 140 and 200 for two enemies (140 for one, 180 for the other) | one-off |
@@ -119,6 +119,57 @@ figures are from samples by hand with other enemies.
 | State 7 of INSTATE is true of one that has noticed the player, 18 hexadecimal of one that patrols, 5 of one that idles | one-off |
 
 How it decides to move, take cover, throw, call for help and follow orders, and how it hears, is not known.
+
+### Who is awake
+
+`tools/harness/watch_gameplay_sleep.py`, 8 of 8 claims with nothing drawn, in the second, third and fifth missions: the rule is right for 1,452 of 1,452 characters at 60 places of the player.
+
+Every frame the game gives points to each living enemy that scripts have not taken over, and the **8 with most points are awake**, or fewer. The rest sleep.
+
+| Points | For |
+|---|---|
+| 100, 50, 14, 5, 3 | within 20, 60, 100, 150 or 300 of the player on the ground, and 5, 10, 50, 100 or 100 in height; the first that holds |
+| 10 | being in the player's view cone, within the far distance on the ground and 100 in height |
+| 2 | being awake already |
+| 1 | if the part of the level it is in can be seen from the camera's part, or is the player's own. **If not, it has 0** whatever the rest, and also beyond the far distance, on no cell of the grid, or on a cell of kind 10 |
+| 1000 | two flags of the AI record, presumably scripts' |
+| 10 | once, the first time it has points |
+
+With 0 points it sleeps, with 1 or 2 only if it was not drawn in this frame or the last, and with a flag always. Of equal points the later in the list is awake. Controls, right for
+fewer: all parts of the level visible 1,357, no limit of 8 1,429, not favouring who is awake 1,426, distance alone 1,043.
+
+| Finding | Confidence |
+|---|---|
+| The points, the distances and the limit of 8 | confirmed, from reading the routine and checked as above. That several bits of memory are what they are called here, is `likely` |
+| The far distance is 650, 795 and 890 in the three missions. It is presumably where the level stops being drawn | confirmed; what it is, likely |
+| The part is 6 bits of what a character stands on, the parts that can be seen a mask of a part. Where they are on the disc is unknown | confirmed as far as used |
+| Parameter 5 is bit 200 of word 2D4 of the AI record (D0 of a character) | confirmed |
+
+## Patrols
+
+Static: `tools/re/check_ai_routes.py`, 699 routes with 4,587 points. Live: `tools/harness/watch_gameplay_patrol.py`, 12 of 12 claims with nothing drawn, in the second, third and fifth missions.
+
+A map of AIMm has at 84 a vector of routes of 32 bytes (begin, end, end, size, as everywhere):
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | CRC-32 of its name. 64 of 276 are `path_` and a letter and two digits | confirmed that groups name it so; the names one-off |
+| 04, 08, 0C | 0, -1, -1 | confirmed |
+| 10 | Vector of points of 12 bytes: a cell as in a region's number, tenths of it (x in bits 0 to 3, z in 4 to 7), and a word | confirmed |
+
+The word is FE00 in 4,583 points; in the other four bits 9 to 15 are the number of something in a vector at 94 of the map that the guard then uses (`guess`).
+
+| Finding | Confidence |
+|---|---|
+| 48 of a group ([people.md](people.md)) is what its people do. Low two bits: 0 nothing, 1 patrol (70 of 70 who do), 2 something else (14). The next three bits choose a sub-kind: 0, 1, 3 were seen to give 2, 1 and 4 | confirmed for 1; the rest one-off |
+| 4C, 50 and 54 of a group name up to three routes, at random one of them: 501 of 507 names on the disc are of routes of the mission; live 32 of 32 | confirmed; that it is at random from the routine, all three never seen |
+| Without names they take the route **of the nearest point with a straight way there** over the cells, and none if there is none: 38 of 38, 18 of them none (control, whatever is between: 14). Cells of kind 0, 10, 11, 13 and 14 are in the way; kind is bits 10 to 13 of a cell | confirmed |
+| This is asked of the grid in memory: doors change cells. With the disc's grid it is right for 35 of 38 | confirmed for the first, the doors likely |
+| They begin at that point, go from one to the next in order and **back again** from the ends (33 of 33 steps, 17 of 17 turns) | confirmed |
+| At each they stand for 2 to 3 s, at random, then go on, 9.7 a second (0.15 of 65) | confirmed |
+| Seven in ten of these stops are state 3, the rest state 2 of the task (another pose) | from the routine, not counted |
+| One that has noticed something has sub-kind 1 afterwards, and goes between points at random or stands | one-off |
+| GOTO with flag 20000 gives a route: its number in bits 24 to 31, its map in bits 18 to 23. 111 of 111 orders on the disc fit. The guard goes to its first point at the order's speed, and the task is another kind (7) | confirmed, 15 of 15; first point 6 in 15 s, none elsewhere |
 
 ## What enemies hear, and deaths
 
@@ -178,8 +229,8 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 | Standing guards are at the middle of a cell | one-off |
 | A guard that has noticed the player runs, 69 units a second at most. After 20 s it is within 30 of them in 7 of 9 runs, and 5 of 8 in another; it varies | confirmed that it is at least half |
 | Some first go away, up to 130 units. Stance 42 is seen at that distance (a blow?) | one-off |
-| A patrol is not kept to the region its group is named after: 6 to 21 of a hundred samples in it, for five guards in 120 s. One went to and fro over three stops, 10 by 210 units; the others roamed 180 to 230 by 240 to 260. Two of one group stood still | one-off, one run |
-| How it finds its way is below. What makes it stop, take cover, throw, and where a patrol goes | unknown |
+| A patrol is not kept to the region its group is named after: it follows a route (*Patrols*). An earlier version had guards who roamed; those go to and fro on routes of 3 to 8 points | confirmed |
+| How it finds its way is below. What makes it take cover and throw | unknown |
 
 ### Finding the way
 
