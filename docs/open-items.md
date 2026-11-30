@@ -82,3 +82,9 @@
   in a real window, Play, the programs it runs and coming back were tried on Linux; the file dialog, dropping files, gamepad and full screen were not. Letters other than ASCII are shown as `?`.
 - **O24** With GCC older than 16, `maybe-uninitialized` and `free-nonheap-object` are warnings and no errors (`CMakeLists.txt`): GCC 14 gives them for `src/sim/ai_way.cpp`,
   `src/cache/store.cpp` and `src/ui/code.cpp`. The first was read and is false; the other two point into the standard library and were not traced. Goes once the Linux build (Debian 13) has a newer GCC.
+- **O25** Wanted, and nobody has it yet (`controls`): modern controls beside the PSP's, which stay as they are (legacy) and can be chosen. Keyboard and mouse: W A S D move, A and D
+  aside, and the mouse looks. Gamepad: the left stick moves and the right one looks. Today there is one fixed scheme: one stick that turns, Q and E or L to step aside, no mouse. `sim::Input` has
+  one stick and the buttons of the PSP, so moving and looking at once needs new fields there (turn and pitch per step, kept exact for determinism), and then how the player and
+  the camera take them, with target lock, the map and the orders for the teammate. Both schemes must run in the same simulation. Whether the modern one is the default is not decided.
+- **O26** Wanted, and nobody has it yet (`controls`, `menus`): a help menu of some kind that shows the controls, for the scheme and device in use (O25). It should take the
+  names from the same table the input is read from, so that the two cannot differ. Today the keys are only in the README and in the usage of `socom_play`.
