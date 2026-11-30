@@ -14,9 +14,9 @@ ISO or CSO image of a disc you own.
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| The first mission's start, with the teammate | A guard shoots at the player |
+| The first mission's start, with the teammate | Guards shoot at the player |
 |---|---|
-| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![Two guards at a door, one of them firing](docs/screenshots/shooting.png) |
+| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![Three guards, two of them firing](docs/screenshots/shooting.png) |
 
 | A whole level from above, without fog | Guards in another mission |
 |---|---|

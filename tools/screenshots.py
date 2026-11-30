@@ -23,7 +23,7 @@ SHOTS = [
     ("mission-accurate", "MOUNTAIN_SP/ISLAND_M", ["--mode", "accurate", "--matrix", *START]),
     ("level", "VILLAGE_SP1/ISLAND_V", ["--mode", "enhanced", "--no-fog"]),
     ("walking", "MOUNTAIN_SP/ISLAND_M", ["--do", "30,0,0,-"], "play.sh"),
-    ("shooting", "AIRPORT_SP/ISLAND_A", ["--at", "-247", "5", "-227", "225", "--do", "151,0,0,-"], "play.sh"),
+    ("shooting", "AIRPORT_SP/ISLAND_A", ["--at", "-247", "5", "-227", "225", "--do", "28,0,0,-"], "play.sh"),
     ("character", "POPPY_FIELD_SP/ISLAND_P", ["--at", "1390", "-171", "1150", "30"], "play.sh"),
 ]
 
