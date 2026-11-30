@@ -19,21 +19,29 @@ WORK = ROOT / ".harness"
 BINARY = WORK / "ppsspp" / "build" / "PPSSPPHeadless"
 USER_RAM = 0x08800000
 USER_RAM_SIZE = 0x01800000
+GRAPHICS = ("vulkan", "software", "null")
+NO_GRAPHICS = b"Failed to initialize graphics API"
 
 
 class Psp:
-    def __init__(self, client):
-        self.client = client
+    def __init__(self, client, graphics):
+        self.client, self.graphics = client, graphics
 
     def status(self):
         return self.client.call("cpu.status")
 
     def pause(self):
-        if self.status()["stepping"]:
-            return
-        self.client.events.clear()
-        self.client.send("cpu.stepping")
-        self.client.wait_event("cpu.stepping")
+        # Asked again: soon after a resume the request is lost, rarely with software and often with Vulkan.
+        deadline = time.monotonic() + 30
+        asked = 0.0
+        while not self.status()["stepping"]:
+            now = time.monotonic()
+            if now > deadline:
+                raise HarnessError("the CPU does not stop")
+            if now - asked > 0.1:
+                asked = now
+                self.client.send("cpu.stepping")
+            time.sleep(0.0005)
 
     def resume(self):
         self.client.send("cpu.resume")
@@ -147,26 +155,24 @@ def port_open(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-@contextlib.contextmanager
-def launch(disc, realtime=False, timeout=60, stopped=False):
-    """Boot a disc and yield a Psp. The process ends with the block.
+def wanted_graphics(asked):
+    """What to draw with: what a script asks for, else HARNESS_GRAPHICS, else Vulkan."""
+    graphics = asked or os.environ.get("HARNESS_GRAPHICS") or "vulkan"
+    if graphics not in GRAPHICS:
+        raise HarnessError(f"{'graphics' if asked else 'HARNESS_GRAPHICS'} is {graphics}, not one of {', '.join(GRAPHICS)}")
+    return graphics
 
-    stopped: wait at the entry point, so a run can be watched from its first instruction. Otherwise the
-    game runs for a host-dependent time before the first call.
 
-    HARNESS_GRAPHICS=null draws nothing, for runs that take no screenshot.
-    """
-    disc = pathlib.Path(disc).resolve()
-    graphics = os.environ.get("HARNESS_GRAPHICS", "software")
-    if graphics not in ("software", "null"):
-        raise HarnessError(f"HARNESS_GRAPHICS is {graphics}, not software or null")
+def start(disc, graphics, realtime, timeout, stopped):
+    """(process, client, port) of a PPSSPP that has booted the disc. None if it has no such graphics."""
     # A fresh port per launch, so a leftover instance can never answer in place of this one.
     port = free_port()
     memstick = WORK / "memstick"
     memstick.mkdir(parents=True, exist_ok=True)
-    cmd = ["flatpak", "run", "--die-with-parent", f"--filesystem={WORK}", f"--filesystem={disc}:ro", "--share=network",
-           f"--command={BINARY}", "org.freedesktop.Sdk", f"--debugger{'' if stopped else '-run'}={port}", f"--graphics={graphics}",
-           f"--memstick={memstick}"] + (["--realtime"] if realtime else []) + [str(disc)]
+    cmd = ["flatpak", "run", "--die-with-parent", f"--filesystem={WORK}", f"--filesystem={disc}:ro", "--share=network"]
+    cmd += ["--device=dri"] if graphics == "vulkan" else []
+    cmd += [f"--command={BINARY}", "org.freedesktop.Sdk", f"--debugger{'' if stopped else '-run'}={port}", f"--graphics={graphics}",
+            f"--memstick={memstick}"] + (["--realtime"] if realtime else []) + [str(disc)]
     with open(WORK / "ppsspp.log", "wb") as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
     client = None
@@ -174,30 +180,63 @@ def launch(disc, realtime=False, timeout=60, stopped=False):
         deadline = time.monotonic() + timeout
         while True:
             if proc.poll() is not None:
+                if NO_GRAPHICS in (WORK / "ppsspp.log").read_bytes():
+                    stop(proc, client, port)
+                    return None
                 raise HarnessError(f"PPSSPP exited with {proc.returncode}, see {WORK / 'ppsspp.log'}")
             try:
                 client = client or Client.connect(port)
                 if client.call("game.status").get("game"):
-                    break
+                    return proc, client, port
             except ConnectionError:
                 pass
             if time.monotonic() > deadline:
                 raise HarnessError("PPSSPP did not boot the disc in time")
             time.sleep(0.25)
-        yield Psp(client)
-    finally:
-        if client:
-            client.close()
-        # SIGTERM to `flatpak run` alone left the sandboxed process running. Kill its parent outright:
-        # --die-with-parent then takes the sandbox down. Emulator state is never worth flushing here.
-        proc.send_signal(signal.SIGKILL)
-        proc.wait()
-        deadline = time.monotonic() + 10
-        while port_open(port):
-            if time.monotonic() > deadline:
-                raise HarnessError(f"PPSSPP is still listening on port {port}")
-            time.sleep(0.1)
+    except BaseException:
+        stop(proc, client, port)
+        raise
 
+
+def stop(proc, client, port):
+    if client:
+        client.close()
+    # SIGTERM to `flatpak run` alone left the sandboxed process running. Kill its parent outright:
+    # --die-with-parent then takes the sandbox down. Emulator state is never worth flushing here.
+    proc.send_signal(signal.SIGKILL)
+    proc.wait()
+    deadline = time.monotonic() + 10
+    while port_open(port):
+        if time.monotonic() > deadline:
+            raise HarnessError(f"PPSSPP is still listening on port {port}")
+        time.sleep(0.1)
+
+
+@contextlib.contextmanager
+def launch(disc, realtime=False, timeout=60, stopped=False, graphics=None):
+    """Boot a disc and yield a Psp. The process ends with the block.
+
+    stopped: wait at the entry point, so a run can be watched from its first instruction. Otherwise the
+    game runs for a host-dependent time before the first call.
+
+    graphics: "software" for a script that reads what was drawn, whether as a screenshot or in video memory. It is the
+    one that claims about pictures were made with, and Vulkan does not write video memory. Otherwise HARNESS_GRAPHICS
+    decides, and without it Vulkan, or software where PPSSPP has no Vulkan. null draws nothing.
+    """
+    disc = pathlib.Path(disc).resolve()
+    graphics = wanted_graphics(graphics)
+    started = start(disc, graphics, realtime, timeout, stopped)
+    if started is None and graphics == "vulkan":
+        print("harness: PPSSPP has no Vulkan here, so this runs with software, which is slower", file=sys.stderr, flush=True)
+        graphics = "software"
+        started = start(disc, graphics, realtime, timeout, stopped)
+    if started is None:
+        raise HarnessError(f"PPSSPP has no {graphics}, see {WORK / 'ppsspp.log'}")
+    proc, client, port = started
+    try:
+        yield Psp(client, graphics)
+    finally:
+        stop(proc, client, port)
 
 
 def main():

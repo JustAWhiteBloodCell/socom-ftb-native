@@ -7,10 +7,10 @@
   vertices, textures and draw state, and levels to placed objects. FTB1 draw lists, bones, second-table objects and other types are unknown.
 - **O3** clang-format and clang-tidy are not installed; only the compiler and `tools/check.py` enforce style.
 - **O4** Cross-platform float determinism is undecided (one platform first).
-- **O5** Exact repeats are proven only from an early menu, for about 3.5 s of emulated time, on one machine, with
-  the software renderer. In a mission they fail: runs part after 1 to 5.5 s in most cases, by a few CPU ticks, cause
-  unknown ([re/gameplay-state.md](re/gameplay-state.md)). Compare there with a tolerance, not by RAM hashes. Network and other
-  renderers are untested.
+- **O5** Exact repeats hold within one renderer, software or Vulkan: to 5.5 s from an early menu and from four states in missions, on one machine. Earlier, on another
+  machine, runs in a mission parted after 1 to 5.5 s by a few CPU ticks ([re/gameplay-state.md](re/gameplay-state.md)), cause unknown, so compare there with a tolerance, not by RAM hashes.
+  Between the two renderers a mission parts in the first frame, why is not known ([harness.md](harness.md)). Network, and Vulkan on other cards, are untested. About half of the
+  `watch_*` and all `compare_*` scripts have not been run since Vulkan became the default; those that read pictures ask for software.
 - **O6** Live evidence covers ZDB loads at boot on FTB2 only. FTB1, level loads and the ZAR directory read are
   still to be watched. Meshes: addresses at the first menu, and draws in one recorded frame (one-off).
 - **O7** A boot is not exactly repeatable from the entry point: samples taken at the same emulated times differ

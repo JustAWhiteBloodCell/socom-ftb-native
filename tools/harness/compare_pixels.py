@@ -88,7 +88,7 @@ def main(disc, program):
     # As small as the interface's smallest, with rows that are not padded.
     cases += [(form, 0, 8, 8, 0) for form in (8, 9, 10)]
     (ROOT / ".harness").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True) as psp:
+    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True, graphics="software") as psp:
         psp.run_to(ENQUEUE)
         state = pathlib.Path(work) / "enqueue.ppst"
         psp.save(state)

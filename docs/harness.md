@@ -11,8 +11,16 @@ Build (Flatpak with org.freedesktop.Sdk; no sudo):
 
 Set `PPSSPP_LOCAL=/path/to/checkout` to clone from a local checkout. Nothing there is modified.
 
-`HARNESS_GRAPHICS=null` draws nothing and takes no screenshots. It ran the mission scripts with the same claims holding, in a third
-of the time (one-off). The default, software, is what comparisons of pictures use. Vulkan did not reach the GPU here, in a virtual machine.
+It draws with Vulkan, which needs `--device=dri` for a graphics card and else runs on the CPU. Where PPSSPP has no Vulkan, `launch` says so and takes
+software. `HARNESS_GRAPHICS` (`vulkan`, `software`, `null`) picks another; null draws nothing and takes no screenshots.
+
+- **A script that reads what was drawn** asks for `launch(..., graphics="software")`, whatever the variable says: screenshots that are
+  compared, and video memory, which Vulkan does not write. Display lists, registers and memory are the same either way. Pictures of Vulkan are for looking at.
+- **Runs repeat within a renderer, not across them.** From states in three missions (four states), two processes with two loads each had the same RAM
+  at seven points to 5.5 s with Vulkan, and so with software. But in a mission the two renderers part in the first frame, by a few CPU ticks
+  (from an early menu they agree for 5.5 s). Do not compare RAM hashes of one with the other.
+- Claims of 18 `watch_*` scripts were run with Vulkan, and none changed; the others were not. It ran on one card (Intel Iris Pro 580).
+- With Vulkan a request to stop the CPU soon after `resume` is often lost, so `pause` asks again until it stops.
 
 Boot, run, save, take a screenshot:
 

@@ -79,7 +79,7 @@ def mesh(vtype, data):
 def main(disc, program):
     rnd, failed = random.Random(2), 0
     texture = b"".join(struct.pack("<4B", x, y, 0, 255) for y in range(256) for x in range(256))
-    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True) as psp:
+    with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work, launch(disc, stopped=True, graphics="software") as psp:
         psp.run_to(ENQUEUE)
         state = pathlib.Path(work) / "enqueue.ppst"
         psp.save(state)

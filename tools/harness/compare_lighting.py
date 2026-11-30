@@ -44,7 +44,7 @@ def commands(directions, colors, ambient, material, brightness):
 
 def main(disc, program):
     rnd, failed, cases = random.Random(3), 0, 8
-    with launch(disc, stopped=True) as psp:
+    with launch(disc, stopped=True, graphics="software") as psp:
         psp.run_to(ENQUEUE)
         state = ROOT / ".harness" / "compare_lighting.ppst"
         psp.save(state)
