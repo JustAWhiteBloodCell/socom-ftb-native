@@ -122,11 +122,11 @@ private:
 		if (child == parent.children.end() || child->layer != layer || !child->visible) {
 			return;
 		}
-		if (child->x) {
-			placed.x = *child->x * kPixel;
-		}
-		if (child->y) {
-			placed.y = *child->y * kPixel;
+		// A place that code sets is one more, within the key's.
+		if (child->x || child->y) {
+			const double x = child->x.value_or(0) * kPixel, y = child->y.value_or(0) * kPixel;
+			placed.x += placed.a * x + placed.c * y;
+			placed.y += placed.b * x + placed.d * y;
 		}
 		// A scale that code sets is in place of the key's, along the same direction.
 		const auto stretch = [](double &p, double &q, double percent) {
@@ -237,7 +237,8 @@ private:
 		for (const PlacedPicture &placed : laid.pictures) {
 			const Timeline *clip = picture(placed.name);
 			const double x = static_cast<double>(placed.x) - clip->box[0];
-			const double y = static_cast<double>(placed.line) * field.size - clip->box[1];
+			// Whatever its box is: half a line under the field.
+			const double y = (static_cast<double>(placed.line) + 0.5) * field.size;
 			inPicture_ = true;
 			timeline(*clip, 0, product(m, {1, 0, 0, 1, x, y}), tint, "{" + placed.name, nullptr);
 			inPicture_ = false;

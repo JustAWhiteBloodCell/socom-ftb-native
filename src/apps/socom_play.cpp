@@ -11,6 +11,7 @@
 #include "chase.h"
 #include "crowd.h"
 #include "drawable.h"
+#include "hud_input.h"
 #include "hud_view.h"
 #include "overlay.h"
 #include "platform/controls.h"
@@ -33,7 +34,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
@@ -41,6 +42,8 @@ const char *const kUsage =
 	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
+	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player. P or Start pauses:\n"
+	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance) and D (look around), or - for none.\n";
 
@@ -156,6 +159,7 @@ struct Scenery {
 int main(int argc, char **argv) {
 	long frames = -1;
 	bool overlay = false, showHud = true;
+	auto page = hud::Page::Playing;
 	std::vector<std::pair<int, sim::Input>> script;
 	std::string image, levelText, picture, personText;
 	std::size_t personMesh = 0;
@@ -175,6 +179,12 @@ int main(int argc, char **argv) {
 		} else if (arg == "--people" && i + 1 < argc) {
 			const std::string text = argv[++i];
 			seed = text == "none" ? std::nullopt : std::optional<std::uint64_t>(std::strtoull(text.c_str(), nullptr, 10));
+		} else if (arg == "--page" && i + 1 < argc) {
+			const std::string which = argv[++i];
+			if (which != "map" && which != "pause") {
+				return fail(kUsage);
+			}
+			page = which == "map" ? hud::Page::Map : hud::Page::Pause;
 		} else if (arg == "--no-hud") {
 			showHud = false;
 		} else if (arg == "--overlay") {
@@ -282,6 +292,7 @@ int main(int argc, char **argv) {
 	}
 	state.scripts.random ^= seed.value_or(0) << 8;
 	sim::begin(story, state);
+	const sim::State beginning = state;
 	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);
 	const auto gather = [&] {
@@ -304,7 +315,30 @@ int main(int argc, char **argv) {
 
 	float height = apps::Chase::height(state.player.stance);
 	sim::Input last;
-	const auto advance = [&](const sim::Input &input) {
+	const auto objectives = [&] {
+		std::vector<sim::Standing> out;
+		for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
+			out.push_back(sim::standing(story, state, i));
+		}
+		return out;
+	};
+	bool inverted = false;
+	const auto look = [&](const sim::Input &input, const hud::Buttons &buttons) {
+		if (!hud) {
+			return;
+		}
+		const float push = std::min(std::hypot(sim::deflection(input.stickX), sim::deflection(input.stickY)), 1.f);
+		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
+		const auto told = objectives();
+		if (const auto done = hud->step(state, {push, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
+			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
+			hud.reset();
+		}
+	};
+	const auto advance = [&](sim::Input input) {
+		if (inverted && state.player.freeLook) {
+			input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
+		}
 		last = input;
 		sim::step(ground, state, input);
 		sim::step(story, state, skipped);
@@ -314,14 +348,7 @@ int main(int argc, char **argv) {
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		crowd.step(sim::rules::kStep);
-		if (hud) {
-			const float push = std::min(std::hypot(sim::deflection(input.stickX), sim::deflection(input.stickY)), 1.f);
-			const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
-			if (const auto done = hud->step(state, push, mate == state.people.end() ? nullptr : &*mate); !done) {
-				std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
-				hud.reset();
-			}
-		}
+		look(input, {});
 		// As fast as a change of stance takes.
 		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
@@ -332,13 +359,6 @@ int main(int argc, char **argv) {
 	};
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) { return crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000); };
-	const auto objectives = [&] {
-		std::vector<sim::Standing> out;
-		for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
-			out.push_back(sim::standing(story, state, i));
-		}
-		return out;
-	};
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
 		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
 						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt, objectives(), sim::over(state)};
@@ -365,6 +385,12 @@ int main(int argc, char **argv) {
 		for (const auto &[count, input] : script) {
 			for (int i = 0; i < count; ++i) {
 				advance(input);
+			}
+		}
+		if (hud && page != hud::Page::Playing) {
+			hud->show(page);
+			for (int k = 0; k < 30; ++k) {
+				look({}, {});
 			}
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
@@ -426,6 +452,7 @@ int main(int argc, char **argv) {
 	const auto saved = *directory / "quick.save";
 	advance({});
 	float speed = 1, owed = 0;
+	apps::HudInput pages;
 	std::uint64_t before = SDL_GetTicksNS();
 	// How many pictures were shown in the last half second.
 	constexpr std::uint64_t kCount = 500'000'000;
@@ -436,6 +463,7 @@ int main(int argc, char **argv) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			controls->handle(event);
+			pages.handle(event);
 			if (event.type == SDL_EVENT_QUIT) {
 				return 0;
 			}
@@ -486,8 +514,45 @@ int main(int argc, char **argv) {
 		// After a long pause, as of a window that is moved, it does not catch up.
 		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
 		before = now;
+		if (hud && hud->page() == hud::Page::Playing) {
+			(void)pages.read();
+			if (pages.takePause()) {
+				hud->show(hud::Page::Pause);
+			} else if (pages.takeMap()) {
+				hud->show(hud::Page::Map);
+			}
+		} else if (hud) {
+			const bool mapButton = pages.takeMap(), pauseButton = pages.takePause();
+			if (hud->page() == hud::Page::Map ? mapButton : pauseButton) {
+				hud->show(hud::Page::Playing);
+			}
+		}
 		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
-			advance(controls->read());
+			// The mission waits while a page is there.
+			if (!hud || hud->page() == hud::Page::Playing) {
+				advance(controls->read());
+				continue;
+			}
+			look({}, pages.read());
+			const auto choice = hud ? hud->takeChoice() : std::nullopt;
+			if (choice == apps::HudView::Choice::Abort) {
+				return 0;
+			}
+			if (choice == apps::HudView::Choice::Invert) {
+				inverted = !inverted;
+			} else if (choice) {
+				if (choice == apps::HudView::Choice::Restart) {
+					state = beginning;
+					gather();
+					again = true;
+				}
+				hud->show(hud::Page::Playing);
+			}
+		}
+		if (std::exchange(again, false)) {
+			if (auto done = remake(); !done) {
+				return fail(done.error().message);
+			}
 		}
 		++pictures;
 		if (now - counted >= kCount) {

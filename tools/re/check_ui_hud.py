@@ -14,7 +14,7 @@ from check_gameplay_zrdr import entries  # noqa: E402
 from check_ui_scripts import crc  # noqa: E402
 from check_ui_text import Texts  # noqa: E402
 
-RECORD, NODE = 0x1BC, 0xF0
+RECORD, NODE, LINE = 0x1BC, 0xF0, 0x18
 DIAL, PLAYER, MATE = 0xE521309C, 0x9D1E069E, 0xFE851903
 DOT, UP, DOWN, LEFT, RIGHT = 0xCA825A56, 0xBA3DB7DD, 0x2702F26B, 0xDB760438, 0x266F33F0
 PIECES = {("compass", DIAL, "plate"), ("compass", "player"), ("compass", DIAL, PLAYER), ("compass", DIAL, MATE)} | {("reticule", "XM8_auto_burst", n) for n in (DOT, UP, DOWN, LEFT, RIGHT)}
@@ -54,6 +54,25 @@ def main():
             claim(text in texts.hashes, "a record's 20 is a text of the table")
             claim(struct.pack("<I", kind) in people[0], "and its 24 is in the mission's CHAR entry")
             total["texts a word later"] += kind in texts.hashes
+    for path in files:
+        for _, areas in entries(path.read_bytes(), b"AIMm"):
+            top = u32(areas, 0)
+            for i in range(u32(areas, top)):
+                at = u32(areas, top + 0x14 + 4 * i)
+                first, last, again = struct.unpack_from("<3I", areas, at + 0xC4)
+                total["maps"] += 1
+                claim(first <= last == again <= len(areas) and (last - first) % LINE == 0, "AIMm: a map's C4 is a vector of lines of 18 bytes")
+                after = last
+                for line in range(first, last, LINE):
+                    begin, end, third, size, how = struct.unpack_from("<5I", areas, line)
+                    claim(begin == after and end == third and size == end - begin and size % 8 == 0 and end <= len(areas), "a line's points are 8 bytes each, right after those of the line before")
+                    after = end
+                    claim(how & 15 <= 8 and how & 0x8000, "its type is one of the 9 of hud_tacmap, and bit 15 is set")
+                    total["lines"] += 1
+                    for point in range(begin, end, 8):
+                        cell, part = struct.unpack_from("<2I", areas, point)
+                        claim(cell & 63 == i, "a point's cell has its map in the low 6 bits, as a region's number")
+                        claim(part & 15 <= 10 and part >> 4 <= 10, "and tenths of a cell follow")
     entry = next(e for p in files if p.name.upper() == "KEYSTONE.ZDB" for _, e in entries(p.read_bytes(), b"ASST"))
     root = next(at - 4 for at in range(4, len(entry) - NODE, 4) if u32(entry, at) == crc("HUD.mb"))
 
@@ -73,7 +92,7 @@ def main():
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     print(f"  {'BAD' if total['texts a word later'] else 'ok '} control, a word later is a text too: {total['texts a word later']}")
-    print(f"  reported: {total['records']} records")
+    print(f"  reported: {total['records']} records, {total['maps']} maps, {total['lines']} lines")
     return 1 if sum(bad.values()) or total["texts a word later"] else 0
 
 

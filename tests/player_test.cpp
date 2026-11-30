@@ -323,6 +323,17 @@ void testClips() {
 	const auto after = changed.player().draw(s, host);
 	check(before && after && (*before)[0].color[3] == 255 && (*after)[0].color[3] == 127 && (*after)[0].vertices[0].x == 200 &&
 			  (*after)[0].vertices[0].y == 400 && (*after)[0].vertices[1].x == 500 && (*after)[0].vertices[2].y == 450, "properties");
+	// A place that code sets is within the key's own.
+	MovieDef inside = m;
+	inside.matrices.push_back({131072, 0, 0, 131072, 100, 60});
+	inside.main.layers[0].second[0].matrix = 1;
+	const Loaded moved = load(inside);
+	PlayerState within;
+	for (int i = 0; i < 4; ++i) {
+		frame(moved.player(), within, 0, host);
+	}
+	const auto moves = moved.player().draw(within, host);
+	check(moves && !moves->empty() && (*moves)[0].vertices[0].x == 500 && (*moves)[0].vertices[0].y == 860, "a place in a place");
 	m.main.code[0] = {2, -1, Code(m.strings).push("clip").push(7).push(0).op(0x23).end().bytes};
 	const Loaded hidden = load(m);
 	PlayerState h;

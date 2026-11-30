@@ -245,8 +245,8 @@ void testStill() {
 	check(text.size() == 2 && text[1].texture == 0u && text[1].vertices.size() == 6 && text[1].vertices[0].x == -40 && text[1].vertices[0].y == 100 &&
 			  text[1].vertices[2].x == 60 && text[1].vertices[2].y == 200, "a text's baseline is its size down");
 	const auto icon = draw({1, {}, {{"var", "{icon}A"}}});
-	// The picture is 320 wide, so the clip's own place is 160 right and 120 down of the field's.
-	check(icon.size() == 3 && icon[1].vertices[0].x == 280 && icon[2].vertices[0].x == 130 && icon[2].vertices[0].y == 140, "picture in a text");
+	// The picture is 320 wide, so the clip's own place is 160 right of the field's, and half the text's 200 down.
+	check(icon.size() == 3 && icon[1].vertices[0].x == 280 && icon[2].vertices[0].x == 130 && icon[2].vertices[0].y == 120, "picture in a text");
 
 	MovieDef m = sample();
 	m.main.layers[1].second[0].thing = 4;

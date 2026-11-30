@@ -21,6 +21,7 @@ from watch_ui_hud import CHARACTERS, HEALTH
 
 LIBRARY = "PSP_GAME/USRDIR/RUN/FLASH.ZDB"
 NAMES = ("weaponinfobox", "actions", "spinfobox")
+PAGES = {"map": ({2: "select", 70: "down", 90: "down"}, "tacmap"), "pause": ({2: "start", 60: "down", 80: "down", 100: "up"}, "pausemenu")}
 LEAD = 40
 # Bars of health stand up to two units, a tenth of a pixel, beside their place from frame to frame in PPSSPP. Others are within the usual 1.5.
 BAR_PLACE, PLACE = 2.5, 1.5
@@ -59,6 +60,14 @@ def main(disc, directory, program):
         second = record(psp, {}, 50, libs, has)[1]
         psp.write(mate + HEALTH, struct.pack("<f", 0.2))
         third = record(psp, {5: "triangle"}, 90, libs, has)[1]
+        pages = {}
+        for page, (presses, has_page) in PAGES.items():
+            psp.load(STAND)
+            psp.client.call("input.buttons.send", buttons=dict.fromkeys(BITS, False))
+            psp.run_for(400_000)
+            pages[page] = record(psp, presses, 130, libs, has)[1], movie(has_page)
+    for page, (recorded, has_page) in pages.items():
+        compare_page(claims, program, disc, lib, page, recorded, has_page)
     frames = first + second + third
     drawn = {tuple(lib.movies[i].hash for i in seen) for seen, *_ in frames}
     claims.check(drawn == {tuple(movie(n) for n in NAMES)}, f"the movies are {', '.join(NAMES)} in all {len(frames)} frames")
@@ -83,6 +92,43 @@ def main(disc, directory, program):
     return claims.done()
 
 
+def compare_page(claims, program, disc, lib, page, recorded, has_page):
+    """The movie of a page from its first frame on. What is over it that is no movie's, the list of objectives, is left out."""
+    number = next(i for i, m in enumerate(lib.movies) if m.hash == has_page)
+    alone = [n for n, f in enumerate(recorded) if list(f[0]) == [number]]
+    texts = {(round(at[0]), round(at[1])): t for n in alone[-60:] for at, t in recorded[n][1][number].items()}
+    script = ["hud", f"fact mission {texts[6440, 320]}"]
+    if page == "map":
+        told = [[t for at, t in recorded[n][1][number].items() if round(at[1]) == 780] for n in alone]
+        told = [t[0] for t in told if t]
+        script += [f"fact objective {t}" for t in dict.fromkeys(told)] + ["page map"]
+    else:
+        script += [f"fact choice {texts[3240, y]}" for y in range(1480, 3881, 400)] + ["page pause"]
+    buttons = {"down": 0x400, "up": 0x100}
+    best = None
+    for first in range(4):
+        for late in range(4):
+            steps = []
+            for n in range(alone[0] - first, len(recorded)):
+                # On the map the first press of down only chooses what is told already.
+                pressed = next((buttons[b] for at, b in PAGES[page][0].items() if at + late == n and b in buttons), 0)
+                steps.append(f"step {pressed:X}")
+            ours = run(program, disc, script + steps)[first:]
+            good = [same(keep(a, page), keep(recorded[n][3], page)) for a, n in zip(ours, range(alone[0], len(recorded)))]
+            if best is None or sum(good) > sum(best[0]):
+                best = good, first, late
+    good, first, late = best
+    # Its movie looks every other frame for what was pressed, so a press can be seen a frame early or late.
+    near = {at + k - alone[0] for at in PAGES[page][0] for k in range(6)}
+    wrong = [n for n, ok in enumerate(good) if not ok]
+    claims.check(set(wrong) <= near and len(wrong) < 3, f"{page}: {sum(good)} of {len(good)} frames of its movie are the same draws, from step {first}, presses seen {late} later"
+                 + (f"; not {wrong[:12]}, at a press" if wrong else ""))
+
+
+def keep(draws, page):
+    return [d for d in draws if page != "map" or not (len(d[2]) > 12 and d[2][0][0] < 600 and 600 < d[2][0][1] < 2400)]
+
+
 def play(program, disc, frames, texts, mate, lag, stance):
     script = ["hud", f"fact name {texts[7900, 4680]}", f"fact mate.name {texts[7900, 5160]}", f"fact ammunition {texts[1000, 5160]}", "fact mode 3", "fact mate.posture 1",
               f"fact mate.health {mate}"]
@@ -91,6 +137,10 @@ def play(program, disc, frames, texts, mate, lag, stance):
         shown = frames[min(max(n + 2, 0), len(frames) - 1)][3]
         script += [f"fact hidden {hidden(shown, PLAYER_AT)}", f"fact mate.hidden {hidden(shown, MATE_AT)}"]
         script += ["fact health 0.6"] * (n == 10 + lag) + ["fact mate.health 0.2"] * (n == 60 + lag) + ["fact posture 1"] * (n == stance) + ["step 0"]
+    return [same(a, f[3]) for a, f in zip(run(program, disc, script)[LEAD:], frames)]
+
+
+def run(program, disc, script):
     with tempfile.TemporaryDirectory(dir=ROOT / ".harness") as work:
         path = pathlib.Path(work) / "script"
         path.write_text("\n".join(script) + "\n")
@@ -106,7 +156,7 @@ def play(program, disc, frames, texts, mate, lag, stance):
         else:
             v = [float(w) for w in words[5:]]
             ours[-1].append((int(words[0]), tuple(map(int, words[1:5])), list(zip(v[::2], v[1::2]))))
-    return [same(a, f[3]) for a, f in zip(ours[LEAD:], frames)]
+    return ours
 
 
 if __name__ == "__main__":

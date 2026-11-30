@@ -76,7 +76,8 @@ So what handlers and code do to their movie is seen in the next frame, and what 
 A clip stays as long as its depth has the same thing from key to key, and else is new. Variables are **one set for a movie**: `_level0:x`, `/:x` and `x` are the same,
 also in clips (likely: clips set plain names that only the main timeline reads, and read others that only it sets; no movie that was compared tells).
 Targets are names of keys with `/` between. An alpha set by code is in percent, cut to 256ths.
-Names of properties are SWF's: 2 the x scale, 4 the frame, 6 alpha, 7 visible; others are not on the disc.
+Names of properties are SWF's: 1 y, 2 the x scale, 4 the frame, 6 alpha, 7 visible; others are not on the disc. A y that code sets is a move **within** the key's
+own matrix, from where the key is, and not a place in the parent (confirmed by the pause menu's highlight, `compare_hud.py`).
 
 Evidence: `tools/harness/compare_ui_play.py`, 13 of 13 claims in four scenarios, with lobby_Main and mainMenu, lobby_Extras and ExtrasMenu, lobby_Mission and
 MissionBriefing (each pair at once, sharing variables) and IntelDatabase, and whole walks (below). Draws of each frame are compared as in `compare_ui.py`, with all of a
