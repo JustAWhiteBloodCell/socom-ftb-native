@@ -268,6 +268,20 @@ Circle opens the menu. Left twice leads into the left list, down along it, cross
 | Deploy (Right twice): a list of what it carries, here a flashbang, a stinger and an M7-A3. It throws at once, for the second one it came a few steps forward first (a task of kind 26), then it follows again | one-off, pictures |
 | Where it throws, and what an object offers in that list | not measured |
 
+## Friends
+
+`tools/harness/watch_gameplay_friends.py`, 7 of 7 claims with nothing drawn, in the seventh mission (VILLAGE_SP1). A friend (84000000, [people.md](people.md)) and an enemy are put before each other,
+the player 25 behind the friend and the teammate far away.
+
+| Finding | Confidence |
+|---|---|
+| They shoot at each other at 40 and 70, without anybody having done anything: 22 of 24 in 10 s | confirmed |
+| At 130 5 of 5, 160 3 of 3, 190 2 of 4, 220 1 of 1, 260 0 of 2, 320 0 of 1: the range is not settled, and beyond 170, the enemies' towards the player | one-off |
+| A hit takes half of the health, whoever of the two it is: 40 of 42 losses were 0.5, the other two 1, two hits within 0.05 s | confirmed |
+| Either wins, the enemy more often: 14 to 7, 3 undecided | confirmed that either does |
+| Friends and civilians sleep far from the player and wake near, as enemies do, and are thus of the 8 | confirmed for one of each that they do; that they are of the 8 likely, by the same routine |
+| Three of them, left alone beside the player for 3 to 20 s, did nothing | one-off |
+
 ## The grid, and how enemies move
 
 Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
@@ -326,7 +340,7 @@ and that scripts cannot keep an enemy asleep or awake; that one on patrol stands
 hears only turns. One who was alarmed and does not see the player runs after them by 69 a second, knowing where they are, on the shortest way over cells with a clearance of 1 or more (`src/sim/ai_way.cpp`, looked for again every half second).
 Ours: that of two such cells at random the nearer to the player is taken, and after 4 s on the way another; that without cells they stand and shoot; who does not see the player stops at 30 from them, keep 8 apart, do not go down more than 6.5, and look for a way of 20,000 cells at most on one map; whoever is on a cell
 that nobody walks on begins from one up to three cells away that no wall is before. 458 of the 499 enemies in the 14 missions are on a map like that at the start (`disc_people IMAGE`; 448 when the cells were misread);
-the others stand where the cell is FF and do not run, and why they stand there is not known. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player and the teammate.
+the others stand where the cell is FF and do not run, and why they stand there is not known. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player, the teammate and friends. Friends who are armed and of a group do as enemies do, at enemies, with the same sight and times (ours, beyond what *Friends* says: how often they hit, that they see to 170, that one who loses sight of an enemy stays where it is, and that they do not care for what they hear). A hit between the two takes 0.5. In the levels, put as the game's were, they fought in 57 of 57, and the friend won 19 to 36 (one-off, a program that was not kept). Characters with names who are friends do not fight: they were not looked at.
 
 The teammate follows, takes the player's stance and shoots back as *The teammate* says: 57 from the start, then from 30, 1.35 s after the first hit on either. Ours: the side is always the right one; where
 nobody can get to the place they go to the player; they stop to shoot, at the nearest enemy that fights and is in sight to 300, hit 1.5 times as often as enemies do, and hold fire again after 20 s without any; they

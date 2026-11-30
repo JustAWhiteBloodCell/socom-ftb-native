@@ -12,6 +12,12 @@ namespace socom::sim {
 // whose shots they hear, as theirs are added to the state's. docs/re/gameplay-ai.md
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0);
 
+// Whether someone fights those who are against the player: of a group, as others were not looked at.
+[[nodiscard]] bool allied(const Arsenal &arsenal, const Person &person);
+
+// Once, when the story has begun, which says who is of a group: friends of a group who do not fight stand for neither side.
+void settle(const Arsenal &arsenal, State &state);
+
 // What the teammate can be told.
 enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover };
 // The last two are about what the crosshair is on; where that is nothing, nothing is told.

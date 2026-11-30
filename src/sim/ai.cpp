@@ -31,6 +31,9 @@ const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
 bool acts(const Arsenal &arsenal, const Person &person) {
 	return hostile(arsenal, person) && person.health > 0 && !person.restrained && !person.surrendered && !person.asleep;
 }
+bool helps(const Arsenal &arsenal, const Person &person) {
+	return allied(arsenal, person) && person.health > 0 && !person.restrained && !person.surrendered && !person.asleep;
+}
 
 void turnTo(Person &person, float heading) {
 	person.mind.turning = true;
@@ -49,7 +52,8 @@ void wake(const Arsenal &arsenal, State &state) {
 	std::vector<std::pair<int, std::size_t>> most;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		Person &person = state.people[i];
-		if (!hostile(arsenal, person) || person.health <= 0) {
+		// Friends and those who do not fight count too.
+		if ((!hostile(arsenal, person) && person.group == kNoGroup) || person.health <= 0) {
 			continue;
 		}
 		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
@@ -107,7 +111,7 @@ bool sees(const Ground &ground, const Arsenal &arsenal, const Person &person, co
 	return away <= std::max(rules::kSight, gun ? std::min(gun->farthest, rules::kFight) : 0) && ground.open(eyes(person), foe.middle) >= 1;
 }
 
-// The nearer one of the player and the teammate whom an enemy sees.
+// The nearest of the player, the teammate and friends whom an enemy sees, and of enemies whom a friend does.
 std::optional<Foe> seen(const Ground &ground, const Arsenal &arsenal, const State &state, const Person &person, std::size_t mate) {
 	std::optional<Foe> out;
 	const auto look = [&](const Foe &foe) {
@@ -115,11 +119,17 @@ std::optional<Foe> seen(const Ground &ground, const Arsenal &arsenal, const Stat
 			out = foe;
 		}
 	};
-	if (state.player.health > 0) {
+	const bool against = hostile(arsenal, person);
+	if (against && state.player.health > 0) {
 		look(playerAsFoe(state.player));
 	}
-	if (mate < state.people.size() && state.people[mate].health > 0) {
+	if (against && mate < state.people.size() && state.people[mate].health > 0) {
 		look(asFoe(state, mate));
+	}
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		if (i != mate && (against ? helps(arsenal, state.people[i]) : acts(arsenal, state.people[i]))) {
+			look(asFoe(state, i));
+		}
 	}
 	return out;
 }
@@ -129,7 +139,8 @@ void tell(const Arsenal &arsenal, State &state, std::size_t who) {
 	const Vector from = state.people[who].position;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		Person &other = state.people[i];
-		if (i != who && !other.mind.alarmed && acts(arsenal, other) && between(from, other.position) <= rules::kTold) {
+		const bool same = hostile(arsenal, state.people[who]) ? acts(arsenal, other) : helps(arsenal, other);
+		if (i != who && !other.mind.alarmed && same && between(from, other.position) <= rules::kTold) {
 			attend(other, bearing(other.position, from));
 		}
 	}
@@ -149,7 +160,8 @@ void listen(const State &state, Person &person) {
 	}
 }
 
-void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &person, const Arsenal::Gun &gun, const Foe &foe, std::vector<Shot> &shots) {
+// others: between two of whom neither is the player or the teammate.
+void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &person, const Arsenal::Gun &gun, const Foe &foe, std::vector<Shot> &shots, bool others) {
 	Mind &mind = person.mind;
 	if (mind.burst == 0) {
 		mind.burst = static_cast<std::uint8_t>(rules::kTheirBurst + static_cast<int>(chance(state.random) * rules::kTheirBurstMore));
@@ -167,6 +179,8 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &p
 		const std::size_t part = which < rules::kTorsoShare ? kTorso : kOthers[std::min<std::size_t>(static_cast<std::size_t>((which - rules::kTorsoShare) / (1 - rules::kTorsoShare) * 5), 4)];
 		if (foe.who == kThePlayer) {
 			hurt(arsenal.player, state.player, part, gun.pointsAt(away));
+		} else if (others) {
+			state.people[foe.who].health = std::max(state.people[foe.who].health - rules::kHitBetweenOthers, 0.0f);
 		} else if (const Arsenal::Body *body = bodyOf(arsenal, state.people[foe.who]); body != nullptr) {
 			// The teammate loses as much as the player.
 			hurt(*body, state.people[foe.who], part, gun.pointsAt(away) * (hostile(arsenal, state.people[foe.who]) ? 1 : rules::kToPlayer));
@@ -422,11 +436,25 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 	}
 	turn(mate);
 	if (foe && mind.wait <= 0 && aims(mate, *foe) && theirs.size() + state.shots.size() < kMostShots) {
-		shoot(ground, arsenal, state, mate, *body->gun, *foe, theirs);
+		shoot(ground, arsenal, state, mate, *body->gun, *foe, theirs, false);
 	}
 }
 
 }  // namespace
+
+bool allied(const Arsenal &arsenal, const Person &person) {
+	const Arsenal::Body *body = bodyOf(arsenal, person);
+	return body != nullptr && body->hostile && person.group != kNoGroup && (person.side & (kFriend | kEnemy)) == kFriend;
+}
+
+void settle(const Arsenal &arsenal, State &state) {
+	for (Person &person : state.people) {
+		const Arsenal::Body *body = bodyOf(arsenal, person);
+		if (body != nullptr && !body->hostile && person.group != kNoGroup && (person.side & kFriend) != 0) {
+			person.side |= kEnemy;
+		}
+	}
+}
 
 void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
@@ -495,7 +523,8 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 		Person &person = state.people[i];
 		Mind &mind = person.mind;
-		if (!acts(arsenal, person)) {
+		const bool against = acts(arsenal, person);
+		if (!against && !helps(arsenal, person)) {
 			mind.going = false;
 			continue;
 		}
@@ -514,12 +543,12 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			mind.placed = false;
 			mind.stay = mind.wait + rules::kFightStand;
 			tell(arsenal, state, i);
-		} else if (mind.alarmed && (mind.unseen >= rules::kForgets || state.player.health <= 0)) {
+		} else if (mind.alarmed && (mind.unseen >= rules::kForgets || (against && state.player.health <= 0))) {
 			mind.alarmed = mind.going = mind.placed = false;
 			mind.burst = 0;
 			mind.unseen = 0;
 		}
-		if (!mind.alarmed && state.player.health > 0) {
+		if (against && !mind.alarmed && state.player.health > 0) {
 			listen(state, person);
 		}
 		if (mind.startled > 0) {
@@ -534,7 +563,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			// Who does not see the player goes to them.
 			if (gun && sees) {
 				fight(ground, grid, *foe, state, i);
-			} else if (gun && away > rules::kNearEnough) {
+			} else if (against && gun && away > rules::kNearEnough) {
 				mind.placed = false;
 				mind.stay = 0;
 				go(ground, grid, state, i, state.player.position, rules::kTheirRun);
@@ -551,8 +580,8 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			mind.going = false;
 		}
 		turn(person);
-		if (mind.alarmed && sees && !mind.going && gun && mind.wait <= 0 && aims(person, *foe) && shots.size() + state.shots.size() < kMostShots && state.player.health > 0) {
-			shoot(ground, arsenal, state, person, *gun, *foe, shots);
+		if (mind.alarmed && sees && !mind.going && gun && mind.wait <= 0 && aims(person, *foe) && shots.size() + state.shots.size() < kMostShots && (!against || state.player.health > 0)) {
+			shoot(ground, arsenal, state, person, *gun, *foe, shots, foe->who != kThePlayer && foe->who != mate);
 		}
 	}
 	if (mate < state.people.size()) {

@@ -418,6 +418,7 @@ int main(int argc, char **argv) {
 	story.teammate = kTeammateName;
 	story.nodes = level->apart;
 	sim::begin(story, state);
+	sim::settle(arsenal, state);
 	std::optional<apps::Effects> effects;
 	assets::Asset looks;
 	if (!story.program.scripts.empty()) {

@@ -25,7 +25,7 @@ void check(bool ok, const std::string &what) {
 	}
 }
 
-constexpr std::uint32_t kEnemy = 5, kVillager = 6, kUnarmed = 7;
+constexpr std::uint32_t kGuard = 5, kVillager = 6, kUnarmed = 7;
 const formats::AiGrid kNowhere;
 constexpr float kPi = rules::kHalfTurn;
 
@@ -43,14 +43,14 @@ Arsenal makeArsenal() {
 	Arsenal out;
 	out.player = {{7, 7, 7, 210, 7, 7}, {}, false, {}};
 	const Arsenal::Gun gun{42, 450, 800, 0.1f};
-	out.bodies[kEnemy] = {{7, 7, 7, 140, 7, 7}, {}, true, gun};
+	out.bodies[kGuard] = {{7, 7, 7, 140, 7, 7}, {}, true, gun};
 	out.bodies[kVillager] = {{7, 7, 7, 140, 7, 7}, {}, false, {}};
 	out.bodies[kUnarmed] = {{7, 7, 7, 140, 7, 7}, {}, true, {}};
 	return out;
 }
 
 // The player at the middle; someone at a place, looking some way. Those who look at 180 degrees look at lower z.
-Person someone(float x, float z, float degrees, std::uint32_t type = kEnemy) {
+Person someone(float x, float z, float degrees, std::uint32_t type = kGuard) {
 	Person out;
 	out.type = type;
 	out.position = {x, 0, z};
@@ -864,6 +864,63 @@ void testGrid() {
 
 }  // namespace
 
+void testFriends() {
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const auto ally = [](float x, float z, float degrees, std::uint32_t type = kGuard) {
+		Person out = someone(x, z, degrees, type);
+		out.side = kFriend | 0x04000000;
+		out.group = 3;
+		return out;
+	};
+	check(allied(arsenal, ally(0, 0, 0)) && !allied(arsenal, ally(0, 0, 0, kVillager)) && !allied(arsenal, someone(0, 0, 0)), "who does");
+	// Far from a player behind a wall.
+	const Ground walled = flat(30);
+	const auto fought = [&](State &state, int most = 1800) {
+		return until(walled, state, most, [](const State &s) { return s.people[0].health <= 0 || s.people[1].health <= 0; });
+	};
+	int friends = 0, enemies = 0;
+	for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+		State state = scene(walled, {ally(0, 60, 0), someone(0, 140, 180)});
+		state.random = seed * 7919;
+		const int steps = fought(state);
+		check(steps > 10, "they fight");
+		check(state.player.health == 1, "not the player");
+		for (const Person &person : state.people) {
+			check(person.health == 0 || person.health == 0.5f || person.health == 1, "half at a time");
+		}
+		friends += state.people[1].health <= 0 ? 1 : 0;
+		enemies += state.people[0].health <= 0 ? 1 : 0;
+	}
+	check(friends > 8 && enemies > 8, "as equals: " + std::to_string(friends) + " and " + std::to_string(enemies));
+	State state = scene(walled, {ally(0, 60, 180), someone(0, 250, 180)});
+	check(fought(state, 600) < 0, "too far");
+	state = scene(walled, {ally(0, -60, 0), someone(0, 100, 180)});
+	check(fought(state, 300) < 0, "not through a wall");
+	// Who has surrendered is left alone, and a friend does not shoot a friend or the player.
+	state = scene(open, {ally(0, 60, 0), someone(0, 140, 180)});
+	state.people[1].surrendered = true;
+	check(fought(state, 600) < 0 && state.people[1].health == 1, "surrendered");
+	state = scene(open, {ally(0, 60, 180), ally(20, 100, 180)});
+	check(until(open, state, 600, [](const State &s) { return !s.shots.empty(); }) < 0, "among friends");
+	// Those who do not fight are counted among who is awake, and shot at by nobody.
+	state = scene(open, {ally(0, 60, 180, kVillager), someone(0, 100, 180)});
+	state.player.health = 0;
+	state.people[0].asleep = true;
+	settle(arsenal, state);
+	check(state.people[0].side == (kFriend | sim::kEnemy | 0x04000000), "neither side");
+	until(open, state, 300, never);
+	check(!state.people[0].asleep && state.people[0].health == 1, "left alone");
+	std::vector<Person> many(9, ally(0, 0, 0, kVillager));
+	for (std::size_t i = 0; i < many.size(); ++i) {
+		many[i].position[2] = 20 + 5 * static_cast<float>(i);
+	}
+	many.push_back(someone(0, 280, 180));
+	state = scene(open, many);
+	until(open, state, 2, never);
+	check(std::ranges::count(state.people, false, &Person::asleep) == 8 && state.people.back().asleep, "eight of all");
+}
+
 int main() {
 	testGrid();
 	testWays();
@@ -871,6 +928,7 @@ int main() {
 	testAwake();
 	testPatrols();
 	testMate();
+	testFriends();
 	testSight();
 	testTurning();
 	testShooting();

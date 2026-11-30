@@ -45,7 +45,7 @@ private:
 };
 
 // Of the slot that people are made as.
-constexpr std::array<std::uint32_t, 3> kSides{kEnemy, 0xD4000000, kFriend | kEnemy};
+constexpr std::array<std::uint32_t, 3> kSides{kEnemy, 0xD4000000, kFriend | 0x04000000};
 constexpr std::uint32_t kWithFriends = 0x04000000;
 
 class Crowd {

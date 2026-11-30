@@ -110,6 +110,7 @@ inline constexpr float kMateStance = 2.25f, kAnswers = 1.35f;
 inline constexpr float kMateAims = 0.15f;
 inline constexpr float kSentThere = 10, kSentNear = 20, kSentRuns = 55;  // ours, within what was seen
 inline constexpr float kSentFarthest = 1000, kSentBefore = 3;  // ours
+inline constexpr float kHitBetweenOthers = 0.5f;
 inline constexpr float kMateHits = 1.5f;  // ours: times as many of their shots as of an enemy's
 inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another
