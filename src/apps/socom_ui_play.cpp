@@ -6,6 +6,7 @@
 //     open MOVIE             its name without .swf. From the next step on it plays, after those that are open
 //     session MOVIE          a movie that opens others itself. Then there is one "frame all" for each step
 //     scripts               the menus' scripts of the disc run too, and the program is that of socom_menu. Then "host" is not needed
+//     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
@@ -18,6 +19,7 @@
 #include <sstream>
 
 #include "assets/interface.h"
+#include "formats/names.h"
 #include "menu.h"
 
 using namespace socom;
@@ -100,6 +102,7 @@ int main(int argc, char **argv) {
 	std::optional<ui::SessionState> together;
 	ScriptHost host;
 	std::optional<formats::Program> scripts;
+	std::vector<formats::MissionCard> missions;
 	std::optional<apps::MenuProgram> program;
 	std::string line;
 	while (std::getline(script, line)) {
@@ -117,11 +120,28 @@ int main(int argc, char **argv) {
 			}
 		} else if (kind == "scripts") {
 			auto loaded = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
-			if (!loaded) {
-				return fail(loaded.error().message);
+			auto list = assets::loadMissions(*tree);
+			if (!loaded || !list) {
+				return fail((!loaded ? loaded.error() : list.error()).message);
 			}
 			scripts = std::move(*loaded);
-			program.emplace(apps::Worlds{&*scripts, nullptr});
+			missions = std::move(*list);
+			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts});
+		} else if (kind == "unlock") {
+			// In place of what the script does, as tools/harness/compare_ui_session.py writes into the game's.
+			const auto found = scripts ? std::ranges::find(scripts->scripts, formats::nameHash(what), &formats::Script::name) : std::vector<formats::Script>::iterator{};
+			if (!scripts || found == scripts->scripts.end() || found->blocks.empty()) {
+				return fail("no script " + what);
+			}
+			std::istringstream names(value);
+			auto &commands = found->blocks.front().commands;
+			commands.clear();
+			for (std::string mission; names >> mission;) {
+				formats::Command command;
+				command.number = static_cast<std::uint16_t>(formats::Op::Region);
+				command.operands = {formats::nameHash(mission), 0xFFFFFFFF, 1};
+				commands.push_back(std::move(command));
+			}
 		} else if (kind == "start") {
 			if (!program) {
 				return fail("no scripts");

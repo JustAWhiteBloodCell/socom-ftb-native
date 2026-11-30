@@ -256,9 +256,29 @@ std::optional<ui::Value> MenuProgram::getMap(std::string_view name) const {
 	if (name == "OpsMap_CurrentSelection" || name == "OpsMap_PreviousSelection") {
 		return ui::Value{static_cast<double>(name == "OpsMap_CurrentSelection" ? map_.now : map_.before)};
 	}
+	constexpr std::string_view kInfo = "MissionInfo_";
+	if (name.starts_with(kInfo)) {
+		return getInfo(name.substr(kInfo.size()));
+	}
 	const auto place = name.starts_with(kStatus) ? number(name.substr(kStatus.size())) : std::nullopt;
 	const auto how = place ? status(*place) : std::nullopt;
 	return how ? std::optional(ui::Value{static_cast<double>(*how)}) : std::nullopt;
+}
+
+// Of the mission that is chosen on the map, if it is one of the story.
+std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
+	constexpr std::uint32_t kStory = 1;
+	const auto mission = map_.missions.find(map_.now);
+	if (mission == map_.missions.end() || status(map_.now) != kStory || worlds_.missions == nullptr || worlds_.texts == nullptr) {
+		return std::nullopt;
+	}
+	const auto card = std::ranges::find(*worlds_.missions, mission->second, &formats::MissionCard::mission);
+	if (card == worlds_.missions->end()) {
+		return std::nullopt;
+	}
+	const std::uint32_t text = what == "Name" ? card->title : what == "Terrain" ? card->terrain : what == "Description" ? card->overview : 0;
+	const auto found = text != 0 ? worlds_.texts->find(text) : std::nullopt;
+	return found ? std::optional(ui::Value{std::string(*found)}) : std::nullopt;
 }
 
 std::optional<std::uint32_t> MenuProgram::status(std::uint32_t place) const {

@@ -59,7 +59,7 @@
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
 - **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, apart from `socom_play`, which shows no menu or HUD. The menus' scripts run. Behind them are no sounds, films,
   profiles, memory card, keyboard or network: calls for those are counted and told, and menus that wait for them stay. The way into the campaign and its map work, with films left out; the
-  map shows no names of missions (where they are is unknown), and choosing one ends there. Four of 2,333 frames of the walks
+  map does not show the command equity of a mission, whose rule is unknown ([re/ui-missions.md](re/ui-missions.md)), nor anything of one that is played again, and choosing a mission ends there. Five of 3,210 frames of the walks
   differ from PPSSPP and are not understood ([re/ui-menus.md](re/ui-menus.md)). Holding a button does not repeat.
   A picture in a text is taken from its first frame. Pictures that
   code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances
