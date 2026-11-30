@@ -105,6 +105,10 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.wait);
 		archive(person.mind.heading);
 		archive(person.mind.startled);
+		archive(person.mind.plan);
+		archive(person.mind.goal[0]);
+		archive(person.mind.goal[1]);
+		archive(person.mind.going);
 		archive(person.mind.turning);
 		archive(person.mind.alarmed);
 		archive(person.mind.fell);

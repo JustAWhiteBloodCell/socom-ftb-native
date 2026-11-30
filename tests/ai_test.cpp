@@ -1,9 +1,13 @@
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
+#include <random>
 #include <string>
 
+#include "formats/ai_grid.h"
 #include "sim/ai.h"
+#include "sim/ai_way.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
@@ -22,6 +26,7 @@ void check(bool ok, const std::string &what) {
 }
 
 constexpr std::uint32_t kEnemy = 5, kVillager = 6, kUnarmed = 7;
+const formats::AiGrid kNowhere;
 constexpr float kPi = rules::kHalfTurn;
 
 // With a wall across x at z, both sides of it, if there is one.
@@ -71,7 +76,7 @@ int until(const Ground &ground, State &state, int most, const What &what) {
 	for (int i = 1; i <= most; ++i) {
 		state.shots.clear();
 		state.blasts.clear();
-		think(ground, arsenal, state);
+		think(ground, kNowhere, arsenal, state);
 		if (what(state)) {
 			return i;
 		}
@@ -121,7 +126,7 @@ void testSight() {
 	const Ground wall = flat(30);
 	state = scene(open, {someone(0, 60, 180)});
 	(void)until(open, state, 60, alarmed);
-	check(until(wall, state, 590, [](const State &s) { return !alarmed(s); }) < 0, "still looking");
+	check(until(wall, state, 1190, [](const State &s) { return !alarmed(s); }) < 0, "still looking");
 	check(until(wall, state, 20, [](const State &s) { return !alarmed(s); }) > 0 && state.people[0].mind.burst == 0, "then not any more");
 	state.people[0].yaw = kPi;
 	check(until(wall, state, 300, [](const State &s) { return !s.shots.empty(); }) < 0, "and does not shoot");
@@ -136,7 +141,7 @@ void testTurning() {
 			state.shots.clear();
 			state.blasts.clear();
 			change(state);
-			think(wall, arsenal, state);
+			think(wall, kNowhere, arsenal, state);
 		}
 		return facing(state);
 	};
@@ -263,9 +268,233 @@ void testShooting() {
 	}
 }
 
+// 40 by 40 cells from -200, with free ones where the function says.
+template <typename Free>
+formats::AiGrid gridOf(const Free &isFree) {
+	formats::AiGrid::Map map;
+	map.low = {-200, -10, -200};
+	map.high = {200, 10, 200};
+	map.width = map.depth = 40;
+	for (std::uint32_t z = 0; z < 40; ++z) {
+		map.rows.push_back({0, 40, 40 * z});
+		for (std::uint32_t x = 0; x < 40; ++x) {
+			map.cells.push_back(isFree(x, z) ? std::uint8_t{2} : formats::AiGrid::kBlocked);
+		}
+	}
+	return {{map}};
+}
+
+void testWays() {
+	const Ground open = flat();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto close = [](const std::optional<std::array<float, 2>> &way, float x, float z) { return way && std::abs((*way)[0] - x) < 0.1f && std::abs((*way)[1] - z) < 0.1f; };
+	check(close(wayTo(all, open, {3, 0, 4}, {3, 0, 104}), 5, 105), "straight");
+	check(close(wayTo(all, open, {3, 0, 4}, {103, 0, 144}), 105, 145), "in any direction");
+	check(close(wayTo(all, open, {3, 0, 4}, {4, 0, 3}), 5, 5), "where one is");
+	check(!wayTo(all, open, {3, 0, 4}, {300, 0, 4}) && !wayTo(all, open, {300, 0, 4}, {3, 0, 4}) && !wayTo(all, open, {3, 40, 4}, {3, 0, 104}) && !wayTo(kNowhere, open, {}, {}), "off the map");
+	check(!wayTo(all, open, {std::nanf(""), 0, 4}, {3, 0, 4}), "nowhere at all");
+	// A wall with a gap at high x, between z 10 and 20 cells.
+	const formats::AiGrid gap = gridOf([](std::uint32_t x, std::uint32_t z) { return z != 25 || x >= 36; });
+	const auto way = wayTo(gap, open, {5, 0, 5}, {5, 0, 105});
+	check(way && (*way)[0] > 100 && (*way)[1] < 60, "round by the gap");
+	check(!wayTo(gridOf([](std::uint32_t, std::uint32_t z) { return z != 25; }), open, {5, 0, 5}, {5, 0, 105}), "no gap, no way");
+	// Only diagonals: corners are not cut.
+	check(!wayTo(gridOf([](std::uint32_t x, std::uint32_t z) { return x < 20 ? z < 20 : z >= 20; }), open, {-105, 0, -105}, {105, 0, 105}), "no corners cut");
+	// Cells with a clearance of 0 are not gone over.
+	formats::AiGrid tight = all;
+	for (std::size_t x = 0; x < 40; ++x) {
+		tight.maps[0].cells[25 * 40 + x] = 0;
+	}
+	check(!wayTo(tight, open, {5, 0, 5}, {5, 0, 105}), "too little room");
+	// Whoever stands where nobody goes starts from beside it.
+	formats::AiGrid on = all;
+	on.maps[0].cells[20 * 40 + 20] = formats::AiGrid::kBlocked;
+	check(wayTo(on, open, {5, 0, 5}, {5, 0, 105}).has_value(), "from a blocked cell");
+	// And not from the other side of a wall that is nearer.
+	const Ground wall = flat(21);
+	const formats::AiGrid beside = gridOf([](std::uint32_t, std::uint32_t z) { return z < 20 || z >= 22; });
+	const auto here = wayTo(beside, open, {5, 0, 17}, {5, 0, 105}), there = wayTo(beside, wall, {5, 0, 17}, {5, 0, -105});
+	check(here && (*here)[1] > 20, "what is nearest");
+	check(there && (*there)[1] < 0 && !wayTo(beside, wall, {5, 0, 17}, {5, 0, 105}), "but not through a wall");
+	// Of two maps one that has both.
+	formats::AiGrid two = all;
+	two.maps.push_back(all.maps[0]);
+	two.maps[0].low[1] = 100;
+	two.maps[0].high[1] = 120;
+	check(close(wayTo(two, open, {3, 0, 4}, {3, 0, 104}), 5, 105), "the other map");
+}
+
+void testRunning() {
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto going = [&](const Ground &ground, const formats::AiGrid &grid, State &state, int steps) {
+		float fastest = 0;
+		for (int i = 0; i < steps; ++i) {
+			const Vector before = state.people[0].position;
+			state.shots.clear();
+			think(ground, grid, arsenal, state);
+			state.player.health = 1;
+			state.player.parts = arsenal.player.whole;
+			fastest = std::max(fastest, std::hypot(state.people[0].position[0] - before[0], state.people[0].position[2] - before[2]) * 60);
+		}
+		return fastest;
+	};
+	const auto away = [](const State &state, std::size_t who = 0) { return std::hypot(state.people[who].position[0], state.people[who].position[2]); };
+	// Noticed, and then out of sight behind a wall that has an end.
+	const Ground wall = flat(50);
+	const formats::AiGrid round = gridOf([](std::uint32_t x, std::uint32_t z) { return (z != 24 && z != 25) || x >= 38; });
+	State state = scene(wall, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	const float fastest = going(wall, round, state, 120);
+	check(fastest > 68 && fastest < 70 && state.people[0].mind.going, "runs");
+	going(wall, round, state, 480);
+	check(away(state) < 70 && state.people[0].position[2] < 50, "round the wall, to the player");
+	check(state.people[0].position[1] == 0, "on the ground");
+	// In sight it stands and shoots, but comes nearer between bursts.
+	state = scene(open, {someone(0, 150, 180)});
+	going(open, all, state, 1200);
+	check(away(state) > 25 && away(state) < 65 && !state.people[0].mind.going, "nearer, but not too near");
+	state = scene(open, {someone(0, 45, 180)});
+	check(going(open, all, state, 600) == 0, "near enough");
+	state = scene(open, {someone(0, 100, 0)});
+	check(going(open, all, state, 300) == 0, "not who has noticed nothing");
+	state = scene(open, {someone(0, 150, 180)});
+	check(going(open, kNowhere, state, 600) == 0, "nor without a way");
+	state = scene(wall, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	going(wall, round, state, 60);
+	state.people[0].health = 0;
+	check(state.people[0].mind.going && going(wall, round, state, 60) == 0 && !state.people[0].mind.going, "nor the dead");
+	// They do not run into one another.
+	state = scene(wall, {someone(0, 150, 180), someone(9, 150, 180), someone(-9, 150, 180)});
+	for (Person &person : state.people) {
+		person.mind.alarmed = true;
+	}
+	float nearest = 100;
+	for (int i = 0; i < 600; ++i) {
+		going(wall, round, state, 1);
+		for (std::size_t a = 0; a < 3; ++a) {
+			for (std::size_t b = 0; b < a; ++b) {
+				nearest = std::min(nearest, std::hypot(state.people[a].position[0] - state.people[b].position[0], state.people[a].position[2] - state.people[b].position[2]));
+			}
+		}
+	}
+	check(nearest >= 7.9f, "apart");
+	// Not over an edge.
+	const Ground edge(std::vector<formats::CollisionPolygon>{{{{-2000, 0, 100}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, 100}}, 12}, {{{-2000, -50, -2000}, {-2000, -50, 100}, {2000, -50, 100}, {2000, -50, -2000}}, 12}});
+	state = scene(edge, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	state.player.position = {0, 0, 0};
+	going(edge, all, state, 600);
+	check(state.people[0].position[1] > -10 && state.people[0].position[2] > 90, "not down an edge");
+	// The same again from a saved state.
+	state = scene(wall, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	for (int i = 0; i < 300; ++i) {
+		const auto copy = load(save(state, {}), {});
+		State other = copy ? *copy : State{};
+		going(wall, round, other, 1);
+		going(wall, round, state, 1);
+		check(copy && other == state, "and goes on the same");
+	}
+}
+
+void put(std::vector<std::byte> &bytes, std::size_t at, std::uint32_t value) {
+	if (bytes.size() < at + 4) {
+		bytes.resize(at + 4);
+	}
+	for (std::size_t i = 0; i < 4; ++i) {
+		bytes[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+// Two maps, the second with another end.
+std::vector<std::byte> entryOf() {
+	std::vector<std::byte> out;
+	put(out, 0, 2);
+	std::size_t at = 0x40;
+	for (std::uint32_t k = 0; k < 2; ++k) {
+		put(out, 0x0C + 4 * k, static_cast<std::uint32_t>(at));
+		const std::array<float, 6> box{0, 1, 2, 30, 4, 22};
+		for (std::size_t i = 0; i < 6; ++i) {
+			put(out, at + 4 * i, std::bit_cast<std::uint32_t>(box[i]));
+		}
+		put(out, at + 0x18, 3);
+		put(out, at + 0x1C, 2);
+		put(out, at + 0x70, 4);
+		const std::array<std::uint32_t, 4> cells{3u << 27 | 5, 0xFF, 31u << 27 | 0xFF, 1u << 27};
+		for (std::size_t i = 0; i < 4; ++i) {
+			put(out, at + 0xA0 + 4 * i, cells[i]);
+		}
+		const std::array<std::uint32_t, 6> rows{3u << 16 | 1, 0, 0, 2u << 16, 2, 0};
+		for (std::size_t i = 0; i < 6; ++i) {
+			put(out, at + 0xB0 + 4 * i, rows[i]);
+		}
+		at += 0xC8;
+		for (std::uint32_t i = 0; i < 2 * k; ++i) {
+			put(out, at, 0xEEEEEEEE);
+			at += 4;
+		}
+	}
+	return out;
+}
+
+void testGrid() {
+	const std::vector<std::byte> entry = entryOf();
+	const auto grid = formats::parseAiGrid(entry);
+	check(grid && grid->maps.size() == 2, "two maps");
+	if (!grid) {
+		return;
+	}
+	for (const formats::AiGrid::Map &map : grid->maps) {
+		check(map.low == std::array<float, 3>{0, 1, 2} && map.high == std::array<float, 3>{30, 4, 22} && map.width == 3 && map.depth == 2, "its box");
+		constexpr std::uint8_t kNo = formats::AiGrid::kBlocked;
+		check(map.at(0, 0) == kNo && map.at(1, 0) == 3 && map.at(2, 0) == kNo && map.at(0, 1) == kNo && map.at(1, 1) == 1 && map.at(2, 1) == kNo, "its cells");
+		check(map.at(-1, 0) == kNo && map.at(0, -1) == kNo && map.at(0, 2) == kNo && map.at(3, 0) == kNo, "and none beside them");
+	}
+	for (std::size_t size = 0; size < entry.size(); ++size) {
+		const auto cut = formats::parseAiGrid(std::span(entry).first(size));
+		check(!cut || cut->maps.size() < 3, "cut off");
+	}
+	check(!formats::parseAiGrid(std::span(entry).first(0x100)), "a map that is cut off");
+	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		std::vector<std::byte> bad = entry;
+		put(bad, at, value);
+		check(!formats::parseAiGrid(bad), what);
+	};
+	refused(0, 13, "too many maps");
+	refused(0x0C, 0xFFFFFFF0, "a map outside");
+	refused(0x10, 0x50, "maps over one another");
+	refused(0x40, 0x7FC00000, "a box that is no number");
+	refused(0x40 + 0x70, 0xFFFFFFFF, "more cells than there can be");
+	refused(0x40 + 0x1C, 0xFFFFFFFF, "more rows than there can be");
+	refused(0x40 + 0x70, 3, "fewer cells than the rows have");
+	refused(0x40 + 0xB0, 1u << 16 | 3, "a row that ends before it begins");
+	refused(0x40 + 0xB0, 9u << 16 | 1, "a row that is too wide");
+	refused(0x40 + 0xB4, 1, "a row that begins elsewhere");
+	const Ground floor = flat();
+	std::mt19937 random(5);
+	for (int i = 0; i < 20000; ++i) {
+		std::vector<std::byte> noise = entry;
+		for (int k = 0; k < 3; ++k) {
+			noise[random() % noise.size()] = static_cast<std::byte>(random());
+		}
+		if (const auto made = formats::parseAiGrid(noise)) {
+			for (const formats::AiGrid::Map &map : made->maps) {
+				(void)map.at(1, 1);
+			}
+			(void)wayTo(*made, floor, {5, 2, 5}, {15, 2, 15});
+		}
+	}
+}
+
 }  // namespace
 
 int main() {
+	testGrid();
+	testWays();
+	testRunning();
 	testSight();
 	testTurning();
 	testShooting();

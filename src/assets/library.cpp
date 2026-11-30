@@ -317,6 +317,14 @@ std::expected<Library::Arms, Error> Library::arms(const std::string &level) {
 	return Arms{std::move(*all), std::move(*firearms)};
 }
 
+std::expected<formats::AiGrid, Error> Library::ways(const std::string &level) {
+	const auto entries = ofType(level, "AIMi");
+	if (!entries || entries->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no grid of ways"});
+	}
+	return formats::parseAiGrid(entries->front());
+}
+
 std::expected<Library::Population, Error> Library::mission(const std::string &level) {
 	const auto files = missionFiles(level);
 	if (!files) {

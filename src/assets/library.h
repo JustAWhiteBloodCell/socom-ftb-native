@@ -11,6 +11,7 @@
 #include "convert/model.h"
 #include "convert/pose.h"
 #include "convert/texture.h"
+#include "formats/ai_grid.h"
 #include "formats/animset.h"
 #include "formats/characters.h"
 #include "formats/collision.h"
@@ -119,6 +120,8 @@ public:
 		formats::Regions regions;
 	};
 	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
+	// Where in a level people can go.
+	[[nodiscard]] std::expected<formats::AiGrid, Error> ways(const std::string &level);
 	// What runs in a mission: the scripts of its files, and variables with the values they start with.
 	struct Scripts {
 		formats::Program program;

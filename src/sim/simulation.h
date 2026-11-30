@@ -97,6 +97,9 @@ struct Mind {
 	float wait = 0;      // until the next shot
 	float heading = 0;   // what is turned to
 	float startled = 0;  // how long until they turn round, or 0
+	float plan = 0;      // until the way is looked for again
+	std::array<float, 2> goal{};  // where they are going now, along x and z
+	bool going = false;
 	bool turning = false;
 	bool alarmed = false;
 	bool fell = false;       // dead, and others have had the chance to see it

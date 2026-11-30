@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "sim/rules.h"
+
 namespace socom::apps {
 
 namespace {
@@ -32,11 +34,11 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
 		const bool dead = person.health <= 0;
-		auto &shown = dead ? lying_ : restrained_;
-		if ((dead || person.restrained) && found != types_.end() && !shown.contains(person.type)) {
+		auto &shown = dead ? lying_ : person.restrained ? restrained_ : running_;
+		if ((dead || person.restrained || person.mind.going) && found != types_.end() && !shown.contains(person.type)) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
-			shown.emplace(person.type, Character(*library_, std::move(asset), dead ? std::nullopt : std::optional(kRestrained)));
+			shown.emplace(person.type, Character(*library_, std::move(asset), person.restrained && !dead ? std::optional(kRestrained) : std::nullopt));
 		}
 	}
 	sim::Player prone;
@@ -45,6 +47,11 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 		for (auto &[type, character] : *all) {
 			character.step(prone, {}, seconds);
 		}
+	}
+	sim::Player ahead;
+	ahead.velocity = {0, -sim::rules::kSpeeds[0].forward};
+	for (auto &[type, character] : running_) {
+		character.step(ahead, ahead.velocity, seconds);
 	}
 	for (auto &[type, character] : types_) {
 		character.step({}, {}, seconds);
@@ -64,8 +71,8 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (found == types_.end() || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
-		const bool other = person.health <= 0 || person.restrained;
-		const auto &all = person.health <= 0 ? lying_ : restrained_;
+		const bool other = person.health <= 0 || person.restrained || person.mind.going;
+		const auto &all = person.health <= 0 ? lying_ : person.restrained ? restrained_ : running_;
 		const auto lying = all.find(person.type);
 		if (other && lying == all.end()) {
 			continue;

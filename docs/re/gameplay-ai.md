@@ -168,7 +168,7 @@ An entry is: 0 the number of maps; from 0C the offset of each, from the entry's 
 | the end | A row table, 12 bytes for each row of z: first x, end x (16 bits each), index of the row's first cell, a word that is zero or unknown | confirmed, and the indices add up to the number of cells in all 77 |
 | before it | The cells of the rows, 4 bytes each | confirmed |
 
-A cell's low byte is FF where nobody can stand (confirmed below). Bits 27 to 31 are a clearance, 0 next to walls (below; likely), bit 10 is 1
+A cell's low byte is FF where nobody can stand (confirmed below). Bits 27 to 31 are a clearance, 0 next to walls (below; likely; in a hangar of the fifth mission it counts down towards higher x and z only, one-off), bit 10 is 1
 where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). The other bits are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name, and the 50 bytes between it and the cells, are unread.
 
 | Finding | Confidence |
@@ -199,8 +199,11 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 turning round 3 to 6 s after someone fell in view, bursts of shots 0.1 s apart with 1.4 to 4.6 s between. Damage is [weapons.md](weapons.md)'s, of the first weapon of their type.
 
 Ours, where nothing is known: three to five shots in a burst; which shots hit (0.6 of them near to 0.2 at the limit of sight, and 0.6 of that at a run) and where; that one who was alarmed sees the player
-to all sides and to 300, and looks for them for 10 s; that nobody is asleep within 600, whether the script's parameter says so or not; heights of eyes and barrels; that somebody who is told or
-hears only turns. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player.
+to all sides and to 300, and looks for them for 20 s; that nobody is asleep within 600, whether the script's parameter says so or not; heights of eyes and barrels; that somebody who is told or
+hears only turns. One who was alarmed runs after the player by 69 a second, knowing where they are, on the shortest way over cells with a clearance of 1 or more (`src/sim/ai_way.cpp`, looked for again every half second).
+Ours: they stand to shoot, run between bursts when farther than 60, stop at 30, keep 8 apart, do not go down more than 6.5, and look for a way of 20,000 cells at most on one map; whoever is on a cell
+that nobody walks on begins from one up to three cells away that no wall is before. 448 of the 499 enemies in the 14 missions are on a map like that at the start (`disc_people IMAGE`);
+the others do not run, and why is not known. Nobody patrols. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player.
 
 ## How far the AI findings go
 

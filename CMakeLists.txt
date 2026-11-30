@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -167,7 +167,7 @@ add_executable(pixels_test tests/pixels_test.cpp)
 target_link_libraries(pixels_test PRIVATE socom_formats)
 add_test(NAME pixels COMMAND pixels_test)
 
-add_library(socom_sim STATIC src/sim/action.cpp src/sim/ai.cpp src/sim/combat.cpp src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp)
+add_library(socom_sim STATIC src/sim/action.cpp src/sim/ai.cpp src/sim/ai_way.cpp src/sim/combat.cpp src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp)
 target_link_libraries(socom_sim PUBLIC socom_script PRIVATE ZLIB::ZLIB)
 add_executable(sim_test tests/sim_test.cpp)
 target_link_libraries(sim_test PRIVATE socom_sim ZLIB::ZLIB)

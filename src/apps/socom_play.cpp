@@ -328,6 +328,12 @@ int main(int argc, char **argv) {
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
 	}
+	formats::AiGrid ways;
+	if (auto grid = library.ways(*levelFile)) {
+		ways = std::move(*grid);
+	} else if (grid.error().code != assets::ErrorCode::Unsupported) {
+		return fail(grid.error().message);
+	}
 	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
 	state.random = seed.value_or(0);
@@ -404,7 +410,7 @@ int main(int argc, char **argv) {
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
-		sim::think(ground, arsenal, state);
+		sim::think(ground, ways, arsenal, state);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {
