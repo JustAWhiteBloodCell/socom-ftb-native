@@ -108,7 +108,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation state. `ui` makes plain triangles and knows no renderer. A
   `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
-  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
+  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it. The campaign is `campaign.save` in the cache directory, with version, disc
+  and checksum: one that is refused is left as it is, and that run is not kept. `--new` begins a new one.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
 - **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,

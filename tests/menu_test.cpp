@@ -154,7 +154,7 @@ void testMap() {
 	team[1].things = {{{0xA9, 1}, {}, {0xA5, 3}, {}, {}}};
 	team[1].attachments = {0, 0xA3, 0};
 	const std::map<std::uint32_t, assets::Team> teams{{formats::nameHash("One"), team}};
-	const std::vector<std::pair<std::uint32_t, std::uint32_t>> variables{{formats::nameHash("gv_start"), 7}};
+	const std::vector<assets::Variable> variables{{formats::nameHash("gv_start"), 7, true}, {formats::nameHash("passing"), 1, false}};
 	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables});
 	check(program.get("valve_gv_start") == ui::Value{7.0}, "variables start");
 	const auto info = [&](const char *what) { return ui::toText(*program.get(std::string("MissionInfo_") + what)); };
@@ -224,6 +224,20 @@ void testMap() {
 	program.call("OpsMap_SetMission", "P2c 0");
 	program.finish(MenuProgram::Over::Left, open);
 	check(program.get("valve_ui_mission_over") == ui::Value{4.0} && program.get("valve_gv_MissionNum") == ui::Value{23.0}, "and from one with");
+	program.set("valve_gv_start", 9.0);
+	program.set("valve_passing", 8.0);
+	program.set("uivar_MUSIC_VOLUME", std::string("40"));
+	program.set("uivar_TOLD", std::string("x"));
+	const apps::Campaign kept = program.campaign();
+	check(kept.variables.size() == 1 && kept.variables.at(formats::nameHash("gv_start")) == 9 && kept.options.size() == 5 && kept.options.at("uivar_MUSIC_VOLUME") == 40.0, "what is kept");
+	MenuProgram later({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables});
+	apps::Campaign more = kept;
+	more.variables[formats::nameHash("passing")] = 5;
+	more.options["uivar_OTHER"] = 5;
+	later.resume(more);
+	later.call("OpsMap_SetMission", "One 0");
+	check(later.get("valve_gv_start") == ui::Value{9.0} && later.get("valve_passing") == ui::Value{1.0} && later.get("uivar_MUSIC_VOLUME") == ui::Value{40.0} && ui::toText(*later.get("OpsMap_Status0")) == "1", "and taken up");
+	check(ui::toText(*later.get("uivar_OTHER")).empty() && later.campaign() == kept, "nothing else");
 	for (const char *bad : {"One", "One x", "One 256", "", "One -1"}) {
 		program.call("OpsMap_SetMission", bad);
 	}
