@@ -118,7 +118,7 @@ figures are from samples by hand with other enemies.
 | The first hit comes about 0.1 to 0.3 s after the player stands in view at 15 to 45, 1 to 3 s at 90 and more. Bursts at about 0.1 s between hits, 1.4 to 4.6 s between bursts | confirmed that near is sooner; the rest one-off |
 | State 7 of INSTATE is true of one that has noticed the player, 18 hexadecimal of one that patrols, 5 of one that idles | one-off |
 
-How it decides to move, take cover, throw, call for help and follow orders, and how it hears, is not known.
+How it throws and follows orders is not known.
 
 ### Who is awake
 
@@ -201,6 +201,30 @@ behind walls from the player; another one is put 40 units from the player where 
 | It is so to 200 and 230 away in those runs, to 298 by hand | confirmed to 230 |
 | The player had not been hit before, and no word in memory falls the way a magazine would in 4.8 s, so it is likely a call rather than a shot heard | likely |
 
+### Through walls
+
+`tools/harness/watch_gameplay_walls.py`, 6 of 6 claims with nothing drawn, in the fifth mission, the others dead.
+
+| Finding | Confidence |
+|---|---|
+| Shots are heard through walls: six shots at 50 to 150, behind it, turn an enemy round in 12 of 12 places behind a wall and 8 of 8 in a free line. Places where it turns though nothing is done are left out | confirmed |
+| An enemy sees the player through a wall of material 5, which shots go through ([effects.md](effects.md)): 12 of 12 before it, free line 10 of 12, behind it 0 of 26. Materials 2, 3, 6 and 7 untried | confirmed |
+| Walls of other materials hide the player (*What enemies notice*) | confirmed |
+
+### Where it goes in a fight
+
+`tools/harness/watch_gameplay_cover.py`, 5 of 5 claims with nothing drawn, in the fifth mission; the player cannot die. In the third mission the same by hand.
+
+| Finding | Confidence |
+|---|---|
+| An enemy that fights has a task of kind 11. It runs to a cell 5 cells away or 6, stands there 0.7 to 0.8 s, and runs again: 24 runs of 10 enemies. It runs 40 a second (median) | confirmed |
+| From there the line to the player over the grid is clear, 24 of 24; but 93 of 100 cells at that distance have it, so this alone says little. By the routine it is the first cell found with one, 5 to 10 cells away | likely |
+| **They do not take cover there**: the task has two searches, for a cell with a line to the player (flag 2) and for a cell that has a wall on the player's side (flag 4). Flag 8 keeps it from going over to the second; all 997 samples have 2 and 8, as did 6 runs in the third mission | confirmed for these two; that 4 is cover is from the routine, never seen at work |
+| One in four stands and shoots for 2.5 s instead when it begins (a task of kind 25), else it fights for 10 s before that is asked again | from the routine, not counted |
+| Within reach it has a task of kind 13 (blows), and one that has lost the player goes to look for it | one-off |
+| When it crouches: by the routine, half of the times that it reaches a place | from the routine, not counted |
+| What makes it throw is unknown, and who in other missions lacks flag 8 | unknown |
+
 ## The grid, and how enemies move
 
 Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
@@ -249,7 +273,7 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 
 ## What the engine does of this
 
-`src/sim/ai.cpp`. From the findings above: sight to 170 and 60 degrees, the times until the player is noticed and shot at by distance, hearing (shots to 230, blasts to 70, steps to 17), telling others to 250,
+`src/sim/ai.cpp`. It was written before *Who is awake*, *Patrols*, *Through walls* and *Where it goes in a fight*, and `src/formats/ai_grid.cpp` reads the cells from the wrong place (above). From the findings above: sight to 170 and 60 degrees, the times until the player is noticed and shot at by distance, hearing (shots to 230, blasts to 70, steps to 17), telling others to 250,
 turning round 3 to 6 s after someone fell in view, bursts of shots 0.1 s apart with 1.4 to 4.6 s between. Damage is [weapons.md](weapons.md)'s, of the first weapon of their type.
 
 Ours, where nothing is known: three to five shots in a burst; which shots hit (0.6 of them near to 0.2 at the limit of sight, and 0.6 of that at a run) and where; that one who was alarmed sees the player
@@ -267,6 +291,9 @@ A place behind it where it turns though nothing is done is left out of the heari
 
 ## Wrong turns
 
+- The cells of the grid were placed before the rows, which fitted all 77 maps as no test compared them with the game's memory. Comparing them found it.
+- Who sleeps was sought as a distance and a line of sight; it is a count of points with a limit of 8, so no rule for one enemy alone can be right.
+- Sight through walls was first tried beside other enemies. They told the watched one, and it "saw" through solid walls, 6 of 8 times.
 - The hash table at 09D22870 looks like names by index but is not the one that is used: the teammate's entry there is someone else's.
 - Placing a dormant enemy beside the squad gets it shot. It is no subject for tests.
 - STANCE with a time of 0 ended at once, and was first taken for having no effect for that reason.

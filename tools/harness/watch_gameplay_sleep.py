@@ -27,12 +27,12 @@ PLACES = 20
 
 
 class Memory:
-    def __init__(self, psp):
-        self.ram = psp.read(RAM, SIZE)
+    def __init__(self, psp, begin=RAM, size=SIZE):
+        self.begin, self.ram = begin, psp.read(begin, size)
 
     def at(self, address, layout):
         size = struct.calcsize(layout)
-        place = address - RAM
+        place = address - self.begin
         return struct.unpack(layout, self.ram[place:place + size]) if 0 <= place <= len(self.ram) - size else (0,) * len(struct.unpack(layout, bytes(size)))
 
     def word(self, address):
