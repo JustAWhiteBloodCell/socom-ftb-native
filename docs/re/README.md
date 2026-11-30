@@ -16,5 +16,5 @@ Findings: [actions.md](actions.md), [animations.md](animations.md), [animsets.md
 [gameplay-camera.md](gameplay-camera.md), [gameplay-collision.md](gameplay-collision.md), [gameplay-missions.md](gameplay-missions.md), [gameplay-script.md](gameplay-script.md),
 [gameplay-zrdr.md](gameplay-zrdr.md), [levels.md](levels.md), [lighting.md](lighting.md), [meshes.md](meshes.md),
 [order.md](order.md), [parts.md](parts.md), [scrolls.md](scrolls.md), [skeletons.md](skeletons.md), [speeding-up.md](speeding-up.md),
-[textures.md](textures.md), [ui-drawing.md](ui-drawing.md), [ui-hud.md](ui-hud.md), [ui-menus.md](ui-menus.md),
+[textures.md](textures.md), [ui-drawing.md](ui-drawing.md), [ui-hud.md](ui-hud.md), [ui-menus.md](ui-menus.md), [ui-missions.md](ui-missions.md),
 [ui-movies.md](ui-movies.md), [ui-scripts.md](ui-scripts.md), [ui-text.md](ui-text.md), [zar.md](zar.md), [zdb.md](zdb.md).

@@ -6,15 +6,19 @@
 #include <string_view>
 #include <utility>
 
+#include "formats/mission_list.h"
 #include "script/runner.h"
 #include "ui/session.h"
 
 namespace socom::apps {
 
-// The scripts behind menus, one program for each world they can be in. A missing one is told when it is asked for.
+// What menus are given of the disc: their scripts, one program for each world they can be in, and what is known of missions.
+// A world that is missing is told when it is asked for.
 struct Worlds {
 	const formats::Program *menus = nullptr;
 	const formats::Program *films = nullptr;
+	const std::vector<formats::MissionCard> *missions = nullptr;
+	const formats::Texts *texts = nullptr;
 };
 
 // What menus get from the program: variables, time and scripts. There are no missions, sounds, profiles, films or network behind it yet, so
@@ -48,6 +52,7 @@ private:
 	};
 	bool callMap(std::string_view command, std::string_view argument);
 	std::optional<ui::Value> getMap(std::string_view name) const;
+	std::optional<ui::Value> getInfo(std::string_view what) const;
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
 	std::optional<std::uint32_t> status(std::uint32_t place) const;
 

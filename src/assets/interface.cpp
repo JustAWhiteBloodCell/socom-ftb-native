@@ -38,6 +38,11 @@ std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std
 	return entry ? formats::parseProgram(*entry) : std::unexpected(entry.error());
 }
 
+std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree) {
+	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/LIBMISSI.ZDB", "MINl");
+	return entry ? formats::parseMissionList(*entry) : std::unexpected(entry.error());
+}
+
 std::expected<Screens, Error> loadScreens(vfs::IsoTree &tree, cache::Store &store, const std::string &file) {
 	const auto entry = entryOf(tree, file, "FSHl");
 	if (!entry) {

@@ -6,6 +6,7 @@
 #include "apps/menu.h"
 #include "apps/screen.h"
 #include "formats/names.h"
+#include "movie_builder.h"
 
 using namespace socom;
 using apps::MenuProgram;
@@ -145,7 +146,11 @@ void testMap() {
 	const formats::MovieLibrary library = twoMovies();
 	const ui::Session session(library, nullptr);
 	ui::SessionState state;
-	MenuProgram program({&scripts, nullptr});
+	const std::vector<formats::MissionCard> cards{{formats::nameHash("One"), 7, 0xA1, 0xA2, 0xA3, 0xA4}, {formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1}};
+	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA3, "LAND"}, {0xA4, "WHAT"}}));
+	check(texts.has_value(), "texts");
+	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr});
+	const auto info = [&](const char *what) { return ui::toText(*program.get(std::string("MissionInfo_") + what)); };
 	const auto now = [&] { return ui::toText(*program.get("OpsMap_CurrentSelection")) + ui::toText(*program.get("OpsMap_PreviousSelection")); };
 	for (const char *what : {"One 0", "Two 1", "Three 2"}) {
 		program.call("OpsMap_SetMission", what);
@@ -156,12 +161,15 @@ void testMap() {
 	check(now() == "00" && ui::toText(*program.get("OpsMap_Status0")) == "0" && ui::toText(*program.get("OpsMap_Status9")).empty(), "at first");
 	program.call("OpsMap_GoRight", "");
 	check(now() == "00", "not onto a locked one");
+	check(info("Name").empty(), "nor of one that is locked");
 	program.call("zanim_Play", "Open");
 	program.step(session, state);
 	check(ui::toText(*program.get("OpsMap_Status0")) == "1" && ui::toText(*program.get("OpsMap_Status1")) == "2" && ui::toText(*program.get("OpsMap_Status2")) == "0", "how far they are");
+	check(info("Name") == "TITLE" && info("Terrain") == "LAND" && info("Description") == "WHAT" && info("totalCE").empty() && info("Other").empty(), "what is told of a mission");
 	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 1, "into a variable");
 	program.call("OpsMap_GoRight", "");
 	check(now() == "10", "moved");
+	check(info("Name").empty(), "not of one that is made up as it comes");
 	program.call("OpsMap_AcknowledgeSelectionChange", "");
 	program.call("OpsMap_GoUp", "");
 	check(now() == "11", "nothing that way");

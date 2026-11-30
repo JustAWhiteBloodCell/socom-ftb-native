@@ -1,0 +1,48 @@
+# Interface: what the map tells of a mission
+
+FTB2. Static: `tools/re/check_ui_missions.py`, the one MINl entry and the 14 MSNd entries of the same missions. Live: the walks "campaign" and "missions" of
+`tools/harness/compare_ui_session.py`. Little-endian, offsets from the start of the entry. Texts are CRC-32 hashes of [ui-text.md](ui-text.md)'s table.
+
+## MINl: the list
+
+`LIBMISSI.ZDB` has one entry of type MINl. At 10 a vector: begin (20), end, the end again, and the size with everything that belongs to it, to the end of the entry.
+Its 39 records have 38 bytes (all confirmed, static):
+
+| Offset | Meaning |
+|---|---|
+| 00 | Hash of a name. Of 14 it is the CRC-32 of a mission's name on the map ([ui-scripts.md](ui-scripts.md)) |
+| 08 | A text, in the 12 records without a mission (likely of a place) |
+| 24, 2C | Where its intel is, and how many of 10 bytes. 5 for the map's missions, 3 for the other 13 |
+| 30 | Where its mission is, right after the intel; 0 for none |
+| 34 | FFFFFFFE |
+
+A mission here is an MSNd entry ([gameplay-missions.md](gameplay-missions.md)) with its offsets moved. Its first section says what is told of it, at 90. It has 8C bytes
+in the map's 14 missions and 118 in the other 13, which have no title there and are likely those that are made up as they come:
+
+| Offset in the first section | Meaning | Confidence |
+|---|---|---|
+| 04 | The hash of the record | confirmed, static |
+| 08 | Hash of a level, as the 13 others have for a name | likely |
+| 0C | Title | confirmed |
+| 10 | Briefing | a text of the table confirmed, static; that it is the briefing is likely |
+| 14 | Terrain | confirmed |
+| 20 | Overview | confirmed |
+| 24 | A list of what is to be done | likely |
+
+The MSNd entry of the mission in its own `SP.ZDB` says the same in all 14 (confirmed, static), which tells in which directory a mission is.
+
+**On the map**: `MissionInfo_Name`, `_Terrain` and `_Description` are title, terrain and overview of the mission that is chosen. "missions": a script of the map is replaced, in the game's
+memory and in the engine, by one that sets all 14 to be played, and 13 are visited by the map's own neighbours: 876 of 877 frames the same draws, the panel's
+texts being the engine's own. The one that differs is the label of [ui-menus.md](ui-menus.md). The 14th, P6a, is nobody's neighbour. That the replaced script works confirms REGION_CMD, as
+does the way the missions' places lie beside each other.
+
+## Command equity
+
+`MissionInfo_totalCE` was read for 13 missions (one-off, in the recording of "missions"). The sum of the objectives' points (low half of 80) and of the tasks' (low half of 00), where of the
+tasks of one set of kind 5 or 6 one counts, is the number shown in 9 of 13. The others differ by 5 to 15 either way (P2a -15, P2c +5, P3a +10, P7d -10, shown less summed); sums of other words
+of objectives or tasks fit fewer. They have several groups of alternative places for an item (tasks with the same hash at 80), but so has P7c, which fits. **So the rule is unknown** (guess: how many items
+there are). The engine leaves the field empty.
+
+Not looked into: what is told of missions that are played again (status 2), and the intel and what it costs.
+
+[ui-scripts.md](ui-scripts.md) says that where the texts come from is unknown, and that moving on the map was seen with one mission only: this file and "missions" answer both.

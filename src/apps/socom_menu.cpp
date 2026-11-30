@@ -319,10 +319,11 @@ int main(int argc, char **argv) {
 	}
 	const auto scripts = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
 	const auto films = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
-	if (!scripts || !films) {
-		return fail((!scripts ? scripts.error() : films.error()).message);
+	const auto missions = assets::loadMissions(*tree);
+	if (!scripts || !films || !missions) {
+		return fail((!scripts ? scripts.error() : !films ? films.error() : missions.error()).message);
 	}
-	Menus menus(*screens, *texts, {&*scripts, &*films}, *options);
+	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts}, *options);
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}

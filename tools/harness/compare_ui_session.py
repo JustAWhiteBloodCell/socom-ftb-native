@@ -10,12 +10,17 @@ the program's variables as they are drawn.
 """
 import collections
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 from compare_ui_play import BITS, LIBRARY, PREFIXES, TEXT, given, record, same
 from psp import ROOT, HarnessError, launch
+sys.path.insert(0, str(ROOT / "tools" / "re"))
+from check_gameplay_script import BLOCK_HEADER, animations, blocks, locals_of, symbols  # noqa: E402
+from check_gameplay_zrdr import entries  # noqa: E402
 from watch_ui_common import STATES, Claims, libraries, movie, placements
 
 # state, what is pressed at which frame, frames, the first movie
@@ -28,14 +33,21 @@ WALKS = {
     "yes": ("ui-saved", {2: "cross", 100: "up", 130: "cross", 230: "right", 260: "right", 300: "cross", 330: "down", 350: "down", 380: "cross", 430: "left",
                          450: "cross"}, 560, "lobby_Main"),
     "campaign": ("ui-campaign", {2: "circle", 60: "circle", 140: "cross", 300: "cross", 340: "right", 370: "down", 400: "left", 430: "up"}, 480, "lobby_Main"),
+    "missions": ("ui-campaign", {2: "circle", 60: "circle", 140: "cross", 300: "cross"} | {360 + 40 * i: way for i, way in enumerate(
+        "right right right right up up right right right left left down down".split())}, 900, "lobby_Main"),
 }
 # Read off the bars of the options, in hundredths of their full width, so the bars themselves prove nothing.
 OPTIONS = {"uivar_MUSIC_VOLUME": 85, "uivar_DIALOG_VOLUME": 100, "uivar_SOUND_VOLUME": 100, "uivar_STICK_SENSITIVITY": 64, "uivar_STICK_DEADZONE": 20}
 LATE, POPUP = 1, 0x8737774D
 # Walks in which the engine runs the menus' scripts too.
-SCRIPTED = {"yes", "campaign"}
+SCRIPTED = {"yes", "campaign", "missions"}
+# And in which the map's own script is replaced, in both, by one that sets all missions to be played.
+UNLOCKED, MAP_SCRIPT = {"missions"}, "OpsMapVO"
+# What the engine has to know itself in those walks.
+OWN = ("MissionInfo_Name", "MissionInfo_Terrain", "MissionInfo_Description")
+MISSIONS = "P1a P2a P2b P2c P3a P4a P4b P5a P6a P7a P7b P7c P7d P8a".split()
 # Frames that differ, not understood: docs/re/ui-menus.md.
-UNLIKE = {"extras": 2, "popup": 1, "campaign": 1}
+UNLIKE = {"extras": 2, "popup": 1, "campaign": 1, "missions": 1}
 
 
 def main(disc, directory, program, only=None):
@@ -47,9 +59,28 @@ def main(disc, directory, program, only=None):
                 continue
             psp.load(STATES / f"{state}.ppst")
             psp.client.call("input.buttons.send", buttons=dict.fromkeys(BITS, False))
+            if name in UNLOCKED:
+                unlock(psp, directory)
             lib, frames = record(psp, presses, count, libs)
             compare(claims, lib, frames, presses, name, first, program, disc, pathlib.Path(work))
     return claims.done()
+
+
+def unlock(psp, directory):
+    """Writes other commands over those of the map's script: REGION_CMD for each mission, and a text of nothing over the rest."""
+    data = next(p for p in pathlib.Path(directory).rglob("*") if p.name.upper() == "UI_FLASH.ZDB").read_bytes()
+    _, entry = next(iter(entries(data, b"ZANM")))
+    names = symbols(entry)
+    script = next(a for a in animations(entry) if names[locals_of(entry, a)[1]] == zlib.crc32(MAP_SCRIPT.encode()))
+    at, length = next(iter(blocks(entry, script)))
+    old = entry[at + BLOCK_HEADER:at + length]
+    memory = psp.read(0x08800000, 0x1800000)
+    if memory.count(old) != 1:
+        raise HarnessError(f"the map's script is {memory.count(old)} times in memory")
+    new = b"".join(struct.pack("<4I", 0x0040005A, zlib.crc32(m.encode()), 0xFFFFFFFF, 1) for m in MISSIONS)
+    rest = len(old) - len(new)
+    new += struct.pack("<4I", rest // 4 << 20 | 0x7E, 0, 0, 0xFFFFFFFF) + bytes(rest - 16)
+    psp.write(0x08800000 + memory.find(old), new)
 
 
 def compare(claims, lib, frames, presses, walk, first, program, disc, work):
@@ -62,16 +93,17 @@ def compare(claims, lib, frames, presses, walk, first, program, disc, work):
                 if kind == TEXT and film.texts[index][0] != 0xFFFF:
                     variable = film.strings[film.texts[index][0]:].split(b"\0")[0].decode()
                     variable = variable.removeprefix("local_") if variable.removeprefix("local_").split("_")[0] in PREFIXES else variable
-                    if variable.split("_")[0] in PREFIXES and not variable.startswith("popup_"):
+                    if variable.split("_")[0] in PREFIXES and not variable.startswith("popup_") and not (walk in SCRIPTED and variable in OWN):
                         places[i, variable].add((m[4], m[5] + film.texts[index][5]))
-    script = [f"host {p}" for p in PREFIXES if p != "popup"] + (["scripts", "start ResetCampaignData"] if walk in SCRIPTED else []) + [f"session {first}"] + [f"give {k} {v}" for k, v in OPTIONS.items()]
+    script = [f"host {p}" for p in PREFIXES if p != "popup"] + (["scripts", "start ResetCampaignData"] if walk in SCRIPTED else []) + (
+        [f"unlock {MAP_SCRIPT} {' '.join(MISSIONS)}"] if walk in UNLOCKED else []) + [f"session {first}"] + [f"give {k} {v}" for k, v in OPTIONS.items()]
     values = {}
     for i, film in enumerate(lib.movies):
         if any(i in seen for seen, *_ in frames):
             values |= given(film, frames[max(begin - 1, 0)][2])
     script += [f"give {k} {v}" for k, v in values.items()]
     bits = {n - begin + LATE: BITS[b] for n, b in presses.items() if n >= begin}
-    if walk == "campaign":
+    if walk in ("campaign", "missions"):
         # The state is from after the first entry into the campaign, which takes this back.
         script.append("give valve_CampaignDataReset 0")
     for n in range(begin, len(frames)):
