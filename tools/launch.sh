@@ -1,8 +1,16 @@
 #!/bin/sh
-# Builds the launcher and what it runs, if needed, and opens it. usage: tools/launch.sh [IMAGE]
+# Builds the launcher and what it runs, if needed, and opens it. usage: tools/launch.sh [IMAGE] [options], see socom_launcher
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-[ $# -eq 0 ] || { image=$(realpath "$1"); set -- "$image"; }
+# An image is made a whole path, options stay as they are.
+case ${1:-} in
+"" | --*) ;;
+*)
+	image=$(realpath "$1")
+	shift
+	set -- "$image" "$@"
+	;;
+esac
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/socom-me
 data=${XDG_DATA_HOME:-$HOME/.local/share}/socom-me
 mkdir -p "$cache" "$data"
