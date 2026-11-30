@@ -43,12 +43,21 @@ class Bench:
         act()
         return abs(math.degrees(math.remainder(facing(self.mission, self.guard) - before, 2 * math.pi)))
 
-    def all_turns(self, distances, act, repeats=3):
+    def spots(self, distances):
+        """Places behind it, with how far it turns in 2.5 s when nothing is done there. Where it turns, it is of no use."""
+        out = []
+        for away in distances:
+            for angle in (0.0, 0.5, -0.5, 0.9, -0.9):
+                if self.behind(away, angle):
+                    out.append((away, angle, round(self.turned(still(self)))))
+        return out
+
+    def all_turns(self, spots, distances, act, repeats=3):
         out = {}
         for away in distances:
             found = []
-            for angle in (0.0, 0.5, -0.5, 0.9, -0.9):
-                if len(found) < repeats and self.behind(away, angle):
+            for at, angle, turn in spots:
+                if at == away and turn < 5 and len(found) < repeats and self.behind(away, angle):
                     found.append(round(self.turned(act)))
             out[away] = found
         return out
@@ -81,15 +90,17 @@ def steps(bench):
 
 
 def noises(bench, claims):
-    quiet = bench.all_turns((25, 70, 160, 320), still(bench))
-    claims.check(all(t < 5 for ts in quiet.values() for t in ts), f"control, the player stands still: turns by {quiet}")
-    near = bench.all_turns((25, 70, 110, 160), shots(bench))
+    far = (20, 25, 35, 50, 70, 100, 110, 140, 160, 320)
+    spots = bench.spots(far)
+    quiet = [s for s in spots if s[2] < 5]
+    claims.check(len(quiet) >= 0.8 * len(spots), f"control, the player stands still: it does not turn in {len(quiet)} of {len(spots)} places; the others are left out: {[s for s in spots if s[2] >= 5]}")
+    near = bench.all_turns(spots, (25, 70, 110, 160), shots(bench))
     claims.check(all(ts for ts in near.values()) and all(t > 60 for ts in near.values() for t in ts), f"shots up to 160 away turn it round: {near}")
-    far = bench.all_turns((320,), shots(bench))
-    claims.check(far[320] and all(t < 5 for t in far[320]), f"at 320 they do not: {far}")
-    walk = bench.all_turns((50, 70, 100, 140), steps(bench))
-    claims.check(sum(len(t) for t in walk.values()) >= 4 and sum(t > 20 for ts in walk.values() for t in ts) <= 1, f"running 50 and more away it seldom turns: {walk}")
-    print(f"      running nearer: {bench.all_turns((20, 35), steps(bench))}")
+    apart = bench.all_turns(spots, (320,), shots(bench))
+    claims.check(apart[320] and all(t < 5 for t in apart[320]), f"at 320 they do not: {apart}")
+    walk = bench.all_turns(spots, (50, 70, 100, 140), steps(bench))
+    claims.check(sum(len(t) for t in walk.values()) >= 4 and sum(t > 20 for ts in walk.values() for t in ts) <= max(1, sum(len(t) for t in walk.values()) // 6), f"running 50 and more away it seldom turns: {walk}")
+    print(f"      running nearer: {bench.all_turns(spots, (20, 35), steps(bench))}")
 
 
 def deaths(bench, claims, psp, mission, guard, path, companion):

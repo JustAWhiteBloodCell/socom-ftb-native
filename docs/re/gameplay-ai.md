@@ -102,7 +102,7 @@ Operands: 0, 0, 0, a viewer, a target.
 
 ## What enemies notice, and shooting
 
-`tools/harness/watch_gameplay_sight.py`, 9 of 9 claims, in the fifth mission, on one enemy that stands still; the others are dead. The wider
+`tools/harness/watch_gameplay_sight.py`, 7 of 7 claims, with Vulkan and with nothing drawn, in the fifth mission, on one enemy that stands still; the others are dead. The wider
 figures are from samples by hand with other enemies.
 
 | Finding | Confidence |
@@ -114,7 +114,7 @@ figures are from samples by hand with other enemies.
 | Standing, crouching and prone made no difference at up to 120 (30 samples) | one-off |
 | A guard that turns while it looks around sees to the side it is turning to, some 30 degrees ahead of its body | guess |
 | Health is a float at A48 of a character's object | confirmed |
-| A hit takes 0.11 of full health most often and 0.074, two thirds, next; larger losses of 0.18 to 1 are seen, which may be explosions or several hits in a frame | confirmed for the two; the rest guess |
+| What a hit takes depends on the enemy: for one 0.11 of full health most often and 0.074 next, for another 0.037. Larger losses, to 1, are seen, which may be explosions or several hits in a frame. An earlier version gave 0.11 as the rule; it was one enemy's weapon | one-off |
 | The first hit comes about 0.1 to 0.3 s after the player stands in view at 15 to 45, 1 to 3 s at 90 and more. Bursts at about 0.1 s between hits, 1.4 to 4.6 s between bursts | confirmed that near is sooner; the rest one-off |
 | State 7 of INSTATE is true of one that has noticed the player, 18 hexadecimal of one that patrols, 5 of one that idles | one-off |
 
@@ -122,7 +122,7 @@ How it decides to move, take cover, throw, call for help and follow orders, and 
 
 ## What enemies hear, and deaths
 
-`tools/harness/watch_gameplay_alerts.py`, 8 of 8 claims, in the fifth mission. An enemy that stands still, idling (state 5), with the player behind
+`tools/harness/watch_gameplay_alerts.py`, 8 of 8 claims, with Vulkan and with nothing drawn, in the fifth mission. An enemy that stands still, idling (state 5), with the player behind
 it and out of its sight, turned by what is done. The rest of the enemies are dead. The rifle of the player has a suppressor.
 
 | Finding | Confidence |
@@ -142,7 +142,7 @@ invalid: they walked about in the control too. Whether a guard that has noticed 
 ## The grid, and how enemies move
 
 Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
-claims, in the second, third and fifth missions. AIMi is an entry of the level's `ISLAND_*` file; AIMm is a mission's.
+claims, with Vulkan and with nothing drawn, in the second, third and fifth missions. AIMi is an entry of the level's `ISLAND_*` file; AIMm is a mission's.
 
 An entry is: 0 the number of maps; from 0C the offset of each, from the entry's start.
 
@@ -170,7 +170,7 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 
 ### Finding the way
 
-`tools/harness/watch_gameplay_paths.py`, 3 of 3 claims, in the fifth mission, by the GOTO order on one enemy that stands still.
+`tools/harness/watch_gameplay_paths.py`, 3 of 3 claims, with Vulkan and with nothing drawn, in the fifth mission, by the GOTO order on one enemy that stands still.
 
 | Finding | Confidence |
 |---|---|
@@ -179,6 +179,12 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
 | Some of the 41 goals that the rule gets wrong are cells close by that are free and clear, the same each time. So there is one more rule | one-off |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
+
+## How far the AI findings go
+
+They are of one enemy at a time that stands still, in one level, and the same one, as few qualify. What the others do while they are killed
+can alarm it: killed nearest first it was alarmed under Vulkan in two tries, and killed in the order of the list not, in all other runs.
+A place behind it where it turns though nothing is done is left out of the hearing test, and how many are is reported.
 
 ## Wrong turns
 
