@@ -120,6 +120,25 @@ figures are from samples by hand with other enemies.
 
 How it decides to move, take cover, throw, call for help and follow orders, and how it hears, is not known.
 
+## What enemies hear, and deaths
+
+`tools/harness/watch_gameplay_alerts.py`, 8 of 8 claims, in the fifth mission. An enemy that stands still, idling (state 5), with the player behind
+it and out of its sight, turned by what is done. The rest of the enemies are dead. The rifle of the player has a suppressor.
+
+| Finding | Confidence |
+|---|---|
+| A player who stands still for 2.5 s is not noticed at 25 to 320 (12 of 12) | confirmed |
+| Six shots at 25 to 160 turn it round, 12 of 12 by 121 to 180 degrees; at 320 none of 3. At 220 one of two turned (one-off). So shots are heard to between 160 and 320 | confirmed; 220 one-off |
+| Running about is noticed at 15 to 20 and sometimes at 35; from 50 up in 1 of 11 | confirmed for the far ones; near one-off |
+| Walking and creeping are noticed by the ear only within about 15 to 20, running no farther (one-off, 4 gaits) | one-off |
+| A grenade was noticed to about 70 | one-off |
+| A cross held down for a second does not fire the rifle of these states. A press of 70 ms does (27 of 30 left after 3 with R held) | one-off |
+| A companion killed 28 units in front, in its sight, puts it in state 18 hexadecimal within 3 s; the same companion alive, or killed behind it, leaves it idling | confirmed |
+| Killed at its side, at the edge of its view, it goes to 18 and then turns round in 3 to 6 s (two of two) | one-off |
+
+State 18 is also the state of a guard that patrols, so it is not only alarm. A test that killed all the other guards beside two of them was
+invalid: they walked about in the control too. Whether a guard that has noticed the player tells others is not known.
+
 ## The grid, and how enemies move
 
 Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
@@ -145,7 +164,7 @@ costs) are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name,
 | Every character of three missions at its start, and every place of walking guards, is on a cell that is not FF: 117 of 117 characters, 2,800 of 2,800 samples. Random places 11 to 38 of a hundred | confirmed |
 | A guard walks at 9.6 units a second. It walks most of the time and stops for 1 to 6 seconds | confirmed for the speed; the stops one-off |
 | Standing guards are at the middle of a cell | one-off |
-| A guard that has noticed the player runs, 69 units a second at most, to within 10 to 20 of them; in 7 of 9 runs it is there after 20 s | confirmed for the 7 of 9 |
+| A guard that has noticed the player runs, 69 units a second at most. After 20 s it is within 30 of them in 7 of 9 runs, and 5 of 8 in another; it varies | confirmed that it is at least half |
 | Some first go away, up to 130 units. Stance 42 is seen at that distance (a blow?) | one-off |
 | How it finds a way round things, what makes it stop, take cover, throw, and where a patrol goes | unknown |
 
