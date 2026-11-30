@@ -1,9 +1,11 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <optional>
 
 #include "formats/actions.h"
+#include "formats/level.h"
 #include "formats/mission.h"
 #include "formats/program.h"
 #include "sim/simulation.h"
@@ -19,7 +21,14 @@ struct Story {
 	std::map<std::uint32_t, Vector> places;  // of the level's nodes, by their hash
 	std::vector<formats::Usable> usables;    // that mean something to it
 	std::uint32_t teammate = 0;  // by the name's hash, or 0
+	std::map<std::uint32_t, formats::Apart> nodes = {};  // of the level that can be shown and hidden, by their hash
 };
+
+// The nodes of a level that a mission can show or hide, if they are there.
+[[nodiscard]] std::set<std::uint32_t> switchable(const formats::Mission &mission, const formats::Program &program);
+
+// Those that are not there now, or are below one that is not.
+[[nodiscard]] std::set<std::uint32_t> unseen(const Story &story, const State &state);
 
 // Has an object used: its script sees to the rest, its variable too.
 void use(const Story &story, State &state, std::size_t usable);

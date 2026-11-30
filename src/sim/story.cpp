@@ -50,6 +50,20 @@ public:
 		if (command.is(Op::Debug)) {
 			return Done::Yes;
 		}
+		if (command.is(Op::Active)) {
+			const std::uint32_t object = operand(command, 0) >> 16, node = object < script.objects.size() ? script.objects[object] : 0;
+			if (story_->nodes.contains(node)) {
+				const auto there = std::ranges::lower_bound(state_->switched, node, {}, &Switched::node);
+				const bool on = (operand(command, 0) & 0xFFFF) != 0;
+				if (there != state_->switched.end() && there->node == node) {
+					there->shown = on;
+				} else if (state_->switched.size() < kMostSwitched) {
+					state_->switched.insert(there, {node, on});
+				}
+				return Done::Yes;
+			}
+			// Characters, and the scenery of scenes.
+		}
 		if (command.is(Op::Mark)) {
 			mark(command);
 			return Done::Yes;
@@ -332,6 +346,58 @@ bool becomesOne(const formats::Program &program, std::uint32_t variable) {
 
 }  // namespace
 
+std::set<std::uint32_t> switchable(const Mission &mission, const formats::Program &program) {
+	std::set<std::uint32_t> out = findable(mission);
+	for (const Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			for (const Command &command : block.commands) {
+				const std::uint32_t object = operand(command, 0) >> 16;
+				if (command.is(Op::Active) && object < script.objects.size() && script.objects[object] != 0) {
+					out.insert(script.objects[object]);
+				}
+			}
+		}
+	}
+	return out;
+}
+
+std::set<std::uint32_t> unseen(const Story &story, const State &state) {
+	std::map<std::uint32_t, bool> shown;
+	for (const auto &[node, one] : story.nodes) {
+		shown[node] = one.shown;
+	}
+	const std::set<std::uint32_t> taken = gone(story, state);
+	for (const Mission::Task &task : story.mission.tasks) {
+		if ((task.kind != kPickUp && task.kind != kPhotograph) || task.node == 0) {
+			continue;
+		}
+		if (taken.contains(task.node)) {
+			shown[task.node] = false;
+		} else if (task.title != 0) {
+			// Of those that are a choice the level starts without any.
+			shown[task.node] = true;
+		}
+	}
+	for (const Switched &one : state.switched) {
+		shown[one.node] = one.shown;
+	}
+	std::set<std::uint32_t> out;
+	for (const auto &[node, on] : shown) {
+		// With what is above.
+		bool all = on;
+		std::size_t steps = 0;
+		for (auto at = story.nodes.find(node); all && at != story.nodes.end() && at->second.above != 0 && steps < shown.size(); ++steps) {
+			const auto above = shown.find(at->second.above);
+			all = above == shown.end() || above->second;
+			at = story.nodes.find(at->second.above);
+		}
+		if (!all) {
+			out.insert(node);
+		}
+	}
+	return out;
+}
+
 void use(const Story &story, State &state, std::size_t usable) {
 	if (usable >= story.usables.size()) {
 		return;
@@ -410,6 +476,7 @@ void begin(const Story &story, State &state) {
 	// What is not there in this run has no variable.
 	const std::vector<bool> chosen = inThisRun(story, state.random);
 	state.handled.clear();
+	state.switched.clear();
 	state.charges.clear();
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		const Mission::Task &task = story.mission.tasks[i];

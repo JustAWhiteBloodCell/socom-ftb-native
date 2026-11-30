@@ -147,6 +147,32 @@ void testCharacters() {
 	change = [](sim::State &) {};
 	check(!truth(view(guard, player)), "or not");
 	ground = nullptr;
+	// Nodes of the level, by the objects that stand for them.
+	story.nodes = {{501, {0, true}}, {502, {501, true}}, {503, {502, false}}};
+	const auto active = [](std::uint32_t object, std::uint32_t on) { return made(Op::Active, {object << 16 | on}); };
+	story.program.scripts[0].objects = {0, 501, 503, 504};
+	const auto left = [&](const Code &code) { return sim::unseen(story, run(code)); };
+	check(left({}) == std::set<std::uint32_t>{503}, "as it begins");
+	check(left(active(1, 0)) == std::set<std::uint32_t>{501, 502, 503}, "hidden, with what is below");
+	check(left(active(2, 1)).empty() && left(active(2, 1) + active(1, 0) + active(1, 1)).empty(), "shown");
+	const auto switched = run(active(2, 1) + active(1, 0) + active(2, 0)).switched;
+	check(switched == std::vector<sim::Switched>{{501, false}, {503, false}}, "kept in order, once each");
+	check(run(active(3, 0) + active(0, 0) + active(0xF9, 0) + active(9, 1)).switched.empty(), "no node of the level");
+	(void)run(active(1, 0) + active(3, 1) + active(0, 1) + active(0xF9, 1));
+	check(sim::switchable(story.mission, story.program) == std::set<std::uint32_t>{501, 504}, "those that can be");
+	Mission::Task choice;
+	choice.kind = 5;
+	choice.node = 503;
+	choice.title = 9;
+	choice.variable = 777;
+	story.mission.tasks = {choice};
+	sim::State chosen;
+	chosen.scripts.set(777, 0);
+	check(sim::unseen(story, chosen).empty() && sim::unseen(story, {}) == std::set<std::uint32_t>{503}, "of a choice the one that is in the run");
+	chosen.handled = {0};
+	check(sim::unseen(story, chosen) == std::set<std::uint32_t>{503}, "until it is taken");
+	story.mission.tasks.clear();
+	story.nodes.clear();
 	// Whose side someone is on.
 	const auto team = [](std::uint32_t bits, std::uint32_t how, const Words &who) { return made(Op::Team, Words{0, bits, how} + who); };
 	check(run(team(kFriendBit, 0, guard)).people[0].side == 0xC0000000 && run(team(0xC0000000, 1, guard)).people[0].side == 0 && run(team(kFriendBit, 1, guard)).people[0].side == 0x40000000, "sides are set and cleared");

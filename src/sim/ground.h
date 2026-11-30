@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -14,10 +15,13 @@ namespace socom::sim {
 
 using Vector = std::array<float, 3>;
 
-// What things stand on and run into. Does not change, so it is not part of a state. docs/re/gameplay-collision.md
+// What things stand on and run into. Not part of a state: it is as the level has it, without what a state says is gone. docs/re/gameplay-collision.md
 class Ground {
 public:
 	explicit Ground(std::span<const formats::CollisionPolygon> polygons);
+
+	// Leaves out what is of these nodes from now on, and nothing else.
+	void without(const std::set<std::uint32_t> &nodes);
 
 	// Where a body rests: a sphere whose lowest point is the feet.
 	struct Support {
@@ -52,6 +56,8 @@ private:
 		std::array<Vector, 3> corners;
 		Vector normal;  // to its front; nothing is stopped by its back
 		std::uint32_t material;
+		std::uint32_t below = 0;
+		bool gone = false;
 	};
 	using Cell = std::pair<std::int32_t, std::int32_t>;
 
@@ -65,6 +71,7 @@ private:
 
 	std::vector<Triangle> triangles_;
 	std::map<Cell, std::vector<std::uint32_t>> cells_;
+	std::set<std::uint32_t> gone_;
 	std::vector<std::uint32_t> large_;  // those over too many cells
 };
 

@@ -23,6 +23,13 @@ struct Step {
 	bool operator==(const Step &) const = default;
 };
 
+// A node that is shown and hidden by itself.
+struct Apart {
+	std::uint32_t above = 0;  // the nearest of them that it is below, by its hash; 0 is none
+	bool shown = false;       // at first
+	bool operator==(const Apart &) const = default;
+};
+
 struct Level {
 	std::size_t part = 0;             // index of the part that has the world
 	std::size_t regions = 0;
@@ -35,12 +42,13 @@ struct Level {
 	std::vector<Placement> earlyObjects;  // of nodes that the world lists for it, and what is below them
 	std::vector<Placement> objects;       // the other meshes of scene nodes that are shown, with their parents' matrices
 	std::map<std::uint32_t, std::array<float, 3>> places;  // of nodes by their hash, shown or not; of several the first
+	std::map<std::uint32_t, Apart> apart;  // those that were asked for and are there; of several of a name the first
 	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };
 
 // Finds the world in an entry and reads what it draws. Nothing if no part has one, as in every ASST entry.
 // parts must be the result of parsing entry. Nodes with one of the hashes in hide are hidden, like those that the
-// file hides. Objects tell which of the nodes in apart they belong to.
+// file hides. Objects tell which of the nodes in apart they belong to; those are there though they are hidden, if nothing else above them is.
 [[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
 																	 const std::set<std::uint32_t> &hide = {}, const std::set<std::uint32_t> &apart = {});
 

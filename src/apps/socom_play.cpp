@@ -283,7 +283,12 @@ int main(int argc, char **argv) {
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
 	const auto about = library.mission(*levelFile);
-	auto level = library.load(*levelFile, levelIndex, std::nullopt, true, about ? sim::findable(about->people) : std::set<std::uint32_t>{});
+	auto scripts = about && seed ? library.scripts(*levelFile) : std::unexpected(assets::Error{});
+	if (about && seed && !scripts) {
+		return fail(scripts.error().message);
+	}
+	const auto apart = scripts ? sim::switchable(about->people, scripts->program) : std::set<std::uint32_t>{};
+	auto level = library.load(*levelFile, levelIndex, std::nullopt, true, apart);
 	// The mission's player, or a mesh that is asked for.
 	const auto loadPerson = [&]() -> std::expected<assets::Asset, assets::Error> {
 		if (personText.empty()) {
@@ -297,14 +302,14 @@ int main(int argc, char **argv) {
 	};
 	auto person = loadPerson();
 	const auto placing = library.start(*levelFile);
-	const auto polygons = library.collision(*levelFile, levelIndex);
+	const auto polygons = library.collision(*levelFile, levelIndex, apart);
 	if (!level || !person || !polygons || !placing) {
 		return fail(!level ? level.error().message : !person ? person.error().message + ": --character picks another" : !polygons ? polygons.error().message : placing.error().message);
 	}
 	if (person->pieces.empty() || !person->pieces.front().skeleton) {
 		return fail("mesh " + std::to_string(personMesh + 1) + " of \"" + personText + "\" is no character");
 	}
-	const sim::Ground ground(*polygons);
+	sim::Ground ground(*polygons);
 	const sim::Origin origin{*id, *levelFile};
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
@@ -336,10 +341,6 @@ int main(int argc, char **argv) {
 		const auto &mission = about;
 		if (mission) {
 			state.people = sim::populate(mission->people, mission->regions, ground, *seed, ways);
-			auto scripts = library.scripts(*levelFile);
-			if (!scripts) {
-				return fail(scripts.error().message);
-			}
 			auto places = library.places(*levelFile, levelIndex);
 			if (!places) {
 				return fail(places.error().message);
@@ -378,6 +379,7 @@ int main(int argc, char **argv) {
 	state.scripts.random ^= seed.value_or(0) << 8;
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
+	story.nodes = level->apart;
 	sim::begin(story, state);
 	std::optional<apps::Effects> effects;
 	assets::Asset looks;
@@ -495,6 +497,7 @@ int main(int argc, char **argv) {
 			input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
 		}
 		last = input;
+		ground.without(sim::unseen(story, state));
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
@@ -578,7 +581,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, 0);
+		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), !otherwise(), seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
@@ -786,7 +789,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}

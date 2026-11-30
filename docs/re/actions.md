@@ -34,4 +34,7 @@ shown all the same. Their records belong to groups of which the mission seems to
 the ACTN entry. In a state from just before, with the level loaded, nothing was hidden yet.
 
 Read from the code in RAM (likely): the game goes through the records and shows or hides up to three nodes by a
-record's state. How missions change the state later is not known. A multiplayer level has one ACTN entry for each kind of game.
+record's state. When a mission has begun, of the records with bit 27 those whose variable (14) is 0 had their node shown, and those with 2 not: 2 and 61, and 4 and 59, in the
+first and the fourth mission, but for one of way 13 that was not shown with 0 (one-off). They are what tasks to pick up and photograph are about: the ones that are in this
+run have 0. That is why 3 were shown above. Setting those variables to 0, 1 or 2 later shows and hides nothing within half a second (one-off, 94 and 98 of them
+together), so it is scripts that do it, by OBJECT_ACTIVE_STATE ([gameplay-script.md](gameplay-script.md)). A multiplayer level has one ACTN entry for each kind of game.

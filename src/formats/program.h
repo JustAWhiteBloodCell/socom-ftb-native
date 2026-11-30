@@ -18,7 +18,7 @@ using disc::ErrorCode;
 enum class Op : std::uint16_t {
 	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10,
 	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
-	Region = 0x5A, Mark = 0xA9, Valve = 0x63, Debug = 0x7E, InState = 0x87, InView = 0x88, Parameter = 0x8E, InRegion = 0x92, State = 0x9A, Team = 0x9C,
+	Region = 0x5A, Mark = 0xA9, Valve = 0x63, Debug = 0x7E, Active = 0x14, InState = 0x87, InView = 0x88, Parameter = 0x8E, InRegion = 0x92, State = 0x9A, Team = 0x9C,
 };
 
 struct Command {
@@ -42,6 +42,7 @@ struct Script {
 	bool starts = false;      // when the entry is loaded
 	std::vector<std::uint32_t> symbols;  // hashes, which operands number
 	std::vector<Block> blocks;
+	std::vector<std::uint32_t> objects = {};  // hashes, which operands number too; 0 for none
 };
 
 struct Program {

@@ -64,7 +64,7 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 	for (const formats::CollisionPolygon &polygon : polygons) {
 		// Some are not flat, so each is taken as triangles.
 		for (std::size_t i = 2; i < polygon.corners.size(); ++i) {
-			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material};
+			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material, polygon.below};
 			const auto &c = triangle.corners;
 			triangle.normal = cross(sub(c[1], c[0]), sub(c[2], c[0]));
 			const float length = std::sqrt(dot(triangle.normal, triangle.normal));
@@ -93,6 +93,16 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 	}
 }
 
+void Ground::without(const std::set<std::uint32_t> &nodes) {
+	if (nodes == gone_) {
+		return;
+	}
+	gone_ = nodes;
+	for (Triangle &triangle : triangles_) {
+		triangle.gone = triangle.below != 0 && nodes.contains(triangle.below);
+	}
+}
+
 template <typename F>
 void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const {
 	// Nothing is out there, and such numbers have no cell. This also leaves out what is not a number.
@@ -100,14 +110,18 @@ void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const
 		return;
 	}
 	for (const std::uint32_t index : large_) {
-		f(triangles_[index]);
+		if (!triangles_[index].gone) {
+			f(triangles_[index]);
+		}
 	}
 	const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
 	for (std::int32_t x = cell(lowX); x <= cell(highX); ++x) {
 		for (std::int32_t z = cell(lowZ); z <= cell(highZ); ++z) {
 			const auto found = cells_.find({x, z});
 			for (const std::uint32_t index : found == cells_.end() ? std::span<const std::uint32_t>{} : std::span(found->second)) {
-				f(triangles_[index]);
+				if (!triangles_[index].gone) {
+					f(triangles_[index]);
+				}
 			}
 		}
 	}
