@@ -40,5 +40,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | controls | gamepad, keyboard, controls | src/platform/controls.* |
 | sound | sound, audio, music, voice | src/audio/* src/formats/sound* docs/re/sound* tests/sound_test.cpp tools/harness/watch_sound* tools/re/check_sound* |
 | multiplayer | multiplayer, network | src/net/* docs/re/net* |
+| overrides | override | src/overrides/* docs/design/overrides.md tests/override* tools/re/check_override* |
+| mission-dsl | dsl, decompil, mission language | src/dsl/* docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* |
 | ftb1 | ftb1, fireteam bravo 1 | docs/re/ftb1* tools/re/check_ftb1* |
 | tooling | gate, harness, hook, claim | tools/check.py tools/claim.py tools/test_claim.py tools/screenshots.py tools/menu.sh tools/play.sh tools/view.sh tools/harness/psp.py tools/harness/wsclient.py tools/harness/test_* tools/harness/smoke.py tools/harness/bootstrap.sh tools/harness/pin.env tools/harness/patches/* .githooks/* .claude/settings.json .gitignore .clang-format |
