@@ -102,7 +102,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &p
 		const float open = ground.open(from, to);
 		to = {from[0] + (to[0] - from[0]) * open, from[1] + (to[1] - from[1]) * open, from[2] + (to[2] - from[2]) * open};
 	}
-	shots.push_back({from, to, hit ? kThePlayer : kNobody});
+	shots.push_back({from, to, hit ? kThePlayer : kNobody, static_cast<std::uint32_t>(&person - state.people.data())});
 }
 
 // Who sees someone fall turns round a while later.

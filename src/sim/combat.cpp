@@ -174,7 +174,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 			hurt(*body, person, met.where, points);
 		}
 	}
-	state.shots.push_back({from, hit, met.who});
+	state.shots.push_back({from, hit, met.who, kThePlayer});
 
 	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
 	player.gun.cone = std::max(player.gun.cone, std::min(player.gun.cone + cone.kick * cone.kick, cone.most));

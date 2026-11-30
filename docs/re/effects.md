@@ -1,0 +1,85 @@
+# Effects: flashes, smoke, and what shots do to walls
+
+FTB2 (UCUS-98645). Evidence: static, `tools/re/check_effects.py` on the WEAP and MATL entries of `GLOBAL.ZDB` and all 11,419 commands
+with particles; live, `tools/harness/watch_effects.py`, 18 of 18 claims, shots of the player's rifle in the second mission at a wall whose
+material is changed in memory. Little-endian, offsets from the start of the entry. Names are the CRC-32 of a text; none was looked for.
+
+What a weapon shows is a script of the language in [gameplay-script.md](gameplay-script.md), which each of the 27 levels has a copy of.
+
+## Which effects a weapon has
+
+WEAP has a list of 297 effects, begin and end at B4. One:
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Its own offset | confirmed |
+| 04, 06 | For how far away from the viewer, from and to, 16 bits each | confirmed that the first is less; the meaning likely, from a flash to 150 and another from 150 to 1000 |
+| 08 | Begin and end of a list of names out of three, which are the same for all weapons. Not used | unknown |
+| 18 | The low ten bits are the sort (below); the rest is left over from something else | likely |
+| 20 | Name of the script. 70 of 297 are scripts of some level; others are probably sounds | confirmed count |
+| 30 | Name of a material, or 0: 71 of 74 are in the list of materials | confirmed |
+
+| Sort | Meaning | Confidence |
+|---|---|---|
+| 18 | Flash at the barrel | likely, from its light and particles |
+| 14 | Smoke from it | likely |
+| 80 | What is shown where a shot strikes that material | confirmed |
+| C0 | When something goes off | likely |
+| others | 0, 10, 20 (with moving objects, perhaps shells), 40, 140, 149, 14A, 144 and 200 | unknown |
+
+A weapon's parameters ([weapons.md](weapons.md)) have at 40 begin and end of a list of numbers of effects (confirmed, all 53 weapons). Rifles have
+effects 9, 10 and 11 (flash near and far, smoke) and one for each material; none of them looks like a tracer.
+
+With the rifle of the second mission, which has a suppressor, no flash and no smoke is drawn (one-off, 30 frames of three shots). Attachments 13 to 15 have
+6B0C6607 at 1A0 and their points at the end of barrels, so those are taken for suppressors (likely). **An unsuppressed shot was not seen live**: enemies could not be brought to shoot in this
+session, so the flash is drawn as the numbers say and was compared with nothing.
+
+## Materials
+
+MATL: the offsets of 51 records of 92 bytes from 28 up to the offset at 1C, where they begin. The first word of a record is its name.
+The number of a material, as polygons have it ([gameplay-collision.md](gameplay-collision.md)), is its place in the list (confirmed: seven materials, each showing
+only textures of the script that it has in the list; 15, which is waded through, has one that splashes).
+
+**Shots go through materials 2, 3, 5, 6 and 7**, which have no effects: a wall made of one shows nothing, and what is behind it is struck
+(confirmed). These are the walls that nobody sees. 4 is like them by its record (likely). The last word of their records is different for each; perhaps a mask of whom they let through. Words 30 and 34 of a record are from 0 to 1 and by their values how much of a shot is
+stopped and let through: 1 and 0 for rock, 0 and 1 for these, 0.9 and 0.7 for one (guess).
+
+## Particles
+
+Command 1E, PARTICLE_SOURCE. Operands by their number, in words from 0. Floats if not said otherwise.
+
+| Operand | Meaning | Confidence |
+|---|---|---|
+| 0, 1 | Flags, not used | unknown |
+| 2, high half | How many | likely |
+| 3 | Bytes from the lowest: the texture's symbol, 1 in most, the number of colors, the number of sizes | confirmed; the first live too |
+| 4 | Shape: 1 a square that faces the viewer, 2 flat, 3 a streak, 5 a square too, 21 | confirmed that it is one of these; the meaning of 1 live, of the rest guess |
+| 5-7 | Offset | guess |
+| 8-10 | Velocity; the first is to the front, along the barrel or away from what is struck | likely: 100 of one at a wall was 116 at the start, with 15 at random to each side |
+| 11-13 | Velocity in the world | guess |
+| 14-19 | Least and most of what is added to each part of the velocity | likely |
+| 20-25 | The same for the place | guess |
+| 32 | Seconds between two of them | guess |
+| 33-35 | Acceleration | guess |
+| 36 | Drag. With 20 the speed went down by 0.77 in 26 ms, so as e to -10 t: half the number | one-off |
+| 40, 41 | Least and most of half the edge of a square | likely: 0.55 to 0.75 was 0.563 |
+| 44, 45 | Seconds that one lives | likely: 0.2 to 0.4 was 0.30 |
+| 48, 49 | How far away it begins to fade and is gone | likely |
+| 51, high half | Where the colors are, in bytes from the start of the command: each a time from 0 to 1 and red, green, blue, alpha. The last is at 1 | confirmed |
+| 52, low half | Where the sizes are: each a time and by how much the size is multiplied | confirmed, but for one command of each level |
+| 52, high half | Of shape 1: least and most of how fast it turns, in radians a second | likely from pictures |
+| 53, low half | Of shape 3: 100, 10, 14 or so, perhaps how long it can be | guess |
+
+Between two keys values are in proportion: the edges and alphas of one at a wall were those of its script in all 24 pictures of it, the edges to 1.5%
+(one-off). 1 is 255, and what is more is cut off. How it is blended is of its texture.
+
+## What is ours
+
+A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
+conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made, nor what hits on
+people look like. Shape 21 is not shown.
+
+## Wrong turns
+
+- The three names at 08 were taken for the suppressor and its absence, as 9, 10 and 11 have one of them. Another one written there in memory changed nothing.
+- Sparks of material 29 go 160 a second by their numbers, and grew by 25 to 60 a second in frames 13 ms apart. The flags that are not known may say why; the engine draws them as the numbers say.

@@ -58,6 +58,17 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	}
 }
 
+std::optional<Character::Muzzle> Crowd::muzzle(const sim::Person &person) const {
+	const auto found = types_.find(person.type);
+	if (found == types_.end()) {
+		return std::nullopt;
+	}
+	sim::Player at;
+	at.position = person.position;
+	at.yaw = person.yaw;
+	return found->second.muzzle(at);
+}
+
 bool Crowd::inSight(const sim::Person &person, const sim::Vector &eye, float yaw, float range) {
 	constexpr float kWide = 20;  // more than any body
 	const float x = person.position[0] - eye[0], y = person.position[1] - eye[1], z = person.position[2] - eye[2];

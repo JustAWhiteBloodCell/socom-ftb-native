@@ -109,6 +109,8 @@ inline constexpr std::array<float, 3> kThrowing{1.6f, 0.4f, 0.93f};
 inline constexpr float kModeHeld = 0.35f;  // held for longer, it is not for the mode
 inline constexpr float kSwap = 1;  // to what is chosen on the wheel
 inline constexpr float kLeastHarm = 1;  // ours: a shot of fewer points is one that does not kill
+// Walls that stop only who walks: shots go through. docs/re/effects.md
+inline constexpr std::uint32_t kFirstThrough = 2, kLastThrough = 7;
 inline constexpr float kPump = 1.9f;    // between two shots of the one such weapon, which its own number does not say
 inline constexpr float kToPlayer = 0.55f;  // of what others would lose
 inline constexpr float kRestingCone = 1.1f;  // times the weapon's

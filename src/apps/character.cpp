@@ -17,7 +17,34 @@ constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
 // What is done standing still, by stance. Those of the second weapon are the shotgun's. Of changing weapons only the one crouching was seen.
 constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{137, 138, 139}, kThrows{142, 157, 158}, kSwaps{0, 191, 0};
 
+// Looks along -z in its own space.
+convert::Matrix turned(float yaw) {
+	const float s = std::sin(yaw), c = std::cos(yaw);
+	return {-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, 0, 0, 0, 1};
+}
+
 }  // namespace
+
+Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
+	// A weapon points along x. What is on its barrel is a piece of its own, moved to its place.
+	float farthest = 0;
+	for (std::size_t i = 0; i < asset_.pieces.size(); ++i) {
+		const assets::Piece &piece = asset_.pieces[i];
+		if (!piece.carried || !piece.carried->held) {
+			continue;
+		}
+		for (const formats::DrawList &list : piece.mesh.lists) {
+			for (std::size_t k = 0; k < list.count; ++k) {
+				const sim::Vector at = formats::position(piece.object, list, k);
+				const float x = at[0] * piece.carried->place[0] + at[1] * piece.carried->place[4] + at[2] * piece.carried->place[8] + piece.carried->place[12];
+				if (x > farthest) {
+					farthest = x;
+					barrel_ = {i, at};
+				}
+			}
+		}
+	}
+}
 
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
 	if (player.health <= 0) {
@@ -71,9 +98,8 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 }
 
 convert::Model Character::standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player, std::vector<convert::Matrix> carried) {
-	// Looks along -z in its own space. Turned with its bones, so that it is lit as it stands in the world.
-	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
-	const convert::Matrix turn{-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, 0, 0, 0, 1};
+	// With its bones, so that it is lit as it stands in the world.
+	const convert::Matrix turn = turned(player.yaw);
 	for (std::vector<convert::Matrix> &piece : bones) {
 		for (convert::Matrix &bone : piece) {
 			bone = formats::node::multiply(bone, turn);
@@ -90,6 +116,20 @@ convert::Model Character::standing(const assets::Asset &asset, std::vector<std::
 		}
 	}
 	return model;
+}
+
+std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) const {
+	if (!barrel_) {
+		return std::nullopt;
+	}
+	const convert::Matrix place = formats::node::multiply(assets::carriedPlaces(asset_, motions_.front().shown)[barrel_->first], turned(player.yaw));
+	const sim::Vector &p = barrel_->second;
+	Muzzle out;
+	for (std::size_t axis = 0; axis < 3; ++axis) {
+		out.at[axis] = p[0] * place[axis] + p[1] * place[4 + axis] + p[2] * place[8 + axis] + place[12 + axis] + player.position[axis];
+		out.way[axis] = place[axis];
+	}
+	return out;
 }
 
 convert::Model Character::model(const sim::Player &player) const {

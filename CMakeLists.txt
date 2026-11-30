@@ -28,7 +28,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/effects.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -230,11 +230,15 @@ target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_executable(socom_menu src/apps/socom_menu.cpp)
 target_link_libraries(socom_menu PRIVATE socom_menu_parts socom_platform)
 
-add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/hud_view.cpp src/apps/crowd.cpp src/apps/overlay.cpp)
+add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/hud_view.cpp src/apps/crowd.cpp src/apps/effects.cpp src/apps/overlay.cpp)
 target_link_libraries(socom_play_parts PUBLIC socom_assets socom_sim socom_render socom_hud socom_menu_parts)
 add_executable(play_test tests/play_test.cpp)
 target_link_libraries(play_test PRIVATE socom_play_parts)
 add_test(NAME play COMMAND play_test)
+add_executable(effects_test tests/effects_test.cpp)
+target_link_libraries(effects_test PRIVATE socom_play_parts)
+add_test(NAME effects COMMAND effects_test)
+
 add_executable(socom_play src/apps/socom_play.cpp)
 target_sources(socom_play PRIVATE src/apps/hud_input.cpp)
 target_link_libraries(socom_play PRIVATE socom_play_parts socom_platform)

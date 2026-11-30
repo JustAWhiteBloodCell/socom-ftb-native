@@ -11,6 +11,7 @@
 #include "chase.h"
 #include "crowd.h"
 #include "drawable.h"
+#include "effects.h"
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
@@ -85,18 +86,20 @@ using Things = std::map<std::uint32_t, const assets::Asset *>;
 // The level, the character and the other people together, in the renderer's terms.
 struct Scenery {
 	apps::Drawable level, character;
+	apps::Drawable effects;  // only textures
 	std::map<std::uint32_t, apps::Drawable> people;  // by type
 	std::vector<render::Vertex> vertices;
 	std::vector<std::uint32_t> indices;
 	std::vector<render::Batch> batches;
 
-	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things) {
+	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things, const assets::Asset &effects) {
 		auto first = apps::Drawable::make(renderer, level);
 		auto second = apps::Drawable::make(renderer, person);
-		if (!first || !second) {
-			return std::unexpected(!first ? first.error() : second.error());
+		auto third = apps::Drawable::make(renderer, effects);
+		if (!first || !second || !third) {
+			return std::unexpected(!first ? first.error() : !second ? second.error() : third.error());
 		}
-		Scenery out{std::move(*first), std::move(*second), {}, {}, {}, {}};
+		Scenery out{std::move(*first), std::move(*second), std::move(*third), {}, {}, {}, {}};
 		for (const auto &[type, other] : crowd.types()) {
 			auto made = apps::Drawable::make(renderer, other.asset());
 			if (!made) {
@@ -162,6 +165,28 @@ struct Scenery {
 			}
 		}
 		add(level.late, level.batches.size());
+	}
+
+	// After what update drew.
+	void add(const apps::Effects::Shown &shown, const assets::Asset &asset) {
+		const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
+		vertices.insert(vertices.end(), shown.vertices.begin(), shown.vertices.end());
+		for (const std::uint32_t index : shown.indices) {
+			indices.push_back(base + index);
+		}
+		for (const auto &run : shown.runs) {
+			const auto texture = effects.textures.find(run.texture);
+			if (texture == effects.textures.end()) {
+				continue;
+			}
+			render::Material material{};
+			material.texture = &texture->second;
+			material.blend = apps::blendOf(asset.textures.at(run.texture).blend);
+			material.writeDepth = false;
+			material.fogged = material.blend == render::Blend::Mix;
+			material.discardClear = true;
+			batches.push_back({first + run.first, run.count, material});
+		}
 	}
 
 	void cover(apps::HudView &hud) { hud.draw(vertices, indices, batches); }
@@ -339,6 +364,16 @@ int main(int argc, char **argv) {
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
 	sim::begin(story, state);
+	std::optional<apps::Effects> effects;
+	assets::Asset looks;
+	if (!story.program.scripts.empty()) {
+		if (auto shown = library.effects(*levelFile)) {
+			effects.emplace(std::move(*shown), story.program);
+			looks = library.pictures(std::vector(effects->textures().begin(), effects->textures().end()));
+		} else {
+			std::fprintf(stderr, "no effects: %s\n", shown.error().message.c_str());
+		}
+	}
 	const sim::State beginning = state;
 	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);
@@ -402,6 +437,43 @@ int main(int argc, char **argv) {
 			hud.reset();
 		}
 	};
+	// What the step's shots and blasts look like.
+	const auto show = [&] {
+		const sim::Vector eye = sim::eyeOf(state.player, height);
+		for (const sim::Shot &shot : state.shots) {
+			const bool own = shot.by == sim::kThePlayer;
+			if (!own && shot.by >= state.people.size()) {
+				continue;
+			}
+			const apps::Character &shown = own && otherwise() ? *armed : character;
+			const auto type = own ? crowd.types().end() : crowd.types().find(state.people[shot.by].type);
+			if (!own && type == crowd.types().end()) {
+				continue;
+			}
+			const assets::Asset &asset = own ? shown.asset() : type->second.asset();
+			const auto muzzle = own ? shown.muzzle(state.player) : crowd.muzzle(state.people[shot.by]);
+			if (muzzle && !asset.quiet) {
+				effects->flash(asset.weapon, muzzle->at, muzzle->way, eye);
+				effects->smoke(asset.weapon, muzzle->at, muzzle->way, eye);
+			}
+			if (shot.who != sim::kNobody) {
+				continue;
+			}
+			// A little further than it went, to meet what stopped it.
+			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
+			const float length = std::hypot(way[0], way[1], way[2]);
+			const float more = length > 1e-3f ? 1 + 1 / length : 1;
+			const auto struck = ground.struck(shot.from, {shot.from[0] + way[0] * more, shot.from[1] + way[1] * more, shot.from[2] + way[2] * more});
+			if (struck) {
+				const float part = more * struck->part;
+				effects->strike(asset.weapon, struck->material, {shot.from[0] + way[0] * part, shot.from[1] + way[1] * part, shot.from[2] + way[2] * part}, struck->normal, eye);
+			}
+		}
+		for (const sim::Vector &where : state.blasts) {
+			effects->blast(arsenal.grenades.front().name, where, eye);
+		}
+		effects->step(sim::rules::kStep);
+	};
 	const auto advance = [&](sim::Input input) {
 		if (inverted && state.player.freeLook) {
 			input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
@@ -421,6 +493,9 @@ int main(int argc, char **argv) {
 			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		}
 		crowd.step(state.people, sim::rules::kStep);
+		if (effects) {
+			show();
+		}
 		look({});
 		// As fast as a change of stance takes.
 		const float wanted = sim::eyeHeight(state.player);
@@ -465,7 +540,7 @@ int main(int argc, char **argv) {
 			return fail(device.error().message);
 		}
 		auto renderer = render::Renderer::create(**device, settings);
-		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd, things) : std::unexpected(renderer.error());
+		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd, things, looks) : std::unexpected(renderer.error());
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
@@ -488,6 +563,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, 0);
+		if (effects) {
+			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
+		}
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}
@@ -534,7 +612,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(made.error());
 		}
 		renderer.emplace(std::move(*made));
-		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd, things);
+		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd, things, looks);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -591,6 +669,9 @@ int main(int argc, char **argv) {
 				const bool whole = loaded && sim::fits(story, *loaded);
 				if (whole) {
 					state = *loaded;
+					if (effects) {
+						effects->clear();
+					}
 					gather();
 					again = true;
 				}
@@ -639,6 +720,9 @@ int main(int argc, char **argv) {
 			} else if (choice) {
 				if (choice == apps::HudView::Choice::Restart) {
 					state = beginning;
+					if (effects) {
+						effects->clear();
+					}
 					gather();
 					again = true;
 				}
@@ -667,6 +751,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		if (effects) {
+			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
+		}
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}

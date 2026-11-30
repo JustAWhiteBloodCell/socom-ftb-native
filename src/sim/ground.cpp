@@ -215,12 +215,13 @@ std::array<float, 2> Ground::clear(const Vector &feet) const {
 	return move;
 }
 
-float Ground::open(const Vector &from, const Vector &to) const {
+template <typename F>
+void Ground::crossed(const Vector &from, const Vector &to, F &&f) const {
 	const Vector way = sub(to, from);
 	float part = 1;
 	near(std::min(from[0], to[0]), std::min(from[2], to[2]), std::max(from[0], to[0]), std::max(from[2], to[2]), [&](const Triangle &triangle) {
 		const float slope = dot(triangle.normal, way);
-		if (triangle.material == rules::kWater || std::abs(slope) < 1e-6f) {
+		if (std::abs(slope) < 1e-6f) {
 			return;
 		}
 		const float t = dot(triangle.normal, sub(triangle.corners[0], from)) / slope;
@@ -234,9 +235,43 @@ float Ground::open(const Vector &from, const Vector &to) const {
 				return;
 			}
 		}
+		if (f(triangle, t)) {
+			part = t;
+		}
+	});
+}
+
+namespace {
+
+// What only stops who walks.
+bool lets(std::uint32_t material) { return material >= rules::kFirstThrough && material <= rules::kLastThrough; }
+
+}  // namespace
+
+float Ground::open(const Vector &from, const Vector &to) const {
+	float part = 1;
+	crossed(from, to, [&](const Triangle &triangle, float t) {
+		if (triangle.material == rules::kWater || lets(triangle.material)) {
+			return false;
+		}
 		part = t;
+		return true;
 	});
 	return part;
+}
+
+std::optional<Ground::Struck> Ground::struck(const Vector &from, const Vector &to) const {
+	std::optional<Struck> out;
+	const Vector way = sub(to, from);
+	crossed(from, to, [&](const Triangle &triangle, float t) {
+		if (lets(triangle.material)) {
+			return false;
+		}
+		const float side = dot(triangle.normal, way) > 0 ? -1.0f : 1.0f;
+		out = Struck{t, triangle.material, {triangle.normal[0] * side, triangle.normal[1] * side, triangle.normal[2] * side}};
+		return true;
+	});
+	return out;
 }
 
 }  // namespace socom::sim

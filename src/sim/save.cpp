@@ -129,6 +129,7 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(shot.who);
+		archive(shot.by);
 	}
 	archive.length(state.thrown, kMostThrown);
 	for (auto &one : state.thrown) {

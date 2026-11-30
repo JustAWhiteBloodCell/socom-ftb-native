@@ -34,8 +34,16 @@ public:
 	// How far to move a body along x and z so that it is clear of walls. Two of them may take several calls.
 	[[nodiscard]] std::array<float, 2> clear(const Vector &feet) const;
 
-	// The part of the way from one point to another, 0 to 1, that nothing is in.
+	// The part of the way from one point to another, 0 to 1, that nothing is in that stops a shot.
 	[[nodiscard]] float open(const Vector &from, const Vector &to) const;
+
+	// The first thing in the way, water too.
+	struct Struck {
+		float part = 0;
+		std::uint32_t material = 0;
+		Vector normal{};  // towards where it came from
+	};
+	[[nodiscard]] std::optional<Struck> struck(const Vector &from, const Vector &to) const;
 
 	std::size_t triangles() const { return triangles_.size(); }
 
@@ -50,6 +58,10 @@ private:
 	// Calls f with every triangle that can be within the rectangle, some more than once, in a fixed order.
 	template <typename F>
 	void near(float lowX, float lowZ, float highX, float highZ, F &&f) const;
+
+	// Calls f with what is in the way, and where, and from then on only with what is before all for which it said true.
+	template <typename F>
+	void crossed(const Vector &from, const Vector &to, F &&f) const;
 
 	std::vector<Triangle> triangles_;
 	std::map<Cell, std::vector<std::uint32_t>> cells_;

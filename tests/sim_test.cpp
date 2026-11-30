@@ -732,7 +732,7 @@ void testSave() {
 	state.lost = 5;
 	state.mateDown = 6;
 	state.random = 0xFEDCBA9876543210;
-	state.shots = {{{1, 2, 3}, {4, 5, 6}, 7}};
+	state.shots = {{{1, 2, 3}, {4, 5, 6}, 7, 8}};
 	state.thrown = {{1, {2, 3, 4}, {5, 6, 7}, 8}};
 	state.blasts = {{9, 10, 11}};
 	state.charges = {{12, 13}};
@@ -767,7 +767,7 @@ void testSave() {
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
 		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; },
 		[](State &s) { ++s.random; }, [](State &s) { s.shots.clear(); }, [](State &s) { s.shots.push_back({}); }, [](State &s) { ++s.shots[0].from[2]; },
-		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }};
+		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }, [](State &s) { ++s.shots[0].by; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
 		State other = state;
 		changes[i](other);
@@ -829,7 +829,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 37) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 37) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -837,7 +837,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;

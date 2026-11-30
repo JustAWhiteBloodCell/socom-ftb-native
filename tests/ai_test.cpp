@@ -234,7 +234,7 @@ void testShooting() {
 		state.player.health = 1;
 		state.player.parts = makeArsenal().player.whole;
 		(void)until(open, state, 1, never);
-		if (!state.shots.empty() && state.shots[0].who == kThePlayer && state.player.health < 1 && std::abs(state.player.parts[1] - 7 * state.player.health) < 1e-3f && std::abs(state.player.parts[2] - 7 * state.player.health) < 1e-3f) {
+		if (!state.shots.empty() && state.shots[0].who == kThePlayer && state.shots[0].by == 0 && state.player.health < 1 && std::abs(state.player.parts[1] - 7 * state.player.health) < 1e-3f && std::abs(state.player.parts[2] - 7 * state.player.health) < 1e-3f) {
 			least = std::min(least, state.player.health);
 		}
 	}

@@ -125,7 +125,7 @@ That walls stop fragments, seven in twelve hit the torso, a grenade bounces off 
 fragments, and binoculars, are not carried.
 
 Where shots begin (beside the player, on the reticle's line), the shapes of a body, that everyone stands, that only those in sight are locked on
-to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water.
+to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water and the walls that nobody sees ([effects.md](effects.md)).
 
 ## Wrong turns
 

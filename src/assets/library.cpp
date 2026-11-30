@@ -317,6 +317,33 @@ std::expected<Library::Arms, Error> Library::arms(const std::string &level) {
 	return Arms{std::move(*all), std::move(*firearms)};
 }
 
+std::expected<Library::Effects, Error> Library::effects(const std::string &level) {
+	const auto files = missionFiles(level);
+	if (!files) {
+		return std::unexpected(files.error());
+	}
+	const auto weapons = ofType(files->global, "WEAP"), materials = ofType(files->global, "MATL");
+	if (!weapons || !materials || weapons->empty() || materials->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->global + ": no weapons, or no materials"});
+	}
+	auto shown = formats::parseWeaponEffects(weapons->front());
+	auto names = formats::parseMaterials(materials->front());
+	if (!shown || !names) {
+		return std::unexpected(!shown ? shown.error() : names.error());
+	}
+	return Effects{std::move(*shown), std::move(*names)};
+}
+
+Asset Library::pictures(std::span<const std::uint32_t> hashes) {
+	Asset out;
+	for (const std::uint32_t hash : hashes) {
+		out.model.batches.emplace_back().material.texture = hash;
+	}
+	addTextures(out, {}, "");
+	out.model.batches.clear();
+	return out;
+}
+
 std::expected<formats::AiGrid, Error> Library::ways(const std::string &level) {
 	const auto entries = ofType(level, "AIMi");
 	if (!entries || entries->empty()) {
@@ -457,6 +484,10 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 			continue;
 		}
 		held = weapon;
+		asset.weapon = weapon->name;
+		if (const auto shown = formats::parseWeaponEffects(weaponEntries->front())) {
+			asset.quiet = std::ranges::any_of(type.items, [&](std::uint32_t item) { return std::ranges::contains(shown->barrels, item); });
+		}
 		if (const auto node = nodeOf(kHand)) {
 			addModel(asset, weapon->model, from, Carried{*node, formats::node::kIdentity, true});
 			for (const std::uint32_t item : type.items) {

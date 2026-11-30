@@ -1,0 +1,66 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
+
+#include "formats/program.h"
+
+namespace socom::formats {
+
+// docs/re/effects.md. Names are the CRC-32 of a text.
+
+// What a weapon shows, by a script of that name.
+struct WeaponEffect {
+	float nearest = 0, farthest = 0;  // how far from the viewer
+	std::uint32_t sort = 0;           // bits; which are known is below
+	std::uint32_t script = 0;
+	std::uint32_t material = 0;  // of what is struck, or 0
+};
+inline constexpr std::uint32_t kEffectFlash = 0x18, kEffectSmoke = 0x14, kEffectImpact = 0x80, kEffectBlast = 0xC0;
+
+struct WeaponEffects {
+	struct Weapon {
+		std::uint32_t name = 0;
+		std::vector<std::size_t> effects;  // places in effects
+	};
+	std::vector<WeaponEffect> effects;
+	std::vector<Weapon> weapons;
+	std::vector<std::uint32_t> barrels;  // attachments that go to the end of a barrel
+};
+// Of a WEAP entry.
+[[nodiscard]] std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte> entry);
+
+// Of a MATL entry: the names of the materials by their numbers, which polygons that are collided with have.
+[[nodiscard]] std::expected<std::vector<std::uint32_t>, Error> parseMaterials(std::span<const std::byte> entry);
+
+// What a command of a script sets loose. x is to the front: along a barrel, or away from what was struck.
+struct Emitter {
+	enum class Shape : std::uint8_t { Facing = 1, Flat = 2, Streak = 3, Round = 5 };
+	using Range = std::array<float, 2>;
+	struct Color {
+		float at = 0;  // of its life, 0 to 1
+		std::array<float, 4> rgba{};
+	};
+	struct Scale {
+		float at = 0;
+		float of = 1;
+	};
+	std::uint32_t texture = 0;
+	Shape shape = Shape::Facing;
+	std::uint32_t count = 0;
+	std::array<float, 3> offset{}, velocity{}, rising{};  // the last in the world
+	std::array<Range, 3> spread{}, around{};              // of its velocity, and of where it starts
+	std::array<float, 3> pull{};
+	float interval = 0, drag = 0;
+	Range size{}, life{}, seen{}, spin{};  // seen: how far away it begins to fade, and is gone
+	float longest = 0;                     // of a streak
+	std::vector<Color> colors;
+	std::vector<Scale> scales;
+};
+[[nodiscard]] bool emits(const Command &command);
+[[nodiscard]] std::expected<Emitter, Error> parseEmitter(const Script &script, const Command &command);
+
+}  // namespace socom::formats

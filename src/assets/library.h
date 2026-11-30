@@ -15,6 +15,7 @@
 #include "formats/animset.h"
 #include "formats/characters.h"
 #include "formats/collision.h"
+#include "formats/effects.h"
 #include "formats/mission.h"
 #include "formats/program.h"
 #include "formats/script.h"
@@ -62,6 +63,8 @@ struct Asset {
 	std::optional<formats::Fog> fog;  // of a level
 	std::vector<Piece> pieces;
 	std::optional<formats::Universe> universe;  // that lights them
+	std::uint32_t weapon = 0;  // that a character holds, by its name
+	bool quiet = false;        // with a suppressor
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };
 
@@ -111,6 +114,14 @@ public:
 		formats::Firearms firearms;
 	};
 	[[nodiscard]] std::expected<Arms, Error> arms(const std::string &level);
+	// What weapons show when they are used, and what is struck by its number.
+	struct Effects {
+		formats::WeaponEffects weapons;
+		std::vector<std::uint32_t> materials;
+	};
+	[[nodiscard]] std::expected<Effects, Error> effects(const std::string &level);
+	// Only textures. Those that could not be read are counted.
+	[[nodiscard]] Asset pictures(std::span<const std::uint32_t> hashes);
 	// Where the mission's scripts put someone first, if they say. The name is a hash.
 	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level, std::uint32_t name = kPlayerName);
 	static constexpr std::uint32_t kPlayerName = 0x98197A65;  // of "player"

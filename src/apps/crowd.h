@@ -27,6 +27,9 @@ public:
 	// The models of those who can, where they are.
 	[[nodiscard]] std::vector<Shown> near(std::span<const sim::Person> people, const sim::Vector &eye, float yaw, float range) const;
 
+	// Of someone's weapon.
+	[[nodiscard]] std::optional<Character::Muzzle> muzzle(const sim::Person &person) const;
+
 	const std::map<std::uint32_t, Character> &types() const { return types_; }
 
 private:

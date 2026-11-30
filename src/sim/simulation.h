@@ -146,6 +146,7 @@ inline constexpr std::size_t kMostThrown = 16;
 struct Shot {
 	Vector from{}, to{};
 	std::uint32_t who = kNobody;  // the place in the people of whom it hit, or the player
+	std::uint32_t by = kNobody;   // and of who shot
 	bool operator==(const Shot &) const = default;
 };
 inline constexpr std::size_t kMostShots = 16;

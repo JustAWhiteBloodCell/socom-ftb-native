@@ -24,7 +24,7 @@ public:
 													 std::vector<convert::Matrix> carried = {});
 
 	// only: a clip that they play whatever the player does, by its number.
-	Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only = std::nullopt) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {}
+	Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only = std::nullopt);
 
 	// Goes on by a step of the simulation.
 	void step(const sim::Player &player, const std::array<float, 2> &aim, float seconds);
@@ -32,12 +32,19 @@ public:
 	[[nodiscard]] convert::Model model(const sim::Player &player) const;
 	const assets::Asset &asset() const { return asset_; }
 
+	// The end of the barrel of what is held, and which way it points. Nothing without a weapon.
+	struct Muzzle {
+		sim::Vector at{}, way{};
+	};
+	[[nodiscard]] std::optional<Muzzle> muzzle(const sim::Player &player) const;
+
 private:
 	assets::Library *library_;
 	assets::Asset asset_;
 	std::vector<convert::Motion> motions_;  // of each piece
 	std::optional<std::uint32_t> only_;
 	std::optional<Choice> playing_;
+	std::optional<std::pair<std::size_t, sim::Vector>> barrel_;  // of which piece, and where on it
 };
 
 }  // namespace socom::apps
