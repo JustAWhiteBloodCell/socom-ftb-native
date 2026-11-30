@@ -62,7 +62,7 @@ std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t 
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
 }
 
-std::expected<Screens::Texture, Error> loadPicture(vfs::IsoTree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash) {
+std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash) {
 	for (const auto &[key, file] : tree.entries()) {
 		if (!ofMission(key) || file.path.substr(0, file.path.rfind('/') + 1) != directory) {
 			continue;

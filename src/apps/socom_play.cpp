@@ -378,6 +378,7 @@ int main(int argc, char **argv) {
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
+		const apps::HudRelease release(hud);
 		if (const auto done = hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{}; !done) {
 			return fail(done.error().message);
 		}
@@ -428,6 +429,7 @@ int main(int argc, char **argv) {
 	}
 	std::optional<render::Renderer> renderer;
 	std::optional<Scenery> scenery;
+	const apps::HudRelease release(hud);
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		scenery.reset();
 		if (hud) {

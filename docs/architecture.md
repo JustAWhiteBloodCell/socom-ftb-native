@@ -106,7 +106,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation and is no part of it; its letters are its own, not the game's.
 - **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
   simulation state. `ui` makes plain triangles and knows no renderer. A
-  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState`, and the popup's variables.
+  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
   `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
