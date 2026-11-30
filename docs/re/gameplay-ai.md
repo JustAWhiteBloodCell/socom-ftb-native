@@ -228,7 +228,7 @@ behind walls from the player; another one is put 40 units from the player where 
 
 ## The teammate
 
-`tools/harness/watch_gameplay_teammate.py`, 21 of 21 claims with nothing drawn, in the fifth mission (the last part was changed after that and run by itself, 2 of 2). Nothing but the pad and the places of the two was
+`tools/harness/watch_gameplay_teammate.py`, 25 of 25 claims with nothing drawn, in the fifth mission. Nothing but the pad and the places of the two was
 touched; enemies near the start are dead.
 
 ### Following
@@ -260,10 +260,13 @@ Circle opens the menu. Left twice leads into the left list, down along it, cross
 
 | Finding | Confidence |
 |---|---|
-| The left list: fire at will, hold fire, follow, hold position. Up and down from the middle: move to the crosshairs, cover target; right: what it can throw, and what an object offers | from the screen |
+| The left list: fire at will, hold fire, follow, hold position. Up and down from the middle: move to the crosshairs, cover target; right: what it can throw | from the screen |
 | Hold position: it stays, whatever the player does (0 moved, the control 113), in a task of kind 2. Follow brings it back | confirmed |
-| Cover target gives a task of kind 2 as well, with other flags | one-off |
-| Moving to the crosshairs, throwing and covering | not measured |
+| Move to the crosshairs (Up): it runs to the point that was under them, 136 to 422 away, and ends within 6 to 20 of it, at 42 to 60 a second at most. Its task is of kind 7 on the way and 2 there (one was still of kind 7 after 16 s, 16 from the point); it stays when the player goes | confirmed, six points |
+| That point is three floats at 46C of the player | confirmed as far as it went there |
+| Cover target (Down): it stays and turns to that point, off by 3 to 7 degrees; a task of kind 2 | confirmed, six points |
+| Deploy (Right twice): a list of what it carries, here a flashbang, a stinger and an M7-A3. It throws at once, for the second one it came a few steps forward first (a task of kind 26), then it follows again | one-off, pictures |
+| Where it throws, and what an object offers in that list | not measured |
 
 ## The grid, and how enemies move
 

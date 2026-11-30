@@ -20,11 +20,12 @@ from watch_gameplay_sight import HEALTH_AT, facing, floor_at, health, place, set
 from watch_gameplay_sleep import Memory
 
 HEAP = 0x09B00000, 0x00400000
-FOLLOW, WAIT_HERE = 8, 2  # kinds of task
+FOLLOW, WAIT_HERE, GOING = 8, 2, 7  # kinds of task
 BEGINS, GOES, REST = 0, 3, 7  # states of following
 AI, TASKS, HOLDS_FIRE = 0xD0, 0x4AC, 1 << 17
 WILL, HOLD, COME, STAY = range(4)  # rows of the left list
 RUNS_BEYOND, SLOW, FAST = 67.5, 16.3, 65.0
+CROSSHAIRS = 0x46C  # of the player: the point under them
 WATCHED, DEAD_WITHIN = 11, 710.0
 
 
@@ -163,6 +164,44 @@ def obeys(squad, path, claims):
     claims.check(ends["hold position"][2] == WAIT_HERE and ends["no order"][2] == FOLLOW, "its task is of kind 2 then, and of kind 8 when it follows")
 
 
+def sent(squad, path, claims):
+    """Move to the crosshairs, and cover target: Up and Down of the menu."""
+    psp, mission = squad.psp, squad.mission
+    ends, after, covers, kinds = [], [], [], []
+    for way in ("up", "down"):
+        for turn in (0.0, 0.6, -0.7, 0.3, -0.35, 0.9):
+            psp.load(path)
+            stick(psp)
+            psp.run_for(50_000)
+            collision.face(psp, facing(mission, 0) + turn)
+            psp.run_for(400_000)
+            aimed, = [struct.unpack("<3f", psp.read(squad.player + CROSSHAIRS, 12))]
+            begin = squad.sample()
+            squad.tap(circle=True)
+            squad.tap(**{way: True})
+            squad.tap(cross=True)
+            samples = squad.record(16)
+            last = samples[-1]
+            if way == "up":
+                far = flat(begin[2], aimed)
+                speed = max((flat(a[2], b[2]) / (b[0] - a[0]) for a, b in itertools.pairwise(samples)), default=0)
+                ends.append((round(far), round(flat(last[2], aimed)), round(speed)))
+                if turn == 0.0:
+                    collision.face(psp, facing(mission, 0) + math.pi)
+                    stick(psp, 0, 1)
+                    squad.record(2.5)
+                    stick(psp)
+                    after.append(round(flat(last[2], squad.record(6)[-1][2])))
+            else:
+                off = math.degrees(math.remainder(math.atan2(aimed[0] - last[2][0], aimed[2] - last[2][2]) - facing(mission, 1), 2 * math.pi))
+                covers.append((round(flat(begin[2], last[2])), round(off)))
+            kinds.append(last[5][0])
+    claims.check(sum(k == WAIT_HERE for k in kinds) >= 10 and set(kinds) <= {WAIT_HERE, GOING}, f"its tasks 16 s later (2 stays, 7 is on the way): {kinds}")
+    claims.check(sum(e[1] < 30 for e in ends) >= 5, f"sent, it ends near the point under the crosshairs: (how far off, how near in 16 s, its top speed) {ends}")
+    claims.check(after == [0], f"and stays there when the player goes: moved {after}")
+    claims.check(all(m < 2 for m, _ in covers), f"told to cover, it stays and turns: (moved, degrees off the point) {covers}")
+
+
 def shooting(squad, path, state, claims):
     """One enemy that does not see the player, and the teammate put where it does not look either."""
     psp, mission, rng = squad.psp, squad.mission, random.Random(3)
@@ -298,6 +337,7 @@ def main(disc, directory, state):
         squad = Squad(psp, mission)
         follows(squad, path, claims)
         obeys(squad, path, claims)
+        sent(squad, path, claims)
         shooting(squad, pathlib.Path(where) / "one.ppst", state, claims)
         shot_at(squad, directory, pathlib.Path(where) / "idle.ppst", state, claims)
     return claims.done()
