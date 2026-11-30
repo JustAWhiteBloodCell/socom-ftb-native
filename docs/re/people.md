@@ -1,7 +1,7 @@
 # Who is in a mission
 
 FTB2 (UCUS-98645). Evidence: static, `tools/re/check_people.py` on the 30 files that have an MSNd, an AIMm and a CHAR entry; live,
-`tools/harness/watch_people.py`, on one run each of four missions, 52 of 52 claims. Little-endian, offsets from the start of the entry. For vectors
+`tools/harness/watch_people.py`, on one run each of four missions, 65 of 65 claims. Little-endian, offsets from the start of the entry. For vectors
 and the sections of MSNd see [gameplay-missions.md](gameplay-missions.md), for regions [gameplay-ai.md](gameplay-ai.md), for types of characters
 [characters.md](characters.md).
 
@@ -33,6 +33,18 @@ A slot:
 A mission can have two regions with the name of a group. The cells are in the last one (3 of 3; in one of them not in the first), and live one group's people were there, not
 in the first (confirmed). Word 14 of the group is the number of the first.
 
+## Whose side they are on
+
+Word D8 of a character in memory. Bits of it, by what has them:
+
+| Finding | Confidence |
+|---|---|
+| 80000000 is of the player, the teammate and friends, 40000000 of enemies, and those that stand for neither have both. TEAM ([gameplay-ai.md](gameplay-ai.md)) sets, clears and asks for bits | likely, from who has which |
+| People of groups that an area's first count takes have 40000000, the second's D4000000 | confirmed live in four missions; the second's in one, the only one of them with any |
+| The third's are friends. They have not been seen. In VILLAGE_SP1 each of three houses is a group with a first slot of one sort and a third of another, and a script that asks for 80000000 of their people to find "the rebels'" then clears 40000000 of the two civilians there | likely; the engine gives them C0000000 as those of MSNv that fight beside the player have (guess) |
+| Characters of MSNv have the word at 13C of their record, friends with 04000000 too: all of them in four missions, and **all are there from the start** but the three of the teams who are not | confirmed |
+| Single people for tasks have D4000000, all 14 whose type has FD7044E7 at 2EC, as those of civilians have; one armed one had 42000000. 02000000 was on two characters | one-off, meaning unknown |
+
 ## Who is there
 
 - An area has three counts, at 4, 8 and C (the low halves). Together, so many of its groups are there, chosen at random: 58 of 58 areas (confirmed). Groups that the
@@ -58,7 +70,7 @@ The same script that places the player places `able2` in 13 missions ([character
 
 ## Not known
 
-Whether all characters with a record of their own in MSNv ([ui-hud.md](ui-hud.md#msnv)) are there from the start; the engine puts them all there. What chooses the places and types, so a run of the game
+What chooses the places and types, so a run of the game
 cannot be repeated; patrols, stances and what they do.
 
 ## Wrong turns

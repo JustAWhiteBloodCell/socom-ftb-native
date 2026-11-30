@@ -738,12 +738,13 @@ void testPeople() {
 	check(routes(ways) == std::set<std::uint32_t>{kNobody}, "not those who do not");
 
 	// Those with names of their own, after the two teams.
-	mission.named.assign(4, {1, 1, "", {}, 0, true});
-	mission.named.push_back({500, 51, "there", {1, 2, 3}, 5, false});
-	mission.named.push_back({600, 61, "", {-40, 99, 60}, 0, true});
+	mission.named.assign(4, {1, 1, "", {}, 0, kFriend});
+	mission.named.push_back({500, 51, "there", {1, 2, 3}, 5, kEnemy});
+	mission.named.push_back({600, 61, "", {-40, 99, 60}, 0, kFriend});
 	regions.places = {{"there", 0, {70, 0, 80}, false}};
 	there = people(1);
 	check(there.size() >= 2 && there[there.size() - 2].name == 500 && there[there.size() - 2].type == 51 && there[there.size() - 2].position[0] == 70 && close(there[there.size() - 2].position[1], 0, 0.1f) && close(there[there.size() - 2].yaw, -3.14159f / 4), "at a place, and the way they look");
+	check(there.back().side == (kFriend | 0x04000000) && there[there.size() - 2].side == kEnemy, "on their sides");
 	check(there.back().name == 600 && there.back().position[2] == 60 && close(there.back().position[1], 100, 0.1f) && close(there.back().yaw, 3.14159f), "where it says");
 	mission.named.clear();
 
@@ -776,7 +777,7 @@ void testSave() {
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
-	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, false, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, Stance::Standing, {}, {}, {}}};
+	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, false, 12, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, 13, Stance::Standing, {}, {}, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
 	state.scripts.runs = 2;
@@ -807,7 +808,7 @@ void testSave() {
 		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; },
 		[](State &s) { s.people.pop_back(); }, [](State &s) { s.people.clear(); }, [](State &s) { s.people.push_back({}); }, [](State &s) { ++s.people[1].name; }, [](State &s) { ++s.people[1].type; },
 		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; },
-		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { s.people[1].surrendered = true; }, [](State &s) { ++s.player.health; },
+		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { s.people[1].surrendered = true; }, [](State &s) { ++s.people[1].side; }, [](State &s) { ++s.player.health; },
 		[](State &s) { ++s.scripts.variables[3]; }, [](State &s) { s.scripts.threads[0].at = 7; }, [](State &s) { ++s.scripts.random; }, [](State &s) { ++s.done; }, [](State &s) { s.failure = Failure::Objective; }, [](State &s) { ++s.lost; }, [](State &s) { ++s.mateDown; },
 		[](State &s) { ++s.player.gun.rounds; }, [](State &s) { ++s.player.gun.reserve; }, [](State &s) { ++s.player.gun.cone; }, [](State &s) { ++s.player.gun.settle; },
 		[](State &s) { ++s.player.gun.wait; }, [](State &s) { ++s.player.gun.ready; }, [](State &s) { ++s.player.gun.reload; }, [](State &s) { ++s.player.gun.reloadHeld; },
@@ -886,7 +887,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (36 + 48 + 74) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (40 + 48 + 74) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

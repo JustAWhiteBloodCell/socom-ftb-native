@@ -21,6 +21,9 @@ struct Story {
 	std::uint32_t teammate = 0;  // by the name's hash, or 0
 };
 
+// Has an object used: its script sees to the rest, its variable too.
+void use(const Story &story, State &state, std::size_t usable);
+
 // Of what a level has, what a mission is about or what its scripts look at.
 [[nodiscard]] std::vector<formats::Usable> meaningful(const formats::Mission &mission, const formats::Program &program, std::vector<formats::Usable> all);
 

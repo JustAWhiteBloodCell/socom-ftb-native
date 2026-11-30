@@ -98,6 +98,7 @@ void testCharacters() {
 		sim::step(story, state, skipped);
 		return state;
 	};
+	constexpr std::uint32_t kFriendBit = sim::kFriend;
 	const auto truth = [&](const Code &conditions, const sim::Vector &at = {15, 0, 5}) { return sim::value(run(when(conditions, set(3, 1)), at), 103) == 1; };
 	const Words player{8u << 16 | 1, 0xFFFFFFFF}, guard{9u << 16 | 1, 0xFFFFFFFF}, nobody{10u << 16 | 1, 0xFFFFFFFF};
 	const auto region = [](const Words &who, std::uint32_t number = 64) { return made(Op::InRegion, Words{0, 0, 0, number, 0} + who + Words{0x100}); };
@@ -120,6 +121,11 @@ void testCharacters() {
 	check(run(mark(1) + mark(0)).hidden.empty() && run(mark(0)).hidden.empty(), "and shown again");
 	const Code restrained = made(Op::InState, Words{0, 0x16} + guard);
 	check(!truth(restrained) && !truth(made(Op::InState, Words{0, 0x16} + player)), "nobody is restrained");
+	// Whose side someone is on.
+	const auto team = [](std::uint32_t bits, std::uint32_t how, const Words &who) { return made(Op::Team, Words{0, bits, how} + who); };
+	check(run(team(kFriendBit, 0, guard)).people[0].side == 0xC0000000 && run(team(0xC0000000, 1, guard)).people[0].side == 0 && run(team(kFriendBit, 1, guard)).people[0].side == 0x40000000, "sides are set and cleared");
+	check(run(team(kFriendBit, 2, guard)).people[0].side == 0x40000000 && run(team(kFriendBit, 3, guard)).people == run({}).people && run(team(kFriendBit, 0, player) + team(kFriendBit, 0, nobody)).people == run({}).people, "or not");
+	check(truth(team(0xC0000000, 2, guard)) && !truth(team(kFriendBit, 2, guard)) && truth(team(kFriendBit, 2, player)) && !truth(team(0x40000000, 2, player)) && !truth(team(0x40000000, 2, nobody)), "and asked for");
 	// To surrender, of who is awake.
 	const auto surrender = [](const Words &who) { return made(Op::State, Words{0, 6} + who); };
 	const Code wake = parameter(kSet, kAsleep, 0, guard), surrendered = made(Op::InState, Words{0, 6} + guard);

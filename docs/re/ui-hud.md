@@ -143,10 +143,10 @@ they start, and how, is in the same record:
 |---|---|---|
 | 38 | Name of a place of AIMm, 16 characters, or none; then 48, 4C and 50 are a position | confirmed static that it is one; that they start there likely: the second mission's player and teammate, to 0.3, and the four characters it puts aside |
 | 54 | The way they look, 0 to 7, as of people: half a circle less an eighth for each | confirmed static that it is 0 to 7; the meaning likely: the players of three missions |
-| 13C | Bit 31: a friend. Set for the two teams, civilians, a captive and the squad, not for those to be fought | confirmed static for the teams; likely for the others, by their names |
+| 13C | Whose side they are on ([people.md](people.md)) | confirmed |
 
-The records after the first four are of characters that scripts know by the CRC-32 of the record's name (one-off). Whether all of them are there
-from the start is not known; one without a place and at zero may be put somewhere by scripts (guess). What else a record has is unknown.
+The records after the first four are of characters that scripts know by the CRC-32 of the record's name (one-off). They are there
+from the start, as [people.md](people.md) says; one without a place and at zero may be put somewhere by scripts (guess). What else a record has is unknown.
 
 ## Scripts
 

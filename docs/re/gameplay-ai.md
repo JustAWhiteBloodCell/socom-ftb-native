@@ -92,11 +92,12 @@ Operands: 0, 0, 0, a viewer, a target.
 
 ## TEAM (9C), SIGNAL (97) and MAP (8B)
 
-`tools/harness/watch_gameplay_orders.py`, 16 of 16 claims, in the fourth mission.
+`tools/harness/watch_gameplay_orders.py`, 18 of 18 claims, in the fourth mission.
 
 | Finding | Confidence |
 |---|---|
 | TEAM: operands 0, a bit, 0, the target. It sets that bit in word D8 of the character's object, for a man and the teammate, and leaves the player's. 10000000 is the one scripts use, with a surrender | confirmed |
+| After the bit 1 clears the bits in place of setting them, and 2 changes nothing and answers whether any of them is set: so it is a condition then | confirmed for one man and the teammate |
 | MAP: operands 0, 2, 1 or 0, a region. 1 adds a marker with a name to the tactical map, 0 takes it back. So it is for showing | confirmed that it is written and taken back |
 | SIGNAL: operands 0, 2 or 3, the target, then zeros. 2 starts something for that character (43 words written), 3 wrote nothing without it. Scripts put 2 before and 3 after what a character is made to do | one-off |
 

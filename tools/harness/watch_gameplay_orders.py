@@ -110,6 +110,14 @@ def teams(psp, directory, state, claims):
     at = mission.object_at(man) + TEAM_WORD
     _, changed = writes(mission, command(TEAM, 0, 0, 2 * TEAM_BIT, 0, *who(man)))
     claims.check(any(a == at and after == before | 2 * TEAM_BIT for a, before, after in changed), "another number adds another bit")
+    mission = begin(psp, directory, state)
+    _, changed = writes(mission, command(TEAM, 0, 0, 0xC0000000, 1, *who(man)))
+    claims.check(any(a == at and after == before & ~0xC0000000 and after != before for a, before, after in changed), "with 1 after it the bits are cleared")
+    answers = []
+    for index, bits in ((man, 0x40000000), (man, 0x80000000), (man, 0xC0000000), (1, 0x80000000), (1, 0x40000000)):
+        mission = begin(psp, directory, state)
+        answers.append(writes(mission, command(TEAM, 0, 0, bits, 2, *who(index)))[0])
+    claims.check(answers == [1, 0, 1, 1, 0], f"with 2 it answers whether any of them is set, for the man and the teammate: {answers}")
 
 
 def markers(psp, directory, state, claims):

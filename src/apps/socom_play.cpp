@@ -364,13 +364,13 @@ int main(int argc, char **argv) {
 			// The first after the player, as in the game.
 			sim::Person mate{kTeammateName, *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
 			mate.asleep = false;
+			mate.side = sim::kMateSide;
 			state.people.insert(state.people.begin(), mate);
 		}
 	}
 	sim::Arsenal arsenal;
 	if (const auto arms = library.arms(*levelFile)) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms);
-		sim::befriend(arsenal, story.mission);
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
 	}

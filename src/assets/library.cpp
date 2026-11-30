@@ -400,8 +400,9 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 	if (!own) {
 		return std::unexpected(own.error());
 	}
-	// The mission's, the level's and those of the directory's common file, which is the one with a universe.
-	std::vector<std::string> from{own->mission};
+	// The mission's, the level's and those of the directory's common file, which is the one with a universe. Then those of the files that come
+	// with a scene, which have nothing of a mission: what is called, or used, can be there.
+	std::vector<std::string> from{own->mission}, scenes;
 	for (const std::string &file : files()) {
 		if (file == level) {
 			from.push_back(file);
@@ -409,9 +410,18 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			const auto universes = ofType(file, "UNIV");
 			if (universes && !universes->empty()) {
 				from.push_back(file);
+				continue;
+			}
+			const auto has = [&](std::string_view type) {
+				const auto some = ofType(file, type);
+				return some && !some->empty();
+			};
+			if (has("ZANM") && !has("MISN") && !has("ISLE")) {
+				scenes.push_back(file);
 			}
 		}
 	}
+	from.insert(from.end(), scenes.begin(), scenes.end());
 	Scripts out;
 	for (const std::string &file : from) {
 		const auto entries = ofType(file, "ZANM");

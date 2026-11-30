@@ -66,7 +66,8 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 	const auto operand = [](const formats::Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0u; };
 	for (const formats::Block &block : script.blocks) {
 		for (const formats::Command &command : block.commands) {
-			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
+			const bool waits = command.is(formats::Op::WaitUntil) || command.is(formats::Op::While);
+			for (const formats::Command &condition : waits ? command.conditions : std::vector<formats::Command>{}) {
 				constexpr std::uint32_t kEqual = 2, kHealth = 2, kRestrained = 0x16, kSurrendered = 6;
 				const auto who = [&](std::size_t at) {
 					const std::uint32_t symbol = operand(condition, at) >> 16;
@@ -99,21 +100,23 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 	return some;
 }
 
-// The same for the scripts that set a variable that a script waits for.
-bool satisfyOthers(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script &waiting) {
+// The same for the running scripts that set a variable that a task has or its script waits for.
+bool satisfyOthers(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script *waiting, std::uint32_t variable) {
 	const auto named = [](const formats::Script &script, const formats::Command &command) { return command.is(formats::Op::Valve) && !command.operands.empty() && command.operands[0] < script.symbols.size() ? script.symbols[command.operands[0]] : 0u; };
-	std::set<std::uint32_t> variables;
-	for (const formats::Block &block : waiting.blocks) {
+	std::set<std::uint32_t> variables{variable};
+	for (const formats::Block &block : waiting != nullptr ? waiting->blocks : std::vector<formats::Block>{}) {
 		for (const formats::Command &command : block.commands) {
 			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
-				variables.insert(named(waiting, condition));
+				variables.insert(named(*waiting, condition));
 			}
 		}
 	}
 	variables.erase(0);
 	bool some = false;
 	for (const formats::Script &script : story.program.scripts) {
-		const bool sets = &script != &waiting && std::ranges::any_of(script.blocks, [&](const formats::Block &block) {
+		const auto number = static_cast<std::size_t>(&script - story.program.scripts.data());
+		const bool runs = std::ranges::contains(state.scripts.threads, number, &script::Thread::script);
+		const bool sets = runs && &script != waiting && std::ranges::any_of(script.blocks, [&](const formats::Block &block) {
 			return std::ranges::any_of(block.commands, [&](const formats::Command &command) { return variables.contains(named(script, command)); });
 		});
 		some = (sets && satisfy(story, ground, state, script)) || some;
@@ -152,7 +155,8 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 	case 0: {
 		// What its script waits for.
 		const auto script = std::ranges::find(story.program.scripts, task.script, &formats::Script::name);
-		return script != story.program.scripts.end() && (satisfy(story, ground, state, *script) || satisfyOthers(story, ground, state, *script));
+		const formats::Script *own = script != story.program.scripts.end() ? &*script : nullptr;
+		return (own != nullptr && satisfy(story, ground, state, *own)) || satisfyOthers(story, ground, state, own, task.variable);
 	}
 	default:
 		// With hands, where it can be.
@@ -172,6 +176,7 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 	};
 	wait(2);
 	bool sweptInVain = false;
+	std::set<std::size_t> used;
 	for (int round = 0; round < 60 && !sim::over(state); ++round) {
 		bool did = false;
 		for (std::size_t i = 0; i < story.mission.objectives.size() && !did; ++i) {
@@ -181,7 +186,7 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 			}
 			for (const auto &set : objective.sets) {
 				for (const std::size_t task : set) {
-					did |= fulfil(story, ground, state, story.mission.tasks[task]);
+					did = did || fulfil(story, ground, state, story.mission.tasks[task]);
 				}
 			}
 			if (did) {
@@ -205,8 +210,9 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 		for (std::size_t i = 0; i < story.usables.size() && !did; ++i) {
 			const formats::Usable &one = story.usables[i];
 			const bool task = std::ranges::find(story.mission.tasks, one.node, &Mission::Task::node) != story.mission.tasks.end();
-			if (!task && (one.how == 0 || one.how == 2) && story.places.contains(one.node) && sim::value(state, one.variable) == 0) {
-				state.scripts.set(one.variable, 1);
+			if (!task && !used.contains(i) && (one.how == 0 || one.how == 2) && story.places.contains(one.node) && sim::value(state, one.variable) == 0) {
+				sim::use(story, state, i);
+				used.insert(i);
 				std::printf(" used");
 				did = true;
 			}
@@ -369,6 +375,7 @@ int main(int argc, char **argv) {
 		state.people = sim::populate(story.mission, story.regions, ground, 1);
 		// The teammate, about whom scripts ask. Where they stand does not matter here.
 		sim::Person mate{formats::nameHash("able2"), 0, state.player.position, 0};
+		mate.side = sim::kMateSide;
 		mate.asleep = false;
 		state.people.insert(state.people.begin(), mate);
 		sim::begin(story, state);

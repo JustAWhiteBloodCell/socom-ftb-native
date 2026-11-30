@@ -17,6 +17,8 @@ A record is 100 bytes:
 | 08 | Hash of the node it is about, or 0 | confirmed |
 | 0C | Hash of a node, the first one again in 143 of 144 | unknown |
 | 10 | Hash of another node, in 144: the one that takes its place later (guess) | unknown |
+| 14 | Name of a variable | confirmed in one place ([gameplay-missions.md](gameplay-missions.md)) |
+| 24 | Name of a script, in those that are used in way 0 or 2 (3C, low four bits), and none in ways 10, 11 and 13. Using one starts the script with the variable as its own: in 1,003 of the 1,071 of missions for one player the script sets that to 1 itself, those of way 0 to 0 too, as a door would be | confirmed static; that it is started likely: the script of one sets off what its mission waits for, and nothing calls it |
 | 58 | Bit 27: the node starts hidden. The low bits are the record's number in most | confirmed |
 | 4C | FFFFFFFF, or what looks like a mask of variants | guess |
 | others | Unknown | unknown |

@@ -54,6 +54,14 @@ public:
 			mark(command);
 			return Done::Yes;
 		}
+		if (command.is(Op::Team) && operand(command, 2) <= kClear) {
+			// The player's stays.
+			if (const auto who = target(script, operand(command, 3), operand(command, 4)); who && *who != 0) {
+				std::uint32_t &side = state_->people[*who - 1].side;
+				side = operand(command, 2) == kClear ? side & ~operand(command, 1) : side | operand(command, 1);
+			}
+			return Done::Yes;
+		}
 		if (command.is(Op::State) && operand(command, 1) == kSurrendered) {
 			// Not of those who sleep, the player, or the dead.
 			const auto who = target(script, operand(command, 2), operand(command, 3));
@@ -81,6 +89,10 @@ public:
 		if (command.is(Op::InRegion)) {
 			const auto who = target(script, operand(command, 5), operand(command, 6));
 			return who && inRegion(*story_, operand(command, 3), position(*who));
+		}
+		if (command.is(Op::Team) && operand(command, 2) == kAny) {
+			const auto who = target(script, operand(command, 3), operand(command, 4));
+			return who && ((*who == 0 ? kPlayerSide : state_->people[*who - 1].side) & operand(command, 1)) != 0;
 		}
 		if (command.is(Op::InState)) {
 			constexpr std::uint32_t kRestrained = 0x16;
@@ -116,6 +128,7 @@ public:
 
 private:
 	static constexpr std::uint32_t kSurrendered = 6;
+	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
 
 	// A name in 32 bytes, and whether its mark is hidden from now on.
 	void mark(const Command &command) {
@@ -295,15 +308,38 @@ bool becomesOne(const formats::Program &program, std::uint32_t variable) {
 
 }  // namespace
 
+void use(const Story &story, State &state, std::size_t usable) {
+	if (usable >= story.usables.size()) {
+		return;
+	}
+	const formats::Usable &one = story.usables[usable];
+	const script::Runner runner(story.program);
+	if (one.script == 0 || !runner.start(state.scripts, one.script, one.variable)) {
+		state.scripts.set(one.variable, 1);
+	}
+}
+
 std::vector<formats::Usable> meaningful(const Mission &mission, const formats::Program &program, std::vector<formats::Usable> all) {
-	constexpr std::uint32_t kLastTest = 8;
+	constexpr std::uint32_t kLastTest = 8, kOwn = 3;
 	std::set<std::uint32_t> looked;
 	valves(program, [&](std::uint32_t name, std::uint32_t, std::uint32_t how) {
 		if (how <= kLastTest) {
 			looked.insert(name);
 		}
 	});
-	std::erase_if(all, [&](const formats::Usable &one) { return !looked.contains(one.variable) && std::ranges::find(mission.tasks, one.node, &Mission::Task::node) == mission.tasks.end(); });
+	// A script of its own that sets another variable counts too.
+	std::set<std::uint32_t> telling;
+	for (const Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			for (const Command &command : block.commands) {
+				const std::uint32_t symbol = operand(command, 0), how = operand(command, 2);
+				if (command.is(Op::Valve) && symbol < script.symbols.size() && (how >> 8 & 0xFF) != kOwn && (how & 0xFF) > kLastTest && looked.contains(script.symbols[symbol])) {
+					telling.insert(script.name);
+				}
+			}
+		}
+	}
+	std::erase_if(all, [&](const formats::Usable &one) { return !looked.contains(one.variable) && !telling.contains(one.script) && std::ranges::find(mission.tasks, one.node, &Mission::Task::node) == mission.tasks.end(); });
 	return all;
 }
 

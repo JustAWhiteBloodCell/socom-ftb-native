@@ -19,6 +19,7 @@ import check_people as people  # noqa: E402
 from check_characters import CHARACTER, GEAR, every_entry, list_of, vector, word  # noqa: E402
 
 LIST = 0x08D58910
+SIDE, SIDES = 0xD8, {0: 0x40000000, 1: 0xD4000000}
 RAM, SIZE = 0x08800000, 0x01800000
 FILES = {"mission-stand": "MOUNTAIN_SP/SP.ZDB", "mission2": "POPPY_FIELD_SP/SP.ZDB", "mission3": "HEROIN_COMPLEX_SP/SP.ZDB", "mission4": "VILLA_SP/SP.ZDB"}
 TEAMMATE, HAND, HOLSTER_BONE, SECONDARY = zlib.crc32(b"able2"), 0xF708CF93, 0x0EE0BC99, zlib.crc32(b"SECONDARY")
@@ -116,6 +117,20 @@ def check(claims, memory, found, weapons, where):
         wanted = sum(word(found["MSNd"], at + 4 * s) & 0xFFFF for s in (1, 2, 3))
         right += sum(g in present for g in groups) == wanted
     claims.check(right == len(mission.areas), f"{where}: {right} of {len(mission.areas)} areas have as many groups as their three counts together")
+    # Whose side they are on, where an area is made by one slot only. Bit 25 comes and goes.
+    sides = collections.defaultdict(collections.Counter)
+    for counts, groups in mission.areas:
+        if sum(n > 0 for n in counts) == 1:
+            slot = next(i for i, n in enumerate(counts) if n)
+            for g in groups:
+                for *_, character, _ in in_slot.get(g, ()):
+                    sides[slot][memory.word(character + SIDE) & ~0x02000000] += 1
+    for slot, found_sides in sides.items():
+        claims.check(list(found_sides) == [SIDES[slot]], f"{where}: {sum(found_sides.values())} people of slot {slot + 1} are on side {', '.join(f'{s:08x}' for s in found_sides)}")
+    starts = {zlib.crc32(found["MSNv"][a:a + 32].split(b"\0")[0]): word(found["MSNv"], a + 0x13C) for a in range(word(found["MSNv"], 0), word(found["MSNv"], 4), 0x1BC)}
+    named = [(memory.word(c + SIDE), starts[h]) for c, _, h, _ in everyone if h in starts]
+    claims.check(named and all(side == says | (says >> 31) << 26 for side, says in named), f"{where}: {len(named)} characters of MSNv are on the side it says, friends with 04000000 too")
+    claims.check(sum(h in starts for _, _, h, _ in everyone) == len(starts) - 3, f"{where}: all of MSNv are there but for three of the teams")
     sets = [[mission.single[t][0] for t in s if t in mission.single] for s in mission.sets]
     taken = [sum(g in present for g in s) for s in sets if s]
     claims.check(all(t >= 1 for t in taken), f"{where}: of the sets of single people, {taken} of {[len(s) for s in sets if s]} are there")

@@ -44,12 +44,16 @@ private:
 	std::uint64_t state_;
 };
 
+// Of the slot that people are made as.
+constexpr std::array<std::uint32_t, 3> kSides{kEnemy, 0xD4000000, kFriend | kEnemy};
+constexpr std::uint32_t kWithFriends = 0x04000000;
+
 class Crowd {
 public:
 	Crowd(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed, const formats::AiGrid &ways) : mission_(&mission), regions_(&regions), ground_(&ground), ways_(&ways), random_(seed) {}
 
 	// Puts people of these kinds into a group.
-	void put(std::size_t number, const std::vector<std::size_t> &kinds) {
+	void put(std::size_t number, const std::vector<std::size_t> &kinds, std::uint32_t side) {
 		const Mission::Group &group = mission_->groups[number];
 		std::vector<Vector> places;
 		for (const auto &cell : random_.mixed(group.cells)) {
@@ -74,6 +78,7 @@ public:
 			if (group.patrols) {
 				findRoute(group, person);
 			}
+			person.side = side;
 			people.push_back(person);
 		}
 	}
@@ -173,7 +178,7 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 		std::size_t next = 0;
 		for (std::size_t slot = 0; slot < area.counts.size(); ++slot) {
 			for (std::uint32_t i = 0; i < area.counts[slot] && next < groups.size(); ++i, ++next) {
-				crowd.put(groups[next], crowd.members(mission.groups[groups[next]].slots[slot]));
+				crowd.put(groups[next], crowd.members(mission.groups[groups[next]].slots[slot]), kSides[slot]);
 			}
 		}
 	}
@@ -181,7 +186,7 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 	for (const std::vector<Mission::Single> &set : mission.singles) {
 		if (!set.empty()) {
 			const Mission::Single &single = set[crowd.random().below(set.size())];
-			crowd.put(single.group, {single.kind});
+			crowd.put(single.group, {single.kind}, kEnemy);  // those with nothing in their hands are none all the same
 		}
 	}
 	for (std::size_t i = Mission::kTeams; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {
@@ -193,6 +198,7 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 		person.type = one.type;
 		person.position = {there.position[0], support ? support->feet : there.position[1], there.position[2]};
 		person.yaw = there.heading;
+		person.side = one.side | ((one.side & kFriend) != 0 ? kWithFriends : 0);
 		crowd.people.push_back(person);
 	}
 	return std::move(crowd.people);

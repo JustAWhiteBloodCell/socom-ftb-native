@@ -119,6 +119,10 @@ struct Mind {
 	bool operator==(const Mind &) const = default;
 };
 
+// Bits of whose side someone is on. Those that stand for neither have both.
+inline constexpr std::uint32_t kFriend = 0x80000000, kEnemy = 0x40000000;
+inline constexpr std::uint32_t kPlayerSide = 0x84100006, kMateSide = 0x84200006;
+
 // Someone else in the mission.
 struct Person {
 	std::uint32_t name = 0;  // CRC-32 of it
@@ -130,6 +134,7 @@ struct Person {
 	bool asleep = true;
 	bool restrained = false;
 	bool surrendered = false;
+	std::uint32_t side = kEnemy;
 	Stance stance = Stance::Standing;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	Mind mind{};

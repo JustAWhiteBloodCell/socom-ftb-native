@@ -8,6 +8,7 @@ import pathlib
 import struct
 import sys
 
+import check_gameplay_script as zanm
 from check_levels import parts, tree, word, world
 from check_parts import entries
 
@@ -46,7 +47,7 @@ def main():
         seen[what] += 1
         bad[what] += not ok
 
-    root, names = pathlib.Path(sys.argv[1]), {}
+    root, names, scripts = pathlib.Path(sys.argv[1]), {}, []
     for path in sorted(root.rglob("*")):
         if path.suffix.lower() == ".zdb":
             for tag, _, entry in entries(path.read_bytes()):
@@ -65,6 +66,11 @@ def main():
             for r in records(entry):
                 claim(r[1] == 0, "word 4 is zero")
                 claim(r[2] != 0 or r[3] == r[4] == 0, "a record without a first node has no others")
+                if r[15] & 15 in (0, 2) and r[2] and r[5]:
+                    claim(r[9] != 0, "one with a node and a variable that is used in way 0 or 2 has a script at 24")
+                    scripts.append((path.parent, r[9]))
+                elif r[15] & 15 in (10, 11, 13):
+                    claim(r[9] == 0, "one that is used in way 10, 11 or 13 has none")
                 totals["records"] += 1
                 totals["records that start hidden"] += bool(r[22] & HIDDEN)
                 totals["records with a second node"] += r[3] != 0
@@ -74,6 +80,12 @@ def main():
                     if r[i]:
                         totals["nodes named"] += 1
                         totals["nodes named that the directory's level has"] += r[i] in names.get(path.parent, ())
+    known = {}
+    for directory, name in scripts:
+        if directory not in known:
+            known[directory] = {h for p in directory.iterdir() if p.suffix.lower() == ".zdb" for e in raw(p.read_bytes(), b"ZANM") for h in zanm.symbols(e)}
+        totals["scripts at 24"] += 1
+        totals["scripts at 24 that the directory has the name of"] += name in known[directory]
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     for what, n in totals.items():

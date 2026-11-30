@@ -76,14 +76,13 @@ int main(int argc, char **argv) {
 		}
 		const auto people = sim::populate(mission->people, mission->regions, ground, 1, *ways);
 		const auto arms = (*library)->arms(file);
-		sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
-		sim::befriend(arsenal, mission->people);
+		const sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
 		std::size_t hostile = 0, armed = 0, onWay = 0, patrols = 0, walk = 0;
 		std::set<std::uint32_t> types;
 		for (const sim::Person &person : people) {
 			types.insert(person.type);
 			const auto body = arsenal.bodies.find(person.type);
-			const bool against = body != arsenal.bodies.end() && body->second.hostile, shoots = against && body->second.gun;
+			const bool against = sim::hostile(arsenal, person), shoots = against && body->second.gun;
 			hostile += against ? 1u : 0u;
 			armed += shoots ? 1u : 0u;
 			patrols += person.mind.route != sim::kNobody ? 1u : 0u;

@@ -95,6 +95,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.asleep);
 		archive(person.restrained);
 		archive(person.surrendered);
+		archive(person.side);
 		archive(person.stance);
 		for (auto &value : person.parts) {
 			archive(value);

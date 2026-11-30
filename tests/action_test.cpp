@@ -134,15 +134,16 @@ void testRestraining() {
 	// A friend with a name, but not others.
 	at(0, 20);
 	w.state.people[0].group = kNoGroup;
-	w.of.mission.named.assign(4, {});
-	w.of.mission.named.push_back({w.state.people[0].name, 0, "", {}, 0, true});
+	w.state.people[0].side = kFriend;
 	check(w.offer().act == Act::Restrain, "a friend");
-	w.of.mission.named.back().friendly = false;
+	w.of.teammate = w.state.people[0].name;
+	check(w.offer().act == Act::None, "the teammate");
+	w.of.teammate = 0;
+	w.state.people[0].side = kEnemy;
 	check(w.offer().act == Act::None, "no friend");
 	w.state.people[0].surrendered = true;
 	check(w.offer().act == Act::Restrain, "who surrendered");
 	w.state.people[0].surrendered = false;
-	w.of.mission.named.clear();
 	// The nearest of two.
 	at(0, 20);
 	w.state.people.push_back(w.state.people[0]);
@@ -276,6 +277,29 @@ void testUsing() {
 	check(w.state.player.acting == Act::Use && value(w.state, 300) == 0, "begun");
 	w.run({}, 62);
 	check(value(w.state, 300) == 1 && w.offer().act == Act::None, "used, once");
+	// With a script of its own, which sets that variable or does not.
+	for (const bool sets : {true, false}) {
+		near(3, 10);
+		w.of.usables[0].script = 50;
+		formats::Script script{50, false, {300, 310}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::Valve), {1, 1, 0x20B}, {}, 0, 0}}}}};
+		if (sets) {
+			script.blocks[0].commands.push_back({static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x30B}, {}, 0, 0});
+		}
+		w.of.program.scripts = {script};
+		w.restart();
+		w.of.places[9] = {-3, 5, 10};
+		w.tap();
+		w.run({}, 65);
+		check(value(w.state, 310) == 1 && value(w.state, 300) == (sets ? 1u : 0u), "a script is started for it");
+	}
+	// Those that mean something: a script asks at the variable, or they tell of what one asks at.
+	const formats::Script asks{51, true, {310, 320}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::WaitUntil), {0x300, 0}, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x202}, {}, 0, 0}}, 0, 0}}}}};
+	const formats::Usable tells{9, 300, 2, 15, 10, 50}, looked{8, 310, 2, 15, 10, 0}, neither{8, 320, 2, 15, 10, 52};
+	w.of.program.scripts.push_back(asks);
+	check(meaningful(w.of.mission, w.of.program, {tells, looked, neither}) == std::vector{tells, looked}, "those that mean something");
+	w.of.program.scripts = {asks};
+	check(meaningful(w.of.mission, w.of.program, {tells, looked, neither}) == std::vector{looked}, "without the script");
+	w.of.program.scripts.clear();
 	// What a task is about has the task's ways, and is told of too.
 	w.of.usables = {{1, 301, 2, 15, 10}, {3, 303, 11, 30, -1}};
 	w.restart();

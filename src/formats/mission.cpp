@@ -222,7 +222,6 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 
 std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std::byte> entry) {
 	constexpr std::size_t kRecords = 0x14, kRecord = 0x1BC, kLongName = 32;
-	constexpr std::uint32_t kFriendly = 0x80000000;
 	if (entry.size() < kRecords) {
 		return std::unexpected(corrupt("named characters shorter than their header"));
 	}
@@ -236,7 +235,7 @@ std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std
 		for (std::size_t i = 0; i < kLongName && entry[at + i] != std::byte{0}; ++i) {
 			name.push_back(static_cast<char>(entry[at + i]));
 		}
-		Mission::Named one{nameHash(name), le32(entry, at + 0x24), text(entry, at + 0x38), {}, le32(entry, at + 0x54), (le32(entry, at + 0x13C) & kFriendly) != 0};
+		Mission::Named one{nameHash(name), le32(entry, at + 0x24), text(entry, at + 0x38), {}, le32(entry, at + 0x54), le32(entry, at + 0x13C)};
 		for (std::size_t axis = 0; axis < 3; ++axis) {
 			one.position[axis] = std::bit_cast<float>(le32(entry, at + 0x48 + 4 * axis));
 			if (!(std::abs(one.position[axis]) < 1e6f)) {

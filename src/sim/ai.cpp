@@ -29,8 +29,7 @@ const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
 
 // Whether they do anything at all.
 bool acts(const Arsenal &arsenal, const Person &person) {
-	const Arsenal::Body *body = bodyOf(arsenal, person);
-	return body != nullptr && body->hostile && person.health > 0 && !person.restrained && !person.surrendered && !person.asleep;
+	return hostile(arsenal, person) && person.health > 0 && !person.restrained && !person.surrendered && !person.asleep;
 }
 
 void turnTo(Person &person, float heading) {
@@ -50,8 +49,7 @@ void wake(const Arsenal &arsenal, State &state) {
 	std::vector<std::pair<int, std::size_t>> most;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		Person &person = state.people[i];
-		const Arsenal::Body *body = bodyOf(arsenal, person);
-		if (body == nullptr || !body->hostile || person.health <= 0) {
+		if (!hostile(arsenal, person) || person.health <= 0) {
 			continue;
 		}
 		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
@@ -171,7 +169,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &p
 			hurt(arsenal.player, state.player, part, gun.pointsAt(away));
 		} else if (const Arsenal::Body *body = bodyOf(arsenal, state.people[foe.who]); body != nullptr) {
 			// The teammate loses as much as the player.
-			hurt(*body, state.people[foe.who], part, gun.pointsAt(away) * (body->hostile ? 1 : rules::kToPlayer));
+			hurt(*body, state.people[foe.who], part, gun.pointsAt(away) * (hostile(arsenal, state.people[foe.who]) ? 1 : rules::kToPlayer));
 		}
 	} else {
 		// Past them, on one side or the other, and on to what is behind.

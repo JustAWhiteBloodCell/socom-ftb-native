@@ -42,8 +42,7 @@ const Vector *placeOf(const Story &story, const State &state, std::size_t number
 
 bool toBeRestrained(const Story &story, const Person &person) {
 	// Or who surrendered, or a friend with a name, whom a script may wait for.
-	const auto &named = story.mission.named;
-	const bool friendly = named.size() > formats::Mission::kTeams && std::any_of(named.begin() + formats::Mission::kTeams, named.end(), [&](const formats::Mission::Named &one) { return one.friendly && one.name == person.name; });
+	const bool friendly = person.group == kNoGroup && person.name != story.teammate && (person.side & kFriend) != 0;
 	return person.health > 0 && !person.restrained && (friendly || person.surrendered || (person.group != kNoGroup && std::ranges::any_of(story.mission.tasks, [&](const formats::Mission::Task &task) {
 			   return (task.kind == kTake || task.kind == kRestrain) && task.group == person.group;
 		   })));
@@ -134,9 +133,7 @@ void finish(const Story &story, State &state) {
 		}
 		break;
 	case Act::Use:
-		if (which < story.usables.size()) {
-			state.scripts.set(story.usables[which].variable, 1);
-		}
+		use(story, state, which);
 		break;
 	case Act::None: break;
 	}

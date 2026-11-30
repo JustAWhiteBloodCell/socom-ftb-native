@@ -81,7 +81,7 @@ struct Mission {
 		std::string place;       // of the regions, or none
 		std::array<float, 3> position{};  // without a place
 		std::uint32_t way = 0;   // that they look: an eighth of a turn each, from -z to the right
-		bool friendly = false;
+		std::uint32_t side = 0;  // as a person's
 	};
 	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2;
 	std::vector<Named> named;

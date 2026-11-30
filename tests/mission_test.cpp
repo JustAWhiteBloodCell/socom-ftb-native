@@ -243,8 +243,8 @@ void testNamed() {
 	if (!read) {
 		return;
 	}
-	check(read->size() == 2 && (*read)[0].name == formats::nameHash("one") && (*read)[0].type == 70 && (*read)[0].place == "there" && (*read)[0].way == 3 && (*read)[0].friendly, "a named character");
-	check((*read)[1].name == formats::nameHash("a_name_that_is_32_letters_longXX") && (*read)[1].place.empty() && (*read)[1].position == std::array<float, 3>{4, 0, -5} && !(*read)[1].friendly, "another");
+	check(read->size() == 2 && (*read)[0].name == formats::nameHash("one") && (*read)[0].type == 70 && (*read)[0].place == "there" && (*read)[0].way == 3 && (*read)[0].side == 0x80100006, "a named character");
+	check((*read)[1].name == formats::nameHash("a_name_that_is_32_letters_longXX") && (*read)[1].place.empty() && (*read)[1].position == std::array<float, 3>{4, 0, -5} && (*read)[1].side == 0x40000000, "another");
 	hostile(good, [](const Bytes &bytes) { return formats::parseNamed(bytes).has_value(); }, "named characters", good.size());
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
 		Bytes bad = good;

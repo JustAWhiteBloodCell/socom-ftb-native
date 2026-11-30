@@ -55,9 +55,7 @@ std::optional<float> meets(const Vector &from, const Vector &way, const Vector &
 // Whether someone can be hit or locked on to. In the game those who sleep are not there at all. What wakes others than enemies is
 // not known.
 bool there(const Arsenal &arsenal, const Player &player, const Person &person) {
-	const auto body = arsenal.bodies.find(person.type);
-	const bool hostile = body != arsenal.bodies.end() && body->second.hostile;
-	return person.health > 0 && (!person.asleep || (!hostile && length(minus(person.position, player.position)) <= rules::kAwake));
+	return person.health > 0 && (!person.asleep || (!hostile(arsenal, person) && length(minus(person.position, player.position)) <= rules::kAwake));
 }
 
 struct Met {
@@ -99,8 +97,7 @@ float offAxis(const Player &player, const Person &person) {
 }
 
 bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &player, const Person &person) {
-	const Arsenal::Body *body = bodyOf(arsenal, person);
-	if (body == nullptr || !body->hostile || person.restrained || person.surrendered || !there(arsenal, player, person)) {
+	if (!hostile(arsenal, person) || person.restrained || person.surrendered || !there(arsenal, player, person)) {
 		return false;
 	}
 	const Vector eye = eyeOf(player, eyeHeight(player)), chest = chestOf(person);
@@ -469,12 +466,9 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 
 const std::optional<formats::Firearm> &weaponOf(const Arsenal &arsenal, const Player &player) { return player.second ? arsenal.second : arsenal.weapon; }
 
-void befriend(Arsenal &arsenal, const formats::Mission &mission) {
-	for (const formats::Mission::Named &one : mission.named) {
-		if (const auto body = arsenal.bodies.find(one.type); one.friendly && body != arsenal.bodies.end()) {
-			body->second.hostile = false;
-		}
-	}
+bool hostile(const Arsenal &arsenal, const Person &person) {
+	const auto body = arsenal.bodies.find(person.type);
+	return body != arsenal.bodies.end() && body->second.hostile && (person.side & kFriend) == 0;
 }
 
 void arm(const Arsenal &arsenal, State &state) {
