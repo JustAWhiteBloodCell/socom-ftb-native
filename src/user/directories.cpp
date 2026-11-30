@@ -14,9 +14,11 @@ std::optional<std::filesystem::path> below(const char *variable, const char *res
 	return std::filesystem::path(value) / rest;
 }
 
+#ifndef _WIN32
 std::optional<std::filesystem::path> either(const std::optional<std::filesystem::path> &first, const std::optional<std::filesystem::path> &second) {
 	return first ? first : second;
 }
+#endif
 
 }  // namespace
 
