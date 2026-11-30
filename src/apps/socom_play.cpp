@@ -34,6 +34,8 @@ int fail(const std::string &message) {
 	return 1;
 }
 
+constexpr int kWon = 10;  // ends with this, for socom_menu
+
 const char *const kUsage =
 	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
@@ -46,6 +48,7 @@ const char *const kUsage =
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
+	"  It ends with 10 when the mission is won.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
 
@@ -565,6 +568,10 @@ int main(int argc, char **argv) {
 			if (auto done = remake(); !done) {
 				return fail(done.error().message);
 			}
+		}
+		if (sim::over(state)) {
+			std::printf("mission won\n");
+			return kWon;
 		}
 		++pictures;
 		if (now - counted >= kCount) {

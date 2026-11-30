@@ -9,6 +9,8 @@
 //     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
 //     call NAME ARGUMENT    as a movie calls the program of the scripts
+//     finish won|left       back from the mission that is chosen on the map
+//     ask NAME              prints a variable of the program
 //     hud                   the HUD of missions. Then there is one "frame all" for each step
 //     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode, mission;
 //                           objective and choice add one
@@ -109,6 +111,8 @@ int main(int argc, char **argv) {
 	ScriptHost host;
 	std::optional<formats::Program> scripts;
 	std::vector<formats::MissionCard> missions;
+	std::map<std::uint32_t, assets::Team> teams;
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;
 	std::optional<apps::MenuProgram> program;
 	std::optional<hud::Hud> hud;
 	hud::State hudState;
@@ -163,12 +167,19 @@ int main(int argc, char **argv) {
 		} else if (kind == "scripts") {
 			auto loaded = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
 			auto list = assets::loadMissions(*tree);
-			if (!loaded || !list) {
-				return fail((!loaded ? loaded.error() : list.error()).message);
+			auto all = assets::loadTeams(*tree);
+			auto start = assets::loadVariables(*tree);
+			if (!start) {
+				return fail(start.error().message);
+			}
+			variables = std::move(*start);
+			if (!loaded || !list || !all) {
+				return fail((!loaded ? loaded.error() : !list ? list.error() : all.error()).message);
 			}
 			scripts = std::move(*loaded);
 			missions = std::move(*list);
-			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts});
+			teams = std::move(*all);
+			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts, &teams, &variables});
 		} else if (kind == "unlock") {
 			// In place of what the script does, as tools/harness/compare_ui_session.py writes into the game's.
 			const auto found = scripts ? std::ranges::find(scripts->scripts, formats::nameHash(what), &formats::Script::name) : std::vector<formats::Script>::iterator{};
@@ -198,6 +209,13 @@ int main(int argc, char **argv) {
 				return fail("no scripts");
 			}
 			program->call(what, value);
+		} else if (kind == "finish") {
+			if (!program || !together) {
+				return fail("no scripts, or no session");
+			}
+			program->finish(what == "won" ? apps::MenuProgram::Over::Won : apps::MenuProgram::Over::Left, *together);
+		} else if (kind == "ask") {
+			std::printf("value %s %s\n", what.c_str(), program ? ui::toText(program->get(what).value_or(ui::Value{std::string{}})).c_str() : "");
 		} else if (kind == "session") {
 			together.emplace();
 			if (!session.open(*together, what)) {

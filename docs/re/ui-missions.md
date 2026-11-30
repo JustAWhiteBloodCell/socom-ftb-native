@@ -43,7 +43,7 @@ The lobby of a mission follows from the map's movie, and ends with the call `gam
 movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1 and that nothing was saved.
 
 **The lobby** has four pages. "lobby": they are visited, the briefing is scrolled, and 653 of 653 frames are the same draws. The engine opens the lobby for the first mission by itself, as the question
-about saving on the way there is not the same in both. Briefing, intel, its caption and the list are the engine's own texts; **armory, command equity and how many air strikes and supply drops there are come from
+about saving on the way there is not the same in both. Briefing, intel, its caption, the list and the player's armory are the engine's own texts; **command equity and how many air strikes and supply drops there are come from
 PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the soldier of the armory, who is drawn by other means.
 
 | Page | Finding | Confidence |
@@ -58,7 +58,30 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | | `MissionInfo_Term` ends that | guess |
 | Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. The table has three more such words, whose limits are unknown | one-off |
 
-**Armory** (not in the engine): a name in the WEAP entry of `GLOBAL.ZDB` ([characters.md](characters.md)) is the text at 198 of a weapon or an attachment, for the 12 that the first mission's armory shows (one-off).
+**Armory.** `armory_UpdateArmory` fills the variables `armory_*` for who `valve_UiCharSet` says, 1 the player and 2 to 4 the characters after in the mission's CHAR entry ([characters.md](characters.md)), when
+`valve_ArmorySelDir` is 2; 0 and 1 change something, which the engine does not do.
+
+| Finding | Confidence |
+|---|---|
+| The items of one of the first four characters are five weapons, then three attachments: 56 of 56 in the 14 missions. The first two are of the classes PRIMARY and SECONDARY | confirmed, static |
+| They are shown in this order: primary, secondary, three pieces of equipment; two attachments of the primary, one of the secondary. Their names are the texts at 198 in the WEAP entry | confirmed for the player in "lobby"; the third character's by a picture (one-off) |
+| How many of a piece: the weapon's magazines ([weapons.md](weapons.md)), as `x 5` | confirmed for three of the player's; three of the third character's one-off |
+| The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
+| The picture of the soldier, `teamsummary_*` | not looked into |
+
+## After a mission
+
+Read from the disc's scripts and movies; the engine goes through it with them, and nothing of it was compared with PPSSPP.
+
+| Finding | Confidence |
+|---|---|
+| The menus' script that starts by itself looks at `ui_mission_over`: 0 opens the movie 5461F82D, 4 the campaign's lobby, anything else the movie 00E0DAB1, what a mission came to | likely |
+| That movie calls 1 a success. If `gv_MissionType` is 1 and `MissionRedeploy` 0 it starts the script `ga_MissionUnlockLogic`, and goes on to the campaign's lobby or, after some missions, to a film | likely |
+| The script finds the mission by `gv_MissionNum`, its name's digit and the place of its letter: 11 for P1a, 23 for P2c. It sets that one to 2 if it was 1, and others to 1 | the numbers and that it sets each of the 14 to 2 confirmed, static; the rest likely |
+| With the first mission won in the engine, P1a is 2 and P2a, P2b and P2c are 1 | one-off, in the engine |
+| What the game gives for a mission that was left, or lost, and that 4 is the first of these | guess |
+
+What was earned (`MissionInfo_earnedCE`, `_earnedLI`, the statistics) is empty in the engine.
 
 ## Command equity
 
