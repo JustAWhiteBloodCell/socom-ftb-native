@@ -156,8 +156,8 @@ An entry is: 0 the number of maps; from 0C the offset of each, from the entry's 
 | the end | A row table, 12 bytes for each row of z: first x, end x (16 bits each), index of the row's first cell, a word that is zero or unknown | confirmed, and the indices add up to the number of cells in all 77 |
 | before it | The cells of the rows, 4 bytes each | confirmed |
 
-A cell's low byte is FF where nobody can stand (confirmed below); other bits (25 and 26 are most common, the upper bytes look like heights or
-costs) are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name, and the 50 bytes between it and the cells, are unread.
+A cell's low byte is FF where nobody can stand (confirmed below). Bits 27 to 31 are a clearance, 0 next to walls (below; likely), bit 10 is 1
+where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). The other bits are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name, and the 50 bytes between it and the cells, are unread.
 
 | Finding | Confidence |
 |---|---|
@@ -166,7 +166,19 @@ costs) are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name,
 | Standing guards are at the middle of a cell | one-off |
 | A guard that has noticed the player runs, 69 units a second at most. After 20 s it is within 30 of them in 7 of 9 runs, and 5 of 8 in another; it varies | confirmed that it is at least half |
 | Some first go away, up to 130 units. Stance 42 is seen at that distance (a blow?) | one-off |
-| How it finds a way round things, what makes it stop, take cover, throw, and where a patrol goes | unknown |
+| How it finds its way is below. What makes it stop, take cover, throw, and where a patrol goes | unknown |
+
+### Finding the way
+
+`tools/harness/watch_gameplay_paths.py`, 3 of 3 claims, in the fifth mission, by the GOTO order on one enemy that stands still.
+
+| Finding | Confidence |
+|---|---|
+| GOTO (84) has three routines: start, each frame, end. The start answers 0 if there is no path and a pointer if there is one. The command must keep its memory between frames, or it does nothing | confirmed for the answer |
+| There is a path where the cells from here to there are joined by cells with a clearance of 1 or more: right for 359 of 400 goals; by "not FF" 275 | confirmed |
+| It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
+| Some of the 41 goals that the rule gets wrong are cells close by that are free and clear, the same each time. So there is one more rule | one-off |
+| The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
 ## Wrong turns
 
