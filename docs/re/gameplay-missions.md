@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) and `watch_gameplay_mission4.py` (16 of 16) play the next three.
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (17 of 17, with nothing drawn) play the next four.
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -16,7 +16,7 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 | Record | Offset | Meaning | Confidence |
 |---|---|---|---|
 | Objective | 30 | CRC-32 of the name of its variable | confirmed live for five |
-| | 34 | Hash, probably of a title | guess |
+| | 34 | Hash of a variable, 1 when the objective **can be done**. Its objects' own variables are 3 while it is 0, and then nothing can be used or planted at them | confirmed in the fifth mission; in three more by hand, 20 objectives without exception |
 | | 38 | Hash of a variable that makes the objective active. 1 for those the tactical map lists (one-off); 0 and then 1 for two that became active in the second mission | confirmed that they change; likely for the meaning |
 | | 3C, 40 | x and z on the map | guess |
 | | 44 | Flags: bit 0 secondary, bit 4 bonus, neither primary. 40 and 4 unknown | likely |
@@ -135,17 +135,33 @@ Between the two the mission also fails if the teammate dies (one-off).
 
 Not looked at: who else's death counts, scripts that fail a mission by themselves, and whether one that is already won can still be lost.
 
-## The fifth mission, in part (all one-off)
+## The fifth mission, as played
 
-Not finished: the demolition of a plane (kind 8, `gn_Demo_U1`) could not be done. No prompt came from about 40 places around and under it,
-some with the view raised. An airstrike beside it and one on its wing did not count, and the second one killed the player.
-Its action record has the satchel message where the crates have none, so a satchel may have to be carried (guess).
+| Step | Checked before and after |
+|---|---|
+| Photos: done with the last of three. The variable that says so also makes the plane an objective | confirmed |
+| Plane: an objective then, but its object's variable is 3 and using it is not offered. Being in the hangar's region (04883EC0) changes nothing | confirmed |
+| An object in the hangar (node BEE943C9) is used with Square. Its variable becomes 1 | confirmed |
+| A script waits for that, for the photos and for the player in the region. Then the plane's variable becomes 0, and the last objective active | confirmed |
+| Last objective: a script waits until each of five characters is dead or restrained; three of them were there. Done with the last of them | confirmed |
+| Plane: using it is offered (action 1000, on screen PLANT SATCHEL), though no satchel is carried. Its variable becomes 1 at 13.2 s, the objective 1 at 18.2 s after the press | confirmed |
+| Then the level leaves memory, 36 s after the press | confirmed |
 
-- Three photos of drugs made their objective 1, which is at the same time the variable that activates the demolition: an objective
-  can activate another one.
-- A script objective (killing a man and his guards) became 1 while it was not active.
-- The number of an area was 65537 in two of them: 1 in the low 16 bits with another bit above it.
-- Secondary: 36 guards in areas made one objective 1.
+The crew comes to the plane and kills a player who plants there, so it was killed first. On screen a countdown runs from 0:09. A satchel from the inventory that is
+laid down beside the plane goes off and does nothing to it (one-off). A script objective (killing a man and his guards) became 1 while it was not active, and 36 guards in areas made
+a secondary one 1 (one-off). Objectives that stay at 0, secondary and bonus, do not prevent the end.
+
+### Objects that can be used
+
+From reading the routines that offer the prompt, and where said from trying it. A node with a record in ACTN ([actions.md](actions.md)) is used with Square when:
+
+| Finding | Confidence |
+|---|---|
+| its variable is not 2 or 3. At the plane 0 and 1 offer it, 2 and 3 do not | one-off, at one place |
+| the crosshair is on it, and the point where is nearer on the ground than the float at 44 of its record (30 for all read), and in height than the one at 48 (-1: any) | likely |
+| the low four bits of word 3C say how it is used; 2 here, with action 1000 | likely |
+| A charge is another case: the crosshair's object must have one to take, and be nearer than 19.9 (the square below 396) in space. It has nothing to do with the variable | likely. This explains why only some hits nearer than 40 had a prompt, below |
+| Variables: 0 to be used, 1 done, 2 not used in this run, 3 not yet (above), 4 not in this mission | 0, 1 and 3 confirmed in the fifth mission; 2 and 4 likely |
 
 ## What the progress of missions 1 to 4 hangs on
 
@@ -172,7 +188,7 @@ other states of STATE, are unknown.
 | Restraining is offered within 25 units of the character and up to about 75 degrees off ahead: 33 of 33 within 24.5 and 70, none of 80 beyond 25.5 or 95. The limit angle is between 70 and 95 | confirmed |
 | It takes 2.8 s from the press to stance 3, in which the player is in stance 8 | confirmed; the stance one-off |
 | A charge is offered only if the crosshair is on the charge's own object: 64 of 69 prompts in a fit. None within 40 to 70 units | one-off for the crosshair; confirmed for the distance and for facing away |
-| Of crosshair hits less than 40 from the eye, only 64 of 104 had a prompt; why the rest did not is unknown. So this rule alone is not the game's | one-off |
+| Of crosshair hits less than 40 from the eye, only 64 of 104 had a prompt; the limit of 19.9 (*Objects that can be used*) is probably why | one-off |
 | It goes off 9.62 s after the press and its variable `gv_...` becomes 1 then | confirmed, two charges; a third one-off |
 | A press of 40 to 150 ms plants; 200 ms and more does not. A 60 ms press was taken for doing nothing | confirmed |
 
@@ -200,6 +216,7 @@ Not measured: whether walls block restraining or photos, the farthest photo, and
   higher, it lands. The button was blamed first.
 - Two guards were put to sleep for fear of failing something; nothing depended on them.
 - Mission failures during the capture were put down to the player's health; it was the teammate who died.
+- The plane was given up once: 40 places, two airstrikes. Its variable at 3 was the reason, which nobody had looked at.
 - A boat's Square prompt was looked for in vain: only the teammate can be told to disable it (from the places tried).
 - A run of the second mission's script showed things that fixed spots and single checks had hidden: another place for the map, two
   maps, a villager whose stance was missed, and once a rescue that was active before any villager was restrained (cause unknown).
