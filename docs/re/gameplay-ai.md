@@ -225,6 +225,45 @@ behind walls from the player; another one is put 40 units from the player where 
 | When it crouches: by the routine, half of the times that it reaches a place | from the routine, not counted |
 | What makes it throw is unknown, and who in other missions lacks flag 8 | unknown |
 
+## The teammate
+
+`tools/harness/watch_gameplay_teammate.py`, 21 of 21 claims with nothing drawn, in the fifth mission (the last part was changed after that and run by itself, 2 of 2). Nothing but the pad and the places of the two was
+touched; enemies near the start are dead.
+
+### Following
+
+| Finding | Confidence |
+|---|---|
+| At the start of the mission it stays where it is until the player is 57 to 76 away | confirmed, three starts |
+| Its task is of kind 8. It goes to a place 20 behind the player and 20 to the side (2 and 2 cells off), which is set while the player goes, and ahead by 0.65 s of their speed. While they stand it stays in the world, and turning does not move it | confirmed for the cells and that turning does not move it; the 0.65 from the routine |
+| Resting, it starts again only while the player goes, from about 30 away (30, 32, 41 here; 31 to 53 by hand), or when walked into | confirmed |
+| It stops when its place is nearer than 18.75 (by the routine; 5 to 25 seen) and rests 6 to 52 away from the player (33 most often) | confirmed for within 50 in 10 of 12 |
+| With its place within 67.5 (by the routine) it goes at 1.2 times the player's speed, at least a quarter of the full 65: 15.9 a second when they stand. Beyond, it runs, up to 67 | confirmed for the standing player and that it runs; 1.2 from the routine |
+| It runs upright. At rest it takes the player's stance, 2 to 2.5 s after they do, also lying | confirmed, three stances |
+| At rest it looks elsewhere, often away from where the player does | one-off |
+
+### Shooting
+
+| Finding | Confidence |
+|---|---|
+| **It holds fire from the start.** It turns to an enemy that has noticed nobody but does not shoot, 0 of 6 in 6 s, as when told to hold fire, 0 of 6 | confirmed; the turning one-off |
+| Told to fire at will it kills such an enemy at 40 to 120, within 0.5 s, 12 of 12 | confirmed |
+| Bit 17 of word 2D4 of its AI record is 1 while it holds fire | confirmed |
+| Holding fire, it still shoots **once an enemy has hit the player or the teammate**: 10 of 12 runs, 1.1 to 1.6 s later most often, never before. Control, the teammate far away: 0 of 12 | confirmed |
+| It does not join in when the player shoots near or wounds an enemy that does not shoot (16 runs) | one-off |
+| Enemies shoot at it: put before one, it is hit after 0.2 to 2.6 s, and answers 2.1 s after it was put there, having to turn by 150 degrees | one-off, 10 runs |
+
+### Orders
+
+Circle opens the menu. Left twice leads into the left list, down along it, cross gives the order; the menu takes about 2 s of taps of 0.12 s.
+
+| Finding | Confidence |
+|---|---|
+| The left list: fire at will, hold fire, follow, hold position. Up and down from the middle: move to the crosshairs, cover target; right: what it can throw, and what an object offers | from the screen |
+| Hold position: it stays, whatever the player does (0 moved, the control 113), in a task of kind 2. Follow brings it back | confirmed |
+| Cover target gives a task of kind 2 as well, with other flags | one-off |
+| Moving to the crosshairs, throwing and covering | not measured |
+
 ## The grid, and how enemies move
 
 Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
