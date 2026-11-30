@@ -142,8 +142,13 @@ void refusing() {
 	refused("a link to a file", [](const Scratch &s) { fs::create_symlink("/etc/hostname", s.path() / "bad/GAME/LINK"); });
 	refused("a link to a directory", [](const Scratch &s) { fs::create_directory_symlink("/etc", s.path() / "bad/GAME/LINK"); });
 	refused("a pipe", [](const Scratch &s) { check(::mkfifo((s.path() / "bad/GAME/PIPE").c_str(), 0600) == 0, "pipe made"); });
-	refused("a name twice", [](const Scratch &s) { s.write("bad/GAME/RUN/a.zdb", "again"); });
-	refused("a directory twice", [](const Scratch &s) { s.write("bad/game/OTHER.ZDB", "again"); });
+	// Where names that differ by case are the same file, as on most Macs, nothing can be there twice.
+	const Scratch names;
+	names.write("a", "");
+	if (!fs::exists(names.path() / "A")) {
+		refused("a name twice", [](const Scratch &s) { s.write("bad/GAME/RUN/a.zdb", "again"); });
+		refused("a directory twice", [](const Scratch &s) { s.write("bad/game/OTHER.ZDB", "again"); });
+	}
 	refused("a name no disc has", [](const Scratch &s) { s.write("bad/GAME/RUN/\xC3\xA4.ZDB", "x"); });
 	refused("a backslash", [](const Scratch &s) { s.write("bad/GAME/RUN/x\\y", "x"); });
 	refused("a file over a directory", [](const Scratch &s) {
