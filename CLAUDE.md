@@ -41,6 +41,12 @@ The design is in [docs/architecture.md](docs/architecture.md), the RE workflow i
 - No stubs that pretend to work: unsupported paths return an error that names what is missing.
 - Fix causes. If a workaround is unavoidable, record it in `docs/open-items.md`.
 
+## Working beside other sessions
+
+Other sessions work on this project at the same time. Before researching, planning or building something, take its
+capability: `tools/claim.py take NAME "what you will do"`. If it is held, do not build it under another name: ask the
+holder for what you need. Never break a claim unless the user says so. How: [docs/capabilities.md](docs/capabilities.md).
+
 ## Done means
 
 `tools/check.py` passes, behaviour changes have a test, docs match the code, and the summary says what

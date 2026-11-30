@@ -6,6 +6,7 @@
 #include "cache/store.h"
 #include "convert/texture.h"
 #include "formats/movie.h"
+#include "formats/program.h"
 #include "formats/texts.h"
 #include "formats/zdb.h"
 
@@ -29,6 +30,9 @@ struct Screens {
 
 // Its movies alone.
 [[nodiscard]] std::expected<formats::MovieLibrary, Error> loadMovies(vfs::IsoTree &tree, const std::string &file);
+
+// The scripts of the first ZANM entry of a file.
+[[nodiscard]] std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file);
 
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);

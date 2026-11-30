@@ -1,0 +1,175 @@
+#include "formats/program.h"
+
+#include <string>
+
+#include "formats/node.h"
+
+namespace socom::formats {
+
+namespace {
+
+constexpr std::size_t kHeader = 0x50, kAnimation = 0x68, kBlock = 0x1C;
+// Of the block's second word and the script's: how it starts.
+constexpr std::uint32_t kStartsWithScript = 2, kStartsWhenLoaded = 1;
+constexpr std::size_t kDeepest = 32;
+
+Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "script: " + what}; }
+
+std::uint32_t le16(std::span<const std::byte> bytes, std::size_t at) { return std::to_integer<std::uint32_t>(bytes[at]) | std::to_integer<std::uint32_t>(bytes[at + 1]) << 8; }
+
+std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::byte> entry, std::size_t at, std::size_t end, bool inside) {
+	std::vector<Command> out;
+	while (at < end) {
+		const std::size_t words = end - at >= 4 ? le16(entry, at + 2) >> 4 : 0;
+		if (words == 0 || 4 * words > end - at) {
+			return std::unexpected(corrupt("command"));
+		}
+		Command command;
+		command.number = static_cast<std::uint16_t>(le16(entry, at));
+		const std::size_t after = at + 4 * words;
+		const bool tests = command.is(Op::If) || command.is(Op::ElseIf) || command.is(Op::While) || command.is(Op::WaitUntil);
+		// Where its conditions begin, after operands.
+		const std::size_t begin = !tests ? after : at + (command.is(Op::WaitUntil) ? 12 : 8);
+		if (begin > after || (tests && inside)) {
+			return std::unexpected(corrupt("conditions"));
+		}
+		for (std::size_t k = at + 4; k < begin; k += 4) {
+			command.operands.push_back(le32(entry, k));
+		}
+		if (tests) {
+			auto conditions = parseCommands(entry, begin, after, true);
+			if (!conditions) {
+				return conditions;
+			}
+			command.conditions = std::move(*conditions);
+		}
+		out.push_back(std::move(command));
+		at = after;
+	}
+	return out;
+}
+
+// Finds where each command leads. False if they do not nest.
+bool join(std::vector<Command> &commands) {
+	struct Open {
+		bool loop;
+		std::vector<std::uint32_t> arms;    // of an If
+		std::vector<std::uint32_t> breaks;  // of a While, which is the first arm
+	};
+	std::vector<Open> open;
+	for (std::uint32_t i = 0; i < commands.size(); ++i) {
+		Command &command = commands[i];
+		const bool inIf = !open.empty() && !open.back().loop;
+		if (command.is(Op::If) || command.is(Op::While)) {
+			open.push_back({command.is(Op::While), {i}, {}});
+			if (open.size() > kDeepest) {
+				return false;
+			}
+		} else if (command.is(Op::ElseIf) || command.is(Op::Else)) {
+			if (!inIf || commands[open.back().arms.back()].is(Op::Else)) {
+				return false;
+			}
+			commands[open.back().arms.back()].next = i;
+			open.back().arms.push_back(i);
+		} else if (command.is(Op::EndIf)) {
+			if (!inIf) {
+				return false;
+			}
+			commands[open.back().arms.back()].next = i;
+			for (const std::uint32_t arm : open.back().arms) {
+				commands[arm].end = i;
+			}
+			open.pop_back();
+		} else if (command.is(Op::EndWhile)) {
+			if (open.empty() || !open.back().loop) {
+				return false;
+			}
+			commands[open.back().arms.front()].next = i;
+			command.next = open.back().arms.front();
+			for (const std::uint32_t one : open.back().breaks) {
+				commands[one].next = i;
+			}
+			open.pop_back();
+		} else if (command.is(Op::Break)) {
+			std::size_t loop = open.size();
+			while (loop > 0 && !open[loop - 1].loop) {
+				--loop;
+			}
+			if (loop == 0) {
+				// Out of something that is not known here. It then ends its block.
+				command.next = static_cast<std::uint32_t>(commands.size());
+			} else {
+				open[loop - 1].breaks.push_back(i);
+			}
+		}
+	}
+	return open.empty();
+}
+
+}  // namespace
+
+std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
+	if (entry.size() < kHeader + 4) {
+		return std::unexpected(corrupt("shorter than its header"));
+	}
+	// Some have a word more.
+	const std::size_t shift = le32(entry, 4) == 0x18 ? 4 : 0;
+	const std::size_t symbolList = le32(entry, 0x20 + shift);
+	if (!node::fits(entry, symbolList, 8)) {
+		return std::unexpected(corrupt("symbols"));
+	}
+	const std::size_t symbols = le32(entry, symbolList), symbolCount = le32(entry, symbolList + 4);
+	if (symbolCount > entry.size() / 4 || !node::fits(entry, symbols, 4 * symbolCount)) {
+		return std::unexpected(corrupt("symbols"));
+	}
+	const auto places = node::readList(entry, 0x40 + shift);
+	if (!places) {
+		return std::unexpected(places.error());
+	}
+	Program out;
+	// Hostile scripts could share what they are made of.
+	std::size_t budget = entry.size();
+	for (const std::size_t at : *places) {
+		if (!node::fits(entry, at, kAnimation)) {
+			return std::unexpected(corrupt("script outside the entry"));
+		}
+		const std::size_t own = le32(entry, at + 0x28), ownCount = le32(entry, at + 0x2C), code = le32(entry, at + 0x60), length = le32(entry, at + 0x64);
+		if (ownCount > entry.size() / 2 || !node::fits(entry, own, 2 * ownCount) || !node::fits(entry, code, length) || kAnimation + 2 * ownCount + length > budget) {
+			return std::unexpected(corrupt("script"));
+		}
+		budget -= kAnimation + 2 * ownCount + length;
+		Script script;
+		script.starts = (le32(entry, at + 4) & 0xF) == kStartsWhenLoaded;
+		for (std::size_t i = 0; i < ownCount; ++i) {
+			const std::size_t number = le16(entry, own + 2 * i);
+			if (number >= symbolCount) {
+				return std::unexpected(corrupt("symbol"));
+			}
+			script.symbols.push_back(le32(entry, symbols + 4 * number));
+		}
+		if (script.symbols.size() < 2) {
+			return std::unexpected(corrupt("no name"));
+		}
+		script.name = script.symbols[1];
+		for (std::size_t block = code; block < code + length;) {
+			const std::size_t size = node::fits(entry, block, kBlock) ? le32(entry, block + 0xC) : 0;
+			const std::size_t name = size != 0 ? le32(entry, block) : 0;
+			if (size < kBlock || size > code + length - block || name >= script.symbols.size()) {
+				return std::unexpected(corrupt("block"));
+			}
+			auto commands = parseCommands(entry, block + kBlock, block + size, false);
+			if (!commands) {
+				return std::unexpected(commands.error());
+			}
+			if (!join(*commands)) {
+				return std::unexpected(corrupt("commands that do not nest"));
+			}
+			script.blocks.push_back({script.symbols[name], (le32(entry, block + 4) & 0xFF) == kStartsWithScript, std::move(*commands)});
+			block += size;
+		}
+		out.scripts.push_back(std::move(script));
+	}
+	return out;
+}
+
+}  // namespace socom::formats

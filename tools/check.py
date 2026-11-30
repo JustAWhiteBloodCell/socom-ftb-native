@@ -5,6 +5,8 @@ import re
 import subprocess
 import sys
 
+import claim
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_BYTES = 256 * 1024
 TEXT = {".md", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".frag", ".vert", ".comp", ".patch", ""}
@@ -12,6 +14,7 @@ TEXT = {".md", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".frag", ".vert", ".c
 SCREENSHOT = re.compile(r"docs/screenshots/[a-z-]+\.png")
 SCREENSHOTS, SCREENSHOT_BYTES, SCREENSHOT_WIDTH = 6, 512 * 1024, 800
 TEXT_NAMES = {".gitignore", ".clang-format", "pre-commit"}
+SETTINGS = ".claude/settings.json"  # the hooks that every session runs
 # Simulation must not reach outward, and no module outside platform may use SDL.
 INCLUDE_RULES = [("src/sim/", re.compile(r'#include [<"](render|platform|audio|SDL|vulkan)')),
                  ("src/disc/", re.compile(r'#include [<"](vfs|formats|convert|cache|render|platform|sim|SDL|vulkan)')),
@@ -19,6 +22,7 @@ INCLUDE_RULES = [("src/sim/", re.compile(r'#include [<"](render|platform|audio|S
                  ("src/cache/", re.compile(r'#include [<"](disc|vfs|formats|convert|render|platform|sim|SDL|vulkan)')),
                  ("src/assets/", re.compile(r'#include [<"](render|platform|sim|SDL|vulkan)')),
                  ("src/convert/", re.compile(r'#include [<"](assets|render|platform|sim|SDL|vulkan)')),
+                 ("src/script/", re.compile(r'#include [<"](assets|convert|cache|render|platform|sim|ui|SDL|vulkan)')),
                  ("src/ui/", re.compile(r'#include [<"](assets|convert|cache|render|platform|sim|SDL|vulkan)')),
                  ("src/render/", re.compile(r'#include [<"](platform|sim|SDL)')),
                  ("src/", re.compile(r'#include "apps/')),
@@ -62,7 +66,7 @@ def lint(paths):
             if problem := screenshot_problem(data):
                 problems.append(f"{rel}: {problem}")
             continue
-        if path.suffix not in TEXT and path.name not in TEXT_NAMES:
+        if path.suffix not in TEXT and path.name not in TEXT_NAMES and rel != SETTINGS:
             problems.append(f"{rel}: file type not on the allow list (no game data, no binaries)")
             continue
         if len(data) > MAX_BYTES or b"\0" in data:
@@ -91,7 +95,8 @@ SDK = ["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}", "--command=sh"
 
 
 def main():
-    problems = lint(tracked())
+    repo = claim.Repo(ROOT)
+    problems = lint(tracked()) + claim.unlisted(repo, tracked()) + claim.guard(repo)
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:
@@ -99,7 +104,8 @@ def main():
     ok = (run(*SDK, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DSOCOM_SANITIZE=ON")
           and run(*SDK, "cmake", "--build", "build/check-sdk")
           and run(*SDK, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure")
-          and run(sys.executable, "-m", "unittest", "discover", "-s", "tools/harness", "-p", "test_*.py"))
+          and run(sys.executable, "-m", "unittest", "discover", "-s", "tools/harness", "-p", "test_*.py")
+          and run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py"))
     return 0 if ok else 1
 
 

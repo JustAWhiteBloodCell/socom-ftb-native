@@ -14,11 +14,12 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--list]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
+	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  --list tells which movies are open when that changes.\n";
 
 int fail(const std::string &message) {
@@ -68,6 +69,7 @@ struct Options {
 	std::string image, movie, picture;
 	long frames = -1;
 	bool list = false;
+	bool boot = false;
 	std::map<std::uint32_t, std::uint32_t> presses;
 	render::Settings settings = render::Settings::enhanced();
 };
@@ -93,6 +95,8 @@ std::optional<Options> parse(int argc, char **argv) {
 				return std::nullopt;
 			}
 			out.presses[press->first] |= press->second;
+		} else if (arg == "--boot") {
+			out.boot = true;
 		} else if (arg == "--list") {
 			out.list = true;
 		} else if (out.image.empty() && !arg.starts_with("--")) {
@@ -111,29 +115,41 @@ std::optional<Options> parse(int argc, char **argv) {
 
 // The menus as they go, a step at a time.
 struct Menus {
-	Menus(const assets::Screens &screens, const formats::Texts &texts, const Options &with) : session(screens.library, &texts), options(with) {}
+	Menus(const assets::Screens &screens, const formats::Texts &texts, apps::Worlds with, const Options &chosen)
+		: session(screens.library, &texts), options(chosen), worlds(with), program(with) {}
 
 	const ui::Session session;
 	const Options &options;
 	ui::SessionState state;
+	const apps::Worlds worlds;
 	apps::MenuProgram program;
 	std::uint32_t step = 0;
 	std::vector<std::uint32_t> told;
+	std::uint32_t empty = 0;
+	static constexpr std::uint32_t kLongestEmpty = 180;
 
 	bool start() {
 		state = {};
+		if (options.boot) {
+			program.enter(worlds.menus, state);
+			return true;
+		}
+		// As for a new profile.
+		program.call("zanim_Play", "ResetCampaignData");
 		return session.open(state, options.movie);
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
-		if (state.open.empty()) {
-			// As after choosing the campaign, where a script of the game plays a film and opens the next menu.
-			std::printf("step %u: no menu is open, as what follows is not done yet; back to %s\n", step, options.movie.c_str());
+		// Between worlds there is none for some steps.
+		empty = state.open.empty() ? empty + 1 : 0;
+		if (empty > kLongestEmpty) {
+			std::printf("step %u: no menu is open, as what follows is not done yet; back to the start\n", step);
+			empty = 0;
 			start();
 		}
 		const auto scripted = options.presses.find(step);
 		auto draws = session.step(state, pressed | (scripted == options.presses.end() ? 0 : scripted->second), program);
-		program.step();
+		program.step(session, state);
 		std::vector<std::uint32_t> open;
 		for (const ui::OpenMovie &one : state.open) {
 			open.push_back(one.hash);
@@ -156,6 +172,9 @@ struct Menus {
 		}
 		for (const auto &[what, times] : program.undone()) {
 			std::printf("  %s (%u)\n", what.c_str(), times);
+		}
+		if (program.scripts().problems > 0) {
+			std::printf("scripts: %u commands that cannot be run\n", program.scripts().problems);
 		}
 		for (const ui::OpenMovie &one : state.open) {
 			if (one.state.problems > 0) {
@@ -298,7 +317,12 @@ int main(int argc, char **argv) {
 	if (!screens || !texts) {
 		return fail((!screens ? screens.error() : texts.error()).message);
 	}
-	Menus menus(*screens, *texts, *options);
+	const auto scripts = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
+	const auto films = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
+	if (!scripts || !films) {
+		return fail((!scripts ? scripts.error() : films.error()).message);
+	}
+	Menus menus(*screens, *texts, {&*scripts, &*films}, *options);
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}

@@ -91,10 +91,11 @@ in the engine with buttons pressed and nothing given, without an unknown opcode,
 ## How movies open and close each other
 
 A walk is played by the engine from its first movie on; all that opens and closes follows from the movies' calls. All draws of all frames are compared, in order.
-`tools/harness/compare_ui_session.py`: 4 of 4 claims in three walks from lobby_Main: extras and back (412 of 414 frames), the profile and its options
-(434 of 434), and the profile's data with a question that is answered no (533 of 534). **Three frames differ and are not understood**: in two of the first walk, at the start
+`tools/harness/compare_ui_session.py`: 6 of 6 claims in five walks from lobby_Main: extras and back (412 of 414 frames), the profile and its options
+(434 of 434), the profile's data with a question that is answered no (533 of 534) and yes (494 of 494), and the campaign with its map (456 of 457); the last two with the scripts
+running ([ui-scripts.md](ui-scripts.md)). **Four frames differ and are not understood**: in two of the first walk and one of the campaign's, at the start
 of a lobby's fade, one label of the map is a line higher than PPSSPP's; in one of the last a tab lights up a frame late, as if a loop of two frames were at
-its other one (guess). The claims allow these numbers. Answering yes fits too until a script of the program ends the wait (one-off).
+its other one (guess). The claims allow these numbers.
 
 | Call | What it does | Confidence |
 |---|---|---|

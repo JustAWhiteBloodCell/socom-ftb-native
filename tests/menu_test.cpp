@@ -1,9 +1,11 @@
 // What menus get from the program, and what is pressed without a hand.
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
 #include "apps/menu.h"
 #include "apps/screen.h"
+#include "formats/names.h"
 
 using namespace socom;
 using apps::MenuProgram;
@@ -24,17 +26,20 @@ void testVariables() {
 	MenuProgram program;
 	check(!program.get("loc_x") && !program.get("valve") && !program.get("Valve_x"), "the movie's own");
 	check(!program.set("loc_x", 1.0) && program.values().size() == 6, "and not kept");
-	check(program.get("valve_x") == ui::Value{std::string{}}, "nothing yet");
+	check(program.get("valve_x") == ui::Value{0.0} && program.get("uivar_x") == ui::Value{std::string{}}, "nothing yet");
 	check(program.set("valve_x", 3.0) && program.get("valve_x") == ui::Value{3.0}, "kept");
 	check(program.get("uivar_MUSIC_VOLUME") == ui::Value{85.0}, "an option");
+	const formats::MovieLibrary none;
+	const ui::Session session(none, nullptr);
+	ui::SessionState menus;
 	for (int i = 0; i < 90; ++i) {
-		program.step();
+		program.step(session, menus);
 	}
 	check(ui::toText(*program.get("game_time")) == "1.5", "seconds");
-	program.step();
+	program.step(session, menus);
 	check(ui::toText(*program.get("game_time")) == "1.517", "to a thousandth");
 	for (int i = 0; i < 6000; ++i) {
-		program.set("valve_" + std::to_string(i), 1.0);
+		program.set("uivar_" + std::to_string(i), 1.0);
 	}
 	check(program.values().size() == 4096 && program.set("valve_x", 4.0) && program.get("valve_x") == ui::Value{4.0}, "not without end");
 }
@@ -49,6 +54,128 @@ void testCalls() {
 		program.call("zanim_Play", std::to_string(i));
 	}
 	check(program.undone().size() == 512, "not without end");
+}
+
+constexpr std::uint32_t kMovieA = 0x1111, kMovieB = 0x2222;
+
+formats::Command command(formats::Op op, const std::vector<std::uint32_t> &operands) {
+	formats::Command out;
+	out.number = static_cast<std::uint16_t>(op);
+	out.operands = operands;
+	return out;
+}
+
+// One script with these commands. Its symbols are NA, its name, and the names that follow.
+formats::Script makeScript(const std::string &name, std::vector<formats::Command> commands, const std::vector<std::string> &symbols = {}, bool starts = false) {
+	formats::Script out{formats::nameHash(name), starts, {formats::nameHash("NA"), formats::nameHash(name)}, {}};
+	for (const std::string &symbol : symbols) {
+		out.symbols.push_back(formats::nameHash(symbol));
+	}
+	out.blocks.push_back({0, true, std::move(commands)});
+	return out;
+}
+
+formats::MovieLibrary twoMovies() {
+	formats::MovieLibrary out;
+	out.movies.resize(2);
+	out.movies[0].hash = kMovieA;
+	out.movies[1].hash = kMovieB;
+	for (formats::Movie &movie : out.movies) {
+		movie.main.frames = 1;
+	}
+	return out;
+}
+
+std::size_t countOpen(const ui::SessionState &menus, std::uint32_t hash) {
+	return static_cast<std::size_t>(std::ranges::count(menus.open, hash, &ui::OpenMovie::hash));
+}
+
+void testScripts() {
+	using formats::Op;
+	const formats::MovieLibrary library = twoMovies();
+	const ui::Session session(library, nullptr);
+	formats::Program menus, films;
+	menus.scripts.push_back(makeScript("Begin", {command(Op::FlashPlay, {kMovieA})}, {}, true));
+	menus.scripts.push_back(makeScript("Swap", {command(Op::FlashStop, {kMovieA}), command(Op::FlashPlay, {kMovieB}), command(Op::FlashPlay, {0x3333})}));
+	menus.scripts.push_back(makeScript("Set", {command(Op::Valve, {2, 9, 0x20B}), command(Op::Program, {3}), command(Op::Program, {4}), command(static_cast<Op>(0x59), {})}, {"x", "ProfileHandler", "Nobody knows"}));
+	menus.scripts.push_back(makeScript("Film", {command(Op::Program, {2, 3}), command(Op::Program, {4, 0})}, {"SetMission", "ui_movie", "SwitchMenu"}));
+	menus.scripts.push_back(makeScript("Wait", {command(Op::Wait, {0x10, 999})}));
+	menus.scripts.push_back(makeScript("Away", {command(Op::Program, {2, 3}), command(Op::Program, {4, 0})}, {"SetMission", "nowhere", "SwitchMenu"}));
+	films.scripts.push_back(makeScript("Back", {command(Op::Program, {2, 3}), command(Op::Program, {4, 0})}, {"SetMission", "ui", "SwitchMenu"}, true));
+	MenuProgram program({&menus, &films});
+	ui::SessionState state;
+	program.enter(&menus, state);
+	program.step(session, state);
+	check(state.open.size() == 1 && countOpen(state, kMovieA) == 1, "what starts by itself");
+	program.call("zanim_Play", "Swap");
+	program.step(session, state);
+	check(state.open.size() == 1 && countOpen(state, kMovieB) == 1, "one closed, another opened");
+	check(program.undone().size() == 1 && program.undone().contains("missing_movie 00003333"), "and one that is not there");
+	program.call("zanim_Play", "Set");
+	program.step(session, state);
+	check(program.get("valve_x") == ui::Value{9.0}, "a script's variable");
+	check(program.undone().contains("script call ProfileHandler") && program.undone().contains("script command 00000059") && program.undone().size() == 4, "what is not done");
+	program.call("zanim_Play", "Nothing");
+	check(program.undone().contains("zanim_Play Nothing"), "no such script");
+	program.call("zanim_Play", "Wait");
+	program.call("zanim_Play", "Film");
+	program.step(session, state);
+	check(state.open.empty() && program.scripts().threads.size() == 1 && program.get("valve_x") == ui::Value{9.0}, "another world, with the same variables");
+	program.step(session, state);
+	program.step(session, state);
+	check(countOpen(state, kMovieA) == 1, "and back");
+	program.call("zanim_Play", "Away");
+	program.step(session, state);
+	check(countOpen(state, kMovieA) == 1 && program.undone().contains("script call SwitchMenu to a world that is not here"), "a world that is not here");
+
+	// Variables have 24 bits, whatever a movie sets.
+	program.set("valve_x", std::string("200"));
+	check(program.scripts().variable(formats::nameHash("x")) == 200, "from a text");
+	program.set("valve_x", -5.0);
+	check(program.get("valve_x") == ui::Value{0.0}, "not below 0");
+	program.set("valve_x", 1e300);
+	check(program.get("valve_x") == ui::Value{16777215.0}, "nor too much");
+}
+
+void testMap() {
+	using formats::Op;
+	formats::Program scripts;
+	scripts.scripts.push_back(makeScript("Open", {command(Op::Region, {formats::nameHash("One"), 0xFFFFFFFF, 1}), command(Op::Region, {formats::nameHash("Two"), 0xFFFFFFFF, 2}),
+												  command(Op::Region, {formats::nameHash("Two"), 2, 0xFF}), command(Op::Region, {formats::nameHash("Four"), 3, 0xFF}), command(Op::Region, {1})}, {"two", "four"}));
+	const formats::MovieLibrary library = twoMovies();
+	const ui::Session session(library, nullptr);
+	ui::SessionState state;
+	MenuProgram program({&scripts, nullptr});
+	const auto now = [&] { return ui::toText(*program.get("OpsMap_CurrentSelection")) + ui::toText(*program.get("OpsMap_PreviousSelection")); };
+	for (const char *what : {"One 0", "Two 1", "Three 2"}) {
+		program.call("OpsMap_SetMission", what);
+	}
+	for (const char *what : {"0 R 1", "0 L 2", "1 L 0"}) {
+		program.call("OpsMap_SetNeighbor", what);
+	}
+	check(now() == "00" && ui::toText(*program.get("OpsMap_Status0")) == "0" && ui::toText(*program.get("OpsMap_Status9")).empty(), "at first");
+	program.call("OpsMap_GoRight", "");
+	check(now() == "00", "not onto a locked one");
+	program.call("zanim_Play", "Open");
+	program.step(session, state);
+	check(ui::toText(*program.get("OpsMap_Status0")) == "1" && ui::toText(*program.get("OpsMap_Status1")) == "2" && ui::toText(*program.get("OpsMap_Status2")) == "0", "how far they are");
+	check(program.get("valve_two") == ui::Value{2.0} && program.get("valve_four") == ui::Value{0.0} && program.undone().size() == 1, "into a variable");
+	program.call("OpsMap_GoRight", "");
+	check(now() == "10", "moved");
+	program.call("OpsMap_AcknowledgeSelectionChange", "");
+	program.call("OpsMap_GoUp", "");
+	check(now() == "11", "nothing that way");
+	program.call("OpsMap_GoLeft", "");
+	program.call("OpsMap_GoLeft", "");
+	check(now() == "01", "back, and not further");
+	for (const char *bad : {"One", "One x", "One 256", "", "One -1"}) {
+		program.call("OpsMap_SetMission", bad);
+	}
+	for (const char *bad : {"", "0 R", "0 RR 1", "0 R 999", "x R 1"}) {
+		program.call("OpsMap_SetNeighbor", bad);
+	}
+	program.call("OpsMap_Other", "");
+	check(program.undone().size() == 12, "what makes no sense is told");
 }
 
 void testPresses() {
@@ -80,6 +207,8 @@ int main() {
 	testVariables();
 	testCalls();
 	testPresses();
+	testScripts();
+	testMap();
 	testScreen();
 	return failures == 0 ? 0 : 1;
 }
