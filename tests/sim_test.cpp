@@ -8,6 +8,8 @@
 
 #include <zlib.h>
 
+#include "formats/names.h"
+#include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
@@ -616,11 +618,111 @@ void testRepeats() {
 	}
 }
 
+// Two floors, 0 and 100, and a hill that is all 40 high far away.
+void testPeople() {
+	using formats::Mission;
+	using What = Mission::Slot::What;
+	const Ground ground(std::vector{plane(0), plane(100)});
+	formats::Regions regions;
+	regions.maps = {{{-500, -50, -300}, {500, 200, 300}}};
+	regions.regions = {{"one", 0, {0, 0}, {9, 9}}, {"two", 0, {10, 20}, {9, 9}}, {"one", 0, {30, 40}, {9, 9}}};
+	Mission mission;
+	mission.kinds = {{11}, {21, 22}, {31}};
+	mission.lineups = {{{0, {1, 0}}, {1, {2, 0}}}, {{2, {0, 3}}}};
+	const std::vector<std::array<std::uint16_t, 2>> cells{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, 0}, {7, 0}};
+	const auto group = [&](const std::string &name, const Mission::Slot &slot) { return Mission::Group{name, cells, {slot, {What::Kind, 2, {1, 0}}, {}}, 10}; };
+	mission.groups = {group("one", {What::Kind, 0, {2, 0}}), group("two", {What::Lineup, 0, {2, 0}}), group("two", {What::Lineup, 1, {1, 0}})};
+	const auto people = [&](std::uint64_t seed) { return populate(mission, regions, ground, seed); };
+	const auto count = [](const std::vector<Person> &all, std::uint32_t type) { return std::ranges::count(all, type, &Person::type); };
+
+	mission.areas = {{{1, 0, 0}, {0}}};
+	auto there = people(1);
+	check(there.size() == 2 && there[0].type == 11 && there[0].name == formats::nameHash("one_Dyn_0") && there[1].name == formats::nameHash("one_Dyn_1"), "a group of a kind");
+	check(!there.empty() && close(there[0].position[2], -300 + 405) && close(there[0].position[1], 0, 0.1f) && close(std::remainder(there[0].position[0] + 500 - 305, 10.0f), 0), "in the last region of its name, in the middle of a cell");
+	check(there.size() == 2 && there[0].position != there[1].position, "each in a cell of their own");
+	check(there.size() == 2 && close(std::remainder(there[0].yaw, 3.14159265f / 4), 0), "one of eight ways");
+	mission.groups[0].height = 90;
+	check(close(people(1)[0].position[1], 100, 0.1f), "on the floor that is nearest to the group's height");
+	mission.groups[0].height = 10;
+
+	mission.areas = {{{1, 0, 0}, {1}}};
+	there = people(1);
+	check(there.size() == 6 && there[0].type == 11 && there[1].type > 20 && there[2].type > 20 && there[3].type == 11, "a line-up, twice");
+	bool first = false, second = false, none = false, all = false;
+	mission.areas = {{{1, 0, 0}, {2}}};
+	for (std::uint64_t seed = 0; seed < 200; ++seed) {
+		const auto some = people(seed);
+		none |= some.empty();
+		all |= some.size() == 3;
+		check(some.size() <= 3 && count(some, 31) == static_cast<std::ptrdiff_t>(some.size()), "up to that many more");
+	}
+	check(none && all, "from none to all");
+	mission.areas = {{{1, 0, 0}, {0, 1}}};
+	for (std::uint64_t seed = 0; seed < 50; ++seed) {
+		const auto some = people(seed);
+		first |= some.size() == 2;
+		second |= some.size() == 6;
+		check(some == people(seed), "the same seed, the same people");
+	}
+	check(first && second, "one group of an area, either");
+	bool one = false, two = false, single = false, other = false;
+	mission.areas = {{{1, 0, 0}, {1}}};
+	mission.singles = {{{0, 0}, {0, 2}}};
+	for (std::uint64_t seed = 0; seed < 50; ++seed) {
+		const auto some = people(seed);
+		one |= count(some, 21) != 0;
+		two |= count(some, 22) != 0;
+		single |= count(some, 31) == 0;
+		other |= count(some, 31) == 1;
+		check(std::ranges::all_of(some, [](const Person &p) { return close(std::remainder(p.yaw, 3.14159265f / 4), 0) && std::abs(p.yaw) < 3.15f; }), "eight ways, for everyone");
+	}
+	check(one && two, "one type of a kind, any");
+	check(single && other, "one of a set, any");
+	mission.singles.clear();
+	mission.areas = {{{1, 1, 5}, {0, 1}}};
+	there = people(3);
+	check(count(there, 31) == 1 && (there.size() == 3 || there.size() == 7), "another of them as the second slot says, and nobody for the third");
+	// Where all have come from in the game: the third slot too.
+	mission.groups[0].slots[2] = mission.groups[1].slots[2] = {What::Kind, 2, {1, 0}};
+	mission.areas = {{{0, 0, 1}, {0, 1}}};
+	check(people(3).size() == 1 && count(people(3), 31) == 1, "the third slot");
+
+	mission.areas.clear();
+	mission.singles = {{{0, 1}, {1, 1}}, {{2, 2}}};
+	there = people(5);
+	check(there.size() == 2 && there[0].type > 20 && there[1].type == 31, "one of each set");
+	mission.singles.clear();
+
+	mission.groups[0].name = "nowhere";
+	mission.areas = {{{1, 0, 0}, {0}}};
+	check(people(1).empty(), "a group without a region");
+	mission.groups[0].name = "one";
+	mission.groups[0].cells.resize(1);
+	check(people(1).size() == 1, "no more than there are cells");
+	mission.groups[0].cells = cells;
+	mission.kinds[0].clear();
+	check(people(1).empty(), "a kind without types");
+	mission.kinds[0] = {11};
+	// Over nothing, as high as the group.
+	const Ground empty(std::vector<CollisionPolygon>{});
+	const auto afloat = standingPlace(mission.groups[0], {0, 0}, regions, empty);
+	check(afloat && close((*afloat)[1], 10), "over nothing");
+	regions.regions.back().map = 7;
+	check(people(1).empty(), "a map that is not there");
+	// A great many.
+	regions.regions.back().map = 0;
+	mission.groups[0].slots[0].amount = {65535, 65535};
+	mission.groups[0].cells.assign(5000, {0, 0});
+	mission.areas.assign(3, {{1, 0, 0}, {0}});
+	check(people(1).size() == kMostPeople, "no more than there can be");
+}
+
 void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true};
+	state.people = {{1, 2, {3, 4, 5}, 0.5f}, {6, 7, {8, 9, 10}, -0.5f}};
 	const auto bytes = save(state, origin);
 	const auto back = load(bytes, origin);
 	check(back && *back == state, back ? "saved and loaded" : back.error());
@@ -633,7 +735,9 @@ void testSave() {
 		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { ++s.player.tilt[0]; }, [](State &s) { ++s.player.tilt[1]; }, [](State &s) { ++s.player.tilt[2]; },
 		[](State &s) { s.player.backing = false; }, [](State &s) { s.player.across = false; },
 		[](State &s) { s.player.freeLook = false; },
-		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; }};
+		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; },
+		[](State &s) { s.people.pop_back(); }, [](State &s) { s.people.clear(); }, [](State &s) { s.people.push_back({}); }, [](State &s) { ++s.people[1].name; }, [](State &s) { ++s.people[1].type; },
+		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
 		State other = state;
 		changes[i](other);
@@ -671,6 +775,11 @@ void testSave() {
 	insane([](State &s) { s.player.position[1] = std::numeric_limits<float>::infinity(); }, "endless");
 	insane([](State &s) { s.player.position[1] = 2e6f; }, "too far");
 	insane([](State &s) { s.player.stance = static_cast<Stance>(3); }, "a stance that is none");
+	insane([](State &s) { s.people[1].position[2] = 2e6f; }, "someone too far");
+	insane([](State &s) { s.people.resize(kMostPeople + 1); }, "too many people");
+	State crowded = state;
+	crowded.people.resize(kMostPeople);
+	check(load(save(crowded, origin), origin) == crowded, "as many as there can be");
 	// Whole, but not a state: cut off, longer, and a truth that is neither.
 	const auto sealed = [](std::vector<std::byte> inside) {
 		const auto crc = crc32_z(0, reinterpret_cast<const Bytef *>(inside.data()), inside.size());
@@ -688,7 +797,7 @@ void testSave() {
 	bad.push_back(std::byte{0});
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
-	bad.back() = std::byte{2};
+	bad[bad.size() - (4 + 2 * 24) - 1] = std::byte{2};  // before the people
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
 	bad[8] = bad[9] = bad[10] = bad[11] = std::byte{0xFF};
@@ -718,5 +827,6 @@ int main() {
 	testFall();
 	testRepeats();
 	testSave();
+	testPeople();
 	return failures == 0 ? 0 : 1;
 }

@@ -1,0 +1,39 @@
+#pragma once
+
+#include <map>
+#include <set>
+
+#include "character.h"
+
+namespace socom::apps {
+
+// Shows the other people of a mission, standing. Nothing in the simulation depends on it.
+class Crowd {
+public:
+	Crowd(assets::Library &library, std::string level) : library_(&library), level_(std::move(level)) {}
+
+	// Makes sure that these can be shown. Says what could not be loaded, once for each type.
+	[[nodiscard]] std::vector<std::string> gather(std::span<const sim::Person> people);
+
+	// Goes on by a step of the simulation.
+	void step(float seconds);
+
+	struct Shown {
+		std::uint32_t type = 0;
+		convert::Model model;
+	};
+	// Whether someone can be in a picture, from a point and looking that way.
+	[[nodiscard]] static bool inSight(const sim::Person &person, const sim::Vector &eye, float yaw, float range);
+	// The models of those who can, where they are.
+	[[nodiscard]] std::vector<Shown> near(std::span<const sim::Person> people, const sim::Vector &eye, float yaw, float range) const;
+
+	const std::map<std::uint32_t, Character> &types() const { return types_; }
+
+private:
+	assets::Library *library_;
+	std::string level_;
+	std::map<std::uint32_t, Character> types_;  // one poses for all of its type
+	std::set<std::uint32_t> tried_;
+};
+
+}  // namespace socom::apps

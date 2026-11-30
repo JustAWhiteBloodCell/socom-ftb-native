@@ -114,3 +114,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   not changed since the frame before is not sent again, as through a virtual machine that is slow. Without a window the context is EGL's.
 - **D41** A character is an asset of pieces: the first has the skeleton, and what is worn or held is moved with its nodes, as `Carried` says.
   Where the weapon is comes from the animation and is part of the pose. Clothes of another climate are other textures, put in when it is loaded.
+- **D42** Who is in a mission is chosen once, from a seed, when it starts (`sim::populate`), and is part of the state from then on. The choice is ours; what can be
+  chosen is the disc's. Drawing poses one character of each type and puts its model wherever one of them stands in sight.

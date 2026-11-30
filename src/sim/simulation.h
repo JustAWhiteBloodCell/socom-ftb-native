@@ -35,10 +35,21 @@ struct Player {
 	bool operator==(const Player &) const = default;
 };
 
+// Someone else in the mission. They only stand there yet.
+struct Person {
+	std::uint32_t name = 0;  // CRC-32 of it
+	std::uint32_t type = 0;  // which of the mission's characters they are, by its name
+	Vector position{};       // of the feet
+	float yaw = 0;           // as a player's
+	bool operator==(const Person &) const = default;
+};
+inline constexpr std::size_t kMostPeople = 256;
+
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
 	Player player;
+	std::vector<Person> people;
 	bool operator==(const State &) const = default;
 };
 

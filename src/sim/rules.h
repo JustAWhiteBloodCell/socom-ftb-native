@@ -8,6 +8,7 @@
 namespace socom::sim::rules {
 
 inline constexpr float kStep = 1.0f / 60;  // ours: the game has no fixed step
+inline constexpr float kHalfTurn = 3.14159265f;
 
 // gameplay-collision.md
 inline constexpr float kBody = 6;           // radius of the sphere that stands

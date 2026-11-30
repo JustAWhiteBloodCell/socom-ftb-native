@@ -49,6 +49,7 @@ struct Weapons {
 	struct Weapon {
 		std::uint32_t name = 0;
 		std::uint32_t model = 0;  // 0: none
+		std::uint32_t sort = 0;   // as PRIMARY
 		std::vector<Point> points;
 	};
 	struct Attachment {

@@ -42,6 +42,15 @@ void fields(Archive &archive, S &state) {
 	archive(p.freeLook);
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
+	archive.length(state.people);
+	for (auto &person : state.people) {
+		archive(person.name);
+		archive(person.type);
+		for (auto &value : person.position) {
+			archive(value);
+		}
+		archive(person.yaw);
+	}
 }
 
 class Writer {
@@ -57,6 +66,7 @@ public:
 			bytes.push_back(static_cast<std::byte>(c));
 		}
 	}
+	void length(const std::vector<Person> &people) { number(people.size(), 4); }
 	template <typename T>
 	void operator()(const T &value) {
 		if constexpr (std::is_same_v<T, float>) {
@@ -93,6 +103,11 @@ public:
 			out.push_back(static_cast<char>(number(1)));
 		}
 		return out;
+	}
+	void length(std::vector<Person> &people) {
+		const std::uint64_t size = number(4);
+		good = good && size <= kMostPeople;
+		people.resize(good ? static_cast<std::size_t>(size) : 0);
 	}
 	template <typename T>
 	void operator()(T &value) {

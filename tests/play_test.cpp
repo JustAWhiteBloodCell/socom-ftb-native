@@ -7,6 +7,7 @@
 
 #include "apps/character.h"
 #include "apps/chase.h"
+#include "apps/crowd.h"
 #include "apps/overlay.h"
 #include "sim/rules.h"
 
@@ -147,6 +148,16 @@ void testCarried() {
 	check(assets::carriedPlaces(plain, pose) == std::vector{formats::node::kIdentity}, "nobody to carry it");
 }
 
+void testCrowd() {
+	sim::Person person;
+	person.position = {100, 0, 0};
+	const auto seen = [&](float yaw, float range) { return apps::Crowd::inSight(person, {}, yaw, range); };
+	check(seen(1.5707963f, 101) && seen(1.5707963f, 100) && !seen(1.5707963f, 99), "no farther than that");
+	check(!seen(-1.5707963f, 200) && seen(0, 200) && seen(3.14159f, 200) && seen(-0.1f, 200) && !seen(-0.5f, 200), "nobody behind");
+	person.position = {0, 300, 10};
+	check(!seen(0, 200), "nor far above");
+}
+
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }
 
 void testChase() {
@@ -265,6 +276,7 @@ int main() {
 	testChoose();
 	testStanding();
 	testCarried();
+	testCrowd();
 	testChase();
 	testOverlay();
 	return failures == 0 ? 0 : 1;

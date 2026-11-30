@@ -1,0 +1,281 @@
+#include <bit>
+#include <cstdio>
+#include <limits>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "formats/mission.h"
+
+using namespace socom;
+using formats::Mission;
+using Bytes = std::vector<std::byte>;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+void put(Bytes &bytes, std::size_t at, std::uint32_t value) {
+	if (bytes.size() < at + 4) {
+		bytes.resize(at + 4);
+	}
+	for (std::size_t i = 0; i < 4; ++i) {
+		bytes[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+void putFloat(Bytes &bytes, std::size_t at, float value) { put(bytes, at, std::bit_cast<std::uint32_t>(value)); }
+
+void putText(Bytes &bytes, std::size_t at, const std::string &text) {
+	for (std::size_t i = 0; i < text.size(); ++i) {
+		bytes[at + i] = static_cast<std::byte>(text[i]);
+	}
+}
+
+// Begin, end, the end again and a size, of words that come after everything that is there.
+void putVector(Bytes &bytes, std::size_t at, const std::vector<std::uint32_t> &words) {
+	const std::size_t begin = bytes.size();
+	for (std::size_t i = 0; i < words.size(); ++i) {
+		put(bytes, begin + 4 * i, words[i]);
+	}
+	const auto end = static_cast<std::uint32_t>(begin + 4 * words.size());
+	put(bytes, at, static_cast<std::uint32_t>(begin));
+	put(bytes, at + 4, end);
+	put(bytes, at + 8, end);
+	put(bytes, at + 12, static_cast<std::uint32_t>(4 * words.size()));
+}
+
+void putNested(Bytes &bytes, std::size_t at, const std::vector<std::vector<std::uint32_t>> &sets) {
+	const std::size_t begin = bytes.size();
+	bytes.resize(begin + 16 * sets.size());
+	put(bytes, at, static_cast<std::uint32_t>(begin));
+	put(bytes, at + 4, static_cast<std::uint32_t>(begin + 16 * sets.size()));
+	for (std::size_t i = 0; i < sets.size(); ++i) {
+		putVector(bytes, begin + 16 * i, sets[i]);
+	}
+}
+
+constexpr std::size_t kObjective = 0x90, kTasks = kObjective + 0xA0, kArea = kTasks + 3 * 0xF0, kGroups = kArea + 0x44, kLineup = kGroups + 2 * 0x100, kKinds = kLineup + 0x18, kEnd = kKinds + 2 * 0x38;
+
+// One objective of two sets, three tasks, one area, two groups, one line-up and two kinds.
+Bytes makeMission() {
+	Bytes out(kEnd);
+	const std::array<std::size_t, 8> starts{0x90, kObjective, kTasks, kArea, kGroups, kLineup, kKinds, kEnd};
+	for (std::size_t i = 0; i < 7; ++i) {
+		put(out, 0x1C + 16 * i, static_cast<std::uint32_t>(starts[i]));
+		put(out, 0x20 + 16 * i, static_cast<std::uint32_t>(starts[i + 1]));
+	}
+	putNested(out, kObjective + 0x60, {{0}, {1, 2}});
+	for (std::size_t i = 0; i < 3; ++i) {
+		const std::size_t task = kTasks + 0xF0 * i;
+		put(out, task + 0x78, 0x7FFFE0u | static_cast<std::uint32_t>(i == 0 ? 11 : i + 1));  // the second takes, the third restrains
+		put(out, task + 0x50, i == 0 ? 0xFFFF : 0xABCD0001);
+		put(out, task + 0x14, i == 0 ? 0xFFFF : 0x10000u + static_cast<std::uint32_t>(i - 1));
+	}
+	put(out, kArea + 4, 0x10001);
+	put(out, kArea + 8, 2);
+	put(out, kArea + 12, 3);
+	putNested(out, kArea + 0x10, {{1}, {0}});
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t group = kGroups + 0x100 * i;
+		putText(out, group + 4, i == 0 ? "first" : "a_name_of_16_abc");
+		put(out, group + 0x14, 0x41414141);  // not the name's
+		putVector(out, group + 0x30, {0x00020001, 0x00050004});
+		putFloat(out, group + 0xFC, 50);
+		for (std::size_t slot = 0; slot < 3; ++slot) {
+			put(out, group + 0x40 + 0x3C * slot, 0x00020001);
+			put(out, group + 0x44 + 0x3C * slot, 0x99990003);
+			put(out, group + 0x74 + 0x3C * slot, 0x4BAF671);
+		}
+		put(out, group + 0x40 + 0x3C, 0x00010000);
+		put(out, group + 0x74 + 0x3C, 0x4BAF675);
+		put(out, group + 0x40 + 0x78, 0x0001FFFF);
+		put(out, group + 0x74 + 0x78, 0x4BAF679);
+	}
+	putVector(out, kLineup + 4, {0, 1, 1, 0x00020000});
+	for (std::size_t i = 0; i < 2; ++i) {
+		putVector(out, kKinds + 0x38 * i + 4, {});
+		putVector(out, kKinds + 0x38 * i + (i == 0 ? 0x14 : 0x24), {0x70 + static_cast<std::uint32_t>(i), 0x80});
+		putVector(out, kKinds + 0x38 * i + (i == 0 ? 0x24 : 0x14), {});
+	}
+	return out;
+}
+
+template <typename Parse>
+void hostile(const Bytes &good, const Parse &parse, const std::string &what, std::size_t needed) {
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		const bool read = parse(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(size)));
+		check(!read || size >= needed, what + " cut off at " + std::to_string(size));
+	}
+	std::mt19937 random(11);
+	for (int i = 0; i < 20000; ++i) {
+		Bytes bad = good;
+		for (unsigned k = random() % 4 + 1; k > 0; --k) {
+			bad[random() % bad.size()] = static_cast<std::byte>(random());
+		}
+		(void)parse(bad);
+	}
+}
+
+void testMission() {
+	const Bytes good = makeMission();
+	const auto read = formats::parseMission(good);
+	check(read.has_value(), read ? "" : read.error().message);
+	if (!read) {
+		return;
+	}
+	using What = Mission::Slot::What;
+	check(read->kinds == std::vector<std::vector<std::uint32_t>>{{0x70, 0x80}, {0x71, 0x80}}, "kinds, whichever vector they use");
+	check(read->lineups.size() == 1 && read->lineups[0].size() == 2 && read->lineups[0][0].kind == 0 && read->lineups[0][0].amount.least == 1 && read->lineups[0][0].amount.more == 0 &&
+			  read->lineups[0][1].kind == 1 && read->lineups[0][1].amount.least == 0 && read->lineups[0][1].amount.more == 2, "line-ups");
+	check(read->groups.size() == 2 && read->groups[0].name == "first" && read->groups[1].name == "a_name_of_16_abc" && read->groups[0].height == 50, "groups");
+	check(read->groups[0].cells == std::vector<std::array<std::uint16_t, 2>>{{1, 2}, {4, 5}}, "cells");
+	const auto &slots = read->groups[1].slots;
+	check(slots[0].what == What::Kind && slots[0].number == 1 && slots[0].amount.least == 2 && slots[0].amount.more == 3, "a slot of a kind");
+	check(slots[1].what == What::Lineup && slots[1].number == 0 && slots[1].amount.least == 1, "a slot of a line-up");
+	check(slots[2].what == What::Nobody, "a slot of nobody");
+	check(read->areas.size() == 1 && read->areas[0].counts == std::array<std::uint32_t, 3>{1, 2, 3} && read->areas[0].groups == std::vector<std::size_t>{1, 0}, "areas");
+	check(read->singles.size() == 1 && read->singles[0].size() == 2 && read->singles[0][0].group == 1 && read->singles[0][0].kind == 0 && read->singles[0][1].kind == 1, "single people, and no task of another kind");
+	hostile(good, [](const Bytes &bytes) { return formats::parseMission(bytes).has_value(); }, "mission", kEnd + 100);
+
+	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!formats::parseMission(bad), what);
+	};
+	refused(0x2C, 0x80, "a section in the header");
+	refused(0x30, 0xFFFFFF, "a section outside");
+	refused(0x30, kObjective + 0x9C, "half an objective");
+	refused(kGroups + 0x40, 0x00010002, "a kind that is not there");
+	refused(kGroups + 0x40 + 0x3C, 0x00010001, "a line-up that is not there");
+	refused(kGroups + 0xFC, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a height that is no number");
+	refused(kTasks + 0xF0 + 0x50, 2, "a task's group that is not there");
+	refused(kTasks + 0xF0 + 0x14, 2, "a task's kind that is not there");
+	refused(kGroups + 0x34, 0xFFFFFF, "cells outside");
+	const auto inside = [&](std::size_t vector, std::size_t word, std::uint32_t value, const std::string &what) {
+		Bytes bad = good;
+		const auto start = std::to_integer<std::size_t>(good[vector]) | std::to_integer<std::size_t>(good[vector + 1]) << 8;
+		put(bad, start + 4 * word, value);
+		check(!formats::parseMission(bad), what);
+	};
+	inside(kLineup + 4, 0, 2, "a line-up of a kind that is not there");
+	{
+		const auto sets = std::to_integer<std::size_t>(good[kArea + 0x10]) | std::to_integer<std::size_t>(good[kArea + 0x11]) << 8;
+		inside(sets, 0, 2, "an area's group that is not there");
+		const auto objective = std::to_integer<std::size_t>(good[kObjective + 0x60]) | std::to_integer<std::size_t>(good[kObjective + 0x61]) << 8;
+		inside(objective, 0, 3, "an objective's task that is not there");
+	}
+	refused(kLineup + 8, 0, "a line-up that ends before it begins");
+	Bytes header = good;
+	put(header, 0x4C, 0x40);
+	put(header, 0x50, 0x40);
+	check(!formats::parseMission(header), "an empty section in the header");
+	Bytes half = good;
+	put(half, kLineup + 8, formats::parseMission(good) ? static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(good[kLineup + 4]) | std::to_integer<std::uint32_t>(good[kLineup + 5]) << 8) + 4 : 0);
+	check(!formats::parseMission(half), "half a pair of a line-up");
+	// Both groups with the same cells, as many as the entry holds.
+	Bytes shared = good;
+	for (std::size_t i = 0; i < 2; ++i) {
+		put(shared, kGroups + 0x100 * i + 0x30, 0);
+		put(shared, kGroups + 0x100 * i + 0x34, static_cast<std::uint32_t>(shared.size() / 8 * 4 + 8));
+	}
+	check(!formats::parseMission(shared), "vectors that share their words");
+	// A great many empty sets.
+	Bytes empty = good;
+	put(empty, kArea + 0x10, 0);
+	put(empty, kArea + 0x14, 0);
+	check(formats::parseMission(empty).has_value(), "an area without groups");
+}
+
+// Two maps, the first with two regions of one name.
+Bytes makeRegions() {
+	Bytes out(0x400);
+	put(out, 0, 0x100);
+	put(out, 0x28, 0x48);
+	put(out, 0x2C, 0x88);
+	for (std::size_t map = 0; map < 2; ++map) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			putFloat(out, 0x50 + 0x20 * map + 4 * axis, static_cast<float>(10 * map + axis));
+			putFloat(out, 0x5C + 0x20 * map + 4 * axis, 1000);
+		}
+	}
+	put(out, 0x100, 2);
+	put(out, 0x114, 0x140);
+	put(out, 0x118, 0x1A0);
+	put(out, 0x190, 0x200);
+	put(out, 0x194, 0x240);
+	put(out, 0x1F0, 0x240);
+	put(out, 0x1F4, 0x260);
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		const std::size_t at = 0x200 + 0x20 * i;
+		put(out, at, (i == 2 ? 1u : 0u) | (5 + i) << 6 | (8000u + i) << 19);
+		put(out, at + 4, (20 + i) << 16 | (10 + i));
+		putText(out, at + 0x10, i == 2 ? "other" : "place");
+	}
+	return out;
+}
+
+void testRegions() {
+	const Bytes good = makeRegions();
+	const auto read = formats::parseRegions(good);
+	check(read.has_value(), read ? "" : read.error().message);
+	if (!read) {
+		return;
+	}
+	check(read->maps.size() == 2 && read->maps[1].low == std::array<float, 3>{10, 11, 12} && read->maps[1].high[0] == 1000, "maps");
+	check(read->regions.size() == 3 && read->regions[1].name == "place" && read->regions[1].map == 0 && read->regions[2].map == 1, "regions");
+	check(read->regions[1].first == std::array<std::uint32_t, 2>{6, 8001} && read->regions[1].across == std::array<std::uint32_t, 2>{11, 21}, "where");
+	hostile(good, [](const Bytes &bytes) { return formats::parseRegions(bytes).has_value(); }, "regions", 0x260);
+	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!formats::parseRegions(bad), what);
+	};
+	refused(0, 0x3F0, "maps outside");
+	refused(0x28, 0x4C, "boxes elsewhere");
+	refused(0x2C, 0x8C, "half a box");
+	refused(0x2C, 0xFFFFFF48, "boxes outside");
+	refused(0x100, 3, "another number of maps");
+	refused(0x118, 0x3F0, "a map outside");
+	refused(0x194, 0x238, "half a region");
+	refused(0x194, 0x420, "regions outside");
+	refused(0x190, 0x260, "regions that end before they begin");
+	refused(0x240, 0, "a region of another map");
+	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::infinity()), "an endless box");
+	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a low side that is no number");
+	refused(0x60, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a box that is no number");
+	// A box that is cut off, of an entry that is whole besides.
+	Bytes small(0x60);
+	put(small, 0, 0x30);
+	put(small, 0x28, 0x48);
+	put(small, 0x2C, 0x68);
+	put(small, 0x30, 1);
+	check(!formats::parseRegions(small), "a box cut off");
+	Bytes later = good;
+	put(later, 0x28, 0x68);
+	put(later, 0x100, 1);
+	put(later, 0x118, 0);
+	check(!formats::parseRegions(later), "boxes that begin later");
+	// Both maps with regions up to the end: more than the entry holds. Numbers of both maps cannot be right, so the first is alone.
+	Bytes shared = good;
+	put(shared, 0x190, 0);
+	put(shared, 0x194, 0x400);
+	put(shared, 0x1F0, 0);
+	put(shared, 0x1F4, 0x400);
+	check(!formats::parseRegions(shared), "maps that share their regions");
+}
+
+}  // namespace
+
+int main() {
+	testMission();
+	testRegions();
+	return failures == 0 ? 0 : 1;
+}

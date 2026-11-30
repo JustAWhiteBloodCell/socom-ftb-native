@@ -36,8 +36,8 @@ angles fits (confirmed).
 
 The player is the first character of a mission's story file (`SP.ZDB`, `SP1.ZDB`, `SP2.ZDB`). All 14 are SEALs with the same rifle among their
 items (confirmed). In the mission the player was an instance of that model with exactly that gear, each piece on its mount (confirmed). One
-piece, the satchel, was hidden. The teammate's gear was not the second character's list; equipment can be changed before a
-mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess).
+piece, the satchel, was hidden. The teammate is the third character ([people.md](people.md)). Equipment can be changed before a
+mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess). Characters of other types have models 0 and lists that repeat one entry: room for such equipment (guess).
 
 ## WEAP entry, in GLOBAL.ZDB
 
@@ -46,7 +46,7 @@ mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess).
 | 64 | Begin and end of a list of weapons | confirmed |
 | 94 | Begin and end of a list of attachments, 19 | confirmed |
 
-Both: name at 190, own offset at 194. A weapon has its model at 1A0 (an object of `GLOBAL.ZDB`, or 0), its class at 1A4 (likely) and a
+Both: name at 190, own offset at 194. A weapon has its model at 1A0 (an object of `GLOBAL.ZDB`, or 0), its class at 1A4, as the CRC-32 of `PRIMARY` or `SECONDARY` (confirmed for those that people hold) and a
 list of points at 1E0. An attachment has its model at 19C (17 of 19 in `GLOBAL.ZDB`).
 
 A point is 20 bytes: its own offset, the number of an attachment (its place in the list at 94), a position and three angles (confirmed layout; live
