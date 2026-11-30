@@ -16,7 +16,7 @@ whoever takes it, with `tools/claim.py`, before researching, planning or writing
 - `tools/claim.py break NAME "the user's words"` ends another's claim. Only the user decides that. It is logged.
 
 Words: a goal is about a capability if it has all the words of one of its entries, each as the start of a word.
-Paths: `*` matches anything. Files under `shared` need no claim: change few lines, and expect to merge.
+Paths: `*` matches anything. Files under `shared` need no claim: change few lines, and expect conflicts when you rebase.
 
 | Capability | Words | Paths |
 |---|---|---|

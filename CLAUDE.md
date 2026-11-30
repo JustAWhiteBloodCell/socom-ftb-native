@@ -47,6 +47,9 @@ Other sessions work on this project at the same time. Before researching, planni
 capability: `tools/claim.py take NAME "what you will do"`. If it is held, do not build it under another name: ask the
 holder for what you need. Never break a claim unless the user says so. How: [docs/capabilities.md](docs/capabilities.md).
 
+History is a straight line: no merge commits. Bring `main` into a branch with `git rebase main`, then run `tools/check.py`
+yourself, as hooks do not run in a rebase. `main` only moves by fast-forward. Never rebase what is on `main`.
+
 ## Done means
 
 `tools/check.py` passes, behaviour changes have a test, docs match the code, and the summary says what
