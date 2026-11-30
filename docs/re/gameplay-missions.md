@@ -157,7 +157,18 @@ INVALIDATE_ANIMATION, BREAK, SIGNAL, TEAM, MAP and OBJECT_ACTIVE_STATE.
 | It goes off 9.62 s after the press and its variable `gv_...` becomes 1 then | confirmed, two charges; a third one-off |
 | A press of 40 to 150 ms plants; 200 ms and more does not. A 60 ms press was taken for doing nothing | confirmed |
 
-Not measured: picking up (a tap of Square close by, about 8 to 15 units, done by trying), photos, and whether walls block restraining.
+`tools/harness/watch_gameplay_intel.py`, 10 of 10 claims, in the second mission, on the intel and photos one start had:
+
+| Finding | Confidence |
+|---|---|
+| Action 1000 is taking intel. At level view it is offered if the place is 0 to 28 units ahead of the player and at most 6.5 to either side of a line 3 to the right: 124 of 130. Only its distance explains 87 | confirmed |
+| From the view raised or lowered by up to 36 degrees the same; at 48 down about half as often, at 60 a quarter | one-off |
+| A weapon on the floor has actions 400000 and 800000 and comes before the intel | one-off |
+| 08D3EB58 is 1 while the light of the binoculars is green | one-off for the light; confirmed that it changes with the aim |
+| It is green when the picture is near the middle of the view: for one picture within 4 to 7 degrees sideways at 45 and 60 away, for the other up to 13, and in a band of 15 degrees or more up and down (the sweep was cut at the top). At 30 degrees to the side it never is | confirmed for two pictures; whether it is the picture's own outline is a guess |
+| How far it works: 80 away did | one-off |
+
+Not measured: whether walls block restraining or photos, the farthest photo, and pick-ups other than intel.
 
 ## Wrong turns
 
