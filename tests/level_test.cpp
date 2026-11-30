@@ -242,6 +242,7 @@ void testActions() {
 		}
 		put(good, at + 0x58, words[i][3]);
 	}
+	check(parseUsables(good).has_value(), "what can be used");
 	const auto hidden = parseHiddenAtStart(good);
 	check(hidden && *hidden == std::set<std::uint32_t>{1, 4}, "hidden at start");
 	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
@@ -275,6 +276,7 @@ void testActions() {
 		bytes[random() % 0x40] = static_cast<std::byte>(random());
 		bytes.resize(random() % 4 == 0 ? random() % bytes.size() : bytes.size());
 		(void)parseHiddenAtStart(bytes);
+		(void)parseUsables(bytes);
 	}
 }
 

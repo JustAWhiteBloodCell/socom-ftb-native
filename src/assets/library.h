@@ -11,6 +11,7 @@
 #include "convert/model.h"
 #include "convert/pose.h"
 #include "convert/texture.h"
+#include "formats/actions.h"
 #include "formats/ai_grid.h"
 #include "formats/animset.h"
 #include "formats/characters.h"
@@ -114,6 +115,8 @@ public:
 		formats::Firearms firearms;
 	};
 	[[nodiscard]] std::expected<Arms, Error> arms(const std::string &level);
+	// What of a mission's level can be used.
+	[[nodiscard]] std::expected<std::vector<formats::Usable>, Error> usables(const std::string &level);
 	// What weapons show when they are used, and what is struck by its number.
 	struct Effects {
 		formats::WeaponEffects weapons;

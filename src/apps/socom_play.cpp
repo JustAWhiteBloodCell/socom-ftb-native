@@ -349,7 +349,12 @@ int main(int argc, char **argv) {
 			if (!places) {
 				return fail(places.error().message);
 			}
-			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places)};
+			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places), {}};
+			auto usables = library.usables(*levelFile);
+			if (!usables) {
+				return fail(usables.error().message);
+			}
+			story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}

@@ -245,6 +245,66 @@ void testCharges() {
 	check(w.state.handled == std::vector<std::uint32_t>{3} && w.state.charges.size() == 1, "one after another, and what is none is nothing");
 }
 
+void testUsing() {
+	World w;
+	const auto near = [&](float right, float ahead, float up = 5, std::uint32_t how = 2) {
+		w.of.usables = {{9, 300, how, 15, 10}};
+		w.restart();
+		w.of.places[9] = {-right, up, ahead};
+		return w.offer() == Offer{Act::Use, 0};
+	};
+	check(near(3, 10) && !near(3, 16) && !near(3, -1) && !near(12, 5) && !near(3, 10, 12) && !near(3, 10, 5, 11), "in reach, and of a sort that is known");
+	check(near(3, 10), "so it is");
+	for (const std::uint32_t no : {1u, 2u, 3u}) {
+		w.state.scripts.set(300, no);
+		check(w.offer().act == Act::None, "not when its variable is " + std::to_string(no));
+	}
+	near(3, 10, 5, 0);
+	w.tap();
+	check(w.state.player.acting == Act::Use && value(w.state, 300) == 0, "begun");
+	w.run({}, 62);
+	check(value(w.state, 300) == 1 && w.offer().act == Act::None, "used, once");
+	// What a task is about has the task's ways, and is told of too.
+	w.of.usables = {{1, 301, 2, 15, 10}, {3, 303, 11, 30, -1}};
+	w.restart();
+	w.of.places[1] = {-3, 5, 10};
+	check(w.offer() == Offer{Act::Intel, 1}, "a task's");
+	w.tap();
+	w.run({}, 62);
+	check(value(w.state, 101) == 1 && value(w.state, 301) == 1, "both");
+	w.state.charges = {{3, 0.1f}};
+	w.run({}, 10);
+	check(value(w.state, 303) == 1, "a charge's");
+	// Not until the objective can be done.
+	w.of.places[3] = {-4, 5, 20};
+	w.of.places[1] = {0, 5, 500};
+	w.of.mission.objectives[0].possible = 400;
+	w.restart();
+	check(value(w.state, 400) == 1 && w.offer() == Offer{Act::Charge, 3}, "possible from the start, as no script says otherwise");
+	w.state.scripts.set(400, 0);
+	check(w.offer().act == Act::None, "not possible");
+	w.state.scripts.set(400, 1);
+	check(w.offer() == Offer{Act::Charge, 3}, "possible");
+	formats::Command makes;
+	makes.number = static_cast<std::uint16_t>(formats::Op::Valve);
+	makes.operands = {0, 1, 0x20B};
+	w.of.program.scripts = {{7, false, {400, 302}, {{1, false, {makes}}}}};
+	w.restart();
+	check(value(w.state, 400) == 0 && w.offer().act == Act::None, "a script will say");
+	w.of.mission.objectives[0].possibleFromStart = true;
+	w.restart();
+	check(value(w.state, 400) == 1, "from the start");
+	// What scripts look at, and what tasks are about.
+	formats::Command looks = makes;
+	looks.operands = {1, 1, 0x202};
+	formats::Command when;
+	when.number = static_cast<std::uint16_t>(formats::Op::WaitUntil);
+	when.conditions = {looks};
+	w.of.program.scripts[0].blocks[0].commands.push_back(when);
+	const auto kept = meaningful(w.of.mission, w.of.program, {{50, 302, 2, 15, 10}, {51, 400, 2, 15, 10}, {3, 303, 2, 15, 10}});
+	check(kept.size() == 2 && kept[0].variable == 302 && kept[1].node == 3, "what means something");
+}
+
 void testPhotos() {
 	World w;
 	Input open;
@@ -357,6 +417,7 @@ int main() {
 	testRestraining();
 	testFinding();
 	testCharges();
+	testUsing();
 	testPhotos();
 	testRuns();
 	return failures == 0 ? 0 : 1;

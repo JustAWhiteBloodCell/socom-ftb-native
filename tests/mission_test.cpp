@@ -75,6 +75,7 @@ Bytes makeMission() {
 	putNested(out, kObjective + 0x60, {{0}, {1, 2}});
 	put(out, kObjective + 0x30, 0xA1);
 	put(out, kObjective + 0x38, 0xA2);
+	put(out, kObjective + 0x34, 0xA4);
 	put(out, kObjective + 0x7C, 0xA3);
 	put(out, kObjective + 0x44, 0x48);
 	put(out, kObjective + 0x98, 0x206);
@@ -167,7 +168,7 @@ void testMission() {
 		return formats::parseMission(other)->objectives[0];
 	};
 	const Mission::Objective &o = read->objectives[0];
-	check(o.variable == 0xA1 && o.active == 0xA2 && o.then == 0xA3 && o.primary && o.last && o.fromStart && o.atEnd && o.sets == std::vector<std::vector<std::size_t>>{{0}, {1, 2}}, "objectives");
+	check(o.variable == 0xA1 && o.active == 0xA2 && o.then == 0xA3 && o.possible == 0xA4 && o.possibleFromStart && o.primary && o.last && o.fromStart && o.atEnd && o.sets == std::vector<std::vector<std::size_t>>{{0}, {1, 2}}, "objectives");
 	check(!flagged(1, 0x206).primary && !flagged(0x10, 0x206).primary && !flagged(0x40, 0x206).last && !flagged(0x40, 0x202).atEnd, "their flags");
 	check(!flagged(8, 0x20E).atEnd && flagged(8, 0x202).atEnd && !flagged(8, 0x202).fromStart && !flagged(0, 0x204).fromStart && !flagged(0, 0x22E).fromStart && flagged(0, 0x20E).fromStart, "and when they are active");
 	hostile(good, [](const Bytes &bytes) { return formats::parseMission(bytes).has_value(); }, "mission", kEnd + 100);

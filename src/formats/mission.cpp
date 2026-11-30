@@ -191,9 +191,9 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 			return std::unexpected(sets.error());
 		}
 		constexpr std::uint32_t kSecondary = 1, kBonus = 0x10, kLast = 8;          // of word 44
-		constexpr std::uint32_t kStarts = 2 | 4, kByScript = 8, kNotYet = 0x20;  // of word 98
+		constexpr std::uint32_t kStarts = 2 | 4, kByScript = 8, kNotYet = 0x20, kPossible = 4;  // of word 98
 		const std::uint32_t flags = in.word(at + 0x44), more = in.word(at + 0x98);
-		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, (more & (kStarts | kNotYet)) == kStarts,
+		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, (more & (kStarts | kNotYet)) == kStarts,
 								  (flags & kLast) != 0 && (more & kByScript) == 0, *sets});
 		for (const std::vector<std::size_t> &set : *sets) {
 			std::vector<Mission::Single> singles;

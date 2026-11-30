@@ -334,6 +334,24 @@ std::expected<Library::Effects, Error> Library::effects(const std::string &level
 	return Effects{std::move(*shown), std::move(*names)};
 }
 
+std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {
+	std::vector<formats::Usable> out;
+	for (const std::string &file : files()) {
+		if (directoryOf(file) != directoryOf(level)) {
+			continue;
+		}
+		const auto entries = ofType(file, "ACTN");
+		for (const auto &entry : entries ? *entries : std::vector<std::vector<std::byte>>{}) {
+			const auto some = formats::parseUsables(entry);
+			if (!some) {
+				return std::unexpected(some.error());
+			}
+			out.insert(out.end(), some->begin(), some->end());
+		}
+	}
+	return out;
+}
+
 Asset Library::pictures(std::span<const std::uint32_t> hashes) {
 	Asset out;
 	for (const std::uint32_t hash : hashes) {

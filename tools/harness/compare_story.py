@@ -14,6 +14,7 @@ import sys
 
 import watch_gameplay_common as game
 from psp import ROOT, launch
+from watch_gameplay_mission import CHARACTERS, name_hash
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
@@ -54,12 +55,14 @@ def running_scripts(memory, run, folder, common):
 def engine(disc, program, folder, seconds):
     out = subprocess.run(["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}", f"--filesystem={disc}:ro", "--env=XDG_CACHE_HOME=/tmp", f"--command={program}",
                           "org.freedesktop.Sdk", str(disc), folder, f"{seconds:.3f}"], check=True, capture_output=True, text=True).stdout
-    blocks = collections.defaultdict(list)
+    blocks, people = collections.defaultdict(list), set()
     for line in out.splitlines():
+        if line.startswith("person "):
+            people.add(int(line.split()[1], 16))
         if line.startswith("block "):
             _, number, name, _, runs, status, position = line.split()
             blocks[int(number)].append((int(name, 16), int(runs), int(status), int(position)))
-    return blocks
+    return blocks, people
 
 
 def main(disc, states, extracted, program):
@@ -88,7 +91,9 @@ def main(disc, states, extracted, program):
                         kinds += kind != WAITS
                         waits += kind != WAITS and at in (RUNNING, ENDED)
             seconds = max(x[3] for x in automatic)
-            ours = engine(disc, program, folder, seconds)
+            ours, people = engine(disc, program, folder, seconds)
+            first, last = game.u32(psp, CHARACTERS), game.u32(psp, CHARACTERS + 4)
+            there = {name_hash(psp, at) for at in struct.unpack(f"<{(last - first) // 4}I", psp.read(first, last - first))}
             right = total = 0
             elsewhere = set()
             for number, (name, _, at, _, parts, _) in enumerate(live):
@@ -107,9 +112,14 @@ def main(disc, states, extracted, program):
                     right += same
                     if not same:
                         elsewhere.add(number)
+            # Who is in a run is chosen when it starts, and what asks about people who are in only one of the two goes different ways.
+            chance = {n for n in elsewhere if (there ^ people) & set(live[n][5])}
+            elsewhere -= chance
+            print(f"      left out, as they name people who are in one of the two runs only: {len(chance)}")
+            claims.check(len(chance) < 6, f"{folder}: control, those are few")
             claims.check(len(elsewhere) <= allowed and total > 15,
                          f"{folder}: after {seconds:.1f} s {right} of {total} blocks are at the same command; scripts that differ: {len(elsewhere)} of {len(live)}")
-            shifted = engine(disc, program, folder, 0)
+            shifted, _ = engine(disc, program, folder, 0)
             moved = sum(a[1:] != b[1:] for n in ours for a, b in zip(ours[n], shifted.get(n, [])))
             claims.check(moved > 5, f"{folder}: control, at the start {moved} of the engine's blocks are elsewhere")
     claims.check(started == begun > 40, f"{started} of {begun} scripts with 1 in word 4 have started by themselves")

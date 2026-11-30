@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <set>
 #include <string>
 #include <cmath>
 #include <optional>
@@ -83,14 +84,17 @@ public:
 		if (command.is(Op::Parameter)) {
 			const auto who = target(script, operand(command, 3), operand(command, 4));
 			const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
+			if ((parameter == kHealth || parameter == kAsleep) && (!who || (*who == 0 && parameter == kAsleep))) {
+				return true;  // of who is not there, whatever is asked; nor does the player sleep or not
+			}
 			std::optional<bool> known;
 			if (parameter == kHealth) {
-				known = compared(operation, who ? health(*who) : 0, std::bit_cast<float>(operand(command, 2)));
+				known = compared(operation, health(*who), std::bit_cast<float>(operand(command, 2)));
 			} else if (parameter == kAsleep) {
-				known = compared(operation, who && asleep(*who) ? 1u : 0u, operand(command, 2));
+				known = compared(operation, asleep(*who) ? 1u : 0u, operand(command, 2));
 			}
 			if (known) {
-				return who && *known;
+				return *known;
 			}
 		}
 		// Not known: not true.
@@ -242,7 +246,52 @@ void fail(const Story &story, State &state) {
 	}
 }
 
+// Calls f with each VALVE: the variable, its value and what is done with it.
+template <typename F>
+void valves(const Script &script, const std::vector<Command> &commands, F &&f) {
+	for (const Command &command : commands) {
+		const std::uint32_t symbol = operand(command, 0);
+		if (command.is(Op::Valve) && symbol < script.symbols.size()) {
+			f(script.symbols[symbol], operand(command, 1), operand(command, 2) & 0xFF);
+		}
+		for (const Command &condition : command.conditions) {
+			const std::uint32_t own = operand(condition, 0);
+			if (condition.is(Op::Valve) && own < script.symbols.size()) {
+				f(script.symbols[own], operand(condition, 1), operand(condition, 2) & 0xFF);
+			}
+		}
+	}
+}
+
+template <typename F>
+void valves(const formats::Program &program, F &&f) {
+	for (const Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			valves(script, block.commands, f);
+		}
+	}
+}
+
+bool becomesOne(const formats::Program &program, std::uint32_t variable) {
+	constexpr std::uint32_t kSet = 0xB;
+	bool out = false;
+	valves(program, [&](std::uint32_t name, std::uint32_t what, std::uint32_t how) { out = out || (name == variable && what == 1 && how == kSet); });
+	return out;
+}
+
 }  // namespace
+
+std::vector<formats::Usable> meaningful(const Mission &mission, const formats::Program &program, std::vector<formats::Usable> all) {
+	constexpr std::uint32_t kLastTest = 8;
+	std::set<std::uint32_t> looked;
+	valves(program, [&](std::uint32_t name, std::uint32_t, std::uint32_t how) {
+		if (how <= kLastTest) {
+			looked.insert(name);
+		}
+	});
+	std::erase_if(all, [&](const formats::Usable &one) { return !looked.contains(one.variable) && std::ranges::find(mission.tasks, one.node, &Mission::Task::node) == mission.tasks.end(); });
+	return all;
+}
 
 std::uint32_t value(const State &state, std::uint32_t variable) { return state.scripts.variable(variable); }
 
@@ -299,6 +348,10 @@ void begin(const Story &story, State &state) {
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		state.scripts.set(objective.variable, value(state, objective.variable));
 		state.scripts.set(objective.active, objective.fromStart ? 1 : value(state, objective.active));
+		// Those that no script makes possible are so from the start too: what else could is not known.
+		if (objective.possible != 0 && (objective.possibleFromStart || !becomesOne(story.program, objective.possible))) {
+			state.scripts.set(objective.possible, 1);
+		}
 	}
 	// As the game has them in every mission, whatever was done before.
 	for (const std::uint32_t name : {0x17C97491u, 0x3925310Eu, 0x94FB1CEDu}) {

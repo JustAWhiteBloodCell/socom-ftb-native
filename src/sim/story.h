@@ -3,6 +3,7 @@
 #include <map>
 #include <optional>
 
+#include "formats/actions.h"
 #include "formats/mission.h"
 #include "formats/program.h"
 #include "sim/simulation.h"
@@ -16,8 +17,12 @@ struct Story {
 	formats::Program program;
 	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;  // and what they start with
 	std::map<std::uint32_t, Vector> places;  // of the level's nodes, by their hash
+	std::vector<formats::Usable> usables;    // that mean something to it
 	std::uint32_t teammate = 0;  // by the name's hash, or 0
 };
+
+// Of what a level has, what a mission is about or what its scripts look at.
+[[nodiscard]] std::vector<formats::Usable> meaningful(const formats::Mission &mission, const formats::Program &program, std::vector<formats::Usable> all);
 
 // How often a step met a command that does nothing here, by its number.
 using Skipped = std::map<std::uint16_t, std::uint64_t>;

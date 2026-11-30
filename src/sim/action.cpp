@@ -33,6 +33,9 @@ const Vector *placeOf(const Story &story, const State &state, std::size_t number
 		std::ranges::contains(state.charges, static_cast<std::uint32_t>(number), &Charge::task)) {
 		return nullptr;
 	}
+	if (!possible(story, state, number)) {
+		return nullptr;
+	}
 	const auto found = story.places.find(task.node);
 	return found == story.places.end() ? nullptr : &found->second;
 }
@@ -60,6 +63,37 @@ Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act ac
 		}
 	}
 	return out;
+}
+
+// What is nobody's task, but a script's matter.
+Offer toUse(const Story &story, const State &state) {
+	Offer out;
+	float best = 0;
+	for (std::size_t i = 0; i < story.usables.size(); ++i) {
+		const formats::Usable &one = story.usables[i];
+		const auto place = story.places.find(one.node);
+		const bool known = one.how == 0 || one.how == 2;
+		if (!known || place == story.places.end() || value(state, one.variable) != 0 || std::ranges::find(story.mission.tasks, one.node, &formats::Mission::Task::node) != story.mission.tasks.end()) {
+			continue;
+		}
+		const Seen at = seen(state.player, place->second);
+		const bool inReach = at.ahead >= 0 && at.away() <= one.radius && std::abs(at.right - rules::kPickRight) <= rules::kPickAside && std::abs(at.up) <= (one.height >= 0 ? one.height : rules::kReachUp);
+		if (inReach && (out.act == Act::None || at.away() < best)) {
+			best = at.away();
+			out = {Act::Use, static_cast<std::uint32_t>(i)};
+		}
+	}
+	return out;
+}
+
+// That an object has had done to it what can be.
+void done(const Story &story, State &state, std::uint32_t task) {
+	const std::uint32_t node = task < story.mission.tasks.size() ? story.mission.tasks[task].node : 0;
+	for (const formats::Usable &one : story.usables) {
+		if (node != 0 && one.node == node) {
+			state.scripts.set(one.variable, 1);
+		}
+	}
 }
 
 Offer toPhotograph(const Ground &ground, const Story &story, const State &state) {
@@ -93,6 +127,12 @@ void finish(const Story &story, State &state) {
 	case Act::Photo:
 		if (state.handled.size() < kMostHandled) {
 			state.handled.push_back(which);
+			done(story, state, which);
+		}
+		break;
+	case Act::Use:
+		if (which < story.usables.size()) {
+			state.scripts.set(story.usables[which].variable, 1);
 		}
 		break;
 	case Act::None: break;
@@ -104,12 +144,24 @@ float takes(Act act) {
 	switch (act) {
 	case Act::Restrain: return rules::kRestraining;
 	case Act::Charge: return rules::kPlanting;
-	case Act::Intel: return rules::kPicking;
+	case Act::Intel:
+	case Act::Use: return rules::kPicking;
 	default: return 0;
 	}
 }
 
 }  // namespace
+
+bool possible(const Story &story, const State &state, std::size_t task) {
+	bool any = false, now = false;
+	for (const formats::Mission::Objective &objective : story.mission.objectives) {
+		if (std::ranges::any_of(objective.sets, [&](const std::vector<std::size_t> &set) { return std::ranges::contains(set, task); })) {
+			any = true;
+			now = now || objective.possible == 0 || value(state, objective.possible) == 1;
+		}
+	}
+	return !any || now;
+}
 
 Offer offered(const Ground &ground, const Story &story, const State &state) {
 	const Player &player = state.player;
@@ -136,6 +188,10 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	out = nearest(story, state, kPickUp, Act::Intel, [](const Seen &at, const Vector &) {
 		return at.ahead >= 0 && at.ahead <= rules::kPickReach && std::abs(at.right - rules::kPickRight) <= rules::kPickAside && std::abs(at.up) <= rules::kReachUp;
 	});
+	if (out.act != Act::None) {
+		return out;
+	}
+	out = toUse(story, state);
 	if (out.act != Act::None) {
 		return out;
 	}
@@ -177,6 +233,7 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 		charge.left -= rules::kStep;
 		if (charge.left <= 0 && charge.task < story.mission.tasks.size() && state.handled.size() < kMostHandled) {
 			state.handled.push_back(charge.task);
+			done(story, state, charge.task);
 		}
 	}
 	std::erase_if(state.charges, [](const Charge &charge) { return charge.left <= 0; });

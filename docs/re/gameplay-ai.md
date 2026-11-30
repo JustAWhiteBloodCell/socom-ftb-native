@@ -24,7 +24,7 @@ more, 6 at most, B set; others by that code, `likely`), the low half a parameter
 | 7 | 2 for the teammate, 0 for the others asked | one-off |
 | F, 10, 11, 1B, 1E | Set by scripts, unknown | unknown |
 
-Conditions on the player that its parameters lack seem to answer true (one-off).
+Conditions on the player that its parameters lack seem to answer true (one-off): asleep is 0 and is 1. So it is of a character that is not there, by name or index: health equal to 0, to 1 and over 0.5 are all true, asleep too, and no INSTATE is (one-off, the game's own routine, two missions).
 
 ## INREGION (92)
 

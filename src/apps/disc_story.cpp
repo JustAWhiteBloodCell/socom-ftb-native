@@ -48,7 +48,7 @@ std::size_t wordsBefore(const formats::Block &block, std::size_t command) {
 
 // Whether there was anything to do for a task.
 bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &state, const Mission::Task &task) {
-	if (!state.scripts.variables.contains(task.variable) || sim::value(state, task.variable) == 1) {
+	if (task.variable != 0 && (!state.scripts.variables.contains(task.variable) || sim::value(state, task.variable) == 1)) {
 		return false;
 	}
 	switch (task.kind) {
@@ -91,7 +91,10 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 		return some;
 	}
 	default:
-		// With hands: not in the engine yet.
+		// With hands, where it can be.
+		if (!sim::possible(story, state, static_cast<std::size_t>(&task - story.mission.tasks.data()))) {
+			return false;
+		}
 		state.scripts.set(task.variable, 1);
 		return true;
 	}
@@ -104,6 +107,7 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 		}
 	};
 	wait(2);
+	bool sweptInVain = false;
 	for (int round = 0; round < 60 && !sim::over(state); ++round) {
 		bool did = false;
 		for (std::size_t i = 0; i < story.mission.objectives.size() && !did; ++i) {
@@ -133,7 +137,43 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 				}
 			}
 		}
-		wait(did ? 5 : 12);
+		// Then what can be used, one after another, and where regions are that scripts wait in.
+		for (std::size_t i = 0; i < story.usables.size() && !did; ++i) {
+			const formats::Usable &one = story.usables[i];
+			const bool task = std::ranges::find(story.mission.tasks, one.node, &Mission::Task::node) != story.mission.tasks.end();
+			if (!task && (one.how == 0 || one.how == 2) && story.places.contains(one.node) && sim::value(state, one.variable) == 0) {
+				state.scripts.set(one.variable, 1);
+				std::printf(" used");
+				did = true;
+			}
+		}
+		const auto all = [&] {
+			std::vector<std::uint32_t> out;
+			for (const Mission::Objective &objective : story.mission.objectives) {
+				out.push_back(sim::value(state, objective.active));
+				out.push_back(sim::value(state, objective.possible));
+			}
+			return out;
+		};
+		if (did) {
+			wait(5);
+			continue;
+		}
+		const auto before = all();
+		// Once, until something has come of it.
+		for (std::size_t i = 0; i < story.regions.regions.size() && !sweptInVain && all() == before && !sim::over(state); ++i) {
+			Mission::Task there;
+			there.kind = 12;
+			there.regions = {story.regions.regions[i].number};
+			if (fulfil(story, ground, state, there)) {
+				wait(1);
+			}
+		}
+		sweptInVain = all() == before;
+		if (!sweptInVain) {
+			std::printf(" went");
+		}
+		wait(12);
 	}
 	std::printf(" %s\n", sim::over(state) ? "OVER" : "not over");
 }
@@ -186,7 +226,13 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 	return false;
 }
 
-void handsOn(const sim::Story &story, const sim::Ground &ground, const sim::State &from) {
+// All that can ever be done, whether or not it can yet.
+void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from) {
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		if (objective.possible != 0) {
+			from.scripts.set(objective.possible, 1);
+		}
+	}
 	std::map<std::uint32_t, std::array<int, 2>> found;
 	std::string missing;
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
@@ -244,12 +290,23 @@ int main(int argc, char **argv) {
 		}
 		++missions;
 		const sim::Ground ground(*polygons);
-		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables), std::move(*places)};
+		sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables), std::move(*places), {}};
+		auto usables = (*library)->usables(file);
+		if (!usables) {
+			std::printf("%s: %s\n", file.c_str(), usables.error().message.c_str());
+			++bad;
+			continue;
+		}
+		story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
 		sim::State state;
 		if (*start) {
 			state = sim::start(ground, (*start)->position, (*start)->heading);
 		}
 		state.people = sim::populate(story.mission, story.regions, ground, 1);
+		// The teammate, about whom scripts ask. Where they stand does not matter here.
+		sim::Person mate{formats::nameHash("able2"), 0, state.player.position, 0};
+		mate.asleep = false;
+		state.people.insert(state.people.begin(), mate);
 		sim::begin(story, state);
 		sim::Skipped skipped;
 		if (hands) {
@@ -282,6 +339,9 @@ int main(int argc, char **argv) {
 		}
 		std::printf("\n");
 		if (argc == 4) {
+			for (const sim::Person &person : state.people) {
+				std::printf("person %08x\n", person.name);
+			}
 			for (const auto &[name, value] : state.scripts.variables) {
 				std::printf("variable %08x %x\n", name, value);
 			}

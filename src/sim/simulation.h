@@ -43,7 +43,7 @@ struct Gun {
 inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
 // Something that is done by hand and takes a while.
-enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo };
+enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use };
 
 // What is in the hands.
 enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };

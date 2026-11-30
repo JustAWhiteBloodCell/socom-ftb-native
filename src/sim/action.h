@@ -14,6 +14,9 @@ struct Offer {
 };
 [[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
 
+// Whether one of the objectives that a task is of can be done, as its objects can be used only then.
+[[nodiscard]] bool possible(const Story &story, const State &state, std::size_t task);
+
 // The nodes of things to find, and which of them are not there, or not any more.
 [[nodiscard]] std::set<std::uint32_t> findable(const formats::Mission &mission);
 [[nodiscard]] std::set<std::uint32_t> gone(const Story &story, const State &state);

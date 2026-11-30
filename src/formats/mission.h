@@ -66,6 +66,8 @@ struct Mission {
 		std::uint32_t variable = 0;  // by its name: 1 when it is done, 2 when it has failed
 		std::uint32_t active = 0;    // the variable that is 1 when it counts
 		std::uint32_t then = 0;    // a script that is called when it is done, or 0
+		std::uint32_t possible = 0;      // the variable that is 1 when its objects can be used
+		bool possibleFromStart = false;
 		bool primary = false;
 		bool last = false;       // a way out: the mission goes on until it is done
 		bool fromStart = false;  // active when the mission starts

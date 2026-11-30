@@ -151,6 +151,9 @@ The crew comes to the plane and kills a player who plants there, so it was kille
 laid down beside the plane goes off and does nothing to it (one-off). A script objective (killing a man and his guards) became 1 while it was not active, and 36 guards in areas made
 a secondary one 1 (one-off). Objectives that stay at 0, secondary and bonus, do not prevent the end.
 
+Word 98 of an objective has bit 4 where nothing makes it possible later: of 129 objectives 31 are without it, and of 15 of these a script of the mission sets the variable at 34 to 1 (one-off, static). The engine
+takes those that nothing sets for possible from the start.
+
 ### Objects that can be used
 
 From reading the routines that offer the prompt, and where said from trying it. A node with a record in ACTN ([actions.md](actions.md)) is used with Square when:

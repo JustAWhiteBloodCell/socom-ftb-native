@@ -107,8 +107,8 @@ void testCharacters() {
 	check(truth(region(player), {15, 59, 5}) && !truth(region(player), {15, 61, 5}) && !truth(region(player), {15, -21, 5}), "and how high");
 	enum : std::uint32_t { kHealth = 2, kAsleep = 5 };
 	const auto parameter = [](std::uint32_t operation, std::uint32_t which, std::uint32_t value, const Words &who) { return made(Op::Parameter, Words{0, operation << 16 | which, value} + who); };
-	check(truth(parameter(3, kHealth, bits(0.9f), guard)) && !truth(parameter(2, kHealth, bits(0), guard)) && truth(parameter(2, kHealth, bits(1), player)) && !truth(parameter(2, kHealth, bits(0), nobody)), "health");
-	check(truth(parameter(2, kAsleep, 1, guard)) && !truth(parameter(3, kHealth, bits(0), {99u << 16 | 1, 0xFFFFFFFF})) && !truth(parameter(2, kAsleep, 1, player)) && !truth(parameter(2, 7, 2, guard)), "asleep");
+	check(truth(parameter(3, kHealth, bits(0.9f), guard)) && !truth(parameter(2, kHealth, bits(0), guard)) && truth(parameter(2, kHealth, bits(1), player)) && truth(parameter(2, kHealth, bits(0), nobody)) && truth(parameter(2, kHealth, bits(1), nobody)), "health; of who is not there all is true");
+	check(truth(parameter(2, kAsleep, 1, guard)) && truth(parameter(3, kHealth, bits(0), {99u << 16 | 1, 0xFFFFFFFF})) && truth(parameter(2, kAsleep, 1, player)) && truth(parameter(2, kAsleep, 0, player)) && truth(parameter(2, kAsleep, 0, nobody)) && !truth(parameter(2, 7, 2, guard)), "asleep");
 	const sim::State after = run(parameter(kSet, kHealth, bits(0), guard) + parameter(kSet, kHealth, bits(0.5f), player) + parameter(kSet, kAsleep, 0, {2, 1}) + parameter(kSet, kHealth, bits(-3), {2, 2}));
 	check(after.people[0].health == 0 && after.player.health == 0.5f && !after.people[0].asleep && after.people[1].health == 0 && after.people[1].asleep, "set");
 	const sim::State odd = run(parameter(kSet, kHealth, bits(std::numeric_limits<float>::infinity()), guard) + parameter(kSet, kAsleep, 1, player) + parameter(kSet, kHealth, 0, nobody));
@@ -130,7 +130,7 @@ sim::Story tasks() {
 	m.areas = {{{1, 0, 0}, {0}}};
 	m.tasks = {{11, 1000, 0, 0, 0, 0, 0, {}, {0}}, {12, 1001, 0, 0, 0, 0, 0, {63, 64}, {}}, {3, 1002, 0, 700, 0, 0, 1, {}, {}}, {3, 1003, 0, 0, 0, 0, 2, {}, {}}, {3, 1004, 0, 0, 0, 0, 3, {}, {}}, {0, 1005, 500, 0, 0, 0, 0xFFFF, {}, {}}, {12, 1006, 0, 0, 0, 0, 0, {64}, {}}, {8, 1007, 0, 0, 0, 0, 0xFFFF, {}, {}}};
 	const auto objective = [](std::uint32_t number, bool primary, bool last, bool fromStart, bool atEnd, const std::vector<std::vector<std::size_t>> &sets) {
-		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, primary, last, fromStart, atEnd, sets};
+		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, 0u, false, primary, last, fromStart, atEnd, sets};
 	};
 	m.objectives = {objective(0, true, false, true, false, {{0}}), objective(1, true, false, true, false, {{1}}), objective(2, true, false, false, false, {{2, 4}, {3}}),
 					objective(3, false, false, true, false, {{5}}), objective(4, true, true, false, true, {{6}}), objective(5, false, false, true, false, {{4}})};
