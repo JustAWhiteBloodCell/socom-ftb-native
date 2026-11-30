@@ -14,6 +14,7 @@ constexpr std::size_t kType = 0x4D4, kGear = 0x24, kMount = 0x128;
 constexpr std::size_t kNamed = 0x1EC, kPoint = 0x20;  // as much as is read of a weapon or attachment
 constexpr std::uint32_t kShown = 1;
 constexpr std::size_t kMostNodes = 4096;
+constexpr float kMostPoints = 10'000;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "characters: " + what}; }
 
@@ -106,9 +107,16 @@ std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entr
 		if (listed > entry.size() / 4) {
 			return std::unexpected(corrupt("lists of characters"));
 		}
-		Characters::Type type{le32(entry, at), le32(entry, at + 4), {}, {}, *worn};
+		Characters::Type type{le32(entry, at), le32(entry, at + 4), {}, {}, *worn, {}, {}};
 		for (std::size_t i = 0; i < textures->size(); i += 2) {
 			type.textures.emplace_back(static_cast<std::uint32_t>((*textures)[i]), static_cast<std::uint32_t>((*textures)[i + 1]));
+		}
+		for (std::size_t i = 0; i < type.whole.size(); ++i) {
+			type.whole[i] = std::bit_cast<float>(le32(entry, at + 0x40C + 4 * i));
+			type.armour[i] = std::bit_cast<float>(le32(entry, at + 0x424 + 4 * i));
+			if (!(type.whole[i] >= 0 && type.whole[i] <= kMostPoints) || !(type.armour[i] >= 0 && type.armour[i] <= kMostPoints)) {
+				return std::unexpected(corrupt("health of a character"));
+			}
 		}
 		for (const std::size_t item : *items) {
 			type.items.push_back(static_cast<std::uint32_t>(item));

@@ -57,8 +57,8 @@
   name, as it was seen; the rule is not known. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
-- **O20** Missions ([re/story.md](re/story.md)): scripts and objectives run, but there is no hand in them yet: no charges, pick-ups, photos or restraining, and nobody can be
-  killed but by a script. Conditions INVIEW and most of INSTATE are never true, parameters other than health and sleep are not there, and most orders (GOTO, MESSAGE, sound, HUD, objects) do nothing.
+- **O20** Missions ([re/story.md](re/story.md)): scripts and objectives run, but there is no hand in them yet: no charges, pick-ups, photos or restraining, and people are
+  killed only by scripts and the player's rifle. Conditions INVIEW and most of INSTATE are never true, parameters other than health and sleep are not there, and most orders (GOTO, MESSAGE, sound, HUD, objects) do nothing.
   Variables of the campaign begin as in a new one. How many items a run has, and what becomes of an objective that fails, is not known. WAIT_UNTIL looks in every step, not every few.
 - **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `socom_menu` plays the menus, and `socom_play` shows the HUD, which only looks: what its movies set of scripts' variables stays its own. It has no ammunition, fire mode, concealment, actions, teammate's state or team menu; its map does not go to objectives, and its pages close without their movies' ends ([re/ui-hud.md](re/ui-hud.md)). The menus' scripts run. Behind them are no sounds, films,
   profiles, memory card, keyboard or network: calls for those are counted and told, and menus that wait for them stay. The way into the campaign and its map work, with films left out; the
@@ -69,3 +69,8 @@
   its movies one frame on each of its own frames, whatever the movie's rate, so what the engine's rate should be depends on the PSP's frame
   rate (O2). Code of the movies sets the variables of mission scripts and starts scripts, so what it keeps is simulation state. Unknown
   parts are at the end of each ui spec.
+- **O21** Shooting ([re/weapons.md](re/weapons.md)): only the first of the player's items, in its first way of firing; weapons, ways of firing, grenades and scopes are not changed or used. Where a
+  shot starts, the shapes that are hit (everyone is hit as if standing), who counts as an enemy, and whom target lock takes are ours; it turns the player but not the camera's pitch. A long press
+  for a second reload, as measured, is not modelled. Bullets are stopped by all that is collided with except water. There are no sounds, flashes, tracers or marks, and no animation of firing or reloading. Since what
+  wakes people is not known, everyone within 600 can be hit. The dead lie in the pose of someone who is prone, at once. Nobody shoots at the player. `State::shots` is for those who will hear them. The damage of 35 points
+  and the resting cone's 1.1 were measured with one rifle.

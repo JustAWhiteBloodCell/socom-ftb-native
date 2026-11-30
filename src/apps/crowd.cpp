@@ -17,11 +17,24 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 			out.push_back(asset.error().message);
 		}
 	}
-	step(0);
+	step(people, 0);
 	return out;
 }
 
-void Crowd::step(float seconds) {
+void Crowd::step(std::span<const sim::Person> people, float seconds) {
+	for (const sim::Person &person : people) {
+		const auto found = types_.find(person.type);
+		if (person.health <= 0 && found != types_.end() && !lying_.contains(person.type)) {
+			assets::Asset asset = found->second.asset();
+			asset.textures.clear();
+			lying_.emplace(person.type, Character(*library_, std::move(asset)));
+		}
+	}
+	sim::Player prone;
+	prone.stance = sim::Stance::Prone;
+	for (auto &[type, character] : lying_) {
+		character.step(prone, {}, seconds);
+	}
 	for (auto &[type, character] : types_) {
 		character.step({}, {}, seconds);
 	}
@@ -40,10 +53,15 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (found == types_.end() || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
+		const bool dead = person.health <= 0;
+		const auto lying = lying_.find(person.type);
+		if (dead && lying == lying_.end()) {
+			continue;
+		}
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
-		out.push_back({person.type, found->second.model(at)});
+		out.push_back({person.type, (dead ? lying : found)->second.model(at)});
 	}
 	return out;
 }

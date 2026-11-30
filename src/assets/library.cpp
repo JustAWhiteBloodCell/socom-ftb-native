@@ -271,6 +271,23 @@ std::expected<std::uint32_t, Error> Library::teammate(const std::string &level) 
 	return all->types[2].name;
 }
 
+std::expected<Library::Arms, Error> Library::arms(const std::string &level) {
+	const auto files = missionFiles(level);
+	auto all = files ? characters(*files) : std::unexpected(files.error());
+	if (!all) {
+		return std::unexpected(all.error());
+	}
+	const auto entries = ofType(files->global, "WEAP");
+	if (!entries || entries->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->global + ": no weapons"});
+	}
+	auto firearms = formats::parseFirearms(entries->front());
+	if (!firearms) {
+		return std::unexpected(firearms.error());
+	}
+	return Arms{std::move(*all), std::move(*firearms)};
+}
+
 std::expected<Library::Population, Error> Library::mission(const std::string &level) {
 	const auto files = missionFiles(level);
 	if (!files) {

@@ -128,3 +128,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.
 - **D46** `vfs::Tree` is what files are read through: a disc, or `overrides::Overlay` on one. Overrides are read and hashed once, at the start, never through links; a bad set
   is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.
+- **D47** Shooting is a step of its own after the one that moves the player (`sim::step` with an `Arsenal`). Weapons' numbers and whole bodies are the disc's and no part of the state; points left, the cone, waits,
+  the seed of the scatter and the shots of the last step are. Shots are rays that begin beside the player on the reticle's line, so that nothing depends on poses, which the simulation does not have.

@@ -166,7 +166,7 @@ void testChase() {
 	player.position = {100, 10, 200};
 	player.pitch = sim::rules::kPitchRest;
 	// Looking along +z, right is -x.
-	const Chase behind = Chase::behind(open, player, Chase::height(player.stance));
+	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
 	check(close(behind.eye[0], 100 - 3.99f) && close(behind.eye[1], 29.7f) && close(behind.eye[2], 200 - 17.75f), "behind");
 	player.yaw = 1.5707963f;
 	const Chase turned = Chase::behind(open, player, 13.25f);

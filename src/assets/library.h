@@ -17,6 +17,7 @@
 #include "formats/mission.h"
 #include "formats/program.h"
 #include "formats/script.h"
+#include "formats/weapon.h"
 #include "formats/zdb.h"
 
 namespace socom::assets {
@@ -100,6 +101,12 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
 	// The type of the player's teammate.
 	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level);
+	// Who is in a mission and what they can take, and what weapons do.
+	struct Arms {
+		formats::Characters characters;
+		formats::Firearms firearms;
+	};
+	[[nodiscard]] std::expected<Arms, Error> arms(const std::string &level);
 	// Where the mission's scripts put someone first, if they say. The name is a hash.
 	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level, std::uint32_t name = kPlayerName);
 	static constexpr std::uint32_t kPlayerName = 0x98197A65;  // of "player"

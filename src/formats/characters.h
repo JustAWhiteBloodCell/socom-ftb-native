@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -31,6 +32,7 @@ struct Characters {
 		std::vector<std::pair<std::uint32_t, std::uint32_t>> textures;  // the second in place of the first
 		std::vector<std::uint32_t> items;  // weapons and attachments
 		std::vector<std::size_t> gear;     // places in gear
+		std::array<float, 6> whole{}, armour{};  // points of the parts of the body: head, two limbs, torso, two limbs
 	};
 	std::vector<Type> types;
 	std::vector<Gear> gear;

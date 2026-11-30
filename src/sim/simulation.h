@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "script/runner.h"
 #include "sim/ground.h"
 
@@ -14,8 +16,27 @@ struct Input {
 	bool lock = false;      // R
 	bool stance = false;    // triangle
 	bool freeLook = false;  // right on the pad
+	bool fire = false;      // cross
+	bool reload = false;    // square, held for a moment
 	bool operator==(const Input &) const = default;
 };
+
+inline constexpr std::uint32_t kNobody = 0xFFFFFFFF;
+
+// The weapon in the player's hands. docs/re/weapons.md
+struct Gun {
+	std::uint16_t rounds = 0, reserve = 0;  // in the magazine, and besides
+	float cone = 0;       // how far shots scatter, in degrees across
+	float settle = 0;     // how long until that gets less
+	float wait = 0;       // until the next shot
+	float ready = 0;      // until it is lowered: 0 is lowered
+	float reload = 0;     // until it can be fired again
+	float reloadHeld = 0; // how long the button has been down
+	std::uint8_t burst = 0;  // shots still to come
+	bool heldFire = false;   // in the step before
+	bool operator==(const Gun &) const = default;
+};
+inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
 struct Player {
 	Vector position{};          // of the feet
@@ -34,8 +55,15 @@ struct Player {
 	bool freeLook = false;
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	float health = 1;                               // 0: dead
+	Gun gun;
+	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
+	float lockTurn = 0;                // how long turning to them still takes
 	bool operator==(const Player &) const = default;
 };
+
+// The parts of a body that are hurt apart.
+inline constexpr std::size_t kParts = 6, kHead = 0, kTorso = 3;
+inline constexpr std::array<std::size_t, 4> kLimbs{1, 2, 4, 5};
 
 // Someone else in the mission. They only stand there yet.
 struct Person {
@@ -47,12 +75,21 @@ struct Person {
 	float health = 1;        // 0: dead
 	bool asleep = true;
 	bool restrained = false;
+	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;
 inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
 inline constexpr int kMostOfGroup = 64;
 inline constexpr float kMostHealth = 1000;
+// A shot of the step that was. It is also what can be heard.
+struct Shot {
+	Vector from{}, to{};
+	std::uint32_t who = kNobody;  // the place in the people of whom it hit
+	bool operator==(const Shot &) const = default;
+};
+inline constexpr std::size_t kMostShots = 16;
+
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
@@ -60,6 +97,8 @@ struct State {
 	std::vector<Person> people;
 	script::State scripts;  // of the story, with its variables
 	float done = 0;                                    // how long all objectives have been done
+	std::uint64_t random = 0;                          // of shots
+	std::vector<Shot> shots;                           // of the last step
 	bool operator==(const State &) const = default;
 };
 
@@ -74,6 +113,12 @@ void step(const Ground &ground, State &state, const Input &input);
 
 // How fast the player wants to go, to the right and back.
 [[nodiscard]] std::array<float, 2> wanted(const Player &player, const Input &input);
+
+// How high over the feet the camera wants to be.
+[[nodiscard]] float eyeHeight(Stance stance);
+[[nodiscard]] float eyeHeight(const Player &player);
+// Where it wants to be, with that height. docs/re/gameplay-camera.md
+[[nodiscard]] Vector eyeOf(const Player &player, float height);
 
 // Radians a second to the left. deflection: of the stick's x, right is positive. forward: of its y, up is positive.
 [[nodiscard]] float turnRate(Stance stance, float deflection, float forward);

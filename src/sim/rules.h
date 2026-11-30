@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
@@ -61,6 +62,36 @@ inline constexpr float kAcross = 1.25f;  // crawling: how much more the other wa
 
 // gameplay-camera.md
 inline constexpr float kPitchRate = 60 * 0.0174533f;
+inline constexpr float kEyeRight = 3.99f, kEyeBack = 17.75f;
+inline constexpr std::array<float, 3> kEyeHeights{19.7f, 13.25f, 9.0f};
 inline constexpr float kPitchRest = -1.7f * 0.0174533f, kPitchLow = -70.6f * 0.0174533f, kPitchHigh = 59.4f * 0.0174533f;
+
+// Where the eye is when it looks up or down, standing: the pitch, up from the feet, back. Measured once.
+struct EyePoint {
+	float pitch, up, back;
+};
+inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, {-24 * 0.0174533f, 26.0f, 11.8f}, {kPitchRest, kEyeHeights[0], kEyeBack},
+													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
+
+// gameplay-ai.md
+inline constexpr float kAwake = 600;
+
+// weapons.md
+inline constexpr float kDamage = 35;    // points, times the weapon's and the ammunition's
+inline constexpr float kArmour = 0.99f;  // of what armour has left can be used up by a shot
+inline constexpr std::uint8_t kBurst = 3;
+inline constexpr float kReady = 5.5f;   // how long a weapon stays up after it was used
+inline constexpr float kReloadHeld = 0.32f, kReload = 1.88f;
+inline constexpr float kRestingCone = 1.1f;  // times the weapon's
+inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast as one can
+inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
+inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
+inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
+// Ours, fitted to where shots hit someone who stands: which part is how high, and how thick.
+struct Shape {
+	std::size_t part;
+	float low, high, radius;
+};
+inline constexpr std::array<Shape, 3> kShapes{{{0, 17, 20.5f, 1.6f}, {3, 10.5f, 17, 3}, {4, 0, 10.5f, 2.5f}}};
 
 }  // namespace socom::sim::rules

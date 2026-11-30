@@ -14,9 +14,9 @@ ISO or CSO image of a disc you own.
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| The first mission's start, with the teammate | Wading, which slows |
+| The first mission's start, with the teammate | Target lock on a guard |
 |---|---|
-| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![A character in a pond](docs/screenshots/wading.png) |
+| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![A character behind a guard, with the reticle on them](docs/screenshots/shooting.png) |
 
 | A whole level from above, without fog | Guards in another mission |
 |---|---|
@@ -38,9 +38,10 @@ its owners and is not covered by the license below.
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
-| Missions | Scripts, variables and objectives run: after the same time 155 of 156 blocks of scripts are where the game's are, in four missions ([spec](docs/re/story.md)). A test program takes missions 1 to 3 to their ends. Not yet by hand: no shooting, charges or photos. `F1` shows the objectives |
-| Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. They do nothing yet. Which of the possible ones are there is chosen by a seed |
-| What others do, shooting, sound, missions, multiplayer in the engine | Not started |
+| Missions | Scripts, variables and objectives run: after the same time 155 of 156 blocks of scripts are where the game's are, in four missions ([spec](docs/re/story.md)). A test program takes missions 1 to 3 to their ends. By hand enemies can be shot; not yet charges, restraining or photos. `F1` shows the objectives |
+| Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. They do nothing yet but be shot. Which of the possible ones are there is chosen by a seed |
+| Shooting | The player's rifle: bursts, reloading, scatter, damage by part of the body, armour and distance, and target lock, with the weapons' numbers from the disc ([spec](docs/re/weapons.md)), measured live on one rifle. The dead lie down. No other weapons, grenades, sounds or effects, and nobody shoots back |
+| What others do, sound, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |
 
 Behaviour was compared with PPSSPP, in one mission, and never with a real PSP. Known gaps are in
@@ -79,7 +80,7 @@ Walk about, as the player of a mission and from where it starts:
 tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
-W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to
+W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, Space to fire, R held to reload, 1 2 3 for the speed, F5 and F9 to
 save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), H the HUD, Tab the map (W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to you), P pauses (up, down, Enter), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
 
 Play the menus, from the main lobby:
