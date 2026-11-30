@@ -120,6 +120,35 @@ figures are from samples by hand with other enemies.
 
 How it decides to move, take cover, throw, call for help and follow orders, and how it hears, is not known.
 
+## The grid, and how enemies move
+
+Static: `tools/re/check_ai_grid.py`, all 27 AIMi entries (77 maps, no exceptions). Live: `tools/harness/watch_gameplay_enemies.py`, 11 of 11
+claims, in the second, third and fifth missions. AIMi is an entry of the level's `ISLAND_*` file; AIMm is a mission's.
+
+An entry is: 0 the number of maps; from 0C the offset of each, from the entry's start.
+
+| Offset in a map | Meaning | Confidence |
+|---|---|---|
+| 00 | Its box: low x, y, z, high x, y, z; the same as in AIMm | confirmed: 77 of 77 are width and depth cells of 10 |
+| 18, 1C | Width and depth in cells | confirmed |
+| 20-2C | 10, 10, 0.1, 0.1: the size of a cell and its inverse | confirmed for the ones read |
+| 34 | A name | likely |
+| 70 | Number of cells that have data | confirmed |
+| the end | A row table, 12 bytes for each row of z: first x, end x (16 bits each), index of the row's first cell, a word that is zero or unknown | confirmed, and the indices add up to the number of cells in all 77 |
+| before it | The cells of the rows, 4 bytes each | confirmed |
+
+A cell's low byte is FF where nobody can stand (confirmed below); other bits (25 and 26 are most common, the upper bytes look like heights or
+costs) are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name, and the 50 bytes between it and the cells, are unread.
+
+| Finding | Confidence |
+|---|---|
+| Every character of three missions at its start, and every place of walking guards, is on a cell that is not FF: 117 of 117 characters, 2,800 of 2,800 samples. Random places 11 to 38 of a hundred | confirmed |
+| A guard walks at 9.6 units a second. It walks most of the time and stops for 1 to 6 seconds | confirmed for the speed; the stops one-off |
+| Standing guards are at the middle of a cell | one-off |
+| A guard that has noticed the player runs, 69 units a second at most, to within 10 to 20 of them; in 7 of 9 runs it is there after 20 s | confirmed for the 7 of 9 |
+| Some first go away, up to 130 units. Stance 42 is seen at that distance (a blow?) | one-off |
+| How it finds a way round things, what makes it stop, take cover, throw, and where a patrol goes | unknown |
+
 ## Wrong turns
 
 - The hash table at 09D22870 looks like names by index but is not the one that is used: the teammate's entry there is someone else's.
