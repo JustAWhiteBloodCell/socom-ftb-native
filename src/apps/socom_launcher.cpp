@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -74,7 +75,8 @@ void chosen(void *userdata, const char *const *files, int) {
 
 void browse(SDL_Window *window, const launcher::Settings &settings, Uint32 answer) {
 	static constexpr SDL_DialogFileFilter kFilters[]{{"Disc images (ISO, CSO)", "iso;ISO;cso;CSO"}, {"All files", "*"}};
-	const std::string before = settings.images.empty() ? "" : std::filesystem::path(settings.images.front()).parent_path().string();
+	const auto last = settings.images.empty() ? std::nullopt : launcher::pathOf(settings.images.front());
+	const std::string before = last ? last->parent_path().string() : "";
 	SDL_ShowOpenFileDialog(chosen, reinterpret_cast<void *>(static_cast<std::uintptr_t>(answer)), window, kFilters, static_cast<int>(std::size(kFilters)),
 						   before.empty() ? nullptr : before.c_str(), false);
 }

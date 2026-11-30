@@ -9,6 +9,10 @@ option(SOCOM_SANITIZE "Build with address and undefined-behaviour sanitizers" OF
 add_library(socom_options INTERFACE)
 target_compile_options(socom_options INTERFACE
 	-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+	# Older ones warn of these where there is nothing, in std::optional, std::variant and std::filesystem::path.
+	target_compile_options(socom_options INTERFACE -Wno-error=maybe-uninitialized -Wno-error=free-nonheap-object)
+endif()
 if(SOCOM_SANITIZE)
 	target_compile_options(socom_options INTERFACE -fsanitize=address,undefined -fno-sanitize-recover=all)
 	target_link_options(socom_options INTERFACE -fsanitize=address,undefined)

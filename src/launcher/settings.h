@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,9 @@ struct Settings {
 	void use(std::string image);
 	bool operator==(const Settings &) const = default;
 };
+
+// An image's path as the system has it. None if it is not UTF-8 and the system cannot have such a name.
+[[nodiscard]] std::optional<std::filesystem::path> pathOf(const std::string &image);
 
 // As the file has them. What cannot be read is left as it is in new settings, so that an old or damaged file does no harm.
 [[nodiscard]] std::string write(const Settings &settings);

@@ -24,7 +24,7 @@ public:
 
 	[[nodiscard]] std::optional<Bytes> load(const CacheKey &key) const;
 
-	// False if the entry could not be written. An entry is never seen half written.
+	// False if the entry could not be written; on Windows also if one is there that is being read or written. An entry is never seen half written.
 	bool save(const CacheKey &key, std::span<const std::byte> data) const;
 
 	// The cached data, or what build returns, which is then saved. A failed save is not an error.
