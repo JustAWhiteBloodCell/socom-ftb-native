@@ -37,7 +37,7 @@ private:
 	std::string level_;
 	std::map<std::uint32_t, Character> types_;  // one poses for all of its type
 	std::map<std::uint32_t, Character> lying_;  // of types of which someone is dead
-	std::map<std::uint32_t, Character> restrained_;
+	std::map<std::uint32_t, Character> restrained_, surrendered_;
 	std::map<std::uint32_t, Character> running_, walking_, crouching_;
 	std::set<std::uint32_t> tried_;
 };

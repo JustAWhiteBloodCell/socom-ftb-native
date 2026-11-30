@@ -120,6 +120,15 @@ void testCharacters() {
 	check(run(mark(1) + mark(0)).hidden.empty() && run(mark(0)).hidden.empty(), "and shown again");
 	const Code restrained = made(Op::InState, Words{0, 0x16} + guard);
 	check(!truth(restrained) && !truth(made(Op::InState, Words{0, 0x16} + player)), "nobody is restrained");
+	// To surrender, of who is awake.
+	const auto surrender = [](const Words &who) { return made(Op::State, Words{0, 6} + who); };
+	const Code wake = parameter(kSet, kAsleep, 0, guard), surrendered = made(Op::InState, Words{0, 6} + guard);
+	check(!run(surrender(guard)).people[0].surrendered && run(wake + surrender(guard)).people[0].surrendered, "surrender, awake");
+	check(!run(wake + made(Op::State, Words{0, 8} + guard)).people[0].surrendered, "another state");
+	check(!run(wake + parameter(kSet, kHealth, bits(0), guard) + surrender(guard)).people[0].surrendered, "the dead do not");
+	check(run(surrender(player) + surrender(nobody)) .people == run({}).people, "nor others");
+	check(!truth(surrendered) && sim::value(run(wake + surrender(guard) + when(surrendered, set(3, 1))), 103) == 1 && sim::value(run(surrender(guard) + when(surrendered, set(3, 1))), 103) != 1, "it is asked for");
+	check(sim::value(run(wake + surrender(guard) + parameter(kSet, kHealth, bits(0), guard) + when(surrendered, set(3, 1))), 103) != 1, "and not of the dead");
 }
 
 // Objectives: kill the groups of an area, be somewhere, restrain two, and a script's; the last is a way out.

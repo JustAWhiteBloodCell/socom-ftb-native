@@ -737,6 +737,7 @@ void testLock() {
 	not_("not to a villager", [](State &s) { s.people[0].type = kVillager; }, ground);
 	not_("nor to who is of no known type", [](State &s) { s.people[0].type = 77; }, ground);
 	not_("nor to the dead", [](State &s) { s.people[0].health = 0; }, ground);
+	not_("nor to who surrendered", [](State &s) { s.people[0].surrendered = true; }, ground);
 	not_("nor to who is restrained", [](State &s) { s.people[0].restrained = true; }, ground);
 	not_("nor too far", [](State &s) { s.people[0].position = {-3.99f - 60, 0, 390}; }, ground);
 	not_("nor too far aside", [](State &s) { s.people[0].position = {-100, 0, 100}; }, ground);

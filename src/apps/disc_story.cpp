@@ -67,7 +67,7 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 	for (const formats::Block &block : script.blocks) {
 		for (const formats::Command &command : block.commands) {
 			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
-				constexpr std::uint32_t kEqual = 2, kHealth = 2, kRestrained = 0x16;
+				constexpr std::uint32_t kEqual = 2, kHealth = 2, kRestrained = 0x16, kSurrendered = 6;
 				const auto who = [&](std::size_t at) {
 					const std::uint32_t symbol = operand(condition, at) >> 16;
 					return symbol < script.symbols.size() ? std::ranges::find(state.people, script.symbols[symbol], &sim::Person::name) : state.people.end();
@@ -76,6 +76,13 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 					const std::uint32_t symbol = operand(condition, 5) >> 16;
 					const bool player = symbol < script.symbols.size() && script.symbols[symbol] == formats::nameHash("player");
 					some |= player && goTo(story, ground, state, operand(condition, 3));
+				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kSurrendered) {
+					// Who is hurt may, and what is waited for after that is not for now.
+					if (const auto person = who(2); person != state.people.end() && person->health == 1 && !person->surrendered) {
+						person->asleep = false;
+						person->health = 0.9f;
+						return true;
+					}
 				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kRestrained) {
 					if (const auto person = who(2); person != state.people.end() && !person->restrained) {
 						person->restrained = some = true;
@@ -88,6 +95,28 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 				}
 			}
 		}
+	}
+	return some;
+}
+
+// The same for the scripts that set a variable that a script waits for.
+bool satisfyOthers(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script &waiting) {
+	const auto named = [](const formats::Script &script, const formats::Command &command) { return command.is(formats::Op::Valve) && !command.operands.empty() && command.operands[0] < script.symbols.size() ? script.symbols[command.operands[0]] : 0u; };
+	std::set<std::uint32_t> variables;
+	for (const formats::Block &block : waiting.blocks) {
+		for (const formats::Command &command : block.commands) {
+			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
+				variables.insert(named(waiting, condition));
+			}
+		}
+	}
+	variables.erase(0);
+	bool some = false;
+	for (const formats::Script &script : story.program.scripts) {
+		const bool sets = &script != &waiting && std::ranges::any_of(script.blocks, [&](const formats::Block &block) {
+			return std::ranges::any_of(block.commands, [&](const formats::Command &command) { return variables.contains(named(script, command)); });
+		});
+		some = (sets && satisfy(story, ground, state, script)) || some;
 	}
 	return some;
 }
@@ -123,7 +152,7 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 	case 0: {
 		// What its script waits for.
 		const auto script = std::ranges::find(story.program.scripts, task.script, &formats::Script::name);
-		return script != story.program.scripts.end() && satisfy(story, ground, state, *script);
+		return script != story.program.scripts.end() && (satisfy(story, ground, state, *script) || satisfyOthers(story, ground, state, *script));
 	}
 	default:
 		// With hands, where it can be.

@@ -54,6 +54,14 @@ public:
 			mark(command);
 			return Done::Yes;
 		}
+		if (command.is(Op::State) && operand(command, 1) == kSurrendered) {
+			// Not of those who sleep, the player, or the dead.
+			const auto who = target(script, operand(command, 2), operand(command, 3));
+			if (who && *who != 0 && !state_->people[*who - 1].asleep && !state_->people[*who - 1].restrained && state_->people[*who - 1].health > 0) {
+				state_->people[*who - 1].surrendered = true;
+			}
+			return Done::Yes;
+		}
 		const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
 		if (!command.is(Op::Parameter) || operation != kSet || (parameter != kHealth && parameter != kAsleep)) {
 			++(*skipped_)[command.number];
@@ -77,6 +85,10 @@ public:
 		if (command.is(Op::InState)) {
 			constexpr std::uint32_t kRestrained = 0x16;
 			const auto who = target(script, operand(command, 2), operand(command, 3));
+			if (operand(command, 1) == kSurrendered) {
+				const Person *person = who && *who != 0 ? &state_->people[*who - 1] : nullptr;
+				return person != nullptr && person->surrendered && !person->restrained && person->health > 0;
+			}
 			if (operand(command, 1) == kRestrained) {
 				return who && *who != 0 && state_->people[*who - 1].restrained;
 			}
@@ -103,6 +115,8 @@ public:
 	}
 
 private:
+	static constexpr std::uint32_t kSurrendered = 6;
+
 	// A name in 32 bytes, and whether its mark is hidden from now on.
 	void mark(const Command &command) {
 		constexpr std::size_t kLetters = 32;

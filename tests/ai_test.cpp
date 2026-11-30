@@ -109,6 +109,9 @@ void testSight() {
 	person.restrained = true;
 	check(noticed(open, person) < 0, "nor the restrained");
 	person = someone(0, 60, 180);
+	person.surrendered = true;
+	check(noticed(open, person) < 0, "nor who surrendered");
+	person = someone(0, 60, 180);
 	person.asleep = true;
 	check(noticed(open, person) > 0, "this near nobody sleeps");
 

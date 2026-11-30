@@ -8,9 +8,24 @@ namespace socom::apps {
 
 namespace {
 
-// The clip of someone who was restrained and lies, by its name.
-constexpr std::uint32_t kRestrained = 326;
+// The clips of someone who was restrained and lies, and of someone who surrendered, by their names.
+constexpr std::uint32_t kRestrained = 326, kSurrendered = 202;
 constexpr float kRuns = 30;  // faster than that they are shown running
+
+enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking };
+
+Pose poseOf(const sim::Person &person) {
+	if (person.health <= 0) {
+		return Pose::Lying;
+	}
+	if (person.restrained || person.surrendered) {
+		return person.restrained ? Pose::Restrained : Pose::Surrendered;
+	}
+	if (person.mind.going) {
+		return person.mind.speed > kRuns ? Pose::Running : Pose::Walking;
+	}
+	return person.stance == sim::Stance::Prone ? Pose::Lying : person.stance == sim::Stance::Crouching ? Pose::Crouching : Pose::Standing;
+}
 
 }  // namespace
 
@@ -34,17 +49,20 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
-		const bool dead = person.health <= 0;
-		auto &shown = dead || (!person.mind.going && person.stance == sim::Stance::Prone) ? lying_ : person.restrained ? restrained_ : !person.mind.going ? crouching_ : person.mind.speed > kRuns ? running_ : walking_;
-		if ((dead || person.restrained || person.mind.going || person.stance != sim::Stance::Standing) && found != types_.end() && !shown.contains(person.type)) {
+		const Pose pose = poseOf(person);
+		if (pose == Pose::Standing || found == types_.end()) {
+			continue;
+		}
+		auto &shown = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
+		if (!shown.contains(person.type)) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
-			shown.emplace(person.type, Character(*library_, std::move(asset), person.restrained && !dead ? std::optional(kRestrained) : std::nullopt));
+			shown.emplace(person.type, Character(*library_, std::move(asset), pose == Pose::Restrained ? std::optional(kRestrained) : pose == Pose::Surrendered ? std::optional(kSurrendered) : std::nullopt));
 		}
 	}
 	sim::Player prone;
 	prone.stance = sim::Stance::Prone;
-	for (auto *all : {&lying_, &restrained_}) {
+	for (auto *all : {&lying_, &restrained_, &surrendered_}) {
 		for (auto &[type, character] : *all) {
 			character.step(prone, {}, seconds);
 		}
@@ -93,8 +111,9 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (found == types_.end() || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
-		const bool other = person.health <= 0 || person.restrained || person.mind.going || person.stance != sim::Stance::Standing;
-		const auto &all = person.health <= 0 || (!person.mind.going && person.stance == sim::Stance::Prone) ? lying_ : person.restrained ? restrained_ : !person.mind.going ? crouching_ : person.mind.speed > kRuns ? running_ : walking_;
+		const Pose pose = poseOf(person);
+		const bool other = pose != Pose::Standing;
+		const auto &all = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
 		const auto lying = all.find(person.type);
 		if (other && lying == all.end()) {
 			continue;

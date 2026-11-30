@@ -30,7 +30,7 @@ const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
 // Whether they do anything at all.
 bool acts(const Arsenal &arsenal, const Person &person) {
 	const Arsenal::Body *body = bodyOf(arsenal, person);
-	return body != nullptr && body->hostile && person.health > 0 && !person.restrained && !person.asleep;
+	return body != nullptr && body->hostile && person.health > 0 && !person.restrained && !person.surrendered && !person.asleep;
 }
 
 void turnTo(Person &person, float heading) {

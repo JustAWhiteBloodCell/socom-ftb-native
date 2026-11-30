@@ -139,6 +139,9 @@ void testRestraining() {
 	check(w.offer().act == Act::Restrain, "a friend");
 	w.of.mission.named.back().friendly = false;
 	check(w.offer().act == Act::None, "no friend");
+	w.state.people[0].surrendered = true;
+	check(w.offer().act == Act::Restrain, "who surrendered");
+	w.state.people[0].surrendered = false;
 	w.of.mission.named.clear();
 	// The nearest of two.
 	at(0, 20);

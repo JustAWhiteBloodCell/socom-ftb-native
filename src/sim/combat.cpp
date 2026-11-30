@@ -100,7 +100,7 @@ float offAxis(const Player &player, const Person &person) {
 
 bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &player, const Person &person) {
 	const Arsenal::Body *body = bodyOf(arsenal, person);
-	if (body == nullptr || !body->hostile || person.restrained || !there(arsenal, player, person)) {
+	if (body == nullptr || !body->hostile || person.restrained || person.surrendered || !there(arsenal, player, person)) {
 		return false;
 	}
 	const Vector eye = eyeOf(player, eyeHeight(player)), chest = chestOf(person);

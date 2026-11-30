@@ -129,6 +129,7 @@ struct Person {
 	float health = 1;        // 0: dead
 	bool asleep = true;
 	bool restrained = false;
+	bool surrendered = false;
 	Stance stance = Stance::Standing;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	Mind mind{};
