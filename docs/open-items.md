@@ -85,3 +85,8 @@
 - **O25** Controls (D53): the mouse, the right stick and the triggers have not been tried by hand. Keys cannot be changed, and the speed of looking is fixed, also through binoculars.
   Target lock turns the player as on a PSP whatever the mouse does. The mouse does nothing on the pages of the HUD and in the menus. A click or key that goes down and up between two steps is lost.
 - **O26** The help of the controls (F2 in `socom_play`) covers missions only: the keys of `socom_menu` are only in its usage, and the game's own pause menu has no entry for it.
+- **O27** Wanted, and nobody has it yet (`renderer`): significant optimizations, as `socom_play` runs badly for the user. Where and on which machine is not written down, and no profile was made. Seen on 2026-11-30 on one machine, a
+  release build in a window, the player standing at the start: 45 % of a core in Enhanced and about 70 % in Accurate, nearly all on one thread, in two missions, each sampled once for 5 s. Pictures come at the display's rate there, so it says nothing of
+  fights or of other cards. A step of the simulation takes under 0.2 ms in four missions (start, walking and firing, few people awake), so drawing is the likely place. From the code, each picture sorts the level's parts, skins and lights people on the
+  CPU, puts the vertices of people and effects together anew, goes through all batches of the level, and copies all vertices to the card (O8). Which of these costs most is to be measured first. Likely: the level in buffers that stay on the card, skinning
+  on the card, leaving out what is not seen, fewer draws, more than one frame in flight, mipmaps. Pictures must stay the same (`tools/compare_renderers.py`) and so must the simulation.
