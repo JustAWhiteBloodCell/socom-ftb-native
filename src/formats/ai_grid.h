@@ -24,10 +24,15 @@ struct AiGrid {
 		std::uint32_t width = 0, depth = 0;
 		std::vector<Row> rows;             // one for each depth
 		std::vector<std::uint8_t> cells;  // the clearance, 0 to 31, or kBlocked
-		// Of a cell; blocked where there is none.
+		std::vector<std::uint8_t> kinds;  // 0 to 15
+		// Of a cell; blocked, and of the kind where nobody goes, where there is none.
 		[[nodiscard]] std::uint8_t at(std::int64_t x, std::int64_t z) const;
+		[[nodiscard]] std::uint8_t kindAt(std::int64_t x, std::int64_t z) const;
+
+	private:
+		[[nodiscard]] std::optional<std::size_t> indexOf(std::int64_t x, std::int64_t z) const;
 	};
-	static constexpr std::uint8_t kBlocked = 0xFF;
+	static constexpr std::uint8_t kBlocked = 0xFF, kNoKind = 10;
 	std::vector<Map> maps;
 };
 

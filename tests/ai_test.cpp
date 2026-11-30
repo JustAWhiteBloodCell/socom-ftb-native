@@ -279,6 +279,7 @@ formats::AiGrid gridOf(const Free &isFree) {
 		map.rows.push_back({0, 40, 40 * z});
 		for (std::uint32_t x = 0; x < 40; ++x) {
 			map.cells.push_back(isFree(x, z) ? std::uint8_t{2} : formats::AiGrid::kBlocked);
+			map.kinds.push_back(isFree(x, z) ? std::uint8_t{1} : formats::AiGrid::kNoKind);
 		}
 	}
 	return {{map}};
@@ -423,15 +424,21 @@ std::vector<std::byte> entryOf() {
 		put(out, at + 0x18, 3);
 		put(out, at + 0x1C, 2);
 		put(out, at + 0x70, 4);
-		const std::array<std::uint32_t, 4> cells{3u << 27 | 5, 0xFF, 31u << 27 | 0xFF, 1u << 27};
+		const auto here = [&](std::size_t from) { return static_cast<std::uint32_t>(at + from); };
+		put(out, at + 0x110, here(0x160));
+		put(out, at + 0x150, here(0x200));
+		put(out, at + 0x160, here(0x170));
+		put(out, at + 0x170 + 0x64, here(0x1E0));
+		put(out, at + 0x170 + 0x68, here(0x1F0));
+		const std::array<std::uint32_t, 4> cells{3u << 27 | 11u << 10 | 5, 10u << 10 | 0xFF, 31u << 27 | 0xFF, 1u << 27 | 1u << 10};
 		for (std::size_t i = 0; i < 4; ++i) {
-			put(out, at + 0xA0 + 4 * i, cells[i]);
+			put(out, at + 0x1E0 + 4 * i, cells[i]);
 		}
 		const std::array<std::uint32_t, 6> rows{3u << 16 | 1, 0, 0, 2u << 16, 2, 0};
 		for (std::size_t i = 0; i < 6; ++i) {
-			put(out, at + 0xB0 + 4 * i, rows[i]);
+			put(out, at + 0x200 + 4 * i, rows[i]);
 		}
-		at += 0xC8;
+		at += 0x218;
 		for (std::uint32_t i = 0; i < 2 * k; ++i) {
 			put(out, at, 0xEEEEEEEE);
 			at += 4;
@@ -451,13 +458,14 @@ void testGrid() {
 		check(map.low == std::array<float, 3>{0, 1, 2} && map.high == std::array<float, 3>{30, 4, 22} && map.width == 3 && map.depth == 2, "its box");
 		constexpr std::uint8_t kNo = formats::AiGrid::kBlocked;
 		check(map.at(0, 0) == kNo && map.at(1, 0) == 3 && map.at(2, 0) == kNo && map.at(0, 1) == kNo && map.at(1, 1) == 1 && map.at(2, 1) == kNo, "its cells");
+		check(map.kindAt(1, 0) == 11 && map.kindAt(1, 1) == 1 && map.kindAt(2, 0) == 10 && map.kindAt(0, 0) == 10 && map.kindAt(0, 9) == 10, "and their kinds");
 		check(map.at(-1, 0) == kNo && map.at(0, -1) == kNo && map.at(0, 2) == kNo && map.at(3, 0) == kNo, "and none beside them");
 	}
 	for (std::size_t size = 0; size < entry.size(); ++size) {
 		const auto cut = formats::parseAiGrid(std::span(entry).first(size));
 		check(!cut || cut->maps.size() < 3, "cut off");
 	}
-	check(!formats::parseAiGrid(std::span(entry).first(0x100)), "a map that is cut off");
+	check(!formats::parseAiGrid(std::span(entry).first(0x200)), "a map that is cut off");
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
 		std::vector<std::byte> bad = entry;
 		put(bad, at, value);
@@ -470,9 +478,14 @@ void testGrid() {
 	refused(0x40 + 0x70, 0xFFFFFFFF, "more cells than there can be");
 	refused(0x40 + 0x1C, 0xFFFFFFFF, "more rows than there can be");
 	refused(0x40 + 0x70, 3, "fewer cells than the rows have");
-	refused(0x40 + 0xB0, 1u << 16 | 3, "a row that ends before it begins");
-	refused(0x40 + 0xB0, 9u << 16 | 1, "a row that is too wide");
-	refused(0x40 + 0xB4, 1, "a row that begins elsewhere");
+	refused(0x40 + 0x200, 1u << 16 | 3, "a row that ends before it begins");
+	refused(0x40 + 0x200, 9u << 16 | 1, "a row that is too wide");
+	refused(0x40 + 0x204, 1, "a row that begins elsewhere");
+	refused(0x40 + 0x110, 0xFFFFFFF0, "layers outside");
+	refused(0x40 + 0x160, 0xFFFFFFF0, "a layer outside");
+	refused(0x40 + 0x1D4, 0xFFFFFFF0, "cells outside");
+	refused(0x40 + 0x1D8, 0x10, "cells that end before they begin");
+	refused(0x40 + 0x150, 0xFFFFFFF0, "rows outside");
 	const Ground floor = flat();
 	std::mt19937 random(5);
 	for (int i = 0; i < 20000; ++i) {
