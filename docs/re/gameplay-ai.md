@@ -178,6 +178,7 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 | Standing guards are at the middle of a cell | one-off |
 | A guard that has noticed the player runs, 69 units a second at most. After 20 s it is within 30 of them in 7 of 9 runs, and 5 of 8 in another; it varies | confirmed that it is at least half |
 | Some first go away, up to 130 units. Stance 42 is seen at that distance (a blow?) | one-off |
+| A patrol is not kept to the region its group is named after: 6 to 21 of a hundred samples in it, for five guards in 120 s. One went to and fro over three stops, 10 by 210 units; the others roamed 180 to 230 by 240 to 260. Two of one group stood still | one-off, one run |
 | How it finds its way is below. What makes it stop, take cover, throw, and where a patrol goes | unknown |
 
 ### Finding the way
