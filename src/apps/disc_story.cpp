@@ -395,7 +395,9 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		auto scripts = population ? (*library)->scripts(file) : std::unexpected(population.error());
-		const auto apart = scripts ? sim::switchable(population->people, scripts->program) : std::set<std::uint32_t>{};
+		const auto all = (*library)->usables(file);
+		const std::vector<formats::Usable> doors = all ? *all : std::vector<formats::Usable>{};
+		const auto apart = scripts ? sim::switchable(population->people, scripts->program, doors) : std::set<std::uint32_t>{};
 		const auto polygons = (*library)->collision(file, entries->front().index, apart);
 		auto nodes = (*library)->apart(file, entries->front().index, apart);
 		const auto start = (*library)->start(file);

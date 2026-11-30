@@ -150,7 +150,7 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
-inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024;
+inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024, kMostTurned = 256;
 
 // A grenade on its way.
 struct Thrown {
@@ -181,6 +181,16 @@ struct Switched {
 	bool operator==(const Switched &) const = default;
 };
 
+// A node of the level that a script has turned about its own y.
+struct Turned {
+	std::uint32_t node = 0;
+	float angle = 0;  // before what it does now
+	float by = 0;     // and how far that goes,
+	float time = 0;   // in how long
+	float left = 0;   // of which is left
+	bool operator==(const Turned &) const = default;
+};
+
 struct State {
 	std::uint64_t tick = 0;
 	Player player;
@@ -196,6 +206,7 @@ struct State {
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
+	std::vector<Turned> turned;                        // by node
 	std::vector<Switched> switched;                    // by node
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;

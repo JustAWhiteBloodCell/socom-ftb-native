@@ -183,6 +183,7 @@ private:
 			return true;
 		}
 		default:
+			machine_.self = thread_.self;
 			if (machine_.run(state_, script_, c) == Machine::Done::NotYet) {
 				thread_.at = here;
 				return false;

@@ -38,3 +38,17 @@ record's state. When a mission has begun, of the records with bit 27 those whose
 first and the fourth mission, but for one of way 13 that was not shown with 0 (one-off). They are what tasks to pick up and photograph are about: the ones that are in this
 run have 0. That is why 3 were shown above. Setting those variables to 0, 1 or 2 later shows and hides nothing within half a second (one-off, 94 and 98 of them
 together), so it is scripts that do it, by OBJECT_ACTIVE_STATE ([gameplay-script.md](gameplay-script.md)). A multiplayer level has one ACTN entry for each kind of game.
+
+## Doors
+
+Way 0 of use: 138 in the missions for one player. Their scripts ([gameplay-script.md](gameplay-script.md)) turn what they run for by OBJECT_MOTION_FROM_TO (19):
+
+| Word of the command | Meaning | Confidence |
+|---|---|---|
+| 1 | FA in the high half, what the script runs for; 61 in the low half: relative to how it is. 60 and 0A are other ways | 61 confirmed for three doors; the others not looked into |
+| 4 to 7 | A quaternion it turns from, none in these | layout likely |
+| 8 to B | One it turns to: about its own y | confirmed for three doors |
+| D | In how many seconds, at a steady rate | confirmed for three doors, within 0.03 |
+
+With the variable at 0 the script sets it to 1 and turns it one way; with 1 it sets 0 and turns it back, in other times (static, one-off). The variable is 1 some 0.7 s after the button,
+when the door begins to turn (one-off, three doors). Commands 8C, 80 and 90 before that were not looked into.

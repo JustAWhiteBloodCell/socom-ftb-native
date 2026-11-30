@@ -27,6 +27,7 @@ struct Step {
 struct Apart {
 	std::uint32_t above = 0;  // the nearest of them that it is below, by its hash; 0 is none
 	bool shown = false;       // at first
+	std::array<float, 3> at{}, up{0, 1, 0};  // its place, and its own y
 	bool operator==(const Apart &) const = default;
 };
 

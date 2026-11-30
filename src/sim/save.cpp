@@ -173,6 +173,14 @@ void fields(Archive &archive, S &state) {
 		archive(charge.task);
 		archive(charge.left);
 	}
+	archive.length(state.turned, kMostTurned);
+	for (auto &one : state.turned) {
+		archive(one.node);
+		archive(one.angle);
+		archive(one.by);
+		archive(one.time);
+		archive(one.left);
+	}
 	archive.length(state.switched, kMostSwitched);
 	for (auto &one : state.switched) {
 		archive(one.node);

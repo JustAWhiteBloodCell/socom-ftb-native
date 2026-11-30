@@ -2,6 +2,7 @@
 
 #include <map>
 #include <set>
+#include <span>
 #include <optional>
 
 #include "formats/actions.h"
@@ -25,10 +26,16 @@ struct Story {
 };
 
 // The nodes of a level that a mission can show or hide, if they are there.
-[[nodiscard]] std::set<std::uint32_t> switchable(const formats::Mission &mission, const formats::Program &program);
+[[nodiscard]] std::set<std::uint32_t> switchable(const formats::Mission &mission, const formats::Program &program, const std::vector<formats::Usable> &usables = {});
 
 // Those that are not there now, or are below one that is not.
 [[nodiscard]] std::set<std::uint32_t> unseen(const Story &story, const State &state);
+
+// Moves the places of doors from their hinges to their middles, which is where they are used.
+void placeDoors(Story &story, std::span<const formats::CollisionPolygon> polygons);
+
+// How nodes of the level are turned now.
+[[nodiscard]] std::vector<Ground::Turn> turns(const Story &story, const State &state);
 
 // Has an object used: its script sees to the rest, its variable too.
 void use(const Story &story, State &state, std::size_t usable);

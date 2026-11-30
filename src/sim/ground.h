@@ -23,6 +23,16 @@ public:
 	// Leaves out what is of these nodes from now on, and nothing else.
 	void without(const std::set<std::uint32_t> &nodes);
 
+	// Nodes that are turned about an axis through a place, a right-handed angle; all others are as the level has them.
+	struct Turn {
+		std::uint32_t node = 0;
+		Vector at{}, up{};
+		float angle = 0;
+		bool operator==(const Turn &) const = default;
+	};
+	void turn(const std::vector<Turn> &turns);
+	[[nodiscard]] static Vector turned(const Turn &turn, const Vector &point);
+
 	// Where a body rests: a sphere whose lowest point is the feet.
 	struct Support {
 		float feet = 0;
@@ -71,6 +81,12 @@ private:
 
 	std::vector<Triangle> triangles_;
 	std::map<Cell, std::vector<std::uint32_t>> cells_;
+	// Puts a triangle where it is found, or takes it away from there.
+	void file(std::uint32_t index, bool away);
+
+	std::map<std::uint32_t, std::vector<std::uint32_t>> ofNode_;
+	std::map<std::uint32_t, Triangle> straight_;  // those that were turned, as they were
+	std::vector<Turn> turns_;
 	std::set<std::uint32_t> gone_;
 	std::vector<std::uint32_t> large_;  // those over too many cells
 };

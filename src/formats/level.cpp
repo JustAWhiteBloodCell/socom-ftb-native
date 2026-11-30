@@ -88,7 +88,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		const std::uint32_t hash = le32(entry, now.node + node::kHash), below = apart.contains(hash) ? hash : now.below;
 		const bool own = (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(hash), shown = now.shown && (own || apart.contains(hash));
 		if (apart.contains(hash)) {
-			level.apart.try_emplace(hash, Apart{now.below, own});
+			level.apart.try_emplace(hash, Apart{now.below, own, {matrix[12], matrix[13], matrix[14]}, {matrix[4], matrix[5], matrix[6]}});
 		}
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {

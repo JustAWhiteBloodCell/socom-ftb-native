@@ -74,21 +74,81 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 			for (float &value : triangle.normal) {
 				value /= length;
 			}
-			const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
-			const auto [lowX, highX] = std::minmax({c[0][0], c[1][0], c[2][0]});
-			const auto [lowZ, highZ] = std::minmax({c[0][2], c[1][2], c[2][2]});
 			const auto index = static_cast<std::uint32_t>(triangles_.size());
 			triangles_.push_back(triangle);
-			const auto wide = static_cast<std::size_t>(cell(highX) - cell(lowX) + 1), deep = static_cast<std::size_t>(cell(highZ) - cell(lowZ) + 1);
-			if (wide * deep > kMostCells) {
-				large_.push_back(index);
+			if (triangle.below != 0) {
+				ofNode_[triangle.below].push_back(index);
+			}
+			file(index, false);
+		}
+	}
+}
+
+void Ground::file(std::uint32_t index, bool away) {
+	// In the order of the triangles, whenever they come.
+	const auto change = [&](std::vector<std::uint32_t> &list) {
+		const auto at = std::ranges::lower_bound(list, index);
+		if (!away) {
+			list.insert(at, index);
+		} else if (at != list.end() && *at == index) {
+			list.erase(at);
+		}
+	};
+	const auto &c = triangles_[index].corners;
+	const auto cell = [](float value) { return static_cast<std::int32_t>(std::floor(value / kCell)); };
+	const auto [lowX, highX] = std::minmax({c[0][0], c[1][0], c[2][0]});
+	const auto [lowZ, highZ] = std::minmax({c[0][2], c[1][2], c[2][2]});
+	const auto wide = static_cast<std::size_t>(cell(highX) - cell(lowX) + 1), deep = static_cast<std::size_t>(cell(highZ) - cell(lowZ) + 1);
+	if (wide * deep > kMostCells) {
+		change(large_);
+		return;
+	}
+	for (std::int32_t x = cell(lowX); x <= cell(highX); ++x) {
+		for (std::int32_t z = cell(lowZ); z <= cell(highZ); ++z) {
+			change(cells_[{x, z}]);
+		}
+	}
+}
+
+Vector Ground::turned(const Turn &turn, const Vector &point) {
+	const Vector p = sub(point, turn.at);
+	const float s = std::sin(turn.angle), c = std::cos(turn.angle), d = dot(turn.up, p) * (1 - c);
+	const Vector side = cross(turn.up, p);
+	return {turn.at[0] + p[0] * c + side[0] * s + turn.up[0] * d, turn.at[1] + p[1] * c + side[1] * s + turn.up[1] * d, turn.at[2] + p[2] * c + side[2] * s + turn.up[2] * d};
+}
+
+void Ground::turn(const std::vector<Turn> &turns) {
+	if (turns == turns_) {
+		return;
+	}
+	const auto put = [&](std::uint32_t index, const Triangle &where) {
+		file(index, true);
+		triangles_[index].corners = where.corners;
+		triangles_[index].normal = where.normal;
+		file(index, false);
+	};
+	for (const auto &[index, as] : straight_) {
+		put(index, as);
+	}
+	straight_.clear();
+	turns_ = turns;
+	for (const Turn &one : turns) {
+		const auto found = ofNode_.find(one.node);
+		if (found == ofNode_.end() || !(std::abs(one.angle) < 1e3f)) {
+			continue;
+		}
+		for (const std::uint32_t index : found->second) {
+			Triangle there = triangles_[index];
+			if (!straight_.emplace(index, there).second) {
 				continue;
 			}
-			for (std::int32_t x = cell(lowX); x <= cell(highX); ++x) {
-				for (std::int32_t z = cell(lowZ); z <= cell(highZ); ++z) {
-					cells_[{x, z}].push_back(index);
-				}
+			for (Vector &corner : there.corners) {
+				corner = turned(one, corner);
 			}
+			Turn axis = one;
+			axis.at = {};
+			there.normal = turned(axis, there.normal);
+			put(index, there);
 		}
 	}
 }

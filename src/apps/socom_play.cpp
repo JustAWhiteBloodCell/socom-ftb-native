@@ -91,6 +91,7 @@ struct Scenery {
 	std::vector<render::Vertex> vertices;
 	std::vector<std::uint32_t> indices;
 	std::vector<render::Batch> batches;
+	std::set<std::uint32_t> turned;  // vertices that are not where the level has them
 
 	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things, const assets::Asset &effects) {
 		auto first = apps::Drawable::make(renderer, level);
@@ -99,7 +100,7 @@ struct Scenery {
 		if (!first || !second || !third) {
 			return std::unexpected(!first ? first.error() : !second ? second.error() : third.error());
 		}
-		Scenery out{std::move(*first), std::move(*second), std::move(*third), {}, {}, {}, {}};
+		Scenery out{std::move(*first), std::move(*second), std::move(*third), {}, {}, {}, {}, {}};
 		for (const auto &[type, other] : crowd.types()) {
 			auto made = apps::Drawable::make(renderer, other.asset());
 			if (!made) {
@@ -124,11 +125,31 @@ struct Scenery {
 		return out;
 	}
 
-	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const std::set<std::uint32_t> &gone, bool shown, const render::Matrix &seen, float seconds) {
+	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const std::set<std::uint32_t> &gone, const std::vector<sim::Ground::Turn> &turns, bool shown, const render::Matrix &seen, float seconds) {
 		level.sort(asset, apps::eyeOf(seen));
 		level.scroll(asset, seconds);
 		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
 			vertices[level.vertices.size() + i] = {person.vertices[i].position, person.vertices[i].color, person.vertices[i].uv};
+		}
+		for (const std::uint32_t vertex : turned) {
+			vertices[vertex] = level.vertices[vertex];
+		}
+		turned.clear();
+		for (const sim::Ground::Turn &turn : turns) {
+			for (const convert::Model::Batch &batch : asset.model.batches) {
+				if (batch.below == turn.node) {
+					const auto of = std::span(asset.model.indices).subspan(batch.first, batch.count);
+					turned.insert(of.begin(), of.end());
+				}
+			}
+		}
+		// Each is of one node: what is placed has its own vertices.
+		for (const sim::Ground::Turn &turn : turns) {
+			for (const convert::Model::Batch &batch : asset.model.batches) {
+				for (const std::uint32_t vertex : batch.below == turn.node ? std::span(asset.model.indices).subspan(batch.first, batch.count) : std::span<const std::uint32_t>{}) {
+					vertices[vertex].position = sim::Ground::turned(turn, level.vertices[vertex].position);
+				}
+			}
 		}
 		// Before what is drawn at the end of a frame.
 		batches.clear();
@@ -287,7 +308,11 @@ int main(int argc, char **argv) {
 	if (about && seed && !scripts) {
 		return fail(scripts.error().message);
 	}
-	const auto apart = scripts ? sim::switchable(about->people, scripts->program) : std::set<std::uint32_t>{};
+	auto usables = library.usables(*levelFile);
+	if (!usables) {
+		return fail(usables.error().message);
+	}
+	const auto apart = scripts ? sim::switchable(about->people, scripts->program, *usables) : std::set<std::uint32_t>{};
 	auto level = library.load(*levelFile, levelIndex, std::nullopt, true, apart);
 	// The mission's player, or a mesh that is asked for.
 	const auto loadPerson = [&]() -> std::expected<assets::Asset, assets::Error> {
@@ -346,10 +371,6 @@ int main(int argc, char **argv) {
 				return fail(places.error().message);
 			}
 			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places), {}};
-			auto usables = library.usables(*levelFile);
-			if (!usables) {
-				return fail(usables.error().message);
-			}
 			story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
@@ -380,6 +401,7 @@ int main(int argc, char **argv) {
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
 	story.nodes = level->apart;
+	sim::placeDoors(story, *polygons);
 	sim::begin(story, state);
 	std::optional<apps::Effects> effects;
 	assets::Asset looks;
@@ -498,6 +520,7 @@ int main(int argc, char **argv) {
 		}
 		last = input;
 		ground.without(sim::unseen(story, state));
+		ground.turn(sim::turns(story, state));
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
@@ -581,7 +604,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), !otherwise(), seen, 0);
+		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
@@ -789,7 +812,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
