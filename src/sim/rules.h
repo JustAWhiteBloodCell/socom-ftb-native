@@ -78,6 +78,18 @@ inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, 
 
 // gameplay-ai.md
 inline constexpr float kAwake = 600;
+inline constexpr float kSight = 170, kSightAngle = 60 * 0.0174533f;
+inline constexpr float kShotsHeard = 230, kBlastsHeard = 70, kStepsHeard = 17, kLoudSpeed = 5, kTold = 250;
+inline constexpr float kStartled = 3;  // that and as much again at most, from seeing someone fall to turning round
+inline constexpr float kTheirTurn = 6;  // radians a second; half a turn is made in less than 0.6 s
+inline constexpr float kTheirInterval = 0.1f, kBetweenBursts = 1.4f, kBetweenBurstsMore = 3.2f;
+// Ours: heights over the feet of what they look at by the player's stance, from and shoot from, how long they go on looking for the player,
+// how far they fight, how well they have to face the player, the shots of a burst, and how many hit.
+inline constexpr std::array<float, 3> kMiddles{13.5f, 9, 4};
+inline constexpr float kTheirEyes = 18.5f, kTheirMuzzle = 16;
+inline constexpr float kForgets = 10, kFight = 300, kAims = 10 * 0.0174533f;
+inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
+inline constexpr float kHitsNear = 0.6f, kHitsFar = 0.2f, kHitsGoing = 0.6f, kMisses = 6, kMissesBy = 200;
 
 // weapons.md
 inline constexpr float kDamage = 35;    // points, times the weapon's and the ammunition's

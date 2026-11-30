@@ -193,6 +193,15 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 | Some of the 41 goals that the rule gets wrong are cells close by that are free and clear, the same each time. So there is one more rule | one-off |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
+## What the engine does of this
+
+`src/sim/ai.cpp`. From the findings above: sight to 170 and 60 degrees, the times until the player is noticed and shot at by distance, hearing (shots to 230, blasts to 70, steps to 17), telling others to 250,
+turning round 3 to 6 s after someone fell in view, bursts of shots 0.1 s apart with 1.4 to 4.6 s between. Damage is [weapons.md](weapons.md)'s, of the first weapon of their type.
+
+Ours, where nothing is known: three to five shots in a burst; which shots hit (0.6 of them near to 0.2 at the limit of sight, and 0.6 of that at a run) and where; that one who was alarmed sees the player
+to all sides and to 300, and looks for them for 10 s; that nobody is asleep within 600, whether the script's parameter says so or not; heights of eyes and barrels; that somebody who is told or
+hears only turns. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player.
+
 ## How far the AI findings go
 
 They are of one enemy at a time that stands still, in one level, and the same one, as few qualify. What the others do while they are killed

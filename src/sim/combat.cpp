@@ -23,16 +23,6 @@ float length(const Vector &a) { return std::sqrt(dot(a, a)); }
 Vector scaled(const Vector &a, float to) { return {a[0] * to, a[1] * to, a[2] * to}; }
 Vector cross(const Vector &a, const Vector &b) { return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
 
-// From 0 to 1, without 1.
-float chance(std::uint64_t &random) {
-	random += 0x9E3779B97F4A7C15;
-	std::uint64_t z = random;
-	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
-	z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
-	z ^= z >> 31;
-	return static_cast<float>(z >> 40) * 0x1p-24f;
-}
-
 // Where a line meets an upright cylinder, as a part of the line, if it does. A line that begins inside meets it at once.
 std::optional<float> meets(const Vector &from, const Vector &way, const Vector &feet, const rules::Shape &shape) {
 	const float x = from[0] - feet[0], z = from[2] - feet[2];
@@ -422,17 +412,34 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 
 }  // namespace
 
+float chance(std::uint64_t &random) {
+	random += 0x9E3779B97F4A7C15;
+	std::uint64_t z = random;
+	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+	z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+	z ^= z >> 31;
+	return static_cast<float>(z >> 40) * 0x1p-24f;
+}
+
 Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
 	Arsenal out;
 	for (std::size_t i = 0; i < characters.types.size(); ++i) {
 		const formats::Characters::Type &type = characters.types[i];
-		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty()});
+		std::optional<Arsenal::Gun> gun;
+		if (i >= kTeams && !type.items.empty()) {
+			// The first is what they hold.
+			const auto found = std::ranges::find(firearms.weapons, type.items.front(), &formats::Firearm::name);
+			if (found != firearms.weapons.end() && found->ammunition < firearms.ammunition.size() && found->interval > 0 && found->sort != formats::kGrenade && found->sort != formats::kEquipment) {
+				gun = {rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage, found->effective, found->farthest, found->interval};
+			}
+		}
+		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty(), gun});
 	}
 	if (characters.types.empty()) {
 		return out;
 	}
 	const formats::Characters::Type &player = characters.types.front();
-	out.player = {player.whole, player.armour, false};
+	out.player = {player.whole, player.armour, false, {}};
 	std::size_t weapons = 0, grenades = 0;
 	for (std::size_t i = 0; i < player.items.size(); ++i) {
 		const auto found = std::ranges::find(firearms.weapons, player.items[i], &formats::Firearm::name);
@@ -486,13 +493,16 @@ void arm(const Arsenal &arsenal, State &state) {
 	}
 }
 
-float pointsAt(const Arsenal &arsenal, const Player &player, float distance) {
-	const formats::Firearm &weapon = *weaponOf(arsenal, player);
-	const float near = weapon.effective, far = weapon.farthest, all = player.second ? arsenal.secondDamage : arsenal.damage;
-	if (distance > far) {
+float Arsenal::Gun::pointsAt(float distance) const {
+	if (distance > farthest) {
 		return 0;
 	}
-	return distance <= near ? all : all * (1 - (distance * distance - near * near) / (far * far - near * near));
+	return distance <= effective ? points : points * (1 - (distance * distance - effective * effective) / (farthest * farthest - effective * effective));
+}
+
+float pointsAt(const Arsenal &arsenal, const Player &player, float distance) {
+	const formats::Firearm &weapon = *weaponOf(arsenal, player);
+	return Arsenal::Gun{player.second ? arsenal.secondDamage : arsenal.damage, weapon.effective, weapon.farthest, weapon.interval}.pointsAt(distance);
 }
 
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points) { hurtBody(body, person, part, points); }

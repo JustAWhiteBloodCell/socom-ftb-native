@@ -23,7 +23,7 @@ struct Input {
 	bool operator==(const Input &) const = default;
 };
 
-inline constexpr std::uint32_t kNobody = 0xFFFFFFFF;
+inline constexpr std::uint32_t kNobody = 0xFFFFFFFF, kThePlayer = 0xFFFFFFFE;
 
 // The weapon in the player's hands. docs/re/weapons.md
 struct Gun {
@@ -90,7 +90,21 @@ struct Player {
 inline constexpr std::size_t kParts = 6, kHead = 0, kTorso = 3;
 inline constexpr std::array<std::size_t, 4> kLimbs{1, 2, 4, 5};
 
-// Someone else in the mission. They only stand there yet.
+// What someone who is against the player makes of things.
+struct Mind {
+	float watched = 0;   // how long the player has been in view, to a second
+	float unseen = 0;    // how long not, for who is alarmed
+	float wait = 0;      // until the next shot
+	float heading = 0;   // what is turned to
+	float startled = 0;  // how long until they turn round, or 0
+	bool turning = false;
+	bool alarmed = false;
+	bool fell = false;       // dead, and others have had the chance to see it
+	std::uint8_t burst = 0;  // shots still to come
+	bool operator==(const Mind &) const = default;
+};
+
+// Someone else in the mission.
 struct Person {
 	std::uint32_t name = 0;  // CRC-32 of it
 	std::uint32_t type = 0;  // which of the mission's characters they are, by its name
@@ -101,6 +115,7 @@ struct Person {
 	bool asleep = true;
 	bool restrained = false;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
+	Mind mind{};
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;
@@ -127,7 +142,7 @@ inline constexpr std::size_t kMostThrown = 16;
 // A shot of the step that was. It is also what can be heard.
 struct Shot {
 	Vector from{}, to{};
-	std::uint32_t who = kNobody;  // the place in the people of whom it hit
+	std::uint32_t who = kNobody;  // the place in the people of whom it hit, or the player
 	bool operator==(const Shot &) const = default;
 };
 inline constexpr std::size_t kMostShots = 16;

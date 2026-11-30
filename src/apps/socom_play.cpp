@@ -19,6 +19,7 @@
 #include "platform/window.h"
 #include "formats/names.h"
 #include "sim/action.h"
+#include "sim/ai.h"
 #include "sim/combat.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -403,6 +404,7 @@ int main(int argc, char **argv) {
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
+		sim::think(ground, arsenal, state);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {

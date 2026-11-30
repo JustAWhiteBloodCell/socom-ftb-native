@@ -6,6 +6,7 @@
 
 #include "assets/library.h"
 #include "formats/names.h"
+#include "sim/combat.h"
 #include "sim/people.h"
 
 using namespace socom;
@@ -66,12 +67,20 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		const auto people = sim::populate(mission->people, mission->regions, ground, 1);
+		const auto arms = (*library)->arms(file);
+		const sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
+		std::size_t hostile = 0, armed = 0;
 		std::set<std::uint32_t> types;
 		for (const sim::Person &person : people) {
 			types.insert(person.type);
+			const auto body = arsenal.bodies.find(person.type);
+			const bool against = body != arsenal.bodies.end() && body->second.hostile, shoots = against && body->second.gun;
+			hostile += against ? 1u : 0u;
+			armed += shoots ? 1u : 0u;
 			if (list) {
-				std::printf("  type %08x at %.2f %.2f %.2f heading %.1f\n", person.type, static_cast<double>(person.position[0]), static_cast<double>(person.position[1]),
-							static_cast<double>(person.position[2]), static_cast<double>(person.yaw) * 57.29578);
+				std::printf("  type %08x at %.2f %.2f %.2f heading %.1f points %.1f to %.0f\n", person.type, static_cast<double>(person.position[0]), static_cast<double>(person.position[1]),
+							static_cast<double>(person.position[2]), static_cast<double>(person.yaw) * 57.29578,
+							shoots ? static_cast<double>(body->second.gun->points) : 0, shoots ? static_cast<double>(body->second.gun->effective) : 0);
 			}
 		}
 		std::size_t missing = 0, refused = 0;
@@ -89,8 +98,8 @@ int main(int argc, char **argv) {
 			}
 		}
 		const auto mate = (*library)->start(file, formats::nameHash("able2"));
-		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s\n", file.c_str(), people.size(), types.size(), missing, refused,
-					mate && *mate ? "has a place" : "has none");
+		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s, %zu against the player, %zu of them armed\n", file.c_str(), people.size(), types.size(), missing, refused,
+					mate && *mate ? "has a place" : "has none", hostile, armed);
 		everyone += people.size();
 	}
 	std::printf("%d missions, %zu people, %zu could not be read\n", missions, everyone, bad);

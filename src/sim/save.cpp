@@ -100,6 +100,15 @@ void fields(Archive &archive, S &state) {
 		for (auto &value : person.armour) {
 			archive(value);
 		}
+		archive(person.mind.watched);
+		archive(person.mind.unseen);
+		archive(person.mind.wait);
+		archive(person.mind.heading);
+		archive(person.mind.startled);
+		archive(person.mind.turning);
+		archive(person.mind.alarmed);
+		archive(person.mind.fell);
+		archive(person.mind.burst);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

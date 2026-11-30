@@ -136,3 +136,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   level's nodes (`Story::places`), by the hashes in the tasks.
 - **D49** A failed mission is in the state as why (`Failure`) and how long until it is over (`lost`), set at the cause, so the time between a cause and what is told of it needs no other field. `sim::failed` and `sim::lost` tell the rest.
   Of two causes the one that ends it sooner counts. `socom_play` ends with 11, which the menus take as a mission that was left.
+- **D50** Enemies are a step of their own (`sim::think`) after the player's weapon and actions: the shots in the state are then the player's, which they hear, and theirs are added. What one makes of things is in `Person::mind`;
+  what they shoot with is the arsenal's, by type. Whether a shot hits is a chance and not a ray, since poses and the player's shape in a stance are not in the simulation; walls count, as without a free line none is fired.

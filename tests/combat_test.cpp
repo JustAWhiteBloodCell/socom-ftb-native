@@ -55,8 +55,8 @@ Arsenal makeArsenal() {
 	Arsenal out;
 	out.weapon = rifle();
 	out.damage = 35;
-	out.bodies[kEnemy] = {{7, 7, 7, 140, 7, 7}, {0, 0, 0, 14, 0, 0}, true};
-	out.bodies[kVillager] = {{7, 7, 7, 140, 7, 7}, {0, 0, 0, 0, 0, 0}, false};
+	out.bodies[kEnemy] = {{7, 7, 7, 140, 7, 7}, {0, 0, 0, 14, 0, 0}, true, {}};
+	out.bodies[kVillager] = {{7, 7, 7, 140, 7, 7}, {0, 0, 0, 0, 0, 0}, false, {}};
 	return out;
 }
 

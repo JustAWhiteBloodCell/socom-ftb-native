@@ -10,10 +10,19 @@ namespace socom::sim {
 
 // What a mission's files say about who can be hurt and by what. Does not change, so it is not part of a state. docs/re/weapons.md
 struct Arsenal {
+	// What others shoot with.
+	struct Gun {
+		float points = 0;  // of a shot near by
+		float effective = 0, farthest = 0;
+		float interval = 0;
+		[[nodiscard]] float pointsAt(float distance) const;
+		bool operator==(const Gun &) const = default;
+	};
 	// Points of the six parts of a body, and of the armour on each.
 	struct Body {
 		std::array<float, kParts> whole{}, armour{};
 		bool hostile = false;  // to the player: what target lock is for
+		std::optional<Gun> gun{};
 		bool operator==(const Body &) const = default;
 	};
 	struct Grenade {
@@ -29,6 +38,9 @@ struct Arsenal {
 	Body player;
 	std::map<std::uint32_t, Body> bodies;    // by type of character
 };
+
+// From 0 to 1, without 1.
+[[nodiscard]] float chance(std::uint64_t &random);
 
 // Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.
 [[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms);
