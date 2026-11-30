@@ -32,7 +32,7 @@ It is the one of the task or objective that the script was started for (likely):
 
 | Offset | Meaning | Confidence |
 |---|---|---|
-| 44 of an objective | Bit 3: a way out, of one task that is a region (30 of 30). The mission goes on until it is done | confirmed static; the meaning likely: missions 1 and 3 have one and end there, 2 has none and ends 10 s after the last objective |
+| 44 of an objective | Bit 3: a way out, of one task that is a region (30 of 30). The mission goes on until it is done | confirmed static; the meaning likely: missions 1 and 3 have one and end there, 2 has none and ends 10 s after the last objective. With its two active ones done and no hostage touched the third was still there after 90 s ([gameplay-missions.md](gameplay-missions.md), one-off) |
 | 7C | A script: 354 of 355. Called when the objective is done | confirmed that it is one; the call likely: in mission 2 the second one's makes the third active, as was seen |
 | 98 | Bits 1 and 2 without bit 5: active from the start | likely: so for 43 of 44 in four missions (one-off); a way out without bit 3 (2 of 3 seen) becomes active when all else is done (guess) |
 | 74 | Another script, in 273 objectives, none of them of missions 1 to 3 | unknown |
