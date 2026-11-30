@@ -1,0 +1,42 @@
+#pragma once
+
+#include <map>
+
+#include "formats/mission.h"
+#include "formats/script.h"
+#include "sim/simulation.h"
+
+namespace socom::sim {
+
+// What a mission's files say about its course. Does not change, so it is not part of a state. docs/re/gameplay-script.md
+struct Story {
+	formats::Mission mission;
+	formats::Regions regions;
+	std::vector<formats::Script> scripts;
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;  // and what they start with
+};
+
+// How often a step met a command that does nothing here, by its number.
+using Skipped = std::map<std::uint32_t, std::uint64_t>;
+
+// Gives a state the variables and scripts of a story that begins. Its people must be there.
+void begin(const Story &story, State &state);
+
+// Whether a state, which may be a loaded one, is of this story.
+[[nodiscard]] bool fits(const Story &story, const State &state);
+
+// Goes on by one step: the scripts, and then the objectives. The state must fit.
+void step(const Story &story, State &state, Skipped &skipped);
+
+enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
+[[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);
+// Whether a mission has ended well: all that counts is done, for a while.
+[[nodiscard]] bool over(const State &state);
+
+[[nodiscard]] std::uint32_t value(const State &state, std::uint32_t variable);
+
+// A region by its number, or nothing.
+[[nodiscard]] const formats::Regions::Region *regionOf(const Story &story, std::uint32_t number);
+[[nodiscard]] bool inRegion(const Story &story, std::uint32_t number, const Vector &position);
+
+}  // namespace socom::sim

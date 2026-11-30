@@ -38,7 +38,7 @@ its owners and is not covered by the license below.
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
-| Missions | Objectives and scripts read by checkers; the first four missions played to their ends in PPSSPP from what the disc says ([spec](docs/re/gameplay-missions.md)). Most script commands unknown |
+| Missions | Scripts, variables and objectives run: after the same time 155 of 156 blocks of scripts are where the game's are, in four missions ([spec](docs/re/story.md)). A test program takes missions 1 to 3 to their ends. Not yet by hand: no shooting, charges or photos. `F1` shows the objectives |
 | Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. They do nothing yet. Which of the possible ones are there is chosen by a seed |
 | What others do, shooting, sound, missions, multiplayer in the engine | Not started |
 | Fireteam Bravo 1 | Images open; levels and models are refused |

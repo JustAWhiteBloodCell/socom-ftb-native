@@ -114,3 +114,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
   Where the weapon is comes from the animation and is part of the pose. Clothes of another climate are other textures, put in when it is loaded.
 - **D42** Who is in a mission is chosen once, from a seed, when it starts (`sim::populate`), and is part of the state from then on. The choice is ours; what can be
   chosen is the disc's. Drawing poses one character of each type and puts its model wherever one of them stands in sight.
+- **D43** A mission's scripts and objectives run in the simulation (`sim::step` with a `Story`). The scripts as they are on the disc are no part of the state; where each block
+  of each is, all variables and the next random number are. A state that is loaded must fit the story. A command that is not known does nothing and is counted.

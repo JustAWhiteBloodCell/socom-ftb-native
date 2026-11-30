@@ -96,4 +96,122 @@ std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::by
 	return std::nullopt;
 }
 
+namespace {
+
+// Whether commands use up the words from one place to another, with whole conditions, and nest.
+bool wellFormed(std::span<const std::uint32_t> words, std::size_t begin, std::size_t end, bool conditions) {
+	std::vector<std::uint32_t> open;
+	for (std::size_t at = begin; at < end;) {
+		const std::uint32_t number = command::number(words[at]);
+		const std::size_t length = command::length(words[at]), inside = command::conditions(number);
+		if (length == 0 || length > end - at || length < inside) {
+			return false;
+		}
+		if (conditions && (inside != 0 || number == command::kElse || number == command::kEndIf || number == command::kEndWhile)) {
+			return false;
+		}
+		if (inside != 0 && !wellFormed(words, at + inside, at + length, true)) {
+			return false;
+		}
+		if (number == command::kIf || number == command::kWhile) {
+			open.push_back(number);
+		} else if (number == command::kElseIf || number == command::kElse) {
+			if (open.empty() || open.back() != command::kIf) {
+				return false;
+			}
+		} else if (number == command::kEndIf || number == command::kEndWhile) {
+			if (open.empty() || open.back() != (number == command::kEndIf ? command::kIf : command::kWhile)) {
+				return false;
+			}
+			open.pop_back();
+		}
+		at += length;
+	}
+	return open.empty();
+}
+
+}  // namespace
+
+std::expected<std::vector<Script>, Error> parseScripts(std::span<const std::byte> entry) {
+	constexpr std::uint32_t kAutomatic = 1, kCalled = 0x104;
+	if (entry.size() < kHeader + 4) {
+		return std::unexpected(corrupt("shorter than its header"));
+	}
+	const std::size_t shift = le32(entry, 4) == 0x18 ? 4 : 0;
+	const std::size_t symbolList = le32(entry, 0x20 + shift);
+	// Some have no scripts, and then no symbols either.
+	const std::size_t begin = le32(entry, 0x40 + shift), end = le32(entry, 0x44 + shift);
+	if (begin == end) {
+		return std::vector<Script>{};
+	}
+	if (!node::fits(entry, symbolList, 8)) {
+		return std::unexpected(corrupt("symbols"));
+	}
+	const std::size_t symbols = le32(entry, symbolList), symbolCount = le32(entry, symbolList + 4);
+	if (!node::fits(entry, symbols, 4 * symbolCount)) {
+		return std::unexpected(corrupt("symbols"));
+	}
+	const auto animations = node::readList(entry, 0x40 + shift);
+	if (!animations) {
+		return std::unexpected(animations.error());
+	}
+	std::vector<Script> out;
+	// Hostile scripts could share their code and their symbols.
+	std::size_t budget = 2 * entry.size();
+	for (const std::size_t at : *animations) {
+		if (!node::fits(entry, at, kAnimation)) {
+			return std::unexpected(corrupt("animation outside the entry"));
+		}
+		const std::size_t own = le32(entry, at + 0x28), ownCount = le32(entry, at + 0x2C), code = le32(entry, at + 0x60), length = le32(entry, at + 0x64);
+		if (!node::fits(entry, own, 2 * ownCount) || !node::fits(entry, code, length) || length + 2 * ownCount > budget) {
+			return std::unexpected(corrupt("animation"));
+		}
+		budget -= length + 2 * ownCount;
+		Script script;
+		for (std::size_t i = 0; i < ownCount; ++i) {
+			const std::size_t number = le16(entry, own + 2 * i);
+			if (number >= symbolCount) {
+				return std::unexpected(corrupt("symbol that is not there"));
+			}
+			script.symbols.push_back(le32(entry, symbols + 4 * number));
+		}
+		// The low byte says which of its symbols is its name.
+		const std::size_t name = le32(entry, at) & 0xFF;
+		if (name >= ownCount) {
+			return std::unexpected(corrupt("script without a name"));
+		}
+		script.name = script.symbols[name];
+		script.automatic = (le32(entry, at + 4) & 0xF) == kAutomatic;
+		for (std::size_t block = code; block < code + length;) {
+			const std::size_t size = code + length - block >= kBlock ? le32(entry, block + 0xC) : 0;
+			if (size < kBlock || size > code + length - block || size % 4 != 0) {
+				return std::unexpected(corrupt("block"));
+			}
+			Script::Block &made = script.blocks.emplace_back();
+			made.symbol = le32(entry, block);
+			made.called = le32(entry, block + 4) == kCalled;
+			for (std::size_t i = block + kBlock; i < block + size; i += 4) {
+				made.words.push_back(le32(entry, i));
+			}
+			if (made.symbol >= ownCount || !wellFormed(made.words, 0, made.words.size(), false)) {
+				return std::unexpected(corrupt("commands of a block"));
+			}
+			block += size;
+		}
+		out.push_back(std::move(script));
+	}
+	return out;
+}
+
+std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parseVariables(std::span<const std::byte> entry) {
+	if (entry.size() % 8 != 0) {
+		return std::unexpected(corrupt("variables"));
+	}
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> out;
+	for (std::size_t at = 0; at < entry.size(); at += 8) {
+		out.emplace_back(le32(entry, at), le32(entry, at + 4) & 0xFFFFFF);
+	}
+	return out;
+}
+
 }  // namespace socom::formats

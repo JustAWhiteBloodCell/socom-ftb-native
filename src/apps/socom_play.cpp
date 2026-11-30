@@ -18,6 +18,7 @@
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
+#include "sim/story.h"
 
 using namespace socom;
 
@@ -244,11 +245,17 @@ int main(int argc, char **argv) {
 		at = {corner[0], corner[1] + 20, corner[2], 0};
 	}
 	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
-	// The others, if it is a mission for one player.
+	// The others and what happens, if it is a mission for one player.
+	sim::Story story;
 	if (seed) {
 		const auto mission = library.mission(*levelFile);
 		if (mission) {
 			state.people = sim::populate(mission->people, mission->regions, ground, *seed);
+			auto scripts = library.scripts(*levelFile);
+			if (!scripts) {
+				return fail(scripts.error().message);
+			}
+			story = {mission->people, mission->regions, std::move(scripts->scripts), std::move(scripts->variables)};
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
@@ -261,9 +268,15 @@ int main(int argc, char **argv) {
 		if (type && *there) {
 			const formats::Placing &first = **there;
 			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
-			state.people.push_back({formats::nameHash(kTeammate), *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading});
+			// The first after the player, as in the game.
+			sim::Person mate{formats::nameHash(kTeammate), *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
+			mate.asleep = false;
+			state.people.insert(state.people.begin(), mate);
 		}
 	}
+	state.random = seed.value_or(0);
+	sim::begin(story, state);
+	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);
 	const auto gather = [&] {
 		for (const std::string &what : crowd.gather(state.people)) {
@@ -279,6 +292,7 @@ int main(int argc, char **argv) {
 	const auto advance = [&](const sim::Input &input) {
 		last = input;
 		sim::step(ground, state, input);
+		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {
 			moving.stickY = 128;
@@ -295,9 +309,16 @@ int main(int argc, char **argv) {
 	};
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) { return crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000); };
+	const auto objectives = [&] {
+		std::vector<sim::Standing> out;
+		for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
+			out.push_back(sim::standing(story, state, i));
+		}
+		return out;
+	};
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
 		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
-						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt};
+						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt, objectives(), sim::over(state)};
 	};
 	const auto clear = [&]() -> std::array<float, 4> {
 		const auto c = level->fog ? level->fog->color : std::array{0.25f, 0.3f, 0.35f};
@@ -410,12 +431,13 @@ int main(int argc, char **argv) {
 				std::ifstream in(saved, std::ios::binary);
 				const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 				const auto loaded = sim::load(std::as_bytes(std::span(text)), origin);
-				if (loaded) {
+				const bool whole = loaded && sim::fits(story, *loaded);
+				if (whole) {
 					state = *loaded;
 					gather();
 					again = true;
 				}
-				std::printf("%s\n", loaded ? "loaded" : loaded.error().c_str());
+				std::printf("%s\n", whole ? "loaded" : loaded ? "of another mission" : loaded.error().c_str());
 				break;
 			}
 			default: break;

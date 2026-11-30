@@ -45,9 +45,31 @@ struct Mission {
 	};
 	// One person that a task is about.
 	struct Single {
+		std::size_t task = 0;
 		std::size_t group = 0;
 		std::size_t kind = 0;
 	};
+	struct Task {
+		std::uint32_t kind = 0;  // 2 and 3 take and restrain somebody, 11 is to kill, 12 to be somewhere
+		std::uint32_t variable = 0;  // by its name: 1 when it is done
+		std::uint32_t script = 0;    // of kind 0: the one that does it, or 0
+		std::uint32_t then = 0;      // a script that is called when it is done, or 0
+		std::size_t group = 0;       // of kinds 2 and 3
+		std::vector<std::uint32_t> regions;  // of kind 12, their numbers
+		std::vector<std::size_t> areas;      // of kind 11
+	};
+	struct Objective {
+		std::uint32_t variable = 0;  // by its name: 1 when it is done, 2 when it has failed
+		std::uint32_t active = 0;    // the variable that is 1 when it counts
+		std::uint32_t then = 0;    // a script that is called when it is done, or 0
+		bool primary = false;
+		bool last = false;       // a way out: the mission goes on until it is done
+		bool fromStart = false;  // active when the mission starts
+		bool atEnd = false;      // a way out that becomes active with nothing else left to do
+		std::vector<std::vector<std::size_t>> sets;  // of tasks
+	};
+	std::vector<Task> tasks;
+	std::vector<Objective> objectives;
 	std::vector<std::vector<std::uint32_t>> kinds;  // names of types of characters
 	std::vector<std::vector<Part>> lineups;
 	std::vector<Group> groups;
@@ -65,6 +87,7 @@ struct Regions {
 	};
 	struct Region {
 		std::string name;
+		std::uint32_t number = 0;
 		std::size_t map = 0;
 		std::array<std::uint32_t, 2> first{}, across{};  // cells, along x and z
 	};

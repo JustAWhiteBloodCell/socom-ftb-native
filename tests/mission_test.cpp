@@ -73,9 +73,21 @@ Bytes makeMission() {
 		put(out, 0x20 + 16 * i, static_cast<std::uint32_t>(starts[i + 1]));
 	}
 	putNested(out, kObjective + 0x60, {{0}, {1, 2}});
+	put(out, kObjective + 0x30, 0xA1);
+	put(out, kObjective + 0x38, 0xA2);
+	put(out, kObjective + 0x7C, 0xA3);
+	put(out, kObjective + 0x44, 0x48);
+	put(out, kObjective + 0x98, 0x206);
 	for (std::size_t i = 0; i < 3; ++i) {
 		const std::size_t task = kTasks + 0xF0 * i;
 		put(out, task + 0x78, 0x7FFFE0u | static_cast<std::uint32_t>(i == 0 ? 11 : i + 1));  // the second takes, the third restrains
+		put(out, task + 0xA4, 0x900 + static_cast<std::uint32_t>(i));
+		put(out, task + 0x74, i == 2 ? 0x55 : 0);
+		put(out, task + 0x6C, 0x66);
+		if (i == 0) {
+			putVector(out, task + 0x54, {0x777, 0x778});
+			putVector(out, task + 0xD8, {0});
+		}
 		put(out, task + 0x50, i == 0 ? 0xFFFF : 0xABCD0001);
 		put(out, task + 0x14, i == 0 ? 0xFFFF : 0x10000u + static_cast<std::uint32_t>(i - 1));
 	}
@@ -143,6 +155,19 @@ void testMission() {
 	check(slots[2].what == What::Nobody, "a slot of nobody");
 	check(read->areas.size() == 1 && read->areas[0].counts == std::array<std::uint32_t, 3>{1, 2, 3} && read->areas[0].groups == std::vector<std::size_t>{1, 0}, "areas");
 	check(read->singles.size() == 1 && read->singles[0].size() == 2 && read->singles[0][0].group == 1 && read->singles[0][0].kind == 0 && read->singles[0][1].kind == 1, "single people, and no task of another kind");
+	check(read->tasks.size() == 3 && read->tasks[0].kind == 11 && read->tasks[0].variable == 0x900 && read->tasks[0].regions == std::vector<std::uint32_t>{0x777, 0x778} && read->tasks[0].areas == std::vector<std::size_t>{0} &&
+			  read->tasks[0].then == 0x66 && read->tasks[2].script == 0x55 && read->tasks[2].group == 1, "tasks");
+	check(read->singles.size() == 1 && read->singles[0][1].task == 2, "and which of them are single people's");
+	const auto flagged = [&](std::uint32_t flags, std::uint32_t more) {
+		Bytes other = good;
+		put(other, kObjective + 0x44, flags);
+		put(other, kObjective + 0x98, more);
+		return formats::parseMission(other)->objectives[0];
+	};
+	const Mission::Objective &o = read->objectives[0];
+	check(o.variable == 0xA1 && o.active == 0xA2 && o.then == 0xA3 && o.primary && o.last && o.fromStart && o.atEnd && o.sets == std::vector<std::vector<std::size_t>>{{0}, {1, 2}}, "objectives");
+	check(!flagged(1, 0x206).primary && !flagged(0x10, 0x206).primary && !flagged(0x40, 0x206).last && !flagged(0x40, 0x202).atEnd, "their flags");
+	check(!flagged(8, 0x20E).atEnd && flagged(8, 0x202).atEnd && !flagged(8, 0x202).fromStart && !flagged(0, 0x204).fromStart && !flagged(0, 0x22E).fromStart && flagged(0, 0x20E).fromStart, "and when they are active");
 	hostile(good, [](const Bytes &bytes) { return formats::parseMission(bytes).has_value(); }, "mission", kEnd + 100);
 
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
@@ -171,6 +196,7 @@ void testMission() {
 		inside(sets, 0, 2, "an area's group that is not there");
 		const auto objective = std::to_integer<std::size_t>(good[kObjective + 0x60]) | std::to_integer<std::size_t>(good[kObjective + 0x61]) << 8;
 		inside(objective, 0, 3, "an objective's task that is not there");
+		inside(kTasks + 0xD8, 0, 1, "a task's area that is not there");
 	}
 	refused(kLineup + 8, 0, "a line-up that ends before it begins");
 	Bytes header = good;

@@ -57,6 +57,10 @@
   name, as it was seen; the rule is not known. Which way a character leans or looks, the camera's pull-in at walls, its
   height while a stance changes and crouched running are ours. One saved state, which a new one replaces. Keys cannot be changed yet.
   `Controls`, and `Library::discId` and `collision`, have no tests of their own: they were run by hand and on the disc.
+- **O20** Missions ([re/story.md](re/story.md)): scripts and objectives run, but there is no hand in them yet: no charges, pick-ups, photos or restraining, and nobody can be
+  killed but by a script. Conditions INVIEW and most of INSTATE are never true, parameters other than health and sleep are not there, and most orders (GOTO, MESSAGE, sound, HUD, objects) do nothing.
+  Variables of the campaign begin as in a new one. How many items a run has, and what becomes of an objective that fails, is not known. WAIT_UNTIL looks in every step, not every few.
+  A script that is called while it runs is not started again.
 - **O19** Interface ([re/ui-movies.md](re/ui-movies.md)): `ui::Player` plays menus, but nothing opens, joins or feeds them yet: what the program gives by name and what movies ask for (`ui::Host`) exists
   only in tests, and `socom_play` shows no menu or HUD. A picture in a text is taken from its first frame. Pictures that
   code puts in (a mission's, characters) are missing, and 16-bit colors with dithering too. The game advances

@@ -288,6 +288,53 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	return Population{std::move(*people), std::move(*regions)};
 }
 
+std::expected<Library::Scripts, Error> Library::scripts(const std::string &level) {
+	const auto own = missionFiles(level);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	// The mission's, the level's and those of the directory's common file, which is the one with a universe.
+	std::vector<std::string> from{own->mission};
+	for (const std::string &file : files()) {
+		if (file == level) {
+			from.push_back(file);
+		} else if (directoryOf(file) == directoryOf(level) && file != own->mission) {
+			const auto universes = ofType(file, "UNIV");
+			if (universes && !universes->empty()) {
+				from.push_back(file);
+			}
+		}
+	}
+	Scripts out;
+	for (const std::string &file : from) {
+		const auto entries = ofType(file, "ZANM");
+		if (!entries) {
+			return std::unexpected(entries.error());
+		}
+		for (const auto &entry : *entries) {
+			auto scripts = formats::parseScripts(entry);
+			if (!scripts) {
+				return std::unexpected(scripts.error());
+			}
+			std::ranges::move(*scripts, std::back_inserter(out.scripts));
+		}
+	}
+	for (const std::string &file : {own->global, own->mission}) {
+		const auto entries = ofType(file, "VALV");
+		if (!entries) {
+			return std::unexpected(entries.error());
+		}
+		for (const auto &entry : *entries) {
+			const auto variables = formats::parseVariables(entry);
+			if (!variables) {
+				return std::unexpected(variables.error());
+			}
+			out.variables.insert(out.variables.end(), variables->begin(), variables->end());
+		}
+	}
+	return out;
+}
+
 std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type) {
 	// The names of texts that the game has, as CRC-32.
 	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC, kSecondary = 0x5F916AFA;

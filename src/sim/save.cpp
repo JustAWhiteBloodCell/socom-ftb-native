@@ -13,6 +13,7 @@ namespace {
 
 constexpr std::uint32_t kMagic = 0x53434F53;  // "SOCS"
 constexpr std::size_t kMostText = 256;
+constexpr std::size_t kMostScripts = 4096, kMostBlocks = 1024, kMostVariables = 65536;
 constexpr float kFarthest = 1e6f;  // what a number in a state can be
 
 // Every field of a state, in order: for saving and for loading.
@@ -42,7 +43,8 @@ void fields(Archive &archive, S &state) {
 	archive(p.freeLook);
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
-	archive.length(state.people);
+	archive(p.health);
+	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
 		archive(person.type);
@@ -50,7 +52,27 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(person.yaw);
+		archive(person.group);
+		archive(person.health);
+		archive(person.asleep);
+		archive(person.restrained);
 	}
+	archive.pairs(state.variables);
+	archive.length(state.scripts, kMostScripts);
+	for (auto &script : state.scripts) {
+		archive(script.running);
+		archive(script.self);
+		archive.length(script.blocks, kMostBlocks);
+		for (auto &block : script.blocks) {
+			archive(block.status);
+			archive(block.position);
+			archive(block.waiting);
+			archive(block.waited);
+			archive(block.length);
+		}
+	}
+	archive(state.random);
+	archive(state.done);
 }
 
 class Writer {
@@ -66,7 +88,17 @@ public:
 			bytes.push_back(static_cast<std::byte>(c));
 		}
 	}
-	void length(const std::vector<Person> &people) { number(people.size(), 4); }
+	template <typename T>
+	void length(const std::vector<T> &list, std::size_t) {
+		number(list.size(), 4);
+	}
+	void pairs(const std::map<std::uint32_t, std::uint32_t> &map) {
+		number(map.size(), 4);
+		for (const auto &[key, value] : map) {
+			number(key, 4);
+			number(value, 4);
+		}
+	}
 	template <typename T>
 	void operator()(const T &value) {
 		if constexpr (std::is_same_v<T, float>) {
@@ -104,10 +136,22 @@ public:
 		}
 		return out;
 	}
-	void length(std::vector<Person> &people) {
+	template <typename T>
+	void length(std::vector<T> &list, std::size_t most) {
 		const std::uint64_t size = number(4);
-		good = good && size <= kMostPeople;
-		people.resize(good ? static_cast<std::size_t>(size) : 0);
+		// Each takes a byte at least.
+		good = good && size <= most && size <= bytes_.size() - at_;
+		list.resize(good ? static_cast<std::size_t>(size) : 0);
+	}
+	void pairs(std::map<std::uint32_t, std::uint32_t> &map) {
+		const std::uint64_t size = number(4);
+		good = good && size <= kMostVariables;
+		for (std::uint64_t i = 0; good && i < size; ++i) {
+			const auto key = static_cast<std::uint32_t>(number(4));
+			// In order, as they are saved.
+			good = good && (map.empty() || map.rbegin()->first < key);
+			map[key] = static_cast<std::uint32_t>(number(4));
+		}
 	}
 	template <typename T>
 	void operator()(T &value) {
@@ -122,6 +166,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Stance::Prone);
 			value = good ? static_cast<Stance>(raw) : Stance::Standing;
+		} else if constexpr (std::is_same_v<T, ScriptState::Status>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(ScriptState::Status::Done);
+			value = good ? static_cast<ScriptState::Status>(raw) : ScriptState::Status::Waiting;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}
