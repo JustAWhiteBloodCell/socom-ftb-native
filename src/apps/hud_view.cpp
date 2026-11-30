@@ -189,7 +189,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			continue;
 		}
 		const auto text = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
-		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done});
+		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas});
 	}
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
@@ -255,7 +255,8 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 		for (const formats::LineMap &one : maps_) {
 			const auto &at = state_.facts.at;
 			if (at[0] >= one.low[0] && at[1] >= one.low[1] && at[0] <= one.high[0] && at[1] <= one.high[1]) {
-				more = hud::drawMap(one.lines, state_.map);
+				const bool any = state_.selected >= 0 && static_cast<std::size_t>(state_.selected) < state_.facts.objectives.size();
+				more = hud::drawMap(one.lines, state_.map, any ? std::span<const std::uint32_t>(state_.facts.objectives[static_cast<std::size_t>(state_.selected)].areas) : std::span<const std::uint32_t>{});
 				break;
 			}
 		}

@@ -56,15 +56,17 @@ Select opens it. The movie tacmap is the frame; what is in it is not the movie's
 | Types 1 and 6, with opacity 0, are not drawn | confirmed for 6 |
 | x to the right, z downwards, 0.2 pixels for a unit, the player at 350, 152 | confirmed |
 | R and L change the scale by 0.1 a second, between 0.64 and 0.08. The stick moves the map 183 pixels a second at 0.2, by the dead zone's share | confirmed; that it is pixels at other scales is a guess |
-| Square goes back to the player, circle to the chosen objective. Up and down choose; the first press chooses the first | one-off |
+| Square goes back to the player, circle to the chosen objective. Up and down choose; the first press chooses the first, and down on the last one goes to the first. That up on the first goes to the last is a guess | one-off |
 | The player's sign is at the player, a cone shows where they look, the teammate's as on the compass. They are models under `tacmap` of `HUD.mb` | one-off, pictures |
-| A chosen objective is green, and its area is drawn as a filled shape of type 6; a yellow arrow points at something | one-off |
+| A line of type 6 has a number in bits 5 to 12 of its word; an objective has a vector of such numbers at 48 of its MSNd record. The areas of the one that is chosen are drawn, filled, in the color of type 6, with an alpha that goes up and down between about 4 and 13 of 15 | one-off live, three of three areas of the seven objectives of the first mission, and none for the four without a vector; static, 31 of 34 numbers have a line of that number in the mission |
+| Choosing one also goes to the middle of something: of objectives without targets it is 3C, 40 of the record; of others likely the mean of where the targets are | one-off |
+| A chosen objective is green; a yellow arrow points at something | one-off |
 | The list: objectives that are active or done, with a star, gold or silver for bit 0 of their flags (secondary). At 23, 42 and every 12 pixels, font 0 | one-off, picture |
 
 **Texts** (MSNd, [gameplay-missions.md](gameplay-missions.md)): an objective has its title at 0C and a description at 18, a task at 80 and 8C. The list has the first task's where it has one, else the objective's, and adds how many
 of its parts are done if there are more than one (likely: seven of the first mission's are so).
 
-The engine does not draw the areas of objectives, nor go to them, nor count parts; what links an objective to its area is unknown. Stars of done ones are by their textures' names (guess).
+The engine does not go to objectives, nor count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
 
 ## Pause menu
 

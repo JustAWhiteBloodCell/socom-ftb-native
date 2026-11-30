@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
 			} else if (one == "mission") {
 				facts.mission = value;
 			} else if (one == "objective") {
-				facts.objectives.push_back({{}, value, false, false});
+				facts.objectives.push_back({{}, value, false, false, {}});
 			} else if (one == "choice") {
 				facts.choices.push_back(value);
 			} else if (one == "mode") {
