@@ -1,6 +1,6 @@
 # Overrides: files that are taken in place of the disc's
 
-Status: **proposal, nothing is built**. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
+Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 2 and 3 of section 9 and the `vfs` part of step 1, as `src/overrides` and `disc_overrides`, which lists a folder. **No game program takes overrides yet**: that waits for the fingerprint in saved states (step 4). Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
 request was read: the disc image, ISO or CSO.
 
 In one sentence: a file at the right path in a folder on your machine is taken instead of the disc's, and a *directory* with the name of an archive
@@ -22,7 +22,7 @@ so they are one-off and at most `likely`. What the engine's readers need is read
 - **Path**: the same as on the disc, from its root. ASCII case does not matter, as in `vfs` (D10). Two names in one set that differ only in case are an error.
 - **Sets**: one level of named folders, so that two mods, or yours and a compiled mission, do not overwrite each other. Order is by name, byte by byte; the later wins.
   No settings file. With just one set it is the simple folder that was asked for.
-- Other names that begin with `_` are no overrides: notes, and what the compiler keeps for itself.
+- Other names that begin with `_` or a dot are no overrides: notes, and what the compiler keeps for itself.
 - A file on the disc can be replaced, and a new one added. Removing a whole file of the disc is not offered: nothing needs it yet.
 - The same folder serves ISO and CSO, as the path is that of the logical file (D3).
 
@@ -121,7 +121,7 @@ Files in the folder are as untrusted as the disc (rule 5), and a set may come fr
 |---|---|
 | Path traversal | Names are only ever found by walking down the folder, never by joining a string from a file or the disc. Decoded names with `/`, `\`, control characters, `.` or `..` are only compared with archive entries |
 | Links | Opened without following, each step of the way. A symbolic link, device or pipe anywhere in a set is an error |
-| Size and number | Per set at most 20,000 files, 16 levels, 64 MiB an entry (the disc's largest is 5 MiB (C)), 1 GiB a file, 4 GiB in all. A composed archive must fit its 32-bit offsets |
+| Size and number | Per set at most 20,000 files, 16 levels, 64 MiB an entry (the disc's largest is 5 MiB (C)), 256 MiB a file (it is hashed whole), 4 GiB in all. A composed archive must fit its 32-bit offsets |
 | Change while running | A ZDB entry: its CRC then fails. Other files: size and time are compared at each read. Both are errors that name the file and say "restart" |
 | Malformed content | When the folder is read, each replaced entry whose type the engine has a parser for is parsed once. This matters: several readers skip an unreadable entry silently (ACTN, UNIV, BONE in `assets/library`), which is right for a disc and wrong for an override |
 

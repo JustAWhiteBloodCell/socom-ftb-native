@@ -15,6 +15,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 |---|---|---|
 | `disc` | Random-access sectors from an ISO or CSO | nothing |
 | `vfs` | ISO9660 and game archives as one file tree | `disc` |
+| `overrides` | Files of the player's in place of the disc's ([design](design/overrides.md)) | `vfs`, `cache` (its hash) |
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
@@ -125,3 +126,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   what `script::State` has, and through its variables how far the objectives are, is. A state that is loaded must fit the story. A command that is not known does nothing and is counted.
 - **D45** The HUD only looks at the simulation. `hud::Hud` gets facts and gives draws; it tells movies what is new, by the game's own numbers, and keeps what they set. What is not
   known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.
+- **D46** `vfs::Tree` is what files are read through: a disc, or `overrides::Overlay` on one. Overrides are read and hashed once, at the start, never through links; a bad set
+  is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.

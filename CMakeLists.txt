@@ -23,7 +23,7 @@ add_library(socom_disc STATIC src/disc/cso.cpp src/disc/disc.cpp src/disc/file.c
 target_include_directories(socom_disc PUBLIC src)
 target_link_libraries(socom_disc PUBLIC socom_options PRIVATE ZLIB::ZLIB)
 
-add_library(socom_vfs STATIC src/vfs/iso9660.cpp)
+add_library(socom_vfs STATIC src/vfs/iso9660.cpp src/vfs/tree.cpp)
 target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
@@ -31,6 +31,11 @@ target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
 add_library(socom_formats STATIC src/formats/actions.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/hud_scene.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
+
+add_library(socom_overrides STATIC src/overrides/folder.cpp src/overrides/overlay.cpp)
+target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache)
+add_executable(disc_overrides src/apps/disc_overrides.cpp)
+target_link_libraries(disc_overrides PRIVATE socom_overrides)
 
 add_executable(disc_containers src/apps/disc_containers.cpp)
 target_link_libraries(disc_containers PRIVATE socom_formats ZLIB::ZLIB)
@@ -57,6 +62,10 @@ add_test(NAME disc COMMAND disc_test)
 add_executable(iso9660_test tests/iso9660_test.cpp)
 target_link_libraries(iso9660_test PRIVATE socom_vfs)
 add_test(NAME iso9660 COMMAND iso9660_test)
+
+add_executable(overrides_test tests/overrides_test.cpp)
+target_link_libraries(overrides_test PRIVATE socom_overrides)
+add_test(NAME overrides COMMAND overrides_test)
 
 add_executable(containers_test tests/containers_test.cpp)
 target_link_libraries(containers_test PRIVATE socom_formats ZLIB::ZLIB)

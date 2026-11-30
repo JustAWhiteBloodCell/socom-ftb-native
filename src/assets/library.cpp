@@ -461,29 +461,7 @@ std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(
 	return formats::parseCollision(*data, *parts, hiddenAtStart(file, refused));
 }
 
-std::expected<std::string, Error> Library::discId() {
-	constexpr std::size_t kMost = 32;
-	const vfs::Entry *file = tree_.find("UMD_DATA.BIN");
-	if (file == nullptr || file->directory) {
-		return std::unexpected(Error{ErrorCode::Unsupported, "no UMD_DATA.BIN, so no disc ID"});
-	}
-	std::vector<std::byte> bytes(std::min<std::uint64_t>(file->size, kMost));
-	if (auto done = tree_.read(*file, 0, bytes); !done) {
-		return std::unexpected(done.error());
-	}
-	std::string id;
-	for (const std::byte b : bytes) {
-		const char c = static_cast<char>(b);
-		if (c == '|') {
-			return id;
-		}
-		if (c <= ' ' || c > '~') {
-			break;
-		}
-		id.push_back(c);
-	}
-	return std::unexpected(Error{ErrorCode::Corrupt, "UMD_DATA.BIN has no disc ID"});
-}
+std::expected<std::string, Error> Library::discId() { return vfs::discId(tree_); }
 
 const formats::Animations &Library::animations() {
 	if (!animations_) {
