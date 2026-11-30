@@ -637,26 +637,71 @@ void testMate() {
 	// Orders.
 	state = begin();
 	state.people[0].mind.counted = true;
-	tell(state, kName, Order::HoldPosition);
+	tell(open, state, kName, Order::HoldPosition);
 	run(state, 240, 60);
 	check(away(state) > 200 && state.people[0].position[2] == -20, "holds position");
-	tell(state, kName, Order::Follow);
+	tell(open, state, kName, Order::Follow);
 	state.player.position[2] = 100;
 	run(state, 400);
 	check(away(state) < 40, "comes back");
 	state = begin({someone(0, 100, 0)});
-	tell(state, kName, Order::FireAtWill);
+	tell(open, state, kName, Order::FireAtWill);
 	check(run(state, 60) > 0, "fires at will, soon");
 	run(state, 240);
 	check(state.people[1].health <= 0, "and kills who has noticed nobody");
 	state = begin({someone(0, 100, 0)});
-	tell(state, kName, Order::FireAtWill);
+	tell(open, state, kName, Order::FireAtWill);
 	run(state, 5);
-	tell(state, kName, Order::HoldFire);
+	tell(open, state, kName, Order::HoldFire);
 	check(run(state, 300) == 0, "holds fire again");
+	// To where the crosshair is, and stays there.
+	state = begin();
+	state.player.pitch = -0.2f;
+	const auto aimed = aimedAt(open, state.player, 1000);
+	const float far = aimed ? aimed->at[2] : 0;
+	check(aimed && far > 60 && std::abs(aimed->at[1]) < 0.1f, "the ground ahead");
+	tell(open, state, kName, Order::MoveTo);
+	run(state, 30);
+	check(state.people[0].mind.sent && fastest > 42 && fastest < 60, "goes");
+	run(state, 60, 60);
+	check(std::abs(state.people[0].mind.place[1] - far) < 4, "to there, whatever the player does");
+	run(state, 400, 10);
+	const Person &there = state.people[0];
+	check(!there.mind.sent && std::hypot(there.position[0] - aimed->at[0], there.position[2] - far) < 20, "is there");
+	const Vector stays = there.position;
+	run(state, 300, 60);
+	check(state.people[0].position == stays, "and stays");
+	tell(open, state, kName, Order::MoveTo);
+	tell(open, state, kName, Order::HoldPosition);
+	run(state, 60);
+	check(state.people[0].position == stays, "or stops on the way");
+	// Nobody gets there.
+	state = begin();
+	state.player.pitch = -0.2f;
+	tell(open, state, kName, Order::MoveTo);
+	const formats::AiGrid none = gridOf([](std::uint32_t, std::uint32_t) { return false; });
+	for (int i = 0; i < 60; ++i) {
+		think(open, none, arsenal, state, {}, kName);
+	}
+	check(!state.people[0].mind.sent && state.people[0].mind.stays && state.people[0].position[2] == -20, "no way");
+	// Turns to it.
+	state = begin();
+	state.player.pitch = -0.2f;
+	state.player.yaw = 1.5f;
+	state.people[0].yaw = -2;
+	tell(open, state, kName, Order::Cover);
+	run(state, 240, 60);
+	check(state.people[0].position[2] == -20 && state.people[0].yaw > 1 && state.people[0].yaw < 2, "covers it, and stays");
+	// Nothing there.
+	state = begin();
+	state.player.pitch = 0.4f;
+	const State sky = state;
+	tell(open, state, kName, Order::MoveTo);
+	tell(open, state, kName, Order::Cover);
+	check(state == sky, "nothing to go to");
 	const State before = state;
-	tell(state, 0, Order::FireAtWill);
-	tell(state, 1234, Order::FireAtWill);
+	tell(open, state, 0, Order::FireAtWill);
+	tell(open, state, 1234, Order::FireAtWill);
 	check(state == before, "nobody to be told");
 
 	// Holds fire until one of the two was hit.

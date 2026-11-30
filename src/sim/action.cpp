@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 #include "sim/rules.h"
 
@@ -68,39 +67,16 @@ Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act ac
 	return out;
 }
 
-// The way that the player is looking along, from beside the player's head.
-std::pair<Vector, Vector> looking(const Player &player) {
-	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
-	Vector from = eyeOf(player, eyeHeight(player));
-	for (std::size_t i = 0; i < from.size(); ++i) {
-		from[i] += facing[i] * rules::kEyeBack;
-	}
-	return {from, facing};
-}
-
-// The node that the crosshair is on, and how far that is along the ground.
-std::pair<std::uint32_t, float> crosshair(const Ground &ground, const Player &player) {
-	const auto [from, facing] = looking(player);
-	constexpr float kFar = 2 * rules::kDoorReach;
-	const Vector to{from[0] + facing[0] * kFar, from[1] + facing[1] * kFar, from[2] + facing[2] * kFar};
-	const auto struck = ground.struck(from, to);
-	if (!struck) {
-		return {};
-	}
-	const float way = struck->part * kFar;
-	return {struck->node, std::hypot(from[0] + facing[0] * way - player.position[0], from[2] + facing[2] * way - player.position[2])};
-}
-
 // Doors can be used again. What nobody can look at is none.
 bool isDoor(const Ground &ground, const formats::Usable &one) { return one.how == 0 && one.script != 0 && ground.has(one.node); }
 
 // What is nobody's task, but a script's matter.
 Offer toUse(const Ground &ground, const Story &story, const State &state) {
-	const auto [node, distance] = crosshair(ground, state.player);
-	if (node != 0 && distance <= rules::kDoorReach) {
+	const auto aimed = aimedAt(ground, state.player, 2 * rules::kDoorReach);
+	if (aimed && aimed->node != 0 && std::hypot(aimed->at[0] - state.player.position[0], aimed->at[2] - state.player.position[2]) <= rules::kDoorReach) {
 		for (std::size_t i = 0; i < story.usables.size(); ++i) {
 			const formats::Usable &one = story.usables[i];
-			if (one.node == node && isDoor(ground, one) && value(state, one.variable) <= 1) {
+			if (one.node == aimed->node && isDoor(ground, one) && value(state, one.variable) <= 1) {
 				return {Act::Use, static_cast<std::uint32_t>(i)};
 			}
 		}

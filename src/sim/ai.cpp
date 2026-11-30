@@ -366,7 +366,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw), speed = std::hypot(player.velocity[0], player.velocity[1]);
 	const bool goes = speed > rules::kLoudSpeed;
 	const float away = std::hypot(player.position[0] - mate.position[0], player.position[2] - mate.position[2]);
-	if (goes) {
+	if (goes && !mind.sent) {
 		// Behind them and to their right, and ahead by how they go.
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
@@ -380,6 +380,16 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 	if (foe) {
 		mind.going = false;
 		turnTo(mate, bearing(mate.position, foe->feet));
+	} else if (mind.sent) {
+		const Vector to{mind.place[0], mind.up, mind.place[1]};
+		if (std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentThere) {
+			mind.sent = mind.going = false;
+		} else {
+			go(ground, grid, state, who, to, rules::kSentRuns);
+			// Nobody can get there, when the way has just been looked for; or no nearer, where the last cell of it ends.
+			const bool end = std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentNear && std::hypot(mind.goal[0] - mate.position[0], mind.goal[1] - mate.position[2]) < rules::kThere;
+			mind.sent = !end && (mind.going || mind.plan < rules::kPlans);
+		}
 	} else if (mind.placed) {
 		const float left = std::hypot(mind.place[0] - mate.position[0], mind.place[1] - mate.position[2]);
 		if (left < rules::kMateThere) {
@@ -418,7 +428,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 
 }  // namespace
 
-void tell(State &state, std::uint32_t mate, Order order) {
+void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
 	if (who == state.people.end() || who->health <= 0) {
 		return;
@@ -432,12 +442,40 @@ void tell(State &state, std::uint32_t mate, Order order) {
 		break;
 	case Order::Follow:
 		// Comes back at once, however near.
-		mind.stays = false;
+		mind.stays = mind.sent = false;
 		mind.counted = mind.placed = true;
 		mind.place = {state.player.position[0], state.player.position[2]};
 		mind.plan = 0;
 		break;
-	case Order::HoldPosition: mind.stays = true; break;
+	case Order::HoldPosition:
+		mind.stays = true;
+		mind.sent = false;
+		break;
+	case Order::MoveTo:
+	case Order::Cover: {
+		const auto aimed = aimedAt(ground, state.player, rules::kSentFarthest);
+		if (!aimed) {
+			return;
+		}
+		mind.stays = true;
+		mind.sent = false;
+		if (order == Order::Cover) {
+			turnTo(*who, bearing(who->position, aimed->at));
+			return;
+		}
+		// Before what it is on, and on the ground there.
+		const Vector eye = eyeOf(state.player, eyeHeight(state.player));
+		const float part = std::max(between(eye, aimed->at) - rules::kSentBefore, 0.0f) / std::max(between(eye, aimed->at), rules::kSentBefore);
+		const Vector at{eye[0] + (aimed->at[0] - eye[0]) * part, eye[1] + (aimed->at[1] - eye[1]) * part, eye[2] + (aimed->at[2] - eye[2]) * part};
+		const auto support = ground.support(at[0], at[2], std::max(at[1], aimed->at[1]));
+		if (support) {
+			mind.sent = mind.counted = true;
+			mind.place = {at[0], at[2]};
+			mind.up = support->feet;
+			mind.plan = 0;
+		}
+		break;
+	}
 	}
 }
 

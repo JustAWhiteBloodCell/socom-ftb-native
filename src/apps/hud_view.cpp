@@ -257,7 +257,9 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	if (!which || *which < 0) {
 		return std::nullopt;
 	}
-	told_ = orders_[static_cast<std::size_t>(*which)];
+	// After those of the list come the sides up and down.
+	const auto place = static_cast<std::size_t>(*which);
+	told_ = place < orders_.size() ? orders_[place] : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
 	toldFor_ = kTold;
 	return static_cast<Order>(*which);
 }

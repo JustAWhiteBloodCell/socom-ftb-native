@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include "script/runner.h"
 #include "sim/ground.h"
@@ -116,6 +117,8 @@ struct Mind {
 	bool counted = false;           // has had points to be awake
 	bool stays = false;             // the teammate: was told to hold position
 	bool freely = false;            // and to fire at will
+	bool sent = false;              // and to go to a place, which is on its way there
+	float up = 0;                   // how high that is
 	bool operator==(const Mind &) const = default;
 };
 
@@ -232,6 +235,13 @@ void step(const Ground &ground, State &state, const Input &input);
 [[nodiscard]] float eyeHeight(const Player &player);
 // Where it wants to be, with that height. docs/re/gameplay-camera.md
 [[nodiscard]] Vector eyeOf(const Player &player, float height);
+
+// What is first along the crosshair, up to so far from beside the player's head.
+struct Aimed {
+	Vector at{};
+	std::uint32_t node = 0;  // of those apart, or 0
+};
+[[nodiscard]] std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest);
 
 // Radians a second to the left. deflection: of the stick's x, right is positive. forward: of its y, up is positive.
 [[nodiscard]] float turnRate(Stance stance, float deflection, float forward);

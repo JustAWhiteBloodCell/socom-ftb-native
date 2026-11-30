@@ -234,6 +234,14 @@ Vector eyeOf(const Player &player, float height) {
 	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + up, player.position[2] + s * rules::kEyeRight - c * back};
 }
 
+std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest) {
+	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
+	const Vector eye = eyeOf(player, eyeHeight(player));
+	const auto along = [&](float far) { return Vector{eye[0] + facing[0] * far, eye[1] + facing[1] * far, eye[2] + facing[2] * far}; };
+	const auto struck = ground.struck(along(rules::kEyeBack), along(rules::kEyeBack + farthest));
+	return struck ? std::optional(Aimed{along(rules::kEyeBack + struck->part * farthest), struck->node}) : std::nullopt;
+}
+
 State start(const Ground &ground, const Vector &position, float yaw, Stance stance) {
 	State state;
 	Player &player = state.player;

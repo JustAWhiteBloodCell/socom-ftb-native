@@ -80,7 +80,7 @@ struct State {
 	int selected = -1;  // of the objectives; -1: none yet
 	int choice = 0;     // of the pause menu
 	std::optional<int> chosen;  // until who asks for it takes it away
-	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, or -1 for nothing
+	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, the next two for up and down, or -1 for nothing
 	bool closed = false;          // the team menu, by its movie
 	float spread = kRest;  // of the reticle
 	bool operator==(const State &) const = default;

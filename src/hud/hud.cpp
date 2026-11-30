@@ -18,7 +18,7 @@ constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
-constexpr int kFirstOrder = 5;
+constexpr int kUpOrder = 1, kDownOrder = 2, kFirstOrder = 5;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
 
 class Host final : public ui::Host {
@@ -117,8 +117,9 @@ public:
 	void call(std::string_view command, std::string_view argument) override {
 		if (command == "hudTcm_TcmCommandSelected") {
 			// Numbers of its left list come after its middle and its four sides.
-			const int which = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)) - kFirstOrder;
-			state_.ordered = which >= 0 && static_cast<std::size_t>(which) < state_.facts.orders.size() ? which : -1;
+			const int number = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)), which = number - kFirstOrder, all = static_cast<int>(state_.facts.orders.size());
+			const bool side = number == kUpOrder || number == kDownOrder;
+			state_.ordered = side ? all + number - kUpOrder : which >= 0 && which < all ? which : -1;
 		}
 		if (command == "hudTcm_TcmClosed") {
 			state_.closed = true;
@@ -154,8 +155,8 @@ private:
 		if (what == "enableSubmenu") {
 			return 1.0;
 		}
-		// Its middle, which leaves it, and the side with the orders. The others are not known.
-		return what == "0Enabled" || what == "3Enabled" ? 1.0 : 0.0;
+		// Its middle, which leaves it, up, down, and the side with the orders. The other is not known.
+		return what == "0Enabled" || what == "1Enabled" || what == "2Enabled" || what == "3Enabled" ? 1.0 : 0.0;
 	}
 
 	State &state_;

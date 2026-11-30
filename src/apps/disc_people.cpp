@@ -1,5 +1,6 @@
 // Fills every mission of a disc with people and dresses each type of them. With "cells": the ground at every cell of every group; with "list": where
 // everyone is.
+#include <cmath>
 #include <cstdio>
 #include <set>
 #include <string_view>
@@ -10,6 +11,7 @@
 #include "sim/ai_way.h"
 #include "sim/combat.h"
 #include "sim/people.h"
+#include "sim/rules.h"
 
 using namespace socom;
 
@@ -120,8 +122,36 @@ int main(int argc, char **argv) {
 			}
 		}
 		const auto mate = (*library)->start(file, formats::nameHash("able2"));
-		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s, %zu against the player, %zu of them armed, %zu on one of %zu maps of ways, %zu patrol %zu routes, %zu of them get on in a minute\n", file.c_str(), people.size(), types.size(), missing, refused,
-					mate && *mate ? "has a place" : "has none", hostile, armed, onWay, ways->maps.size(), patrols, mission->regions.routes.size(), walk);
+		// The teammate, sent to what is seen from the start, all around.
+		std::size_t sent = 0, there = 0, inTime = 0;
+		const auto from = (*library)->start(file);
+		for (int turn = 0; from && *from && mate && *mate && turn < 48; ++turn) {
+			sim::State alone = sim::start(ground, (*from)->position, (*from)->heading);
+			sim::Person person;
+			person.name = formats::nameHash("able2");
+			person.side = sim::kMateSide;
+			person.position = (*mate)->position;
+			if (const auto support = ground.support(person.position[0], person.position[2], person.position[1] + sim::rules::kClimb)) {
+				person.position[1] = support->feet;
+			}
+			person.asleep = false;
+			alone.people = {person};
+			alone.player.yaw += static_cast<float>(turn % 16) * sim::rules::kHalfTurn / 8;
+			alone.player.pitch = -0.15f + 0.1f * static_cast<float>(turn / 16);
+			sim::tell(ground, alone, person.name, sim::Order::MoveTo);
+			const sim::Mind &mind = alone.people[0].mind;
+			if (!mind.sent) {
+				continue;
+			}
+			++sent;
+			for (int i = 0; i < 1800 && mind.sent; ++i) {
+				sim::think(ground, *ways, arsenal, alone, {}, person.name);
+			}
+			inTime += mind.sent ? 0u : 1u;
+			there += std::hypot(mind.place[0] - alone.people[0].position[0], mind.place[1] - alone.people[0].position[2]) < 20 ? 1u : 0u;
+		}
+		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s, %zu against the player, %zu of them armed, %zu on one of %zu maps of ways, %zu patrol %zu routes, %zu of them get on in a minute, the teammate is sent %zu times, stops %zu and is there %zu\n", file.c_str(), people.size(), types.size(), missing, refused,
+					mate && *mate ? "has a place" : "has none", hostile, armed, onWay, ways->maps.size(), patrols, mission->regions.routes.size(), walk, sent, inTime, there);
 		everyone += people.size();
 	}
 	std::printf("%d missions, %zu people, %zu could not be read\n", missions, everyone, bad);

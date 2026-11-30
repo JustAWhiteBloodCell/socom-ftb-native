@@ -40,7 +40,7 @@ public:
 	[[nodiscard]] std::optional<Choice> takeChoice();
 
 	// Of the team menu, once: whether it is over, and what was chosen in it.
-	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition };
+	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover };
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();
 

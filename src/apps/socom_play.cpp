@@ -769,7 +769,7 @@ int main(int argc, char **argv) {
 				menu = {};
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
 				if (order) {
-					sim::tell(state, story.teammate, static_cast<sim::Order>(*order));
+					sim::tell(ground, state, story.teammate, static_cast<sim::Order>(*order));
 				}
 				if (hud && (order || hud->takeClosed() || state.player.health <= 0)) {
 					hud->show(hud::Page::Playing);

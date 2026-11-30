@@ -114,12 +114,12 @@ Circle opens it, over the picture. Pictures of one run, and the movie run by the
 
 | Finding | Confidence |
 |---|---|
-| The movie `tcm` asks for `hudTcm_topString` and so on for its four sides, `_leftSub1String` to 4 and right for the lists, `_LeftMenuCount`, `_RightMenuCount`, `_enableSubmenu`, and `_0Enabled` (the middle) to `_4Enabled` (up, down, left, right) | one-off; which side is which of 1, 2 and 4 is a guess |
-| A choice is `hudTcm_TcmCommandSelected` with a number: 5 to 8 are the left list; then it tells `hudTcm_TcmClosed` | one-off for 7, with left, left, down, down, cross |
+| The movie `tcm` asks for `hudTcm_topString` and so on for its four sides, `_leftSub1String` to 4 and right for the lists, `_LeftMenuCount`, `_RightMenuCount`, `_enableSubmenu`, and `_0Enabled` (the middle) to `_4Enabled` (up, down, left, right) | one-off; which side is which confirmed by the movie run by the engine with one of 1, 2 and 4 enabled, where only that button chooses |
+| A choice is `hudTcm_TcmCommandSelected` with a number: 1, 2 and 4 are up, down and right, 5 to 8 the left list; then it tells `hudTcm_TcmClosed` | one-off for 7, with left, left, down, down, cross; 1, 2 and 4 by the movie run by the engine |
 | The left list: 2F708A17, 2B26FC41, 301D1885, 3CACEB09 of the texts. Up 42E823E4, down 7B46DC1C, right 23A60958, left nearly EC661835, which has a colon | one-off |
 | What was ordered is then shown at 85, 47, in font 0, FEFE7F, alpha 249 | one-off; how long is unknown, the engine's 3 s are ours |
 
-The engine's menu has the left list. Its other sides cannot be chosen. The mission goes on while it is open; that the game's does is likely.
+The engine's menu has up, down and the left list. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
 
 ## How movies are told
 

@@ -13,8 +13,9 @@ namespace socom::sim {
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0);
 
 // What the teammate can be told.
-enum class Order { FireAtWill, HoldFire, Follow, HoldPosition };
-void tell(State &state, std::uint32_t mate, Order order);
+enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover };
+// The last two are about what the crosshair is on; where that is nothing, nothing is told.
+void tell(const Ground &ground, State &state, std::uint32_t mate, Order order);
 
 // Seconds that the player has to be in view until they are noticed, and then until the first shot.
 [[nodiscard]] float noticingTime(float distance);
