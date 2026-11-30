@@ -728,6 +728,9 @@ void testSave() {
 	state.scripts.runs = 2;
 	state.scripts.invalid = {9};
 	state.done = 4;
+	state.failure = Failure::Player;
+	state.lost = 5;
+	state.mateDown = 6;
 	state.random = 0xFEDCBA9876543210;
 	state.shots = {{{1, 2, 3}, {4, 5, 6}, 7}};
 	state.thrown = {{1, {2, 3, 4}, {5, 6, 7}, 8}};
@@ -750,7 +753,7 @@ void testSave() {
 		[](State &s) { s.people.pop_back(); }, [](State &s) { s.people.clear(); }, [](State &s) { s.people.push_back({}); }, [](State &s) { ++s.people[1].name; }, [](State &s) { ++s.people[1].type; },
 		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; },
 		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { ++s.player.health; },
-		[](State &s) { ++s.scripts.variables[3]; }, [](State &s) { s.scripts.threads[0].at = 7; }, [](State &s) { ++s.scripts.random; }, [](State &s) { ++s.done; },
+		[](State &s) { ++s.scripts.variables[3]; }, [](State &s) { s.scripts.threads[0].at = 7; }, [](State &s) { ++s.scripts.random; }, [](State &s) { ++s.done; }, [](State &s) { s.failure = Failure::Objective; }, [](State &s) { ++s.lost; }, [](State &s) { ++s.mateDown; },
 		[](State &s) { ++s.player.gun.rounds; }, [](State &s) { ++s.player.gun.reserve; }, [](State &s) { ++s.player.gun.cone; }, [](State &s) { ++s.player.gun.settle; },
 		[](State &s) { ++s.player.gun.wait; }, [](State &s) { ++s.player.gun.ready; }, [](State &s) { ++s.player.gun.reload; }, [](State &s) { ++s.player.gun.reloadHeld; },
 		[](State &s) { ++s.player.gun.modeHeld; }, [](State &s) { ++s.player.gun.mode; }, [](State &s) { ++s.player.gun.burst; }, [](State &s) { s.player.gun.heldFire = false; }, [](State &s) { ++s.player.other.rounds; }, [](State &s) { ++s.player.other.reserve; }, [](State &s) { ++s.player.other.cone; }, [](State &s) { ++s.player.other.mode; }, [](State &s) { s.player.other.heldFire = false; },
@@ -823,7 +826,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48) + 4 + script::write(state.scripts).size() + 4 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -831,12 +834,17 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 28 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;
 	bad[length] = static_cast<std::byte>(std::to_integer<int>(bad[length]) - 4);
 	refused(sealed(bad), "damaged", "scripts that are shorter", origin);
+	bad = inside;
+	const std::size_t why = length + 4 + script::write(state.scripts).size() + 4;
+	check(bad[why] == std::byte{1}, "where the failure is");
+	bad[why] = std::byte{4};
+	refused(sealed(bad), "damaged", "a failure that there is not", origin);
 	refused(save(state, {std::string(300, 'x'), ""}), "damaged", "a long name", {std::string(300, 'x'), ""});
 	std::mt19937 random(3);
 	for (int n = 0; n < 20000; ++n) {

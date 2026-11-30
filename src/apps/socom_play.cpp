@@ -49,7 +49,7 @@ const char *const kUsage =
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
-	"  It ends with 10 when the mission is won.\n"
+	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
 
@@ -330,6 +330,7 @@ int main(int argc, char **argv) {
 	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
 	state.random = seed.value_or(0);
+	story.teammate = kTeammateName;
 	sim::begin(story, state);
 	const sim::State beginning = state;
 	sim::Skipped skipped;
@@ -479,6 +480,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, 0);
+		if (const auto since = sim::failed(state)) {
+			scenery->cover(apps::darken(*since));
+		}
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}
@@ -642,6 +646,10 @@ int main(int argc, char **argv) {
 			std::printf("mission won\n");
 			return apps::kWon;
 		}
+		if (sim::lost(state)) {
+			std::printf("mission lost\n");
+			return apps::kLost;
+		}
 		++pictures;
 		if (now - counted >= kCount) {
 			rate = static_cast<float>(pictures) * 1e9f / static_cast<float>(now - counted);
@@ -651,6 +659,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		if (const auto since = sim::failed(state)) {
+			scenery->cover(apps::darken(*since));
+		}
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}

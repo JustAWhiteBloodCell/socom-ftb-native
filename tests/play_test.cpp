@@ -46,6 +46,9 @@ void testChoose() {
 		player.change = 0.1f;
 		check(Character::choose(player, {}) == Character::Choice{change, backwards, 0}, "a change of stance");
 	}
+	player = {};
+	player.health = 0;
+	check(number(0, -30) == 81 && number(0, 0) == 81, "dead");
 	// What is done standing still, and not going.
 	const auto all = [&](const auto &change) {
 		std::vector<std::uint32_t> out;
@@ -185,6 +188,10 @@ void testChase() {
 	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
 	check(close(behind.eye[0], 100 - 3.99f) && close(behind.eye[1], 29.7f) && close(behind.eye[2], 200 - 17.75f), "behind");
 	player.yaw = 1.5707963f;
+	sim::Player dead = player;
+	dead.health = 0;
+	const Chase over = Chase::behind(open, dead, 13.25f);
+	check(over.pitch < -1.4f && over.eye[1] > player.position[1] + 40 && std::abs(over.eye[0] - player.position[0]) < 0.1f && std::abs(over.eye[2] - player.position[2]) < 0.1f, "over the dead");
 	const Chase turned = Chase::behind(open, player, 13.25f);
 	check(close(turned.eye[0], 100 - 17.75f) && close(turned.eye[1], 23.25f) && close(turned.eye[2], 200 + 3.99f), "turned, and crouching");
 	player.yaw = 0;
@@ -276,6 +283,8 @@ void testOverlay() {
 	}
 	check(apps::signOf('q') == apps::signOf('Q'), "small letters");
 
+	check(apps::darken(0).indices.empty() && apps::darken(2.5f).indices.empty(), "not dark at first");
+	check(apps::darken(4).indices.size() == 6 && apps::darken(4).vertices[0].color[3] == 128 && apps::darken(7).vertices[2].color[3] == 255, "then all of it");
 	check(apps::layOut({}).indices.empty(), "no lines");
 	const apps::Flat flat = apps::layOut({"-"});
 	// The panel and the one bar of the sign: 5 pixels wide from 8, in the fourth row of a line that starts at 9.

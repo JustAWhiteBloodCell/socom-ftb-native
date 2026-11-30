@@ -82,7 +82,7 @@ torso's points over its whole.
 | A **head** with no points left is death, whatever the torso has. With points left nothing goes to the torso | confirmed for the first; one-off |
 | Where they are, on someone standing: up to about 10.5 over the feet the legs, to 17 the torso, to 20.5 the head | one-off, from rows of shots |
 | Those who sleep ([gameplay-ai.md](gameplay-ai.md)) are not there for shots | one-off |
-| What enemies' hits take off the player is less than this (0.11 and 0.074 of 210 points) | from gameplay-ai.md; how is unknown |
+| What enemies' hits take off the player is less than this, and depends on the enemy: 0.11 and 0.074 of 210 points most often by one, 0.037 and 0.073 by another | one-off, from gameplay-ai.md; below |
 
 ## Target lock
 
@@ -116,7 +116,7 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | It goes off 2.55 s after it was let go of | confirmed |
 | Within 110 someone is hit by fragments of **98** points each, in various parts: 12 or 13 up to 25 away, 4 at 32, 3 at 35, 2 at 45, 1 from 60 on. Beyond 110 none | confirmed, the numbers for one throw each |
 | The ammunition's 198 has 110 in its upper half and 700 in its lower: the radius, and 98 is 35 x 0.7 x 4 | likely |
-| The player loses **0.55** of what others do: 53.9. With that, enemies' hits of 0.11 and 0.074 of 210 are 35 x 1.2 and 35 x 0.8, weapons of 3000 and 2000 | confirmed for the first; likely |
+| The player loses **0.55** of what others do: 53.9. With that, hits of 0.11, 0.074 and 0.037 of 210 are 35 x 1.2, 35 x 0.8 and 35 x 0.4, which would be weapons of 3000, 2000 and 1000. What the enemies that were measured carry was not read | confirmed for the first; guess for the enemies |
 | What Mark 141, smoke and gas do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 
 ## What is ours

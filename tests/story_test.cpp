@@ -212,6 +212,74 @@ void testObjectives() {
 	}
 	check(sim::standing(story, lost, 2) == Failed && sim::value(lost, 1002) == 2 && sim::value(lost, 601) == 2, "one who is to be found dies, and the script is told");
 
+	// What ends a mission badly, and when.
+	const auto begun = [&](sim::Story &of) {
+		sim::State made;
+		made.player.position = {500, 0, 500};
+		made.people = {someone("friend_Dyn_0"), someone("mate")};
+		of.teammate = formats::nameHash("mate");
+		sim::begin(of, made);
+		return made;
+	};
+	const auto times = [&](const sim::Story &of, sim::State &going, int most) {
+		std::pair<int, int> out{-1, -1};  // of being told, and of the end
+		for (int i = 1; i <= most; ++i) {
+			sim::step(of, going, skipped);
+			if (out.first < 0 && sim::failed(going)) {
+				out.first = i;
+			}
+			if (out.second < 0 && sim::lost(going)) {
+				out.second = i;
+			}
+		}
+		return out;
+	};
+	const auto near = [](std::pair<int, int> got, int told, int end) { return std::abs(got.first - told) <= 3 && std::abs(got.second - end) <= 3; };
+	sim::Story losing = story;
+	sim::State dead = begun(losing);
+	check(times(losing, dead, 60) == std::pair(-1, -1), "nothing has failed");
+	dead.player.health = 0;
+	check(near(times(losing, dead, 600), 1, 457), "the player's death");
+	check(dead.failure == sim::Failure::Player && !sim::over(dead), "and why");
+	dead = begun(losing);
+	dead.people[1].health = 0;
+	check(near(times(losing, dead, 1800), 1140, 1596) && dead.failure == sim::Failure::Teammate, "the teammate's, after a while");
+	dead = begun(losing);
+	dead.people[1].health = 0;
+	(void)times(losing, dead, 1000);
+	dead.people[1].health = 1;
+	check(near(times(losing, dead, 1000), 140, 596), "even with the health back");
+	dead = begun(losing);
+	losing.teammate = 0;
+	dead.people[1].health = 0;
+	dead.people[1].name = 0;
+	check(times(losing, dead, 1800) == std::pair(-1, -1), "nor anyone else's");
+	losing.mission.objectives[2].primary = true;
+	dead = begun(losing);
+	dead.scripts.set(losing.mission.objectives[2].active, 1);
+	dead.scripts.set(losing.mission.objectives[2].variable, 2);
+	check(near(times(losing, dead, 1000), 361, 817) && dead.failure == sim::Failure::Objective, "an objective's");
+	dead = begun(losing);
+	dead.scripts.set(losing.mission.objectives[2].active, 1);
+	dead.scripts.set(losing.mission.objectives[2].variable, 2);
+	(void)times(losing, dead, 60);
+	dead.player.health = 0;
+	check(near(times(losing, dead, 600), 1, 457) && dead.failure == sim::Failure::Player, "the sooner of two");
+	dead = begun(losing);
+	dead.scripts.set(losing.mission.objectives[2].variable, 2);
+	dead.scripts.set(losing.mission.objectives[2].active, 0);
+	check(times(losing, dead, 1000) == std::pair(-1, -1), "not of one that does not count");
+	losing.mission.objectives[2].primary = false;
+	dead = begun(losing);
+	dead.scripts.set(losing.mission.objectives[2].active, 1);
+	dead.scripts.set(losing.mission.objectives[2].variable, 2);
+	check(times(losing, dead, 1000) == std::pair(-1, -1), "nor of a secondary one");
+	dead = begun(losing);
+	dead.done = 1;
+	dead.player.health = 0;
+	sim::step(losing, dead, skipped);
+	check(dead.failure == sim::Failure::None, "nor of a mission that is done");
+
 	// Without a way out it is over with the last that is active.
 	sim::Story open = story;
 	open.mission.objectives.resize(2);

@@ -40,6 +40,9 @@ struct Flat {
 // there is no sign for as a box.
 [[nodiscard]] Flat layOut(const std::vector<std::string> &lines);
 
+// Black over everything. seconds: since it was told that the mission has failed. The end is all black.
+[[nodiscard]] Flat darken(float seconds);
+
 // The sign of a character, 7 rows of 5 bits, the highest bit on the left. Drawn for this overlay; it is not the game's font.
 [[nodiscard]] std::array<std::uint8_t, 7> signOf(char character);
 
