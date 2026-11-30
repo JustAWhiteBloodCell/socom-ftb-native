@@ -350,22 +350,35 @@ void testLetterbox() {
 
 }  // namespace
 
+// Nothing if it is empty.
+void say(const char *text) {
+#ifdef _WIN32
+	_putenv_s("SOCOM_RENDERER", text);
+#else
+	if (*text == '\0') {
+		unsetenv("SOCOM_RENDERER");
+	} else {
+		setenv("SOCOM_RENDERER", text, 1);
+	}
+#endif
+}
+
 void testChoice() {
 	const auto says = [](const char *text) {
-		setenv("SOCOM_RENDERER", text, 1);
+		say(text);
 		return render::apiOfEnvironment();
 	};
 	check(says("vulkan") == render::Api::Vulkan && says("opengl") == render::Api::OpenGl && says("auto") == render::Api::Automatic && says("") == render::Api::Automatic, "what the environment says");
 	check(!says("directx") && !render::choose() && !render::Device::create({}), "what is not there");
 	for (const auto &[text, api] : {std::pair{"vulkan", render::Api::Vulkan}, std::pair{"opengl", render::Api::OpenGl}}) {
-		setenv("SOCOM_RENDERER", text, 1);
+		say(text);
 		const auto device = render::Device::create({});
 		check(device && (*device)->api() == api, std::string("a device as asked: ") + text);
 	}
-	unsetenv("SOCOM_RENDERER");
+	say("");
 	// Neither has a graphics card here, as the test asks for none.
 	check(says("auto") && render::choose().has_value(), "a choice");
-	unsetenv("SOCOM_RENDERER");
+	say("");
 	check(render::apiOfEnvironment() == render::Api::Automatic, "nothing said");
 }
 

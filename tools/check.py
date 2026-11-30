@@ -9,7 +9,7 @@ import claim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_BYTES = 256 * 1024
-TEXT = {".md", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".frag", ".vert", ".comp", ".patch", ""}
+TEXT = {".md", ".yml", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".frag", ".vert", ".comp", ".patch", ""}
 # The one exception to no images: the engine's own output for the README, from tools/screenshots.py. See rule 1.
 SCREENSHOT = re.compile(r"docs/screenshots/[a-z-]+\.png")
 SCREENSHOTS, SCREENSHOT_BYTES, SCREENSHOT_WIDTH = 6, 512 * 1024, 800

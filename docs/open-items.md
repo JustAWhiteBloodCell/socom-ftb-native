@@ -76,7 +76,7 @@
   wakes others is not known, those within 600 can be. The dead lie in the pose of someone who is prone, at once. Nobody shoots at the player. `State::shots` is for those who will hear them. The damage of 35 points
   and the resting cone's 1.1 were measured with one rifle.
 - **O22** `socom_play` keeps `quick.save` in the cache directory, which may be cleared (D4). It belongs in the data directory, as the campaign is.
-- **O23** Windows and macOS have never been built or run: there is no compiler for them here. Written for them and unseen are the directories, the manifest and
+- **O23** Windows and macOS have never been run, and are built only on GitHub (`.github/workflows/systems.yml`), where no picture is drawn: there is no compiler for them here. Written for them and unseen are the directories, the manifest and
   EGL left out (Windows, meant for MSYS2's GCC), and Vulkan through MoltenVK (macOS). On Linux it builds without OpenGL, and `gl.cpp` compiles without EGL.
   `src/overrides` is POSIX only and left out on Windows. On Windows the menus and missions open a console, and nothing is packaged for either system. Of the launcher
   in a real window, Play, the programs it runs and coming back were tried on Linux; the file dialog, dropping files, gamepad and full screen were not. Letters other than ASCII are shown as `?`.
