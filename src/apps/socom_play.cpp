@@ -317,12 +317,18 @@ int main(int argc, char **argv) {
 		at = {corner[0], corner[1] + 20, corner[2], 0};
 	}
 	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
+	formats::AiGrid ways;
+	if (auto grid = library.ways(*levelFile)) {
+		ways = std::move(*grid);
+	} else if (grid.error().code != assets::ErrorCode::Unsupported) {
+		return fail(grid.error().message);
+	}
 	// The others and what happens, if it is a mission for one player.
 	sim::Story story;
 	if (seed) {
 		const auto &mission = about;
 		if (mission) {
-			state.people = sim::populate(mission->people, mission->regions, ground, *seed);
+			state.people = sim::populate(mission->people, mission->regions, ground, *seed, ways);
 			auto scripts = library.scripts(*levelFile);
 			if (!scripts) {
 				return fail(scripts.error().message);
@@ -354,12 +360,6 @@ int main(int argc, char **argv) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms);
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
-	}
-	formats::AiGrid ways;
-	if (auto grid = library.ways(*levelFile)) {
-		ways = std::move(*grid);
-	} else if (grid.error().code != assets::ErrorCode::Unsupported) {
-		return fail(grid.error().message);
 	}
 	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
@@ -484,7 +484,7 @@ int main(int argc, char **argv) {
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
-		sim::think(ground, ways, arsenal, state);
+		sim::think(ground, ways, arsenal, state, story.regions.routes);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {

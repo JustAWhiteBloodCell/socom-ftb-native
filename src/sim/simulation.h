@@ -104,6 +104,11 @@ struct Mind {
 	bool alarmed = false;
 	bool fell = false;       // dead, and others have had the chance to see it
 	std::uint8_t burst = 0;  // shots still to come
+	std::uint32_t route = kNobody;  // that they patrol, a place in the mission's routes
+	std::uint32_t point = 0;        // of it, that they go to
+	float stop = 0;                 // how long they still stand there
+	bool back = false;              // towards the beginning of it
+	bool counted = false;           // has had points to be awake
 	bool operator==(const Mind &) const = default;
 };
 

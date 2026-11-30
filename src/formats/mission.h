@@ -33,6 +33,8 @@ struct Mission {
 		std::vector<std::array<std::uint16_t, 2>> cells;  // where they can stand, in the region of the group's name
 		std::array<Slot, 3> slots;
 		float height = 0;
+		bool patrols = false;                    // what its people do, if it is that
+		std::array<std::uint32_t, 3> routes{};  // along one of these, by their names, or 0
 	};
 	// Groups of which some are there.
 	struct Area {
@@ -93,9 +95,17 @@ struct Regions {
 		std::size_t map = 0;
 		std::array<std::uint32_t, 2> first{}, across{};  // cells, along x and z
 	};
+	// What those who patrol go along.
+	struct Route {
+		std::uint32_t name = 0;  // a hash
+		std::size_t map = 0;
+		std::vector<std::array<float, 2>> points;  // along x and z
+		bool operator==(const Route &) const = default;
+	};
 	static constexpr float kCell = 10;
 	std::vector<Map> maps;
 	std::vector<Region> regions;
+	std::vector<Route> routes;
 };
 
 // Parses what is known of an AIMm entry.

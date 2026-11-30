@@ -6,6 +6,7 @@
 
 #include "assets/library.h"
 #include "formats/names.h"
+#include "sim/ai.h"
 #include "sim/ai_way.h"
 #include "sim/combat.h"
 #include "sim/people.h"
@@ -67,16 +68,16 @@ int main(int argc, char **argv) {
 			}
 			continue;
 		}
-		const auto people = sim::populate(mission->people, mission->regions, ground, 1);
-		const auto arms = (*library)->arms(file);
-		const sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
-		std::size_t hostile = 0, armed = 0, onWay = 0;
 		const auto ways = (*library)->ways(file);
 		if (!ways) {
 			std::printf("%s: %s\n", file.c_str(), ways.error().message.c_str());
 			++bad;
 			continue;
 		}
+		const auto people = sim::populate(mission->people, mission->regions, ground, 1, *ways);
+		const auto arms = (*library)->arms(file);
+		const sim::Arsenal arsenal = arms ? sim::arsenal(arms->characters, arms->firearms) : sim::Arsenal{};
+		std::size_t hostile = 0, armed = 0, onWay = 0, patrols = 0, walk = 0;
 		std::set<std::uint32_t> types;
 		for (const sim::Person &person : people) {
 			types.insert(person.type);
@@ -84,6 +85,19 @@ int main(int argc, char **argv) {
 			const bool against = body != arsenal.bodies.end() && body->second.hostile, shoots = against && body->second.gun;
 			hostile += against ? 1u : 0u;
 			armed += shoots ? 1u : 0u;
+			patrols += person.mind.route != sim::kNobody ? 1u : 0u;
+			if (against && person.mind.route != sim::kNobody) {
+				// On their own for a minute, beside a player who is dead.
+				sim::State alone = sim::start(ground, person.position, 0);
+				alone.people = {person};
+				alone.player.health = 0;
+				std::set<std::uint32_t> points;
+				for (int i = 0; i < 3600; ++i) {
+					sim::think(ground, *ways, arsenal, alone, mission->regions.routes);
+					points.insert(alone.people[0].mind.point);
+				}
+				walk += points.size() > 1 ? 1u : 0u;
+			}
 			onWay += against && sim::wayTo(*ways, ground, person.position, person.position) ? 1u : 0u;
 			if (list) {
 				std::printf("  type %08x at %.2f %.2f %.2f heading %.1f points %.1f to %.0f\n", person.type, static_cast<double>(person.position[0]), static_cast<double>(person.position[1]),
@@ -106,8 +120,8 @@ int main(int argc, char **argv) {
 			}
 		}
 		const auto mate = (*library)->start(file, formats::nameHash("able2"));
-		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s, %zu against the player, %zu of them armed, %zu on one of %zu maps of ways\n", file.c_str(), people.size(), types.size(), missing, refused,
-					mate && *mate ? "has a place" : "has none", hostile, armed, onWay, ways->maps.size());
+		std::printf("%s: %zu people of %zu types, %zu textures missing, %zu refused, the teammate %s, %zu against the player, %zu of them armed, %zu on one of %zu maps of ways, %zu patrol %zu routes, %zu of them get on in a minute\n", file.c_str(), people.size(), types.size(), missing, refused,
+					mate && *mate ? "has a place" : "has none", hostile, armed, onWay, ways->maps.size(), patrols, mission->regions.routes.size(), walk);
 		everyone += people.size();
 	}
 	std::printf("%d missions, %zu people, %zu could not be read\n", missions, everyone, bad);

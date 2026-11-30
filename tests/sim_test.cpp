@@ -4,6 +4,7 @@
 #include <functional>
 #include <limits>
 #include <random>
+#include <set>
 #include <string>
 
 #include <zlib.h>
@@ -693,6 +694,49 @@ void testPeople() {
 	check(there.size() == 2 && there[0].type > 20 && there[1].type == 31, "one of each set");
 	mission.singles.clear();
 
+	// Who patrols has a route.
+	mission.areas = {{{1, 0, 0}, {0}}};
+	mission.groups[0].name = "one";
+	mission.groups[0].patrols = true;
+	regions.routes = {{5, 0, {{-150, 105}, {-90, 105}}}, {6, 0, {{-195, 250}, {-100, 250}}}};
+	const auto routes = [&](const formats::AiGrid &ways) {
+		std::set<std::uint32_t> out;
+		for (std::uint64_t seed = 0; seed < 40; ++seed) {
+			for (const Person &person : populate(mission, regions, ground, seed, ways)) {
+				out.insert(person.mind.route);
+			}
+		}
+		return out;
+	};
+	formats::AiGrid ways;
+	formats::AiGrid::Map squares;
+	squares.low = {-500, -50, -300};
+	squares.high = {500, 200, 300};
+	squares.width = 100;
+	squares.depth = 60;
+	for (std::uint32_t z = 0; z < 60; ++z) {
+		squares.rows.push_back({0, 100, 100 * z});
+		for (std::uint32_t x = 0; x < 100; ++x) {
+			squares.cells.push_back(1);
+			squares.kinds.push_back(1);
+		}
+	}
+	ways.maps = {squares};
+	check(routes({}) == std::set<std::uint32_t>{kNobody}, "none without cells");
+	check(routes(ways) == std::set<std::uint32_t>{0}, "the nearest");
+	for (std::size_t x = 0; x < 100; ++x) {
+		ways.maps[0].kinds[100 * 40 + x] = 13;
+	}
+	const std::set<std::uint32_t> behind = routes(ways);
+	check(behind == std::set<std::uint32_t>{1} || behind == std::set<std::uint32_t>{kNobody}, "not where there is no straight way");
+	mission.groups[0].routes = {5, 0, 6};
+	check(routes({}) == std::set<std::uint32_t>{0, 1}, "any of those that are named");
+	mission.groups[0].routes = {99, 0, 0};
+	ways.maps = {squares};
+	check(routes(ways) == std::set<std::uint32_t>{0}, "a name of none");
+	mission.groups[0].patrols = false;
+	check(routes(ways) == std::set<std::uint32_t>{kNobody}, "not those who do not");
+
 	mission.groups[0].name = "nowhere";
 	mission.areas = {{{1, 0, 0}, {0}}};
 	check(people(1).empty(), "a group without a region");
@@ -765,7 +809,8 @@ void testSave() {
 		[](State &s) { ++s.people[0].parts[0]; }, [](State &s) { ++s.people[0].parts[5]; }, [](State &s) { ++s.people[1].armour[0]; }, [](State &s) { ++s.people[0].armour[5]; },
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
-		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; },
+		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; }, [](State &s) { ++s.people[0].mind.route; }, [](State &s) { ++s.people[0].mind.point; },
+		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
 		[](State &s) { ++s.random; }, [](State &s) { s.shots.clear(); }, [](State &s) { s.shots.push_back({}); }, [](State &s) { ++s.shots[0].from[2]; },
 		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }, [](State &s) { ++s.shots[0].by; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
@@ -829,7 +874,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 37) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 51) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

@@ -77,7 +77,18 @@ inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, 
 													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
 
 // gameplay-ai.md
-inline constexpr float kAwake = 600;
+inline constexpr float kAwake = 600;  // ours, for those who are not against the player
+inline constexpr std::size_t kMostAwake = 8;
+struct Nearness {
+	float radius, height;  // along the ground, and either way
+	int points;
+};
+inline constexpr std::array<Nearness, 5> kNearness{{{20, 5, 100}, {60, 10, 50}, {100, 50, 14}, {150, 100, 5}, {300, 100, 3}}};
+inline constexpr int kInViewPoints = 10, kAwakePoints = 2, kFirstPoints = 10, kLeastPoints = 3;
+inline constexpr float kFarthest = 795, kFarthestUp = 100;  // ours for other missions than one: the first is 650, 795 or 890
+inline constexpr float kViewAngle = 40.5f * 0.0174533f, kViewBack = 45;
+inline constexpr float kTheirWalk = 9.7f, kStops = 2, kStopsMore = 1;
+inline constexpr float kLooks = 4;  // ours: how long one who patrols stands to look at what they heard
 inline constexpr float kSight = 170, kSightAngle = 60 * 0.0174533f;
 inline constexpr float kShotsHeard = 230, kBlastsHeard = 70, kStepsHeard = 17, kLoudSpeed = 5, kTold = 250;
 inline constexpr float kStartled = 3;  // that and as much again at most, from seeing someone fall to turning round

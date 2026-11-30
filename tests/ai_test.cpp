@@ -268,6 +268,47 @@ void testShooting() {
 	}
 }
 
+void testAwake() {
+	const Ground open = flat();
+	const auto awake = [&](std::vector<Person> people, int steps = 1) {
+		for (Person &person : people) {
+			person.asleep = true;
+		}
+		State state = scene(open, std::move(people));
+		until(open, state, steps, never);
+		std::vector<std::size_t> out;
+		for (std::size_t i = 0; i < state.people.size(); ++i) {
+			if (!state.people[i].asleep) {
+				out.push_back(i);
+			}
+		}
+		return out;
+	};
+	using Who = std::vector<std::size_t>;
+	std::vector<Person> row;
+	for (int i = 0; i < 12; ++i) {
+		row.push_back(someone(static_cast<float>(10 * i - 55), -200, 0));
+	}
+	check(awake(row) == Who{4, 5, 6, 7, 8, 9, 10, 11}, "eight, the last of those who are even");
+	check(awake(row, 30) == Who{4, 5, 6, 7, 8, 9, 10, 11}, "and then the same");
+	row[1].position[2] = -50;
+	row[2].position[2] = -90;
+	check(awake(row) == Who{1, 2, 6, 7, 8, 9, 10, 11}, "first those who are near");
+	row[0].position = {0, 0, 400};
+	row[1].position[1] = 120;
+	check(awake(row) == Who{0, 2, 6, 7, 8, 9, 10, 11}, "and in view; not those of another floor");
+	check(awake({someone(0, 780, 0), someone(0, 800, 0), someone(0, -780, 0), someone(0, -200, 0, kVillager)}, 2) == Who{0, 2}, "not from too far, nor others");
+	std::vector<Person> two{someone(0, -200, 0), someone(0, -250, 0)};
+	two[0].health = 0;
+	check(awake(two) == Who{1}, "nor the dead");
+	// Who is awake is kept awake, where others would not wake.
+	State state = scene(open, {someone(0, -500, 0), someone(0, -500, 0)});
+	state.people[1].asleep = true;
+	state.people[0].mind.counted = state.people[1].mind.counted = true;
+	until(open, state, 5, never);
+	check(!state.people[0].asleep && state.people[1].asleep, "those who are awake stay so");
+}
+
 // 40 by 40 cells from -200, with free ones where the function says.
 template <typename Free>
 formats::AiGrid gridOf(const Free &isFree) {
@@ -401,6 +442,80 @@ void testRunning() {
 	}
 }
 
+void testPatrols() {
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const std::vector<formats::Regions::Route> routes{{1, 0, {{-100, -101}, {-100, -153}, {-143, -153}}}, {2, 0, {}}};
+	const auto walk = [&](State &state, int steps, const formats::AiGrid &grid) {
+		std::vector<std::uint32_t> points;
+		for (int i = 0; i < steps; ++i) {
+			const Vector before = state.people[0].position;
+			think(open, grid, arsenal, state, routes);
+			const float speed = std::hypot(state.people[0].position[0] - before[0], state.people[0].position[2] - before[2]) * 60;
+			check(speed < 9.8f, "no faster than a walk");
+			if (points.empty() || points.back() != state.people[0].mind.point) {
+				points.push_back(state.people[0].mind.point);
+			}
+		}
+		return points;
+	};
+	Person guard = someone(-100, -101, 180);
+	guard.mind.route = 0;
+	State state = scene(open, {guard});
+	state.player.position = {180, 1, 180};
+	const State beginning = state;
+	const auto points = walk(state, 60 * 60, all);
+	check(points.size() > 6 && points[0] == 1 && points[1] == 2 && points[2] == 1 && points[3] == 0 && points[4] == 1 && points[5] == 2, "to and fro");
+	// 52 and 43 away: 5.3 and 4.4 s of walking, and two stops of 2 to 3 s each.
+	state = beginning;
+	int stood = 0, steps = 0;
+	walk(state, 1, all);
+	while (state.people[0].mind.point == 1 && ++steps < 1000) {
+		walk(state, 1, all);
+		stood += state.people[0].mind.going ? 0 : 1;
+	}
+	check(steps > 60 * 7 && steps < 60 * 9 && stood > 110 && stood < 190, "stands at each for a while");
+	check(std::hypot(state.people[0].position[0] + 100, state.people[0].position[2] + 153) < 2.1f, "at the point");
+	// What they hear stops them, and who they see.
+	state = beginning;
+	walk(state, 300, all);
+	state.shots = {{}};
+	state.player.position = {-100, 1, 100};
+	walk(state, 1, all);
+	state.shots.clear();
+	const Vector there = state.people[0].position;
+	walk(state, 120, all);
+	check(state.people[0].position == there && faces(state, 0), "stands to look at what was heard");
+	walk(state, 300, all);
+	check(state.people[0].position != there, "and goes on");
+	state = beginning;
+	walk(state, 240, all);
+	state.player.position = {state.people[0].position[0], 1, state.people[0].position[2] - 100};
+	walk(state, 30, formats::AiGrid{});
+	check(state.people[0].mind.alarmed, "notices on the way");
+	// Nowhere to go, no such route, one without points, and who is asleep.
+	for (const std::uint32_t route : {0u, 1u, 2u, kNobody}) {
+		state = beginning;
+		state.people[0].mind.route = route;
+		walk(state, 300, route == 0 ? formats::AiGrid{} : all);
+		check(state.people[0].position == beginning.people[0].position, "stays, " + std::to_string(route));
+	}
+	state = beginning;
+	state.player.position = {3000, 0, 0};
+	walk(state, 300, all);
+	check(state.people[0].position == beginning.people[0].position, "stays asleep");
+	// The same again from a saved state.
+	state = beginning;
+	for (int i = 0; i < 600; ++i) {
+		const auto copy = load(save(state, {}), {});
+		State other = copy ? *copy : State{};
+		walk(other, 1, all);
+		walk(state, 1, all);
+		check(copy && other == state, "and goes on the same");
+	}
+}
+
 void put(std::vector<std::byte> &bytes, std::size_t at, std::uint32_t value) {
 	if (bytes.size() < at + 4) {
 		bytes.resize(at + 4);
@@ -508,6 +623,8 @@ int main() {
 	testGrid();
 	testWays();
 	testRunning();
+	testAwake();
+	testPatrols();
 	testSight();
 	testTurning();
 	testShooting();

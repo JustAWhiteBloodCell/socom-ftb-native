@@ -34,7 +34,7 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
 		const bool dead = person.health <= 0;
-		auto &shown = dead ? lying_ : person.restrained ? restrained_ : running_;
+		auto &shown = dead ? lying_ : person.restrained ? restrained_ : person.mind.alarmed ? running_ : walking_;
 		if ((dead || person.restrained || person.mind.going) && found != types_.end() && !shown.contains(person.type)) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
@@ -52,6 +52,11 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	ahead.velocity = {0, -sim::rules::kSpeeds[0].forward};
 	for (auto &[type, character] : running_) {
 		character.step(ahead, ahead.velocity, seconds);
+	}
+	sim::Player slowly;
+	slowly.velocity = {0, -sim::rules::kTheirWalk};
+	for (auto &[type, character] : walking_) {
+		character.step(slowly, slowly.velocity, seconds);
 	}
 	for (auto &[type, character] : types_) {
 		character.step({}, {}, seconds);
@@ -83,7 +88,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 			continue;
 		}
 		const bool other = person.health <= 0 || person.restrained || person.mind.going;
-		const auto &all = person.health <= 0 ? lying_ : person.restrained ? restrained_ : running_;
+		const auto &all = person.health <= 0 ? lying_ : person.restrained ? restrained_ : person.mind.alarmed ? running_ : walking_;
 		const auto lying = all.find(person.type);
 		if (other && lying == all.end()) {
 			continue;

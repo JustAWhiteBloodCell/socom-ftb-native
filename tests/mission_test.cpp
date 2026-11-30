@@ -236,17 +236,26 @@ Bytes makeRegions() {
 	}
 	put(out, 0x100, 2);
 	put(out, 0x114, 0x140);
-	put(out, 0x118, 0x1A0);
+	put(out, 0x118, 0x300);
 	put(out, 0x190, 0x200);
 	put(out, 0x194, 0x240);
-	put(out, 0x1F0, 0x240);
-	put(out, 0x1F4, 0x260);
+	put(out, 0x350, 0x240);
+	put(out, 0x354, 0x260);
 	for (std::uint32_t i = 0; i < 3; ++i) {
 		const std::size_t at = 0x200 + 0x20 * i;
 		put(out, at, (i == 2 ? 1u : 0u) | (5 + i) << 6 | (8000u + i) << 19);
 		put(out, at + 4, (20 + i) << 16 | (10 + i));
 		putText(out, at + 0x10, i == 2 ? "other" : "place");
 	}
+	// A route of the first map.
+	put(out, 0x1C4, 0x390);
+	put(out, 0x1C8, 0x3B0);
+	put(out, 0x390, 0x77);
+	put(out, 0x3A0, 0x3B0);
+	put(out, 0x3A4, 0x3C8);
+	put(out, 0x3B0, 3u << 6 | 4u << 19);
+	put(out, 0x3B4, 5u | 2u << 4);
+	put(out, 0x3BC, 7u << 6 | 8u << 19);
 	return out;
 }
 
@@ -260,7 +269,8 @@ void testRegions() {
 	check(read->maps.size() == 2 && read->maps[1].low == std::array<float, 3>{10, 11, 12} && read->maps[1].high[0] == 1000, "maps");
 	check(read->regions.size() == 3 && read->regions[1].name == "place" && read->regions[1].map == 0 && read->regions[2].map == 1, "regions");
 	check(read->regions[1].first == std::array<std::uint32_t, 2>{6, 8001} && read->regions[1].across == std::array<std::uint32_t, 2>{11, 21}, "where");
-	hostile(good, [](const Bytes &bytes) { return formats::parseRegions(bytes).has_value(); }, "regions", 0x260);
+	hostile(good, [](const Bytes &bytes) { return formats::parseRegions(bytes).has_value(); }, "regions", 0x3C8);
+	check(read->routes.size() == 1 && read->routes[0].name == 0x77 && read->routes[0].map == 0 && read->routes[0].points == std::vector<std::array<float, 2>>{{35, 44}, {70, 82}}, "routes");
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
 		Bytes bad = good;
 		put(bad, at, value);
@@ -279,6 +289,10 @@ void testRegions() {
 	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::infinity()), "an endless box");
 	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a low side that is no number");
 	refused(0x60, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a box that is no number");
+	refused(0x1C8, 0x3B8, "half a route");
+	refused(0x1C8, 0x410, "routes outside");
+	refused(0x3A4, 0x3C4, "half a point");
+	refused(0x3A4, 0x420, "points outside");
 	// A box that is cut off, of an entry that is whole besides.
 	Bytes small(0x60);
 	put(small, 0, 0x30);
@@ -295,8 +309,8 @@ void testRegions() {
 	Bytes shared = good;
 	put(shared, 0x190, 0);
 	put(shared, 0x194, 0x400);
-	put(shared, 0x1F0, 0);
-	put(shared, 0x1F4, 0x400);
+	put(shared, 0x350, 0);
+	put(shared, 0x354, 0x400);
 	check(!formats::parseRegions(shared), "maps that share their regions");
 }
 

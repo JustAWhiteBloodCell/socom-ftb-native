@@ -113,6 +113,11 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.alarmed);
 		archive(person.mind.fell);
 		archive(person.mind.burst);
+		archive(person.mind.route);
+		archive(person.mind.point);
+		archive(person.mind.stop);
+		archive(person.mind.back);
+		archive(person.mind.counted);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

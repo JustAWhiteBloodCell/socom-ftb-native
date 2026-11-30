@@ -556,16 +556,15 @@ void testHitting() {
 	check(shootAt(ground, state).who == kNobody, "beside them");
 	state = scene(ground, arsenal, 60);
 	state.people[0].asleep = true;
-	check(shootAt(ground, state).who == 0, "nobody this near sleeps");
+	check(shootAt(ground, state).who == kNobody, "enemies who sleep are not there");
 	const Ground empty(std::vector<formats::CollisionPolygon>{});
-	for (const bool asleep : {false, true}) {
+	for (const float far : {60.0f, 610.0f}) {
 		state = start(empty, {0, 0, 0}, 0, Stance::Crouching);
 		state.people = {Person{}};
-		state.people[0].type = kEnemy;
-		state.people[0].position = {-3.99f, -17.5f, 610};
-		state.people[0].asleep = asleep;
+		state.people[0].type = 77;
+		state.people[0].position = {-3.99f, far == 60 ? 0 : -17.5f, far};
 		arm(arsenal, state);
-		check((shootAt(empty, state).who == 0) != asleep, "those far away who sleep are not there");
+		check((shootAt(empty, state).who == 0) == (far == 60), "of others those far away, " + std::to_string(far));
 	}
 	state = scene(ground, arsenal, 60);
 	state.people[0].type = 77;
@@ -584,6 +583,7 @@ void testHitting() {
 		state = start(empty, {0, 0, 0}, 0, Stance::Crouching);
 		state.people = {Person{}};
 		state.people[0].type = kEnemy;
+		state.people[0].asleep = false;
 		state.people[0].position = {-3.99f + aside, -60, 2.6f};
 		arm(arsenal, state);
 		raise(empty, arsenal, state);
