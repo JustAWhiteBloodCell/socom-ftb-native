@@ -66,9 +66,18 @@ std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t 
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no such mission on the disc"});
 }
 
-std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> loadVariables(vfs::Tree &tree) {
+std::expected<std::vector<Variable>, Error> loadVariables(vfs::Tree &tree) {
+	constexpr std::uint32_t kKept = 0x02000000;  // of the tag, docs/re/ui-missions.md
 	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "VALV");
-	return entry ? formats::parseVariables(*entry) : std::unexpected(entry.error());
+	const auto read = entry ? formats::parseVariables(*entry) : std::unexpected(entry.error());
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	std::vector<Variable> out;
+	for (std::size_t i = 0; i < read->size(); ++i) {
+		out.push_back({(*read)[i].first, (*read)[i].second, (formats::le32(*entry, 8 * i + 4) & kKept) != 0});
+	}
+	return out;
 }
 
 std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree) {

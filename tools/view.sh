@@ -7,12 +7,14 @@ image=$(realpath "$1")
 shift
 program=${SOCOM_PROGRAM:-socom_assets_view}
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/socom-me
-mkdir -p "$cache"
+data=${XDG_DATA_HOME:-$HOME/.local/share}/socom-me
+mkdir -p "$cache" "$data"
 flatpak run --filesystem="$root" --command=sh org.freedesktop.Sdk -c 'cd "$0"
 	[ -f build/release/build.ninja ] || cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/release --target "$1"' "$root" "$program" >/dev/null
 # GTK window decorations abort in the sandbox, so they are kept from loading.
 exec flatpak run --filesystem="$image":ro --filesystem="$root" --filesystem="$cache" --env=XDG_CACHE_HOME="$(dirname "$cache")" \
+	--filesystem="$data" --env=XDG_DATA_HOME="$(dirname "$data")" \
 	--env=SOCOM_RENDERER="${SOCOM_RENDERER:-auto}" \
 	--device=dri --socket=wayland --share=ipc --env=LIBDECOR_PLUGIN_DIR=/nonexistent \
 	--command="$root/build/release/$program" org.freedesktop.Sdk "$image" "$@"

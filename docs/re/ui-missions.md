@@ -81,6 +81,9 @@ Read from the disc's scripts and movies; the engine goes through it with them, a
 | With the first mission won in the engine, P1a is 2 and P2a, P2b and P2c are 1 | one-off, in the engine |
 | What the game gives for a mission that was left, or lost, and that 4 is the first of these | guess |
 
+**What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
+passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).
+
 What was earned (`MissionInfo_earnedCE`, `_earnedLI`, the statistics) is empty in the engine.
 
 ## Command equity

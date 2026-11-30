@@ -58,8 +58,14 @@ using Team = std::array<Loadout, 4>;
 // The directory of the disc that has a mission of the story, with / at its end.
 [[nodiscard]] std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission);
 
-// Variables of scripts that are always there, and what they start with.
-[[nodiscard]] std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> loadVariables(vfs::Tree &tree);
+// A variable of scripts that is always there, and what it starts with.
+struct Variable {
+	std::uint32_t name = 0;  // its hash
+	std::uint32_t value = 0;
+	bool kept = false;  // with the profile
+	bool operator==(const Variable &) const = default;
+};
+[[nodiscard]] std::expected<std::vector<Variable>, Error> loadVariables(vfs::Tree &tree);
 
 // The teams of the story's missions, by the hash of the mission's name.
 [[nodiscard]] std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree);

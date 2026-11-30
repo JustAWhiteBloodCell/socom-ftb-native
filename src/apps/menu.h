@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "assets/interface.h"
+#include "campaign.h"
 #include "formats/mission_list.h"
 #include "script/runner.h"
 #include "ui/session.h"
@@ -21,7 +22,7 @@ struct Worlds {
 	const std::vector<formats::MissionCard> *missions = nullptr;
 	const formats::Texts *texts = nullptr;
 	const std::map<std::uint32_t, assets::Team> *teams = nullptr;  // by missions
-	const std::vector<std::pair<std::uint32_t, std::uint32_t>> *variables = nullptr;  // of scripts, and what they start with
+	const std::vector<assets::Variable> *variables = nullptr;
 };
 
 // What menus get from the program: variables, time and scripts. There are no missions, sounds, profiles, films or network behind it yet, so
@@ -53,6 +54,9 @@ public:
 	// Back into the menus from the mission that is chosen on the map. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Left = 4 };
 	void finish(Over how, ui::SessionState &menus);
+	// What stays, and what has stayed.
+	Campaign campaign() const;
+	void resume(const Campaign &campaign);
 	// Calls that nothing was done for, with their arguments, and how often. No more than so many are kept apart.
 	const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 

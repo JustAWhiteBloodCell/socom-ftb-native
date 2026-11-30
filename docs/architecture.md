@@ -34,7 +34,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D2** Accurate targets PSP-like output (480x272, matching filtering and depth behaviour), close but
   not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
 - **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
-- **D4** The cache is disposable and lives in the user cache directory, never beside the disc image.
+- **D4** The cache is disposable and lives in the user cache directory, never beside the disc image. What players made is not in it but
+  in `$XDG_DATA_HOME/socom-me` (by default `~/.local/share/socom-me`): the campaign. `quick.save` is still in the cache ([open-items.md](open-items.md)).
 - **D5** Native engine, not an emulator: no PSP CPU code runs in it.
 - **D6** Our save states are our own format. PPSSPP states belong to the harness only.
 - **D7** Build and test in the Flatpak SDK, through `tools/check.py`: it has zlib, SDL3 and Vulkan headers.
@@ -108,7 +109,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation state. `ui` makes plain triangles and knows no renderer. A
   `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
-  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
+  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it. The campaign is `campaign.save` in the data directory (D4), with version, disc
+  and checksum: one that is refused is left as it is, and that run is not kept. `--new` begins a new one.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
 - **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,

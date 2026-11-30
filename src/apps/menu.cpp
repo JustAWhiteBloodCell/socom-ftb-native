@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <span>
 
 #include "formats/names.h"
 
@@ -21,6 +22,9 @@ constexpr std::array<std::pair<std::string_view, std::uint32_t>, 12> kButtons{{
 	{"l", ui::kLeftShoulder}, {"r", ui::kRightShoulder}, {"triangle", ui::kTriangle}, {"circle", ui::kCircle}, {"cross", ui::kCross}, {"square", ui::kSquare},
 	{"select", ui::kSelect}, {"start", ui::kStart}, {"up", ui::kUp}, {"right", ui::kRight}, {"down", ui::kDown}, {"left", ui::kLeft}}};
 
+// What a new profile has, read off the bars of the options: hundredths of their full width.
+constexpr std::array<std::pair<std::string_view, double>, 5> kOptions{
+	{{"uivar_MUSIC_VOLUME", 85}, {"uivar_DIALOG_VOLUME", 100}, {"uivar_SOUND_VOLUME", 100}, {"uivar_STICK_SENSITIVITY", 64}, {"uivar_STICK_DEADZONE", 20}}};
 constexpr std::string_view kVariable = "valve_";  // of scripts
 // What a new profile's influence is called. The other three words and from where on they are used are unknown.
 constexpr std::uint32_t kPoor = 0xEFD5D065;
@@ -122,13 +126,14 @@ private:
 
 MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) {
 	if (worlds_.variables != nullptr) {
-		for (const auto &[name, value] : *worlds_.variables) {
-			scripts_.set(name, value);
+		for (const assets::Variable &one : *worlds_.variables) {
+			scripts_.set(one.name, one.value);
 		}
 	}
-	// What a new profile has, read off the bars of the options: hundredths of their full width.
-	values_ = {{"uivar_MUSIC_VOLUME", 85.0}, {"uivar_DIALOG_VOLUME", 100.0}, {"uivar_SOUND_VOLUME", 100.0}, {"uivar_STICK_SENSITIVITY", 64.0}, {"uivar_STICK_DEADZONE", 20.0},
-			   {"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	for (const auto &[name, value] : kOptions) {
+		values_.insert_or_assign(std::string(name), value);
+	}
 	if (const auto poor = worlds_.texts != nullptr ? worlds_.texts->find(kPoor) : std::nullopt) {
 		values_.insert_or_assign("game_playerLI", ui::Value{std::string(*poor)});
 	}
@@ -174,6 +179,37 @@ void MenuProgram::finish(Over how, ui::SessionState &menus) {
 	set("ui_mission_over", static_cast<std::uint32_t>(how));
 	pictures_ = {};
 	enter(worlds_.menus, menus);
+}
+
+Campaign MenuProgram::campaign() const {
+	Campaign out;
+	out.regions = regions_;
+	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
+		if (one.kept) {
+			out.variables[one.name] = scripts_.variable(one.name);
+		}
+	}
+	for (const auto &[name, value] : kOptions) {
+		const auto found = values_.find(name);
+		const double now = found == values_.end() ? value : ui::toNumber(found->second);
+		out.options[std::string(name)] = std::isfinite(now) ? now : value;
+	}
+	return out;
+}
+
+void MenuProgram::resume(const Campaign &campaign) {
+	regions_ = campaign.regions;
+	// Only what is kept by this disc and what is an option, whatever the file has.
+	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
+		if (const auto found = campaign.variables.find(one.name); one.kept && found != campaign.variables.end()) {
+			scripts_.set(one.name, found->second & 0xFFFFFF);
+		}
+	}
+	for (const auto &[name, value] : kOptions) {
+		if (const auto found = campaign.options.find(std::string(name)); found != campaign.options.end()) {
+			values_.insert_or_assign(std::string(name), found->second);
+		}
+	}
 }
 
 std::optional<ui::Value> MenuProgram::get(std::string_view name) const {

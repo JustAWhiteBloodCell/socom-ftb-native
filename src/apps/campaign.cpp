@@ -1,0 +1,200 @@
+#include "campaign.h"
+
+#include <zlib.h>
+
+#include <bit>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+
+namespace socom::apps {
+
+namespace {
+
+constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
+constexpr std::uint32_t kVersion = 1;
+constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
+
+void put(std::vector<std::byte> &out, std::uint64_t value, std::size_t size) {
+	for (std::size_t i = 0; i < size; ++i) {
+		out.push_back(static_cast<std::byte>(value >> (8 * i)));
+	}
+}
+
+void put(std::vector<std::byte> &out, const std::string &text) {
+	put(out, text.size(), 4);
+	for (const char c : text) {
+		out.push_back(static_cast<std::byte>(c));
+	}
+}
+
+void put(std::vector<std::byte> &out, const std::map<std::uint32_t, std::uint32_t> &numbers) {
+	put(out, numbers.size(), 4);
+	for (const auto &[name, value] : numbers) {
+		put(out, name, 4);
+		put(out, value, 4);
+	}
+}
+
+class Reader {
+public:
+	explicit Reader(std::span<const std::byte> bytes) : bytes_(bytes) {}
+	std::uint64_t number(std::size_t size) {
+		std::uint64_t value = 0;
+		const auto part = take(size);
+		for (std::size_t i = 0; i < part.size(); ++i) {
+			value |= std::to_integer<std::uint64_t>(part[i]) << (8 * i);
+		}
+		return value;
+	}
+	std::string text() {
+		const std::uint64_t size = number(4);
+		good = good && size <= kLongest;
+		std::string out;
+		for (const std::byte b : take(good ? size : 0)) {
+			out.push_back(static_cast<char>(b));
+		}
+		return out;
+	}
+	std::size_t count() {
+		const std::uint64_t size = number(4);
+		good = good && size <= kMost;
+		return good ? size : 0;
+	}
+	std::map<std::uint32_t, std::uint32_t> numbers() {
+		std::map<std::uint32_t, std::uint32_t> out;
+		for (std::size_t i = count(); good && i > 0; --i) {
+			const auto name = static_cast<std::uint32_t>(number(4));
+			good = out.empty() || out.rbegin()->first < name;
+			out[name] = static_cast<std::uint32_t>(number(4));
+		}
+		return out;
+	}
+	bool atEnd() const { return bytes_.empty(); }
+	bool good = true;
+
+private:
+	std::span<const std::byte> take(std::uint64_t size) {
+		if (!good || size > bytes_.size()) {
+			good = false;
+			return {};
+		}
+		const auto out = bytes_.first(size);
+		bytes_ = bytes_.subspan(size);
+		return out;
+	}
+	std::span<const std::byte> bytes_;
+};
+
+std::uint32_t checksum(std::span<const std::byte> bytes) {
+	return static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(bytes.data()), bytes.size()));
+}
+
+}  // namespace
+
+std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string &disc) {
+	std::vector<std::byte> out;
+	put(out, kMagic, 4);
+	put(out, kVersion, 4);
+	put(out, disc);
+	put(out, campaign.regions);
+	put(out, campaign.variables);
+	put(out, campaign.options.size(), 4);
+	for (const auto &[name, value] : campaign.options) {
+		put(out, name);
+		put(out, std::bit_cast<std::uint64_t>(value), 8);
+	}
+	put(out, checksum(out), 4);
+	return out;
+}
+
+std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> bytes, const std::string &disc) {
+	constexpr std::size_t kLeast = 12;
+	if (bytes.size() < kLeast || Reader(bytes).number(4) != kMagic) {
+		return std::unexpected("not a saved campaign");
+	}
+	// Before the checksum: one of another version is whole, only not for this program.
+	Reader in(bytes.first(bytes.size() - 4));
+	in.number(4);
+	if (const std::uint64_t version = in.number(4); version != kVersion) {
+		return std::unexpected("saved by version " + std::to_string(version) + ", this is " + std::to_string(kVersion));
+	}
+	if (Reader(bytes.last(4)).number(4) != checksum(bytes.first(bytes.size() - 4))) {
+		return std::unexpected("damaged");
+	}
+	const std::string of = in.text();
+	if (in.good && of != disc) {
+		return std::unexpected("of disc " + of + ", not of " + disc);
+	}
+	Campaign out;
+	out.regions = in.numbers();
+	out.variables = in.numbers();
+	for (std::size_t i = in.count(); in.good && i > 0; --i) {
+		std::string name = in.text();
+		const double value = std::bit_cast<double>(in.number(8));
+		in.good = in.good && std::isfinite(value) && (out.options.empty() || out.options.rbegin()->first < name);
+		out.options[std::move(name)] = value;
+	}
+	if (!in.good || !in.atEnd()) {
+		return std::unexpected("damaged");
+	}
+	return out;
+}
+
+std::expected<std::optional<Campaign>, std::string> readCampaign(const std::filesystem::path &file, const std::string &disc) {
+	std::error_code error;
+	if (!std::filesystem::exists(file, error)) {
+		return error ? std::expected<std::optional<Campaign>, std::string>(std::unexpected(error.message())) : std::nullopt;
+	}
+	const std::uintmax_t size = std::filesystem::file_size(file, error);
+	if (error || size > kLargest) {
+		return std::unexpected(error ? error.message() : "too large");
+	}
+	std::vector<std::byte> bytes(size);
+	std::ifstream in(file, std::ios::binary);
+	if (!in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))) {
+		return std::unexpected("cannot read");
+	}
+	auto campaign = loadCampaign(bytes, disc);
+	if (!campaign) {
+		return std::unexpected(campaign.error());
+	}
+	return std::move(*campaign);
+}
+
+std::expected<std::optional<Campaign>, std::string> readCampaign(const std::filesystem::path &file, const std::filesystem::path &older, const std::string &disc) {
+	auto found = readCampaign(file, disc);
+	return found && !*found ? readCampaign(older, disc) : found;
+}
+
+std::optional<std::filesystem::path> userDataDirectory() {
+	for (const auto &[variable, below] : {std::pair{"XDG_DATA_HOME", ""}, std::pair{"HOME", ".local/share"}}) {
+		const char *value = std::getenv(variable);
+		if (value != nullptr && std::filesystem::path(value).is_absolute()) {
+			return std::filesystem::path(value) / below / "socom-me";
+		}
+	}
+	return std::nullopt;
+}
+
+std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc) {
+	const std::vector<std::byte> bytes = saveCampaign(campaign, disc);
+	std::error_code error;
+	std::filesystem::create_directories(file.parent_path(), error);
+	if (error) {
+		return std::unexpected(file.parent_path().string() + ": " + error.message());
+	}
+	auto temporary = file;
+	temporary += ".new";
+	{
+		std::ofstream out(temporary, std::ios::binary);
+		out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+		if (!out.flush()) {
+			return std::unexpected("cannot write " + temporary.string());
+		}
+	}
+	std::filesystem::rename(temporary, file, error);
+	return error ? std::expected<void, std::string>(std::unexpected(error.message())) : std::expected<void, std::string>{};
+}
+
+}  // namespace socom::apps
