@@ -88,3 +88,8 @@
   the camera take them, with target lock, the map and the orders for the teammate. Both schemes must run in the same simulation. The modern one is to be the default (the user, 2026-11-30).
 - **O26** Wanted, and nobody has it yet (`controls`, `menus`): a help menu of some kind that shows the controls, for the scheme and device in use (O25). It should take the
   names from the same table the input is read from, so that the two cannot differ. Today the keys are only in the README and in the usage of `socom_play`.
+- **O27** Wanted, and nobody has it yet (`renderer`): significant optimizations, as `socom_play` runs badly for the user. Where and on which machine is not written down, and no profile was made. Seen on 2026-11-30 on one machine, a
+  release build in a window, the player standing at the start: 45 % of a core in Enhanced and about 70 % in Accurate, nearly all on one thread, in two missions, each sampled once for 5 s. Pictures come at the display's rate there, so it says nothing of
+  fights or of other cards. A step of the simulation takes under 0.2 ms in four missions (start, walking and firing, few people awake), so drawing is the likely place. From the code, each picture sorts the level's parts, skins and lights people on the
+  CPU, puts the vertices of people and effects together anew, goes through all batches of the level, and copies all vertices to the card (O8). Which of these costs most is to be measured first. Likely: the level in buffers that stay on the card, skinning
+  on the card, leaving out what is not seen, fewer draws, more than one frame in flight, mipmaps. Pictures must stay the same (`tools/compare_renderers.py`) and so must the simulation.
