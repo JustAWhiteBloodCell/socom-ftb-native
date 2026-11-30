@@ -11,7 +11,7 @@ The language is in [gameplay-script.md](gameplay-script.md); the movies in [ui-m
 | Finding | Confidence |
 |---|---|
 | In the menus a script's symbol 1 is its name. Symbol 0 is NA in all 12,963 | layout confirmed, static; that it is the name is confirmed by `zanim_Play`, below |
-| Elsewhere the low byte of a script's first word seems to say which symbol is the name: 1 in all 174 here and in 12,168 on the disc, 2 in 780, 0 in 15. Found by the work on missions | likely; counts one-off. `formats::parseProgram` takes symbol 1 for all, which is wrong for 795 |
+| Everywhere the low byte of a script's first word says which symbol is the name: 1 in all 174 here and in 12,168 on the disc, 2 in 780, 0 in 15 ([story.md](story.md)) | confirmed that it is in range, for 12,963; that it is the name is confirmed in memory for four missions; counts one-off |
 | `zanim_Play` of movies names a script by symbol 1: 100 of 101 names are scripts of UI_FLASH.ZDB | confirmed, static; control with symbol 2: none |
 | The low byte of a block's second word: 2 starts with its script, 4 when it is called. All 25,354 have one of them; the only block of a script always 2; of called ones 1,740 have 4 and 55 have 2 | bytes confirmed, static; meaning likely |
 | The low half byte of a script's second word: 1 starts by itself when the world is entered; 2 not; 3 unknown | 1 and 2 likely: one script of the menus has 1, and it opens the first movie |
@@ -25,7 +25,7 @@ Nearly all are VALVE, IF and ELSE, calls, WAIT and WHILE. Others:
 |---|---|---|
 | 44 | Asks the program for something: the first operand is a symbol, the name of it (358 of 359 in the menus). More operands depend on the name. As a condition it has an answer | likely |
 | 55, 56 FLASH_PLAY, FLASH_STOP | Opens and closes the movie with that hash: all 61 are movies of the menus | confirmed, static; that they open and close is likely |
-| 5A REGION_CMD | First operand: the hash of a mission's name, as the map has it (all 63). FFFFFFFF and a value: sets how far it is. Else a symbol and FF: reads it into that variable | names confirmed, static; setting confirmed in "campaign", reading is a guess |
+| 5A REGION_CMD | First operand: the hash of a mission's name, as the map has it (all 63). FFFFFFFF and a value: sets how far it is. Else a symbol and FF: reads it into that variable | names confirmed, static; setting confirmed in "campaign" and, for all 14 missions, in "missions" ([ui-missions.md](ui-missions.md)), reading is a guess |
 | 7E | A text, for whoever made the game. Nothing was seen to come of it | likely |
 | 59 PROFILE_CMD, 21 SOUND and others | Not looked into | unknown |
 
@@ -56,16 +56,19 @@ Its movie (93146C2C) names 14 missions, `OpsMap_SetMission` name and place, and 
 `ResetCampaignData`, which a new profile runs, sets one mission to 1 and the others to 0.
 
 "campaign": from the lobby into the map, all four ways, 456 of 457 frames the same draws. The one that differs is the label of [ui-menus.md](ui-menus.md).
+"missions" has all 14 open and visits 13 of them ([ui-missions.md](ui-missions.md)), 876 of 877 frames.
 A state from after the first entry is used, so a variable that the entry takes back is given as 0, and the missions by that script.
 
 ## Unknown
 
-Of all 12,963 scripts, run for 30 steps with nothing behind them (`disc_scripts`), 1,427 commands could not be run; most probably name scripts of other entries (guess).
-Where `MissionInfo_Name`, `_Terrain` and `_Description` come from: the disc has no table of missions by those names that was found. What 69 of the asked names do; the profile's commands; what
+Of all 12,963 scripts, run for 30 steps with nothing behind them (`disc_scripts`), 1,643 commands could not be run (1,427 before LOOP was run and names were read by the low byte;
+the difference was not looked into); most probably name scripts of other entries (guess). What 69 of the asked names do; the profile's commands; what
 the movie asks for when a mission is chosen (`game_PreOpenCurrentMission`).
 
 ## Wrong turns
 
+- `MissionInfo_Name` and the other texts of the map were said to come from no table of the disc. They come from LIBMISSI.ZDB ([ui-missions.md](ui-missions.md)).
+- Symbol 1 was taken for every script's name, and a script that is called while it runs was started again ([story.md](story.md)).
 - The map's walk failed at first on the status of one mission only: the engine's had not run the script of a new profile.
 - A variable that a script sets for the next entry made the lobby skip its opening.
 - Symbol 1 was first called the name of every script on the disc; only the menus' were looked at for that.
