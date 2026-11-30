@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (17 of 17, with nothing drawn) play the next four.
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (17 of 17, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -166,6 +166,24 @@ From reading the routines that offer the prompt, and where said from trying it. 
 | A charge is another case: the crosshair's object must have one to take, and be nearer than 19.9 (the square below 396) in space. It has nothing to do with the variable | likely. This explains why only some hits nearer than 40 had a prompt, below |
 | Variables: 0 to be used, 1 done, 2 not used in this run, 3 not yet (above), 4 not in this mission | 0, 1 and 3 confirmed in the fifth mission; 2 and 4 likely |
 
+## The sixth mission, as played (the dam)
+
+Seven objectives are active from the start and can be done; the extraction can not.
+
+| Step | Checked before and after |
+|---|---|
+| Gun: its set has a region and a crew to kill. **Being in the region behind it is enough**, with the crew of 2 alive | confirmed |
+| Complex: two regions in its set. One is enough | confirmed |
+| Charges: done with the third, not before. Each went off before the next was planted | confirmed |
+| Photos (secondary), of what the charges blow up: 2, failed, after the third. A script does that when the charges are done and the photos are not | confirmed that it fails; the script read |
+| Intel: one of three places is in use, taking it does it | confirmed |
+| Helicopter to demolish: Square, and it goes off | confirmed |
+| Extraction: can be done later than those, within 90 s, after a script has waited until the radio is free, so that it varies (within 20 s in one run, not in another). Then in its region | confirmed; the reason read |
+| The level leaves memory | confirmed |
+
+The patrol (secondary) was left alive and did not prevent the end. The gun's set and the complex's have the word 2 at the start of the objective's record, and the charges' 3, the
+intel's 1: it is not how many tasks are needed, as the first two need one (confirmed for these). Alternatives may be the kind 12 (guess). **A charge and the satchel kill the player beside them**, with health at 1000.
+
 ## What the progress of missions 1 to 4 hangs on
 
 Read from the scripts that set an objective's variable or its activating one, and from those that call them (one-off, a listing not kept).
@@ -219,6 +237,7 @@ Not measured: whether walls block restraining or photos, the farthest photo, and
   higher, it lands. The button was blamed first.
 - Two guards were put to sleep for fear of failing something; nothing depended on them.
 - Mission failures during the capture were put down to the player's health; it was the teammate who died.
+- A player put beside a charge died with it, and the mission failed behind a search for the next one. Pictures showed it.
 - The plane was given up once: 40 places, two airstrikes. Its variable at 3 was the reason, which nobody had looked at.
 - A boat's Square prompt was looked for in vain: only the teammate can be told to disable it (from the places tried).
 - A run of the second mission's script showed things that fixed spots and single checks had hidden: another place for the map, two
