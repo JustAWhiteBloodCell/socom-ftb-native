@@ -6,7 +6,7 @@ namespace socom::platform {
 
 std::unexpected<Error> sdlError(const char *what) { return std::unexpected(Error{std::string(what) + " failed: " + SDL_GetError()}); }
 
-std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, Extent size) {
+std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, Extent size, bool fullscreen) {
 	const auto api = render::choose();
 	if (!api) {
 		return std::unexpected(api.error());
@@ -15,7 +15,11 @@ std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, 
 		return sdlError("SDL_InitSubSystem");
 	}
 	std::unique_ptr<Window> window(new Window());
-	auto presenter = *api == render::Api::OpenGl ? makeGlPresenter(title, size) : makeVulkanPresenter(title, size);
+#if SOCOM_OPENGL
+	auto presenter = *api == render::Api::OpenGl ? makeGlPresenter(title, size, fullscreen) : makeVulkanPresenter(title, size, fullscreen);
+#else
+	auto presenter = makeVulkanPresenter(title, size, fullscreen);
+#endif
 	if (!presenter) {
 		return std::unexpected(presenter.error());
 	}

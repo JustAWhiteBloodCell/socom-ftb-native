@@ -167,16 +167,6 @@ std::expected<std::optional<Campaign>, std::string> readCampaign(const std::file
 	return found && !*found ? readCampaign(older, disc) : found;
 }
 
-std::optional<std::filesystem::path> userDataDirectory() {
-	for (const auto &[variable, below] : {std::pair{"XDG_DATA_HOME", ""}, std::pair{"HOME", ".local/share"}}) {
-		const char *value = std::getenv(variable);
-		if (value != nullptr && std::filesystem::path(value).is_absolute()) {
-			return std::filesystem::path(value) / below / "socom-me";
-		}
-	}
-	return std::nullopt;
-}
-
 std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc) {
 	const std::vector<std::byte> bytes = saveCampaign(campaign, disc);
 	std::error_code error;

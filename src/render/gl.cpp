@@ -1,7 +1,9 @@
 #include "render/gl.h"
 
+#if SOCOM_EGL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#endif
 
 #include <algorithm>
 #include <cstddef>
@@ -105,6 +107,7 @@ std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::make(Context context) 
 	return device;
 }
 
+#if SOCOM_EGL
 std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool software) {
 	const auto getDisplay = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
 	const EGLDisplay display = getDisplay != nullptr ? getDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : EGL_NO_DISPLAY;
@@ -143,6 +146,9 @@ std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool sof
 	}
 	return device;
 }
+#else
+std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool) { return failed("without a window it needs EGL, which this was built without"); }
+#endif
 
 GlDevice::~GlDevice() {
 	if (context_.destroy) {

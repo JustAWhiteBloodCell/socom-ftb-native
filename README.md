@@ -8,7 +8,7 @@ ISO or CSO image of a disc you own.
 
 ## Current state
 
-**No game yet, but you can walk about.** It reads the disc, shows what is on it, and lets you walk through a level as a character. Last updated 2026-11-29.
+**No game yet, but you can walk about.** It reads the disc, shows what is on it, and lets you walk through a level as a character. Last updated 2026-11-30.
 
 | A mission's start, *enhanced* | The same, *accurate* (480x272) |
 |---|---|
@@ -37,6 +37,7 @@ its owners and is not covered by the license below.
 | Vulkan and OpenGL | Both draw the same pictures, at most 0.005% of the pixels apart. The engine picks one that a graphics card runs; `SOCOM_RENDERER=vulkan` or `opengl` picks it by hand |
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
+| Launcher | A window to choose the disc image, look, graphics, full screen, where to start and a new campaign (`socom_launcher`). Written for Linux, Windows and macOS, and so far run on Linux only |
 | Keyboard and gamepad, save and load of the state, speed of the game | Works, with fixed keys and one saved state |
 | Missions | Scripts, variables and objectives run: after the same time 155 of 156 blocks of scripts are where the game's are, in four missions ([spec](docs/re/story.md)). A test program takes missions 1 to 3 to their ends. By hand enemies can be shot, people restrained, charges planted, things picked up and photos taken; 136 of 139 such tasks of the 14 missions can be done with the buttons from around them, as a test program tries. Not yet played through by hand. `F1` shows the objectives |
 | Teammate, enemies and hostages | Stand where a mission has them, dressed and armed from the disc, in all 14 missions ([spec](docs/re/people.md)); compared live in four. Who is against the player notices by sight and sound, turns, tells others, runs after them and shoots back; a mission is lost when the player or the teammate dies or a primary objective fails. Which of the possible ones are there is chosen by a seed |
@@ -56,7 +57,15 @@ use here:
 flatpak install flathub org.freedesktop.Sdk//26.08
 ```
 
-List the files with models:
+Choose the image and settings in a window, and play:
+
+```bash
+tools/launch.sh
+```
+
+The first run builds it. Arrow keys and Enter, mouse or gamepad; a file can be dropped on it too. It keeps what was chosen, and comes back when the game ends.
+
+Or run the programs one by one. List the files with models:
 
 ```bash
 tools/view.sh /path/to/disc.iso
@@ -95,6 +104,21 @@ Escape quits. `--boot` starts as the game does. What the menus asked for that th
 In the viewer: the first run builds it. Drag to look, W A S D Q E to move, M to change between accurate and enhanced, T and G for the
 next and previous animation. `tools/view.sh IMAGE --help` prints all keys and options. The window needs Wayland, and has
 so far been run with OpenGL on one graphics card, in a virtual machine, and on the software drivers.
+
+### Windows and macOS
+
+Not tried yet ([open items](docs/open-items.md), O23), so expect to fix things. It needs a compiler with C++23, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, and
+`glslc`: on Windows those of MSYS2, on macOS those of Homebrew with MoltenVK. Then, in either:
+
+```bash
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
+```
+
+```bash
+cmake --build build/release --target socom_launcher
+```
+
+The program is `build/release/socom_launcher`.
 
 ## Develop
 

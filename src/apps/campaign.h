@@ -37,7 +37,4 @@ struct Campaign {
 // Replaces the file at once: it is the old one or the new one. Makes its directory.
 [[nodiscard]] std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc);
 
-// Where what players made is kept, unlike the cache. Nothing if neither XDG_DATA_HOME nor HOME is an absolute path.
-[[nodiscard]] std::optional<std::filesystem::path> userDataDirectory();
-
 }  // namespace socom::apps

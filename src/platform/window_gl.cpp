@@ -9,7 +9,7 @@ class GlPresenter final : public Presenter {
 public:
 	GlPresenter() = default;
 	~GlPresenter() override;
-	[[nodiscard]] std::expected<void, Error> open(const char *title, Extent size);
+	[[nodiscard]] std::expected<void, Error> open(const char *title, Extent size, bool fullscreen);
 
 	const render::Device &device() const override { return *device_; }
 	[[nodiscard]] std::expected<void, Error> present(render::Renderer &renderer, const render::Scene &scene) override;
@@ -20,14 +20,14 @@ private:
 	Uint64 next_ = 0;  // when the next picture is due
 };
 
-std::expected<void, Error> GlPresenter::open(const char *title, Extent size) {
+std::expected<void, Error> GlPresenter::open(const char *title, Extent size, bool fullscreen) {
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 	// The picture is drawn elsewhere and only copied to the window.
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
 	window_ = SDL_CreateWindow(title, static_cast<int>(size.width), static_cast<int>(size.height),
-							   SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+							   SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
 	if (window_ == nullptr) {
 		return sdlError("SDL_CreateWindow");
 	}
@@ -92,9 +92,9 @@ std::expected<void, Error> GlPresenter::present(render::Renderer &renderer, cons
 
 }  // namespace
 
-std::expected<std::unique_ptr<Presenter>, Error> makeGlPresenter(const char *title, Extent size) {
+std::expected<std::unique_ptr<Presenter>, Error> makeGlPresenter(const char *title, Extent size, bool fullscreen) {
 	auto presenter = std::make_unique<GlPresenter>();
-	if (auto done = presenter->open(title, size); !done) {
+	if (auto done = presenter->open(title, size, fullscreen); !done) {
 		return std::unexpected(done.error());
 	}
 	return presenter;

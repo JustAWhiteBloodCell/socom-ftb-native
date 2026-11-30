@@ -13,7 +13,7 @@ class VulkanPresenter final : public Presenter {
 public:
 	VulkanPresenter() = default;
 	~VulkanPresenter() override;
-	[[nodiscard]] std::expected<void, Error> open(const char *title, Extent size);
+	[[nodiscard]] std::expected<void, Error> open(const char *title, Extent size, bool fullscreen);
 
 	const render::Device &device() const override { return *device_; }
 	[[nodiscard]] std::expected<void, Error> present(render::Renderer &renderer, const render::Scene &scene) override;
@@ -34,9 +34,9 @@ private:
 	VkCommandBuffer commands_ = VK_NULL_HANDLE;
 };
 
-std::expected<void, Error> VulkanPresenter::open(const char *title, Extent size) {
+std::expected<void, Error> VulkanPresenter::open(const char *title, Extent size, bool fullscreen) {
 	window_ = SDL_CreateWindow(title, static_cast<int>(size.width), static_cast<int>(size.height),
-							   SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+							   SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
 	if (window_ == nullptr) {
 		return sdlError("SDL_CreateWindow");
 	}
@@ -276,9 +276,9 @@ std::expected<void, Error> VulkanPresenter::present(render::Renderer &renderer, 
 
 }  // namespace
 
-std::expected<std::unique_ptr<Presenter>, Error> makeVulkanPresenter(const char *title, Extent size) {
+std::expected<std::unique_ptr<Presenter>, Error> makeVulkanPresenter(const char *title, Extent size, bool fullscreen) {
 	auto presenter = std::make_unique<VulkanPresenter>();
-	if (auto done = presenter->open(title, size); !done) {
+	if (auto done = presenter->open(title, size, fullscreen); !done) {
 		return std::unexpected(done.error());
 	}
 	return presenter;
