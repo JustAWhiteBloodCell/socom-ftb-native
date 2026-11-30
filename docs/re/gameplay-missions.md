@@ -139,35 +139,9 @@ Read from the scripts that set an objective's variable or its activating one, an
 | 3 | INREGION, variables | CALL_ANIMATION, PARAM |
 | 4 | INSTATE, INVIEW, INREGION, PARAM, variables | STOP_ANIMATION, GOTO, STATE, TEAM, SIGNAL, STOP and CALL of scripts |
 
-All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT; the last
-three of the orders in the table are in [gameplay-script.md](gameplay-script.md) and [gameplay-ai.md](gameplay-ai.md). SIGNAL's effect is still unknown.
-
-## Where and for how long actions work
-
-`tools/harness/watch_gameplay_ranges.py`, 14 of 14 claims, in the third mission. 08D3D444 is 1 while the prompt of an action is on screen, and
-08D3D44C is which one: 40000 for a charge, 80 for restraining (confirmed by those claims; that the prompt is what is drawn was seen by hand).
-
-| Finding | Confidence |
-|---|---|
-| Restraining is offered within 25 units of the character and up to about 75 degrees off ahead: 33 of 33 within 24.5 and 70, none of 80 beyond 25.5 or 95. The limit angle is between 70 and 95 | confirmed |
-| It takes 2.8 s from the press to stance 3, in which the player is in stance 8 | confirmed; the stance one-off |
-| A charge is offered only if the crosshair is on the charge's own object: 64 of 69 prompts in a fit. None within 40 to 70 units | one-off for the crosshair; confirmed for the distance and for facing away |
-| Of crosshair hits less than 40 from the eye, only 64 of 104 had a prompt; why the rest did not is unknown. So this rule alone is not the game's | one-off |
-| It goes off 9.62 s after the press and its variable `gv_...` becomes 1 then | confirmed, two charges; a third one-off |
-| A press of 40 to 150 ms plants; 200 ms and more does not. A 60 ms press was taken for doing nothing | confirmed |
-
-`tools/harness/watch_gameplay_intel.py`, 10 of 10 claims, in the second mission, on the intel and photos one start had:
-
-| Finding | Confidence |
-|---|---|
-| Action 1000 is taking intel. At level view it is offered if the place is 0 to 28 units ahead of the player and at most 6.5 to either side of a line 3 to the right: 124 of 130. Only its distance explains 87 | confirmed |
-| From the view raised or lowered by up to 36 degrees the same; at 48 down about half as often, at 60 a quarter | one-off |
-| A weapon on the floor has actions 400000 and 800000 and comes before the intel | one-off |
-| 08D3EB58 is 1 while the light of the binoculars is green | one-off for the light; confirmed that it changes with the aim |
-| It is green when the picture is near the middle of the view: for one picture within 4 to 7 degrees sideways at 45 and 60 away, for the other up to 13, and in a band of 15 degrees or more up and down (the sweep was cut at the top). At 30 degrees to the side it never is | confirmed for two pictures; whether it is the picture's own outline is a guess |
-| How far it works: 80 away did | one-off |
-
-Not measured: whether walls block restraining or photos, the farthest photo, and pick-ups other than intel.
+All conditions used by all the scripts of the four missions are EXPRESSION, VALVE, PARAM, INREGION, INSTATE, INVIEW and RANDOM_WEIGHT. What the
+orders do is in [gameplay-script.md](gameplay-script.md) and [gameplay-ai.md](gameplay-ai.md); of those in the table only SIGNAL, and the
+other states of STATE, are unknown.
 
 ## Wrong turns
 
