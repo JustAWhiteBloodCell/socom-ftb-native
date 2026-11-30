@@ -35,7 +35,7 @@ struct Objective {
 };
 
 // What is on the screen.
-enum class Page { Playing, Map, Pause };
+enum class Page { Playing, Map, Pause, Team };
 
 // What the player does to a page. The stick: to the right and down, -1 to 1.
 struct Buttons {
@@ -56,6 +56,8 @@ struct Facts {
 	std::string mission;
 	std::vector<Objective> objectives;  // that are told
 	std::vector<std::string> choices;   // of the pause menu
+	std::array<std::string, 4> sides;   // of the team menu: up, down, left, right
+	std::vector<std::string> orders;    // of its left list
 	std::optional<std::array<float, 2>> toMate;  // x and z from the player
 	bool operator==(const Facts &) const = default;
 };
@@ -78,6 +80,8 @@ struct State {
 	int selected = -1;  // of the objectives; -1: none yet
 	int choice = 0;     // of the pause menu
 	std::optional<int> chosen;  // until who asks for it takes it away
+	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, or -1 for nothing
+	bool closed = false;          // the team menu, by its movie
 	float spread = kRest;  // of the reticle
 	bool operator==(const State &) const = default;
 };
@@ -108,7 +112,7 @@ private:
 	Hud() = default;
 	const std::vector<ui::Player> &players(Page page) const { return players_[static_cast<std::size_t>(page)]; }
 
-	std::array<std::vector<ui::Player>, 3> players_;  // of pages
+	std::array<std::vector<ui::Player>, 4> players_;  // of pages
 };
 
 }  // namespace socom::hud

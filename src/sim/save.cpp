@@ -125,6 +125,8 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.ask);
 		archive(person.mind.speed);
 		archive(person.mind.counted);
+		archive(person.mind.stays);
+		archive(person.mind.freely);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

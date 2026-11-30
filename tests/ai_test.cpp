@@ -628,6 +628,31 @@ void testMate() {
 	run(state, 90, 30);
 	check(state.people[0].mind.going && state.people[0].stance == Stance::Standing, "upright to go");
 
+	// Orders.
+	state = begin();
+	state.people[0].mind.counted = true;
+	tell(state, kName, Order::HoldPosition);
+	run(state, 240, 60);
+	check(away(state) > 200 && state.people[0].position[2] == -20, "holds position");
+	tell(state, kName, Order::Follow);
+	state.player.position[2] = 100;
+	run(state, 400);
+	check(away(state) < 40, "comes back");
+	state = begin({someone(0, 100, 0)});
+	tell(state, kName, Order::FireAtWill);
+	check(run(state, 60) > 0, "fires at will, soon");
+	run(state, 240);
+	check(state.people[1].health <= 0, "and kills who has noticed nobody");
+	state = begin({someone(0, 100, 0)});
+	tell(state, kName, Order::FireAtWill);
+	run(state, 5);
+	tell(state, kName, Order::HoldFire);
+	check(run(state, 300) == 0, "holds fire again");
+	const State before = state;
+	tell(state, 0, Order::FireAtWill);
+	tell(state, 1234, Order::FireAtWill);
+	check(state == before, "nobody to be told");
+
 	// Holds fire until one of the two was hit.
 	state = begin({someone(0, 100, 0)});
 	state.player.position = {0, 0, -60};

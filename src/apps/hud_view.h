@@ -39,6 +39,11 @@ public:
 	// Of the pause menu, once.
 	[[nodiscard]] std::optional<Choice> takeChoice();
 
+	// Of the team menu, once: whether it is over, and what was chosen in it.
+	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition };
+	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
+	[[nodiscard]] std::optional<Order> takeOrder();
+
 	// For a renderer, which must not go before what is made.
 	[[nodiscard]] std::expected<void, render::Error> prepare(render::Renderer &renderer);
 	// Before that renderer goes.
@@ -70,6 +75,9 @@ private:
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
+	std::array<std::string, 4> sides_, orders_;  // of the team menu
+	std::string told_;  // the last order, and for how long it is still shown
+	float toldFor_ = 0;
 	sim::Vector from_{};  // the player
 	render::Matrix seen_{};
 	bool wasDown_ = false, hadFailed_ = false;  // the teammate, and the mission, in the step before

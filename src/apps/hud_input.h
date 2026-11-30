@@ -17,10 +17,11 @@ public:
 	// Of the map and the pause menu: whether their button was pressed since it was last asked.
 	[[nodiscard]] bool takeMap() { return std::exchange(map_, false); }
 	[[nodiscard]] bool takePause() { return std::exchange(pause_, false); }
+	[[nodiscard]] bool takeTeam() { return std::exchange(team_, false); }
 
 private:
 	std::uint32_t pressed_ = 0;
-	bool map_ = false, pause_ = false;
+	bool map_ = false, pause_ = false, team_ = false;
 };
 
 }  // namespace socom::apps

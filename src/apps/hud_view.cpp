@@ -22,6 +22,9 @@ constexpr std::uint32_t kMapCone = 0x7340144E;
 constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94, 0x6CD710EB, 0x9382A2FB, 0xC4964DF8};
 // That the mission has failed; that a teammate is struck down, and that someone has to be taken out, for each who can be: by the hashes of their key names.
 constexpr std::uint32_t kFailed = 0x7C03F1A4, kObjectiveDone = 0x14CA16F4, kObjectiveFailed = 0x894FC493;
+// Of the team menu: its sides, and the orders in the order of Order.
+constexpr std::array<std::uint32_t, 4> kSides{0x42E823E4, 0x7B46DC1C, 0xEC661835, 0x23A60958}, kOrders{0x2F708A17, 0x2B26FC41, 0x301D1885, 0x3CACEB09};
+constexpr float kTold = 3, kToldLeft = 85, kToldTop = 47;  // the time is ours
 constexpr std::array<std::uint32_t, 4> kStruckDown{0x1B6027C3, 0x833E636D, 0xC3650A25, 0xF9BD596F}, kTakenOut{0x30296088, 0x501E9073, 0x552DD841, 0x5B10C481};
 enum Word { kResume, kRestart, kAbort, kInvert, kOn, kOff };
 constexpr std::array<std::string_view, 4> kStars{"button_objPrim.tif", "button_objSec.tif", "button_objPrimComp.tif", "button_objSecComp.tif"};
@@ -188,6 +191,13 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 			into->emplace(text.substr(0, text.find(' ')), text);
 		}
 	}
+	for (std::size_t i = 0; i < kSides.size(); ++i) {
+		out->sides_[i] = std::string(out->texts_->find(kSides[i]).value_or(std::string_view{}));
+		if (out->sides_[i].ends_with(':')) {
+			out->sides_[i].pop_back();  // the only text there is of it
+		}
+		out->orders_[i] = std::string(out->texts_->find(kOrders[i]).value_or(std::string_view{}));
+	}
 	const auto entry = entryOf(*tree, std::string(kModels), "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(entry.error());
 	for (std::size_t i = 0; parts && i < kStars.size(); ++i) {
@@ -246,6 +256,16 @@ std::optional<HudView::Choice> HudView::takeChoice() {
 	return chosen ? std::optional(static_cast<Choice>(*chosen)) : std::nullopt;
 }
 
+std::optional<HudView::Order> HudView::takeOrder() {
+	const auto which = std::exchange(state_.ordered, std::nullopt);
+	if (!which || *which < 0) {
+		return std::nullopt;
+	}
+	told_ = orders_[static_cast<std::size_t>(*which)];
+	toldFor_ = kTold;
+	return static_cast<Order>(*which);
+}
+
 std::expected<void, std::string> HudView::step(const sim::State &state, const Seen &seen) {
 	const sim::Person *mate = seen.mate;
 	const auto name = [&](std::uint32_t type) {
@@ -263,6 +283,8 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	}
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;
+	facts.sides = sides_;
+	facts.orders.assign(orders_.begin(), orders_.end());
 	// In the order of Choice.
 	facts.choices = {words_[kResume], words_[kRestart], words_[kAbort], words_[kInvert] + ": " + words_[seen.inverted ? kOn : kOff]};
 	for (std::size_t i = 0; i < std::min(objectives_.size(), seen.objectives.size()); ++i) {
@@ -290,7 +312,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		return std::unexpected(drawn.error().message);
 	}
 	draws_ = std::move(*drawn);
-	if (state_.page == hud::Page::Playing) {
+	if (state_.page == hud::Page::Playing || state_.page == hud::Page::Team) {
 		std::vector<std::string> said;
 		const auto say = [&](const std::map<std::string, std::string> &of, const std::string &whom) {
 			if (const auto found = of.find(whom); found != of.end()) {
@@ -322,6 +344,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		hadFailed_ = failed;
 		hud::pass(messages_, sim::rules::kStep, said);
 	}
+	toldFor_ = std::max(toldFor_ - sim::rules::kStep, 0.0f);
 	return {};
 }
 
@@ -424,7 +447,10 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 	if (!map) {
 		flatDraws(draws_);
 	}
-	if (state_.page == hud::Page::Playing) {
+	if (state_.page == hud::Page::Playing || state_.page == hud::Page::Team) {
+		if (toldFor_ > 0) {
+			flatDraws({hud::drawText(screens_.library, 0, kToldLeft, kToldTop, told_, formats::Color{0xFE, 0xFE, 0x7F, 249})});
+		}
 		for (const auto &[name, place] : marks_) {
 			const auto of = [&](std::size_t row) { return seen_[row] * place[0] + seen_[4 + row] * place[1] + seen_[8 + row] * place[2] + seen_[12 + row]; };
 			const float w = of(3);

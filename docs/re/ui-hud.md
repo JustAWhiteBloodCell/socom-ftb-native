@@ -108,6 +108,19 @@ places of 28 bytes (391 of 391 maps): a cell as in a region's number, a height, 
 
 The engine starts a mission whose scripts do not place the player at `s_able1`, looking along z, as no heading was found.
 
+## Team menu
+
+Circle opens it, over the picture. Pictures of one run, and the movie run by the engine (one-off):
+
+| Finding | Confidence |
+|---|---|
+| The movie `tcm` asks for `hudTcm_topString` and so on for its four sides, `_leftSub1String` to 4 and right for the lists, `_LeftMenuCount`, `_RightMenuCount`, `_enableSubmenu`, and `_0Enabled` (the middle) to `_4Enabled` (up, down, left, right) | one-off; which side is which of 1, 2 and 4 is a guess |
+| A choice is `hudTcm_TcmCommandSelected` with a number: 5 to 8 are the left list; then it tells `hudTcm_TcmClosed` | one-off for 7, with left, left, down, down, cross |
+| The left list: 2F708A17, 2B26FC41, 301D1885, 3CACEB09 of the texts. Up 42E823E4, down 7B46DC1C, right 23A60958, left nearly EC661835, which has a colon | one-off |
+| What was ordered is then shown at 85, 47, in font 0, FEFE7F, alpha 249 | one-off; how long is unknown, the engine's 3 s are ours |
+
+The engine's menu has the left list. Its other sides cannot be chosen. The mission goes on while it is open; that the game's does is likely.
+
 ## How movies are told
 
 A movie that shows something has a button with condition 1000. When a value is new, the program has that handler run: it calls `system_StartEvents`, reads `system_CurrentEvent` until it is 0, and calls

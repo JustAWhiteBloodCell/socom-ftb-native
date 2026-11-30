@@ -10,7 +10,7 @@ namespace socom::hud {
 
 namespace {
 
-const std::array<std::vector<std::string_view>, 3> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}}};  // of pages, from the lowest
+const std::array<std::vector<std::string_view>, 4> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}}};  // of pages, from the lowest
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
 constexpr float kPan = 183, kZoom = 0.1f;
 // What movies are told that something is new, by what it is.
@@ -18,6 +18,7 @@ constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
+constexpr int kFirstOrder = 5;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
 
 class Host final : public ui::Host {
@@ -90,6 +91,9 @@ public:
 				return number(f.actions[i].empty() ? 0 : 1);
 			}
 		}
+		if (name.starts_with("hudTcm_")) {
+			return team(name.substr(7));
+		}
 		if (name.starts_with("valve_")) {
 			const auto found = state_.variables.find(name);
 			return found == state_.variables.end() ? number(0) : found->second;
@@ -110,7 +114,15 @@ public:
 		return name.starts_with("hud") || name.starts_with("system_") || name.starts_with("PauseMenu_");
 	}
 
-	void call(std::string_view command, std::string_view) override {
+	void call(std::string_view command, std::string_view argument) override {
+		if (command == "hudTcm_TcmCommandSelected") {
+			// Numbers of its left list come after its middle and its four sides.
+			const int which = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)) - kFirstOrder;
+			state_.ordered = which >= 0 && static_cast<std::size_t>(which) < state_.facts.orders.size() ? which : -1;
+		}
+		if (command == "hudTcm_TcmClosed") {
+			state_.closed = true;
+		}
 		if (command == "PauseMenu_ExecuteSelection") {
 			state_.chosen = state_.choice;
 		}
@@ -120,6 +132,32 @@ public:
 	}
 
 private:
+	std::optional<ui::Value> team(std::string_view what) const {
+		const Facts &f = state_.facts;
+		constexpr std::array<std::string_view, 4> kSides{"topString", "bottomString", "leftString", "rightString"};
+		for (std::size_t i = 0; i < kSides.size(); ++i) {
+			if (what == kSides[i]) {
+				return f.sides[i];
+			}
+		}
+		for (std::size_t i = 0; i < 4; ++i) {
+			if (what == "leftSub" + std::to_string(i + 1) + "String") {
+				return i < f.orders.size() ? f.orders[i] : std::string{};
+			}
+		}
+		if (what == "LeftMenuCount") {
+			return static_cast<double>(f.orders.size());
+		}
+		if (what.ends_with("String") || what.ends_with("StringMP")) {
+			return std::string{};
+		}
+		if (what == "enableSubmenu") {
+			return 1.0;
+		}
+		// Its middle, which leaves it, and the side with the orders. The others are not known.
+		return what == "0Enabled" || what == "3Enabled" ? 1.0 : 0.0;
+	}
+
 	State &state_;
 	State::Movie &self_;
 };
@@ -176,6 +214,8 @@ void Hud::show(State &state, Page page, const Facts &facts) {
 	state.selected = -1;
 	state.choice = 0;
 	state.chosen.reset();
+	state.ordered.reset();
+	state.closed = false;
 }
 
 std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Facts &facts, const Buttons &buttons) const {
@@ -227,7 +267,7 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 			return drawn;
 		}
 		std::ranges::move(*drawn, std::back_inserter(out));
-		players[i].act(movie.state, (state.page == Page::Pause ? buttons.pressed : 0) | (movie.events.empty() ? 0 : static_cast<std::uint32_t>(ui::kEvent)), host);
+		players[i].act(movie.state, (state.page == Page::Pause || state.page == Page::Team ? buttons.pressed : 0) | (movie.events.empty() ? 0 : static_cast<std::uint32_t>(ui::kEvent)), host);
 		// What it does not listen to.
 		movie.events.clear();
 	}

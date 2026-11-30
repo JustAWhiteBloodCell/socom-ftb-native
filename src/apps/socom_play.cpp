@@ -50,7 +50,7 @@ const char *const kUsage =
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
-	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
+	"  up and down, Enter or X. G (circle) opens the orders for the teammate: the arrows, Enter or X, and G again. --page map|pause|team shows one in the picture.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
@@ -233,10 +233,10 @@ int main(int argc, char **argv) {
 			seed = text == "none" ? std::nullopt : std::optional<std::uint64_t>(std::strtoull(text.c_str(), nullptr, 10));
 		} else if (arg == "--page" && i + 1 < argc) {
 			const std::string which = argv[++i];
-			if (which != "map" && which != "pause") {
+			if (which != "map" && which != "pause" && which != "team") {
 				return fail(kUsage);
 			}
-			page = which == "map" ? hud::Page::Map : hud::Page::Pause;
+			page = which == "map" ? hud::Page::Map : which == "pause" ? hud::Page::Pause : hud::Page::Team;
 		} else if (arg == "--no-hud") {
 			showHud = false;
 		} else if (arg == "--fullscreen") {
@@ -445,6 +445,7 @@ int main(int argc, char **argv) {
 		return out;
 	};
 	bool inverted = false;
+	hud::Buttons menu;  // of the team menu, in the step that is
 	const auto look = [&](const hud::Buttons &buttons) {
 		if (!hud) {
 			return;
@@ -515,7 +516,7 @@ int main(int argc, char **argv) {
 		if (effects) {
 			show();
 		}
-		look({});
+		look(menu);
 		// As fast as a change of stance takes.
 		const float wanted = sim::eyeHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
@@ -717,15 +718,34 @@ int main(int argc, char **argv) {
 				hud->show(hud::Page::Pause);
 			} else if (pages.takeMap()) {
 				hud->show(hud::Page::Map);
+			} else if (pages.takeTeam() && !state.player.binoculars && state.player.gun.modeHeld < sim::rules::kModeHeld && state.player.health > 0 && story.teammate != 0) {
+				hud->show(hud::Page::Team);
 			}
 		} else if (hud) {
-			const bool mapButton = pages.takeMap(), pauseButton = pages.takePause();
-			if (hud->page() == hud::Page::Map ? mapButton : pauseButton) {
+			const bool mapButton = pages.takeMap(), pauseButton = pages.takePause(), teamButton = pages.takeTeam();
+			if (hud->page() == hud::Page::Map ? mapButton : hud->page() == hud::Page::Team ? teamButton : pauseButton) {
 				hud->show(hud::Page::Playing);
 			}
 		}
 		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
-			// The mission waits while a page is there.
+			// The team menu takes the buttons, and the mission goes on. It waits while another page is there.
+			if (hud && hud->page() == hud::Page::Team) {
+				const sim::Input all = controls->read();
+				sim::Input input;
+				input.stickX = all.stickX;
+				input.stickY = all.stickY;
+				menu = pages.read();
+				advance(input);
+				menu = {};
+				const auto order = hud ? hud->takeOrder() : std::nullopt;
+				if (order) {
+					sim::tell(state, story.teammate, static_cast<sim::Order>(*order));
+				}
+				if (hud && (order || hud->takeClosed() || state.player.health <= 0)) {
+					hud->show(hud::Page::Playing);
+				}
+				continue;
+			}
 			if (!hud || hud->page() == hud::Page::Playing) {
 				advance(controls->read());
 				continue;

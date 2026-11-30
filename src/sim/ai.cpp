@@ -342,9 +342,10 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 	}
 	std::optional<Foe> foe;
 	const Arsenal::Body *body = bodyOf(arsenal, mate);
-	for (std::size_t i = 0; mind.alarmed && body != nullptr && body->gun && i < state.people.size(); ++i) {
+	for (std::size_t i = 0; (mind.alarmed || mind.freely) && body != nullptr && body->gun && i < state.people.size(); ++i) {
 		const Person &other = state.people[i];
-		if (i == who || !acts(arsenal, other) || !other.mind.alarmed) {
+		// Told to fire at will, at those too who have noticed nobody.
+		if (i == who || !acts(arsenal, other) || (!other.mind.alarmed && !mind.freely)) {
 			continue;
 		}
 		const Foe one = asFoe(state, i);
@@ -353,6 +354,10 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 			foe = one;
 			foe->hits = rules::kMateHits;
 		}
+	}
+	if (foe && !mind.alarmed) {
+		mind.alarmed = true;
+		mind.wait = rules::kMateAims;
 	}
 	mind.unseen = foe || !mind.alarmed ? 0 : mind.unseen + rules::kStep;
 	if (mind.unseen >= rules::kForgets) {
@@ -368,7 +373,9 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
 	}
-	if (!mind.placed && goes && away > (mind.counted ? rules::kMateFollows : rules::kMateBegins)) {
+	if (mind.stays) {
+		mind.placed = false;
+	} else if (!mind.placed && goes && away > (mind.counted ? rules::kMateFollows : rules::kMateBegins)) {
 		mind.placed = mind.counted = true;
 		mind.plan = 0;
 	}
@@ -412,6 +419,29 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 }
 
 }  // namespace
+
+void tell(State &state, std::uint32_t mate, Order order) {
+	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
+	if (who == state.people.end() || who->health <= 0) {
+		return;
+	}
+	Mind &mind = who->mind;
+	switch (order) {
+	case Order::FireAtWill: mind.freely = true; break;
+	case Order::HoldFire:
+		mind.freely = mind.alarmed = false;
+		mind.burst = 0;
+		break;
+	case Order::Follow:
+		// Comes back at once, however near.
+		mind.stays = false;
+		mind.counted = mind.placed = true;
+		mind.place = {state.player.position[0], state.player.position[2]};
+		mind.plan = 0;
+		break;
+	case Order::HoldPosition: mind.stays = true; break;
+	}
+}
 
 float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f); }
 

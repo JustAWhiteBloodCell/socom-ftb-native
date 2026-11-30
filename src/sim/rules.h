@@ -107,6 +107,7 @@ inline constexpr float kFightGivesUp = 4;  // ours: seconds on the way to a plac
 // The teammate: how far from the player they follow, first and then; where to; when they are there; and how they go.
 inline constexpr float kMateBegins = 57, kMateFollows = 30, kMateBehind = 20, kMateAside = 20, kMateAhead = 0.65f, kMateThere = 18.75f, kMateWalks = 67.5f, kMateFaster = 1.2f, kMateRuns = 67;
 inline constexpr float kMateStance = 2.25f, kAnswers = 1.35f;
+inline constexpr float kMateAims = 0.15f;
 inline constexpr float kMateHits = 1.5f;  // ours: times as many of their shots as of an enemy's
 inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another

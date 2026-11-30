@@ -73,9 +73,22 @@ MovieDef pause() {
 	return m;
 }
 
+// Cross chooses the third order, circle leaves.
+MovieDef team() {
+	MovieDef m = film("tcm", {"hudTcm_topString", "hudTcm_rightString", "hudTcm_leftSub3String", "hudTcm_leftSub4String", "hudTcm_LeftMenuCount", "hudTcm_RightMenuCount", "hudTcm_0Enabled", "hudTcm_3Enabled", "hudTcm_4Enabled", "hudTcm_rightSub1String"});
+	Code go(m.strings), other(m.strings), leave(m.strings);
+	go.url("FSCommand:hudTcm_TcmCommandSelected", "7").end();
+	other.url("FSCommand:hudTcm_TcmCommandSelected", "1").end();
+	leave.url("FSCommand:hudTcm_TcmClosed", "").end();
+	m.buttons[0].second.push_back({0x10, go.bytes});
+	m.buttons[0].second.push_back({0x100, other.bytes});
+	m.buttons[0].second.push_back({0x8, leave.bytes});
+	return m;
+}
+
 formats::MovieLibrary library() {
 	auto parsed = formats::parseMovies(built::library({film("spinfobox", kBox), film("actions", {"hudAction_desc1", "hudAction_actionBack1", "hudAction_actionBack2"}),
-													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause()}, {kFont}));
+													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
 	check(parsed.has_value(), "movies");
 	return parsed ? std::move(*parsed) : formats::MovieLibrary{};
 }
@@ -220,6 +233,27 @@ void testPages() {
 	go({});
 	check(Hud::pieces(state).size() == 2, "not outside the map");
 
+	facts.sides = {"UP", "DOWN", "LEFT", "RIGHT"};
+	facts.orders = {"A", "B", "C"};
+	Hud::show(state, hud::Page::Team, facts);
+	go({});
+	const auto ofTeam = [&](const std::string &name) {
+		const auto &v = state.movies.back().state.variables;
+		const auto found = v.find("kept_hudTcm_" + name);
+		return found == v.end() ? std::string("none") : toText(found->second);
+	};
+	check(state.movies.size() == 3 && ofTeam("topString") == "UP" && ofTeam("rightString") == "RIGHT" && ofTeam("leftSub3String") == "C" && ofTeam("leftSub4String").empty() && ofTeam("rightSub1String").empty(), "the team menu");
+	check(ofTeam("LeftMenuCount") == "3" && ofTeam("RightMenuCount") == "0" && ofTeam("0Enabled") == "1" && ofTeam("3Enabled") == "1" && ofTeam("4Enabled") == "0", "what there is in it");
+	check(!Hud::pieces(state).empty(), "over the picture");
+	go({.pressed = ui::kCross});
+	go({});
+	check(state.ordered == 2 && !state.closed, "an order");
+	state.ordered.reset();
+	go({.pressed = ui::kUp});
+	check(state.ordered == -1, "none that is known");
+	go({.pressed = ui::kCircle});
+	go({});
+	check(state.closed, "left");
 	Hud::show(state, hud::Page::Pause, facts);
 	go({});
 	check(variable("kept_PauseMenu_Count") == "3" && variable("kept_PauseMenu_Item_2") == "STAY" && variable("kept_PauseMenu_Item_9").empty() && Hud::pieces(state).empty(), "the pause menu");

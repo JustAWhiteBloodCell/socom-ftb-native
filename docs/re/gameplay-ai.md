@@ -326,7 +326,7 @@ the others stand where the cell is FF and do not run, and why they stand there i
 
 The teammate follows, takes the player's stance and shoots back as *The teammate* says: 57 from the start, then from 30, 1.35 s after the first hit on either. Ours: the side is always the right one; where
 nobody can get to the place they go to the player; they stop to shoot, at the nearest enemy that fights and is in sight to 300, hit 1.5 times as often as enemies do, and hold fire again after 20 s without any; they
-lose what the player does, 0.55. Enemies take the nearer one in sight of the player and the teammate. There are no orders, so nobody is told to hold position or fire at will; being walked into moves nobody; they look where they came to rest.
+lose what the player does, 0.55. Enemies take the nearer one in sight of the player and the teammate. Told to fire at will, they shoot at anybody awake in sight, 0.15 s after they see them; hold fire, follow (which brings them back from anywhere) and hold position do what they say. The other orders are not there; being walked into moves nobody; they look where they came to rest.
 
 ## How far the AI findings go
 

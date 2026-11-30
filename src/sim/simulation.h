@@ -114,6 +114,8 @@ struct Mind {
 	float speed = 0;                // that they go at, if they do
 	float ask = 0;                  // until it is asked again whether they rather stand
 	bool counted = false;           // has had points to be awake
+	bool stays = false;             // the teammate: was told to hold position
+	bool freely = false;            // and to fire at will
 	bool operator==(const Mind &) const = default;
 };
 
