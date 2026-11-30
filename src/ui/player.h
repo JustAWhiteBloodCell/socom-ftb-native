@@ -69,7 +69,17 @@ public:
 	// A frame of the game is these three in this order, so what handlers and code do is seen in the next one.
 	// All timelines go on, by what the last frame's code sent and stopped.
 	void advance(PlayerState &state) const;
-	[[nodiscard]] std::expected<std::vector<Draw>, Error> draw(const PlayerState &state, const Host &host) const;
+	[[nodiscard]] std::expected<std::vector<Draw>, Error> draw(const PlayerState &state, const Host &host) const { return draw(state, host, nullptr); }
+	// The same, with only some lines of the texts of a variable.
+	struct Window {
+		std::string variable;
+		Lines lines;
+		bool fresh = true;  // has not been scrolled since it was started
+		bool operator==(const Window &) const = default;
+	};
+	[[nodiscard]] std::expected<std::vector<Draw>, Error> draw(const PlayerState &state, const Host &host, const Window *window) const;
+	// How many lines a text of a variable has, in the first field of the movie for it. None if it has none.
+	[[nodiscard]] std::optional<std::size_t> linesOf(std::string_view variable, std::string_view text) const;
 	// The handlers of what was pressed, and then the code of the frames that timelines came to.
 	void act(PlayerState &state, std::uint32_t pressed, Host &host) const;
 

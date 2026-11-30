@@ -117,7 +117,7 @@ std::vector<std::size_t> linesOf(const std::vector<Item> &items, bool wraps, flo
 
 }  // namespace
 
-Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, const PictureWidth &pictures) {
+Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std::string_view text, const PictureWidth &pictures, const std::optional<Lines> &only) {
 	Laid out;
 	out.scale = font.size == 0 ? static_cast<float>(field.size) / kScalable : 1;
 	const auto items = itemsOf(font, text, out.scale, pictures);
@@ -125,6 +125,7 @@ Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std
 	const float room = static_cast<float>(field.box[2]) - kMargin - left;
 	const float space = advanceOf(font, kSpace, out.scale);
 	const auto ends = linesOf(items, field.wraps, room - kWrapMargin, space);
+	out.lines = ends.size();
 	std::size_t i = 0;
 	for (std::size_t line = 0; line < ends.size(); ++line) {
 		float width = 0;
@@ -147,12 +148,17 @@ Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std
 		if (font.size != 0) {
 			pen = onPixel(pen);
 		}
+		const bool shown = !only || (line >= only->first && line - only->first < only->count);
+		const std::size_t row = only && shown ? line - only->first : line;
 		for (; i < ends[line]; ++i) {
 			const Item &item = items[i];
+			if (!shown) {
+				continue;
+			}
 			if (!item.picture.empty()) {
-				out.pictures.push_back({item.picture, pen, line});
+				out.pictures.push_back({item.picture, pen, row});
 			} else if (!item.ends) {
-				out.glyphs.push_back({item.glyph, pen, static_cast<float>(line) * static_cast<float>(field.size)});
+				out.glyphs.push_back({item.glyph, pen, static_cast<float>(row) * static_cast<float>(field.size)});
 			}
 			pen += item.width;
 		}

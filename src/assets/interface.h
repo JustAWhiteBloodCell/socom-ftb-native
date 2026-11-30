@@ -21,6 +21,7 @@ struct Screens {
 	struct Texture {
 		convert::Picture picture;
 		std::array<bool, 2> clamped{};
+		std::uint32_t hash = 0;
 	};
 	formats::MovieLibrary library;
 	std::vector<Texture> textures;  // as the library numbers them
@@ -40,6 +41,9 @@ struct Screens {
 
 // The directory of the disc that has a mission of the story, with / at its end.
 [[nodiscard]] std::expected<std::string, Error> findMission(vfs::IsoTree &tree, std::uint32_t mission);
+
+// A texture of a mission of the story, by its hash, from the files for one player in its directory.
+[[nodiscard]] std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash);
 
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);

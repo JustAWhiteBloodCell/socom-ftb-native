@@ -15,6 +15,13 @@ using What = hud::Hud::Piece::What;
 constexpr std::string_view kMovies = "PSP_GAME/USRDIR/RUN/FLASH.ZDB", kModels = "PSP_GAME/USRDIR/RUN/KEYSTONE.ZDB";
 // Where the pieces are in the scene of the HUD. Some names are not known, only their hashes. docs/re/ui-hud.md
 constexpr std::uint32_t kDialGroup = 0xE521309C, kPlayerSign = 0x9D1E069E, kMateSign = 0xFE851903, kDot = 0xCA825A56, kUp = 0xBA3DB7DD, kDown = 0x2702F26B, kLeft = 0xDB760438, kRight = 0x266F33F0;
+constexpr std::uint32_t kMapCone = 0x7340144E;
+// Texts of the pause menu, by the hashes of their key names.
+constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94, 0x6CD710EB, 0x9382A2FB, 0xC4964DF8};
+enum Word { kResume, kRestart, kAbort, kInvert, kOn, kOff };
+constexpr std::array<std::string_view, 4> kStars{"button_objPrim.tif", "button_objSec.tif", "button_objPrimComp.tif", "button_objSecComp.tif"};
+// The list of objectives beside the map, in pixels.
+constexpr float kListLeft = 23, kListTop = 42, kListStep = 12, kStarLeft = 5, kStarSize = 16;
 // How the game sees the scene: from so far along z, and scaled so.
 constexpr float kEye = 298, kAcross = 1.571045f, kUpward = 2.7724f;
 
@@ -86,19 +93,47 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 			// The player is the first.
 			out->playerType_ = signs->front().type;
 		}
+		if (!signs) {
+			continue;
+		}
+		const auto areas = entryOf(*tree, directory + file, "AIMm"), story = entryOf(*tree, directory + file, "MSNd");
+		auto maps = areas ? formats::parseLineMaps(*areas) : std::unexpected(areas.error());
+		auto objectives = story ? formats::parseObjectiveTexts(*story) : std::unexpected(story.error());
+		const auto mission = story ? formats::missionOf(*story) : std::unexpected(story.error());
+		const auto cards = assets::loadMissions(*tree);
+		if (!maps || !objectives || !mission || !cards) {
+			return std::unexpected((!maps ? maps.error() : !objectives ? objectives.error() : !mission ? mission.error() : cards.error()).message);
+		}
+		out->maps_ = std::move(*maps);
+		out->objectives_ = std::move(*objectives);
+		if (const auto card = std::ranges::find(*cards, *mission, &formats::MissionCard::mission); card != cards->end()) {
+			out->mission_ = std::string(out->texts_->find(card->title).value_or(std::string_view{}));
+		}
+	}
+	for (std::size_t i = 0; i < kWords.size(); ++i) {
+		out->words_[i] = std::string(out->texts_->find(kWords[i]).value_or(std::string_view{}));
 	}
 	const auto entry = entryOf(*tree, std::string(kModels), "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(entry.error());
+	for (std::size_t i = 0; parts && i < kStars.size(); ++i) {
+		auto star = textureOf(store, *entry, *parts, formats::nameHash(kStars[i]));
+		if (!star) {
+			return std::unexpected(star.error());
+		}
+		out->stars_[i] = static_cast<std::uint32_t>(out->screens_.textures.size());
+		out->screens_.textures.push_back({std::move(star->picture), star->clamped});
+	}
 	const auto scene = parts ? formats::parseScene(*entry, *parts, formats::nameHash("HUD.mb")) : std::unexpected(parts.error());
 	const auto entries = library.entries(std::string(kModels));
 	if (!scene || !entries || entries->empty()) {
 		return std::unexpected(!scene ? scene.error().message : !entries ? entries.error().message : std::string(kModels) + ": no models");
 	}
-	const std::uint32_t compass = formats::nameHash("compass"), reticule = formats::nameHash("reticule"), rifle = formats::nameHash("XM8_auto_burst");
+	const std::uint32_t compass = formats::nameHash("compass"), reticule = formats::nameHash("reticule"), rifle = formats::nameHash("XM8_auto_burst"), tacmap = formats::nameHash("tacmap");
 	const std::vector<std::pair<What, std::vector<std::uint32_t>>> wanted{
 		{What::Dial, {compass, kDialGroup, formats::nameHash("plate")}}, {What::View, {compass, formats::nameHash("player")}}, {What::Player, {compass, kDialGroup, kPlayerSign}}, {What::Mate, {compass, kDialGroup, kMateSign}},
 		{What::Dot, {reticule, rifle, kDot}}, {What::Up, {reticule, rifle, kUp}}, {What::Down, {reticule, rifle, kDown}},
-		{What::Left, {reticule, rifle, kLeft}}, {What::Right, {reticule, rifle, kRight}}};
+		{What::Left, {reticule, rifle, kLeft}}, {What::Right, {reticule, rifle, kRight}},
+		{What::MapView, {tacmap, kMapCone}}, {What::MapPlayer, {tacmap, kPlayerSign}}, {What::MapMate, {tacmap, kMateSign}}};
 	for (const auto &[what, path] : wanted) {
 		const formats::SceneNode *node = formats::findNode(*scene, path);
 		if (node == nullptr || node->meshes.empty()) {
@@ -116,7 +151,7 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 		}
 		asset->model = {};
 		convert::append(asset->model, asset->pieces.front().object, *mesh);
-		if (what == What::Mate) {
+		if (what == What::Mate || what == What::MapMate) {
 			// The disc has the sign of an objective there, and the game another's.
 			auto sign = textureOf(store, *entry, *parts, formats::nameHash("objective_bravo.tif"));
 			if (!sign) {
@@ -131,21 +166,38 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 	return out;
 }
 
-std::expected<void, std::string> HudView::step(const sim::State &state, float push, const sim::Person *mate) {
+std::optional<HudView::Choice> HudView::takeChoice() {
+	const auto chosen = std::exchange(state_.chosen, std::nullopt);
+	return chosen ? std::optional(static_cast<Choice>(*chosen)) : std::nullopt;
+}
+
+std::expected<void, std::string> HudView::step(const sim::State &state, const Seen &seen) {
+	const sim::Person *mate = seen.mate;
 	const auto name = [&](std::uint32_t type) {
 		const auto found = names_.find(type);
 		return found == names_.end() ? std::string{} : found->second;
 	};
 	hud::Facts facts;
 	facts.player = {name(playerType_), state.player.health, static_cast<int>(state.player.stance), hud::kNotKnown};
-	facts.push = push;
+	facts.push = seen.push;
+	facts.at = {state.player.position[0], state.player.position[2]};
+	facts.mission = mission_;
+	// In the order of Choice.
+	facts.choices = {words_[kResume], words_[kRestart], words_[kAbort], words_[kInvert] + ": " + words_[seen.inverted ? kOn : kOff]};
+	for (std::size_t i = 0; i < std::min(objectives_.size(), seen.objectives.size()); ++i) {
+		if (seen.objectives[i] == sim::Standing::Waiting) {
+			continue;
+		}
+		const auto text = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
+		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas});
+	}
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
 		// Others only stand yet.
 		facts.mate = {name(mate->type), mate->health, 0, hud::kNotKnown};
 		facts.toMate = {mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
 	}
-	auto drawn = hud_->step(state_, facts);
+	auto drawn = hud_->step(state_, facts, seen.buttons);
 	if (!drawn) {
 		return std::unexpected(drawn.error().message);
 	}
@@ -192,6 +244,35 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 			batches.push_back(batch);
 		}
 	};
+	const bool map = state_.page == hud::Page::Map;
+	const auto flatDraws = [&](const std::vector<ui::Draw> &draws) {
+		const render::Scene scene = screen_->scene(draws);
+		append(scene.vertices, scene.indices, scene.batches);
+	};
+	if (map) {
+		flatDraws(draws_);
+		std::vector<ui::Draw> more;
+		for (const formats::LineMap &one : maps_) {
+			const auto &at = state_.facts.at;
+			if (at[0] >= one.low[0] && at[1] >= one.low[1] && at[0] <= one.high[0] && at[1] <= one.high[1]) {
+				const bool any = state_.selected >= 0 && static_cast<std::size_t>(state_.selected) < state_.facts.objectives.size();
+				more = hud::drawMap(one.lines, state_.map, any ? std::span<const std::uint32_t>(state_.facts.objectives[static_cast<std::size_t>(state_.selected)].areas) : std::span<const std::uint32_t>{});
+				break;
+			}
+		}
+		for (std::size_t i = 0; i < state_.facts.objectives.size(); ++i) {
+			const hud::Objective &objective = state_.facts.objectives[i];
+			const float y = kListTop + kListStep * static_cast<float>(i), left = kStarLeft * 20, right = left + kStarSize * 20, top = (y - kStarSize + 4) * 20, bottom = top + kStarSize * 20;
+			ui::Draw star{stars_[(objective.secondary ? 1u : 0u) + (objective.done ? 2u : 0u)], {255, 255, 255, 255}, {}};
+			for (const ui::Vertex &v : {ui::Vertex{left, top, 0, 0}, {right, top, 1, 0}, {right, bottom, 1, 1}, {left, top, 0, 0}, {right, bottom, 1, 1}, {left, bottom, 0, 1}}) {
+				star.vertices.push_back(v);
+			}
+			more.push_back(std::move(star));
+			const bool selected = static_cast<int>(i) == state_.selected;
+			more.push_back(hud::drawText(screens_.library, 0, kListLeft, y, objective.title, selected ? formats::Color{0x50, 0xC8, 0x50, 255} : formats::Color{255, 255, 255, 255}));
+		}
+		flatDraws(more);
+	}
 	for (const hud::Hud::Piece &piece : hud::Hud::pieces(state_)) {
 		const auto found = models_.find(piece.what);
 		if (found == models_.end() || !found->second.drawable) {
@@ -199,9 +280,14 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 		}
 		const Model &model = found->second;
 		std::vector<render::Vertex> flat = model.drawable->vertices;
+		// Where it is in the scene, or where a pixel is.
+		std::array<float, 2> base{model.place[12] + piece.shift[0], model.place[13] + piece.shift[1]};
+		if (piece.at) {
+			base = {((*piece.at)[0] / 240 - 1) * kEye / kAcross, (1 - (*piece.at)[1] / 136) * kEye / kUpward};
+		}
 		const float c = std::cos(piece.turn), s = std::sin(piece.turn);
 		for (render::Vertex &v : flat) {
-			const float x = c * v.position[0] - s * v.position[1] + model.place[12] + piece.shift[0], y = s * v.position[0] + c * v.position[1] + model.place[13] + piece.shift[1];
+			const float x = c * v.position[0] - s * v.position[1] + base[0], y = s * v.position[0] + c * v.position[1] + base[1];
 			const float far = kEye - (v.position[2] + model.place[14]);
 			v.position = {x * kAcross / far, -y * kUpward / far, 0};
 			v.color = piece.color.value_or(v.color);
@@ -215,8 +301,9 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 		}
 		append(flat, model.asset.model.indices, drawn);
 	}
-	const render::Scene scene = screen_->scene(draws_);
-	append(scene.vertices, scene.indices, scene.batches);
+	if (!map) {
+		flatDraws(draws_);
+	}
 }
 
 }  // namespace socom::apps

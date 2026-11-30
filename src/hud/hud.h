@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "hud/map.h"
 #include "ui/player.h"
 
 // What is over the picture of a mission, docs/re/ui-hud.md. It only looks: nothing in the simulation depends on it.
@@ -23,6 +24,25 @@ struct Who {
 	bool operator==(const Who &) const = default;
 };
 
+// One of the mission's.
+struct Objective {
+	std::string title, description;
+	bool secondary = false;
+	bool done = false;
+	std::vector<std::uint32_t> areas;  // of the map
+	bool operator==(const Objective &) const = default;
+};
+
+// What is on the screen.
+enum class Page { Playing, Map, Pause };
+
+// What the player does to a page. The stick: to the right and down, -1 to 1.
+struct Buttons {
+	std::uint32_t pressed = 0;  // of ui::Pressed
+	float right = 0, down = 0;
+	bool zoomIn = false, zoomOut = false;
+};
+
 // What the HUD tells.
 struct Facts {
 	Who player, mate;
@@ -31,6 +51,10 @@ struct Facts {
 	std::array<std::string, 2> actions;  // what can be done here, if anything
 	float push = 0;      // of the player's stick, 0 to 1
 	float yaw = 0;       // of the player, from +z to +x
+	std::array<float, 2> at{};  // x and z of the player
+	std::string mission;
+	std::vector<Objective> objectives;  // that are told
+	std::vector<std::string> choices;   // of the pause menu
 	std::optional<std::array<float, 2>> toMate;  // x and z from the player
 	bool operator==(const Facts &) const = default;
 };
@@ -48,6 +72,11 @@ struct State {
 	std::vector<Movie> movies;
 	std::map<std::string, ui::Value, std::less<>> variables;  // of scripts, that its code sets. The simulation's are not touched.
 	Facts facts;
+	Page page = Page::Playing;
+	MapView map;
+	int selected = -1;  // of the objectives; -1: none yet
+	int choice = 0;     // of the pause menu
+	std::optional<int> chosen;  // until who asks for it takes it away
 	float spread = kRest;  // of the reticle
 	int still = 0;         // frames since it was pushed apart
 	bool operator==(const State &) const = default;
@@ -56,17 +85,20 @@ struct State {
 // Neither library nor texts may go before it.
 class Hud {
 public:
-	// The movies that are there while playing. Says which is missing.
+	// Says which movie is missing.
 	[[nodiscard]] static std::expected<Hud, ui::Error> make(const formats::MovieLibrary &library, const formats::Texts *texts);
 
-	// One frame, and what is seen of it.
-	[[nodiscard]] std::expected<std::vector<ui::Draw>, ui::Error> step(State &state, const Facts &facts) const;
+	// Puts a page on the screen, from its beginning.
+	static void show(State &state, Page page, const Facts &facts);
+	// One frame, and what is seen of it. The map itself is not in it.
+	[[nodiscard]] std::expected<std::vector<ui::Draw>, ui::Error> step(State &state, const Facts &facts, const Buttons &buttons = {}) const;
 
 	// A piece of the HUD that is a model: which, where and in what color.
 	struct Piece {
-		enum class What { View, Dial, Player, Mate, Dot, Up, Down, Left, Right };
+		enum class What { View, Dial, Player, Mate, Dot, Up, Down, Left, Right, MapView, MapPlayer, MapMate };
 		What what = What::Dial;
 		std::array<float, 2> shift{};  // from where the disc has it
+		std::optional<std::array<float, 2>> at;  // a pixel instead, of the screen
 		float turn = 0;                // about its middle, from x to y
 		std::optional<std::array<std::uint8_t, 4>> color;  // in place of its own
 	};
@@ -74,7 +106,9 @@ public:
 
 private:
 	Hud() = default;
-	std::vector<ui::Player> players_;
+	const std::vector<ui::Player> &players(Page page) const { return players_[static_cast<std::size_t>(page)]; }
+
+	std::array<std::vector<ui::Player>, 3> players_;  // of pages
 };
 
 }  // namespace socom::hud

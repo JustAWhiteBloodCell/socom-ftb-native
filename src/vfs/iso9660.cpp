@@ -37,16 +37,6 @@ std::uint32_t readLe32(Bytes bytes, std::size_t at) {
 
 unsigned byteAt(Bytes bytes, std::size_t at) { return std::to_integer<unsigned>(bytes[at]); }
 
-std::string lower(std::string_view text) {
-	std::string out(text);
-	for (char &c : out) {
-		if (c >= 'A' && c <= 'Z') {
-			c = static_cast<char>(c - 'A' + 'a');
-		}
-	}
-	return out;
-}
-
 // Names become paths, so nothing that could mean something else in one is accepted.
 bool validName(std::string_view name) {
 	return !name.empty() && name != "." && name != ".." && std::ranges::all_of(name, [](char c) {
@@ -61,7 +51,7 @@ struct Extent {
 
 class Walker {
 public:
-	Walker(disc::Disc &disc, std::map<std::string, Entry, std::less<>> &entries) : disc_(disc), entries_(entries) {}
+	Walker(disc::Disc &disc, Entries &entries) : disc_(disc), entries_(entries) {}
 
 	std::expected<void, Error> directory(const Extent &extent, const std::string &path, int depth) {
 		if (depth > kMaxDepth) {
@@ -147,14 +137,14 @@ private:
 			return std::unexpected(corrupt("too many entries"));
 		}
 		const Entry entry{path, isDirectory, extent->offset, isDirectory ? 0 : extent->size};
-		if (!entries_.emplace(lower(path), entry).second) {
+		if (!entries_.emplace(keyOf(path), entry).second) {
 			return std::unexpected(corrupt("two entries named " + path));
 		}
 		return isDirectory ? directory(*extent, path, depth + 1) : std::expected<void, Error>{};
 	}
 
 	disc::Disc &disc_;
-	std::map<std::string, Entry, std::less<>> &entries_;
+	Entries &entries_;
 	std::set<std::uint64_t> visited_;
 	std::uint64_t directoryBytes_ = 0;
 };
@@ -197,12 +187,6 @@ std::expected<IsoTree, Error> IsoTree::open(std::unique_ptr<disc::Disc> disc) {
 		return tree;
 	}
 	return std::unexpected(corrupt("no primary volume descriptor"));
-}
-
-const Entry *IsoTree::find(std::string_view path) const {
-	path.remove_prefix(std::min(path.find_first_not_of('/'), path.size()));
-	const auto it = entries_.find(lower(path));
-	return it == entries_.end() ? nullptr : &it->second;
 }
 
 std::expected<void, Error> IsoTree::read(const Entry &file, std::uint64_t offset, std::span<std::byte> out) {

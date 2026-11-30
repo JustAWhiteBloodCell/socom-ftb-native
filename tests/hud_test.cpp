@@ -49,7 +49,9 @@ MovieDef film(const std::string &name, const std::vector<std::string> &variables
 		heard.push("heard").push("heard").op(0x1C).push(" ").op(0x21).push("system_CurrentEvent").op(0x1C).op(0x21).op(0x1D).url("FSCommand:system_NextEvent", "");
 	}
 	heard.push("valve_" + name).push(5).op(0x1D).end();
-	m.buttons = {{{.frames = 4, .layers = {}, .box = {}, .code = {}}, {{0x1000, heard.bytes}}}};
+	Code pressed(m.strings);
+	pressed.push("pressed").push(1).op(0x1D).end();
+	m.buttons = {{{.frames = 4, .layers = {}, .box = {}, .code = {}}, {{0x1000, heard.bytes}, {0x20, pressed.bytes}}}};
 	m.main = {.frames = 1, .layers = {{1, {{0, 1, 0, 0}}}}, .box = {}, .code = {{0, -1, first.bytes}}};
 	return m;
 }
@@ -57,9 +59,22 @@ MovieDef film(const std::string &name, const std::vector<std::string> &variables
 const std::vector<std::string> kBox{"hudSpinfobox_name1", "hudSpinfobox_name2", "hudSpinfobox_health1", "hudSpinfobox_health2", "hudSpinfobox_stance1", "hudSpinfobox_aistate2",
 									"hudSpinfobox_concealment1", "hudSpinfobox_state", "valve_opState"};
 
+// Up and down and cross as the disc's has them.
+MovieDef pause() {
+	MovieDef m = film("pausemenu", {"PauseMenu_Count", "PauseMenu_Item_2", "PauseMenu_Item_9"});
+	Code up(m.strings), down(m.strings), go(m.strings);
+	up.push("hudPausemenu_move").push("PauseMenu_PreviousSelection").op(0x1C).op(0x1D).end();
+	down.push("hudPausemenu_move").push("PauseMenu_NextSelection").op(0x1C).op(0x1D).push("now").push("PauseMenu_DisplayableSelection").op(0x1C).op(0x1D).end();
+	go.url("FSCommand:PauseMenu_ExecuteSelection", "").end();
+	m.buttons[0].second.push_back({0x100, up.bytes});
+	m.buttons[0].second.push_back({0x400, down.bytes});
+	m.buttons[0].second.push_back({0x10, go.bytes});
+	return m;
+}
+
 formats::MovieLibrary library() {
 	auto parsed = formats::parseMovies(built::library({film("spinfobox", kBox), film("actions", {"hudAction_desc1", "hudAction_actionBack1", "hudAction_actionBack2"}),
-													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"})}, {kFont}));
+													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause()}, {kFont}));
 	check(parsed.has_value(), "movies");
 	return parsed ? std::move(*parsed) : formats::MovieLibrary{};
 }
@@ -136,6 +151,131 @@ void testMovies() {
 	check(!missing && missing.error().message.contains("weaponinfobox"), "a movie that is missing");
 }
 
+void testPages() {
+	const auto movies = library();
+	const auto made = Hud::make(movies, nullptr);
+	if (!made) {
+		check(false, "pages");
+		return;
+	}
+	State state;
+	Facts facts = someFacts();
+	facts.mission = "PLACE";
+	facts.at = {100, 200};
+	facts.objectives = {{"A", "DO A", false, false, {}}, {"B", "DO B", true, false, {}}};
+	facts.choices = {"GO", "STAY", "LEAVE"};
+	(void)made->step(state, facts);
+	const auto variable = [&](const std::string &name) {
+		const auto &v = state.movies[0].state.variables;
+		const auto found = v.find(name);
+		return found == v.end() ? std::string("none") : toText(found->second);
+	};
+	const auto go = [&](hud::Buttons buttons, int steps = 1) {
+		for (int i = 0; i < steps; ++i) {
+			(void)made->step(state, facts, buttons);
+		}
+	};
+	Hud::show(state, hud::Page::Map, facts);
+	go({});
+	check(state.movies.size() == 1 && variable("kept_hudTacmap_titleText") == "PLACE" && variable("kept_hudTacmap_objDescription") == "DO A", "the map, with the first of the objectives");
+	check(near(state.map.centre[0], 100) && near(state.map.scale, 0.2f) && state.selected == -1, "where the player is");
+	go({.pressed = ui::kDown});
+	go({.pressed = ui::kDown});
+	go({});
+	check(state.selected == 1 && variable("kept_hudTacmap_objDescription") == "DO B", "the next");
+	go({.pressed = ui::kDown});
+	check(state.selected == 0, "round to the first");
+	go({.pressed = ui::kUp});
+	check(state.selected == 1, "and back");
+	go({.pressed = ui::kUp});
+	check(state.selected == 0, "to the first");
+	go({.zoomIn = true}, 60);
+	check(near(state.map.scale, 0.3f), "nearer");
+	go({.zoomIn = true}, 600);
+	check(near(state.map.scale, hud::kLargest), "at most");
+	go({.zoomOut = true}, 600);
+	check(near(state.map.scale, hud::kSmallest), "farther");
+	state.map.scale = 0.2f;
+	go({.right = 1, .down = -0.5f}, 30);
+	check(near(state.map.centre[0], 100 + 457.5f, 1) && near(state.map.centre[1], 200 - 228.8f, 1), "moved");
+	go({.pressed = ui::kSquare});
+	check(near(state.map.centre[0], 100) && near(state.map.centre[1], 200), "back to the player");
+	check(variable("pressed") == "none", "the map's movie hears of no buttons");
+	const auto there = Hud::pieces(state);
+	check(there.size() == 2 && there[0].what == Piece::What::MapView && near((*there[1].at)[0], 350) && near((*there[1].at)[1], 152) && near(there[0].turn, 3.14159f + facts.yaw), "signs of the map");
+	facts.toMate = {50, 100};
+	go({});
+	check(Hud::pieces(state).size() == 3 && near((*Hud::pieces(state)[1].at)[0], 360) && near((*Hud::pieces(state)[1].at)[1], 172), "with the teammate's");
+	facts.toMate = {5000, 0};
+	go({});
+	check(Hud::pieces(state).size() == 2, "not outside the map");
+
+	Hud::show(state, hud::Page::Pause, facts);
+	go({});
+	check(variable("kept_PauseMenu_Count") == "3" && variable("kept_PauseMenu_Item_2") == "STAY" && variable("kept_PauseMenu_Item_9").empty() && Hud::pieces(state).empty(), "the pause menu");
+	go({.pressed = ui::kUp});
+	check(state.choice == 0, "the first");
+	go({.pressed = ui::kDown});
+	check(state.choice == 1 && variable("now") == "2" && !state.chosen, "the next choice");
+	go({.pressed = ui::kDown}, 5);
+	check(state.choice == 2, "the last");
+	go({.pressed = ui::kCross});
+	check(state.chosen == 2, "chosen");
+	facts.choices.clear();
+	go({.pressed = ui::kDown});
+	check(state.choice == 0, "none to choose from");
+	Hud::show(state, hud::Page::Playing, facts);
+	go({});
+	check(state.movies.size() == 3 && !state.chosen, "and goes on");
+	state.choice = 2;
+	Hud::show(state, hud::Page::Pause, facts);
+	check(state.choice == 0, "from the first again");
+}
+
+void testDrawing() {
+	using hud::drawMap;
+	using hud::MapView;
+	const MapView view{{0, 0}, 1};
+	const auto at = hud::onMap({{10, 20}, 0.5f}, {30, 60});
+	check(near(at[0], 360) && near(at[1], 172), "on the map");
+	const auto white = drawMap({{0, false, 0, {{0, 0}, {10, 0}}}}, view);
+	check(drawMap({{0, false, 0, {{0, 0}, {10, 0}, {10, 10}}}}, view).size() == 1, "no area");
+	const std::vector<formats::MapLine> places{{6, false, 4, {{0, 0}, {10, 0}, {10, 10}}}, {6, false, 5, {{0, 0}, {10, 0}, {10, 10}}}};
+	const std::vector<std::uint32_t> four{4}, none{9};
+	check(drawMap(places, view).empty() && drawMap(places, view, none).empty() && drawMap(places, view, four).size() == 2 && drawMap(places, view, four)[0].color[0] == 176, "the area of an objective");
+	check(white.size() == 1 && white[0].color == formats::Color{255, 255, 255, 255} && white[0].vertices.size() == 6 && !white[0].texture, "a line");
+	if (!white.empty()) {
+		float top = 1e9f, bottom = 0, right = 0;
+		for (const ui::Vertex &v : white[0].vertices) {
+			top = std::min(top, v.y);
+			bottom = std::max(bottom, v.y);
+			right = std::max(right, v.x);
+		}
+		check(near(bottom - top, 20) && near(right, 360 * 20), "a pixel wide");
+	}
+	check(drawMap({{0, false, 0, {{-5000, 0}, {-400, 0}}}}, view).empty() && drawMap({{6, false, 0, {{0, 0}, {1, 1}}}}, view).empty() && drawMap({{99, false, 0, {{0, 0}, {1, 1}}}}, view).empty() &&
+			  drawMap({{0, false, 0, {{0, 0}}}}, view).empty() && drawMap({{0, false, 0, {{0, 0}, {0, 0}}}}, view).empty(), "nothing to see");
+	const auto area = drawMap({{4, true, 0, {{-1000, -1000}, {1000, -1000}, {1000, 1000}, {-1000, 1000}}}}, view);
+	float most = 0, least = 1e9f;
+	check(area.size() == 1 && area[0].color == formats::Color{87, 112, 176, 119}, "an area, whose border is not seen");
+	float covered = 0;
+	for (const ui::Draw &draw : area) {
+		for (std::size_t i = 0; i + 2 < draw.vertices.size(); i += 3) {
+			const ui::Vertex &a = draw.vertices[i], &b = draw.vertices[i + 1], &c = draw.vertices[i + 2];
+			covered += std::abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
+			for (const ui::Vertex &v : {a, b, c}) {
+				most = std::max(most, v.x);
+				least = std::min(least, v.x);
+			}
+		}
+	}
+	const auto &w = hud::kMapWindow;
+	check(near(most, w[2] * 20) && near(least, w[0] * 20) && near(covered / ((w[2] - w[0]) * (w[3] - w[1]) * 400), 1, 0.001f), "cut at the window");
+	const auto movies = library();
+	const ui::Draw text = hud::drawText(movies, 0, 10, 20, "AB", {1, 2, 3, 4});
+	check(text.texture.has_value() && text.vertices.size() == 12 && text.color == formats::Color{1, 2, 3, 4} && hud::drawText(movies, 9, 0, 0, "A", {}).vertices.empty(), "a text");
+}
+
 void testReticle() {
 	const auto movies = library();
 	const auto made = Hud::make(movies, nullptr);
@@ -203,6 +343,8 @@ void testPieces() {
 
 int main() {
 	testMovies();
+	testPages();
+	testDrawing();
 	testReticle();
 	testPieces();
 	return failures == 0 ? 0 : 1;

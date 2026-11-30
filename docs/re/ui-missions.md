@@ -1,6 +1,6 @@
 # Interface: what the map tells of a mission
 
-FTB2. Static: `tools/re/check_ui_missions.py`, the one MINl entry and the 14 MSNd entries of the same missions. Live: the walks "campaign" and "missions" of
+FTB2. Static: `tools/re/check_ui_missions.py`, the one MINl entry and the 14 MSNd entries of the same missions. Live: the walks "campaign", "missions" and "lobby" of
 `tools/harness/compare_ui_session.py`. Little-endian, offsets from the start of the entry. Texts are CRC-32 hashes of [ui-text.md](ui-text.md)'s table.
 
 ## MINl: the list
@@ -24,10 +24,11 @@ in the map's 14 missions and 118 in the other 13, which have no title there and 
 | 04 | The hash of the record | confirmed, static |
 | 08 | Hash of a level, as the 13 others have for a name | likely |
 | 0C | Title | confirmed |
-| 10 | Briefing | a text of the table confirmed, static; that it is the briefing is likely |
+| 10 | Briefing | confirmed |
 | 14 | Terrain | confirmed |
 | 20 | Overview | confirmed |
-| 24 | A list of what is to be done | likely |
+| 24 | A list of what is to be done | confirmed |
+| 28 | Its picture: hash of a texture | confirmed, static; that it is the one on the screen one-off |
 
 The MSNd entry of the mission in its own `SP.ZDB` says the same in all 14 (confirmed, static), which tells in which directory a mission is.
 
@@ -39,8 +40,25 @@ does the way the missions' places lie beside each other.
 ## To the mission
 
 The lobby of a mission follows from the map's movie, and ends with the call `game_LaunchCurrentMission` when the player deploys (confirmed in the engine, from the disc's data; not compared). Before it the
-movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1 and that nothing was saved. `MissionInfo_LongDescription` and intel are windows of lines
-(`system_ScrollTextStart`), which the engine does not have.
+movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1 and that nothing was saved.
+
+**The lobby** has four pages. "lobby": they are visited, the briefing is scrolled, and 653 of 653 frames are the same draws. The engine opens the lobby for the first mission by itself, as the question
+about saving on the way there is not the same in both. Briefing, intel, its caption and the list are the engine's own texts; **armory, command equity and how many air strikes and supply drops there are come from
+PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the soldier of the armory, who is drawn by other means.
+
+| Page | Finding | Confidence |
+|---|---|---|
+| Briefing | `MissionInfo_LongDescription` is the text at 10, `_Terrain` that at 14 | confirmed |
+| Deploy | `MissionInfo_DeployText` is the text at 24 | confirmed |
+| Intel | An intel record (10 bytes): local influence, signed; text; a texture or 0; a text under that. For all 14 missions -50, 0, 200, 400 and 600, with textures from 400 on (in P6a for all) | confirmed, static |
+| | `MissionInfo_IntelDossier` is the text of one of them: the second, with an influence of 0. That it is the last that does not ask for more is a guess. The movie itself shows a picture only from 400 on, by the variable `PLAYER_LI` | confirmed for 0 |
+| | Writing that variable changed neither the text nor the word for the influence, so the game keeps it elsewhere | one-off |
+| Pictures | `MissionInfo_SetMapTexture` and `_SetIntelTexture` name a texture: the hash of the name is that of an 8 by 8 texture in the menus' library | confirmed, static |
+| | The mission's takes its place: 28 of 28 are 256 by 128 and in the mission's own `SP.ZDB` | confirmed, static; on the screen one-off |
+| | `MissionInfo_Term` ends that | guess |
+| Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. The table has three more such words, whose limits are unknown | one-off |
+
+**Armory** (not in the engine): a name in the WEAP entry of `GLOBAL.ZDB` ([characters.md](characters.md)) is the text at 198 of a weapon or an attachment, for the 12 that the first mission's armory shows (one-off).
 
 ## Command equity
 
@@ -49,6 +67,6 @@ tasks of one set of kind 5 or 6 one counts, is the number shown in 9 of 13. The 
 of objectives or tasks fit fewer. They have several groups of alternative places for an item (tasks with the same hash at 80), but so has P7c, which fits. **So the rule is unknown** (guess: how many items
 there are). The engine leaves the field empty.
 
-Not looked into: what is told of missions that are played again (status 2), and the intel and what it costs.
+Not looked into: what is told of missions that are played again (status 2).
 
 [ui-scripts.md](ui-scripts.md) says that where the texts come from is unknown, and that moving on the map was seen with one mission only: this file and "missions" answer both.

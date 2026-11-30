@@ -1,0 +1,41 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
+
+#include "disc/disc.h"
+
+namespace socom::formats {
+
+using disc::Error;
+using disc::ErrorCode;
+
+// The tactical map of an AIMm entry, docs/re/ui-hud.md.
+struct MapLine {
+	std::uint8_t type = 0;  // of the entry that says the colors
+	bool filled = false;
+	std::uint32_t number = 0;  // of an area, by which objectives name it
+	std::vector<std::array<float, 2>> points;  // x and z in the level
+};
+
+struct LineMap {
+	std::array<float, 2> low{}, high{};  // of its box, x and z
+	std::vector<MapLine> lines;
+};
+
+[[nodiscard]] std::expected<std::vector<LineMap>, Error> parseLineMaps(std::span<const std::byte> entry);
+
+// What an MSNd entry tells of an objective. Texts are hashes of the disc's table, 0 for none.
+struct ObjectiveText {
+	std::uint32_t title = 0, description = 0;
+	bool secondary = false;
+	std::size_t parts = 1;  // how many have to be done
+	std::vector<std::uint32_t> areas;  // numbers of lines of the map
+};
+
+[[nodiscard]] std::expected<std::vector<ObjectiveText>, Error> parseObjectiveTexts(std::span<const std::byte> entry);
+
+}  // namespace socom::formats

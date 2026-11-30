@@ -8,8 +8,11 @@
 //     scripts               the menus' scripts of the disc run too, and the program is that of socom_menu. Then "host" is not needed
 //     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
+//     call NAME ARGUMENT    as a movie calls the program of the scripts
 //     hud                   the HUD of missions. Then there is one "frame all" for each step
-//     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode
+//     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode, mission;
+//                           objective and choice add one
+//     page NAME             map, pause or playing
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
 // of the program's variables that the movie sets.
@@ -144,11 +147,19 @@ int main(int argc, char **argv) {
 				who.posture = std::stoi(value);
 			} else if (one == "ammunition") {
 				facts.ammunition = value;
+			} else if (one == "mission") {
+				facts.mission = value;
+			} else if (one == "objective") {
+				facts.objectives.push_back({{}, value, false, false, {}});
+			} else if (one == "choice") {
+				facts.choices.push_back(value);
 			} else if (one == "mode") {
 				facts.fireMode = std::stoi(value);
 			} else {
 				return fail("script: " + line);
 			}
+		} else if (kind == "page") {
+			hud::Hud::show(hudState, what == "map" ? hud::Page::Map : what == "pause" ? hud::Page::Pause : hud::Page::Playing, facts);
 		} else if (kind == "scripts") {
 			auto loaded = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
 			auto list = assets::loadMissions(*tree);
@@ -182,6 +193,11 @@ int main(int argc, char **argv) {
 			for (int i = 0; i < 600 && !program->scripts().threads.empty(); ++i) {
 				program->step(session, nothing);
 			}
+		} else if (kind == "call") {
+			if (!program) {
+				return fail("no scripts");
+			}
+			program->call(what, value);
 		} else if (kind == "session") {
 			together.emplace();
 			if (!session.open(*together, what)) {
@@ -198,7 +214,7 @@ int main(int argc, char **argv) {
 		} else if (kind == "step") {
 			const auto pressed = static_cast<std::uint32_t>(std::stoul(what, nullptr, 16));
 			if (hud) {
-				const auto draws = hud->step(hudState, facts);
+				const auto draws = hud->step(hudState, facts, {.pressed = pressed});
 				if (!draws) {
 					return fail(draws.error().message);
 				}

@@ -1,17 +1,45 @@
 #include "screen.h"
 
+#include <algorithm>
+
 namespace socom::apps {
+
+namespace {
+
+std::expected<render::Texture, render::Error> textureOf(render::Renderer &renderer, const assets::Screens::Texture &one) {
+	return renderer.makeTexture({{one.picture.width, one.picture.height}, one.picture.rgba}, {render::Filter::Linear, one.clamped[0], one.clamped[1]});
+}
+
+}  // namespace
 
 std::expected<Screen, render::Error> Screen::make(render::Renderer &renderer, const assets::Screens &screens) {
 	Screen out;
-	for (const auto &[picture, clamped] : screens.textures) {
-		auto made = renderer.makeTexture({{picture.width, picture.height}, picture.rgba}, {render::Filter::Linear, clamped[0], clamped[1]});
+	for (const assets::Screens::Texture &one : screens.textures) {
+		auto made = textureOf(renderer, one);
 		if (!made) {
 			return std::unexpected(made.error());
 		}
 		out.textures_.push_back(std::move(*made));
+		out.hashes_.push_back(one.hash);
 	}
 	return out;
+}
+
+bool Screen::show(render::Renderer &renderer, std::uint32_t texture, const assets::Screens::Texture &picture) {
+	const auto place = std::ranges::find(hashes_, texture);
+	if (place == hashes_.end()) {
+		return false;
+	}
+	auto found = pictures_.find(picture.hash);
+	if (found == pictures_.end()) {
+		auto made = textureOf(renderer, picture);
+		if (!made) {
+			return false;
+		}
+		found = pictures_.emplace(picture.hash, std::move(*made)).first;
+	}
+	instead_[static_cast<std::size_t>(place - hashes_.begin())] = &found->second;
+	return true;
 }
 
 render::Scene Screen::scene(const std::vector<ui::Draw> &draws) {
@@ -20,7 +48,8 @@ render::Scene Screen::scene(const std::vector<ui::Draw> &draws) {
 	batches_.clear();
 	for (const ui::Draw &draw : draws) {
 		render::Material material{};
-		material.texture = draw.texture && *draw.texture < textures_.size() ? &textures_[*draw.texture] : nullptr;
+		const auto instead = draw.texture ? instead_.find(*draw.texture) : instead_.end();
+		material.texture = instead != instead_.end() ? instead->second : draw.texture && *draw.texture < textures_.size() ? &textures_[*draw.texture] : nullptr;
 		material.blend = render::Blend::Mix;
 		material.writeDepth = false;
 		material.flat = true;

@@ -5,9 +5,10 @@
 
 #include "assets/library.h"
 #include "drawable.h"
+#include "formats/map_lines.h"
 #include "hud/hud.h"
 #include "screen.h"
-#include "sim/simulation.h"
+#include "sim/story.h"
 
 namespace socom::apps {
 
@@ -17,8 +18,23 @@ public:
 	// image: the disc again. level: the file with the mission's level. library must not go before it.
 	[[nodiscard]] static std::expected<std::unique_ptr<HudView>, std::string> open(const std::string &image, cache::Store store, assets::Library &library, const std::string &level);
 
-	// One step of 1/60 s. push: of the stick, 0 to 1. mate: who is the teammate, if there is one.
-	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, float push, const sim::Person *mate);
+	// What the HUD is told besides the state.
+	struct Seen {
+		float push = 0;                     // of the stick, 0 to 1
+		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
+		std::span<const sim::Standing> objectives;
+		hud::Buttons buttons;
+		bool inverted = false;  // of what the pause menu can change
+	};
+	// One step of 1/60 s.
+	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, const Seen &seen);
+
+	// The page on the screen. While it is not the one of playing, the mission waits.
+	hud::Page page() const { return state_.page; }
+	void show(hud::Page page) { hud::Hud::show(state_, page, state_.facts); }
+	enum class Choice { Resume, Restart, Abort, Invert };
+	// Of the pause menu, once.
+	[[nodiscard]] std::optional<Choice> takeChoice();
 
 	// For a renderer, which must not go before what is made.
 	[[nodiscard]] std::expected<void, render::Error> prepare(render::Renderer &renderer);
@@ -39,11 +55,32 @@ private:
 	std::optional<formats::Texts> texts_;
 	std::map<std::uint32_t, std::string> names_;  // by type of character
 	std::uint32_t playerType_ = 0;
+	std::string mission_;
+	std::array<std::string, 6> words_;  // of the pause menu
+	std::vector<formats::LineMap> maps_;
+	std::vector<formats::ObjectiveText> objectives_;
+	std::array<std::uint32_t, 4> stars_{};  // textures: primary and secondary, and done
 	std::optional<hud::Hud> hud_;
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
 	std::map<hud::Hud::Piece::What, Model> models_;
 	std::optional<Screen> screen_;
+};
+
+// Releases a HUD, if there still is one, when it goes. To be declared after the renderer that the HUD is prepared for.
+class HudRelease {
+public:
+	explicit HudRelease(const std::unique_ptr<HudView> &hud) : hud_(hud) {}
+	HudRelease(const HudRelease &) = delete;
+	HudRelease &operator=(const HudRelease &) = delete;
+	~HudRelease() {
+		if (hud_) {
+			hud_->release();
+		}
+	}
+
+private:
+	const std::unique_ptr<HudView> &hud_;
 };
 
 }  // namespace socom::apps

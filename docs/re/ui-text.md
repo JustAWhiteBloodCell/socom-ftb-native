@@ -23,7 +23,7 @@ addresses of the build.
 |---|---|---|
 | UTF-8 characters the font has | One glyph each | confirmed |
 | Other characters, control characters, `$` | Nothing, no room | confirmed |
-| `{name}` | A small picture: the clip for which a key of the main timeline has that name. It takes the width of the clip's box, whose left end stands at the pen and whose top at the field's place. 14 names on the disc | confirmed for X, circle and triangle, on a first line; an unknown name shows nothing, confirmed |
+| `{name}` | A small picture: the clip for which a key of the main timeline has that name. It takes the width of the clip's box, whose left end stands at the pen; its own place is half the text's size under the field's, whatever its box is (all seen are in texts of 240, so 120 units would fit too). 14 names on the disc | confirmed for X, circle and triangle, on a first line; an unknown name shows nothing, confirmed |
 | `#N` | Line end, in texts that wrap and in others; 497 in the table | confirmed (`compare_ui_session.py`) |
 | `#n`, CR LF | No line end; CR and LF show nothing | confirmed |
 | `#` and other letters, `^`, `~`, `\|`, `@` | Themselves, in the one field tried | R confirmed, others one-off |

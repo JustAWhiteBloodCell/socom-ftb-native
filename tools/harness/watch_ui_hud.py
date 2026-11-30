@@ -19,6 +19,7 @@ CHARACTERS, HEALTH, FRAME_TIME = 0x08D58910, 0xA48, 0x08CF33D8
 GREEN, RED, HUD_DEPTH = 0x00FF00, 0xFF0000, -298
 LINES, LINE_FORM = 1, 0x800118
 REST, LARGEST = 0.55, 16.5
+MIDDLE, NOT_DRAWN = (350, 152), (1, 6)
 SHOWN = {None: ("weaponinfobox", "actions", "spinfobox"), "select": ("tacmap",), "start": ("pausemenu",),
          "circle": ("weaponinfobox", "spinfobox", "tcm"), "right": ("weaponinfobox", "actions", "spinfobox", "freelook")}
 
@@ -53,6 +54,23 @@ def spread(views):
         return None
     s = max(far)[0]
     return s if far == sorted([(s, 0), (-s, 0), (0, s), (0, -s)]) else None
+
+
+def segments(areas):
+    """Pairs of points of the lines of an AIMm entry's first map, in the level."""
+    top = struct.unpack_from("<I", areas, 0)[0]
+    low = struct.unpack_from("<3f", areas, struct.unpack_from("<I", areas, 0x28)[0] + 8)
+    at = struct.unpack_from("<I", areas, top + 0x14)[0]
+    first, last = struct.unpack_from("<2I", areas, at + 0xC4)
+    out = []
+    for line in range(first, last, 0x18):
+        begin_, end, _, _, how = struct.unpack_from("<5I", areas, line)
+        if how & 15 in NOT_DRAWN:
+            continue
+        points = [(low[0] + 10 * ((cell >> 6 & 0x1FFF) + (part & 15) / 10), low[2] + 10 * ((cell >> 19) + (part >> 4 & 15) / 10))
+                  for cell, part in (struct.unpack_from("<2I", areas, k) for k in range(begin_, end, 8))]
+        out += list(zip(points, points[1:]))
+    return out
 
 
 def text_alphas(psp):
@@ -196,6 +214,58 @@ def main(disc, directory):
         n = len(key_alphas)
         follow = [s for s in range(n) if all(a is None and key_alphas[(s + i) % n] == 0 or a == key_alphas[(s + i) % n] for i, a in enumerate(seen))]
         claims.check(len(follow) == 1, f"the free look text goes one of {n} keys a frame at {film.rate / 256:g} in the file; frames took {min(times) * 1e3:.1f} to {max(times) * 1e3:.1f} ms")
+
+        # The map's lines: those of the mission's AIMm entry, in order, but for the types that are not drawn.
+        path = next(p for p in sorted(pathlib.Path(directory).rglob("SP.ZDB")) if p.parent.name.upper() == "MOUNTAIN_SP")
+        _, areas = next(iter(entries(path.read_bytes(), b"AIMm")))
+        expected = segments(areas)
+
+        def shown():
+            """Pixels for a unit and what is in the middle, along x and z, and how far a point is off at most."""
+            drawn = [struct.unpack("<H3hH3h", psp.read(d.vertices, 16)) for d in frame(psp) if d.form == LINE_FORM and d.prim == LINES]
+            if len(drawn) != len(expected):
+                return None
+            out, most = [], 0
+            for axis in (0, 1):
+                a = [p[axis] for s in expected for p in s]
+                b = [v for d in drawn for v in (d[1 + axis], d[5 + axis])]
+                mean_a, mean_b = sum(a) / len(a), sum(b) / len(b)
+                scale = sum((x - mean_a) * (y - mean_b) for x, y in zip(a, b)) / sum((x - mean_a) ** 2 for x in a)
+                out += [scale, mean_a + (MIDDLE[axis] - mean_b) / scale]
+                most = max(most, max(abs(mean_b + scale * (x - mean_a) - y) for x, y in zip(a, b)))
+            return out[0], out[2], out[1], out[3], most
+
+        def open_map():
+            begin(psp)
+            psp.press("select", 6, 1_500_000)
+
+        open_map()
+        there, place = shown(), position(psp)
+        claims.check(there is not None and there[4] < 1.3 and abs(there[0] - 0.2) < 0.001 and abs(there[1] - 0.2) < 0.001,
+                     f"all {len(expected)} pieces of the map's lines are where the entry says, within {there[4]:.2f} of a pixel; {there[0]:.4f} and {there[1]:.4f} pixels for a unit")
+        claims.check(abs(there[2] - place[0]) < 5 and abs(there[3] - place[2]) < 5, "the player is in the middle, at 350, 152")
+        for button, limit, name in (("rtrigger", 0.64, "nearer"), ("ltrigger", 0.08, "farther")):
+            open_map()
+            psp.client.call("input.buttons.send", buttons={button: True})
+            psp.run_for(500_000)
+            a = shown()
+            psp.run_for(500_000)
+            b = shown()
+            psp.run_for(6_000_000)
+            c = shown()
+            psp.client.call("input.buttons.send", buttons={button: False})
+            rate = abs(b[0] - a[0]) / 0.5
+            claims.check(0.08 < rate < 0.14 or (button == "ltrigger" and b[0] < 0.1), f"{name}: {rate:.3f} a second")
+            claims.check(abs(c[0] - limit) < 0.002, f"at most {c[0]:.4f}")
+        for push, expect in ((1, 915), (0.5, 915 * 0.375)):
+            open_map()
+            stick(psp, push, 0)
+            psp.run_for(200_000)
+            a = shown()
+            psp.run_for(400_000)
+            b = shown()
+            stick(psp)
+            claims.check(abs((b[2] - a[2]) / 0.4 - expect) < 0.08 * expect and abs(b[3] - a[3]) < 5, f"the stick at {push} moves it {(b[2] - a[2]) / 0.4:.0f} units a second")
 
         begin(psp)
         psp.press("select", 6, 1_500_000)

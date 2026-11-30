@@ -15,6 +15,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 |---|---|---|
 | `disc` | Random-access sectors from an ISO or CSO | nothing |
 | `vfs` | ISO9660 and game archives as one file tree | `disc` |
+| `overrides` | Files of the player's in place of the disc's ([design](design/overrides.md)) | `vfs`, `cache` (its hash) |
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `cache` | Keys, storage, invalidation | nothing |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
@@ -105,7 +106,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation and is no part of it; its letters are its own, not the game's.
 - **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
   simulation state. `ui` makes plain triangles and knows no renderer. A
-  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState`, and the popup's variables.
+  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
   `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
@@ -125,3 +126,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   what `script::State` has, and through its variables how far the objectives are, is. A state that is loaded must fit the story. A command that is not known does nothing and is counted.
 - **D45** The HUD only looks at the simulation. `hud::Hud` gets facts and gives draws; it tells movies what is new, by the game's own numbers, and keeps what they set. What is not
   known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.
+- **D46** `vfs::Tree` is what files are read through: a disc, or `overrides::Overlay` on one. Overrides are read and hashed once, at the start, never through links; a bad set
+  is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.

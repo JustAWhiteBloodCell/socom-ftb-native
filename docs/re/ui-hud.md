@@ -1,6 +1,6 @@
 # Interface: HUD
 
-FTB2, first campaign mission, `tools/harness/watch_ui_hud.py`, 30 of 30 claims. The engine's HUD movies against PPSSPP's: `compare_hud.py`, 4 of 4: 146 of 150 frames, the 4 others being among the 5 in which a sign for concealment changes, whose time of telling is not known. Static:
+FTB2, first campaign mission, `tools/harness/watch_ui_hud.py`, 38 of 38 claims. The engine's HUD movies against PPSSPP's: `compare_hud.py`, 6 of 6: 146 of 150 frames, the 4 others being among the 5 in which a sign for concealment changes, whose time of telling is not known. Static:
 `tools/re/check_ui_hud.py`, all 14 missions. Movies are of `FLASH.ZDB`. A movie's values come as
 variables with the prefix `hud` and its name ([ui-menus.md](ui-menus.md)).
 
@@ -44,6 +44,36 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 
 `hud_options` also has text and pause scales and team menu colors: not tested. Objectives come from the [mission records](gameplay-missions.md).
 
+## Tactical map
+
+Select opens it. The movie tacmap is the frame; what is in it is not the movie's.
+
+| Finding | Confidence |
+|---|---|
+| The lines are in the mission's AIMm entry (static, 391 maps with 4,955 lines and 30,089 points, no exceptions). At C4 of a map a vector of lines, 18 bytes each: a vector of points, a word, a float. Points are 8 bytes: a cell as in a region's number ([gameplay-ai.md](gameplay-ai.md)), and tenths of it, x in bits 0 to 3 and z in 4 to 7. A cell is 10 units, from the low corner of the map's box | confirmed, static and live: all 1,216 pieces, in order, within 1.3 pixels |
+| The word: bits 0 to 3 the type of `hud_tacmap`; 2000 an area, filled as a fan from the first point; 8000 always; 4000 unknown; of type 6, 5 and up unknown (a region?) | type and fill confirmed by what is drawn; 11 pieces of one area |
+| The float is unknown | unknown |
+| Types 1 and 6, with opacity 0, are not drawn | confirmed for 6 |
+| x to the right, z downwards, 0.2 pixels for a unit, the player at 350, 152 | confirmed |
+| R and L change the scale by 0.1 a second, between 0.64 and 0.08. The stick moves the map 183 pixels a second at 0.2, by the dead zone's share | confirmed; that it is pixels at other scales is a guess |
+| Square goes back to the player, circle to the chosen objective. Up and down choose; the first press chooses the first, and down on the last one goes to the first. That up on the first goes to the last is a guess | one-off |
+| The player's sign is at the player, a cone shows where they look, the teammate's as on the compass. They are models under `tacmap` of `HUD.mb` | one-off, pictures |
+| A line of type 6 has a number in bits 5 to 12 of its word; an objective has a vector of such numbers at 48 of its MSNd record. The areas of the one that is chosen are drawn, filled, in the color of type 6, with an alpha that goes up and down between about 4 and 13 of 15 | one-off live, three of three areas of the seven objectives of the first mission, and none for the four without a vector; static, 31 of 34 numbers have a line of that number in the mission |
+| Choosing one also goes to the middle of something: of objectives without targets it is 3C, 40 of the record; of others likely the mean of where the targets are | one-off |
+| A chosen objective is green; a yellow arrow points at something | one-off |
+| The list: objectives that are active or done, with a star, gold or silver for bit 0 of their flags (secondary). At 23, 42 and every 12 pixels, font 0 | one-off, picture |
+
+**Texts** (MSNd, [gameplay-missions.md](gameplay-missions.md)): an objective has its title at 0C and a description at 18, a task at 80 and 8C. The list has the first task's where it has one, else the objective's, and adds how many
+of its parts are done if there are more than one (likely: seven of the first mission's are so).
+
+The engine does not go to objectives, nor count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
+
+## Pause menu
+
+Start opens it. The movie pausemenu asks for `PauseMenu_Count`, `_Item_N` and `_DisplayableSelection`, and gives `_PreviousSelection` or `_NextSelection` to `hudPausemenu_move`; choosing is `PauseMenu_ExecuteSelection`
+(confirmed by `compare_hud.py` with seven items, 124 of 125 frames, the other being a press seen a frame early; the map's movie is 126 of 126). The game has seven: resume, help, restart, abort, y axis, compass, marks. The engine has the four whose texts are of the table and that it can do. That a
+mission waits while a page is there is likely (both say resume); the engine does so.
+
 ## How movies are told
 
 A movie that shows something has a button with condition 1000. When a value is new, the program has that handler run: it calls `system_StartEvents`, reads `system_CurrentEvent` until it is 0, and calls
@@ -71,8 +101,8 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 
 - Ammunition: whole numbers and floats 30 and 270 in the heap, changed in groups while the text was read back. No hit, then a group changed at once
   stopped the emulator and the rest of that run was worthless. Cross held for 1.2 s, and R, L, square and left, left the text at 30/270.
-- The map's outline: no run of 24 to 40 floats or 16-bit numbers in memory at strides 1 to 12 was proportional to the points of its longest line.
-  The bounds and 800 by 800 cells of the `AIMi` entry are the likely scale; the source of the lines is unknown.
+- The map's outline was first looked for in memory, as floats and 16-bit numbers at strides of 1 to 12. It is in a file, as cells of a grid (below); the parts of a
+  point have 16 bits only by chance.
 - `SKB_` and `UI__` entries are 16 bytes of nothing in levels.
 
 ## Unknown

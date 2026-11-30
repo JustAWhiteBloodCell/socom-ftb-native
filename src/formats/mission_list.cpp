@@ -8,9 +8,10 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kList = 0x10, kRecord = 0x38, kBlock = 0x30;  // in a record: where its mission is
+constexpr std::size_t kList = 0x10, kRecord = 0x38, kIntelAt = 0x24, kIntelCount = 0x2C, kBlock = 0x30;  // in a record
 constexpr std::size_t kSections = 0x1C, kHeader = 0x90, kCard = 0x8C, kObjective = 0xA0;
-constexpr std::size_t kLevel = 0x08, kTitle = 0x0C, kBriefing = 0x10, kTerrain = 0x14, kOverview = 0x20;  // in a card
+constexpr std::size_t kLevel = 0x08, kTitle = 0x0C, kBriefing = 0x10, kTerrain = 0x14, kOverview = 0x20, kOrders = 0x24, kPicture = 0x28;  // in a card
+constexpr std::size_t kIntel = 0x10, kMostIntel = 64;
 constexpr std::size_t kMost = 4096;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "list of missions: " + what}; }
@@ -51,7 +52,20 @@ std::expected<std::vector<MissionCard>, Error> parseMissionList(std::span<const 
 		one.briefing = le32(entry, card + kBriefing);
 		one.terrain = le32(entry, card + kTerrain);
 		one.overview = le32(entry, card + kOverview);
-		out.push_back(one);
+		one.orders = le32(entry, card + kOrders);
+		one.picture = le32(entry, card + kPicture);
+		const std::size_t intel = le32(entry, at + kIntelAt), count = le32(entry, at + kIntelCount);
+		if (count > kMostIntel || !node::fits(entry, intel, count * kIntel)) {
+			return std::unexpected(corrupt("intel"));
+		}
+		for (std::size_t i = intel; i < intel + count * kIntel; i += kIntel) {
+			const Intel known{static_cast<std::int32_t>(le32(entry, i)), le32(entry, i + 4), le32(entry, i + 8), le32(entry, i + 12)};
+			if (!one.intel.empty() && one.intel.back().influence >= known.influence) {
+				return std::unexpected(corrupt("intel out of order"));
+			}
+			one.intel.push_back(known);
+		}
+		out.push_back(std::move(one));
 	}
 	return out;
 }

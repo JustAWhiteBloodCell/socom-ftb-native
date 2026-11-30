@@ -17,11 +17,18 @@ from check_ui_text import Texts  # noqa: E402
 RECORD, CARD, OBJECTIVE = 0x38, 0x8C, 0xA0
 # The names that the map gives its places.
 MISSIONS = [crc(n) for n in "P1a P2a P2b P2c P3a P4a P4b P5a P6a P7a P7b P7c P7d P8a".split()]
-TEXTS = {"title": 0x0C, "briefing": 0x10, "terrain": 0x14, "overview": 0x20}
+TEXTS = {"title": 0x0C, "briefing": 0x10, "terrain": 0x14, "overview": 0x20, "list of what is to be done": 0x24}
+INTEL, PICTURE, INFLUENCE = 0x10, 0x28, [-50, 0, 200, 400, 600]
 
 
 def u32(entry, at):
     return struct.unpack_from("<I", entry, at)[0]
+
+
+def record(data, name, size=(256, 128)):
+    """Whether a texture record of this name and size is in there."""
+    at = data.find(struct.pack("<2I", name, 0x30))
+    return at >= 0 and struct.unpack_from("<2H", data, at + 12) == size
 
 
 def main():
@@ -39,7 +46,7 @@ def main():
     entry = lists[0]
     begin, end, again, size = struct.unpack_from("<4I", entry, 0x10)
     claim(u32(entry, 0) == 0x10 and begin == 0x20 and end == again and begin + size == len(entry) and (end - begin) % RECORD == 0, "a vector of 38-byte records to the end of the entry")
-    cards = {}
+    cards, pictures = {}, {}
     for at in range(begin, end, RECORD):
         name, intel, number, block = u32(entry, at), u32(entry, at + 0x24), u32(entry, at + 0x2C), u32(entry, at + 0x30)
         claim(u32(entry, at + 0x34) == 0xFFFFFFFE, "a record ends with FFFFFFFE")
@@ -55,11 +62,33 @@ def main():
         if story:
             for what, offset in TEXTS.items():
                 claim(u32(entry, card + offset) in texts.hashes, f"its {what} is of the table of texts")
+            known = [struct.unpack_from("<i3I", entry, intel + INTEL * i) for i in range(number)]
+            claim([k[0] for k in known] == INFLUENCE, "its intel is for -50, 0, 200, 400 and 600")
+            pictures[name] = {u32(entry, card + PICTURE)}
+            for influence, text, picture, caption in known:
+                claim(text in texts.hashes, "intel has a text of the table at 4")
+                claim((picture != 0) == (caption != 0) and (not caption or caption in texts.hashes), "and a picture at 8 only with a text at C")
+                claim(picture != 0 or influence < 400, "and has both from 400 on")
+                pictures[name] |= {picture} - {0}
             wrong["the level's hash is of the table too"] += u32(entry, card + 8) in texts.hashes
             cards[name] = [u32(entry, card + o) for o in (8, *TEXTS.values())]
             first, last = u32(entry, block + 0x2C), u32(entry, block + 0x30)
             claim((last - first) % OBJECTIVE == 0 and last > first, "its second section is of objectives of A0 bytes")
     claim(sorted(cards) == sorted(MISSIONS), "the map's 14 missions are all there")
+    for path in files:
+        data = path.read_bytes()
+        for _, one in entries(data, b"MSNd"):
+            first, last = struct.unpack_from("<2I", one, 0x1C)
+            name = u32(one, first + 4) if first < last else None
+            for picture in pictures.get(name, ()):
+                for other, theirs in pictures.items():
+                    if other == name:
+                        claim(record(data, picture), "its pictures are textures of 256 by 128 of the mission's own file")
+                    elif not theirs & pictures[name]:
+                        wrong["another mission's pictures"] += sum(record(data, p) for p in theirs)
+    flash = next(p for p in files if p.name.upper() == "FLASH_SP.ZDB").read_bytes()
+    for name in ("mission_briefing.dds", "mission_intel.dds"):
+        claim(record(flash, crc(name), (8, 8)), "the menus' library has an 8 by 8 texture of the hash of mission_briefing.dds, and of mission_intel.dds")
     for path in files:
         for _, one in entries(path.read_bytes(), b"MSNd"):
             at, last = struct.unpack_from("<2I", one, 0x1C)
