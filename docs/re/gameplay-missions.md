@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (17 of 17, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -141,7 +141,7 @@ Not looked at: who else's death counts, scripts that fail a mission by themselve
 |---|---|
 | Photos: done with the last of three. The variable that says so also makes the plane an objective | confirmed |
 | Plane: an objective then, but its object's variable is 3 and using it is not offered. Being in the hangar's region (04883EC0) changes nothing | confirmed |
-| An object in the hangar (node BEE943C9) is used with Square. Its variable becomes 1 | confirmed |
+| An object in the hangar (node BEE943C9, a door on screen) is used with Square. Its variable becomes 1 | confirmed |
 | A script waits for that, for the photos and for the player in the region. Then the plane's variable becomes 0, and the last objective active | confirmed |
 | Last objective: a script waits until each of five characters is dead or restrained; three of them were there. Done with the last of them | confirmed |
 | Plane: using it is offered (action 1000, on screen PLANT SATCHEL), though no satchel is carried. Its variable becomes 1 at 13.2 s, the objective 1 at 18.2 s after the press | confirmed |

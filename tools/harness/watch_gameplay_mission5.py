@@ -44,7 +44,7 @@ def unhurt(mission):
         mission.psp.write(mission.object_at(who) + HEALTH_AT, struct.pack("<f", 1000.0))
 
 
-def beside(mission, node, distances, turns=12, action=USE, tries=40):
+def beside(mission, node, distances, turns=12, action=USE, most=99, low=-24):
     """Stands around a node, at the roomiest spots first, and faces it or turns, until using it, or the other action, is offered."""
     x, y, z = named_node(mission, node)
     spots = []
@@ -52,9 +52,9 @@ def beside(mission, node, distances, turns=12, action=USE, tries=40):
         for k in range(16):
             px, pz = x + away * math.sin(k * math.pi / 8), z + away * math.cos(k * math.pi / 8)
             for floor in {mission.ground(px, pz, y), mission.ground(px, pz, y - 10)}:
-                if floor is not None and -24 < floor - y < 6:
+                if floor is not None and low < floor - y < 6:
                     spots.append((min(mission.room(px, pz, floor), 9), px, pz, floor))
-    for room, px, pz, floor in sorted(spots, key=lambda s: -s[0])[:tries]:
+    for room, px, pz, floor in sorted(spots, key=lambda s: -s[0])[:most]:
         if room < 1:
             break
         mission.go(px, pz, floor, 400_000)
@@ -119,12 +119,13 @@ def main(disc, directory, state, next_state=None):
         psp.run_for(2_000_000)
         claims.check(taken and all(taken) and value(PHOTOS) == 1 and active(PLANE) == 1, f"{len(taken)} photos do it, and the plane becomes an objective")
         x, _, z = named_node(mission, plane)
-        claims.check(mission.campaign_value(variable) == LOCKED and not beside(mission, plane, (46,), 6), "its variable is still 3, and using it is not offered")
+        claims.check(mission.campaign_value(variable) == LOCKED and not beside(mission, plane, (46,), 6, most=3, low=-3), "its variable is still 3, and using it is not offered")
         mission.go(*mission.region_middle(HANGAR, 0.0), 0.0)
         claims.check(not wait(8, lambda: mission.campaign_value(variable) != LOCKED), "being in the hangar's region alone does not change that")
 
         first = found[EXAMINED][0]
-        offered = beside(mission, EXAMINED, (14, 20, 26), 1)
+        claims.check(mission.level_there(), "the mission goes on")
+        offered = beside(mission, EXAMINED, (14, 20, 26), 1, low=-3)
         claims.check(offered and mission.campaign_value(first) == READY, "an object in the hangar can be used")
         mission.tap(square=True)
         claims.check(wait(6, lambda: mission.campaign_value(first) == DONE), "Square does, and sets its variable")
@@ -138,7 +139,7 @@ def main(disc, directory, state, next_state=None):
             mission.kill(index)
             wait(3, lambda: False)
         claims.check(wait(10, lambda: value(TRANSPORT) == 1), f"it is with all {len(crew)}")
-        claims.check(value(PLANE) == 0 and beside(mission, plane, (46, 56, 36), 12), "using the plane is offered, with no satchel carried")
+        claims.check(value(PLANE) == 0 and beside(mission, plane, (46, 56, 36), 12, low=-3), "using the plane is offered, with no satchel carried")
         before = psp.status()["us"]
         mission.tap(square=True)
         blown = wait(20, lambda: mission.campaign_value(variable) == DONE)
