@@ -13,7 +13,7 @@
 #include <sstream>
 
 #include "assets/interface.h"
-#include "render/renderer.h"
+#include "screen.h"
 #include "ui/still.h"
 
 using namespace socom;
@@ -89,27 +89,11 @@ std::expected<void, std::string> shoot(const assets::Screens &screens, const std
 	if (!renderer) {
 		return std::unexpected(renderer.error().message);
 	}
-	std::vector<render::Texture> textures;
-	for (const auto &[picture, clamped] : screens.textures) {
-		auto made = renderer->makeTexture({{picture.width, picture.height}, picture.rgba}, {render::Filter::Linear, clamped[0], clamped[1]});
-		if (!made) {
-			return std::unexpected(made.error().message);
-		}
-		textures.push_back(std::move(*made));
+	auto screen = apps::Screen::make(*renderer, screens);
+	if (!screen) {
+		return std::unexpected(screen.error().message);
 	}
-	std::vector<render::Vertex> vertices;
-	std::vector<std::uint32_t> indices;
-	std::vector<render::Batch> batches;
-	for (const ui::Draw &draw : draws) {
-		const render::Material material{.texture = draw.texture ? &textures[*draw.texture] : nullptr, .blend = render::Blend::Mix, .writeDepth = false};
-		batches.push_back({static_cast<std::uint32_t>(indices.size()), static_cast<std::uint32_t>(draw.vertices.size()), material});
-		for (const ui::Vertex &v : draw.vertices) {
-			indices.push_back(static_cast<std::uint32_t>(vertices.size()));
-			vertices.push_back({{v.x / 4800 - 1, v.y / 2720 - 1, 0}, draw.color, {v.u, v.v}});
-		}
-	}
-	constexpr render::Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-	const auto picture = renderer->render({vertices, indices, kIdentity, {0, 0, 0, 1}, batches, {}});
+	const auto picture = renderer->render(screen->scene(draws));
 	if (!picture) {
 		return std::unexpected(picture.error().message);
 	}

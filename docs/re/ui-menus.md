@@ -62,12 +62,16 @@ So on a faster or slower machine fades last shorter or longer. How fast the real
 
 ## How a movie plays
 
-Each game frame, of every movie that is open, in their order:
+Each game frame, of every movie that is open, from the lowest to the highest:
 
-1. The **code** of the frames that timelines had come to in the frame before, parents first.
-2. All timelines go on: to where they were **sent**, else to the next frame if they play, round at the end. A goto only sends, and stops; a play after it lets it go on.
-   A timeline that is sent to the frame it is at runs that frame's code again (menus wait so). Code that sends a clip is seen a frame later.
-3. The **handlers** of what was pressed. What they set is seen by code in the next frame, what they send goes in the next.
+1. All **timelines** go on: to where they were **sent**, else to the next frame if they play, round at the end. A goto only sends, and stops; a play after it lets it go on.
+   A timeline that is sent to the frame it is at runs that frame's code again (menus wait so). So does a goto, with a play after it, to a **label that is not there**:
+   the question of the profile's data waits so for its answer (confirmed in the popup's walk; going on, or to the first frame, does not fit).
+2. It is **drawn**.
+3. The **handlers** of what was pressed, of buttons that are there.
+4. The **code** of the frames that timelines came to, parents first.
+
+So what handlers and code do to their movie is seen in the next frame, and what they do to movies above it in the same one.
 
 A clip stays as long as its depth has the same thing from key to key, and else is new. Variables are **one set for a movie**: `_level0:x`, `/:x` and `x` are the same,
 also in clips (likely: clips set plain names that only the main timeline reads, and read others that only it sets; no movie that was compared tells).
@@ -75,16 +79,44 @@ Targets are names of keys with `/` between. An alpha set by code is in percent, 
 Names of properties are SWF's: 2 the x scale, 4 the frame, 6 alpha, 7 visible; others are not on the disc.
 
 Evidence: `tools/harness/compare_ui_play.py`, 13 of 13 claims in four scenarios, with lobby_Main and mainMenu, lobby_Extras and ExtrasMenu, lobby_Mission and
-MissionBriefing (each pair at once, sharing variables) and IntelDatabase. Draws of each frame are compared as in `compare_ui.py`, with all of a
+MissionBriefing (each pair at once, sharing variables) and IntelDatabase, and whole walks (below). Draws of each frame are compared as in `compare_ui.py`, with all of a
 surface's textures by number. A press is seen one frame after it was given to PPSSPP; a frame more or less does not fit in any scenario. When a movie's first
 draw is its first or second step was found by which fits; texts of the program's variables and variables of scripts that the movies do not
-set are given from PPSSPP. The orders above were found by what did not fit: code before timelines (alphas and texts were a frame early), handlers last
-(menus that send from a handler were a frame early).
+set are given from PPSSPP, texts from the frame before they are first seen. The order was found by what did not fit: code before timelines (alphas and texts were a frame early), drawing last
+(movies that hide others, and a movie's first frame, did not fit over a whole walk).
 
-Not compared: Deploy and the campaign's map, whose code waits for the program's `OpsMap_` variables; the HUD; popups; the keyboard. All 100 movies run 400 steps
+Not compared: Deploy and the campaign's map, whose code waits for the program's `OpsMap_` variables; the HUD; the keyboard. All 100 movies run 400 steps
 in the engine with buttons pressed and nothing given, without an unknown opcode, a bad jump or a loop (static, `disc_movies`).
 
+## How movies open and close each other
+
+A walk is played by the engine from its first movie on; all that opens and closes follows from the movies' calls. All draws of all frames are compared, in order.
+`tools/harness/compare_ui_session.py`: 4 of 4 claims in three walks from lobby_Main: extras and back (412 of 414 frames), the profile and its options
+(434 of 434), and the profile's data with a question that is answered no (533 of 534). **Three frames differ and are not understood**: in two of the first walk, at the start
+of a lobby's fade, one label of the map is a line higher than PPSSPP's; in one of the last a tab lights up a frame late, as if a loop of two frames were at
+its other one (guess). The claims allow these numbers. Answering yes fits too until a script of the program ends the wait (one-off).
+
+| Call | What it does | Confidence |
+|---|---|---|
+| `system_Play` | Opens above all others; its first frame is the **next** one. One that is open stays | confirmed |
+| `system_SwitchMovie` | The same, and closes the one that asks | confirmed |
+| `system_Stop`, `system_RemoveSelf` | Closes. It is still drawn in this frame, and gone in the next | confirmed |
+| `system_RemoveSelf` with `UnPauseAll` | Also lets paused ones go on | guess |
+| `system_PopupInit` kind, number | Opens the popup above all others, which go on but get no buttons. `YESNO` and a number: two buttons, the number being the one chosen at first | confirmed for YESNO 1 |
+| `popup_Close` | Closes the popup; `popup_LastButton`, -1 until then, becomes the one that was chosen (`popup_Selection`) | confirmed for the second |
+| `system_PlayAsPopup` | Opens, pauses all others and takes all buttons | guess |
+| `system_Pause`, `system_UnPause` | Stays as it is, drawn. Both are called in two of the walks | likely |
+| `system_SetHidden` movie `true` or `false` | Is played and not drawn. Seen in the same frame if it is above the one that asks | confirmed |
+| `system_SetLazyEvaluate`, `_SetActiveEvaluate` | How often texts are looked at (guess). No difference was seen | guess |
+| `system_IsPlaying_` movie | A variable: 1 if it is open | guess |
+
+Variables read off the screen, in hundredths of the options' bars: `uivar_MUSIC_VOLUME` 85, `DIALOG_VOLUME` 100, `SOUND_VOLUME` 100, `STICK_SENSITIVITY` 64,
+`STICK_DEADZONE` 20 (one-off). `game_time` is in seconds, with up to three decimals and no zeros at their end (confirmed, its text).
+
 ## Popups
+
+Their movie is 8737774D, whose name is unknown. Texts of its buttons are of the table, by the hashes 1D129628 (OK), BF260190 and C0D462B0 (yes and no).
+Other kinds than YESNO and OK are on the disc and were not seen.
 
 `popupdialogs` (ZRDR in `GLOBAL.ZDB`) has colors, border, shadow and font size of a dialog. The popups seen were the movie 8737774D; that
 the entry is used was not seen.

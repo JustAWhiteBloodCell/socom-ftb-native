@@ -5,7 +5,7 @@ containers, ASST and ISLE parts, Fireteam Bravo 2 meshes, texture records
 and the pixels of every texture format. `cache` stores
 converted assets, and `convert` makes textures (cached) and lit, posed models (not). `assets` loads a level or model with its
 textures, and places a level's objects. `render` draws textured triangles with the PSP's blend modes offscreen and `platform` shows them in a
-window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is design.
+window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_menu` shows them. The rest is design.
 
     disc (ISO, CSO) -> vfs -> formats -> convert + cache -> assets
                                                                |
@@ -23,7 +23,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
-| `apps` | Programs: the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
+| `apps` | Programs: the game (`socom_play`), its menus (`socom_menu`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 
@@ -103,7 +103,9 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus. The rest is
   simulation and is no part of it; its letters are its own, not the game's.
 - **D39** Menus and HUD are drawn from the disc's movies by a player of our own: they are no SWF files, and what their code keeps is
   simulation state. `ui` makes plain triangles and knows no renderer. A
-  `PlayerState` is plain data that the simulation keeps and saves; the program answers movies through a `Host`, which the simulation has to be.
+  `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState`, and the popup's variables.
+  `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
+  `socom_menu` keeps variables and counts what it cannot do, and tells it.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
 - **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,

@@ -170,6 +170,10 @@ void testCalls() {
 		check(run.step(ui::kCross) == 1 && run.step() == 2, "shown a frame later, as it is below");
 		run.state.open[0].paused = true;
 		check(run.step() == 2, "paused ones are drawn");
+		run.state.open[0].hidden = false;
+		run.outside.calls.clear();
+		run.step(ui::kCircle);
+		check(run.open() == "ba" && run.outside.calls.empty(), "and hear nothing");
 	}
 	{
 		Run run(two(ask("system_UnPause", "b")));
@@ -253,6 +257,26 @@ void testPopups() {
 		run.step();
 		check(run.open() == "ap" && run.movie("a").state.problems == 1, "no end of questions: " + run.open());
 	}
+	{
+		// As many as may be open, and then a question.
+		std::vector<MovieDef> films{film(ui::movieHash("a"), 0xFF0000FF, {{ui::kCross, ask("system_PopupInit", "OK")}}), film(kPopup, 0xFF00FF00, {})};
+		for (int i = 0; i < 31; ++i) {
+			films.push_back(film(ui::movieHash("n" + std::to_string(i)), 0xFFFFFFFF, {}));
+		}
+		Run run(load(films));
+		run.session.open(run.state, "a");
+		for (int i = 0; i < 31; ++i) {
+			check(run.session.open(run.state, "n" + std::to_string(i)), "room");
+		}
+		check(!run.session.open(run.state, "popup"), "no such one, and no room");
+		run.step(ui::kCross);
+		check(run.state.open.size() == 32 && run.outside.calls == std::vector<std::string>{"missing_movie popup"}, "no room for a question");
+		check(run.session.load(run.session.save(run.state)) == run.state, "that many can be saved");
+		SessionState more = run.state;
+		more.open.push_back({});
+		more.open.back().hash = kPopup;
+		check(!run.session.load(run.session.save(more)), "more cannot be loaded");
+	}
 }
 
 void testSave() {
@@ -294,6 +318,8 @@ void testSave() {
 	};
 	check(!with(0, 1) && !with(4, 9) && with(4, 9).error().contains("version"), "another kind or version");
 	check(!with(12, 1) && !with(16, 2) && !with(8, 200), "another movie, a flag of neither, too many");
+	const std::string text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+	check(!with(text.find("popup_Button2Text") + 12, '1'), "a variable twice");
 	const auto refused = [&](const std::function<void(SessionState &)> &change) {
 		SessionState state = *again;
 		change(state);

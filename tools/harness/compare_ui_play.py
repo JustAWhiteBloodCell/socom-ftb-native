@@ -196,6 +196,9 @@ def compare(claims, lib, frames, presses, names, program, disc, work):
             for (x, y), text in frames[n][1].get(number, {}).items():
                 if any(abs(x - p) <= 10.5 and abs(y - q) <= 10.5 for p, q in at):
                     shows[n - begin][variable] = text
+                    # Code that copies it for a text has run in the frame before the text is first seen.
+                    if n > max(begin, 0) and not any(variable in shows[k] for k in shows if k < n - begin):
+                        shows[n - begin - 1][variable] = text
 
     def fit(leads, late):
         """For each movie, frames that are the same, if the engine's are this many steps ahead at the first and see presses this late."""

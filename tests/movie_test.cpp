@@ -200,6 +200,9 @@ void testLayout() {
 	check(places(lay(field(1000), "AB A")) == Places{{-40, 0}, {60, 0}, {180, 0}, {240, 0}}, "from the left");
 	check(places(lay(field(1000, formats::Align::Right), "AB")) == Places{{740, 0}, {840, 0}}, "to the right");
 	check(places(lay(field(744, formats::Align::Middle), "AAAAA")) == Places{{80, 0}, {180, 0}, {280, 0}, {380, 0}, {480, 0}}, "in the middle, on pixels");
+	// The space at the break is not in the first line's width but in the second's. So they are at 38 and 8, to pixels.
+	check(places(lay(field(356, formats::Align::Middle, true), "AA AA")) == Places{{40, 0}, {140, 0}, {240, 0}, {0, 200}, {100, 200}}, "broken, in the middle");
+	check(places(lay(field(356, formats::Align::Middle, true), "AA#NAA")) == Places{{40, 0}, {140, 0}, {40, 200}, {140, 200}}, "broken by a mark");
 	check(lay(field(1000), "A$B\x01\xCE\xB1#\xC3\xA9\xE2\x84\xA2").glyphs.size() == 5, "what is left out");
 	check(lay(field(1000), "A\xC3").glyphs.size() == 1 && lay(field(1000), "\xE2\x84").glyphs.empty() && lay(field(1000), "\xFF\x80"
 																															   "A").glyphs.size() == 1,

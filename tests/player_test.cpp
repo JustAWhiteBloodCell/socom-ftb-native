@@ -226,7 +226,7 @@ void testTimelines() {
 	check(frames(movie(6, {{1, [](Code &c) { c.push(3).gotoExpression(1); }}}), 4) == Frames{0, 1, 2, 3}, "by expression, from 1");
 	check(frames(movie(6, {{1, [](Code &c) { c.push("f4").gotoExpression(0); }}, {4, [](Code &) {}}}), 4) == Frames{0, 1, 4, 4}, "by expression, a label");
 	check(frames(movie(6, {{1, [](Code &c) { c.frame(6); }}}), 4) == Frames{0, 1, 2, 3}, "goto past the end does nothing");
-	check(frames(movie(6, {{1, [](Code &c) { c.label("nowhere"); }}}), 4) == Frames{0, 1, 2, 3}, "goto to no label does nothing");
+	check(frames(movie(6, {{1, [](Code &c) { c.label("nowhere").op(0x06); }}}), 4) == Frames{0, 1, 1, 1}, "goto to no label stays, and goes there again");
 	check(frames(movie(6, {{1, [](Code &c) { c.op(0x04); }}, {2, [](Code &c) { c.op(0x05); }}}), 4) == Frames{0, 1, 2, 1}, "next and previous");
 
 	// A frame that sends to itself runs its code each time.

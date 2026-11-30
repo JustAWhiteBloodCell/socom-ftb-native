@@ -123,12 +123,20 @@ Laid layOut(const formats::MovieFont &font, const formats::TextField &field, std
 	const auto items = itemsOf(font, text, out.scale, pictures);
 	const float left = field.box[0];
 	const float room = static_cast<float>(field.box[2]) - kMargin - left;
-	const auto ends = linesOf(items, field.wraps, room - kWrapMargin, advanceOf(font, kSpace, out.scale));
+	const float space = advanceOf(font, kSpace, out.scale);
+	const auto ends = linesOf(items, field.wraps, room - kWrapMargin, space);
 	std::size_t i = 0;
 	for (std::size_t line = 0; line < ends.size(); ++line) {
 		float width = 0;
 		for (std::size_t k = i; k < ends[line]; ++k) {
 			width += items[k].width;
+		}
+		// The space that a line was broken at counts in the next one, though it is drawn in neither.
+		if (line + 1 < ends.size() && ends[line] > i && items[ends[line] - 1].space) {
+			width -= items[ends[line] - 1].width;
+		}
+		if (line > 0 && i > 0 && !items[i - 1].ends) {
+			width += space;
 		}
 		float pen = left;
 		if (field.align == formats::Align::Right) {
