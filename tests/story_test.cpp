@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <string>
@@ -147,6 +148,64 @@ void testCharacters() {
 	change = [](sim::State &) {};
 	check(!truth(view(guard, player)), "or not");
 	ground = nullptr;
+	// Nodes of the level, by the objects that stand for them.
+	story.nodes = {{501, {0, true}}, {502, {501, true}}, {503, {502, false}}};
+	const auto active = [](std::uint32_t object, std::uint32_t on) { return made(Op::Active, {object << 16 | on}); };
+	story.program.scripts[0].objects = {0, 501, 503, 504};
+	const auto left = [&](const Code &code) { return sim::unseen(story, run(code)); };
+	check(left({}) == std::set<std::uint32_t>{503}, "as it begins");
+	check(left(active(1, 0)) == std::set<std::uint32_t>{501, 502, 503}, "hidden, with what is below");
+	check(left(active(2, 1)).empty() && left(active(2, 1) + active(1, 0) + active(1, 1)).empty(), "shown");
+	const auto switched = run(active(2, 1) + active(1, 0) + active(2, 0)).switched;
+	check(switched == std::vector<sim::Switched>{{501, false}, {503, false}}, "kept in order, once each");
+	check(run(active(3, 0) + active(0, 0) + active(0xF9, 0) + active(9, 1)).switched.empty(), "no node of the level");
+	(void)run(active(1, 0) + active(3, 1) + active(0, 1) + active(0xF9, 1));
+	check(sim::switchable(story.mission, story.program) == std::set<std::uint32_t>{501, 504}, "those that can be");
+	Mission::Task choice;
+	choice.kind = 5;
+	choice.node = 503;
+	choice.title = 9;
+	choice.variable = 777;
+	story.mission.tasks = {choice};
+	sim::State chosen;
+	chosen.scripts.set(777, 0);
+	check(sim::unseen(story, chosen).empty() && sim::unseen(story, {}) == std::set<std::uint32_t>{503}, "of a choice the one that is in the run");
+	chosen.handled = {0};
+	check(sim::unseen(story, chosen) == std::set<std::uint32_t>{503}, "until it is taken");
+	story.mission.tasks.clear();
+	// What is used turns itself, as a door, from where it is, in a time.
+	const auto turn = [](std::uint32_t what, float by, float time) { return made(Op::FromTo, {what, 0, 0, 0, 0, 0, bits(1), 0, bits(std::sin(by / 2)), 0, bits(std::cos(by / 2)), 0, bits(time), 0, 0}); };
+	const auto opened = [&](const Code &code, int steps, int times = 1) {
+		sim::Story door = story;
+		door.nodes.at(501).at = {1, 2, 3};
+		door.usables = {{501, 120, 0, 30, -1, 1}};
+		door.program.scripts[0].starts = false;
+		door.program.scripts[0].blocks = {{10, true, code}};
+		sim::State state;
+		sim::begin(door, state);
+		sim::Skipped skipped;
+		for (int k = 0; k < times; ++k) {
+			sim::use(door, state, 0);
+			for (int i = 0; i < steps; ++i) {
+				sim::step(door, state, skipped);
+			}
+		}
+		return sim::turns(door, state);
+	};
+	const auto quarter = turn(0xFA0061, 1.5707963f, 0.2f);
+	const auto half = opened(quarter, 8), whole = opened(quarter, 30);
+	check(whole.size() == 1 && whole[0].node == 501 && whole[0].at == sim::Vector{1, 2, 3} && std::abs(whole[0].angle - 1.5707963f) < 1e-3f, "a quarter");
+	check(half.size() == 1 && half[0].angle > 0.6f && half[0].angle < 1.2f, "at a steady rate");
+	check(std::abs(std::abs(opened(quarter, 30, 2).at(0).angle) - 3.14159f) < 1e-3f && std::abs(opened(quarter + turn(0xFA0061, -1.5707963f, 0), 30).at(0).angle) < 1.6f, "relative to how it is");
+	check(opened(turn(0xFA0060, 1, 1), 5).empty() && opened(turn(0x10061, 1, 1), 5).empty() && opened(turn(0xFA0061, 1, -1), 5).empty() && opened(turn(0xFA0061, 1, std::numeric_limits<float>::infinity()), 5).empty(), "other ways are not known");
+	story.usables = {{501, 120, 0, 30, -1, 1}, {502, 121, 2, 30, -1, 1}};
+	story.places = {{501, {0, 1, 0}}, {502, {0, 1, 0}}};
+	sim::placeDoors(story, std::vector<formats::CollisionPolygon>{{{{0, 5, 0}, {20, 5, 0}, {20, 25, 2}}, 12, 501}, {{{0, 5, 0}, {20, 5, 0}, {20, 25, 2}}, 12, 502}, {{{90, 5, 0}, {90, 5, 9}, {91, 5, 0}}, 12, 0}});
+	check(story.places.at(501) == sim::Vector{10, 1, 1} && story.places.at(502) == sim::Vector{0, 1, 0}, "a door is used at its middle");
+	story.places.clear();
+	story.usables.clear();
+	check(sim::switchable({}, {}, {{501, 120, 0, 30, -1, 1}, {502, 121, 2, 30, -1, 1}, {503, 122, 0, 30, -1, 0}}) == std::set<std::uint32_t>{501}, "doors can be turned");
+	story.nodes.clear();
 	// Whose side someone is on.
 	const auto team = [](std::uint32_t bits, std::uint32_t how, const Words &who) { return made(Op::Team, Words{0, bits, how} + who); };
 	check(run(team(kFriendBit, 0, guard)).people[0].side == 0xC0000000 && run(team(0xC0000000, 1, guard)).people[0].side == 0 && run(team(kFriendBit, 1, guard)).people[0].side == 0x40000000, "sides are set and cleared");

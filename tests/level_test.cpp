@@ -220,6 +220,9 @@ void testHide() {
 	check(hide({}, 2, 1) && hide({0x999}, 2, 1), "nothing to hide");
 	const auto marked = parseLevel(entry, makeParts(), {}, {0x111});
 	check(marked && *marked && std::ranges::count((*marked)->objects, 0x111u, &Placement::below) == 1 && std::ranges::count((*marked)->objects, 0u, &Placement::below) == 1, "what is below a node that is asked for");
+	check(marked && *marked && (*marked)->apart.size() == 1 && (*marked)->apart.at(0x111).above == 0 && (*marked)->apart.at(0x111).shown && (*marked)->apart.at(0x111).at[0] == 1, "and it itself");
+	const auto kept = parseLevel(entry, makeParts(), {0x111, 0x333}, {0x111, 0x333});
+	check(kept && *kept && (*kept)->objects.size() == 2 && (*kept)->apart.size() == 2 && !(*kept)->apart.at(0x111).shown && !(*kept)->apart.at(0x333).shown, "those that are asked for are there though they are hidden");
 	const auto level = parseLevel(entry, makeParts(), {0x111});
 	check(level && *level && (*level)->places.contains(0x111) && (*level)->places.contains(0x333) && (*level)->places.at(0x333)[0] == 4 && (*level)->places.at(0x111)[0] == 1, "where nodes are, hidden or not");
 	check(hide({0x333}, 1, 2), "one node");

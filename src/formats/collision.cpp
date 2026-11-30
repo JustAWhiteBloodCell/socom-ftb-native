@@ -24,16 +24,17 @@ Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "colli
 
 class Reader {
 public:
-	Reader(std::span<const std::byte> entry, const std::set<std::uint32_t> &hide) : entry_(entry), hide_(hide), budget_(entry.size()) {}
+	Reader(std::span<const std::byte> entry, const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) : entry_(entry), hide_(hide), apart_(apart), budget_(entry.size()) {}
 
 	// Reads a node and what is below it. ownMatrix: whether the matrix of the first node counts.
-	std::expected<void, Error> readTree(std::size_t first, const Matrix &parent, bool ownMatrix, bool prototypes) {
+	std::expected<void, Error> readTree(std::size_t first, const Matrix &parent, bool ownMatrix, bool prototypes, std::uint32_t above = 0) {
 		struct Pending {
 			std::size_t node;
 			std::size_t depth;
 			Matrix parent;
+			std::uint32_t below;
 		};
-		std::vector<Pending> pending{{first, 0, parent}};
+		std::vector<Pending> pending{{first, 0, parent, above}};
 		std::set<std::size_t> seen;
 		while (!pending.empty()) {
 			const Pending now = pending.back();
@@ -44,7 +45,8 @@ public:
 			if (!seen.insert(now.node).second || now.depth > kMaxDepth || !spend(node::kSize / 4)) {
 				return std::unexpected(corrupt("node tree"));
 			}
-			if (hide_.contains(le32(entry_, now.node + node::kHash))) {
+			const std::uint32_t hash = le32(entry_, now.node + node::kHash), below = apart_.contains(hash) ? hash : now.below;
+			if (hide_.contains(hash) && !apart_.contains(hash)) {
 				continue;
 			}
 			Matrix matrix = now.parent;
@@ -55,12 +57,12 @@ public:
 				}
 				matrix = node::multiply(own, now.parent);
 			}
-			if (auto done = readPolygons(now.node, matrix); !done) {
+			if (auto done = readPolygons(now.node, matrix, below); !done) {
 				return done;
 			}
 			const std::size_t prototype = prototypes ? le32(entry_, now.node + kPrototype) : 0;
 			if (prototype != 0) {
-				if (auto done = readTree(prototype, matrix, false, false); !done) {
+				if (auto done = readTree(prototype, matrix, false, false, below); !done) {
 					return done;
 				}
 			}
@@ -72,7 +74,7 @@ public:
 				return std::unexpected(corrupt("node tree"));
 			}
 			for (const std::size_t child : *children | std::views::reverse) {
-				pending.push_back({child, now.depth + 1, matrix});
+				pending.push_back({child, now.depth + 1, matrix, below});
 			}
 		}
 		return {};
@@ -92,7 +94,7 @@ private:
 		return true;
 	}
 
-	std::expected<void, Error> readPolygons(std::size_t node, const Matrix &m) {
+	std::expected<void, Error> readPolygons(std::size_t node, const Matrix &m, std::uint32_t below) {
 		const auto list = node::readList(entry_, node + kPolygons);
 		if (!list) {
 			return std::unexpected(list.error());
@@ -109,7 +111,7 @@ private:
 			if (!spend(kPolygon + kCorner * count)) {
 				return std::unexpected(corrupt("polygons shared by nodes"));
 			}
-			CollisionPolygon out{{}, word >> 10 & 0x3F};
+			CollisionPolygon out{{}, word >> 10 & 0x3F, below};
 			for (std::size_t i = 0; i < count; ++i) {
 				std::array<float, 3> own{}, placed{};
 				for (std::size_t k = 0; k < 3; ++k) {
@@ -133,15 +135,15 @@ private:
 	static constexpr float kFar = 1e6f;
 
 	std::span<const std::byte> entry_;
-	const std::set<std::uint32_t> &hide_;
+	const std::set<std::uint32_t> &hide_, &apart_;
 	std::size_t budget_;
 };
 
 }  // namespace
 
 std::expected<std::vector<CollisionPolygon>, Error> parseCollision(std::span<const std::byte> entry, const std::vector<Part> &parts,
-																   const std::set<std::uint32_t> &hide) {
-	Reader reader(entry, hide);
+																   const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) {
+	Reader reader(entry, hide, apart);
 	for (const Part &part : parts) {
 		if (const auto world = findWorld(entry, part)) {
 			if (auto done = reader.readTree(*world, node::kIdentity, true, true); !done) {

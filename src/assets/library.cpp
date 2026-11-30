@@ -592,7 +592,18 @@ std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> Library::pla
 	return std::move((*level)->places);
 }
 
-std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(const std::string &file, std::size_t index) {
+std::expected<std::map<std::uint32_t, formats::Apart>, Error> Library::apart(const std::string &file, std::size_t index, const std::set<std::uint32_t> &nodes) {
+	const auto data = read(file, index);
+	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
+	std::map<std::string, int> refused;
+	auto level = parts ? formats::parseLevel(*data, *parts, hiddenAtStart(file, refused), nodes) : std::unexpected(parts.error());
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	return *level ? std::move((*level)->apart) : std::map<std::uint32_t, formats::Apart>{};
+}
+
+std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(const std::string &file, std::size_t index, const std::set<std::uint32_t> &apart) {
 	const auto data = read(file, index);
 	if (!data) {
 		return std::unexpected(data.error());
@@ -602,7 +613,7 @@ std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(
 		return std::unexpected(parts.error());
 	}
 	std::map<std::string, int> refused;
-	return formats::parseCollision(*data, *parts, hiddenAtStart(file, refused));
+	return formats::parseCollision(*data, *parts, hiddenAtStart(file, refused), apart);
 }
 
 std::expected<std::string, Error> Library::discId() { return vfs::discId(*tree_); }
@@ -836,6 +847,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 		asset.placements = (*level)->placements.size();
 		asset.objects = (*level)->earlyObjects.size() + (*level)->objects.size();
 		asset.hidden = (*level)->hidden;
+		asset.apart = std::move((*level)->apart);
 	} else {
 		for (const std::size_t offset : order) {
 			add(offset, nullptr);

@@ -108,6 +108,8 @@ void testRead() {
 
 	const auto hidden = parseCollision(makeEntry(), makeParts(), {0xB});
 	check(hidden && hidden->size() == 1 && hidden->front().material == 12, "hidden, with what is below it");
+	const auto kept = parseCollision(makeEntry(), makeParts(), {0xB}, {0xB});
+	check(kept && kept->size() == 2 && (*kept)[0].below == 0 && (*kept)[1].below == 0xB, "or kept, as what is below it");
 	auto parts = makeParts();
 	parts[1].hash = 5;
 	const auto none = parseCollision(makeEntry(), parts);

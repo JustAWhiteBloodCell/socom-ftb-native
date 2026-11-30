@@ -8,7 +8,7 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kHeader = 0x50, kAnimation = 0x68, kBlock = 0x1C;
+constexpr std::size_t kHeader = 0x50, kAnimation = 0x68, kBlock = 0x1C, kObject = 8;
 // Of the block's second word and the script's: how it starts.
 constexpr std::uint32_t kStartsWithScript = 2, kStartsWhenLoaded = 1;
 constexpr std::size_t kDeepest = 32;
@@ -146,6 +146,15 @@ std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
 				return std::unexpected(corrupt("symbol"));
 			}
 			script.symbols.push_back(le32(entry, symbols + 4 * number));
+		}
+		const std::size_t objects = le32(entry, at + 0x44), objectCount = std::to_integer<std::size_t>(entry[at + 0x3A]);
+		if (objectCount != 0 && !node::fits(entry, objects, kObject * objectCount)) {
+			return std::unexpected(corrupt("objects"));
+		}
+		for (std::size_t i = 0; i < objectCount; ++i) {
+			// What else an object has is not known.
+			const std::size_t symbol = std::to_integer<std::size_t>(entry[objects + kObject * i + 1]);
+			script.objects.push_back(symbol < script.symbols.size() ? script.symbols[symbol] : 0);
 		}
 		// The low byte says which of its symbols is its name.
 		const std::size_t named = le32(entry, at) & 0xFF;

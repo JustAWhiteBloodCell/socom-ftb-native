@@ -76,6 +76,50 @@ void steps(const Ground &ground, State &state, const Input &input, int count) {
 	}
 }
 
+void testTurned() {
+	// A door from the hinge at 0 to 20 along x; its y is up. A right-handed quarter takes x to -z.
+	const formats::CollisionPolygon door{{{20, 0, 0}, {0, 0, 0}, {0, 100, 0}, {20, 100, 0}}, 12, 7};
+	Ground ground(std::vector{plane(0), door});
+	const auto across = [&] { return ground.open({10, 10, 5}, {10, 10, -5}) < 1 || ground.open({10, 10, -5}, {10, 10, 5}) < 1; };
+	const auto aside = [&] { return ground.open({5, 10, -10}, {-5, 10, -10}) < 1 || ground.open({-5, 10, -10}, {5, 10, -10}) < 1; };
+	check(across() && !aside(), "closed");
+	const Ground::Turn open{7, {0, 0, 0}, {0, 1, 0}, 1.5707963f};
+	ground.turn({open});
+	check(!across() && aside(), "open");
+	Ground other(std::vector{plane(0), door});
+	for (int i = 0; i < 10; ++i) {
+		other.turn({{7, {0, 0, 0}, {0, 1, 0}, 0.1f * static_cast<float>(i)}});
+	}
+	other.turn({open});
+	const auto one = ground.struck({5, 10, -10}, {-5, 10, -10}), two = other.struck({5, 10, -10}, {-5, 10, -10});
+	check(one.has_value() == two.has_value() && (!one || (one->part == two->part && one->normal == two->normal)), "the same whatever was before");
+	ground.turn({});
+	check(across() && !aside(), "closed again");
+	ground.turn({{9, {}, {0, 1, 0}, 1}});
+	check(across(), "another node");
+	const Vector p = Ground::turned({1, {1, 0, 0}, {0, 1, 0}, 1.5707963f}, {1, 3, 1});
+	check(close(p[0], 2, 1e-4f) && close(p[1], 3, 1e-4f) && close(p[2], 0, 1e-4f), "z to x");
+}
+
+void testWithout() {
+	std::vector<formats::CollisionPolygon> polygons{plane(0), plane(50), wall(0, 0, 20)};
+	polygons[1].below = 7;
+	polygons[2].below = 8;
+	Ground ground(polygons);
+	const auto high = [&] { return ground.support(40, 40, 100)->feet; };
+	const Vector from{0, 10, 30}, to{0, 10, -30};
+	const bool walled = ground.open(from, to) < 1;
+	check(close(high(), 50, 0.1f), "a floor of a node");
+	ground.without({7});
+	check(close(high(), 0, 0.1f) && (ground.open(from, to) < 1) == walled, "is gone, and nothing else");
+	ground.without({7, 8});
+	check(ground.open(from, to) >= 1, "both");
+	ground.without({});
+	check(close(high(), 50, 0.1f) && (ground.open(from, to) < 1) == walled, "and there again");
+	ground.without({0});
+	check(close(high(), 50, 0.1f) && ground.support(40, 40, 10).has_value(), "what is of no node stays");
+}
+
 void testSupport() {
 	const Ground flat(std::vector{plane(5)});
 	const auto plain = flat.support(1, 2, 100);
@@ -793,6 +837,8 @@ void testSave() {
 	state.blasts = {{9, 10, 11}};
 	state.charges = {{12, 13}};
 	state.handled = {14};
+	state.switched = {{15, false}};
+	state.turned = {{16, 17, 18, 19, 20}};
 	const auto bytes = save(state, origin);
 	const auto back = load(bytes, origin);
 	check(back && *back == state, back ? "saved and loaded" : back.error());
@@ -817,7 +863,7 @@ void testSave() {
 		[](State &s) { ++s.player.grenades[0]; }, [](State &s) { ++s.player.grenades[1]; }, [](State &s) { ++s.player.medkits; }, [](State &s) { ++s.player.parts[5]; }, [](State &s) { ++s.player.armour[0]; },
 		[](State &s) { s.thrown.clear(); }, [](State &s) { s.thrown.push_back({}); }, [](State &s) { ++s.thrown[0].sort; }, [](State &s) { ++s.thrown[0].position[1]; }, [](State &s) { ++s.thrown[0].velocity[2]; },
 		[](State &s) { ++s.thrown[0].left; }, [](State &s) { s.blasts.clear(); }, [](State &s) { ++s.blasts[0][2]; }, [](State &s) { s.player.acting = Act::Photo; }, [](State &s) { ++s.player.actingOn; }, [](State &s) { ++s.player.actingLeft; }, [](State &s) { ++s.player.tapHeld; }, [](State &s) { s.player.heldCircle = false; }, [](State &s) { s.player.binoculars = false; },
-		[](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
+		[](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { s.turned.clear(); }, [](State &s) { ++s.turned[0].node; }, [](State &s) { ++s.turned[0].angle; }, [](State &s) { ++s.turned[0].by; }, [](State &s) { ++s.turned[0].time; }, [](State &s) { ++s.turned[0].left; }, [](State &s) { s.switched.clear(); }, [](State &s) { ++s.switched[0].node; }, [](State &s) { s.switched[0].shown = true; }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
 		[](State &s) { ++s.people[0].parts[0]; }, [](State &s) { ++s.people[0].parts[5]; }, [](State &s) { ++s.people[1].armour[0]; }, [](State &s) { ++s.people[0].armour[5]; },
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
@@ -895,7 +941,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (40 + 48 + 74) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (40 + 48 + 74) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 5 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -903,7 +949,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 5 + 4 + 4) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;
@@ -928,6 +974,8 @@ void testSave() {
 
 int main() {
 	testSupport();
+	testWithout();
+	testTurned();
 	testClear();
 	testStick();
 	testTurn();

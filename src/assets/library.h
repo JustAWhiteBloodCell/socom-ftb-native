@@ -60,6 +60,7 @@ struct Asset {
 	std::size_t placements = 0;  // of a level
 	std::size_t objects = 0;     // of a level: shown scene nodes with a mesh
 	std::size_t hidden = 0;      // and those that are hidden
+	std::map<std::uint32_t, formats::Apart> apart;  // of a level: the nodes that were asked for
 	std::size_t missingTextures = 0;
 	std::optional<formats::Fog> fog;  // of a level
 	std::vector<Piece> pieces;
@@ -101,7 +102,7 @@ public:
 	[[nodiscard]] std::expected<std::vector<EntryInfo>, Error> entries(const std::string &file);
 	// A level as its file lays it out, all meshes of any other entry, or only one mesh, where it is. A texture is looked for in the entry, then in its file, then
 	// on the whole disc: the same hash can name different images in different files.
-	// atStart: hide what a mission there starts without, as far as its files tell. apart: nodes of a level by their hashes, whose batches are to tell that they are theirs.
+	// atStart: hide what a mission there starts without, as far as its files tell. apart: nodes of a level by their hashes, whose batches are to tell that they are theirs; they are there though they are hidden.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
 												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true, const std::set<std::uint32_t> &apart = {});
 
@@ -151,8 +152,10 @@ public:
 	// Where the named nodes of a level are.
 	[[nodiscard]] std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> places(const std::string &file, std::size_t index);
 
+	// The nodes of a level of these that are there.
+	[[nodiscard]] std::expected<std::map<std::uint32_t, formats::Apart>, Error> apart(const std::string &file, std::size_t index, const std::set<std::uint32_t> &nodes);
 	// What is collided with in a level, without what a mission there starts without.
-	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index);
+	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index, const std::set<std::uint32_t> &apart = {});
 
 	// The disc's ID, such as UCUS-00000.
 	[[nodiscard]] std::expected<std::string, Error> discId();
