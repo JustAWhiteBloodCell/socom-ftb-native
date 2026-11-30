@@ -1,6 +1,6 @@
 # Overrides: files that are taken in place of the disc's
 
-Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 2 and 3 of section 9 and of step 1 the interface, `FileSource` and `assets/interface` (not yet `assets/library`), as `src/overrides` and `disc_overrides`, which lists a folder. **No game program takes overrides yet**: that waits for the fingerprint in saved states (step 4). Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
+Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 1 to 4 of section 9, as `src/overrides` and `disc_overrides`, which lists a folder. `socom_play` and `socom_menu` take whole files; the viewer does not yet, and content is not parsed at the start (step 5), so a malformed file shows when it is read. The campaign that the menus keep does not know about overrides. F1 shows the sets, not single files. Not on Windows. Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
 request was read: the disc image, ISO or CSO.
 
 In one sentence: a file at the right path in a folder on your machine is taken instead of the disc's, and a *directory* with the name of an archive

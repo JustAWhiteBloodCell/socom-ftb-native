@@ -16,6 +16,7 @@
 #include "hud_input.h"
 #include "hud_view.h"
 #include "overlay.h"
+#include "overrides/open.h"
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "formats/names.h"
@@ -39,7 +40,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--page map|pause] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
@@ -51,6 +52,8 @@ const char *const kUsage =
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
 	"  up and down, Enter or X. G (circle) opens the orders for the teammate: the arrows, Enter or X, and G again. --page map|pause|team shows one in the picture.\n"
+	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
+	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
@@ -239,6 +242,7 @@ int main(int argc, char **argv) {
 	std::optional<std::array<float, 4>> at;
 	std::optional<std::uint64_t> seed = 1;
 	auto settings = render::Settings::enhanced();
+	overrides::Choice files;
 	for (int i = 1; i < argc; ++i) {
 		const std::string arg = argv[i];
 		if (arg == "--at" && i + 4 < argc) {
@@ -276,6 +280,8 @@ int main(int argc, char **argv) {
 			picture = argv[++i];
 		} else if (arg == "--mode" && i + 1 < argc) {
 			settings = std::strcmp(argv[++i], "accurate") == 0 ? render::Settings::accurate() : render::Settings::enhanced();
+		} else if (overrides::take(files, argc, argv, i)) {
+			continue;
 		} else if (image.empty() && !arg.starts_with("--")) {
 			image = arg;
 		} else if (levelText.empty() && !arg.starts_with("--")) {
@@ -292,15 +298,18 @@ int main(int argc, char **argv) {
 	if (!store) {
 		return fail(store.error());
 	}
-	auto opened = assets::Library::open(image, std::move(*store));
+	auto opened = overrides::open(image, files);
 	if (!opened) {
 		return fail(opened.error().message);
 	}
-	assets::Library &library = **opened;
-	const auto id = library.discId();
+	for (const std::string &line : overrides::describe(*opened)) {
+		std::fprintf(stderr, "%s\n", line.c_str());
+	}
+	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
+	assets::Library &library = *owned;
 	const auto levelFile = findFile(library, levelText, true);
-	if (!id || !levelFile) {
-		return fail(!id ? id.error().message : "no level has \"" + levelText + "\" in its path");
+	if (!levelFile) {
+		return fail("no level has \"" + levelText + "\" in its path");
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
 	const auto about = library.mission(*levelFile);
@@ -335,7 +344,7 @@ int main(int argc, char **argv) {
 		return fail("mesh " + std::to_string(personMesh + 1) + " of \"" + personText + "\" is no character");
 	}
 	sim::Ground ground(*polygons);
-	const sim::Origin origin{*id, *levelFile};
+	const sim::Origin origin{opened->disc, *levelFile, opened->fingerprint, overrides::setsOf(*opened)};
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
 		const formats::Placing &first = **placing;
@@ -425,7 +434,7 @@ int main(int argc, char **argv) {
 	// Only where there is a mission.
 	std::unique_ptr<apps::HudView> hud;
 	if (showHud && seed && !story.mission.objectives.empty()) {
-		auto view = apps::HudView::open(image, library.store(), library, *levelFile);
+		auto view = apps::HudView::open(library.store(), library, *levelFile);
 		if (!view) {
 			return fail(view.error());
 		}
@@ -568,7 +577,7 @@ int main(int argc, char **argv) {
 		return out;
 	};
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
-		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
+		return apps::Facts{origin.disc + " " + origin.level + (origin.sets.empty() ? "" : ", with " + origin.sets), device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
 						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt, objectives(), sim::over(state)};
 	};
 	const auto clear = [&]() -> std::array<float, 4> {

@@ -1,4 +1,5 @@
 // Plays the menus of Fireteam Bravo 2.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -6,6 +7,7 @@
 #include <fstream>
 
 #include "menu.h"
+#include "overrides/open.h"
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "screen.h"
@@ -16,13 +18,15 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
+	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
+	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  --list tells which movies are open when that changes.\n";
 
 int fail(const std::string &message) {
@@ -75,6 +79,7 @@ struct Options {
 	bool boot = false;
 	bool fresh = false;
 	bool fullscreen = false;
+	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
 	render::Settings settings = render::Settings::enhanced();
 };
@@ -108,6 +113,8 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.fullscreen = true;
 		} else if (arg == "--list") {
 			out.list = true;
+		} else if (overrides::take(out.overrides, argc, argv, i)) {
+			continue;
 		} else if (out.image.empty() && !arg.starts_with("--")) {
 			out.image = arg;
 		} else if (out.movie.empty() && !arg.starts_with("--")) {
@@ -244,7 +251,7 @@ struct Menus {
 
 // Pictures of missions on a screen, from the disc.
 struct Pictures {
-	vfs::IsoTree &tree;
+	vfs::Tree &tree;
 	cache::Store &store;
 	apps::MenuProgram::Pictures shown{};
 
@@ -307,14 +314,24 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 }
 
 // Runs the program that plays missions, which is beside this one, until it ends. True if the mission is won.
-std::expected<bool, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings, bool fullscreen) {
+std::expected<bool, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options) {
 	const char *base = SDL_GetBasePath();
 	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
 #ifdef _WIN32
 	program += ".exe";
 #endif
 	const char *mode = settings == render::Settings::accurate() ? "accurate" : "enhanced";
-	const std::array<const char *, 7> arguments{program.c_str(), image.c_str(), directory.c_str(), "--mode", mode, fullscreen ? "--fullscreen" : nullptr, nullptr};
+	std::vector<std::string> words{program, options.image, directory, "--mode", mode};
+	if (options.fullscreen) {
+		words.push_back("--fullscreen");
+	}
+	// The mission is of what the menus were of.
+	std::ranges::move(overrides::arguments(options.overrides), std::back_inserter(words));
+	std::vector<const char *> arguments;
+	for (const std::string &word : words) {
+		arguments.push_back(word.c_str());
+	}
+	arguments.push_back(nullptr);
 	SDL_Process *process = SDL_CreateProcess(arguments.data(), false);
 	if (process == nullptr) {
 		return std::unexpected("cannot run " + program + ": " + SDL_GetError());
@@ -419,26 +436,29 @@ int main(int argc, char **argv) {
 	if (!options) {
 		return fail(kUsage);
 	}
-	auto image = disc::openDisc(options->image);
-	auto tree = image ? vfs::IsoTree::open(std::move(*image)) : std::unexpected(image.error());
-	if (!tree) {
-		return fail(tree.error().message);
+	const auto opened = overrides::open(options->image, options->overrides);
+	if (!opened) {
+		return fail(opened.error().message);
 	}
+	for (const std::string &line : overrides::describe(*opened)) {
+		std::fprintf(stderr, "%s\n", line.c_str());
+	}
+	vfs::Tree &tree = *opened->tree;
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
 	if (!store) {
 		return fail(store.error());
 	}
-	const auto screens = assets::loadScreens(*tree, *store, "PSP_GAME/USRDIR/RUN/UI_FLASH/FLASH_SP.ZDB");
-	const auto texts = assets::loadTexts(*tree);
+	const auto screens = assets::loadScreens(tree, *store, "PSP_GAME/USRDIR/RUN/UI_FLASH/FLASH_SP.ZDB");
+	const auto texts = assets::loadTexts(tree);
 	if (!screens || !texts) {
 		return fail((!screens ? screens.error() : texts.error()).message);
 	}
-	const auto scripts = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
-	const auto films = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
-	const auto missions = assets::loadMissions(*tree);
-	const auto teams = assets::loadTeams(*tree);
-	const auto variables = assets::loadVariables(*tree);
+	const auto scripts = assets::loadProgram(tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
+	const auto films = assets::loadProgram(tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
+	const auto missions = assets::loadMissions(tree);
+	const auto teams = assets::loadTeams(tree);
+	const auto variables = assets::loadVariables(tree);
 	if (!variables) {
 		return fail(variables.error().message);
 	}
@@ -450,25 +470,21 @@ int main(int argc, char **argv) {
 		return fail("no movie " + options->movie);
 	}
 	if (!options->picture.empty()) {
-		return drawOne(menus, *screens, *options, {*tree, *store});
+		return drawOne(menus, *screens, *options, {tree, *store});
 	}
 	// Not where presses are made up, so that those runs repeat.
 	if (options->presses.empty() && options->frames < 0) {
-		const auto disc = vfs::discId(*tree);
-		if (!disc) {
-			return fail(disc.error().message);
-		}
 		const auto data = user::dataDirectory();
 		if (data) {
 			// Once it was in the cache, which may be cleared.
-			menus.keep(*data / "campaign.save", *directory / "campaign.save", *disc);
+			menus.keep(*data / "campaign.save", *directory / "campaign.save", opened->disc);
 		} else {
 			std::fprintf(stderr, "no directory for the campaign: set XDG_DATA_HOME or HOME, or on Windows LOCALAPPDATA. What is played now is not kept\n");
 		}
 	}
 	render::Settings settings = options->settings;
 	for (;;) {
-		const auto started = play(menus, *screens, settings, {*tree, *store});
+		const auto started = play(menus, *screens, settings, {tree, *store});
 		if (!started) {
 			return fail(started.error());
 		}
@@ -477,8 +493,8 @@ int main(int argc, char **argv) {
 			menus.tell();
 			return 0;
 		}
-		const auto place = assets::findMission(*tree, **started);
-		const auto won = place ? runMission(options->image, *place, settings, options->fullscreen) : std::unexpected(place.error().message);
+		const auto place = assets::findMission(tree, **started);
+		const auto won = place ? runMission(*place, settings, *options) : std::unexpected(place.error().message);
 		if (!won) {
 			std::fprintf(stderr, "%s\n", won.error().c_str());
 		}

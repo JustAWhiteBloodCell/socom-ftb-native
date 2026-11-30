@@ -817,7 +817,7 @@ void testPeople() {
 }
 
 void testSave() {
-	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB"};
+	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB", {1, 2, 3}, "mine"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
@@ -883,8 +883,16 @@ void testSave() {
 		const auto result = load(bad, of);
 		check(!result && result.error().contains(why), what + (result ? " (loaded)" : ": " + result.error()));
 	};
-	refused(bytes, "of disc UCUS-00000", "another disc", {"UCUS-11111", origin.level});
-	refused(bytes, "LEVEL/FILE.ZDB, not of", "another level", {origin.disc, "OTHER"});
+	refused(bytes, "of disc UCUS-00000", "another disc", {"UCUS-11111", origin.level, origin.overrides, origin.sets});
+	refused(bytes, "LEVEL/FILE.ZDB, not of", "another level", {origin.disc, "OTHER", origin.overrides, origin.sets});
+	refused(bytes, "saved with mine; now without overrides", "without the overrides", {origin.disc, origin.level});
+	refused(bytes, "saved with mine; now with theirs", "other overrides", {origin.disc, origin.level, {4}, "theirs"});
+	refused(bytes, "which have changed", "the same overrides, changed", {origin.disc, origin.level, {4}, origin.sets});
+	refused(save(state, {origin.disc, origin.level}), "saved without overrides; now with mine", "overrides where there were none", origin);
+	auto last = origin;
+	last.overrides[31] = 1;
+	refused(bytes, "which have changed", "the last byte counts", last);
+	check(load(bytes, {origin.disc, origin.level, origin.overrides, "renamed"}) == state, "what they are called does not count");
 	auto bad = bytes;
 	bad[0] = std::byte{0};
 	refused(bad, "not a saved state", "another file", origin);

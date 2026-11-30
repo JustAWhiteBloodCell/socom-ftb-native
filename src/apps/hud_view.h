@@ -17,8 +17,8 @@ namespace socom::apps {
 // The HUD of a mission over its picture. Only looks at the state.
 class HudView {
 public:
-	// image: the disc again. level: the file with the mission's level. library must not go before it.
-	[[nodiscard]] static std::expected<std::unique_ptr<HudView>, std::string> open(const std::string &image, cache::Store store, assets::Library &library, const std::string &level);
+	// level: the file with the mission's level. library must not go before it.
+	[[nodiscard]] static std::expected<std::unique_ptr<HudView>, std::string> open(cache::Store store, assets::Library &library, const std::string &level);
 
 	// What the HUD is told besides the state.
 	struct Seen {

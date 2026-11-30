@@ -26,13 +26,17 @@ std::expected<std::unique_ptr<Library>, Error> Library::open(const std::string &
 	if (!tree) {
 		return std::unexpected(tree.error());
 	}
+	return over(std::make_unique<vfs::IsoTree>(std::move(*tree)), std::move(store));
+}
+
+std::unique_ptr<Library> Library::over(std::unique_ptr<vfs::Tree> tree, cache::Store store) {
 	store.prune({{convert::kTextureConverter}});
-	return std::unique_ptr<Library>(new Library(std::move(*tree), std::move(store)));
+	return std::unique_ptr<Library>(new Library(std::move(tree), std::move(store)));
 }
 
 std::vector<std::string> Library::files() const {
 	std::vector<std::string> out;
-	for (const auto &[key, entry] : tree_.entries()) {
+	for (const auto &[key, entry] : tree_->entries()) {
 		if (key.ends_with(".zdb")) {
 			out.push_back(entry.path);
 		}
@@ -41,11 +45,11 @@ std::vector<std::string> Library::files() const {
 }
 
 std::expected<std::vector<EntryInfo>, Error> Library::entries(const std::string &file) {
-	const vfs::Entry *found = tree_.find(file);
+	const vfs::Entry *found = tree_->find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
 	}
-	formats::FileSource source(tree_, *found);
+	formats::FileSource source(*tree_, *found);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
 		return std::unexpected(zdb.error());
@@ -61,11 +65,11 @@ std::expected<std::vector<EntryInfo>, Error> Library::entries(const std::string 
 }
 
 std::expected<std::vector<std::byte>, Error> Library::read(const std::string &file, std::size_t index) {
-	const vfs::Entry *found = tree_.find(file);
+	const vfs::Entry *found = tree_->find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
 	}
-	formats::FileSource source(tree_, *found);
+	formats::FileSource source(*tree_, *found);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
 		return std::unexpected(zdb.error());
@@ -143,11 +147,11 @@ convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Ma
 }
 
 std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const std::string &file, std::string_view type) {
-	const vfs::Entry *found = tree_.find(file);
+	const vfs::Entry *found = tree_->find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
 	}
-	formats::FileSource source(tree_, *found);
+	formats::FileSource source(*tree_, *found);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
 		return std::unexpected(zdb.error());
@@ -612,13 +616,13 @@ std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(
 	return formats::parseCollision(*data, *parts, hiddenAtStart(file, refused), apart);
 }
 
-std::expected<std::string, Error> Library::discId() { return vfs::discId(tree_); }
+std::expected<std::string, Error> Library::discId() { return vfs::discId(*tree_); }
 
 const formats::Animations &Library::animations() {
 	if (!animations_) {
 		animations_.emplace();
 		for (const std::string &file : files()) {
-			formats::FileSource source(tree_, *tree_.find(file));
+			formats::FileSource source(*tree_, *tree_->find(file));
 			const auto zdb = formats::Zdb::open(source);
 			for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
 				const auto data = entry.typeName() == "BONE" && !entry.dependency ? zdb->load(entry) : std::unexpected(Error{});
@@ -657,7 +661,7 @@ const std::expected<formats::AnimationSet, Error> &Library::animationSet() {
 		return *animationSet_;
 	}
 	for (const std::string &file : files()) {
-		formats::FileSource source(tree_, *tree_.find(file));
+		formats::FileSource source(*tree_, *tree_->find(file));
 		const auto zdb = formats::Zdb::open(source);
 		for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
 			if (entry.typeName() == "ANMS" && !entry.dependency) {
@@ -675,7 +679,7 @@ std::set<std::uint32_t> Library::hiddenAtStart(const std::string &file, std::map
 		if (directoryOf(candidate) != directoryOf(file)) {
 			continue;
 		}
-		formats::FileSource source(tree_, *tree_.find(candidate));
+		formats::FileSource source(*tree_, *tree_->find(candidate));
 		const auto zdb = formats::Zdb::open(source);
 		if (!zdb) {
 			++refused[zdb.error().message];
@@ -701,7 +705,7 @@ const std::pair<std::string, formats::Universe> *Library::universeFor(const std:
 	if (!universes_) {
 		universes_.emplace();
 		for (const std::string &candidate : files()) {
-			formats::FileSource source(tree_, *tree_.find(candidate));
+			formats::FileSource source(*tree_, *tree_->find(candidate));
 			const auto zdb = formats::Zdb::open(source);
 			if (!zdb) {
 				continue;

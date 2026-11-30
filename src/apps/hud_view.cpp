@@ -33,7 +33,7 @@ constexpr float kListLeft = 23, kListTop = 42, kListStep = 12, kStarLeft = 5, kS
 // How the game sees the scene: from so far along z, and scaled so.
 constexpr float kEye = 298, kAcross = 1.571045f, kUpward = 2.7724f;
 
-std::expected<std::vector<std::byte>, formats::Error> entryOf(vfs::IsoTree &tree, const std::string &file, std::string_view type) {
+std::expected<std::vector<std::byte>, formats::Error> entryOf(vfs::Tree &tree, const std::string &file, std::string_view type) {
 	const vfs::Entry *found = tree.find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(formats::Error{disc::ErrorCode::OutOfRange, file + ": no such file on the disc"});
@@ -133,15 +133,11 @@ std::optional<Place> placeOf(const sim::Story &story, const sim::State &state, s
 
 }  // namespace
 
-std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::string &image, cache::Store store, assets::Library &library, const std::string &level) {
-	auto disc = disc::openDisc(image);
-	auto tree = disc ? vfs::IsoTree::open(std::move(*disc)) : std::unexpected(disc.error());
-	if (!tree) {
-		return std::unexpected(tree.error().message);
-	}
+std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store store, assets::Library &library, const std::string &level) {
+	vfs::Tree &tree = library.tree();
 	std::unique_ptr<HudView> out(new HudView());
-	auto screens = assets::loadScreens(*tree, store, std::string(kMovies));
-	auto texts = assets::loadTexts(*tree);
+	auto screens = assets::loadScreens(tree, store, std::string(kMovies));
+	auto texts = assets::loadTexts(tree);
 	if (!screens || !texts) {
 		return std::unexpected((!screens ? screens.error() : texts.error()).message);
 	}
@@ -154,7 +150,7 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 	out->hud_ = std::move(*made);
 	const std::string directory = level.substr(0, level.rfind('/') + 1);
 	for (const char *file : {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}) {
-		const auto entry = entryOf(*tree, directory + file, "MSNv");
+		const auto entry = entryOf(tree, directory + file, "MSNv");
 		const auto signs = entry ? formats::parseCallsigns(*entry) : std::unexpected(entry.error());
 		for (const formats::Callsign &one : signs ? *signs : std::vector<formats::Callsign>{}) {
 			out->names_.emplace(one.type, std::string(out->texts_->find(one.text).value_or(std::string_view{})));
@@ -166,11 +162,11 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 		if (!signs) {
 			continue;
 		}
-		const auto areas = entryOf(*tree, directory + file, "AIMm"), story = entryOf(*tree, directory + file, "MSNd");
+		const auto areas = entryOf(tree, directory + file, "AIMm"), story = entryOf(tree, directory + file, "MSNd");
 		auto maps = areas ? formats::parseLineMaps(*areas) : std::unexpected(areas.error());
 		auto objectives = story ? formats::parseObjectiveTexts(*story) : std::unexpected(story.error());
 		const auto mission = story ? formats::missionOf(*story) : std::unexpected(story.error());
-		const auto cards = assets::loadMissions(*tree);
+		const auto cards = assets::loadMissions(tree);
 		if (!maps || !objectives || !mission || !cards) {
 			return std::unexpected((!maps ? maps.error() : !objectives ? objectives.error() : !mission ? mission.error() : cards.error()).message);
 		}
@@ -198,7 +194,7 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 		}
 		out->orders_[i] = std::string(out->texts_->find(kOrders[i]).value_or(std::string_view{}));
 	}
-	const auto entry = entryOf(*tree, std::string(kModels), "ASST");
+	const auto entry = entryOf(tree, std::string(kModels), "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(entry.error());
 	for (std::size_t i = 0; parts && i < kStars.size(); ++i) {
 		auto star = textureOf(store, *entry, *parts, formats::nameHash(kStars[i]));
