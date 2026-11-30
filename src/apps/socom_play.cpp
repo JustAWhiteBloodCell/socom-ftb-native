@@ -11,6 +11,7 @@
 #include "chase.h"
 #include "crowd.h"
 #include "drawable.h"
+#include "hud_view.h"
 #include "overlay.h"
 #include "platform/controls.h"
 #include "platform/window.h"
@@ -24,20 +25,22 @@ using namespace socom;
 
 namespace {
 
+const std::uint32_t kTeammateName = formats::nameHash("able2");
+
 int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
 	return 1;
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--overlay] [--no-hud] [--frames N] [--do STEPS,X,Y,BUTTONS]... [--picture OUT.ppm]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
 	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
 	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
-	"  where the player is and what is switched on; --overlay starts with it.\n"
+	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance) and D (look around), or - for none.\n";
 
@@ -131,6 +134,8 @@ struct Scenery {
 		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
 	}
 
+	void cover(apps::HudView &hud) { hud.draw(vertices, indices, batches); }
+
 	// Over everything that update drew.
 	void cover(const apps::Flat &flat) {
 		const auto base = static_cast<std::uint32_t>(vertices.size()), first = static_cast<std::uint32_t>(indices.size());
@@ -150,7 +155,7 @@ struct Scenery {
 
 int main(int argc, char **argv) {
 	long frames = -1;
-	bool overlay = false;
+	bool overlay = false, showHud = true;
 	std::vector<std::pair<int, sim::Input>> script;
 	std::string image, levelText, picture, personText;
 	std::size_t personMesh = 0;
@@ -170,6 +175,8 @@ int main(int argc, char **argv) {
 		} else if (arg == "--people" && i + 1 < argc) {
 			const std::string text = argv[++i];
 			seed = text == "none" ? std::nullopt : std::optional<std::uint64_t>(std::strtoull(text.c_str(), nullptr, 10));
+		} else if (arg == "--no-hud") {
+			showHud = false;
 		} else if (arg == "--overlay") {
 			overlay = true;
 		} else if (arg == "--frames" && i + 1 < argc) {
@@ -259,9 +266,8 @@ int main(int argc, char **argv) {
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
-		constexpr std::string_view kTeammate = "able2";
 		const auto type = library.teammate(*levelFile);
-		const auto there = library.start(*levelFile, formats::nameHash(kTeammate));
+		const auto there = library.start(*levelFile, kTeammateName);
 		if (!there) {
 			return fail(there.error().message);
 		}
@@ -269,7 +275,7 @@ int main(int argc, char **argv) {
 			const formats::Placing &first = **there;
 			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
 			// The first after the player, as in the game.
-			sim::Person mate{formats::nameHash(kTeammate), *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
+			sim::Person mate{kTeammateName, *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
 			mate.asleep = false;
 			state.people.insert(state.people.begin(), mate);
 		}
@@ -284,6 +290,15 @@ int main(int argc, char **argv) {
 		}
 	};
 	gather();
+	// Only where there is a mission.
+	std::unique_ptr<apps::HudView> hud;
+	if (showHud && seed && !story.mission.objectives.empty()) {
+		auto view = apps::HudView::open(image, library.store(), library, *levelFile);
+		if (!view) {
+			return fail(view.error());
+		}
+		hud = std::move(*view);
+	}
 	apps::Character character(library, std::move(*person));
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
@@ -299,6 +314,14 @@ int main(int argc, char **argv) {
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		crowd.step(sim::rules::kStep);
+		if (hud) {
+			const float push = std::min(std::hypot(sim::deflection(input.stickX), sim::deflection(input.stickY)), 1.f);
+			const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
+			if (const auto done = hud->step(state, push, mate == state.people.end() ? nullptr : &*mate); !done) {
+				std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
+				hud.reset();
+			}
+		}
 		// As fast as a change of stance takes.
 		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
@@ -335,6 +358,9 @@ int main(int argc, char **argv) {
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
+		if (const auto done = hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{}; !done) {
+			return fail(done.error().message);
+		}
 		advance({});
 		for (const auto &[count, input] : script) {
 			for (int i = 0; i < count; ++i) {
@@ -344,6 +370,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), seen, 0);
+		if (hud && showHud) {
+			scenery->cover(*hud);
+		}
 		if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
@@ -375,6 +404,9 @@ int main(int argc, char **argv) {
 	std::optional<Scenery> scenery;
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		scenery.reset();
+		if (hud) {
+			hud->release();
+		}
 		auto made = render::Renderer::create((*window)->device(), settings);
 		if (!made) {
 			return std::unexpected(made.error());
@@ -385,7 +417,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(drawn.error());
 		}
 		scenery.emplace(std::move(*drawn));
-		return {};
+		return hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{};
 	};
 	if (auto done = remake(); !done) {
 		return fail(done.error().message);
@@ -413,6 +445,7 @@ int main(int argc, char **argv) {
 			switch (event.key.key) {
 			case SDLK_ESCAPE: return 0;
 			case SDLK_F1: overlay = !overlay; break;
+			case SDLK_H: showHud = !showHud; break;
 			case SDLK_1: speed = 0.5f; break;
 			case SDLK_2: speed = 1; break;
 			case SDLK_3: speed = 2; break;
@@ -465,6 +498,9 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
 		scenery->update(*level, character.model(state.player), others(camera), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		if (hud && showHud) {
+			scenery->cover(*hud);
+		}
 		if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts((*window)->device(), *renderer, camera, speed, rate))));
 		}

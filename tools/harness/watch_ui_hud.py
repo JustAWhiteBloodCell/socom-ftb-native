@@ -8,7 +8,7 @@ import struct
 import sys
 
 from psp import HarnessError, launch
-from watch_gameplay_common import CROUCH, PLAYER, PRONE, STAND, yaw
+from watch_gameplay_common import CROUCH, PLAYER, PRONE, STAND, position, yaw
 from watch_ui_common import (PLAIN, RECTANGLES, TEXTURED, TRIANGLES, Claims, entries, frame, interface, libraries, loaded,
                              movie, movies_drawn, stick, u32)
 
@@ -139,6 +139,48 @@ def main(disc, directory):
         claims.check(all(abs(math.remainder(r - (math.pi - y), math.tau)) < 0.01 for y, r in turned), "the dial is turned by pi less the player's yaw")
         claims.check(max(y for y, _ in turned) - min(y for y, _ in turned) > 0.5 and
                      not all(abs(math.remainder(r - (math.pi + y), math.tau)) < 0.01 for y, r in turned), "control: not pi and the yaw, over turns that differ")
+
+        # How fast it opens, by stance and by how far the stick is, and how clear it is. 18 to 19 at full stick, by the dead zone's share at less.
+        for state, push, speed, most in ((STAND, 1, 18, 16.5), (STAND, 0.7, 18 * 0.625, 16.5), (STAND, 0.4, 18 * 0.25, 16.5), (PRONE, 1, 31, 11)):
+            begin(psp, state, 300_000)
+            stick(psp, 0, push)
+            psp.run_for(120_000)
+            a, at = spread(models(psp)), psp.status()["us"]
+            psp.run_for(120_000)
+            b, later = spread(models(psp)), psp.status()["us"]
+            found = (b - a) / (later - at) * 1e6
+            claims.check(abs(found - speed) < 0.06 * speed, f"stick {push} in {state.stem}: {found:.1f} a second, {speed:.1f} expected")
+            psp.run_for(1_400_000)
+            if push == 1:
+                claims.check(abs(spread(models(psp)) - most) < 0.01, f"and at most {spread(models(psp))}")
+        begin(psp, STAND, 300_000)
+        stick(psp, 0, 1)
+        fits, seen = True, set()
+        for _ in range(12):
+            ticks = [d for d in frame(psp) if abs(d.view[11] - HUD_DEPTH) < 1 and d.form == 0x1A2][4:]
+            s, alpha = max(abs(d.view[9]) + abs(d.view[10]) for d in ticks), {d.state["93"] if "93" in d.state else d.state[93] for d in ticks}
+            fits &= len(alpha) == 1 and abs(min(255, 255 * (0.2 + 0.069 * (s - REST))) - min(alpha)) < 2
+            seen |= alpha
+            psp.run_for(50_000)
+        claims.check(fits and len(seen) > 5, f"their light's alpha is 0.2 and 0.069 for each unit they are apart: {sorted(seen)}")
+
+        # The teammate's sign, with the teammate put somewhere.
+        fits, shown, control = True, [], 0
+        for dx, dz in ((0, 30), (40, 0), (-60, 20), (0, 100), (150, 0), (-30, -30), (0, 5)):
+            begin(psp, STAND, 200_000)
+            place = position(psp)
+            psp.write(mate + 0x18, struct.pack("<3f", place[0] + dx, place[1], place[2] + dz))
+            psp.run_for(60_000)
+            there, place = struct.unpack("<3f", psp.read(mate + 0x18, 12)), position(psp)
+            away, angle = math.hypot(there[0] - place[0], there[2] - place[2]), yaw(psp) - math.atan2(there[0] - place[0], there[2] - place[2])
+            views = models(psp)
+            x, y = (b - a for a, b in zip(views[0][9:11], views[2][9:11]))
+            r = max(away, 30) * 23 / 300
+            fits &= away < 25 and abs(math.hypot(x, y) - r) < 0.03 or abs(x - r * math.sin(angle)) < 0.05 and abs(y - r * math.cos(angle)) < 0.05
+            control += abs(x + r * math.sin(angle)) < 0.05 and abs(y - r * math.cos(angle)) < 0.05
+            shown.append(round(math.hypot(x, y), 2))
+        claims.check(fits, f"the teammate's sign is at 23/300 of their distance, at least 2.3, in their direction: {shown}")
+        claims.check(control < 3, f"control: not mirrored, {control}")
 
         # A text that fades in and out: one key of the movie a game frame, whatever the frame took.
         begin(psp)

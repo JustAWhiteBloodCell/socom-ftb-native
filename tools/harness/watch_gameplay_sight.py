@@ -42,8 +42,8 @@ def floor_at(mission, x, z, like):
     return y if y is not None and abs(y - like) < 6 and mission.room(x, z, y) > 4 else None
 
 
-def settled(psp, directory, state, path, claims):
-    """A mission in which one enemy is left, stands still and has not seen the player, who is behind it."""
+def settled(psp, directory, state, path, claims, keep=0):
+    """A mission in which one enemy is left (and as many others as asked, the nearest), stands still and has not seen the player, who is behind it."""
     psp.load(state)
     stick(psp)
     psp.run_for(300_000)
@@ -62,10 +62,11 @@ def settled(psp, directory, state, path, claims):
                      if floor_at(mission, there[0] + d * math.sin(turn + a), there[2] + d * math.cos(turn + a), there[1]) is not None), None)
         if spot is None:
             continue
-        for other in range(7, max(mission.indices.values()) + 1):
-            if other != index:
-                mission.kill(other)
-                psp.run_for(20_000)
+        others = sorted((i for i in range(7, max(mission.indices.values()) + 1) if i != index), key=lambda i: math.dist(mission.where(i), there))
+        for other in others[keep:]:
+            mission.kill(other)
+            psp.run_for(20_000)
+        mission.companions = others[:keep]
         place(mission, spot[0], there[1] + 0.5, spot[1])
         psp.run_for(2_500_000)
         mission.heal()

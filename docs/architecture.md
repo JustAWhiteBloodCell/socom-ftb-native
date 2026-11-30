@@ -20,6 +20,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
 | `script` | Run the scripts of the disc: flow, variables, waits | `formats` |
 | `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
+| `hud` | What is over the picture of a mission: its movies, compass and reticle | `ui`, `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
@@ -122,3 +123,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   asked again in the next step. `formats::parseProgram` refuses scripts that do not nest; a block that runs too long in a step, or too many of them, are stopped and counted.
 - **D44** A mission's scripts and objectives run in the simulation (`sim::step` with a `Story`), which is the `Machine` of its scripts. What is on the disc is no part of the state;
   what `script::State` has, and through its variables how far the objectives are, is. A state that is loaded must fit the story. A command that is not known does nothing and is counted.
+- **D45** The HUD only looks at the simulation. `hud::Hud` gets facts and gives draws; it tells movies what is new, by the game's own numbers, and keeps what they set. What is not
+  known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.

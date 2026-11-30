@@ -30,7 +30,7 @@ its owners and is not covered by the license below.
 | ISO and CSO images, the game's archives | Works |
 | Models, textures, levels with placed objects | Works |
 | Lighting of characters, fog, sky, moving textures, drawing order | Works |
-| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). `socom_menu` plays the menus with keyboard or gamepad: movies open, close and ask by themselves, and 3,205 of 3,210 frames of six walks are drawn as in PPSSPP. Their scripts run, so the campaign opens, and choosing a mission and deploying starts it in `socom_play` ([spec](docs/re/ui-scripts.md)). No films, sound, profiles or network behind them; no HUD |
+| Menus and HUD | Compiled Flash 4 movies ([spec](docs/re/ui-movies.md)). `socom_menu` plays the menus with keyboard or gamepad: movies open, close and ask by themselves, and 3,205 of 3,210 frames of six walks are drawn as in PPSSPP. Their scripts run, so the campaign opens, and choosing a mission and deploying starts it in `socom_play` ([spec](docs/re/ui-scripts.md)). No films, sound, profiles or network behind them. In missions the HUD shows names, health, postures, compass and reticle ([spec](docs/re/ui-hud.md)); ammunition, concealment and actions are empty, and there is no tactical map or pause menu |
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
@@ -80,7 +80,7 @@ tools/play.sh /path/to/disc.iso MOUNTAIN_SP/ISLAND_M
 ```
 
 W A S D to go and turn, Q and E to step aside, C to crouch and lie down, F to look around, Shift for target lock, 1 2 3 for the speed, F5 and F9 to
-save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
+save and load, M for the look, F1 to show or hide where you are and what is switched on (`--overlay` starts with it), H the HUD, Escape to quit. The first run builds it. A gamepad works as on a PSP (written for one, not tried with one).
 
 Play the menus, from the main lobby:
 
