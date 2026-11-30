@@ -44,9 +44,9 @@ def unhurt(mission):
         mission.psp.write(mission.object_at(who) + HEALTH_AT, struct.pack("<f", 1000.0))
 
 
-def beside(mission, node, distances, turns=12, action=USE, most=99, low=-24):
+def beside(mission, node, distances, turns=12, action=USE, most=99, low=-24, place=None):
     """Stands around a node, at the roomiest spots first, and faces it or turns, until using it, or the other action, is offered."""
-    x, y, z = named_node(mission, node)
+    x, y, z = place or named_node(mission, node)
     spots = []
     for away in distances:
         for k in range(16):

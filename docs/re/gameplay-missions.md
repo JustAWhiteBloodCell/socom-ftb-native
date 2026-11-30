@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1.
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -144,7 +144,7 @@ Not looked at: who else's death counts, scripts that fail a mission by themselve
 | An object in the hangar (node BEE943C9, a door on screen) is used with Square. Its variable becomes 1 | confirmed |
 | A script waits for that, for the photos and for the player in the region. Then the plane's variable becomes 0, and the last objective active | confirmed |
 | Last objective: a script waits until each of five characters is dead or restrained; three of them were there. Done with the last of them | confirmed |
-| Plane: using it is offered (action 1000, on screen PLANT SATCHEL), though no satchel is carried. Its variable becomes 1 at 13.2 s, the objective 1 at 18.2 s after the press | confirmed |
+| Plane: using it is offered (action 1000, on screen PLANT SATCHEL), though none of the items of the inventory is a satchel. The player has one for such a place all the same: see the seventh mission. Its variable becomes 1 at 13.2 s, the objective 1 at 18.2 s after the press | confirmed |
 | Then the level leaves memory, 36 s after the press | confirmed |
 
 The crew comes to the plane and kills a player who plants there, so it was killed first. On screen a countdown runs from 0:09. A satchel from the inventory that is
@@ -183,6 +183,26 @@ Seven objectives are active from the start and can be done; the extraction can n
 
 The patrol (secondary) was left alive and did not prevent the end. The gun's set and the complex's have the word 2 at the start of the objective's record, and the charges' 3, the
 intel's 1: it is not how many tasks are needed, as the first two need one (confirmed for these). Alternatives may be the kind 12 (guess). **A charge and the satchel kill the player beside them**, with health at 1000.
+
+## The seventh mission, as played (the first in the village)
+
+| Step | Checked before and after |
+|---|---|
+| Three houses: nothing starts until the player is in the region `rebel_intro1`. One of them is the rebels': word D8 of the two in it is 84000000, of those in the others 40000000 | confirmed for one start; always the third there |
+| In the other two, both people dead (or, by the script, restrained): done. The rebels' is done by going into its region | confirmed, each before and after |
+| The wife: an objective only once the player is in the region `NIGHTOWLobj` after that | confirmed |
+| Done with her three guards dead **and** her restrained; not by the guards alone | confirmed |
+| Convoy: it comes when the player is in `convoyout`, but only after `rushtrig1` and then `NIGHTOWLobj`. The vehicles' node is hidden until then | confirmed |
+| Its crew of 4 dead is not all; the vehicles, which stand by the objective's place on the map and not where their node begins, are blown up with Square | confirmed |
+| Bridge: using it is offered, and Square does nothing: on screen, that there are no more charges and the teammate has to place this one | confirmed that it does nothing; the text one-off |
+| Circle, Right, Cross: the teammate plants, walks off, and it is done. The order was not offered with the teammate before the crosshair | confirmed; the last one-off |
+| **A script kills whoever is on the bridge or under it** when it goes, also one who cannot die otherwise | read, and seen once |
+| With the houses, the wife, the convoy and the bridge done the level leaves memory | confirmed |
+
+The word D8 of those people is 84000000 for the rebels that were looked at (four) and 40000000 for their enemies (five): one-off. The other mission in this village is another file,
+and was not looked at. The other four objectives, all bonus, stayed at 0.
+
+So **one satchel per mission can be placed by the player, further ones by the teammate** (likely: one mission; in the sixth the only one).
 
 ## What the progress of missions 1 to 4 hangs on
 
