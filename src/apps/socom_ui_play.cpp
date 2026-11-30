@@ -8,6 +8,8 @@
 //     scripts               the menus' scripts of the disc run too, and the program is that of socom_menu. Then "host" is not needed
 //     unlock SCRIPT NAMES   the script only sets these missions to be played
 //     start SCRIPT          runs one to its end, with no movie open
+//     hud                   the HUD of missions. Then there is one "frame all" for each step
+//     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
 // of the program's variables that the movie sets.
@@ -20,6 +22,7 @@
 
 #include "assets/interface.h"
 #include "formats/names.h"
+#include "hud/hud.h"
 #include "menu.h"
 
 using namespace socom;
@@ -104,6 +107,9 @@ int main(int argc, char **argv) {
 	std::optional<formats::Program> scripts;
 	std::vector<formats::MissionCard> missions;
 	std::optional<apps::MenuProgram> program;
+	std::optional<hud::Hud> hud;
+	hud::State hudState;
+	hud::Facts facts;
 	std::string line;
 	while (std::getline(script, line)) {
 		std::istringstream words(line);
@@ -117,6 +123,31 @@ int main(int argc, char **argv) {
 			host.given[what] = value;
 			if (program) {
 				program->set(what, value);
+			}
+		} else if (kind == "hud") {
+			auto made = hud::Hud::make(*entry, &*texts);
+			if (!made) {
+				return fail(made.error().message);
+			}
+			hud = std::move(*made);
+		} else if (kind == "fact") {
+			const bool mate = what.starts_with("mate.");
+			hud::Who &who = mate ? facts.mate : facts.player;
+			const std::string one = mate ? what.substr(5) : what;
+			if (one == "name") {
+				who.name = value;
+			} else if (one == "health") {
+				who.health = std::stof(value);
+			} else if (one == "hidden") {
+				who.hidden = std::stof(value);
+			} else if (one == "posture") {
+				who.posture = std::stoi(value);
+			} else if (one == "ammunition") {
+				facts.ammunition = value;
+			} else if (one == "mode") {
+				facts.fireMode = std::stoi(value);
+			} else {
+				return fail("script: " + line);
 			}
 		} else if (kind == "scripts") {
 			auto loaded = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
@@ -166,6 +197,14 @@ int main(int argc, char **argv) {
 			open.push_back({what, ui::Player(*entry, *movie, &*texts), {}});
 		} else if (kind == "step") {
 			const auto pressed = static_cast<std::uint32_t>(std::stoul(what, nullptr, 16));
+			if (hud) {
+				const auto draws = hud->step(hudState, facts);
+				if (!draws) {
+					return fail(draws.error().message);
+				}
+				std::printf("frame all\n");
+				print(*draws);
+			}
 			if (together) {
 				const auto draws = program ? session.step(*together, pressed, *program) : session.step(*together, pressed, host);
 				const auto again = session.load(session.save(*together));

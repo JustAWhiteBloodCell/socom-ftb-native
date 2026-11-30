@@ -48,10 +48,10 @@ VARIABLES = ((0x08DE2000, 0x4000), (0x09868000, 0x8000))
 PLACE, COLOR, SHOWN, LEADS, LATE = 1.5, 1, 3, range(2), range(3)
 
 
-def record(psp, presses, frames, libs):
+def record(psp, presses, frames, libs, has=None):
     """Draws of each frame, as compare_ui.py has them, by movie; texts by movie and place; and the variables of scripts at the start."""
     out = []
-    lib = next(x for x in loaded(psp, libs) if len(x.movies) > 50)
+    lib = next(x for x in loaded(psp, libs) if (len(x.movies) > 50 if has is None else any(m.hash == has for m in x.movies)))
     held = None
     for n in range(frames):
         if n in presses:
