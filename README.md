@@ -14,9 +14,9 @@ ISO or CSO image of a disc you own.
 |---|---|
 | ![A level drawn at a higher resolution with antialiasing](docs/screenshots/mission-enhanced.png) | ![The same view at the PSP's resolution](docs/screenshots/mission-accurate.png) |
 
-| The first mission's start, with the teammate | A guard shoots at the player |
+| The first mission's start, with the teammate | Guards shoot at the player |
 |---|---|
-| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![Two guards at a door, one of them firing](docs/screenshots/shooting.png) |
+| ![Two characters seen from behind in a level](docs/screenshots/walking.png) | ![Three guards, two of them firing](docs/screenshots/shooting.png) |
 
 | A whole level from above, without fog | Guards in another mission |
 |---|---|
@@ -107,7 +107,7 @@ so far been run with OpenGL on one graphics card, in a virtual machine, and on t
 
 ### Windows and macOS
 
-Not tried yet ([open items](docs/open-items.md), O23), so expect to fix things. GitHub builds both on each push to main (`.github/workflows/systems.yml`). It needs a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, and
+Not tried yet ([open items](docs/open-items.md), O23), so expect to fix things. GitHub builds both on each push to main (`.github/workflows/systems.yml`), and an AppImage for Linux (x86-64, Debian 13 or newer) among the files of each run, for those who are signed in there. It needs a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, and
 `glslc`: on Windows those of MSYS2, on macOS those of Homebrew with MoltenVK. Then, in either:
 
 ```bash

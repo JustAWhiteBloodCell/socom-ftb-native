@@ -101,7 +101,10 @@ inline constexpr float kTheirEyes = 18.5f, kTheirMuzzle = 16;
 inline constexpr float kForgets = 20, kFight = 300, kAims = 10 * 0.0174533f;
 inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
 inline constexpr float kTheirRun = 69;
-inline constexpr float kNearEnough = 30, kStandsToShoot = 60, kPlans = 0.5f, kThere = 2, kAimsFor = 0.4f;  // ours but for the first: where one stops who runs
+inline constexpr std::int32_t kFightNearest = 5, kFightFarthest = 10;  // cells
+inline constexpr float kFightRun = 40, kFightStand = 0.75f, kFightShoots = 2.5f, kFightAsks = 10, kFightStands = 0.25f;
+inline constexpr float kFightGivesUp = 4;  // ours: seconds on the way to a place
+inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another
 inline constexpr std::int32_t kOffWay = 3;  // ours: cells
 inline constexpr std::size_t kMostLooked = 20000;  // ours: cells, then there is no way

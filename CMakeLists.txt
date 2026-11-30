@@ -134,7 +134,7 @@ target_link_libraries(disc_scripts PRIVATE socom_script)
 
 add_library(socom_ui STATIC src/ui/code.cpp src/ui/player.cpp src/ui/session.cpp src/ui/still.cpp src/ui/text.cpp)
 target_link_libraries(socom_ui PUBLIC socom_formats)
-add_library(socom_hud STATIC src/hud/hud.cpp src/hud/map.cpp)
+add_library(socom_hud STATIC src/hud/hud.cpp src/hud/map.cpp src/hud/messages.cpp)
 target_link_libraries(socom_hud PUBLIC socom_ui)
 add_executable(hud_test tests/hud_test.cpp)
 target_link_libraries(hud_test PRIVATE socom_hud)

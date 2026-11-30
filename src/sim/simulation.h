@@ -108,6 +108,10 @@ struct Mind {
 	std::uint32_t point = 0;        // of it, that they go to
 	float stop = 0;                 // how long they still stand there
 	bool back = false;              // towards the beginning of it
+	bool placed = false;            // on the way to a place to shoot from
+	std::array<float, 2> place{};   // which is there
+	float stay = 0;                 // how long they still stand where they shoot from, or are still on the way
+	float ask = 0;                  // until it is asked again whether they rather stand
 	bool counted = false;           // has had points to be awake
 	bool operator==(const Mind &) const = default;
 };
@@ -136,7 +140,7 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
-inline constexpr std::size_t kMostCharges = 64, kMostHandled = 1024;
+inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024;
 
 // A grenade on its way.
 struct Thrown {
@@ -174,6 +178,7 @@ struct State {
 	std::vector<Thrown> thrown;
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
+	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;
 };

@@ -20,6 +20,9 @@ constexpr std::uint32_t kDialGroup = 0xE521309C, kPlayerSign = 0x9D1E069E, kMate
 constexpr std::uint32_t kMapCone = 0x7340144E;
 // Texts of the pause menu, by the hashes of their key names.
 constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94, 0x6CD710EB, 0x9382A2FB, 0xC4964DF8};
+// That the mission has failed; that a teammate is struck down, and that someone has to be taken out, for each who can be: by the hashes of their key names.
+constexpr std::uint32_t kFailed = 0x7C03F1A4, kObjectiveDone = 0x14CA16F4, kObjectiveFailed = 0x894FC493;
+constexpr std::array<std::uint32_t, 4> kStruckDown{0x1B6027C3, 0x833E636D, 0xC3650A25, 0xF9BD596F}, kTakenOut{0x30296088, 0x501E9073, 0x552DD841, 0x5B10C481};
 enum Word { kResume, kRestart, kAbort, kInvert, kOn, kOff };
 constexpr std::array<std::string_view, 4> kStars{"button_objPrim.tif", "button_objSec.tif", "button_objPrimComp.tif", "button_objSecComp.tif"};
 // The list of objectives beside the map, in pixels.
@@ -64,6 +67,7 @@ std::expected<assets::Texture, std::string> textureOf(cache::Store &store, std::
 }
 
 using Place = std::array<float, 2>;
+const std::vector<formats::Regions::Place> kNoPlaces;
 
 std::optional<Place> middle(const std::vector<Place> &places) {
 	if (places.empty()) {
@@ -176,6 +180,14 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(const std::st
 	for (std::size_t i = 0; i < kWords.size(); ++i) {
 		out->words_[i] = std::string(out->texts_->find(kWords[i]).value_or(std::string_view{}));
 	}
+	out->failed_ = std::string(out->texts_->find(kFailed).value_or(std::string_view{}));
+	for (const auto &[hashes, into] : {std::pair{&kStruckDown, &out->down_}, std::pair{&kTakenOut, &out->lost_}}) {
+		for (const std::uint32_t hash : *hashes) {
+			// They begin with whom it is about.
+			const std::string text(out->texts_->find(hash).value_or(std::string_view{}));
+			into->emplace(text.substr(0, text.find(' ')), text);
+		}
+	}
 	const auto entry = entryOf(*tree, std::string(kModels), "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(entry.error());
 	for (std::size_t i = 0; parts && i < kStars.size(); ++i) {
@@ -261,6 +273,13 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
 									seen.story != nullptr ? placeOf(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
+	marks_.clear();
+	from_ = state.player.position;
+	for (const formats::Regions::Place &place : seen.story != nullptr ? seen.story->regions.places : kNoPlaces) {
+		if (place.marked && !std::ranges::contains(state.hidden, formats::nameHash(place.name))) {
+			marks_.emplace_back(place.name, place.position);
+		}
+	}
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
 		// Others only stand yet.
@@ -272,6 +291,38 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		return std::unexpected(drawn.error().message);
 	}
 	draws_ = std::move(*drawn);
+	if (state_.page == hud::Page::Playing) {
+		std::vector<std::string> said;
+		const auto say = [&](const std::map<std::string, std::string> &of, const std::string &whom) {
+			if (const auto found = of.find(whom); found != of.end()) {
+				said.push_back(found->second);
+			}
+		};
+		const bool down = state.mateDown > 0, failed = sim::failed(state).has_value();
+		if (down && !wasDown_) {
+			say(down_, facts.mate.name);
+		}
+		if (failed && !hadFailed_) {
+			said.push_back(failed_);
+			if (state.failure == sim::Failure::Player) {
+				say(lost_, facts.player.name);
+			} else if (state.failure == sim::Failure::Teammate) {
+				say(lost_, facts.mate.name);
+			}
+		}
+		for (std::size_t i = 0; i < std::min(objectives_.size(), seen.objectives.size()); ++i) {
+			const sim::Standing now = seen.objectives[i];
+			if (i < before_.size() && now != before_[i] && (now == sim::Standing::Done || now == sim::Standing::Failed)) {
+				for (const std::uint32_t hash : {now == sim::Standing::Done ? kObjectiveDone : kObjectiveFailed, objectives_[i].title}) {
+					said.emplace_back(texts_->find(hash).value_or(std::string_view{}));
+				}
+			}
+		}
+		before_.assign(seen.objectives.begin(), seen.objectives.end());
+		wasDown_ = down;
+		hadFailed_ = failed;
+		hud::pass(messages_, sim::rules::kStep, said);
+	}
 	return {};
 }
 
@@ -373,6 +424,17 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 	}
 	if (!map) {
 		flatDraws(draws_);
+	}
+	if (state_.page == hud::Page::Playing) {
+		for (const auto &[name, place] : marks_) {
+			const auto of = [&](std::size_t row) { return seen_[row] * place[0] + seen_[4 + row] * place[1] + seen_[8 + row] * place[2] + seen_[12 + row]; };
+			const float w = of(3);
+			if (w > 1) {
+				const float away = std::hypot(place[0] - from_[0], place[1] - from_[1], place[2] - from_[2]);
+				flatDraws(hud::drawMark(screens_.library, name, away, 240 * (1 + of(0) / w), 136 * (1 + of(1) / w)));
+			}
+		}
+		flatDraws(hud::drawMessages(screens_.library, messages_));
 	}
 }
 

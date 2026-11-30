@@ -7,6 +7,7 @@
 #include <string>
 
 #include "formats/names.h"
+#include "sim/ai_way.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
@@ -111,35 +112,13 @@ public:
 			for (std::size_t k = 0; k < routes[i].points.size(); ++k) {
 				const auto &to = routes[i].points[k];
 				const float far = std::hypot(to[0] - person.position[0], to[1] - person.position[2]);
-				if (far < best && (only || straight(routes[i].map, person.position, to))) {
+				if (far < best && (only || (routes[i].map < ways_->maps.size() && clearOver(ways_->maps[routes[i].map], person.position, to)))) {
 					best = far;
 					person.mind.route = static_cast<std::uint32_t>(i);
 					person.mind.point = static_cast<std::uint32_t>(k);
 				}
 			}
 		}
-	}
-
-	bool straight(std::size_t map, const Vector &from, const std::array<float, 2> &to) const {
-		if (map >= ways_->maps.size()) {
-			return false;
-		}
-		constexpr float kStep = 2;
-		constexpr std::array<std::uint8_t, 5> kInTheWay{0, 10, 11, 13, 14};
-		const formats::AiGrid::Map &cells = ways_->maps[map];
-		if (from[1] < cells.low[1] - rules::kMapEdge || from[1] > cells.high[1] + rules::kMapEdge) {
-			return false;
-		}
-		const float x = to[0] - from[0], z = to[1] - from[2];
-		const int steps = static_cast<int>(std::min(std::hypot(x, z), 100'000.0f) / kStep) + 1;
-		for (int i = 0; i <= steps; ++i) {
-			const float part = static_cast<float>(i) / static_cast<float>(steps);
-			const auto cell = [](float at) { return static_cast<std::int64_t>(std::floor(std::clamp(at / formats::AiGrid::kCell, -1.0f, 1e6f))); };
-			if (std::ranges::contains(kInTheWay, cells.kindAt(cell(from[0] + part * x - cells.low[0]), cell(from[2] + part * z - cells.low[2])))) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	std::vector<Person> people;

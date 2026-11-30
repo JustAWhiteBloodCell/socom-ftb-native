@@ -117,6 +117,11 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.point);
 		archive(person.mind.stop);
 		archive(person.mind.back);
+		archive(person.mind.placed);
+		archive(person.mind.place[0]);
+		archive(person.mind.place[1]);
+		archive(person.mind.stay);
+		archive(person.mind.ask);
 		archive(person.mind.counted);
 	}
 	archive.scripts(state.scripts);
@@ -152,6 +157,10 @@ void fields(Archive &archive, S &state) {
 		for (auto &value : at) {
 			archive(value);
 		}
+	}
+	archive.length(state.hidden, kMostMarks);
+	for (auto &mark : state.hidden) {
+		archive(mark);
 	}
 	archive.length(state.charges, kMostCharges);
 	for (auto &charge : state.charges) {

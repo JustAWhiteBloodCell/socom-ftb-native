@@ -1,0 +1,29 @@
+#pragma once
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "formats/movie.h"
+#include "ui/still.h"
+
+// What a mission says in lines at the bottom of the screen, docs/re/ui-hud.md.
+namespace socom::hud {
+
+struct Message {
+	std::string text;
+	float age = 0;  // seconds
+	bool operator==(const Message &) const = default;
+};
+
+// One step later, and with more. Those that were seen long enough are gone.
+void pass(std::vector<Message> &messages, float seconds, std::span<const std::string> more);
+
+// The last one lowest.
+[[nodiscard]] std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::span<const Message> messages);
+
+// What is marked in the picture, at a pixel: its name over it, and how far away it is, in units of the level, under it.
+[[nodiscard]] std::vector<ui::Draw> drawMark(const formats::MovieLibrary &library, std::string_view name, float away, float x, float y);
+
+}  // namespace socom::hud

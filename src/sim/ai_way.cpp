@@ -6,6 +6,7 @@
 #include <queue>
 #include <tuple>
 
+#include "sim/combat.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
@@ -148,6 +149,57 @@ std::optional<std::array<float, 2>> wayTo(const formats::AiGrid &grid, const Gro
 		}
 		const Cell &cell = (*way)[last];
 		return std::array{map.low[0] + (static_cast<float>(cell.x) + 0.5f) * kCell, map.low[2] + (static_cast<float>(cell.z) + 0.5f) * kCell};
+	}
+	return std::nullopt;
+}
+
+bool clearOver(const Map &map, const Vector &from, const std::array<float, 2> &to) {
+	constexpr float kEach = 2;
+	constexpr std::array<std::uint8_t, 5> kInTheWay{0, 10, 11, 13, 14};
+	if (from[1] < map.low[1] - rules::kMapEdge || from[1] > map.high[1] + rules::kMapEdge) {
+		return false;
+	}
+	const float x = to[0] - from[0], z = to[1] - from[2];
+	const int steps = static_cast<int>(std::min(std::hypot(x, z), 100'000.0f) / kEach) + 1;
+	for (int i = 0; i <= steps; ++i) {
+		const float part = static_cast<float>(i) / static_cast<float>(steps);
+		const auto cell = [](float at) { return static_cast<std::int64_t>(std::floor(std::clamp(at / kCell, -1.0f, 1e6f))); };
+		if (std::ranges::contains(kInTheWay, map.kindAt(cell(from[0] + part * x - map.low[0]), cell(from[2] + part * z - map.low[2])))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+std::optional<std::array<float, 2>> placeToFight(const formats::AiGrid &grid, const Vector &from, const Vector &foe, std::uint64_t &random) {
+	for (const Map &map : grid.maps) {
+		const auto here = cellOf(map, from);
+		if (!here || !cellOf(map, foe)) {
+			continue;
+		}
+		for (std::int32_t ring = rules::kFightNearest; ring <= rules::kFightFarthest; ++ring) {
+			std::vector<std::array<float, 2>> places;
+			for (std::int32_t dz = -ring; dz <= ring; ++dz) {
+				for (std::int32_t dx = -ring; dx <= ring; ++dx) {
+					const Cell one{here->x + dx, here->z + dz};
+					if (std::max(std::abs(dx), std::abs(dz)) != ring || !isFree(map, one)) {
+						continue;
+					}
+					const std::array<float, 2> middle{map.low[0] + (static_cast<float>(one.x) + 0.5f) * kCell, map.low[2] + (static_cast<float>(one.z) + 0.5f) * kCell};
+					if (clearOver(map, {middle[0], from[1], middle[1]}, {foe[0], foe[2]})) {
+						places.push_back(middle);
+					}
+				}
+			}
+			if (places.empty()) {
+				continue;
+			}
+			// Of two the nearer one: they come nearer in the game, and how they choose is not known.
+			const auto any = [&] { return places[std::min(static_cast<std::size_t>(chance(random) * static_cast<float>(places.size())), places.size() - 1)]; };
+			const auto a = any(), b = any();
+			const auto far = [&](const std::array<float, 2> &at) { return std::hypot(at[0] - foe[0], at[1] - foe[2]); };
+			return far(a) <= far(b) ? a : b;
+		}
 	}
 	return std::nullopt;
 }

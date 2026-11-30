@@ -256,6 +256,13 @@ Bytes makeRegions() {
 	put(out, 0x3B0, 3u << 6 | 4u << 19);
 	put(out, 0x3B4, 5u | 2u << 4);
 	put(out, 0x3BC, 7u << 6 | 8u << 19);
+	// Places of the second map.
+	put(out, 0x320, 0x3CC);
+	put(out, 0x324, 0x3E8);
+	put(out, 0x3CC, 9u << 6 | 11u << 19);
+	putFloat(out, 0x3D0, -7);
+	putText(out, 0x3D4, "there");
+	put(out, 0x3E4, 0x100);
 	return out;
 }
 
@@ -269,8 +276,9 @@ void testRegions() {
 	check(read->maps.size() == 2 && read->maps[1].low == std::array<float, 3>{10, 11, 12} && read->maps[1].high[0] == 1000, "maps");
 	check(read->regions.size() == 3 && read->regions[1].name == "place" && read->regions[1].map == 0 && read->regions[2].map == 1, "regions");
 	check(read->regions[1].first == std::array<std::uint32_t, 2>{6, 8001} && read->regions[1].across == std::array<std::uint32_t, 2>{11, 21}, "where");
-	hostile(good, [](const Bytes &bytes) { return formats::parseRegions(bytes).has_value(); }, "regions", 0x3C8);
+	hostile(good, [](const Bytes &bytes) { return formats::parseRegions(bytes).has_value(); }, "regions", 0x3E8);
 	check(read->routes.size() == 1 && read->routes[0].name == 0x77 && read->routes[0].map == 0 && read->routes[0].points == std::vector<std::array<float, 2>>{{35, 44}, {70, 82}}, "routes");
+	check(read->places.size() == 1 && read->places[0].name == "there" && read->places[0].map == 1 && read->places[0].position == std::array<float, 3>{105, -7, 127} && read->places[0].marked, "places");
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
 		Bytes bad = good;
 		put(bad, at, value);
@@ -289,6 +297,9 @@ void testRegions() {
 	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::infinity()), "an endless box");
 	refused(0x50, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a low side that is no number");
 	refused(0x60, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a box that is no number");
+	refused(0x324, 0x3E4, "half a place");
+	refused(0x324, 0x3CC + 28 * 9, "places outside");
+	refused(0x3D0, 0x7FC00000, "a place of no height");
 	refused(0x1C8, 0x3B8, "half a route");
 	refused(0x1C8, 0x410, "routes outside");
 	refused(0x3A4, 0x3C4, "half a point");

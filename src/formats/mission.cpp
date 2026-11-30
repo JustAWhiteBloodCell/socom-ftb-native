@@ -220,7 +220,8 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 }
 
 std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
-	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoutes = 0x84, kRoute = 0x20, kPoint = 12;
+	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoutes = 0x84, kRoute = 0x20, kPoint = 12, kPlaces = 0x20, kPlace = 28;
+	constexpr std::uint32_t kMarked = 0x100;
 	if (entry.size() < kMaps) {
 		return std::unexpected(corrupt("regions shorter than their header"));
 	}
@@ -233,7 +234,7 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 		return std::unexpected(corrupt("number of maps"));
 	}
 	Regions out;
-	std::size_t budget = entry.size() / kRegion, routeBudget = entry.size() / kRoute, pointBudget = entry.size() / kPoint;
+	std::size_t budget = entry.size() / kRegion, routeBudget = entry.size() / kRoute, pointBudget = entry.size() / kPoint, placeBudget = entry.size() / kPlace;
 	for (std::size_t i = 0; i < count; ++i) {
 		Regions::Map map;
 		for (std::size_t axis = 0; axis < 3; ++axis) {
@@ -259,6 +260,20 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 				return std::unexpected(corrupt("region of another map"));
 			}
 			out.regions.push_back({text(entry, at + 0x10), number, i, {number >> 6 & 0x1FFF, number >> 19}, {across & 0xFFFF, across >> 16}});
+		}
+		const std::size_t place = le32(entry, list + kPlaces), placesEnd = le32(entry, list + kPlaces + 4);
+		if (place > placesEnd || placesEnd > entry.size() || (placesEnd - place) % kPlace != 0 || (placesEnd - place) / kPlace > placeBudget) {
+			return std::unexpected(corrupt("places"));
+		}
+		placeBudget -= (placesEnd - place) / kPlace;
+		for (std::size_t at = place; at < placesEnd; at += kPlace) {
+			const std::uint32_t cell = le32(entry, at);
+			const float y = std::bit_cast<float>(le32(entry, at + 4));
+			if (!(std::abs(y) < 1e6f)) {
+				return std::unexpected(corrupt("height of a place"));
+			}
+			const auto middle = [](std::uint32_t number) { return (static_cast<float>(number) + 0.5f) * Regions::kCell; };
+			out.places.push_back({text(entry, at + 8), i, {map.low[0] + middle(cell >> 6 & 0x1FFF), y, map.low[2] + middle(cell >> 19)}, (le32(entry, at + 24) & kMarked) != 0});
 		}
 		const std::size_t route = le32(entry, list + kRoutes), routesEnd = le32(entry, list + kRoutes + 4);
 		if (route > routesEnd || routesEnd > entry.size() || (routesEnd - route) % kRoute != 0 || (routesEnd - route) / kRoute > routeBudget) {

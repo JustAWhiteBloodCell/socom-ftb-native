@@ -114,6 +114,10 @@ void testCharacters() {
 	const sim::State odd = run(parameter(kSet, kHealth, bits(std::numeric_limits<float>::infinity()), guard) + parameter(kSet, kAsleep, 1, player) + parameter(kSet, kHealth, 0, nobody));
 	check(odd.people[0].health == 0 && sim::load(sim::save(odd, {}), {}).has_value(), "set to what cannot be");
 	check(run(parameter(0xC, kHealth, bits(0), guard)).people[0].health == 1, "another change of health is not known");
+	// A name in 32 bytes, and on or off.
+	const auto mark = [](std::uint32_t on) { return made(Op::Mark, Words{0x4F574F54, 0, 0, 0, 0, 0, 0, 0, on}); };
+	check(run(mark(1)).hidden == std::vector<std::uint32_t>{formats::nameHash("TOWO")} && run(mark(1) + mark(1)).hidden.size() == 1, "a mark that is hidden");
+	check(run(mark(1) + mark(0)).hidden.empty() && run(mark(0)).hidden.empty(), "and shown again");
 	const Code restrained = made(Op::InState, Words{0, 0x16} + guard);
 	check(!truth(restrained) && !truth(made(Op::InState, Words{0, 0x16} + player)), "nobody is restrained");
 }

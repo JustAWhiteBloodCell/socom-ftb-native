@@ -777,6 +777,7 @@ void testSave() {
 	state.mateDown = 6;
 	state.random = 0xFEDCBA9876543210;
 	state.shots = {{{1, 2, 3}, {4, 5, 6}, 7, 8}};
+	state.hidden = {5};
 	state.thrown = {{1, {2, 3, 4}, {5, 6, 7}, 8}};
 	state.blasts = {{9, 10, 11}};
 	state.charges = {{12, 13}};
@@ -805,12 +806,13 @@ void testSave() {
 		[](State &s) { ++s.player.grenades[0]; }, [](State &s) { ++s.player.grenades[1]; }, [](State &s) { ++s.player.medkits; }, [](State &s) { ++s.player.parts[5]; }, [](State &s) { ++s.player.armour[0]; },
 		[](State &s) { s.thrown.clear(); }, [](State &s) { s.thrown.push_back({}); }, [](State &s) { ++s.thrown[0].sort; }, [](State &s) { ++s.thrown[0].position[1]; }, [](State &s) { ++s.thrown[0].velocity[2]; },
 		[](State &s) { ++s.thrown[0].left; }, [](State &s) { s.blasts.clear(); }, [](State &s) { ++s.blasts[0][2]; }, [](State &s) { s.player.acting = Act::Photo; }, [](State &s) { ++s.player.actingOn; }, [](State &s) { ++s.player.actingLeft; }, [](State &s) { ++s.player.tapHeld; }, [](State &s) { s.player.heldCircle = false; }, [](State &s) { s.player.binoculars = false; },
-		[](State &s) { s.charges.clear(); }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
+		[](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
 		[](State &s) { ++s.people[0].parts[0]; }, [](State &s) { ++s.people[0].parts[5]; }, [](State &s) { ++s.people[1].armour[0]; }, [](State &s) { ++s.people[0].armour[5]; },
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
 		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; }, [](State &s) { ++s.people[0].mind.route; }, [](State &s) { ++s.people[0].mind.point; },
-		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
+		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.placed = !s.people[0].mind.placed; }, [](State &s) { ++s.people[0].mind.place[0]; },
+		[](State &s) { ++s.people[0].mind.place[1]; }, [](State &s) { ++s.people[0].mind.stay; }, [](State &s) { ++s.people[0].mind.ask; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
 		[](State &s) { ++s.random; }, [](State &s) { s.shots.clear(); }, [](State &s) { s.shots.push_back({}); }, [](State &s) { ++s.shots[0].from[2]; },
 		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }, [](State &s) { ++s.shots[0].by; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
@@ -874,7 +876,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 51) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 68) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -882,7 +884,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 32 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;

@@ -79,6 +79,35 @@ Start opens it. The movie pausemenu asks for `PauseMenu_Count`, `_Item_N` and `_
 (confirmed by `compare_hud.py` with seven items, 124 of 125 frames, the other being a press seen a frame early; the map's movie is 126 of 126). The game has seven: resume, help, restart, abort, y axis, compass, marks. The engine has the four whose texts are of the table and that it can do. That a
 mission waits while a page is there is likely (both say resume); the engine does so.
 
+## Messages
+
+What a mission tells is text that no movie has. Draws of frames, second mission, one run each of the death of the player, the teammate and a hostage; the scripts were not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| In font 0, color D7EFFE, alpha 249, in the middle of the screen; the last line on 264, those before 12 pixels higher each. A text of two lines takes two | one-off, three runs |
+| Seen for 6 s, the last of which it fades in proportion to time; one of two lines for 7 s | one-off |
+| The player's death: 0.8 to 1 s later that the mission has failed, and that they have to be taken out. The teammate's: at once that they are struck down; 19.2 s later that the mission has failed and that they have to be taken out. A hostage's: at once that the primary objective has failed, with its title on a second line; 5.9 s later that the mission has failed, and why | one-off |
+| Those of people are four texts each of the table, one for each callsign, by these hashes: 1B6027C3, 833E636D, C3650A25, F9BD596F struck down; 30296088, 501E9073, 552DD841, 5B10C481 to be taken out; 7C03F1A4 that the mission has failed | one-off |
+
+The first line for an objective was found in no table. The engine has texts of the table that say nearly that (14CA16F4 done, 894FC493 failed), also for objectives that are done, which was not seen; it does not tell why a mission has failed by an objective. At most six lines are ours.
+
+## Marks
+
+The script command A9, HUD_NAVPOINT (493 on the disc): a name in 32 bytes, then 1 to hide that mark from now on or 0 to show it. A map of AIMm has at 20 a vector of
+places of 28 bytes (391 of 391 maps): a cell as in a region's number, a height, a name of 16 letters, a word. Two missions and nine views, scripts not kept (one-off):
+
+| Finding | Confidence |
+|---|---|
+| Bit 100 of the word: the place has a mark. Just those have it that scripts name and that are places: 14 of 14 missions, 151 places | one-off, static |
+| It is shown from the start. The scripts of the second and third mission that run at their start hide all others in view but the one that is seen, with 1; those with 0 come later | likely |
+| A mark is at the middle of the cell of the place of that name: 483.7 and 794.7 away, and 48.4 m and 79.6 m on the screen, so 10 units are a metre; the engine says 79.5 for the second, so from where exactly is not known | one-off, both |
+| Its name and distance are in the middle over and under where that is in the picture, 21 and 11 pixels, font 0, D8F0FF, alpha 140, on whole pixels: across within 0.5 of where the engine's camera has it, 9 of 9 views | one-off |
+| A yellow sign between them, and another at the compass | one-off, seen; the engine has neither, as the models were not looked for |
+| `s_able1` and `s_able2` are where the player and the teammate start in the second mission, to 0.3; four missions have the first | one-off |
+
+The engine starts a mission whose scripts do not place the player at `s_able1`, looking along z, as no heading was found.
+
 ## How movies are told
 
 A movie that shows something has a button with condition 1000. When a value is new, the program has that handler run: it calls `system_StartEvents`, reads `system_CurrentEvent` until it is 0, and calls
@@ -112,4 +141,4 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 
 ## Unknown
 
-What concealment, the state of the AI and the fire mode are; how the HUD is hidden in cutscenes, messages and subtitles (a prefix exists), damage and hit marks, target lock marks, timers, scopes, action prompts' conditions.
+What concealment, the state of the AI and the fire mode are; how the HUD is hidden in cutscenes, other messages, subtitles (a prefix exists), damage and hit marks, target lock marks, timers, scopes, action prompts' conditions.
