@@ -36,8 +36,8 @@ void begin(const Story &story, State &state);
 // Whether a state, which may be a loaded one, is of this story.
 [[nodiscard]] bool fits(const Story &story, const State &state);
 
-// Goes on by one step: the scripts, and then the objectives. The state must fit.
-void step(const Story &story, State &state, Skipped &skipped);
+// Goes on by one step: the scripts, and then the objectives. The state must fit. Without a ground it is not known what the player sees.
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr);
 
 enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 [[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);

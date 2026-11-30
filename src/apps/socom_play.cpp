@@ -499,7 +499,7 @@ int main(int argc, char **argv) {
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
 		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate);
-		sim::step(story, state, skipped);
+		sim::step(story, state, skipped, &ground);
 		sim::Input moving = input;
 		if (state.player.freeLook) {
 			moving.stickY = 128;

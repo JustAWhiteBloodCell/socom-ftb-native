@@ -43,7 +43,7 @@ std::uint32_t operand(const Command &command, std::size_t i) { return i < comman
 // What scripts of a mission do besides their flow.
 class MissionMachine final : public script::Machine {
 public:
-	MissionMachine(const Story &story, State &state, Skipped &skipped) : story_(&story), state_(&state), skipped_(&skipped) {}
+	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground) : story_(&story), state_(&state), skipped_(&skipped), ground_(ground) {}
 
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
@@ -105,6 +105,19 @@ public:
 				return who && *who != 0 && state_->people[*who - 1].restrained;
 			}
 		}
+		if (command.is(Op::InView)) {
+			const auto viewer = target(script, operand(command, 3), operand(command, 4)), who = target(script, operand(command, 5), operand(command, 6));
+			if (!viewer || !who) {
+				return false;
+			}
+			if (*viewer == 0 && *who != 0 && ground_ != nullptr) {
+				return sees(state_->people[*who - 1]);
+			}
+			if (*viewer != 0 && *who == 0) {
+				// What they have noticed.
+				return state_->people[*viewer - 1].mind.alarmed;
+			}
+		}
 		if (command.is(Op::Parameter)) {
 			const auto who = target(script, operand(command, 3), operand(command, 4));
 			const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
@@ -129,6 +142,16 @@ public:
 private:
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
+
+	// Whether the player does.
+	bool sees(const Person &person) const {
+		const Player &player = state_->player;
+		const float s = std::sin(player.yaw), c = std::cos(player.yaw), x = person.position[0] - player.position[0], z = person.position[2] - player.position[2];
+		const float ahead = x * s + z * c + rules::kViewBack, right = z * s - x * c - rules::kEyeRight;
+		const Vector head{player.position[0], player.position[1] + eyeHeight(player), player.position[2]};
+		const Vector chest{person.position[0], person.position[1] + rules::kChest, person.position[2]};
+		return std::abs(std::atan2(right, ahead)) <= rules::kViewAngle && ground_->open(head, chest) >= 1;
+	}
 
 	// A name in 32 bytes, and whether its mark is hidden from now on.
 	void mark(const Command &command) {
@@ -173,6 +196,7 @@ private:
 	const Story *story_;
 	State *state_;
 	Skipped *skipped_;
+	const Ground *ground_;
 };
 
 // Whether a task of killing means someone.
@@ -421,9 +445,9 @@ void begin(const Story &story, State &state) {
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
 
-void step(const Story &story, State &state, Skipped &skipped) {
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground) {
 	const script::Runner runner(story.program);
-	MissionMachine machine(story, state, skipped);
+	MissionMachine machine(story, state, skipped, ground);
 	runner.step(state.scripts, machine);
 	// How many are restrained: those one is to find, and those one is to take.
 	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;

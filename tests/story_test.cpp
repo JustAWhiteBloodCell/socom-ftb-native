@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <functional>
 #include <limits>
 #include <string>
 
@@ -83,6 +84,8 @@ sim::Person someone(const std::string &name, std::uint32_t group = sim::kNoGroup
 
 void testCharacters() {
 	sim::Story story = plot();
+	const sim::Ground *ground = nullptr;
+	std::function<void(sim::State &)> change = [](sim::State &) {};
 	const auto run = [&](const Code &code, const sim::Vector &at = {15, 0, 5}) {
 		Script &script = story.program.scripts[0];
 		script.blocks = {{10, true, code}};
@@ -93,9 +96,10 @@ void testCharacters() {
 		state.player.position = at;
 		state.people = {someone("guard"), someone("other")};
 		state.people[0].position = {500, 0, 500};
+		change(state);
 		sim::begin(story, state);
 		sim::Skipped skipped;
-		sim::step(story, state, skipped);
+		sim::step(story, state, skipped, ground);
 		return state;
 	};
 	constexpr std::uint32_t kFriendBit = sim::kFriend;
@@ -121,6 +125,28 @@ void testCharacters() {
 	check(run(mark(1) + mark(0)).hidden.empty() && run(mark(0)).hidden.empty(), "and shown again");
 	const Code restrained = made(Op::InState, Words{0, 0x16} + guard);
 	check(!truth(restrained) && !truth(made(Op::InState, Words{0, 0x16} + player)), "nobody is restrained");
+	// What the player sees: a wedge, whose point is 3.99 to the right and 45 behind, and no wall between.
+	const auto view = [](const Words &from, const Words &to) { return made(Op::InView, Words{0, 0, 0} + from + to); };
+	const std::vector<formats::CollisionPolygon> floor{{{{-900, 0, -900}, {-900, 0, 900}, {900, 0, 900}, {900, 0, -900}}, 12}}, wall{{{{500, 0, 50}, {-500, 0, 50}, {-500, 100, 50}, {500, 100, 50}}, 12}};
+	const sim::Ground open(floor), closed([&] { auto both = floor; both.push_back(wall.front()); return both; }());
+	const auto seen = [&](float x, float z, float yaw = 0) {
+		change = [=](sim::State &state) {
+			state.people[0].position = {x, 0, z};
+			state.player.yaw = yaw;
+		};
+		return truth(view(player, guard), {0, 0, 0});
+	};
+	check(!seen(0, 100), "not known without a ground");
+	ground = &open;
+	check(seen(0, 100) && seen(0, 387) && !seen(0, -60) && seen(0, -100, 3.14159f), "before the player");
+	check(seen(-90, 72) && !seen(-112, 72) && seen(90, 72) && !seen(112, 72), "to the sides of the wedge");
+	ground = &closed;
+	check(seen(0, 45) && !seen(0, 55), "not through walls");
+	change = [](sim::State &state) { state.people[0].mind.alarmed = true; };
+	check(truth(view(guard, player)) && !truth(view({10u << 16 | 1, 0xFFFFFFFF}, player)) && !truth(view(player, nobody)), "who has noticed the player");
+	change = [](sim::State &) {};
+	check(!truth(view(guard, player)), "or not");
+	ground = nullptr;
 	// Whose side someone is on.
 	const auto team = [](std::uint32_t bits, std::uint32_t how, const Words &who) { return made(Op::Team, Words{0, bits, how} + who); };
 	check(run(team(kFriendBit, 0, guard)).people[0].side == 0xC0000000 && run(team(0xC0000000, 1, guard)).people[0].side == 0 && run(team(kFriendBit, 1, guard)).people[0].side == 0x40000000, "sides are set and cleared");

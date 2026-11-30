@@ -77,6 +77,19 @@ bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &sta
 					const std::uint32_t symbol = operand(condition, 5) >> 16;
 					const bool player = symbol < script.symbols.size() && script.symbols[symbol] == formats::nameHash("player");
 					some |= player && goTo(story, ground, state, operand(condition, 3));
+				} else if (condition.is(formats::Op::InView) && (operand(condition, 3) >> 16) < script.symbols.size() && script.symbols[operand(condition, 3) >> 16] == formats::nameHash("player")) {
+					// Beside them, at whichever side they are seen from.
+					const auto person = who(5);
+					for (int k = 0; person != state.people.end() && k < 24 && !some; ++k) {
+						const float angle = 2 * sim::rules::kHalfTurn * static_cast<float>(k) / 24, x = person->position[0] - 25 * std::sin(angle), z = person->position[2] - 25 * std::cos(angle);
+						const auto support = ground.support(x, z, person->position[1] + 5);
+						const sim::Vector head{x, person->position[1] + 15, z}, chest{person->position[0], person->position[1] + sim::rules::kChest, person->position[2]};
+						if (support && std::abs(support->feet - person->position[1]) < 8 && ground.open(head, chest) >= 1) {
+							state.player.position = {x, support->feet, z};
+							state.player.yaw = angle;
+							some = true;
+						}
+					}
 				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kSurrendered) {
 					// Who is hurt may, and what is waited for after that is not for now.
 					if (const auto person = who(2); person != state.people.end() && person->health == 1 && !person->surrendered) {
@@ -171,13 +184,15 @@ bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &stat
 void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) {
 	const auto wait = [&](int seconds) {
 		for (int i = 0; i < 60 * seconds; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, state, skipped, &ground);
 		}
 	};
 	wait(2);
 	bool sweptInVain = false;
 	std::set<std::size_t> used;
-	for (int round = 0; round < 60 && !sim::over(state); ++round) {
+	std::set<std::pair<std::uint32_t, std::uint32_t>> seen;
+	std::size_t next = 0;
+	for (int round = 0; round < 120 && !sim::over(state); ++round) {
 		bool did = false;
 		for (std::size_t i = 0; i < story.mission.objectives.size() && !did; ++i) {
 			const Mission::Objective &objective = story.mission.objectives[i];
@@ -217,33 +232,62 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 				did = true;
 			}
 		}
-		const auto all = [&] {
-			std::vector<std::uint32_t> out;
-			for (const Mission::Objective &objective : story.mission.objectives) {
-				out.push_back(sim::value(state, objective.active));
-				out.push_back(sim::value(state, objective.possible));
-			}
-			return out;
-		};
 		if (did) {
 			wait(5);
 			continue;
 		}
-		const auto before = all();
-		// Once, until something has come of it.
-		for (std::size_t i = 0; i < story.regions.regions.size() && !sweptInVain && all() == before && !sim::over(state); ++i) {
-			Mission::Task there;
-			there.kind = 12;
-			there.regions = {story.regions.regions[i].number};
-			if (fulfil(story, ground, state, there)) {
-				wait(1);
+		// Who is left to be fought, before going anywhere: leaving a place can fail what was to be done there.
+		for (sim::Person &person : state.people) {
+			const bool single = std::ranges::any_of(story.mission.tasks, [&](const Mission::Task &task) { return (task.kind == 2 || task.kind == 3) && task.group == person.group; });
+			if (!single && person.health > 0 && !person.restrained && (person.side & (sim::kFriend | sim::kEnemy)) == sim::kEnemy) {
+				person.health = 0;
+				did = true;
 			}
 		}
-		sweptInVain = all() == before;
-		if (!sweptInVain) {
+		if (did) {
+			std::printf(" fought");
+			wait(90);
+			continue;
+		}
+		// On from region to region until a variable has a value that it has not had, and around once at most in vain.
+		const auto fresh = [&] {
+			bool some = false;
+			for (const auto &one : state.scripts.variables) {
+				some = seen.insert(one).second || some;
+			}
+			return some;
+		};
+		(void)fresh();
+		bool any = false;
+		const std::size_t regions = story.regions.regions.size();
+		for (std::size_t i = 0; i < regions && !any && !sweptInVain && !sim::over(state); ++i, ++next) {
+			Mission::Task there;
+			there.kind = 12;
+			there.regions = {story.regions.regions[next % regions].number};
+			const auto lost = [&] {
+				std::size_t out = 0;
+				for (std::size_t k = 0; k < story.mission.objectives.size(); ++k) {
+					out += sim::standing(story, state, k) == sim::Standing::Failed ? 1u : 0u;
+				}
+				return out;
+			};
+			// Some are only there to fail who goes there.
+			const sim::State back = state;
+			const std::size_t failed = lost();
+			if (fulfil(story, ground, state, there)) {
+				wait(4);
+				if (lost() > failed) {
+					state = back;
+				} else {
+					any = fresh();
+				}
+			}
+		}
+		sweptInVain = !any;
+		if (any) {
 			std::printf(" went");
 		}
-		wait(12);
+		wait(any ? 60 : 12);
 	}
 	std::printf(" %s\n", sim::over(state) ? "OVER" : "not over");
 }
@@ -281,7 +325,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 				for (int i = 0; i < steps; ++i) {
 					sim::step(ground, state, input);
 					sim::act(ground, story, state, input);
-					sim::step(story, state, skipped);
+					sim::step(story, state, skipped, &ground);
 				}
 			};
 			sim::Input press;
@@ -382,7 +426,7 @@ int main(int argc, char **argv) {
 		sim::Skipped skipped;
 		if (hands) {
 			for (int i = 0; i < 120; ++i) {
-				sim::step(story, state, skipped);
+				sim::step(story, state, skipped, &ground);
 			}
 			std::printf("%s:", file.c_str());
 			handsOn(story, ground, state);
@@ -393,7 +437,7 @@ int main(int argc, char **argv) {
 			playThrough(story, ground, state, skipped);
 		}
 		for (double at = 0; at < seconds && !play; at += static_cast<double>(sim::rules::kStep)) {
-			sim::step(story, state, skipped);
+			sim::step(story, state, skipped, &ground);
 		}
 		std::set<std::uint32_t> running;
 		for (const script::Thread &thread : state.scripts.threads) {
