@@ -282,8 +282,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	}
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
-		// Others only stand yet.
-		facts.mate = {name(mate->type), mate->health, 0, hud::kNotKnown};
+		facts.mate = {name(mate->type), mate->health, static_cast<int>(mate->stance), hud::kNotKnown};
 		facts.toMate = {mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
 	}
 	auto drawn = hud_->step(state_, facts, seen.buttons);

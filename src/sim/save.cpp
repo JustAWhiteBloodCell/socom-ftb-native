@@ -94,6 +94,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.health);
 		archive(person.asleep);
 		archive(person.restrained);
+		archive(person.stance);
 		for (auto &value : person.parts) {
 			archive(value);
 		}
@@ -122,6 +123,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.place[1]);
 		archive(person.mind.stay);
 		archive(person.mind.ask);
+		archive(person.mind.speed);
 		archive(person.mind.counted);
 	}
 	archive.scripts(state.scripts);

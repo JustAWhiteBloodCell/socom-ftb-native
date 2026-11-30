@@ -322,7 +322,11 @@ and that scripts cannot keep an enemy asleep or awake; that one on patrol stands
 hears only turns. One who was alarmed and does not see the player runs after them by 69 a second, knowing where they are, on the shortest way over cells with a clearance of 1 or more (`src/sim/ai_way.cpp`, looked for again every half second).
 Ours: that of two such cells at random the nearer to the player is taken, and after 4 s on the way another; that without cells they stand and shoot; who does not see the player stops at 30 from them, keep 8 apart, do not go down more than 6.5, and look for a way of 20,000 cells at most on one map; whoever is on a cell
 that nobody walks on begins from one up to three cells away that no wall is before. 458 of the 499 enemies in the 14 missions are on a map like that at the start (`disc_people IMAGE`; 448 when the cells were misread);
-the others stand where the cell is FF and do not run, and why they stand there is not known. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player.
+the others stand where the cell is FF and do not run, and why they stand there is not known. They never reload, throw, take cover, crouch or surrender, and shoot at nobody but the player and the teammate.
+
+The teammate follows, takes the player's stance and shoots back as *The teammate* says: 57 from the start, then from 30, 1.35 s after the first hit on either. Ours: the side is always the right one; where
+nobody can get to the place they go to the player; they stop to shoot, at the nearest enemy that fights and is in sight to 300, hit 1.5 times as often as enemies do, and hold fire again after 20 s without any; they
+lose what the player does, 0.55. Enemies take the nearer one in sight of the player and the teammate. There are no orders, so nobody is told to hold position or fire at will; being walked into moves nobody; they look where they came to rest.
 
 ## How far the AI findings go
 

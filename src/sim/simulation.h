@@ -111,6 +111,7 @@ struct Mind {
 	bool placed = false;            // on the way to a place to shoot from
 	std::array<float, 2> place{};   // which is there
 	float stay = 0;                 // how long they still stand where they shoot from, or are still on the way
+	float speed = 0;                // that they go at, if they do
 	float ask = 0;                  // until it is asked again whether they rather stand
 	bool counted = false;           // has had points to be awake
 	bool operator==(const Mind &) const = default;
@@ -126,6 +127,7 @@ struct Person {
 	float health = 1;        // 0: dead
 	bool asleep = true;
 	bool restrained = false;
+	Stance stance = Stance::Standing;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	Mind mind{};
 	bool operator==(const Person &) const = default;

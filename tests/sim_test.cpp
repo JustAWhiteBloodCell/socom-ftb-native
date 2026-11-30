@@ -766,7 +766,7 @@ void testSave() {
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
-	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, {}, {}, {}}};
+	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, Stance::Standing, {}, {}, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
 	state.scripts.runs = 2;
@@ -812,7 +812,7 @@ void testSave() {
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
 		[](State &s) { s.people[0].mind.turning = false; }, [](State &s) { s.people[0].mind.alarmed = false; }, [](State &s) { s.people[0].mind.fell = false; }, [](State &s) { ++s.people[1].mind.burst; }, [](State &s) { ++s.people[0].mind.route; }, [](State &s) { ++s.people[0].mind.point; },
 		[](State &s) { ++s.people[0].mind.stop; }, [](State &s) { s.people[0].mind.back = !s.people[0].mind.back; }, [](State &s) { s.people[0].mind.placed = !s.people[0].mind.placed; }, [](State &s) { ++s.people[0].mind.place[0]; },
-		[](State &s) { ++s.people[0].mind.place[1]; }, [](State &s) { ++s.people[0].mind.stay; }, [](State &s) { ++s.people[0].mind.ask; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
+		[](State &s) { ++s.people[0].mind.place[1]; }, [](State &s) { ++s.people[0].mind.stay; }, [](State &s) { ++s.people[0].mind.ask; }, [](State &s) { ++s.people[0].mind.speed; }, [](State &s) { s.people[0].stance = Stance::Prone; }, [](State &s) { s.people[0].mind.counted = !s.people[0].mind.counted; },
 		[](State &s) { ++s.random; }, [](State &s) { s.shots.clear(); }, [](State &s) { s.shots.push_back({}); }, [](State &s) { ++s.shots[0].from[2]; },
 		[](State &s) { ++s.shots[0].to[0]; }, [](State &s) { ++s.shots[0].who; }, [](State &s) { ++s.shots[0].by; }};
 	for (std::size_t i = 0; i < changes.size(); ++i) {
@@ -876,7 +876,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (34 + 48 + 68) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 15 + 48 + 8 + 4 + 2 * (35 + 48 + 72) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

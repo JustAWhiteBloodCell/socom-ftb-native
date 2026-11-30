@@ -551,6 +551,140 @@ void testPatrols() {
 	}
 }
 
+void testMate() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const Ground open = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	// Beside the player, who looks along +z.
+	const auto begin = [&](std::vector<Person> others = {}) {
+		Person mate = someone(20, -20, 0, kMate);
+		mate.name = kName;
+		others.insert(others.begin(), mate);
+		State state = start(open, {0, 1, 0}, 0);
+		state.people = std::move(others);
+		arm(arsenal, state);
+		return state;
+	};
+	float fastest = 0;
+	const auto run = [&](State &state, int steps, float forward = 0) {
+		fastest = 0;
+		std::size_t shots = 0;
+		for (int i = 0; i < steps; ++i) {
+			state.player.velocity = {0, -forward};
+			state.player.position[2] += forward / 60;
+			state.shots.clear();
+			const Vector before = state.people[0].position;
+			think(open, all, arsenal, state, {}, kName);
+			fastest = std::max(fastest, std::hypot(state.people[0].position[0] - before[0], state.people[0].position[2] - before[2]) * 60);
+			shots += static_cast<std::size_t>(std::ranges::count(state.shots, 0u, &Shot::by));
+		}
+		return shots;
+	};
+	const auto away = [](const State &state) { return std::hypot(state.people[0].position[0] - state.player.position[0], state.people[0].position[2] - state.player.position[2]); };
+	State state = begin();
+	run(state, 60, 30);
+	check(fastest == 0 && away(state) < 57, "stays at first");
+	run(state, 90, 60);
+	check(fastest > 30 && fastest < 67.1f && state.people[0].mind.going, "then follows, and runs to catch up");
+	run(state, 400, 0);
+	check(!state.people[0].mind.going && away(state) > 6 && away(state) < 52, "and rests not far off");
+	const Vector rests = state.people[0].position;
+	state.player.yaw = 2;
+	run(state, 120, 0);
+	check(state.people[0].position == rests, "does not move when the player turns");
+	state.player.yaw = 0;
+	run(state, 30, 20);
+	run(state, 120, 0);
+	check(away(state) < 55, "again");
+	// Whoever goes slowly is followed at a walk.
+	state = begin();
+	state.people[0].mind.counted = true;
+	run(state, 240, 15);
+	check(fastest > 15 && fastest < 19, "at a walk");
+	// To the player, if nobody can get to where they should be.
+	const formats::AiGrid narrow = gridOf([](std::uint32_t x, std::uint32_t) { return x < 21; });
+	state = begin();
+	state.people[0].position = {-5, 0, -20};
+	state.people[0].mind.counted = state.people[0].mind.placed = true;
+	state.people[0].mind.place = {100, 100};
+	state.player.position = {0, 0, 90};
+	for (int i = 0; i < 400; ++i) {
+		think(open, narrow, arsenal, state, {}, kName);
+	}
+	check(away(state) < 32 && !state.people[0].mind.placed, "to the player");
+	// Stances, after a while, and upright to go.
+	state = begin();
+	state.player.stance = Stance::Crouching;
+	run(state, 120);
+	check(state.people[0].stance == Stance::Standing, "not at once");
+	run(state, 30);
+	check(state.people[0].stance == Stance::Crouching, "as the player");
+	state.player.stance = Stance::Prone;
+	run(state, 150);
+	check(state.people[0].stance == Stance::Prone, "and lies");
+	state.people[0].mind.counted = true;
+	run(state, 90, 30);
+	check(state.people[0].mind.going && state.people[0].stance == Stance::Standing, "upright to go");
+
+	// Holds fire until one of the two was hit.
+	state = begin({someone(0, 100, 0)});
+	state.player.position = {0, 0, -60};
+	check(run(state, 360) == 0 && state.people[1].health == 1, "an enemy who has noticed nobody is not shot at");
+	state.people[1].mind.alarmed = true;
+	state.people[1].mind.wait = 100;
+	check(run(state, 120) == 0, "nor who has not hit anybody");
+	state = begin({someone(0, 100, 180)});
+	int first = -1, answered = -1;
+	for (int i = 0; i < 1200 && answered < 0 && state.people[1].health > 0; ++i) {
+		state.player.health = 1;
+		state.player.parts = arsenal.player.whole;
+		state.people[0].health = 1;
+		state.people[0].parts = arsenal.bodies[kMate].whole;
+		state.shots.clear();
+		think(open, all, arsenal, state, {}, kName);
+		for (const Shot &shot : state.shots) {
+			first = first < 0 && shot.by == 1 && (shot.who == kThePlayer || shot.who == 0) ? i : first;
+			answered = answered < 0 && shot.by == 0 ? i : answered;
+		}
+	}
+	check(first >= 0 && answered - first > 70 && answered - first < 160, "answers about a second and a half after a hit");
+	for (int i = 0; i < 900 && state.people[1].health > 0; ++i) {
+		state.player.health = state.people[0].health = 1;
+		state.people[0].parts = arsenal.bodies[kMate].whole;
+		state.shots.clear();
+		think(open, all, arsenal, state, {}, kName);
+	}
+	check(state.people[1].health <= 0, "and kills");
+	// Enemies see the teammate as well as the player, and the nearer one first.
+	state = begin({someone(20, 60, 180)});
+	state.player.position = {0, 0, -900};
+	state.people[1].asleep = false;
+	run(state, 1);
+	state.player.position = {0, 0, -300};
+	bool atMate = false;
+	for (int i = 0; i < 300; ++i) {
+		state.shots.clear();
+		think(open, all, arsenal, state, {}, kName);
+		atMate = atMate || std::ranges::any_of(state.shots, [](const Shot &shot) { return shot.by == 1; });
+	}
+	check(atMate && state.people[0].health < 1 && state.player.health == 1, "they shoot at the teammate");
+	state.people[0].health = 0;
+	const Vector lies = state.people[0].position;
+	run(state, 200, 60);
+	check(state.people[0].position == lies, "the dead do not follow");
+	// The same again from a saved state.
+	state = begin({someone(0, 100, 180)});
+	for (int i = 0; i < 400; ++i) {
+		const auto copy = load(save(state, {}), {});
+		State other = copy ? *copy : State{};
+		run(other, 1, 20);
+		run(state, 1, 20);
+		check(copy && other == state, "and goes on the same");
+	}
+}
+
 void put(std::vector<std::byte> &bytes, std::size_t at, std::uint32_t value) {
 	if (bytes.size() < at + 4) {
 		bytes.resize(at + 4);
@@ -660,6 +794,7 @@ int main() {
 	testRunning();
 	testAwake();
 	testPatrols();
+	testMate();
 	testSight();
 	testTurning();
 	testShooting();
