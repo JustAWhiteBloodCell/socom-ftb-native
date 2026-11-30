@@ -2,7 +2,7 @@
 """Compare the engine's playing of menus with PPSSPP's, frame by frame. Takes an FTB2 ISO, its extracted files and the
 socom_ui_play program.
 
-    compare_ui_play.py ISO DIRECTORY SOCOM_UI_PLAY [SCENARIO]
+    compare_ui_play.py ISO DIRECTORY SOCOM_UI_PLAY SCENARIO|all
 
 Needs the states that watch_ui_menus.py makes. A movie that opens in PPSSPP is watched from its first frame, with buttons pressed on
 the way; the engine plays it from the start with the same presses. What the program gives to movies is taken from PPSSPP: variables of mission
@@ -257,6 +257,7 @@ def main(disc, directory, program, only=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 5):
-        sys.exit("usage: compare_ui_play.py ISO DIRECTORY SOCOM_UI_PLAY [SCENARIO]")
-    sys.exit(main(pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], pathlib.Path(sys.argv[3]).resolve(), sys.argv[4] if len(sys.argv) == 5 else None))
+    # All of them are minutes to most of an hour, so that has to be asked for: docs/harness.md, Footguns.
+    if len(sys.argv) != 5 or sys.argv[4] not in (*SCENARIOS, "all"):
+        sys.exit(f"usage: compare_ui_play.py ISO DIRECTORY SOCOM_UI_PLAY SCENARIO|all\n  SCENARIO: {', '.join(SCENARIOS)}. all is only for major milestones")
+    sys.exit(main(pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], pathlib.Path(sys.argv[3]).resolve(), None if sys.argv[4] == "all" else sys.argv[4]))

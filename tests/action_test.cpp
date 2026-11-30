@@ -1,0 +1,363 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <set>
+#include <string>
+
+#include "sim/action.h"
+#include "sim/combat.h"
+#include "sim/rules.h"
+#include "sim/save.h"
+
+using namespace socom;
+using namespace socom::sim;
+using formats::Mission;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+formats::CollisionPolygon floorOf(float size) { return {{{-size, 0, -size}, {-size, 0, size}, {size, 0, size}, {size, 0, -size}}, 12}; }
+formats::CollisionPolygon wall(float z) { return {{{500, 0, z}, {-500, 0, z}, {-500, 100, z}, {500, 100, z}}, 12}; }
+
+enum : std::uint32_t { kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8 };
+
+Mission::Task task(std::uint32_t kind, std::uint32_t variable, std::uint32_t node, std::uint32_t title = 0) {
+	Mission::Task out;
+	out.kind = kind;
+	out.variable = variable;
+	out.node = node;
+	out.title = title;
+	return out;
+}
+
+// One task of each sort, all of one objective in sets of their own. The player stands at 0 and looks along +z.
+Story story() {
+	Story out;
+	out.mission.tasks = {task(kRestrain, 100, 0), task(kPickUp, 101, 1), task(kPhotograph, 102, 2), task(kDemolish, 103, 3)};
+	out.mission.tasks[0].group = 0;
+	out.mission.groups.resize(1);
+	Mission::Objective objective;
+	objective.variable = 200;
+	objective.active = 201;
+	objective.primary = objective.fromStart = true;
+	objective.sets = {{0}, {1}, {2}, {3}};
+	out.mission.objectives = {objective};
+	out.places = {{1, {0, 5, 500}}, {2, {0, 15, 600}}, {3, {0, 5, 700}}};
+	return out;
+}
+
+struct World {
+	Ground ground{std::vector{floorOf(2000)}};
+	Story of = story();
+	State state;
+	Arsenal arsenal;
+	Skipped skipped;
+
+	World() { restart(); }
+	void restart() {
+		state = start(ground, {0, 1, 0}, 0);
+		Person person;
+		person.name = 7;
+		person.position = {0, 0, 300};
+		person.asleep = false;
+		state.people = {person};
+		begin(of, state);
+		state.people[0].group = 0;
+		state.scripts.set(100, 0);
+		arsenal.weapon.emplace();
+		arsenal.weapon->rounds = 30;
+		arsenal.weapon->farthest = 100;
+	}
+	void run(const Input &input, int steps) {
+		for (int i = 0; i < steps; ++i) {
+			step(ground, state, input);
+			step(ground, arsenal, state, input);
+			act(ground, of, state, input);
+			step(of, state, skipped);
+		}
+	}
+	void tap(int steps = 6) {
+		Input input;
+		input.reload = true;
+		run(input, steps);
+		run({}, 1);
+	}
+	Offer offer() const { return offered(ground, of, state); }
+};
+
+void testRestraining() {
+	World w;
+	const auto at = [&](float x, float z) {
+		w.restart();
+		w.state.people[0].position = {x, 0, z};
+		return w.offer().act == Act::Restrain;
+	};
+	// docs/re/gameplay-missions.md: up to 25 and about 75 degrees.
+	check(at(0, 20) && at(0, 24.5f) && !at(0, 25.5f), "near enough");
+	check(at(-18, 8) && at(18, 8) && !at(18, 2) && !at(0, -10), "ahead");
+	check(at(0, 20), "so it is");
+	w.state.people[0].restrained = true;
+	check(!at(0, 400) && w.offer().act == Act::None, "far");
+	at(0, 20);
+	w.state.people[0].health = 0;
+	check(w.offer().act == Act::None, "not the dead");
+	at(0, 20);
+	w.state.people[0].group = kNoGroup;
+	check(w.offer().act == Act::None, "nor who is no task");
+	at(0, 20);
+	w.state.player.health = 0;
+	check(w.offer().act == Act::None, "nor by the dead");
+
+	at(0, 20);
+	w.tap();
+	check(w.state.player.acting == Act::Restrain && !w.state.people[0].restrained, "begun");
+	Input going;
+	going.stickY = 0;
+	const Vector before = w.state.player.position;
+	w.run(going, 100);
+	check(w.state.player.position == before && w.offer().act == Act::None, "goes nowhere in the meantime");
+	check(!w.state.people[0].restrained, "not yet");
+	w.run({}, 75);
+	check(w.state.people[0].restrained && w.state.player.acting == Act::None && value(w.state, 100) == 1, "after 2.8 s, and the task is done");
+	check(w.offer().act == Act::None, "once");
+	w.run(going, 30);
+	check(w.state.player.position[2] > 10, "and goes on");
+
+	// The nearest of two.
+	at(0, 20);
+	w.state.people.push_back(w.state.people[0]);
+	w.state.people[1].position = {0, 0, 10};
+	check(w.offer() == Offer{Act::Restrain, 1}, "the nearest");
+	// A long press is none, and reloads.
+	at(0, 20);
+	w.state.player.gun.rounds = 5;
+	w.state.player.gun.reserve = 90;
+	w.tap(25);
+	check(w.state.player.acting == Act::None && w.state.player.gun.rounds == 30, "a long press");
+	w.tap(11);
+	check(w.state.player.acting == Act::None, "0.18 s is too long");
+	w.tap(9);
+	check(w.state.player.acting == Act::Restrain, "0.15 s is not");
+	// Who dies meanwhile is not restrained.
+	w.state.people[0].health = 0;
+	w.run({}, 200);
+	check(!w.state.people[0].restrained, "died");
+	at(0, 20);
+	w.tap();
+	w.state.player.health = 0;
+	w.run({}, 200);
+	check(!w.state.people[0].restrained && w.state.player.acting == Act::None, "died oneself");
+}
+
+void testFinding() {
+	World w;
+	const auto near = [&](float right, float ahead, float up = 5) {
+		w.restart();
+		w.of.places[1] = {-right, up, ahead};
+		return w.offer() == Offer{Act::Intel, 1};
+	};
+	check(near(3, 20) && near(3, 27.9f) && !near(3, 28.1f) && !near(3, -1), "ahead");
+	check(near(9, 20) && near(-3, 20) && !near(9.8f, 20) && !near(-3.8f, 20), "and not too far aside");
+	check(!near(3, 20, 25) && !near(3, 20, -25), "nor up or down");
+	near(3, 20);
+	w.tap();
+	check(value(w.state, 101) == 0, "not at once");
+	w.run({}, 62);
+	check(value(w.state, 101) == 1 && w.state.handled == std::vector<std::uint32_t>{1}, "picked up");
+	check(w.offer().act == Act::None, "once");
+	// What is not there has no variable, and cannot be taken.
+	near(3, 20);
+	w.state.scripts.variables.erase(101);
+	check(w.offer().act == Act::None, "not in this run");
+	near(3, 20);
+	w.of.places.erase(1);
+	check(w.offer().act == Act::None, "nowhere");
+	// Done in some other way, or taken though the story has not seen it yet.
+	near(3, 20);
+	w.state.scripts.set(101, 1);
+	check(w.offer().act == Act::None, "done");
+	near(3, 20);
+	w.state.handled = {1};
+	check(w.offer().act == Act::None, "taken");
+	// The nearest of two; and not while falling.
+	near(3, 20);
+	w.of.mission.tasks.push_back(task(kPickUp, 109, 9));
+	w.state.scripts.set(109, 0);
+	w.of.places[9] = {-3, 5, 10};
+	check(w.offer() == Offer{Act::Intel, 4}, "the nearest");
+	w.of.places[9] = {-3, 5, 25};
+	check(w.offer() == Offer{Act::Intel, 1}, "whatever the order");
+	w.state.player.grounded = false;
+	check(w.offer().act == Act::None, "not while falling");
+	w.of = story();
+	// A press on the wheel is none.
+	near(3, 20);
+	Input wheel;
+	wheel.mode = true;
+	w.run(wheel, 25);
+	wheel.reload = true;
+	w.run(wheel, 5);
+	w.run({}, 1);
+	check(w.state.player.acting == Act::None, "what is chosen on the wheel");
+	// Without a group nobody is a task's, whatever number that has.
+	w.restart();
+	w.state.people[0].position = {0, 0, 20};
+	w.state.people[0].group = kNoGroup;
+	w.of.mission.tasks[0].group = kNoGroup;
+	check(w.offer().act != Act::Restrain, "no group");
+	w.of = story();
+	// Somebody to be restrained comes first.
+	near(3, 20);
+	w.state.people[0].position = {0, 0, 20};
+	check(w.offer().act == Act::Restrain, "people first");
+}
+
+void testCharges() {
+	World w;
+	const auto near = [&](float right, float ahead, float up = 5) {
+		w.restart();
+		w.of.places[3] = {-right, up, ahead};
+		return w.offer() == Offer{Act::Charge, 3};
+	};
+	check(near(4, 14) && near(4, 24) && !near(4, 40) && !near(4, -20), "as far as in the game");
+	check(near(-3, 20) && near(11, 20) && !near(-5, 20) && !near(13, 20) && !near(4, 20, 25), "in sight");
+	near(4, 20);
+	w.tap(3);
+	w.run({}, 70);
+	check(w.state.charges.size() == 1 && value(w.state, 103) == 0, "planted");
+	check(w.offer().act == Act::None, "one is enough");
+	w.run({}, static_cast<int>(9.62f * 60) - 70 - 6);
+	check(value(w.state, 103) == 0, "planting is not all");
+	w.run({}, 15);
+	check(value(w.state, 103) == 1 && w.state.charges.empty(), "when it goes off it is done");
+	// Several, each in its time.
+	w.restart();
+	w.state.charges = {{3, 0.5f}, {2, 1}, {99, 0.2f}};
+	w.run({}, 35);
+	check(w.state.handled == std::vector<std::uint32_t>{3} && w.state.charges.size() == 1, "one after another, and what is none is nothing");
+}
+
+void testPhotos() {
+	World w;
+	Input open;
+	open.mode = true;
+	const auto look = [&](const Vector &place) {
+		w.restart();
+		w.of.places[2] = place;
+		w.run(open, 25);
+		Input triangle = open;
+		triangle.stance = true;
+		w.run(triangle, 2);
+		w.run({}, 2);
+		check(w.state.player.binoculars && w.state.player.freeLook && w.state.player.change == 0, "up to the eyes");
+		return w.offer() == Offer{Act::Photo, 2};
+	};
+	// Straight ahead of the eye, which looks down a little.
+	check(look({-3.99f, 18, 60}) && look({-3.99f, 18, 100}) && !look({-3.99f, 18, 125}), "how far");
+	check(look({-10, 18, 60}) && !look({-18, 18, 60}) && !look({10, 18, 60}) && !look({-3.99f, 40, 60}) && !look({-3.99f, 18, -60}), "in the middle of the view");
+	check(look({-3.99f, 18, 60}), "so it is");
+	Input circle;
+	circle.circle = true;
+	w.run(circle, 1);
+	check(w.state.handled == std::vector<std::uint32_t>{2} && value(w.state, 102) == 1, "taken at once");
+	check(w.offer().act == Act::None, "once");
+	// Held since before it is not pressed.
+	look({-3.99f, 18, -60});
+	w.run(circle, 3);
+	w.of.places[2] = {-3.99f, 18, 60};
+	w.run(circle, 3);
+	check(w.state.handled.empty(), "held");
+	w.run({}, 1);
+	w.tap();
+	check(w.state.handled.empty(), "nor the button for other things");
+	w.ground = Ground(std::vector{floorOf(2000), wall(30)});
+	check(!look({-3.99f, 18, 60}), "not through a wall");
+	w.ground = Ground(std::vector{floorOf(2000), wall(55)});
+	check(look({-3.99f, 18, 60}), "but on one");
+	w.ground = Ground(std::vector{floorOf(2000)});
+	// Looking they do nothing else.
+	look({-3.99f, 18, 60});
+	Input all;
+	all.fire = all.lock = all.reload = all.freeLook = true;
+	all.stickY = 0;
+	w.state.player.gun.ready = 5;
+	const Vector before = w.state.player.position;
+	w.run(all, 30);
+	check(w.state.player.position == before && w.state.player.pitch > rules::kPitchRest && w.state.player.gun.rounds == 0, "only look");
+	check(w.state.player.binoculars && w.state.player.freeLook, "on");
+	Input triangle;
+	triangle.stance = true;
+	w.run(triangle, 2);
+	check(!w.state.player.binoculars && !w.state.player.freeLook && w.state.player.change == 0, "put away, without changing the stance");
+	w.run({}, 1);
+	w.run(triangle, 2);
+	check(w.state.player.change > 0, "which the next press does");
+	// Without them circle is no photo.
+	w.restart();
+	w.of.places[2] = {-3.99f, 18, 60};
+	w.run(circle, 3);
+	check(w.state.handled.empty(), "only through them");
+}
+
+void testRuns() {
+	Story of;
+	of.mission.tasks = {task(kPickUp, 1, 1, 5), task(kPickUp, 2, 2, 5), task(kPickUp, 3, 3, 5), task(kPhotograph, 4, 4, 6), task(kPhotograph, 5, 5, 6), task(kPhotograph, 6, 6, 0), task(kPhotograph, 7, 7, 0),
+						task(kDemolish, 8, 8, 9), task(kDemolish, 9, 9, 9), task(kPickUp, 10, 10, 5), task(kPickUp, 11, 11, 6)};
+	Mission::Objective objective;
+	objective.sets = {{0, 1, 2}, {3, 4}, {5, 6}, {7, 8}, {9, 10}, {}};
+	of.mission.objectives = {objective};
+	std::set<std::vector<bool>> all;
+	for (std::uint64_t seed = 0; seed < 60; ++seed) {
+		const auto one = inThisRun(of, seed);
+		check(std::ranges::count(std::vector<bool>(one.begin(), one.begin() + 3), true) == 1 && one[3] != one[4], "one of each");
+		check(std::all_of(one.begin() + 5, one.end(), [](bool b) { return b; }), "and all of what is no choice");
+		all.insert(one);
+		check(inThisRun(of, seed) == one, "by the seed");
+	}
+	check(all.size() == 6, "all of them come up");
+	{
+		// What is drawn.
+		World world;
+		world.of.mission.tasks[1].title = 4;
+		world.of.mission.tasks[2].title = 4;
+		check(findable(world.of.mission) == std::set<std::uint32_t>{1, 2}, "what can be gone");
+		check(gone(world.of, world.state).empty(), "all there");
+		world.state.handled = {1, 2, 3};
+		check(gone(world.of, world.state) == std::set<std::uint32_t>{1}, "what is picked up is gone, pictures and charges are not");
+		world.state.handled.clear();
+		world.state.scripts.variables.erase(102);
+		check(gone(world.of, world.state) == std::set<std::uint32_t>{2}, "and what is not in the run");
+		world.of.mission.tasks[2].title = 0;
+		check(gone(world.of, world.state).empty(), "but not what is no choice");
+	}
+	// Those that are not in a run have no variable.
+	World w;
+	w.of.mission.tasks.push_back(task(kPickUp, 105, 9, 4));
+	w.of.mission.tasks[1].title = 4;
+	w.of.mission.objectives[0].sets = {{1, 4}};
+	w.restart();
+	check(w.state.scripts.variables.contains(101) != w.state.scripts.variables.contains(105), "one of the two");
+	w.state.handled = {0};
+	w.state.charges = {{0, 1}};
+	begin(w.of, w.state);
+	check(w.state.handled.empty() && w.state.charges.empty(), "a beginning is without what was done");
+}
+
+}  // namespace
+
+int main() {
+	testRestraining();
+	testFinding();
+	testCharges();
+	testPhotos();
+	testRuns();
+	return failures == 0 ? 0 : 1;
+}

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "script/runner.h"
 #include "sim/ground.h"
 
@@ -14,8 +16,37 @@ struct Input {
 	bool lock = false;      // R
 	bool stance = false;    // triangle
 	bool freeLook = false;  // right on the pad
+	bool fire = false;      // cross
+	bool reload = false;    // square, held for a moment
+	bool mode = false;      // left on the pad, for a moment; longer, it opens the wheel of what is carried
+	bool circle = false;
 	bool operator==(const Input &) const = default;
 };
+
+inline constexpr std::uint32_t kNobody = 0xFFFFFFFF;
+
+// The weapon in the player's hands. docs/re/weapons.md
+struct Gun {
+	std::uint16_t rounds = 0, reserve = 0;  // in the magazine, and besides
+	float cone = 0;       // how far shots scatter, in degrees across
+	float settle = 0;     // how long until that gets less
+	float wait = 0;       // until the next shot
+	float ready = 0;      // until it is lowered: 0 is lowered
+	float reload = 0;     // until it can be fired again
+	float reloadHeld = 0; // how long the button has been down
+	float modeHeld = 0;   // the same of the one for the mode
+	std::uint8_t mode = 0;   // of firing, as in formats::Firearm
+	std::uint8_t burst = 0;  // shots still to come
+	bool heldFire = false;   // in the step before
+	bool operator==(const Gun &) const = default;
+};
+inline constexpr std::uint8_t kEndless = 255;  // of a burst
+
+// Something that is done by hand and takes a while.
+enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo };
+
+// What is in the hands.
+enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
 
 struct Player {
 	Vector position{};          // of the feet
@@ -34,8 +65,30 @@ struct Player {
 	bool freeLook = false;
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	float health = 1;                               // 0: dead
+	Gun gun, other;   // the weapon in the hands, or that was before a grenade, and the one that is not
+	bool second = false;  // gun is the second one
+	Hands hands = Hands::First;
+	float swap = 0;       // how long changing what is in the hands still takes
+	float throwing = 0;   // how long the button has been held to throw
+	float threw = 0;      // how long the body is still at it, for who looks
+	bool chosen = false;  // something, since the wheel was opened
+	std::array<std::uint8_t, 2> grenades{};
+	std::uint8_t medkits = 0;
+	Act acting = Act::None;
+	std::uint32_t actingOn = 0;  // a place in the people or a number of a task
+	float actingLeft = 0;
+	float tapHeld = 0;           // how long the button for it has been down
+	bool heldCircle = false;     // in the step before
+	bool binoculars = false;
+	std::array<float, 6> parts{}, armour{};  // as a person's
+	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
+	float lockTurn = 0;                // how long turning to them still takes
 	bool operator==(const Player &) const = default;
 };
+
+// The parts of a body that are hurt apart.
+inline constexpr std::size_t kParts = 6, kHead = 0, kTorso = 3;
+inline constexpr std::array<std::size_t, 4> kLimbs{1, 2, 4, 5};
 
 // Someone else in the mission. They only stand there yet.
 struct Person {
@@ -47,12 +100,38 @@ struct Person {
 	float health = 1;        // 0: dead
 	bool asleep = true;
 	bool restrained = false;
+	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;
 inline constexpr std::uint32_t kNoGroup = 0xFFFFFFFF;
 inline constexpr int kMostOfGroup = 64;
 inline constexpr float kMostHealth = 1000;
+// A charge that will go off.
+struct Charge {
+	std::uint32_t task = 0;  // the number of the one that it is for
+	float left = 0;
+	bool operator==(const Charge &) const = default;
+};
+inline constexpr std::size_t kMostCharges = 64, kMostHandled = 1024;
+
+// A grenade on its way.
+struct Thrown {
+	std::uint8_t sort = 0;  // which of the two that the player has
+	Vector position{}, velocity{};
+	float left = 0;         // until it goes off
+	bool operator==(const Thrown &) const = default;
+};
+inline constexpr std::size_t kMostThrown = 16;
+
+// A shot of the step that was. It is also what can be heard.
+struct Shot {
+	Vector from{}, to{};
+	std::uint32_t who = kNobody;  // the place in the people of whom it hit
+	bool operator==(const Shot &) const = default;
+};
+inline constexpr std::size_t kMostShots = 16;
+
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
@@ -60,6 +139,12 @@ struct State {
 	std::vector<Person> people;
 	script::State scripts;  // of the story, with its variables
 	float done = 0;                                    // how long all objectives have been done
+	std::uint64_t random = 0;                          // of shots
+	std::vector<Shot> shots;                           // of the last step
+	std::vector<Thrown> thrown;
+	std::vector<Vector> blasts;                        // of the last step
+	std::vector<Charge> charges;
+	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;
 };
 
@@ -69,11 +154,20 @@ struct State {
 // Goes on by one step.
 void step(const Ground &ground, State &state, const Input &input);
 
+// Without the buttons that choose something while the wheel is open.
+[[nodiscard]] Input beside(const Player &player, Input input);
+
 // What a stick byte means: -1 to 1, 0 in the dead zone.
 [[nodiscard]] float deflection(std::uint8_t byte);
 
 // How fast the player wants to go, to the right and back.
 [[nodiscard]] std::array<float, 2> wanted(const Player &player, const Input &input);
+
+// How high over the feet the camera wants to be.
+[[nodiscard]] float eyeHeight(Stance stance);
+[[nodiscard]] float eyeHeight(const Player &player);
+// Where it wants to be, with that height. docs/re/gameplay-camera.md
+[[nodiscard]] Vector eyeOf(const Player &player, float height);
 
 // Radians a second to the left. deflection: of the stick's x, right is positive. forward: of its y, up is positive.
 [[nodiscard]] float turnRate(Stance stance, float deflection, float forward);

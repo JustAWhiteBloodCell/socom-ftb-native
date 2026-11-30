@@ -2,7 +2,7 @@
 """Compare the engine's menus with PPSSPP's while they open and close each other. Takes an FTB2 ISO, its extracted files and the
 socom_ui_play program.
 
-    compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY [WALK]
+    compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY WALK|all
 
 Needs the states that watch_ui_menus.py makes. The engine opens the first movie of a walk and gets the same presses; which movies
 follow is up to the movies. All draws of every frame are compared, in order. Variables of scripts are given once, at the start; texts of
@@ -46,7 +46,8 @@ SCRIPTED = {"yes", "campaign", "missions", "lobby"}
 # And in which the map's own script is replaced, in both, by one that sets all missions to be played.
 UNLOCKED, MAP_SCRIPT = {"missions"}, "OpsMapVO"
 # What the engine has to know itself in those walks.
-OWN = tuple("MissionInfo_" + what for what in "Name Terrain Description LongDescription IntelDossier IntelTextureCaption DeployText".split())
+OWN = tuple("MissionInfo_" + what for what in "Name Terrain Description LongDescription IntelDossier IntelTextureCaption DeployText".split()) + tuple("armory_" + what for what in (
+    "primaryWeaponName secondaryWeaponName equipName1 equipName2 equipName3 quantityEq1 quantityEq2 quantityEq3 primAttachName1 primAttachName2 secAttachName".split()))
 MISSIONS = "P1a P2a P2b P2c P3a P4a P4b P5a P6a P7a P7b P7c P7d P8a".split()
 # The lobby of a mission is opened by itself, as by the map.
 AFTER_MAP = ["call OpsMap_SetMission P1a 0", f"start {MAP_SCRIPT}"]
@@ -163,6 +164,7 @@ def compare(claims, lib, frames, presses, walk, first, program, disc, work):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 5):
-        sys.exit("usage: compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY [WALK]")
-    sys.exit(main(pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], pathlib.Path(sys.argv[3]).resolve(), sys.argv[4] if len(sys.argv) == 5 else None))
+    # All of them are minutes to most of an hour, so that has to be asked for: docs/harness.md, Footguns.
+    if len(sys.argv) != 5 or sys.argv[4] not in (*WALKS, "all"):
+        sys.exit(f"usage: compare_ui_session.py ISO DIRECTORY SOCOM_UI_PLAY WALK|all\n  WALK: {', '.join(WALKS)}. all is only for major milestones")
+    sys.exit(main(pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], pathlib.Path(sys.argv[3]).resolve(), None if sys.argv[4] == "all" else sys.argv[4]))

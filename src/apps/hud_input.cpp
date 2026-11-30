@@ -33,6 +33,8 @@ void HudInput::handle(const SDL_Event &event) {
 		case SDLK_DOWN: pressed_ |= ui::kDown; break;
 		case SDLK_RETURN:
 		case SDLK_X: pressed_ |= ui::kCross; break;
+		case SDLK_Z:
+		case SDLK_BACKSPACE: pressed_ |= ui::kCircle; break;
 		case SDLK_SPACE: pressed_ |= ui::kSquare; break;
 		default: break;
 		}
@@ -43,6 +45,7 @@ void HudInput::handle(const SDL_Event &event) {
 		case SDL_GAMEPAD_BUTTON_DPAD_UP: pressed_ |= ui::kUp; break;
 		case SDL_GAMEPAD_BUTTON_DPAD_DOWN: pressed_ |= ui::kDown; break;
 		case SDL_GAMEPAD_BUTTON_SOUTH: pressed_ |= ui::kCross; break;
+		case SDL_GAMEPAD_BUTTON_EAST: pressed_ |= ui::kCircle; break;
 		case SDL_GAMEPAD_BUTTON_WEST: pressed_ |= ui::kSquare; break;
 		default: break;
 		}

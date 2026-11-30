@@ -7,7 +7,7 @@
 
 namespace socom::apps {
 
-// Shows the other people of a mission, standing. Nothing in the simulation depends on it.
+// Shows the other people of a mission, standing. How the game has people die is not known: the dead lie as someone does who is prone. Nothing in the simulation depends on it.
 class Crowd {
 public:
 	Crowd(assets::Library &library, std::string level) : library_(&library), level_(std::move(level)) {}
@@ -16,7 +16,7 @@ public:
 	[[nodiscard]] std::vector<std::string> gather(std::span<const sim::Person> people);
 
 	// Goes on by a step of the simulation.
-	void step(float seconds);
+	void step(std::span<const sim::Person> people, float seconds);
 
 	struct Shown {
 		std::uint32_t type = 0;
@@ -33,6 +33,8 @@ private:
 	assets::Library *library_;
 	std::string level_;
 	std::map<std::uint32_t, Character> types_;  // one poses for all of its type
+	std::map<std::uint32_t, Character> lying_;  // of types of which someone is dead
+	std::map<std::uint32_t, Character> restrained_;
 	std::set<std::uint32_t> tried_;
 };
 

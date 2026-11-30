@@ -1,0 +1,135 @@
+# Weapons: shooting, what is hit and what that does
+
+FTB2 (UCUS-98645). Evidence: static, `tools/re/check_weapons.py` on the WEAP entry of `GLOBAL.ZDB` and all 137 CHAR entries; live,
+`tools/harness/watch_combat.py`, on the player's rifle (M16A2) in the second mission, 59 of 59 claims. Other weapons were only read,
+not fired. Little-endian, offsets from the start of the entry. Names are the CRC-32 of a text. A frame's time is not fixed
+([gameplay-player.md](gameplay-player.md)), so times are to about 20 ms.
+
+## WEAP entry
+
+Weapons and attachments: [characters.md](characters.md).
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 64 | Begin and end of a list of weapons, 53 | confirmed |
+| 74 | Begin and end of a list of kinds of ammunition, 39 of 1D8 bytes: name at 190, own offset at 194 | confirmed |
+
+A weapon (offsets in its record) has the offset of its parameters at 19C. They start with their own offset.
+
+| Parameter | Meaning | Confidence |
+|---|---|---|
+| 04 | Number of its kind of ammunition | confirmed |
+| 08, low half | Damage, in thousandths | confirmed: 1250, 2500, 5000 |
+| 10 | Rounds that a magazine takes, over 15 bits with the number of magazines | confirmed that they are in range; the meaning for the rifle |
+| 14, low bits | How it can fire: 1 single, 4 bursts, 8 automatic. The rifle has 1 and 4 and starts with bursts | confirmed for the rifle; 8 likely, from the teammate's weapon |
+| 14, over 15 bits | A multiple of the rounds, often four times | confirmed, its use unknown |
+| 18, low half | Milliseconds between shots | confirmed: 74, 200, 400 |
+| 28 | Farthest range: nothing is hit beyond | confirmed |
+| 2C | Effective range: full damage up to there | confirmed |
+| 30 | Range of target lock | confirmed |
+| 78, A0, C8 | Cones, for standing, crouching and prone: four bytes, the second the base, the third the most, the fourth how much it closes in a second | confirmed for crouching; the base also for prone; that standing is the first from the order |
+| 7C and so on, upper half | Kick of a shot, in thousandths | confirmed for crouching |
+| record 1D8 | Seconds before the cone closes | one-off: 0.2 made 0.4 |
+
+Half and double values of 0C, 1C, 20, 24 and 34, and the rest of 08 to 18, changed neither damage nor the cone nor the time to reload (one-off).
+
+A kind of ammunition has its damage at 1A8, the low half, in thousandths (confirmed: 200, 400, 800). The upper half and the
+other words did nothing to the damage (one-off).
+
+## A shot
+
+| Finding | Confidence |
+|---|---|
+| A weapon starts lowered, and is lowered again between 5 and 6 s after its last use. The first press only raises it, however long it is held | confirmed |
+| Held, the rifle fires three, then needs a new press. Let go of sooner it stops | confirmed |
+| Its round leaves within a frame of the press and hits at once | likely |
+| **The cone** is an angle across, in degrees. At rest it is 1.1 times the base | confirmed for 3 bases |
+| A shot adds the square of the kick, up to the most | confirmed for 300, 600, 1000, 3000 thousandths |
+| Going opens it by 10 a second, less in proportion to the stick; with target lock held 0.6 times that. Up to 1.1 times the most | confirmed for full speed and the limit; the rest one-off |
+| Turning does too, from 0.55 of the way of the stick on, in proportion to what is more | one-off, three places of the stick |
+| It stays for 0.2 s after that, then closes at the rate of its stance | confirmed |
+| A shot with a cone of 0 goes where the reticle is. Others go off by at most **half the cone**, and by the sideways spread nearer to the middle more often, as if the distance from it were even | confirmed for the first and the half: 168 shots each at two cones, at most 0.515 of it to the side; the evenness likely: deviation 0.22 of the cone, where 0.204 is expected |
+| The scatter starts near the player's own body, not at the eye: on the ground at 19, 66 and 105 ahead it was 0.26, 1.1 and 1.7 units | one-off |
+| The aim does not move with shots | one-off |
+| Where along the reticle's line a shot starts, and whether what stands beside the player's weapon stops it | unknown |
+
+**Animations** (two short runs, `watch` scripts not kept, so one-off): while one stands still, reloading plays clip 128 crouching and 129 standing, changing weapons 191 crouching, and throwing 157 crouching, by the numbers of
+[animations.md](animations.md). In the reload all 20 bones of the player were in the pose of the clip (within 0.01 at two times). The clips last 1.9, 1.6, 1.0 and 0.4 s, which for the first and third is as long as was measured for the action.
+Those of other stances and of the shotgun are by their names (guess): 136, 137 to 139, 142, 158. 190, by its name one of changing rifles, took the player out of the picture here and is not used. How they are mixed with walking was not watched; firing changed no clip.
+
+**Modes**: left on the pad for up to 0.3 s changes to the other way of firing, when it is let go of; for 0.4 s and more it does not, and the
+wheel opens (confirmed). With single a press fires one (confirmed). The mode is in bits 0 to 3 of the word that has the rounds (confirmed). The order of three modes is not known. On the
+wheel, while left is held: L the first weapon, R the second, cross and circle grenades, square medkits, triangle binoculars (one-off, from the screen; what they do was not measured).
+
+Square held for 0.25 s does nothing. Held for 0.4 s it reloads: the magazine is full about 0.33 s after the press, and the weapon fires again
+about 2.2 s after it. Only the rounds that are missing are taken from the rest (one-off: 24/265 on the screen after 5). After the last
+round it reloads at once (confirmed). **Unresolved**: a second reload took a press of 1.03 s, and one of 0.8 s did nothing but let the next 0.33 s do.
+
+## What a hit does
+
+A character's record in a CHAR entry has at 40C six numbers of points, at 424 six of armour, and both again at 43C (the points; confirmed on 5,881 of
+5,881). The order is head, two limbs, torso, two limbs. The second and third, and the fifth and sixth, are the same for everyone (confirmed); a leg is one of the
+last two (confirmed), so the others are the arms (likely). In memory they are at A00 (points left), A18 (whole) and A30 (armour left) of an object. Health, at A48, is the
+torso's points over its whole.
+
+| Finding | Confidence |
+|---|---|
+| A shot has **35** points x the weapon's damage x the ammunition's, both in thousandths: 35 for the rifle | confirmed for 5 pairs; that 35 is the same for everything is a guess |
+| Between the effective and the farthest range (e, f) it is (1 - (d² - e²) / (f² - e²)) times that | confirmed on three pairs of ranges |
+| **Armour** of the part takes up to 0.99 of itself off a hit, and is used up by as much | confirmed |
+| What is left is taken from the part's points. What a limb cannot take is taken from the torso, not through its armour | confirmed for a leg |
+| After a hit on the torso the limbs have at most their whole times the new health | confirmed |
+| A **head** with no points left is death, whatever the torso has. With points left nothing goes to the torso | confirmed for the first; one-off |
+| Where they are, on someone standing: up to about 10.5 over the feet the legs, to 17 the torso, to 20.5 the head | one-off, from rows of shots |
+| Those who sleep ([gameplay-ai.md](gameplay-ai.md)) are not there for shots | one-off |
+| What enemies' hits take off the player is less than this (0.11 and 0.074 of 210 points) | from gameplay-ai.md; how is unknown |
+
+## Target lock
+
+| Finding | Confidence |
+|---|---|
+| With R held the player turns to an enemy to 43 degrees aside of the facing, seen from the feet (42.9 yes, 44.9 no), and follows them, with the reticle on them | confirmed up to 40 and not at 48 |
+| It takes about 0.2 s whatever the angle | confirmed for 25 degrees |
+| Not to hostages, the dead, or those who sleep | confirmed |
+| A shot then hits though the enemy is up to 26 lower | confirmed |
+| Who of several is chosen, whether a wall prevents it, and what the camera's pitch does | unknown |
+
+## The wheel
+
+`tools/harness/watch_combat_wheel.py`, 27 of 27 claims, in the second mission. The player's items there are the rifle, SUPER90nl (a shotgun that does
+not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shotgun, in two HK5 (confirmed). The names' texts are in the files. An item's class, at 1A4 of a weapon, is
+55A51DAB for grenades and 97FACB6C for what is used up and is no weapon (likely).
+
+| Finding | Confidence |
+|---|---|
+| Left held for 0.35 s or more opens it; then L, R, cross, circle, square and triangle choose, 20 ms are enough. At 0.25 s it is not open | confirmed |
+| What is chosen can be used about 1 s later (0.7 no, 1.2 yes) and is up already | confirmed |
+| The second weapon fires once for a press; the next 1.8 to 2.1 s later, though its parameter 18 says 699 ms | confirmed |
+| A shot of it on a hostage at 20, 60 and 100 takes neither points nor armour. Its ammunition's damage is 1 thousandth | confirmed |
+| The hostage was in state 1B after it, and not after one that went elsewhere | one-off |
+| A medkit is used when it is chosen, and gives all points back at once, but not the armour. There are 5 | confirmed; 5 from the screen |
+| Grenades: 3 of each | confirmed for the M67 |
+| Cross held and let go of throws. The speed goes from 115 for a tap to 239 for 1.8 s: 143 at 0.5, 169 at 0.9, 200 at 1.3 | confirmed |
+| It leaves about 6 to the right and 2.7 over the eye (crouching), 11 degrees up, and falls by 98 a second each second | confirmed |
+| Looking up by 30 degrees it goes higher; looking down by 24 it goes as at level | one-off |
+| On the ground it goes on at a quarter of its speed, and lies soon | confirmed |
+| It goes off 2.55 s after it was let go of | confirmed |
+| Within 110 someone is hit by fragments of **98** points each, in various parts: 12 or 13 up to 25 away, 4 at 32, 3 at 35, 2 at 45, 1 from 60 on. Beyond 110 none | confirmed, the numbers for one throw each |
+| The ammunition's 198 has 110 in its upper half and 700 in its lower: the radius, and 98 is 35 x 0.7 x 4 | likely |
+| The player loses **0.55** of what others do: 53.9. With that, enemies' hits of 0.11 and 0.074 of 210 are 35 x 1.2 and 35 x 0.8, weapons of 3000 and 2000 | confirmed for the first; likely |
+| What Mark 141, smoke and gas do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+
+## What is ours
+
+That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Grenades that do not go off with
+fragments, and binoculars, are not carried.
+
+Where shots begin (beside the player, on the reticle's line), the shapes of a body, that everyone stands, that only those in sight are locked on
+to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water.
+
+## Wrong turns
+
+- 08 was first taken for the time to reload: it is the same 2500 in both, and the time is 2.2 s.
+- The rounds in memory have a 10 beside them, the magazines. That does not go down; the rest is counted elsewhere.
+- Losses of 0.849, 0.151 and 0.249 looked like factors of body parts. It is the armour.
+- Hits on bodies are too rough for measuring the scatter: they move, and the point is on whatever bone is there. The ground is better.

@@ -30,6 +30,7 @@ struct Objective {
 	bool secondary = false;
 	bool done = false;
 	std::vector<std::uint32_t> areas;  // of the map
+	std::optional<std::array<float, 2>> at{};  // x and z of what it is about, if that is known
 	bool operator==(const Objective &) const = default;
 };
 
@@ -49,7 +50,7 @@ struct Facts {
 	std::string ammunition;
 	int fireMode = 0;
 	std::array<std::string, 2> actions;  // what can be done here, if anything
-	float push = 0;      // of the player's stick, 0 to 1
+	float opened = 0;    // how much wider than at rest shots scatter, in degrees across
 	float yaw = 0;       // of the player, from +z to +x
 	std::array<float, 2> at{};  // x and z of the player
 	std::string mission;
@@ -78,7 +79,6 @@ struct State {
 	int choice = 0;     // of the pause menu
 	std::optional<int> chosen;  // until who asks for it takes it away
 	float spread = kRest;  // of the reticle
-	int still = 0;         // frames since it was pushed apart
 	bool operator==(const State &) const = default;
 };
 

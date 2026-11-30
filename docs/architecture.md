@@ -34,7 +34,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D2** Accurate targets PSP-like output (480x272, matching filtering and depth behaviour), close but
   not bit-exact. Enhanced adds resolution, antialiasing and filtering. Both use one renderer.
 - **D3** ISO and CSO of one disc share cache entries: keys hash the logical file, not the container.
-- **D4** The cache is disposable and lives in the user cache directory, never beside the disc image.
+- **D4** The cache is disposable and lives in the user cache directory, never beside the disc image. What players made is not in it but
+  in `$XDG_DATA_HOME/socom-me` (by default `~/.local/share/socom-me`): the campaign. `quick.save` is still in the cache ([open-items.md](open-items.md)).
 - **D5** Native engine, not an emulator: no PSP CPU code runs in it.
 - **D6** Our save states are our own format. PPSSPP states belong to the harness only.
 - **D7** Build and test in the Flatpak SDK, through `tools/check.py`: it has zlib, SDL3 and Vulkan headers.
@@ -108,7 +109,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   simulation state. `ui` makes plain triangles and knows no renderer. A
   `SessionState` is plain data that the simulation keeps and saves: the movies that are open, each with its `PlayerState` and the lines of a text that are scrolled to, and the popup's variables.
   `Session` does what movies ask of each other; the rest goes to an `Outside`, which the simulation has to be. Until it is, `MenuProgram` of
-  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it.
+  `socom_menu` runs the menus' scripts, keeps variables and counts what it cannot do, and tells it. The campaign is `campaign.save` in the data directory (D4), with version, disc
+  and checksum: one that is refused is left as it is, and that run is not kept. `--new` begins a new one.
   Code has limits on its steps, stack, texts and clips, and what goes beyond is counted. The parser refuses a thing that holds itself or a later one, and drawing
   stops at a depth and a number, so a hostile movie ends.
 - **D40** Two backends behind one `Renderer`: Vulkan, and OpenGL 3.3 for machines whose graphics card has no Vulkan, as virtual ones. Scenes,
@@ -128,3 +130,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   known is not shown, rather than made up. `HudView` takes the facts from a state and draws them with the models of the disc's scene.
 - **D46** `vfs::Tree` is what files are read through: a disc, or `overrides::Overlay` on one. Overrides are read and hashed once, at the start, never through links; a bad set
   is refused whole, and a file that changed afterwards is an error. Programs that check a disc never see overrides.
+- **D47** Shooting is a step of its own after the one that moves the player (`sim::step` with an `Arsenal`). Weapons' numbers and whole bodies are the disc's and no part of the state; points left, the cone, waits,
+  the seed of the scatter and the shots of the last step are. Shots are rays that begin beside the player on the reticle's line, so that nothing depends on poses, which the simulation does not have.
+- **D48** Actions by hand are a step of their own (`sim::act`), before the story's, which only asks what is `handled`. What is offered is worked out from the state each time (`sim::offered`), so that a HUD can tell it too. Where things are comes from the
+  level's nodes (`Story::places`), by the hashes in the tasks.

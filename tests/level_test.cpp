@@ -218,6 +218,10 @@ void testHide() {
 		return level && *level && (*level)->objects.size() == shown && (*level)->hidden == hidden;
 	};
 	check(hide({}, 2, 1) && hide({0x999}, 2, 1), "nothing to hide");
+	const auto marked = parseLevel(entry, makeParts(), {}, {0x111});
+	check(marked && *marked && std::ranges::count((*marked)->objects, 0x111u, &Placement::below) == 1 && std::ranges::count((*marked)->objects, 0u, &Placement::below) == 1, "what is below a node that is asked for");
+	const auto level = parseLevel(entry, makeParts(), {0x111});
+	check(level && *level && (*level)->places.contains(0x111) && (*level)->places.contains(0x333) && (*level)->places.at(0x333)[0] == 4 && (*level)->places.at(0x111)[0] == 1, "where nodes are, hidden or not");
 	check(hide({0x333}, 1, 2), "one node");
 	check(hide({0x111}, 1, 2), "a parent and what is below");
 	check(hide({0x111, 0x333}, 0, 3), "both");

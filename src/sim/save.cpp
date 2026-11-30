@@ -43,6 +43,45 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldStance);
 	archive(p.heldFreeLook);
 	archive(p.health);
+	for (auto *one : {&p.gun, &p.other}) {
+		auto &gun = *one;
+		archive(gun.rounds);
+		archive(gun.reserve);
+		archive(gun.cone);
+		archive(gun.settle);
+		archive(gun.wait);
+		archive(gun.ready);
+		archive(gun.reload);
+		archive(gun.reloadHeld);
+		archive(gun.modeHeld);
+		archive(gun.mode);
+		archive(gun.burst);
+		archive(gun.heldFire);
+	}
+	archive(p.second);
+	archive(p.hands);
+	archive(p.swap);
+	archive(p.throwing);
+	archive(p.threw);
+	archive(p.chosen);
+	for (auto &value : p.grenades) {
+		archive(value);
+	}
+	archive(p.medkits);
+	archive(p.acting);
+	archive(p.actingOn);
+	archive(p.actingLeft);
+	archive(p.tapHeld);
+	archive(p.heldCircle);
+	archive(p.binoculars);
+	for (auto &value : p.parts) {
+		archive(value);
+	}
+	for (auto &value : p.armour) {
+		archive(value);
+	}
+	archive(p.lockedOn);
+	archive(p.lockTurn);
 	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
@@ -55,9 +94,52 @@ void fields(Archive &archive, S &state) {
 		archive(person.health);
 		archive(person.asleep);
 		archive(person.restrained);
+		for (auto &value : person.parts) {
+			archive(value);
+		}
+		for (auto &value : person.armour) {
+			archive(value);
+		}
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
+	archive(state.random);
+	archive.length(state.shots, kMostShots);
+	for (auto &shot : state.shots) {
+		for (auto &value : shot.from) {
+			archive(value);
+		}
+		for (auto &value : shot.to) {
+			archive(value);
+		}
+		archive(shot.who);
+	}
+	archive.length(state.thrown, kMostThrown);
+	for (auto &one : state.thrown) {
+		archive(one.sort);
+		for (auto &value : one.position) {
+			archive(value);
+		}
+		for (auto &value : one.velocity) {
+			archive(value);
+		}
+		archive(one.left);
+	}
+	archive.length(state.blasts, kMostThrown);
+	for (auto &at : state.blasts) {
+		for (auto &value : at) {
+			archive(value);
+		}
+	}
+	archive.length(state.charges, kMostCharges);
+	for (auto &charge : state.charges) {
+		archive(charge.task);
+		archive(charge.left);
+	}
+	archive.length(state.handled, kMostHandled);
+	for (auto &task : state.handled) {
+		archive(task);
+	}
 }
 
 class Writer {
@@ -152,6 +234,14 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Stance::Prone);
 			value = good ? static_cast<Stance>(raw) : Stance::Standing;
+		} else if constexpr (std::is_same_v<T, Hands>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Hands::OtherGrenade);
+			value = good ? static_cast<Hands>(raw) : Hands::First;
+		} else if constexpr (std::is_same_v<T, Act>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Act::Photo);
+			value = good ? static_cast<Act>(raw) : Act::None;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}

@@ -11,12 +11,15 @@
 #include "chase.h"
 #include "crowd.h"
 #include "drawable.h"
+#include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
 #include "overlay.h"
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "formats/names.h"
+#include "sim/action.h"
+#include "sim/combat.h"
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
@@ -38,14 +41,17 @@ const char *const kUsage =
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
-	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock. On a gamepad as on a PSP:\n"
-	"  left stick, L and R shoulder buttons, north button, right on the pad.\n"
+	"  W S go, A D turn, Q E step aside, C changes stance, F looks around, Shift is target lock, Space fires, R held reloads, V changes how it fires; held, it opens the wheel of what is carried, with Q and Shift for\n"
+	"  the weapons, Space and G for grenades to be thrown by holding Space, R for a medkit and C for binoculars,\n"
+	"  in which G takes a photo and C puts them away. A tap of R restrains, plants a charge or picks up what is in front of the player. On a gamepad as on a PSP:\n"
+	"  left stick, L and R shoulder buttons, north, south and west buttons, left and right on the pad.\n"
 	"  F5 saves, F9 loads, 1 2 3 set the speed of the game, M changes mode, Escape quits. F1 shows or hides\n"
 	"  where the player is and what is switched on; --overlay starts with it. H shows or hides the HUD; --no-hud is without it.\n"
-	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player. P or Start pauses:\n"
+	"  Tab or Back opens the map: W A S D move it, Q and E zoom, up and down choose an objective, Space goes back to the player, Z to the objective. P or Start pauses:\n"
 	"  up and down, Enter or X. --page map|pause shows one in the picture.\n"
+	"  It ends with 10 when the mission is won.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
-	"  up and right being positive, and buttons of L (aside), R (lock), T (stance) and D (look around), or - for none.\n";
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n";
 
 std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
 	for (const std::string &file : library.files()) {
@@ -61,14 +67,19 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	int count = 0;
 	float x = 0, y = 0;
-	std::array<char, 8> buttons{};
-	if (std::sscanf(text, "%d,%f,%f,%7[LRTD-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
+	std::array<char, 10> buttons{};
+	if (std::sscanf(text, "%d,%f,%f,%9[LRTDXSFO-]", &count, &x, &y, buttons.data()) != 4 || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
 		return std::nullopt;
 	}
 	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
 	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
-	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D')}};
+	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F'), has('O')}};
 }
+
+// Other things that are drawn as people are: keys among the types.
+constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
+constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
+using Things = std::map<std::uint32_t, const assets::Asset *>;
 
 // The level, the character and the other people together, in the renderer's terms.
 struct Scenery {
@@ -78,7 +89,7 @@ struct Scenery {
 	std::vector<std::uint32_t> indices;
 	std::vector<render::Batch> batches;
 
-	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd) {
+	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things) {
 		auto first = apps::Drawable::make(renderer, level);
 		auto second = apps::Drawable::make(renderer, person);
 		if (!first || !second) {
@@ -92,6 +103,13 @@ struct Scenery {
 			}
 			out.people.emplace(type, std::move(*made));
 		}
+		for (const auto &[key, thing] : things) {
+			auto made = apps::Drawable::make(renderer, *thing);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			out.people.emplace(key, std::move(*made));
+		}
 		out.vertices = out.level.vertices;
 		out.vertices.insert(out.vertices.end(), out.character.vertices.begin(), out.character.vertices.end());
 		out.indices = level.model.indices;
@@ -102,15 +120,23 @@ struct Scenery {
 		return out;
 	}
 
-	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const render::Matrix &seen, float seconds) {
+	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const std::set<std::uint32_t> &gone, bool shown, const render::Matrix &seen, float seconds) {
 		level.sort(asset, apps::eyeOf(seen));
 		level.scroll(asset, seconds);
 		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
 			vertices[level.vertices.size() + i] = {person.vertices[i].position, person.vertices[i].color, person.vertices[i].uv};
 		}
 		// Before what is drawn at the end of a frame.
-		batches.assign(level.batches.begin(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late));
-		for (render::Batch batch : character.batches) {
+		batches.clear();
+		const auto add = [&](std::size_t from, std::size_t to) {
+			for (std::size_t i = from; i < to; ++i) {
+				if (!gone.contains(asset.model.batches[level.source[i]].below)) {
+					batches.push_back(level.batches[i]);
+				}
+			}
+		};
+		add(0, level.late);
+		for (render::Batch batch : shown ? character.batches : std::vector<render::Batch>{}) {
 			batch.first += static_cast<std::uint32_t>(asset.model.indices.size());
 			batches.push_back(batch);
 		}
@@ -134,7 +160,7 @@ struct Scenery {
 				batches.push_back(batch);
 			}
 		}
-		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
+		add(level.late, level.batches.size());
 	}
 
 	void cover(apps::HudView &hud) { hud.draw(vertices, indices, batches); }
@@ -228,7 +254,8 @@ int main(int argc, char **argv) {
 		return fail(!id ? id.error().message : "no level has \"" + levelText + "\" in its path");
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
-	auto level = library.load(*levelFile, levelIndex);
+	const auto about = library.mission(*levelFile);
+	auto level = library.load(*levelFile, levelIndex, std::nullopt, true, about ? sim::findable(about->people) : std::set<std::uint32_t>{});
 	// The mission's player, or a mesh that is asked for.
 	const auto loadPerson = [&]() -> std::expected<assets::Asset, assets::Error> {
 		if (personText.empty()) {
@@ -265,14 +292,18 @@ int main(int argc, char **argv) {
 	// The others and what happens, if it is a mission for one player.
 	sim::Story story;
 	if (seed) {
-		const auto mission = library.mission(*levelFile);
+		const auto &mission = about;
 		if (mission) {
 			state.people = sim::populate(mission->people, mission->regions, ground, *seed);
 			auto scripts = library.scripts(*levelFile);
 			if (!scripts) {
 				return fail(scripts.error().message);
 			}
-			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables)};
+			auto places = library.places(*levelFile, levelIndex);
+			if (!places) {
+				return fail(places.error().message);
+			}
+			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places)};
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
@@ -290,7 +321,15 @@ int main(int argc, char **argv) {
 			state.people.insert(state.people.begin(), mate);
 		}
 	}
+	sim::Arsenal arsenal;
+	if (const auto arms = library.arms(*levelFile)) {
+		arsenal = sim::arsenal(arms->characters, arms->firearms);
+	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
+		return fail(arms.error().message);
+	}
+	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
+	state.random = seed.value_or(0);
 	sim::begin(story, state);
 	const sim::State beginning = state;
 	sim::Skipped skipped;
@@ -311,9 +350,30 @@ int main(int argc, char **argv) {
 		hud = std::move(*view);
 	}
 	apps::Character character(library, std::move(*person));
+	// With the second weapon, and what can be thrown: only if they are on the disc.
+	std::optional<apps::Character> armed;
+	std::map<std::uint32_t, assets::Asset> carried;
+	if (personText.empty() && arsenal.second) {
+		if (auto asset = library.player(*levelFile, true)) {
+			armed.emplace(library, std::move(*asset));
+		}
+	}
+	for (std::size_t i = 0; i < arsenal.grenades.size(); ++i) {
+		if (auto asset = arsenal.grenades[i].count > 0 ? library.item(*levelFile, arsenal.grenades[i].name) : std::unexpected(assets::Error{})) {
+			carried.emplace(kGrenades[i], std::move(*asset));
+		}
+	}
+	Things things;
+	for (const auto &[key, asset] : carried) {
+		things.emplace(key, &asset);
+	}
+	if (armed) {
+		things.emplace(kArmedOtherwise, &armed->asset());
+	}
+	const auto otherwise = [&] { return armed && state.player.second; };
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
-	float height = apps::Chase::height(state.player.stance);
+	float height = sim::eyeHeight(state.player.stance);
 	sim::Input last;
 	const auto objectives = [&] {
 		std::vector<sim::Standing> out;
@@ -323,14 +383,13 @@ int main(int argc, char **argv) {
 		return out;
 	};
 	bool inverted = false;
-	const auto look = [&](const sim::Input &input, const hud::Buttons &buttons) {
+	const auto look = [&](const hud::Buttons &buttons) {
 		if (!hud) {
 			return;
 		}
-		const float push = std::min(std::hypot(sim::deflection(input.stickX), sim::deflection(input.stickY)), 1.f);
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {push, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}
@@ -341,16 +400,21 @@ int main(int argc, char **argv) {
 		}
 		last = input;
 		sim::step(ground, state, input);
+		sim::step(ground, arsenal, state, input);
+		sim::act(ground, story, state, input);
 		sim::step(story, state, skipped);
 		sim::Input moving = input;
 		if (state.player.freeLook) {
 			moving.stickY = 128;
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
-		crowd.step(sim::rules::kStep);
-		look(input, {});
+		if (armed) {
+			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		}
+		crowd.step(state.people, sim::rules::kStep);
+		look({});
 		// As fast as a change of stance takes.
-		const float wanted = apps::Chase::height(state.player.change > 0 ? state.player.next : state.player.stance);
+		const float wanted = sim::eyeHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
 	};
 	const auto fog = [&] {
@@ -358,7 +422,25 @@ int main(int argc, char **argv) {
 		return render::Fog{f.color, f.start, f.end};
 	};
 	// As far as the level is seen.
-	const auto others = [&](const apps::Chase &camera) { return crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000); };
+	const auto others = [&](const apps::Chase &camera) {
+		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
+		if (otherwise()) {
+			out.push_back({kArmedOtherwise, armed->model(state.player)});
+		}
+		for (const sim::Thrown &one : state.thrown) {
+			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
+			if (thing != things.end()) {
+				apps::Crowd::Shown shown{thing->first, thing->second->model};
+				for (convert::Model::Vertex &vertex : shown.model.vertices) {
+					for (std::size_t axis = 0; axis < 3; ++axis) {
+						vertex.position[axis] += one.position[axis];
+					}
+				}
+				out.push_back(std::move(shown));
+			}
+		}
+		return out;
+	};
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
 		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
 						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt, objectives(), sim::over(state)};
@@ -374,7 +456,7 @@ int main(int argc, char **argv) {
 			return fail(device.error().message);
 		}
 		auto renderer = render::Renderer::create(**device, settings);
-		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd) : std::unexpected(renderer.error());
+		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd, things) : std::unexpected(renderer.error());
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
@@ -391,12 +473,12 @@ int main(int argc, char **argv) {
 		if (hud && page != hud::Page::Playing) {
 			hud->show(page);
 			for (int k = 0; k < 30; ++k) {
-				look({}, {});
+				look({});
 			}
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), seen, 0);
+		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, 0);
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}
@@ -440,7 +522,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(made.error());
 		}
 		renderer.emplace(std::move(*made));
-		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd);
+		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd, things);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -535,7 +617,7 @@ int main(int argc, char **argv) {
 				advance(controls->read());
 				continue;
 			}
-			look({}, pages.read());
+			look(pages.read());
 			const auto choice = hud ? hud->takeChoice() : std::nullopt;
 			if (choice == apps::HudView::Choice::Abort) {
 				return 0;
@@ -556,6 +638,10 @@ int main(int argc, char **argv) {
 				return fail(done.error().message);
 			}
 		}
+		if (sim::over(state)) {
+			std::printf("mission won\n");
+			return apps::kWon;
+		}
 		++pictures;
 		if (now - counted >= kCount) {
 			rate = static_cast<float>(pictures) * 1e9f / static_cast<float>(now - counted);
@@ -564,7 +650,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}

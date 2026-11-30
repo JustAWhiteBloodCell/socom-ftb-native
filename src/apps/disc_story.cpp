@@ -1,6 +1,9 @@
 // Runs the scripts of the missions of a disc, with a player who stays where the mission starts. With a level: what they come to. With
-// "play": does what each objective asks for, as tools/harness/watch_gameplay_mission.py does in the game, until the mission is over.
+// "play": does what each objective asks for, as tools/harness/watch_gameplay_mission.py does in the game, until the mission is over. With
+// "hands": stands by everything that is done by hand and does it with the buttons.
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -8,6 +11,7 @@
 
 #include "assets/library.h"
 #include "formats/names.h"
+#include "sim/action.h"
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/story.h"
@@ -134,12 +138,81 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 	std::printf(" %s\n", sim::over(state) ? "OVER" : "not over");
 }
 
+// Whether a task is done by the buttons alone, from some place around it where the player can stand.
+bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::State &from, std::size_t number) {
+	const Mission::Task &task = story.mission.tasks[number];
+	const bool photo = task.kind == 6, person = task.kind == 2 || task.kind == 3;
+	const auto who = std::ranges::find(from.people, task.group, &sim::Person::group);
+	const auto node = story.places.find(task.node);
+	if (person ? who == from.people.end() : node == story.places.end()) {
+		return false;
+	}
+	const sim::Vector place = person ? who->position : node->second;
+	constexpr float kTurn = 2 * sim::rules::kHalfTurn;
+	for (const float away : photo ? std::array{30.0f, 45.0f, 60.0f, 80.0f} : std::array{10.0f, 14.0f, 18.0f, 22.0f}) {
+		for (int k = 0; k < 24; ++k) {
+			const float angle = kTurn * static_cast<float>(k) / 24;
+			const float x = place[0] - away * std::sin(angle), z = place[2] - away * std::cos(angle);
+			const auto support = ground.support(x, z, place[1] + 5);
+			if (!support || std::abs(support->feet - place[1]) > 25 || ground.clear({x, support->feet, z}) != std::array{0.0f, 0.0f}) {
+				continue;
+			}
+			sim::State state = from;
+			// With what is found under the reticle, or where one picks up.
+			const float right = person ? 0 : task.kind == 5 ? sim::rules::kPickRight : sim::rules::kEyeRight;
+			state.player = sim::start(ground, {x, support->feet + 1, z}, angle + std::asin(right / away)).player;
+			if (photo) {
+				state.player.binoculars = state.player.freeLook = true;
+				const sim::Vector eye = sim::eyeOf(state.player, sim::eyeHeight(state.player));
+				state.player.pitch = std::atan2(place[1] - eye[1], std::hypot(place[0] - eye[0], place[2] - eye[2]));
+			}
+			sim::Skipped skipped;
+			const auto go = [&](const sim::Input &input, int steps) {
+				for (int i = 0; i < steps; ++i) {
+					sim::step(ground, state, input);
+					sim::act(ground, story, state, input);
+					sim::step(story, state, skipped);
+				}
+			};
+			sim::Input press;
+			(photo ? press.circle : press.reload) = true;
+			go(press, 5);
+			go({}, task.kind == 8 ? 600 : 200);
+			if (sim::value(state, task.variable) == 1) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void handsOn(const sim::Story &story, const sim::Ground &ground, const sim::State &from) {
+	std::map<std::uint32_t, std::array<int, 2>> found;
+	std::string missing;
+	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+		const Mission::Task &task = story.mission.tasks[i];
+		if ((task.kind != 2 && task.kind != 3 && task.kind != 5 && task.kind != 6 && task.kind != 8) || !from.scripts.variables.contains(task.variable) || sim::value(from, task.variable) != 0) {
+			continue;
+		}
+		const bool done = withHands(story, ground, from, i);
+		found[task.kind][0] += done ? 1 : 0;
+		++found[task.kind][1];
+		missing += done ? "" : " " + std::to_string(i);
+	}
+	std::printf(" by hand");
+	for (const auto &[kind, counts] : found) {
+		std::printf(", kind %u %d of %d", kind, counts[0], counts[1]);
+	}
+	std::printf("%s%s\n", missing.empty() ? "" : "; not", missing.c_str());
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
 	const bool play = argc == 3 && std::string_view(argv[2]) == "play";
-	if (argc != 2 && argc != 4 && !play) {
-		std::fprintf(stderr, "usage: disc_story IMAGE [play | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
+	const bool hands = argc == 3 && std::string_view(argv[2]) == "hands";
+	if (argc != 2 && argc != 4 && !play && !hands) {
+		std::fprintf(stderr, "usage: disc_story IMAGE [play | hands | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
 		return 2;
 	}
 	const auto directory = cache::userCacheDirectory();
@@ -163,14 +236,15 @@ int main(int argc, char **argv) {
 		auto scripts = population ? (*library)->scripts(file) : std::unexpected(population.error());
 		const auto polygons = (*library)->collision(file, entries->front().index);
 		const auto start = (*library)->start(file);
-		if (!scripts || !polygons || !start) {
-			std::printf("%s: %s\n", file.c_str(), (!scripts ? scripts.error() : !polygons ? polygons.error() : start.error()).message.c_str());
+		auto places = (*library)->places(file, entries->front().index);
+		if (!scripts || !polygons || !start || !places) {
+			std::printf("%s: %s\n", file.c_str(), (!scripts ? scripts.error() : !polygons ? polygons.error() : !start ? start.error() : places.error()).message.c_str());
 			++bad;
 			continue;
 		}
 		++missions;
 		const sim::Ground ground(*polygons);
-		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables)};
+		const sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables), std::move(*places)};
 		sim::State state;
 		if (*start) {
 			state = sim::start(ground, (*start)->position, (*start)->heading);
@@ -178,6 +252,14 @@ int main(int argc, char **argv) {
 		state.people = sim::populate(story.mission, story.regions, ground, 1);
 		sim::begin(story, state);
 		sim::Skipped skipped;
+		if (hands) {
+			for (int i = 0; i < 120; ++i) {
+				sim::step(story, state, skipped);
+			}
+			std::printf("%s:", file.c_str());
+			handsOn(story, ground, state);
+			continue;
+		}
 		if (play) {
 			std::printf("%s:", file.c_str());
 			playThrough(story, ground, state, skipped);

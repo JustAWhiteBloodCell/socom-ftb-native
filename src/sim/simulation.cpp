@@ -217,6 +217,23 @@ float turnRate(Stance stance, float deflection, float forward) {
 	return deflection > 0 ? -rate : rate;
 }
 
+float eyeHeight(Stance stance) { return rules::kEyeHeights[of(stance)]; }
+
+float eyeHeight(const Player &player) { return eyeHeight(player.change > 0 ? player.next : player.stance); }
+
+Vector eyeOf(const Player &player, float height) {
+	constexpr auto &kPoints = rules::kEyePoints;
+	std::size_t i = 1;
+	while (i + 1 < kPoints.size() && player.pitch > kPoints[i].pitch) {
+		++i;
+	}
+	const rules::EyePoint &a = kPoints[i - 1], &b = kPoints[i];
+	const float part = std::clamp((player.pitch - a.pitch) / (b.pitch - a.pitch), 0.0f, 1.0f);
+	const float up = a.up + (b.up - a.up) * part - kPoints[2].up + height, back = a.back + (b.back - a.back) * part;
+	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
+	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + up, player.position[2] + s * rules::kEyeRight - c * back};
+}
+
 State start(const Ground &ground, const Vector &position, float yaw, Stance stance) {
 	State state;
 	Player &player = state.player;
@@ -231,9 +248,24 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	return state;
 }
 
-void step(const Ground &ground, State &state, const Input &input) {
+Input beside(const Player &player, Input input) {
+	if (player.gun.modeHeld >= rules::kModeHeld) {
+		input.strafe = input.lock = input.stance = input.fire = input.reload = input.circle = false;
+	}
+	if (player.binoculars) {
+		// They only look.
+		input.strafe = input.lock = input.stance = input.fire = input.reload = input.freeLook = false;
+	}
+	if (player.acting != Act::None) {
+		input = {};
+	}
+	return input;
+}
+
+void step(const Ground &ground, State &state, const Input &raw) {
 	++state.tick;
 	Player &player = state.player;
+	const Input input = beside(player, raw);
 
 	if (player.change > 0) {
 		player.change -= rules::kStep;
@@ -246,7 +278,7 @@ void step(const Ground &ground, State &state, const Input &input) {
 		player.next = static_cast<Stance>((of(player.stance) + 1) % 3);
 		player.change = rules::kStanceChange[of(player.stance)];
 	}
-	if (input.freeLook && !player.heldFreeLook) {
+	if (input.freeLook && !player.heldFreeLook && !player.binoculars) {
 		player.freeLook = !player.freeLook;
 		player.pitch = rules::kPitchRest;
 	}

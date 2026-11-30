@@ -11,6 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # for python3 -I
+import check_gameplay_collision as collision  # noqa: E402
 from check_gameplay_zrdr import entries  # noqa: E402
 
 HEADER, SECTIONS = 0x90, 7
@@ -20,6 +21,8 @@ STRIDES = {OBJECTIVES: 0xA0, TASKS: 0xF0, AREAS: 0x44, GROUPS: 0x100}
 KINDS = {0: "script", 1: "1", 2: "2", 3: "restrain", 5: "pick up", 6: "photograph", 7: "destroy", 8: "demolish", 11: "eliminate", 12: "region"}
 ELIMINATE, REGION = 11, 12
 TASK_KIND, TASK_REGIONS, TASK_AREAS = 0x78, 0x54, 0xD8
+
+NODE_KINDS, TASK_NODE = (5, 6, 7, 8), 0x7C
 
 
 def u32(entry, at):
@@ -80,6 +83,17 @@ def groups(entry):
         yield entry[at + 4:at + 28].split(b"\0")[0]
 
 
+def level_nodes(path):
+    """Hashes of the nodes of the level beside a mission's file."""
+    out = set()
+    for level in sorted(path.parent.glob("*")):
+        if level.name.upper().startswith("ISLAND") and level.suffix.lower() == ".zdb":
+            for tag, _, entry in collision.entries(level.read_bytes()):
+                if tag == "ISLE":
+                    out |= {collision.word(entry, node + 4) for root in collision.worlds(entry) for node, _ in collision.nodes(entry, root)}
+    return out
+
+
 def main():
     seen, bad, totals, wrong = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
 
@@ -118,6 +132,18 @@ def main():
                 claim(bool(regions) == (kind == REGION), "a task names regions exactly if its kind is 12")
                 claim(bool(own) == (kind == ELIMINATE), "a task names areas exactly if its kind is 11")
                 claim(regions is not None and own is not None and all(a < len(area_list) for a in own), "tasks name areas that exist")
+            # A mission for one player is beside its level, and its tasks for that are then all there.
+            if path.name.upper() in ("SP.ZDB", "SP1.ZDB", "SP2.ZDB"):
+                nodes = level_nodes(path)
+                for at, kind, *_ in task_list:
+                    if kind in NODE_KINDS:
+                        claim(u32(entry, at + TASK_NODE) in nodes, "a task of kind 5, 6, 7 or 8 has the hash of a node of the level at 7C")
+                        wrong["the node is at 80"] += u32(entry, at + TASK_NODE + 4) in nodes
+                for *_, sets in objectives(entry):
+                    for numbers in sets or ():
+                        titles = {u32(entry, task_list[t][0] + 0x80) for t in numbers if task_list[t][1] in (5, 6)}
+                        if len(numbers) > 1 and len(titles) == 1 and all(task_list[t][1] in (5, 6) for t in numbers):
+                            totals[f"sets of {len(numbers)} things to find with {'one title' if 0 not in titles else 'no title'}"] += 1
             for _, sets in area_list:
                 claim(sets is not None and all(s is not None and all(g < len(group_list) for g in s) for s in sets), "areas name groups that exist")
             claim(all(g and all(32 < c < 127 for c in g) for g in group_list), "groups have a name")

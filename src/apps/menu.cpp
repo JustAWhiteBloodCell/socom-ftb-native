@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <span>
 
 #include "formats/names.h"
 
@@ -21,6 +22,9 @@ constexpr std::array<std::pair<std::string_view, std::uint32_t>, 12> kButtons{{
 	{"l", ui::kLeftShoulder}, {"r", ui::kRightShoulder}, {"triangle", ui::kTriangle}, {"circle", ui::kCircle}, {"cross", ui::kCross}, {"square", ui::kSquare},
 	{"select", ui::kSelect}, {"start", ui::kStart}, {"up", ui::kUp}, {"right", ui::kRight}, {"down", ui::kDown}, {"left", ui::kLeft}}};
 
+// What a new profile has, read off the bars of the options: hundredths of their full width.
+constexpr std::array<std::pair<std::string_view, double>, 5> kOptions{
+	{{"uivar_MUSIC_VOLUME", 85}, {"uivar_DIALOG_VOLUME", 100}, {"uivar_SOUND_VOLUME", 100}, {"uivar_STICK_SENSITIVITY", 64}, {"uivar_STICK_DEADZONE", 20}}};
 constexpr std::string_view kVariable = "valve_";  // of scripts
 // What a new profile's influence is called. The other three words and from where on they are used are unknown.
 constexpr std::uint32_t kPoor = 0xEFD5D065;
@@ -121,9 +125,15 @@ private:
 };
 
 MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) {
-	// What a new profile has, read off the bars of the options: hundredths of their full width.
-	values_ = {{"uivar_MUSIC_VOLUME", 85.0}, {"uivar_DIALOG_VOLUME", 100.0}, {"uivar_SOUND_VOLUME", 100.0}, {"uivar_STICK_SENSITIVITY", 64.0}, {"uivar_STICK_DEADZONE", 20.0},
-			   {"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	if (worlds_.variables != nullptr) {
+		for (const assets::Variable &one : *worlds_.variables) {
+			scripts_.set(one.name, one.value);
+		}
+	}
+	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	for (const auto &[name, value] : kOptions) {
+		values_.insert_or_assign(std::string(name), value);
+	}
 	if (const auto poor = worlds_.texts != nullptr ? worlds_.texts->find(kPoor) : std::nullopt) {
 		values_.insert_or_assign("game_playerLI", ui::Value{std::string(*poor)});
 	}
@@ -159,6 +169,49 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	}
 }
 
+void MenuProgram::finish(Over how, ui::SessionState &menus) {
+	const auto mission = map_.missions.find(map_.now);
+	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
+	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
+	set("gv_MissionNum", number == map_.numbers.end() ? 0 : number->second);
+	set("gv_MissionType", 1);  // of the story, not again
+	set("MissionRedeploy", 0);
+	set("ui_mission_over", static_cast<std::uint32_t>(how));
+	pictures_ = {};
+	enter(worlds_.menus, menus);
+}
+
+Campaign MenuProgram::campaign() const {
+	Campaign out;
+	out.regions = regions_;
+	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
+		if (one.kept) {
+			out.variables[one.name] = scripts_.variable(one.name);
+		}
+	}
+	for (const auto &[name, value] : kOptions) {
+		const auto found = values_.find(name);
+		const double now = found == values_.end() ? value : ui::toNumber(found->second);
+		out.options[std::string(name)] = std::isfinite(now) ? now : value;
+	}
+	return out;
+}
+
+void MenuProgram::resume(const Campaign &campaign) {
+	regions_ = campaign.regions;
+	// Only what is kept by this disc and what is an option, whatever the file has.
+	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
+		if (const auto found = campaign.variables.find(one.name); one.kept && found != campaign.variables.end()) {
+			scripts_.set(one.name, found->second & 0xFFFFFF);
+		}
+	}
+	for (const auto &[name, value] : kOptions) {
+		if (const auto found = campaign.options.find(std::string(name)); found != campaign.options.end()) {
+			values_.insert_or_assign(std::string(name), found->second);
+		}
+	}
+}
+
 std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	if (name.starts_with(kVariable)) {
 		return ui::Value{static_cast<double>(scripts_.variable(formats::nameHash(name.substr(kVariable.size()))))};
@@ -191,7 +244,7 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
 	}
-	if (callMap(command, argument) || callInfo(command, argument)) {
+	if (callMap(command, argument) || callInfo(command, argument) || callArmory(command)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
@@ -239,6 +292,9 @@ bool MenuProgram::callMap(std::string_view command, std::string_view argument) {
 		const std::string_view name = word(argument);
 		if (const auto place = number(word(argument)); place && *place < kPlaces) {
 			map_.missions[*place] = formats::nameHash(name);
+			if (name.size() == 3 && name[0] == 'P' && name[1] >= '0' && name[1] <= '9' && name[2] >= 'a' && name[2] <= 'i') {
+				map_.numbers[formats::nameHash(name)] = static_cast<std::uint32_t>((name[1] - '0') * 10 + (name[2] - 'a') + 1);
+			}
 			return true;
 		}
 	} else if (command == "SetNeighbor") {
@@ -311,6 +367,38 @@ std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
 		: what == "IntelDossier" && known != nullptr ? known->text : what == "IntelTextureCaption" && known != nullptr ? known->caption : 0;
 	const auto found = text != 0 ? worlds_.texts->find(text) : std::nullopt;
 	return found ? std::optional(ui::Value{std::string(*found)}) : std::nullopt;
+}
+
+// Shows what one of the team has, docs/re/ui-missions.md. Changing it is not done.
+bool MenuProgram::callArmory(std::string_view command) {
+	constexpr std::uint32_t kRefresh = 2;
+	constexpr std::array<std::string_view, 5> kThings{"armory_primaryWeaponName", "armory_secondaryWeaponName", "armory_equipName1", "armory_equipName2", "armory_equipName3"};
+	constexpr std::array<std::string_view, 5> kCounts{"", "", "armory_quantityEq1", "armory_quantityEq2", "armory_quantityEq3"};
+	constexpr std::array<std::string_view, 3> kAttachments{"armory_primAttachName1", "armory_primAttachName2", "armory_secAttachName"};
+	const formats::MissionCard *mission = card();
+	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
+	if (command != "armory_UpdateArmory" || mission == nullptr || worlds_.teams == nullptr || worlds_.texts == nullptr || who < 1 || who > std::tuple_size_v<assets::Team> ||
+		scripts_.variable(formats::nameHash("ArmorySelDir")) != kRefresh) {
+		return false;
+	}
+	const auto team = worlds_.teams->find(mission->mission);
+	if (team == worlds_.teams->end()) {
+		return false;
+	}
+	const assets::Loadout &has = team->second[who - 1];
+	const auto put = [&](std::string_view name, std::uint32_t text) {
+		values_.insert_or_assign(std::string(name), ui::Value{std::string(worlds_.texts->find(text).value_or(std::string_view{}))});
+	};
+	for (std::size_t i = 0; i < kThings.size(); ++i) {
+		put(kThings[i], has.things[i].text);
+		if (!kCounts[i].empty()) {
+			values_.insert_or_assign(std::string(kCounts[i]), ui::Value{has.things[i].text == 0 ? std::string{} : "x " + std::to_string(has.things[i].count)});
+		}
+	}
+	for (std::size_t i = 0; i < kAttachments.size(); ++i) {
+		put(kAttachments[i], has.attachments[i]);
+	}
+	return true;
 }
 
 bool MenuProgram::callInfo(std::string_view command, std::string_view argument) {

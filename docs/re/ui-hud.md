@@ -29,8 +29,9 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | Names, icons, bar at the right | Variables of spinfobox, 1 the player and above, 2 the teammate: `name`, `health` (0 to 1), `stance1` (0 standing, 1 crouching, 2 lying), `aistate2` (1 in the state looked at), `concealment` (a fraction, 1 the faintest) | confirmed by `compare_hud.py`; lying and other states of the AI are guesses |
 | | What concealment depends on | unknown; the engine leaves the bar empty |
 | Names | The callsigns of the mission's MSNv entry (below) | confirmed for the two |
-| Weapon | weaponinfobox: `ammocount`, a text `n/m`, and `firemode`, 3 in the state looked at | confirmed. Where the number is stored: not found (below) |
+| Weapon | weaponinfobox: `ammocount`, a text `n/m`, rounds and reserve. `firemode` is 1 for single shots and 3 for bursts, the bit's number in [weapons.md](weapons.md) plus one; so 4 would be automatic (guess) | `n/m` confirmed. Mode: one-off, three changes, by the shape drawn |
 | Reticle | A dot, and four ticks at distance s up, down, left, right, at z -298 (one unit is 1.27 pixels) | confirmed |
+| | s is 0.55 plus twice how much wider than at rest the weapon's cone is ([weapons.md](weapons.md)), in degrees | from the shooting session's reading of the game's number, not measured here; it agrees with the next three to about a tenth |
 | | s is 0.55 at rest standing, crouching and prone; opens 18 a second times the stick beyond the dead zone (0.2), up to 16.5; back at rest within 1.5 s | confirmed |
 | | Lying it is 31 a second, up to 11 | confirmed. Crouching 19 and 13.75: one-off, with jumps |
 | | After the stick is let go it waits about 0.17 s, then closes 18 a second. Turning opens it as walking does | one-off |
@@ -59,14 +60,18 @@ Select opens it. The movie tacmap is the frame; what is in it is not the movie's
 | Square goes back to the player, circle to the chosen objective. Up and down choose; the first press chooses the first, and down on the last one goes to the first. That up on the first goes to the last is a guess | one-off |
 | The player's sign is at the player, a cone shows where they look, the teammate's as on the compass. They are models under `tacmap` of `HUD.mb` | one-off, pictures |
 | A line of type 6 has a number in bits 5 to 12 of its word; an objective has a vector of such numbers at 48 of its MSNd record. The areas of the one that is chosen are drawn, filled, in the color of type 6, with an alpha that goes up and down between about 4 and 13 of 15 | one-off live, three of three areas of the seven objectives of the first mission, and none for the four without a vector; static, 31 of 34 numbers have a line of that number in the mission |
-| Choosing one also goes to the middle of something: of objectives without targets it is 3C, 40 of the record; of others likely the mean of where the targets are | one-off |
+| Choosing one also goes to what it is about, first mission: to be in a region, its middle (1861, -519 by the file, 1862, -521 seen) | one-off, one region |
+| to kill: for each of the task's areas the mean of the people in its groups, and the mean of those (1311, -424 and -1155, -2300 by the list of characters, 1303, -418 and -1158, -2286 seen) | likely: the mean of all people is 79 off for the second |
+| to restrain: the person. With two of them in a run circle goes from one to the other | one-off |
+| with an area and no people: 3C, 40 of the record | one-off, one objective |
+| to destroy things: at them, not found in the files | unknown |
 | A chosen objective is green; a yellow arrow points at something | one-off |
 | The list: objectives that are active or done, with a star, gold or silver for bit 0 of their flags (secondary). At 23, 42 and every 12 pixels, font 0 | one-off, picture |
 
 **Texts** (MSNd, [gameplay-missions.md](gameplay-missions.md)): an objective has its title at 0C and a description at 18, a task at 80 and 8C. The list has the first task's where it has one, else the objective's, and adds how many
 of its parts are done if there are more than one (likely: seven of the first mission's are so).
 
-The engine does not go to objectives, nor count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
+The engine goes to regions, people and areas as above, of several people to restrain to the mean of one set; not to things. That those who are dead or restrained do not count is a guess. It does not count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
 
 ## Pause menu
 

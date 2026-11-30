@@ -84,6 +84,8 @@ Bytes makeMission() {
 		put(out, task + 0xA4, 0x900 + static_cast<std::uint32_t>(i));
 		put(out, task + 0x74, i == 2 ? 0x55 : 0);
 		put(out, task + 0x6C, 0x66);
+		put(out, task + 0x7C, 0x990 + static_cast<std::uint32_t>(i));
+		put(out, task + 0x80, 0x9A0 + static_cast<std::uint32_t>(i));
 		if (i == 0) {
 			putVector(out, task + 0x54, {0x777, 0x778});
 			putVector(out, task + 0xD8, {0});
@@ -156,7 +158,7 @@ void testMission() {
 	check(read->areas.size() == 1 && read->areas[0].counts == std::array<std::uint32_t, 3>{1, 2, 3} && read->areas[0].groups == std::vector<std::size_t>{1, 0}, "areas");
 	check(read->singles.size() == 1 && read->singles[0].size() == 2 && read->singles[0][0].group == 1 && read->singles[0][0].kind == 0 && read->singles[0][1].kind == 1, "single people, and no task of another kind");
 	check(read->tasks.size() == 3 && read->tasks[0].kind == 11 && read->tasks[0].variable == 0x900 && read->tasks[0].regions == std::vector<std::uint32_t>{0x777, 0x778} && read->tasks[0].areas == std::vector<std::size_t>{0} &&
-			  read->tasks[0].then == 0x66 && read->tasks[2].script == 0x55 && read->tasks[2].group == 1, "tasks");
+			  read->tasks[0].then == 0x66 && read->tasks[2].script == 0x55 && read->tasks[1].node == 0x991 && read->tasks[2].title == 0x9A2 && read->tasks[2].group == 1, "tasks");
 	check(read->singles.size() == 1 && read->singles[0][1].task == 2, "and which of them are single people's");
 	const auto flagged = [&](std::uint32_t flags, std::uint32_t more) {
 		Bytes other = good;

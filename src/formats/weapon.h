@@ -1,0 +1,51 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
+
+#include "formats/node.h"
+#include "formats/parts.h"
+
+namespace socom::formats {
+
+// What a WEAP entry says about shooting. docs/re/weapons.md. Names are the CRC-32 of a text.
+struct Firearm {
+	// How far shots scatter in a stance, in degrees across.
+	struct Cone {
+		float base = 0, most = 0;
+		float recovery = 0;  // per second
+		float kick = 0;      // of a shot, before it is squared
+		bool operator==(const Cone &) const = default;
+	};
+	std::uint32_t name = 0;
+	std::uint32_t sort = 0;      // as PRIMARY
+	std::size_t ammunition = 0;  // its place in the list
+	float damage = 0;            // times that of the ammunition
+	std::uint16_t magazines = 0, rounds = 0;  // and how many rounds one takes
+	std::uint8_t modes = 0;      // kSingle and so on
+	float interval = 0;          // seconds between shots
+	float farthest = 0, effective = 0, lock = 0;  // ranges
+	float settle = 0;            // seconds before the cone gets smaller
+	std::array<Cone, 3> cones{};  // standing, crouching, prone
+};
+inline constexpr std::uint32_t kGrenade = 0x55A51DAB, kEquipment = 0x97FACB6C;  // sorts, CRC-32 of texts that are not known
+inline constexpr std::uint8_t kSingle = 1, kBurst = 4, kAutomatic = 8;
+
+struct Ammunition {
+	std::uint32_t name = 0;
+	float damage = 0;
+	float blast = 0, radius = 0;  // of what goes off
+};
+
+struct Firearms {
+	std::vector<Firearm> weapons;
+	std::vector<Ammunition> ammunition;
+};
+
+// Parses a WEAP entry. Grenades and the like are in it too; what their numbers mean is not known.
+[[nodiscard]] std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry);
+
+}  // namespace socom::formats

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -13,6 +14,7 @@ struct Placement {
 	std::array<float, 16> matrix{};  // rows of four; the last row is the position
 	std::size_t mesh = 0;            // offset in the entry, one of the part's
 	std::array<std::uint8_t, 4> color{};  // RGBA; multiplies the vertex colors
+	std::uint32_t below = 0;              // which of the nodes that were asked for it is, or is below, by its hash; 0 is none
 };
 
 struct Step {
@@ -32,14 +34,15 @@ struct Level {
 	std::size_t far = 0;                // so many steps are of regions drawn before all others, and before early objects
 	std::vector<Placement> earlyObjects;  // of nodes that the world lists for it, and what is below them
 	std::vector<Placement> objects;       // the other meshes of scene nodes that are shown, with their parents' matrices
+	std::map<std::uint32_t, std::array<float, 3>> places;  // of nodes by their hash, shown or not; of several the first
 	std::size_t hidden = 0;          // nodes with a mesh that are not. The game shows and hides nodes as it runs.
 };
 
 // Finds the world in an entry and reads what it draws. Nothing if no part has one, as in every ASST entry.
 // parts must be the result of parsing entry. Nodes with one of the hashes in hide are hidden, like those that the
-// file hides.
+// file hides. Objects tell which of the nodes in apart they belong to.
 [[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
-																	 const std::set<std::uint32_t> &hide = {});
+																	 const std::set<std::uint32_t> &hide = {}, const std::set<std::uint32_t> &apart = {});
 
 // Where a part's world is: the only child of its last second-table object, if it has the part's hash.
 [[nodiscard]] std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part);

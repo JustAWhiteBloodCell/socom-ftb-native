@@ -15,12 +15,13 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
+	"  The campaign is kept in $XDG_DATA_HOME/socom-me/campaign.save, or in ~/.local/share, but not with --press or --frames. --new begins another one in its place.\n"
 	"  --list tells which movies are open when that changes.\n";
 
 int fail(const std::string &message) {
@@ -71,6 +72,7 @@ struct Options {
 	long frames = -1;
 	bool list = false;
 	bool boot = false;
+	bool fresh = false;
 	std::map<std::uint32_t, std::uint32_t> presses;
 	render::Settings settings = render::Settings::enhanced();
 };
@@ -98,6 +100,8 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.presses[press->first] |= press->second;
 		} else if (arg == "--boot") {
 			out.boot = true;
+		} else if (arg == "--new") {
+			out.fresh = true;
 		} else if (arg == "--list") {
 			out.list = true;
 		} else if (out.image.empty() && !arg.starts_with("--")) {
@@ -127,6 +131,10 @@ struct Menus {
 	std::uint32_t step = 0;
 	std::vector<std::uint32_t> told;
 	std::uint32_t empty = 0;
+	bool begun = false;
+	std::filesystem::path file;  // of the campaign, if it is kept
+	std::string disc;
+	apps::Campaign written;
 	static constexpr std::uint32_t kLongestEmpty = 180;
 
 	bool start() {
@@ -135,9 +143,50 @@ struct Menus {
 			program.enter(worlds.menus, state);
 			return true;
 		}
-		// As for a new profile.
-		program.call("zanim_Play", "ResetCampaignData");
+		if (!std::exchange(begun, true)) {
+			// As for a new profile.
+			program.call("zanim_Play", "ResetCampaignData");
+		}
 		return session.open(state, options.movie);
+	}
+
+	// Goes on with the campaign of a file, and keeps it there from now on.
+	void keep(const std::filesystem::path &in, const std::filesystem::path &older, const std::string &of) {
+		auto before = options.fresh ? std::optional<apps::Campaign>{} : apps::readCampaign(in, older, of);
+		if (!before) {
+			std::fprintf(stderr, "the campaign of %s: %s. What is played now is not kept\n", in.c_str(), before.error().c_str());
+			return;
+		}
+		file = in;
+		disc = of;
+		if (*before) {
+			// The scripts of a new one run first.
+			ui::SessionState nothing;
+			for (int i = 0; i < 120 && !options.boot; ++i) {
+				program.step(session, nothing);
+			}
+			program.resume(**before);
+		}
+		if (std::error_code error; std::filesystem::exists(in, error)) {
+			written = program.campaign();
+		}
+	}
+
+	void store() {
+		if (file.empty()) {
+			return;
+		}
+		if (apps::Campaign now = program.campaign(); now != written) {
+			if (const auto done = apps::writeCampaign(file, now, disc); !done) {
+				std::fprintf(stderr, "the campaign is not kept: %s\n", done.error().c_str());
+			}
+			written = std::move(now);
+		}
+	}
+
+	void finish(apps::MenuProgram::Over how) {
+		empty = 0;
+		program.finish(how, state);
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
@@ -163,7 +212,11 @@ struct Menus {
 			std::printf("\n");
 			told = std::move(open);
 		}
-		++step;
+		// So that little is lost if this ends otherwise than it should.
+		constexpr std::uint32_t kOften = 300;
+		if (++step % kOften == 0) {
+			store();
+		}
 		return draws;
 	}
 
@@ -249,8 +302,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	return out.flush() ? 0 : fail(options.picture + ": cannot write");
 }
 
-// Runs the program that plays missions, which is beside this one, until it ends.
-std::expected<void, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings) {
+// Runs the program that plays missions, which is beside this one, until it ends. True if the mission is won.
+std::expected<bool, std::string> runMission(const std::string &image, const std::string &directory, const render::Settings &settings) {
 	std::error_code error;
 	const auto self = std::filesystem::read_symlink("/proc/self/exe", error);
 	const std::string program = (self.parent_path() / "socom_play").string();
@@ -263,10 +316,10 @@ std::expected<void, std::string> runMission(const std::string &image, const std:
 	int code = 0;
 	const bool ended = SDL_WaitProcess(process, true, &code);
 	SDL_DestroyProcess(process);
-	if (!ended || code != 0) {
+	if (!ended || (code != 0 && code != apps::kWon)) {
 		return std::unexpected("the mission ended with " + std::to_string(code));
 	}
-	return {};
+	return code == apps::kWon;
 }
 
 // Until the player quits, which is nothing, or starts a mission.
@@ -378,15 +431,34 @@ int main(int argc, char **argv) {
 	const auto scripts = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_FLASH/UI_FLASH.ZDB");
 	const auto films = assets::loadProgram(*tree, "PSP_GAME/USRDIR/RUN/UI_MOVIE/UI_MOVIE.ZDB");
 	const auto missions = assets::loadMissions(*tree);
-	if (!scripts || !films || !missions) {
-		return fail((!scripts ? scripts.error() : !films ? films.error() : missions.error()).message);
+	const auto teams = assets::loadTeams(*tree);
+	const auto variables = assets::loadVariables(*tree);
+	if (!variables) {
+		return fail(variables.error().message);
 	}
-	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts}, *options);
+	if (!scripts || !films || !missions || !teams) {
+		return fail((!scripts ? scripts.error() : !films ? films.error() : !missions ? missions.error() : teams.error()).message);
+	}
+	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts, &*teams, &*variables}, *options);
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}
 	if (!options->picture.empty()) {
 		return drawOne(menus, *screens, *options, {*tree, *store});
+	}
+	// Not where presses are made up, so that those runs repeat.
+	if (options->presses.empty() && options->frames < 0) {
+		const auto disc = vfs::discId(*tree);
+		if (!disc) {
+			return fail(disc.error().message);
+		}
+		const auto data = apps::userDataDirectory();
+		if (data) {
+			// Once it was in the cache, which may be cleared.
+			menus.keep(*data / "campaign.save", *directory / "campaign.save", *disc);
+		} else {
+			std::fprintf(stderr, "no directory for the campaign: set XDG_DATA_HOME or HOME. What is played now is not kept\n");
+		}
 	}
 	render::Settings settings = options->settings;
 	for (;;) {
@@ -394,15 +466,16 @@ int main(int argc, char **argv) {
 		if (!started) {
 			return fail(started.error());
 		}
+		menus.store();
 		if (!*started) {
 			menus.tell();
 			return 0;
 		}
 		const auto place = assets::findMission(*tree, **started);
-		if (const auto done = place ? runMission(options->image, *place, settings) : std::unexpected(place.error().message); !done) {
-			std::fprintf(stderr, "%s\n", done.error().c_str());
+		const auto won = place ? runMission(options->image, *place, settings) : std::unexpected(place.error().message);
+		if (!won) {
+			std::fprintf(stderr, "%s\n", won.error().c_str());
 		}
-		// What comes after a mission is not done yet.
-		menus.start();
+		menus.finish(won && *won ? apps::MenuProgram::Over::Won : apps::MenuProgram::Over::Left);
 	}
 }

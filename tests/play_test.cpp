@@ -46,6 +46,22 @@ void testChoose() {
 		player.change = 0.1f;
 		check(Character::choose(player, {}) == Character::Choice{change, backwards, 0}, "a change of stance");
 	}
+	// What is done standing still, and not going.
+	const auto all = [&](const auto &change) {
+		std::vector<std::uint32_t> out;
+		for (const sim::Stance stance : {sim::Stance::Standing, sim::Stance::Crouching, sim::Stance::Prone}) {
+			player = {};
+			player.stance = stance;
+			change();
+			out.push_back(number(0, 0));
+			check(number(0, -30) == (stance == sim::Stance::Standing ? 12u : stance == sim::Stance::Crouching ? 34u : 83u), "not while going");
+		}
+		return out;
+	};
+	check(all([&] { player.gun.reload = 1; }) == std::vector<std::uint32_t>{129, 128, 136}, "reloading");
+	check(all([&] { player.gun.reload = 1; player.second = true; }) == std::vector<std::uint32_t>{137, 138, 139}, "the second weapon");
+	check(all([&] { player.threw = 1; player.swap = 1; }) == std::vector<std::uint32_t>{142, 157, 158}, "throwing");
+	check(all([&] { player.swap = 1; }) == std::vector<std::uint32_t>{4, 191, 81}, "changing weapons");
 	player = {};
 	const float ahead = Character::choose(player, {0, -60}).fade;
 	player.velocity = {0, 20};
@@ -166,7 +182,7 @@ void testChase() {
 	player.position = {100, 10, 200};
 	player.pitch = sim::rules::kPitchRest;
 	// Looking along +z, right is -x.
-	const Chase behind = Chase::behind(open, player, Chase::height(player.stance));
+	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
 	check(close(behind.eye[0], 100 - 3.99f) && close(behind.eye[1], 29.7f) && close(behind.eye[2], 200 - 17.75f), "behind");
 	player.yaw = 1.5707963f;
 	const Chase turned = Chase::behind(open, player, 13.25f);

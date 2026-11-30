@@ -34,6 +34,7 @@ struct ObjectiveText {
 	bool secondary = false;
 	std::size_t parts = 1;  // how many have to be done
 	std::vector<std::uint32_t> areas;  // numbers of lines of the map
+	std::array<float, 2> at{};  // x and z, likely of its area
 };
 
 [[nodiscard]] std::expected<std::vector<ObjectiveText>, Error> parseObjectiveTexts(std::span<const std::byte> entry);

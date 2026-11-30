@@ -132,6 +132,7 @@ int main() {
 		put(bad, at, value);
 		return !formats::parseObjectiveTexts(bad);
 	};
+	check(refusedStory(kObjectives + 0x3C, 0x7FC00000) && refusedStory(kObjectives + 0x40, 0x7F000000), "a place that is none");
 	check(refusedStory(kObjectives + 0x4C, 0x1000) && refusedStory(kObjectives + 0x4C, 0x582), "areas outside");
 	check(refusedStory(0x30, 0x1000) && refusedStory(0x30, kObjectives + 8) && refusedStory(0x40, 0x1000) && refusedStory(kObjectives + 0x64, 0x1000) &&
 			  refusedStory(kObjectives + 0x64, kSets + 8) && refusedStory(kSets + 4, 0x1000), "objectives outside");

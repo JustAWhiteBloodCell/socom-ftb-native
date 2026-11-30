@@ -14,6 +14,9 @@ constexpr std::array<Numbers, 3> kNumbers{{{4, 12, 44, 42, 40}, {9, 34, 38, 37, 
 // From a stance to the next one. Getting up is a clip backwards.
 constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
 
+// What is done standing still, by stance. Those of the second weapon are the shotgun's. Of changing weapons only the one crouching was seen.
+constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{137, 138, 139}, kThrows{142, 157, 158}, kSwaps{0, 191, 0};
+
 }  // namespace
 
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
@@ -24,6 +27,16 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	}
 	const Numbers &numbers = kNumbers[stance];
 	if (aim[0] == 0 && aim[1] == 0) {
+		// The game plays these on one who moves too, but how they are mixed then is not known.
+		if (player.gun.reload > 0) {
+			return {(player.second ? kReloadsSecond : kReloads)[stance], false, 0};
+		}
+		if (player.threw > 0) {
+			return {kThrows[stance], false, 0};
+		}
+		if (player.swap > 0 && kSwaps[stance] != 0) {
+			return {kSwaps[stance], false, 0};
+		}
 		return {numbers.still, false, 0};
 	}
 	const bool aside = aim[1] > 0 && aim[0] != 0 && !prone ? !player.backing : std::abs(aim[0]) > std::abs(aim[1]);
@@ -34,7 +47,7 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 
 void Character::step(const sim::Player &player, const std::array<float, 2> &aim, float seconds) {
 	const formats::Animations &animations = library_->animations();
-	const Choice choice = choose(player, aim);
+	const Choice choice = only_ ? Choice{*only_, false, 0} : choose(player, aim);
 	if (!playing_ || playing_->number != choice.number || playing_->backwards != choice.backwards) {
 		const auto clip = library_->clipOf(choice.number), blend = library_->blendOf(choice.number);
 		if (clip || blend) {

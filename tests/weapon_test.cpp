@@ -1,0 +1,134 @@
+#include <bit>
+#include <cmath>
+#include <cstdio>
+#include <limits>
+#include <random>
+#include <string>
+
+#include "formats/weapon.h"
+
+using namespace socom;
+using Bytes = std::vector<std::byte>;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+bool close(float a, float b) { return std::abs(a - b) < 1e-4f; }
+
+void put(Bytes &bytes, std::size_t at, std::uint32_t value) {
+	for (std::size_t i = 0; i < 4; ++i) {
+		bytes[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+void put(Bytes &bytes, std::size_t at, float value) { put(bytes, at, std::bit_cast<std::uint32_t>(value)); }
+
+constexpr std::uint32_t kWeapon = 0x200, kParameters = 0x400, kAmmunition = 0x600, kEnd = kAmmunition + 2 * 0x1D8;
+
+// One weapon and two kinds of ammunition.
+Bytes make() {
+	Bytes out(kEnd);
+	const auto list = [&](std::size_t at, std::uint32_t words, std::initializer_list<std::uint32_t> values) {
+		put(out, at, words);
+		put(out, at + 4, static_cast<std::uint32_t>(words + 4 * values.size()));
+		for (const std::uint32_t value : values) {
+			put(out, words, value);
+			words += 4;
+		}
+	};
+	list(0x64, 0x100, {kWeapon});
+	list(0x74, 0x110, {kAmmunition, kAmmunition + 0x1D8});
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		const std::uint32_t at = kAmmunition + 0x1D8 * i;
+		put(out, at + 0x190, 0xB0 + i);
+		put(out, at + 0x194, at);
+		put(out, at + 0x1A8, 0x00C80000 | (400 + 100 * i));
+		put(out, at + 0x198, (110 + i) << 16 | 700);
+	}
+	put(out, kWeapon + 0x190, 0xAAu);
+	put(out, kWeapon + 0x194, kWeapon);
+	put(out, kWeapon + 0x1A4, 0xCCu);
+	put(out, kWeapon + 0x19C, kParameters);
+	put(out, kWeapon + 0x1D8, 0.25f);
+	put(out, kParameters, kParameters);
+	put(out, kParameters + 4, 1u);
+	put(out, kParameters + 8, 0x03E80000u | 2500);
+	put(out, kParameters + 0x10, 31u << 15 | 10);
+	put(out, kParameters + 0x14, 120u << 15 | 0x645);
+	put(out, kParameters + 0x18, 0x00FA0000u | 74);
+	put(out, kParameters + 0x28, 800.0f);
+	put(out, kParameters + 0x2C, 450.0f);
+	put(out, kParameters + 0x30, 400.0f);
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		put(out, kParameters + 0x78 + 0x28 * i, 0x0A000000 | (14 - i) << 16 | (6 - i) << 8 | 0x7F);
+		put(out, kParameters + 0x7C + 0x28 * i, (600 + i) << 16 | 0x7200);
+	}
+	return out;
+}
+
+void testGood() {
+	const auto read = formats::parseFirearms(make());
+	check(read.has_value(), read ? "" : read.error().message);
+	if (!read) {
+		return;
+	}
+	check(read->ammunition.size() == 2 && read->ammunition[1].name == 0xB1 && close(read->ammunition[0].damage, 0.4f) && close(read->ammunition[1].damage, 0.5f) && close(read->ammunition[0].blast, 0.7f) && close(read->ammunition[1].radius, 111), "ammunition");
+	check(read->weapons.size() == 1, "one weapon");
+	const formats::Firearm &w = read->weapons.front();
+	check(w.name == 0xAA && w.sort == 0xCC && w.ammunition == 1 && close(w.damage, 2.5f) && w.magazines == 10 && w.rounds == 31, "what it takes");
+	check(w.modes == (formats::kSingle | formats::kBurst) && close(w.interval, 0.074f), "how it fires");
+	check(close(w.farthest, 800) && close(w.effective, 450) && close(w.lock, 400) && close(w.settle, 0.25f), "how far");
+	check(close(w.cones[0].base, 6) && close(w.cones[0].most, 14) && close(w.cones[0].recovery, 10) && close(w.cones[0].kick, 0.6f), "standing");
+	check(close(w.cones[2].base, 4) && close(w.cones[2].most, 12) && close(w.cones[2].kick, 0.602f), "prone");
+}
+
+void testBad() {
+	const Bytes good = make();
+	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!formats::parseFirearms(bad), what);
+	};
+	refused(0x64, 0xFFFFFFF0, "a list outside");
+	refused(0x68, 0x102, "half a word in a list");
+	refused(0x100, kEnd, "a weapon outside");
+	refused(kWeapon + 0x194, 0, "a weapon that is not where it says");
+	refused(kWeapon + 0x19C, kEnd - 8, "parameters outside");
+	refused(kWeapon + 0x19C, kParameters + 4, "parameters that are not where they say");
+	refused(kParameters, 0, "parameters that say another place");
+	refused(kParameters + 4, 2, "ammunition that is not there");
+	refused(kAmmunition + 0x194, 1, "ammunition that is not where it says");
+	const float bad = std::numeric_limits<float>::quiet_NaN();
+	for (const std::size_t at : {kParameters + 0x28, kParameters + 0x2C, kParameters + 0x30, kWeapon + 0x1D8}) {
+		refused(at, std::bit_cast<std::uint32_t>(bad), "no number");
+		refused(at, std::bit_cast<std::uint32_t>(-1.0f), "below nothing");
+		refused(at, std::bit_cast<std::uint32_t>(1e30f), "far too much");
+	}
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!formats::parseFirearms(std::span(good).first(size)), "cut off at " + std::to_string(size));
+	}
+	std::mt19937 random(7);
+	for (int i = 0; i < 20000; ++i) {
+		Bytes other = good;
+		for (unsigned k = random() % 4 + 1; k > 0; --k) {
+			other[random() % other.size()] = static_cast<std::byte>(random());
+		}
+		(void)formats::parseFirearms(other);
+	}
+}
+
+}  // namespace
+
+int main() {
+	testGood();
+	testBad();
+	return failures == 0 ? 0 : 1;
+}

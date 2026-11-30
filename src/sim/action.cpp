@@ -1,0 +1,233 @@
+#include "sim/action.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "sim/rules.h"
+
+namespace socom::sim {
+
+namespace {
+
+constexpr std::uint32_t kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8;
+
+float dot(const Vector &a, const Vector &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+Vector minus(const Vector &a, const Vector &b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+
+// How far something is ahead of the player and to the right, along the ground, and up from the feet.
+struct Seen {
+	float ahead = 0, right = 0, up = 0;
+	float away() const { return std::hypot(ahead, right); }
+};
+
+Seen seen(const Player &player, const Vector &at) {
+	const Vector d = minus(at, player.position);
+	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
+	return {d[0] * s + d[2] * c, -d[0] * c + d[2] * s, d[1]};
+}
+
+// Where the node of a task is that is still to be done here.
+const Vector *placeOf(const Story &story, const State &state, std::size_t number) {
+	const formats::Mission::Task &task = story.mission.tasks[number];
+	if (!state.scripts.variables.contains(task.variable) || value(state, task.variable) != 0 || std::ranges::contains(state.handled, static_cast<std::uint32_t>(number)) ||
+		std::ranges::contains(state.charges, static_cast<std::uint32_t>(number), &Charge::task)) {
+		return nullptr;
+	}
+	const auto found = story.places.find(task.node);
+	return found == story.places.end() ? nullptr : &found->second;
+}
+
+bool toBeRestrained(const Story &story, const Person &person) {
+	return person.health > 0 && !person.restrained && person.group != kNoGroup && std::ranges::any_of(story.mission.tasks, [&](const formats::Mission::Task &task) {
+			   return (task.kind == kTake || task.kind == kRestrain) && task.group == person.group;
+		   });
+}
+
+// The first of some kind that is near enough, by how far it is.
+template <typename Near>
+Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act act, const Near &near) {
+	Offer out;
+	float best = 0;
+	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+		const Vector *place = story.mission.tasks[i].kind == kind ? placeOf(story, state, i) : nullptr;
+		if (place == nullptr) {
+			continue;
+		}
+		const Seen at = seen(state.player, *place);
+		if (near(at, *place) && (out.act == Act::None || at.away() < best)) {
+			best = at.away();
+			out = {act, static_cast<std::uint32_t>(i)};
+		}
+	}
+	return out;
+}
+
+Offer toPhotograph(const Ground &ground, const Story &story, const State &state) {
+	const Player &player = state.player;
+	const Vector eye = eyeOf(player, eyeHeight(player));
+	return nearest(story, state, kPhotograph, Act::Photo, [&](const Seen &, const Vector &place) {
+		const Vector to = minus(place, eye);
+		const float along = std::hypot(to[0], to[2]);
+		const float aside = std::remainder(std::atan2(to[0], to[2]) - player.yaw, 2 * rules::kHalfTurn), up = std::atan2(to[1], along) - player.pitch;
+		const float away = std::sqrt(dot(to, to));
+		// A picture is on a wall, so the last of the way does not count.
+		const Vector head{player.position[0], player.position[1] + eyeHeight(player), player.position[2]};
+		return away <= rules::kPhotoRange && std::abs(aside) <= rules::kPhotoAside && std::abs(up) <= rules::kPhotoUp && ground.open(head, place) >= 1 - rules::kPhotoDepth / std::max(away, rules::kPhotoDepth);
+	});
+}
+
+void finish(const Story &story, State &state) {
+	const std::uint32_t which = state.player.actingOn;
+	switch (state.player.acting) {
+	case Act::Restrain:
+		if (which < state.people.size() && state.people[which].health > 0) {
+			state.people[which].restrained = true;
+		}
+		break;
+	case Act::Charge:
+		if (which < story.mission.tasks.size() && state.charges.size() < kMostCharges) {
+			state.charges.push_back({which, rules::kCharge});
+		}
+		break;
+	case Act::Intel:
+	case Act::Photo:
+		if (state.handled.size() < kMostHandled) {
+			state.handled.push_back(which);
+		}
+		break;
+	case Act::None: break;
+	}
+	state.player.acting = Act::None;
+}
+
+float takes(Act act) {
+	switch (act) {
+	case Act::Restrain: return rules::kRestraining;
+	case Act::Charge: return rules::kPlanting;
+	case Act::Intel: return rules::kPicking;
+	default: return 0;
+	}
+}
+
+}  // namespace
+
+Offer offered(const Ground &ground, const Story &story, const State &state) {
+	const Player &player = state.player;
+	if (player.health <= 0 || player.acting != Act::None || !player.grounded) {
+		return {};
+	}
+	if (player.binoculars) {
+		return toPhotograph(ground, story, state);
+	}
+	Offer out;
+	float best = rules::kRestrainReach;
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		const Person &person = state.people[i];
+		const Seen at = seen(player, person.position);
+		const float off = std::abs(std::atan2(at.right, at.ahead));
+		if (toBeRestrained(story, person) && std::hypot(at.away(), at.up) <= best && off <= rules::kRestrainAngle) {
+			best = std::hypot(at.away(), at.up);
+			out = {Act::Restrain, static_cast<std::uint32_t>(i)};
+		}
+	}
+	if (out.act != Act::None) {
+		return out;
+	}
+	out = nearest(story, state, kPickUp, Act::Intel, [](const Seen &at, const Vector &) {
+		return at.ahead >= 0 && at.ahead <= rules::kPickReach && std::abs(at.right - rules::kPickRight) <= rules::kPickAside && std::abs(at.up) <= rules::kReachUp;
+	});
+	if (out.act != Act::None) {
+		return out;
+	}
+	return nearest(story, state, kDemolish, Act::Charge, [](const Seen &at, const Vector &) {
+		return at.ahead > 0 && at.away() <= rules::kChargeReach && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp;
+	});
+}
+
+std::set<std::uint32_t> findable(const formats::Mission &mission) {
+	std::set<std::uint32_t> out;
+	for (const formats::Mission::Task &task : mission.tasks) {
+		if ((task.kind == kPickUp || task.kind == kPhotograph) && task.node != 0) {
+			out.insert(task.node);
+		}
+	}
+	return out;
+}
+
+std::set<std::uint32_t> gone(const Story &story, const State &state) {
+	std::set<std::uint32_t> out;
+	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+		const formats::Mission::Task &task = story.mission.tasks[i];
+		if (task.kind != kPickUp && task.kind != kPhotograph) {
+			continue;
+		}
+		// A picture stays when it was photographed.
+		const bool taken = task.kind == kPickUp && std::ranges::contains(state.handled, static_cast<std::uint32_t>(i));
+		// What every run has is part of the level, whatever becomes of it.
+		if (taken || (task.title != 0 && !state.scripts.variables.contains(task.variable))) {
+			out.insert(task.node);
+		}
+	}
+	return out;
+}
+
+void act(const Ground &ground, const Story &story, State &state, const Input &raw) {
+	Player &player = state.player;
+	for (Charge &charge : state.charges) {
+		charge.left -= rules::kStep;
+		if (charge.left <= 0 && charge.task < story.mission.tasks.size() && state.handled.size() < kMostHandled) {
+			state.handled.push_back(charge.task);
+		}
+	}
+	std::erase_if(state.charges, [](const Charge &charge) { return charge.left <= 0; });
+
+	const bool open = player.gun.modeHeld >= rules::kModeHeld;
+	const bool tapped = !raw.reload && player.tapHeld > 0 && player.tapHeld <= rules::kTap;
+	player.tapHeld = raw.reload && !open ? std::min(player.tapHeld + rules::kStep, 2 * rules::kTap) : 0;
+	const bool circle = raw.circle && !player.heldCircle && !open;
+	player.heldCircle = raw.circle;
+
+	if (player.acting != Act::None) {
+		player.actingLeft -= rules::kStep;
+		if (player.health <= 0) {
+			player.acting = Act::None;
+		} else if (player.actingLeft <= 0) {
+			finish(story, state);
+		}
+		return;
+	}
+	const Offer offer = (player.binoculars ? circle : tapped) ? offered(ground, story, state) : Offer{};
+	if (offer.act != Act::None) {
+		player.acting = offer.act;
+		player.actingOn = offer.which;
+		player.actingLeft = takes(offer.act);
+		if (player.actingLeft <= 0) {
+			finish(story, state);
+		}
+	}
+}
+
+std::vector<bool> inThisRun(const Story &story, std::uint64_t seed) {
+	std::vector<bool> out(story.mission.tasks.size(), true);
+	for (const formats::Mission::Objective &objective : story.mission.objectives) {
+		for (const std::vector<std::size_t> &set : objective.sets) {
+			const bool findable = std::ranges::all_of(set, [&](std::size_t number) {
+				const formats::Mission::Task &task = story.mission.tasks[number], &first = story.mission.tasks[set.front()];
+				return (task.kind == kPickUp || task.kind == kPhotograph) && task.title != 0 && task.title == first.title;
+			});
+			if (!findable || set.size() < 2 || set.size() > rules::kMostToChoose) {
+				continue;
+			}
+			seed += 0x9E3779B97F4A7C15;
+			std::uint64_t mixed = (seed ^ (seed >> 30)) * 0xBF58476D1CE4E5B9;
+			mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EB;
+			const std::size_t chosen = static_cast<std::size_t>((mixed ^ (mixed >> 31)) >> 33) % set.size();
+			for (std::size_t i = 0; i < set.size(); ++i) {
+				out[set[i]] = i == chosen;
+			}
+		}
+	}
+	return out;
+}
+
+}  // namespace socom::sim

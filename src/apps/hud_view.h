@@ -8,6 +8,7 @@
 #include "formats/map_lines.h"
 #include "hud/hud.h"
 #include "screen.h"
+#include "sim/combat.h"
 #include "sim/story.h"
 
 namespace socom::apps {
@@ -20,7 +21,8 @@ public:
 
 	// What the HUD is told besides the state.
 	struct Seen {
-		float push = 0;                     // of the stick, 0 to 1
+		const sim::Arsenal *arsenal = nullptr;  // of the mission, if it has one
+		const sim::Story *story = nullptr;
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;

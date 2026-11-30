@@ -14,14 +14,8 @@ const std::array<std::vector<std::string_view>, 3> kMovies{{{"weaponinfobox", "a
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
 constexpr float kPan = 183, kZoom = 0.1f;
 // What movies are told that something is new, by what it is.
-// Of the reticle: units a second, frames a second, and for how many frames it waits before it closes.
-constexpr float kTogether = 18, kRate = 60;
-constexpr int kHold = 10;
-// How fast it opens, and how far, by the player's posture.
-struct Opening {
-	float speed, most;
-};
-constexpr std::array<Opening, 3> kOpenings{{{18, kWidest}, {19, 13.75f}, {31, 11}}};
+// Units of the reticle for a degree. Frames a second.
+constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
@@ -205,22 +199,24 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 		if ((buttons.pressed & ui::kSquare) != 0) {
 			map.centre = facts.at;
 		}
+		const auto go = [&] {
+			if (state.selected >= 0 && static_cast<std::size_t>(state.selected) < facts.objectives.size()) {
+				map.centre = facts.objectives[static_cast<std::size_t>(state.selected)].at.value_or(map.centre);
+			}
+		};
+		if ((buttons.pressed & ui::kCircle) != 0) {
+			go();
+		}
 		const int count = static_cast<int>(facts.objectives.size()), by = ((buttons.pressed & ui::kDown) != 0 ? 1 : 0) - ((buttons.pressed & ui::kUp) != 0 ? 1 : 0);
 		if (by != 0 && count > 0) {
 			state.selected = state.selected < 0 ? 0 : (state.selected + by + count) % count;
+			go();
 			for (State::Movie &movie : state.movies) {
 				movie.events.insert(kList);
 			}
 		}
 	}
-	if (facts.push > 0) {
-		const Opening &opening = kOpenings[static_cast<std::size_t>(std::clamp(facts.player.posture, 0, 2))];
-		state.spread = std::max(std::min(state.spread + opening.speed * std::min(facts.push, 1.f) / kRate, opening.most), state.spread - kTogether / kRate);
-		state.still = 0;
-	} else if (++state.still > kHold) {
-		state.still = kHold + 1;
-		state.spread = std::max(state.spread - kTogether / kRate, kRest);
-	}
+	state.spread = kRest + kWider * std::max(facts.opened, 0.f);
 	std::vector<ui::Draw> out;
 	for (std::size_t i = 0; i < players.size(); ++i) {
 		State::Movie &movie = state.movies[i];

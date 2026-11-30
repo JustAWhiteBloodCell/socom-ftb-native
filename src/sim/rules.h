@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
@@ -61,6 +62,71 @@ inline constexpr float kAcross = 1.25f;  // crawling: how much more the other wa
 
 // gameplay-camera.md
 inline constexpr float kPitchRate = 60 * 0.0174533f;
+inline constexpr float kEyeRight = 3.99f, kEyeBack = 17.75f;
+inline constexpr std::array<float, 3> kEyeHeights{19.7f, 13.25f, 9.0f};
 inline constexpr float kPitchRest = -1.7f * 0.0174533f, kPitchLow = -70.6f * 0.0174533f, kPitchHigh = 59.4f * 0.0174533f;
+
+// Where the eye is when it looks up or down, standing: the pitch, up from the feet, back. Measured once.
+struct EyePoint {
+	float pitch, up, back;
+};
+inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, {-24 * 0.0174533f, 26.0f, 11.8f}, {kPitchRest, kEyeHeights[0], kEyeBack},
+													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
+
+// gameplay-ai.md
+inline constexpr float kAwake = 600;
+
+// weapons.md
+inline constexpr float kDamage = 35;    // points, times the weapon's and the ammunition's
+inline constexpr float kArmour = 0.99f;  // of what armour has left can be used up by a shot
+inline constexpr std::uint8_t kBurst = 3;
+inline constexpr float kReady = 5.5f;   // how long a weapon stays up after it was used
+inline constexpr float kReloadHeld = 0.32f;
+// By stance, and of the second weapon: as long as the animation.
+inline constexpr std::array<float, 3> kReload{1.6f, 1.9f, 1.7f};
+inline constexpr float kReloadSecond = 1.6f;
+inline constexpr std::array<float, 3> kThrowing{1.6f, 0.4f, 0.93f};
+inline constexpr float kModeHeld = 0.35f;  // held for longer, it is not for the mode
+inline constexpr float kSwap = 1;  // to what is chosen on the wheel
+inline constexpr float kLeastHarm = 1;  // ours: a shot of fewer points is one that does not kill
+inline constexpr float kPump = 1.9f;    // between two shots of the one such weapon, which its own number does not say
+inline constexpr float kToPlayer = 0.55f;  // of what others would lose
+inline constexpr float kRestingCone = 1.1f;  // times the weapon's
+inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast as one can
+inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
+inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
+inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
+// gameplay-missions.md
+inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kRestraining = 2.8f;
+inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
+inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
+inline constexpr float kReachUp = 20;  // ours
+inline constexpr std::size_t kMostToChoose = 3;  // ours: one longer set is all to be found
+inline constexpr float kTap = 0.17f;   // a longer press is none
+inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours
+
+// Grenades.
+inline constexpr float kDrop = 98, kFuse = 2.55f;
+struct Throw {
+	float held, speed;
+};
+inline constexpr std::array<Throw, 11> kThrows{{{0, 115}, {0.15f, 120.7f}, {0.25f, 127.5f}, {0.35f, 133.3f}, {0.5f, 142.9f}, {0.7f, 156}, {0.9f, 169.4f}, {1.1f, 184.4f},
+												{1.3f, 199.9f}, {1.6f, 224}, {1.76f, 238.7f}}};
+inline constexpr float kThrowUp = 10.8f * 0.0174533f, kThrowRight = 5.9f, kThrowOverEye = 2.65f, kThrowInward = 7.5f;
+inline constexpr float kBounceOff = 0.25f, kBounceOn = 0.28f;  // of the speed towards what is hit, and along it
+inline constexpr float kRests = 12;                             // ours: slower than that it lies
+inline constexpr float kFragment = 4;         // times the blast, as a shot's damage
+// How many reach someone, by how far away they are.
+struct Reach {
+	float away, fragments;
+};
+inline constexpr std::array<Reach, 5> kReach{{{25, 12}, {32.5f, 4}, {35, 3}, {45, 2}, {60, 1}}};
+inline constexpr float kTorsoShare = 7.0f / 12;  // ours: of those that hit, so many hit the torso
+// Ours, fitted to where shots hit someone who stands: which part is how high, and how thick.
+struct Shape {
+	std::size_t part;
+	float low, high, radius;
+};
+inline constexpr std::array<Shape, 3> kShapes{{{0, 17, 20.5f, 1.6f}, {3, 10.5f, 17, 3}, {4, 0, 10.5f, 2.5f}}};
 
 }  // namespace socom::sim::rules

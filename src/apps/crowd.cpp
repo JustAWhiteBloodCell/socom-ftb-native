@@ -4,6 +4,13 @@
 
 namespace socom::apps {
 
+namespace {
+
+// The clip of someone who was restrained and lies, by its name.
+constexpr std::uint32_t kRestrained = 326;
+
+}  // namespace
+
 std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 	std::vector<std::string> out;
 	for (const sim::Person &person : people) {
@@ -17,11 +24,28 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 			out.push_back(asset.error().message);
 		}
 	}
-	step(0);
+	step(people, 0);
 	return out;
 }
 
-void Crowd::step(float seconds) {
+void Crowd::step(std::span<const sim::Person> people, float seconds) {
+	for (const sim::Person &person : people) {
+		const auto found = types_.find(person.type);
+		const bool dead = person.health <= 0;
+		auto &shown = dead ? lying_ : restrained_;
+		if ((dead || person.restrained) && found != types_.end() && !shown.contains(person.type)) {
+			assets::Asset asset = found->second.asset();
+			asset.textures.clear();
+			shown.emplace(person.type, Character(*library_, std::move(asset), dead ? std::nullopt : std::optional(kRestrained)));
+		}
+	}
+	sim::Player prone;
+	prone.stance = sim::Stance::Prone;
+	for (auto *all : {&lying_, &restrained_}) {
+		for (auto &[type, character] : *all) {
+			character.step(prone, {}, seconds);
+		}
+	}
 	for (auto &[type, character] : types_) {
 		character.step({}, {}, seconds);
 	}
@@ -40,10 +64,16 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (found == types_.end() || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
+		const bool other = person.health <= 0 || person.restrained;
+		const auto &all = person.health <= 0 ? lying_ : restrained_;
+		const auto lying = all.find(person.type);
+		if (other && lying == all.end()) {
+			continue;
+		}
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
-		out.push_back({person.type, found->second.model(at)});
+		out.push_back({person.type, (other ? lying : found)->second.model(at)});
 	}
 	return out;
 }
