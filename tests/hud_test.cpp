@@ -284,6 +284,9 @@ void testDrawing() {
 	const auto movies = library();
 	const ui::Draw text = hud::drawText(movies, 0, 10, 20, "AB", {1, 2, 3, 4});
 	check(text.texture.has_value() && text.vertices.size() == 12 && text.color == formats::Color{1, 2, 3, 4} && hud::drawText(movies, 9, 0, 0, "A", {}).vertices.empty(), "a text");
+	const auto mark = hud::drawMark(movies, "AB", 483.7f, 100.2f, 60);
+	check(!mark.empty() && mark[0].color == formats::Color{0xD8, 0xF0, 0xFF, 140}, "a mark");
+	check(hud::drawMark(movies, "AB", 1, 700, 60).empty() && hud::drawMark(movies, "AB", 1, 100, -200).empty(), "not beside the screen");
 	// Messages: the last one lowest, in the middle, and gone after a while.
 	std::vector<hud::Message> said;
 	hud::pass(said, 0.5f, std::vector<std::string>{"A", "AB"});

@@ -95,6 +95,12 @@ struct Regions {
 		std::size_t map = 0;
 		std::array<std::uint32_t, 2> first{}, across{};  // cells, along x and z
 	};
+	struct Place {
+		std::string name;
+		std::size_t map = 0;
+		std::array<float, 3> position{};
+		bool marked = false;  // in the picture, until a script hides it
+	};
 	// What those who patrol go along.
 	struct Route {
 		std::uint32_t name = 0;  // a hash
@@ -106,6 +112,7 @@ struct Regions {
 	std::vector<Map> maps;
 	std::vector<Region> regions;
 	std::vector<Route> routes;
+	std::vector<Place> places;
 };
 
 // Parses what is known of an AIMm entry.

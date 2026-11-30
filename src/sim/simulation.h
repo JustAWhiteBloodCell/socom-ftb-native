@@ -140,7 +140,7 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
-inline constexpr std::size_t kMostCharges = 64, kMostHandled = 1024;
+inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024;
 
 // A grenade on its way.
 struct Thrown {
@@ -178,6 +178,7 @@ struct State {
 	std::vector<Thrown> thrown;
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
+	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;
 };

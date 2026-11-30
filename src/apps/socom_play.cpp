@@ -311,6 +311,18 @@ int main(int argc, char **argv) {
 		const formats::Placing &first = **placing;
 		at = {first.position[0], first.position[1] + sim::rules::kClimb, first.position[2], first.heading / 0.0174533f};
 	}
+	// Where the player's team is, in missions whose scripts do not say. Which way they look is not known.
+	const auto named = [&](std::string_view name) -> std::optional<formats::Placing> {
+		if (about) {
+			if (const auto there = std::ranges::find(about->regions.places, name, &formats::Regions::Place::name); there != about->regions.places.end()) {
+				return formats::Placing{there->position, 0};
+			}
+		}
+		return std::nullopt;
+	};
+	if (const auto there = named("s_able1"); !at && there) {
+		at = {there->position[0], there->position[1] + sim::rules::kClimb, there->position[2], 0};
+	}
 	if (!at) {
 		// Somewhere with ground: over the corner of a polygon in the middle of the list.
 		const auto &corner = polygons->empty() ? std::array<float, 3>{} : (*polygons)[polygons->size() / 2].corners.front();
@@ -346,8 +358,8 @@ int main(int argc, char **argv) {
 		if (!there) {
 			return fail(there.error().message);
 		}
-		if (type && *there) {
-			const formats::Placing &first = **there;
+		if (const auto where = !type ? std::nullopt : *there ? *there : named("s_able2")) {
+			const formats::Placing &first = *where;
 			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
 			// The first after the player, as in the game.
 			sim::Person mate{kTeammateName, *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
@@ -572,6 +584,7 @@ int main(int argc, char **argv) {
 			scenery->cover(apps::darken(*since));
 		}
 		if (hud && showHud) {
+			hud->see(seen);
 			scenery->cover(*hud);
 		}
 		if (overlay) {
@@ -760,6 +773,7 @@ int main(int argc, char **argv) {
 			scenery->cover(apps::darken(*since));
 		}
 		if (hud && showHud) {
+			hud->see(seen);
 			scenery->cover(*hud);
 		}
 		if (overlay) {

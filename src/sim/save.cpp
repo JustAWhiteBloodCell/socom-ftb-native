@@ -158,6 +158,10 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 	}
+	archive.length(state.hidden, kMostMarks);
+	for (auto &mark : state.hidden) {
+		archive(mark);
+	}
 	archive.length(state.charges, kMostCharges);
 	for (auto &charge : state.charges) {
 		archive(charge.task);

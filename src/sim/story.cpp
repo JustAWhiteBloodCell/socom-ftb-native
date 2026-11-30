@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <string>
 #include <cmath>
 #include <optional>
 
@@ -46,6 +47,10 @@ public:
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
 		if (command.is(Op::Debug)) {
+			return Done::Yes;
+		}
+		if (command.is(Op::Mark)) {
+			mark(command);
 			return Done::Yes;
 		}
 		const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
@@ -94,6 +99,24 @@ public:
 	}
 
 private:
+	// A name in 32 bytes, and whether its mark is hidden from now on.
+	void mark(const Command &command) {
+		constexpr std::size_t kLetters = 32;
+		std::string name;
+		for (std::size_t i = 0; i < kLetters; ++i) {
+			const char letter = static_cast<char>(operand(command, i / 4) >> (8 * (i % 4)) & 0xFF);
+			if (letter == 0) {
+				break;
+			}
+			name.push_back(letter);
+		}
+		const std::uint32_t hash = formats::nameHash(name);
+		std::erase(state_->hidden, hash);
+		if (operand(command, kLetters / 4) != 0 && state_->hidden.size() < kMostMarks) {
+			state_->hidden.push_back(hash);
+		}
+	}
+
 	// Whom a command names: 0 is the player, and the people come after.
 	std::optional<std::size_t> target(const Script &script, std::uint32_t word, std::uint32_t index) const {
 		constexpr std::uint32_t kByName = 1, kByIndex = 2, kPlayer = 0x98197A65;  // of "player"

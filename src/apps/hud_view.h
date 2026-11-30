@@ -43,6 +43,8 @@ public:
 	[[nodiscard]] std::expected<void, render::Error> prepare(render::Renderer &renderer);
 	// Before that renderer goes.
 	void release();
+	// What the picture is seen with, for what is marked in it.
+	void see(const render::Matrix &seen) { seen_ = seen; }
 	// Adds it to a picture.
 	void draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches);
 
@@ -67,7 +69,11 @@ private:
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
+	std::vector<std::pair<std::string, sim::Vector>> marks_;
+	sim::Vector from_{};  // the player
+	render::Matrix seen_{};
 	bool wasDown_ = false, hadFailed_ = false;  // the teammate, and the mission, in the step before
+	std::vector<sim::Standing> before_;  // of the objectives, in the step before
 	std::string failed_;
 	std::map<std::string, std::string> down_, lost_;  // what is said of someone, by their callsign
 	std::map<hud::Hud::Piece::What, Model> models_;

@@ -2,6 +2,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "formats/movie.h"
@@ -21,5 +22,8 @@ void pass(std::vector<Message> &messages, float seconds, std::span<const std::st
 
 // The last one lowest.
 [[nodiscard]] std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::span<const Message> messages);
+
+// What is marked in the picture, at a pixel: its name over it, and how far away it is, in units of the level, under it.
+[[nodiscard]] std::vector<ui::Draw> drawMark(const formats::MovieLibrary &library, std::string_view name, float away, float x, float y);
 
 }  // namespace socom::hud
