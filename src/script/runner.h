@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@ struct Thread {
 struct State {
 	std::map<std::uint32_t, std::uint32_t> variables;  // 24 bits, by hash
 	std::vector<Thread> threads;                       // in the order they run
+	std::set<std::uint32_t> invalid;                   // names of scripts that do not start any more when they are called
 	std::uint32_t runs = 0;                            // started until now
 	std::uint64_t random = 0x9E3779B97F4A7C15;
 	std::uint32_t problems = 0;  // code that cannot be run, as for ever in one step

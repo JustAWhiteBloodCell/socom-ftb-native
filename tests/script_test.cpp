@@ -319,9 +319,9 @@ void testCalls() {
 		Run run({plain({call(kSecond, true), valve(kA, 1)}), plain({frames(2), valve(kB, 1)}, kSecond)});
 		run.runner.start(run.state, hash(kFirst));
 		run.step(3);
-		check(run.value(kB) == 1 && run.value(kA) == 0, "waits for the one it called");
+		check(run.value(kB) == 0 && run.value(kA) == 0, "waits for the one it called");
 		run.step();
-		check(run.value(kA) == 1 && run.state.threads.empty(), "which has ended");
+		check(run.value(kB) == 1 && run.value(kA) == 1 && run.state.threads.empty(), "and goes on as it ends");
 	}
 	{
 		Run run({plain({call(kSecond), valve(kA, 1)}), plain({frames(2), valve(kB, 1)}, kSecond)});
@@ -332,10 +332,24 @@ void testCalls() {
 		check(run.state.threads.empty() && !run.runner.start(run.state, 99), "stopped; no such one");
 	}
 	{
-		Run run({plain({call(kSecond + 1)}), plain({valve(kB, 1)}, kSecond)});
+		Run run({plain({call(kSecond), make(Op::InvalidateAnimation, {kSecond}), call(kSecond), make(Op::InvalidateAnimation, {99})}), plain({valve(kB, 1, kAdd)}, kSecond)});
 		run.runner.start(run.state, hash(kFirst));
 		run.step();
-		check(run.value(kB) == 1 && run.state.problems == 0, "by one number more");
+		check(run.value(kB) == 0, "one that is called starts in the next step");
+		run.step(3);
+		check(run.value(kB) == 1 && run.state.problems == 1, "and not any more when it is made invalid, while one that runs goes on");
+		check(run.runner.load(run.runner.save(run.state)) == run.state, "which is saved");
+		run.state.invalid.insert(hash(kA));
+		Bytes bytes = run.runner.save(run.state);
+		check(run.runner.load(bytes) == run.state, "two");
+		put(bytes, bytes.size() - 12, hash(kSecond));
+		check(!run.runner.load(bytes), "not in order");
+	}
+	{
+		Run run({plain({call(kSecond), make(Op::StopAnimation, {kSecond})}), plain({valve(kB, 1)}, kSecond)});
+		run.runner.start(run.state, hash(kFirst));
+		run.step(3);
+		check(run.value(kB) == 0, "stopped before it started");
 	}
 	{
 		Run run({plain({call(kC), make(Op::CallSequence, {kC}), make(Op::StopAnimation, {99})})});
@@ -388,7 +402,7 @@ void testCalls() {
 	{
 		Run run({plain({call(kFirst), call(kFirst), valve(kA, 1, kAdd)})});
 		run.runner.start(run.state, hash(kFirst));
-		run.step(3);
+		run.step(14);
 		check(run.state.threads.size() <= 1024 && run.state.problems > 0, "not without end");
 		check(run.runner.load(run.runner.save(run.state)) == run.state, "and can be saved");
 	}

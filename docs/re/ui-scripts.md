@@ -22,7 +22,6 @@ Nearly all are VALVE, IF and ELSE, calls, WAIT and WHILE. Others:
 
 | Number | Meaning | Confidence |
 |---|---|---|
-| 32 CALL_ANIMATION | Bit 200 of the first word: the caller waits until the one called has ended | likely, from where it is set; no walk tells, as the calls compared end at once |
 | 44 | Asks the program for something: the first operand is a symbol, the name of it (358 of 359 in the menus). More operands depend on the name. As a condition it has an answer | likely |
 | 55, 56 FLASH_PLAY, FLASH_STOP | Opens and closes the movie with that hash: all 61 are movies of the menus | confirmed, static; that they open and close is likely |
 | 5A REGION_CMD | First operand: the hash of a mission's name, as the map has it (all 63). FFFFFFFF and a value: sets how far it is. Else a symbol and FF: reads it into that variable | names confirmed, static; setting confirmed in "campaign", reading is a guess |
@@ -34,6 +33,9 @@ Asked by name with 44: `SetMission` with the name of a world, then `SwitchMenu` 
 
 A step of the scripts comes after the movies of the same frame, and a script that a movie starts runs in it (confirmed: in "yes" the answer, the script's end and the movie that waits for
 it all fit, 494 of 494 frames).
+
+A script that is called starts in the next frame ([gameplay-script.md](gameplay-script.md)), and who waits for one that ends at once goes on **in that same frame**: a frame later does not
+fit "yes", 493 of 494. So the engine runs those that were called before those that ran already (the order itself is a guess). One that is stopped before it started does not start (guess).
 
 ## The way into the campaign
 
@@ -57,7 +59,7 @@ A state from after the first entry is used, so a variable that the entry takes b
 
 ## Unknown
 
-Of all 12,963 scripts, run for 30 steps with nothing behind them (`disc_scripts`), 1,399 commands could not be run; most probably name scripts of other entries (guess).
+Of all 12,963 scripts, run for 30 steps with nothing behind them (`disc_scripts`), 1,427 commands could not be run; most probably name scripts of other entries (guess).
 Where `MissionInfo_Name`, `_Terrain` and `_Description` come from: the disc has no table of missions by those names that was found. What 69 of the asked names do; the profile's commands; what
 the movie asks for when a mission is chosen (`game_PreOpenCurrentMission`).
 
@@ -66,3 +68,4 @@ the movie asks for when a mission is chosen (`game_PreOpenCurrentMission`).
 - The map's walk failed at first on the status of one mission only: the engine's had not run the script of a new profile.
 - A variable that a script sets for the next entry made the lobby skip its opening.
 - The engine first moved onto locked missions.
+- It first ran called scripts in the same step, which fits both walks too; the measurement in gameplay-script.md does not allow it.

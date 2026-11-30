@@ -16,7 +16,7 @@ using disc::ErrorCode;
 
 enum class Op : std::uint16_t {
 	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30,
-	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
+	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
 	Region = 0x5A, Valve = 0x63,
 };
 

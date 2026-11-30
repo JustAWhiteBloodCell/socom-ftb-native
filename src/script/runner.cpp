@@ -20,7 +20,7 @@ constexpr std::size_t kMostThreads = 1024, kMostVariables = 16384;
 constexpr std::uint32_t kMostCommands = 20'000;  // of one block in one step
 constexpr std::uint32_t kLongestWait = 60 * 60 * 24;
 constexpr std::uint32_t kMagic = 0x53435253;  // "SRCS"
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2;
 
 std::optional<std::uint32_t> operand(const Command &command, std::size_t i) {
 	return i < command.operands.size() ? std::optional(command.operands[i]) : std::nullopt;
@@ -88,6 +88,7 @@ public:
 	}
 
 	std::vector<Thread> started;         // to run after those that run
+	std::vector<Thread> called;          // to run from the next step on
 	std::vector<std::uint32_t> stopped;  // numbers of scripts
 	std::vector<std::uint32_t> stoppedBlocks;
 
@@ -133,11 +134,19 @@ private:
 				const auto number = find(*name);
 				if (number) {
 					stopped.push_back(*number);
+					std::erase_if(called, [&](const Thread &one) { return one.script == *number; });
 					if (*number == thread_.script) {
 						thread_.at = static_cast<std::uint32_t>(block_.commands.size());
 						return true;
 					}
 				}
+			} else {
+				++state_.problems;
+			}
+			return true;
+		case Op::InvalidateAnimation:
+			if (const auto name = symbol(script_, operand(c, 0)); name && state_.invalid.size() < kMostVariables) {
+				state_.invalid.insert(*name);
 			} else {
 				++state_.problems;
 			}
@@ -292,12 +301,11 @@ private:
 	bool call(const Command &c) {
 		constexpr std::uint32_t kWaits = 0x200;
 		const std::uint32_t word = operand(c, 0).value_or(0);
-		// Some name a script by one number less, docs/re/gameplay-script.md.
-		std::optional<std::uint32_t> number;
-		for (const std::uint32_t less : {0u, 1u}) {
-			const auto name = word >> 24 >= less ? symbol(script_, (word >> 24) - less) : std::nullopt;
-			number = !number && name ? find(*name) : number;
+		const auto name = symbol(script_, word >> 24);
+		if (name && state_.invalid.contains(*name)) {
+			return true;
 		}
+		const auto number = name ? find(*name) : std::nullopt;
 		if (!number || runner_.program_.scripts[*number].blocks.empty()) {
 			++state_.problems;
 			return true;
@@ -307,7 +315,7 @@ private:
 		bool any = false;
 		for (std::uint32_t i = 0; i < blocks.size(); ++i) {
 			if (blocks[i].starts) {
-				started.push_back({*number, i, 0, 0, 0, run});
+				called.push_back({*number, i, 0, 0, 0, run});
 				any = true;
 			}
 		}
@@ -370,8 +378,9 @@ void Runner::stop(State &state, std::uint32_t name) const {
 }
 
 void Runner::step(State &state, Machine &machine) const {
-	// Those that start meanwhile come to the end of the list, and run in this step too.
+	// Blocks that start meanwhile come to the end of the list, and run in this step too; scripts that are called start in the next.
 	std::vector<bool> ended;
+	std::vector<Thread> called;
 	for (std::size_t i = 0; i < state.threads.size(); ++i) {
 		ended.resize(state.threads.size());
 		if (ended[i]) {
@@ -381,11 +390,16 @@ void Runner::step(State &state, Machine &machine) const {
 		Step one(*this, state, machine, thread);
 		ended[i] = !one.run();
 		state.threads[i] = thread;
+		if (ended[i]) {
+			// For those that wait for it: they go on in this step.
+			state.threads[i].run = 0;
+		}
 		for (std::size_t k = 0; k < state.threads.size(); ++k) {
 			const Thread &other = state.threads[k];
 			const bool mine = k != i && other.run == thread.run && std::ranges::contains(one.stoppedBlocks, other.block);
 			if (k != i && (mine || std::ranges::contains(one.stopped, other.script))) {
 				ended[k] = true;
+				state.threads[k].run = 0;
 			}
 		}
 		for (const Thread &more : one.started) {
@@ -395,10 +409,25 @@ void Runner::step(State &state, Machine &machine) const {
 			}
 			state.threads.push_back(more);
 		}
+		// One that was stopped after it was called does not come, as it would not if it ran.
+		std::erase_if(called, [&](const Thread &other) { return std::ranges::contains(one.stopped, other.script); });
+		for (const Thread &more : one.called) {
+			if (called.size() >= kMostThreads) {
+				++state.problems;
+				break;
+			}
+			called.push_back(more);
+		}
 	}
 	ended.resize(state.threads.size());
 	std::size_t k = 0;
 	std::erase_if(state.threads, [&](const Thread &) { return ended[k++]; });
+	// They come before those that run already, so that one that ends at once does not keep who waits for it, docs/re/ui-scripts.md.
+	if (called.size() > kMostThreads - state.threads.size()) {
+		++state.problems;
+		called.resize(kMostThreads - state.threads.size());
+	}
+	state.threads.insert(state.threads.begin(), called.begin(), called.end());
 }
 
 namespace {
@@ -423,6 +452,10 @@ std::vector<std::byte> Runner::save(const State &state) const {
 	for (const auto &[name, value] : state.variables) {
 		put(out, name, 4);
 		put(out, value, 4);
+	}
+	put(out, state.invalid.size(), 4);
+	for (const std::uint32_t name : state.invalid) {
+		put(out, name, 4);
 	}
 	put(out, state.threads.size(), 4);
 	for (const Thread &one : state.threads) {
@@ -464,6 +497,13 @@ std::expected<State, std::string> Runner::load(std::span<const std::byte> bytes)
 		const std::uint32_t name = word(), value = word();
 		good = good && value <= kValue && (state.variables.empty() || state.variables.rbegin()->first < name);
 		state.variables.emplace(name, value);
+	}
+	const std::uint32_t invalid = word();
+	good = good && invalid <= kMostVariables;
+	for (std::uint32_t i = 0; good && i < invalid; ++i) {
+		const std::uint32_t name = word();
+		good = good && (state.invalid.empty() || *state.invalid.rbegin() < name);
+		state.invalid.insert(name);
 	}
 	const std::uint32_t threads = word();
 	good = good && threads <= kMostThreads;
