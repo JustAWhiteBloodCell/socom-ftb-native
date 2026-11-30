@@ -105,11 +105,12 @@ int main(int argc, char **argv) {
 			ui::PlayerState state;
 			for (std::uint32_t step = 0; step < 400; ++step) {
 				// Each condition in turn, with pauses.
-				player.step(state, step % 10 == 5 ? 1u << (step / 10 % 13) : 0, host);
+				player.advance(state);
 				const auto drawn = player.draw(state, host);
 				if (!drawn) {
 					++refused[drawn.error().message];
 				}
+				player.act(state, step % 10 == 5 ? 1u << (step / 10 % 13) : 0, host);
 			}
 			if (const auto again = player.load(player.save(state)); !again || *again != state) {
 				++refused["a state that did not come back"];

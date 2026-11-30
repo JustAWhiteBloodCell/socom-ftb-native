@@ -24,7 +24,7 @@ addresses of the build.
 | UTF-8 characters the font has | One glyph each | confirmed |
 | Other characters, control characters, `$` | Nothing, no room | confirmed |
 | `{name}` | A small picture: the clip for which a key of the main timeline has that name. It takes the width of the clip's box, whose left end stands at the pen and whose top at the field's place. 14 names on the disc | confirmed for X, circle and triangle, on a first line; an unknown name shows nothing, confirmed |
-| `#N` | Line end, in a text that wraps; 497 in the table. In others not tried | confirmed |
+| `#N` | Line end, in texts that wrap and in others; 497 in the table | confirmed (`compare_ui_session.py`) |
 | `#n`, CR LF | No line end; CR and LF show nothing | confirmed |
 | `#` and other letters, `^`, `~`, `\|`, `@` | Themselves, in the one field tried | R confirmed, others one-off |
 
@@ -43,7 +43,7 @@ last two had no glyphs in any frame. What sends a glyph there is unknown; contro
 | 8 | Most characters (0: no limit) | guess |
 | 12 | Leading, -60, -40 or 40. Not used for lines (below) | value confirmed |
 | 13 to 16 | Box: left, top, right, bottom, signed | left, right confirmed by layout |
-| 17 | Low bits: 0 left, 1 right, 2 middle. 1800: wraps, with line ends. 4000, 8800: unknown | alignment and 1800 confirmed |
+| 17 | Low bits: 0 left, 1 right, 2 middle. 1800: wraps. 4000, 8800: unknown | alignment and 1800 confirmed |
 
 ## Font
 
@@ -63,7 +63,9 @@ another size in each.
 - Text of a font with a size stands on whole pixels: the place is rounded to 20 units. The scalable one is not.
 - The next glyph is advance x scale on, cut to a whole unit. Scale is 1, or size / 1024 for the scalable font.
 - Lines are the size apart; the leading does not count.
-- Room is right - 40 - left. Right aligned: ends there. Middle: half of what is left. Both rounded to pixels, but not for the scalable font. Spaces at a line's end count.
+- Room is right - 40 - left. Right aligned: ends there. Middle: half of what is left. Both rounded to pixels, but not for the scalable font. Spaces at a line's end count,
+  but not the one a line was broken at: that counts in the **next** line's width, though it is drawn in neither (confirmed: a popup's two lines in the middle, 2 pixels
+  and 1 off without, in `compare_ui_session.py`; right aligned ones were not seen).
 - Wrapping is at words, when the word's end would go beyond **room - 100**. Lines that come from such a break have **the width of a space less**: the game seems to
   count the space it broke at. Confirmed: first lines of 2,140 units kept and of 2,180 broken with a room of 2,250, later ones of 2,080 and 2,120, and every text
   of the menus that were compared. Any limit from room - 109 to room - 91 fits. A word that is too long alone starts a second line even from the first (one-off).

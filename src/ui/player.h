@@ -66,11 +66,12 @@ public:
 	Player(const formats::MovieLibrary &library, const formats::Movie &movie, const formats::Texts *texts)
 		: library_(library), movie_(movie), texts_(texts) {}
 
-	// One frame: the code of the frames that timelines had come to, then all timelines, and then the handlers of what was pressed. So what
-	// code does is seen in the frame after the one it belongs to.
-	void step(PlayerState &state, std::uint32_t pressed, Host &host) const;
-
+	// A frame of the game is these three in this order, so what handlers and code do is seen in the next one.
+	// All timelines go on, by what the last frame's code sent and stopped.
+	void advance(PlayerState &state) const;
 	[[nodiscard]] std::expected<std::vector<Draw>, Error> draw(const PlayerState &state, const Host &host) const;
+	// The handlers of what was pressed, and then the code of the frames that timelines came to.
+	void act(PlayerState &state, std::uint32_t pressed, Host &host) const;
 
 	// Bytes that hold the state, for part of a saved state of the simulation.
 	[[nodiscard]] std::vector<std::byte> save(const PlayerState &state) const;

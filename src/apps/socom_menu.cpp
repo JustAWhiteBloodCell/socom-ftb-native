@@ -1,0 +1,306 @@
+// Plays the menus of Fireteam Bravo 2.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+
+#include "menu.h"
+#include "platform/controls.h"
+#include "platform/window.h"
+#include "screen.h"
+
+using namespace socom;
+
+namespace {
+
+const char *const kUsage =
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--list]\n"
+	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
+	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
+	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
+	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
+	"  --list tells which movies are open when that changes.\n";
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "%s\n", message.c_str());
+	return 1;
+}
+
+std::uint32_t buttonOf(SDL_Keycode key) {
+	switch (key) {
+	case SDLK_UP: return ui::kUp;
+	case SDLK_DOWN: return ui::kDown;
+	case SDLK_LEFT: return ui::kLeft;
+	case SDLK_RIGHT: return ui::kRight;
+	case SDLK_X:
+	case SDLK_RETURN: return ui::kCross;
+	case SDLK_Z:
+	case SDLK_BACKSPACE: return ui::kCircle;
+	case SDLK_A: return ui::kSquare;
+	case SDLK_S: return ui::kTriangle;
+	case SDLK_Q: return ui::kLeftShoulder;
+	case SDLK_W: return ui::kRightShoulder;
+	case SDLK_SPACE: return ui::kStart;
+	case SDLK_TAB: return ui::kSelect;
+	default: return 0;
+	}
+}
+
+std::uint32_t buttonOf(SDL_GamepadButton button) {
+	switch (button) {
+	case SDL_GAMEPAD_BUTTON_DPAD_UP: return ui::kUp;
+	case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return ui::kDown;
+	case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return ui::kLeft;
+	case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return ui::kRight;
+	case SDL_GAMEPAD_BUTTON_SOUTH: return ui::kCross;
+	case SDL_GAMEPAD_BUTTON_EAST: return ui::kCircle;
+	case SDL_GAMEPAD_BUTTON_WEST: return ui::kSquare;
+	case SDL_GAMEPAD_BUTTON_NORTH: return ui::kTriangle;
+	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return ui::kLeftShoulder;
+	case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return ui::kRightShoulder;
+	case SDL_GAMEPAD_BUTTON_START: return ui::kStart;
+	case SDL_GAMEPAD_BUTTON_BACK: return ui::kSelect;
+	default: return 0;
+	}
+}
+
+struct Options {
+	std::string image, movie, picture;
+	long frames = -1;
+	bool list = false;
+	std::map<std::uint32_t, std::uint32_t> presses;
+	render::Settings settings = render::Settings::enhanced();
+};
+
+std::optional<Options> parse(int argc, char **argv) {
+	Options out;
+	for (int i = 1; i < argc; ++i) {
+		const std::string arg = argv[i];
+		const bool more = i + 1 < argc;
+		if (arg == "--mode" && more) {
+			const std::string mode = argv[++i];
+			if (mode != "accurate" && mode != "enhanced") {
+				return std::nullopt;
+			}
+			out.settings = mode == "accurate" ? render::Settings::accurate() : render::Settings::enhanced();
+		} else if (arg == "--frames" && more) {
+			out.frames = std::strtol(argv[++i], nullptr, 10);
+		} else if (arg == "--picture" && more) {
+			out.picture = argv[++i];
+		} else if (arg == "--press" && more) {
+			const auto press = apps::parsePress(argv[++i]);
+			if (!press) {
+				return std::nullopt;
+			}
+			out.presses[press->first] |= press->second;
+		} else if (arg == "--list") {
+			out.list = true;
+		} else if (out.image.empty() && !arg.starts_with("--")) {
+			out.image = arg;
+		} else if (out.movie.empty() && !arg.starts_with("--")) {
+			out.movie = arg;
+		} else {
+			return std::nullopt;
+		}
+	}
+	if (out.movie.empty()) {
+		out.movie = "lobby_Main";
+	}
+	return out.image.empty() || (!out.picture.empty() && out.frames < 1) ? std::nullopt : std::optional(std::move(out));
+}
+
+// The menus as they go, a step at a time.
+struct Menus {
+	Menus(const assets::Screens &screens, const formats::Texts &texts, const Options &with) : session(screens.library, &texts), options(with) {}
+
+	const ui::Session session;
+	const Options &options;
+	ui::SessionState state;
+	apps::MenuProgram program;
+	std::uint32_t step = 0;
+	std::vector<std::uint32_t> told;
+
+	bool start() {
+		state = {};
+		return session.open(state, options.movie);
+	}
+
+	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
+		if (state.open.empty()) {
+			// As after choosing the campaign, where a script of the game plays a film and opens the next menu.
+			std::printf("step %u: no menu is open, as what follows is not done yet; back to %s\n", step, options.movie.c_str());
+			start();
+		}
+		const auto scripted = options.presses.find(step);
+		auto draws = session.step(state, pressed | (scripted == options.presses.end() ? 0 : scripted->second), program);
+		program.step();
+		std::vector<std::uint32_t> open;
+		for (const ui::OpenMovie &one : state.open) {
+			open.push_back(one.hash);
+		}
+		if (options.list && open != told) {
+			std::printf("step %u:", step);
+			for (const std::uint32_t hash : open) {
+				std::printf(" %08X", hash);
+			}
+			std::printf("\n");
+			told = std::move(open);
+		}
+		++step;
+		return draws;
+	}
+
+	void tell() const {
+		if (!program.undone().empty()) {
+			std::printf("asked for and not done yet:\n");
+		}
+		for (const auto &[what, times] : program.undone()) {
+			std::printf("  %s (%u)\n", what.c_str(), times);
+		}
+		for (const ui::OpenMovie &one : state.open) {
+			if (one.state.problems > 0) {
+				std::printf("movie %08X: its code did what cannot be done, %u times\n", one.hash, one.state.problems);
+			}
+		}
+	}
+};
+
+int drawOne(Menus &menus, const assets::Screens &screens, const Options &options) {
+	std::vector<ui::Draw> draws;
+	for (long i = 0; i < options.frames; ++i) {
+		auto drawn = menus.advance(0);
+		if (!drawn) {
+			return fail(drawn.error().message);
+		}
+		draws = std::move(*drawn);
+	}
+	const auto device = render::Device::create({});
+	if (!device) {
+		return fail(device.error().message);
+	}
+	auto renderer = render::Renderer::create(**device, options.settings);
+	auto screen = renderer ? apps::Screen::make(*renderer, screens) : std::unexpected(renderer.error());
+	const auto picture = screen ? renderer->render(screen->scene(draws)) : std::unexpected(screen.error());
+	if (!picture) {
+		return fail(picture.error().message);
+	}
+	std::ofstream out(options.picture, std::ios::binary);
+	out << "P6\n" << picture->extent.width << ' ' << picture->extent.height << "\n255\n";
+	for (std::size_t i = 0; i < picture->rgba.size(); ++i) {
+		if (i % 4 != 3) {
+			out.put(static_cast<char>(picture->rgba[i]));
+		}
+	}
+	std::printf("drawn by %s\n", (*device)->name().c_str());
+	menus.tell();
+	return out.flush() ? 0 : fail(options.picture + ": cannot write");
+}
+
+int play(Menus &menus, const assets::Screens &screens, const Options &options) {
+	auto window = platform::Window::create("socom-me", {1440, 816});
+	if (!window) {
+		return fail(window.error().message);
+	}
+	auto controls = platform::Controls::create();
+	if (!controls) {
+		return fail(std::string("no gamepads: ") + SDL_GetError());
+	}
+	render::Settings settings = options.settings;
+	std::optional<render::Renderer> renderer;
+	std::optional<apps::Screen> screen;
+	const auto remake = [&]() -> std::expected<void, render::Error> {
+		screen.reset();
+		auto made = render::Renderer::create((*window)->device(), settings);
+		if (!made) {
+			return std::unexpected(made.error());
+		}
+		renderer.emplace(std::move(*made));
+		auto drawn = apps::Screen::make(*renderer, screens);
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		screen.emplace(std::move(*drawn));
+		return {};
+	};
+	if (auto done = remake(); !done) {
+		return fail(done.error().message);
+	}
+	std::printf("drawn by %s\n", (*window)->device().name().c_str());
+	constexpr std::uint64_t kSecond = 1'000'000'000;
+	std::vector<ui::Draw> draws;
+	std::uint32_t pressed = 0;
+	std::uint64_t before = SDL_GetTicksNS(), owed = kSecond / 60;
+	while (options.frames < 0 || menus.step < static_cast<std::uint32_t>(options.frames)) {
+		bool again = false;
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			controls->handle(event);
+			if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)) {
+				menus.tell();
+				return 0;
+			}
+			if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+				pressed |= buttonOf(static_cast<SDL_GamepadButton>(event.gbutton.button));
+			} else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+				pressed |= buttonOf(event.key.key);
+				if (event.key.key == SDLK_R) {
+					menus.start();
+				} else if (event.key.key == SDLK_M) {
+					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+					again = true;
+				}
+			}
+		}
+		if (again) {
+			if (auto done = remake(); !done) {
+				return fail(done.error().message);
+			}
+		}
+		const std::uint64_t now = SDL_GetTicksNS();
+		// After a long pause, as of a window that is moved, it does not catch up.
+		owed += std::min(now - before, kSecond / 10);
+		before = now;
+		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
+			auto drawn = menus.advance(std::exchange(pressed, 0));
+			if (!drawn) {
+				return fail(drawn.error().message);
+			}
+			draws = std::move(*drawn);
+		}
+		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
+			return fail(done.error().message);
+		}
+		std::fflush(stdout);
+	}
+	menus.tell();
+	return 0;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	const auto options = parse(argc, argv);
+	if (!options) {
+		return fail(kUsage);
+	}
+	auto image = disc::openDisc(options->image);
+	auto tree = image ? vfs::IsoTree::open(std::move(*image)) : std::unexpected(image.error());
+	if (!tree) {
+		return fail(tree.error().message);
+	}
+	const auto directory = cache::userCacheDirectory();
+	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
+	if (!store) {
+		return fail(store.error());
+	}
+	const auto screens = assets::loadScreens(*tree, *store, "PSP_GAME/USRDIR/RUN/UI_FLASH/FLASH_SP.ZDB");
+	const auto texts = assets::loadTexts(*tree);
+	if (!screens || !texts) {
+		return fail((!screens ? screens.error() : texts.error()).message);
+	}
+	Menus menus(*screens, *texts, *options);
+	if (!menus.start()) {
+		return fail("no movie " + options->movie);
+	}
+	return options->picture.empty() ? play(menus, *screens, *options) : drawOne(menus, *screens, *options);
+}
