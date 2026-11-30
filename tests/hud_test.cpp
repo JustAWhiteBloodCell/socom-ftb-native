@@ -284,26 +284,12 @@ void testReticle() {
 	}
 	State state;
 	Facts facts;
-	const auto go = [&](int steps, float push) {
-		facts.push = push;
-		for (int i = 0; i < steps; ++i) {
-			(void)made->step(state, facts);
-		}
+	const auto go = [&](float opened) {
+		facts.opened = opened;
+		(void)made->step(state, facts);
 		return state.spread;
 	};
-	check(near(go(10, 0), hud::kRest), "at rest");
-	check(near(go(10, 1), hud::kRest + 3) && near(go(10, 0.5f), hud::kRest + 4.5f), "as fast as it is pushed");
-	check(near(go(200, 1), hud::kWidest), "to its widest");
-	check(near(go(10, 0), hud::kWidest) && near(go(10, 0), hud::kWidest - 3), "waits, and closes");
-	check(near(go(200, 0), hud::kRest), "again");
-	facts.player.posture = 2;
-	check(near(go(200, 1), 11), "less far lying");
-	facts.player.posture = 0;
-	go(200, 1);
-	facts.player.posture = 2;
-	check(near(go(1, 1), hud::kWidest - 0.3f), "not at once");
-	facts.player.posture = 99;
-	go(1, 1);
+	check(near(go(0), hud::kRest) && near(go(1.5f), hud::kRest + 3) && near(go(-1), hud::kRest), "as far as shots scatter");
 }
 
 void testPieces() {

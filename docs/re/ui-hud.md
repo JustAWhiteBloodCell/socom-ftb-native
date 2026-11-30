@@ -29,8 +29,9 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | Names, icons, bar at the right | Variables of spinfobox, 1 the player and above, 2 the teammate: `name`, `health` (0 to 1), `stance1` (0 standing, 1 crouching, 2 lying), `aistate2` (1 in the state looked at), `concealment` (a fraction, 1 the faintest) | confirmed by `compare_hud.py`; lying and other states of the AI are guesses |
 | | What concealment depends on | unknown; the engine leaves the bar empty |
 | Names | The callsigns of the mission's MSNv entry (below) | confirmed for the two |
-| Weapon | weaponinfobox: `ammocount`, a text `n/m`, and `firemode`, 3 in the state looked at | confirmed. Where the number is stored: not found (below) |
+| Weapon | weaponinfobox: `ammocount`, a text `n/m`, rounds and reserve. `firemode` is 1 for single shots and 3 for bursts, the bit's number in [weapons.md](weapons.md) plus one; so 4 would be automatic (guess) | `n/m` confirmed. Mode: one-off, three changes, by the shape drawn |
 | Reticle | A dot, and four ticks at distance s up, down, left, right, at z -298 (one unit is 1.27 pixels) | confirmed |
+| | s is 0.55 plus twice how much wider than at rest the weapon's cone is ([weapons.md](weapons.md)), in degrees | from the shooting session's reading of the game's number, not measured here; it agrees with the next three to about a tenth |
 | | s is 0.55 at rest standing, crouching and prone; opens 18 a second times the stick beyond the dead zone (0.2), up to 16.5; back at rest within 1.5 s | confirmed |
 | | Lying it is 31 a second, up to 11 | confirmed. Crouching 19 and 13.75: one-off, with jumps |
 | | After the stick is let go it waits about 0.17 s, then closes 18 a second. Turning opens it as walking does | one-off |
