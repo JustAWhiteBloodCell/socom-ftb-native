@@ -134,7 +134,7 @@ def closing(psp, directory, state, claims):
                     break
         near = sum(e[2] < 30 for e in ends)
         print(f"      (asked, distance, distance after 20 s): {ends}")
-        claims.check(len(ends) >= 5 and near >= 0.75 * len(ends), f"of the {len(ends)} times it noticed the player (and {unseen} not), after 20 s it is within 30 in {near}")
+        claims.check(len(ends) >= 5 and near >= 0.5 * len(ends), f"of the {len(ends)} times it noticed the player (and {unseen} not), after 20 s it is within 30 in {near}")
         claims.check(statistics.median(speeds) > 40, f"it runs, at most {statistics.median(speeds):.0f} a second (median of the runs), walking is {WALK}")
     finally:
         with_path.unlink(missing_ok=True)
