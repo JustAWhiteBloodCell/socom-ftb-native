@@ -14,6 +14,8 @@ namespace socom::apps {
 
 // What socom_play ends with when the mission is won, for socom_menu.
 inline constexpr int kWon = 10;
+// And when it is lost.
+inline constexpr int kLost = 11;
 
 // What of the menus stays when they end.
 struct Campaign {

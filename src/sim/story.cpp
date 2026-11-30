@@ -186,6 +186,39 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 	}
 }
 
+// What ends the mission badly. One that has ended well stays so.
+void fail(const Story &story, State &state) {
+	if (state.done > 0) {
+		return;
+	}
+	const auto because = [&](Failure why, float wait) {
+		// The sooner of two.
+		if (state.failure == Failure::None || wait < state.lost) {
+			state.failure = why;
+			state.lost = wait;
+		}
+	};
+	const bool going = state.failure != Failure::None;
+	if (state.player.health <= 0) {
+		because(Failure::Player, rules::kLost);
+	}
+	const auto mate = std::ranges::find(state.people, story.teammate, &Person::name);
+	const bool down = story.teammate != 0 && mate != state.people.end() && mate->health <= 0;
+	// It goes on even when a script gives the health back.
+	state.mateDown = down || state.mateDown > 0 ? std::min(state.mateDown + rules::kStep, rules::kMateDown) : 0;
+	if (state.mateDown >= rules::kMateDown) {
+		because(Failure::Teammate, rules::kLost);
+	}
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		if (objective.primary && value(state, objective.active) != 0 && value(state, objective.variable) == 2) {
+			because(Failure::Objective, rules::kObjectiveLost + rules::kLost);
+		}
+	}
+	if (going) {
+		state.lost = std::max(state.lost - rules::kStep, 0.0f);
+	}
+}
+
 }  // namespace
 
 std::uint32_t value(const State &state, std::uint32_t variable) { return state.scripts.variable(variable); }
@@ -256,7 +289,8 @@ void begin(const Story &story, State &state) {
 		}
 	}
 	runner.load(state.scripts);
-	state.done = 0;
+	state.done = state.lost = state.mateDown = 0;
+	state.failure = Failure::None;
 }
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
@@ -295,7 +329,8 @@ void step(const Story &story, State &state, Skipped &skipped) {
 			state.scripts.set(objective.active, 1);
 		}
 	}
-	state.done = some && all ? std::min(state.done + rules::kStep, rules::kEnding) : 0;
+	fail(story, state);
+	state.done = some && all && state.failure == Failure::None ? std::min(state.done + rules::kStep, rules::kEnding) : 0;
 }
 
 Standing standing(const Story &story, const State &state, std::size_t objective) {
@@ -308,5 +343,11 @@ Standing standing(const Story &story, const State &state, std::size_t objective)
 }
 
 bool over(const State &state) { return state.done >= rules::kEnding; }
+
+std::optional<float> failed(const State &state) {
+	return state.failure == Failure::None || state.lost > rules::kLost ? std::nullopt : std::optional(rules::kLost - state.lost);
+}
+
+bool lost(const State &state) { return state.failure != Failure::None && state.lost <= 0; }
 
 }  // namespace socom::sim

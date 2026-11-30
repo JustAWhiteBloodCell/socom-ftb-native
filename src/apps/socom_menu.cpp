@@ -316,7 +316,7 @@ std::expected<bool, std::string> runMission(const std::string &image, const std:
 	int code = 0;
 	const bool ended = SDL_WaitProcess(process, true, &code);
 	SDL_DestroyProcess(process);
-	if (!ended || (code != 0 && code != apps::kWon)) {
+	if (!ended || (code != 0 && code != apps::kWon && code != apps::kLost)) {
 		return std::unexpected("the mission ended with " + std::to_string(code));
 	}
 	return code == apps::kWon;

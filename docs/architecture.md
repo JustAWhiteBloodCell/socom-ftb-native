@@ -134,3 +134,5 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   the seed of the scatter and the shots of the last step are. Shots are rays that begin beside the player on the reticle's line, so that nothing depends on poses, which the simulation does not have.
 - **D48** Actions by hand are a step of their own (`sim::act`), before the story's, which only asks what is `handled`. What is offered is worked out from the state each time (`sim::offered`), so that a HUD can tell it too. Where things are comes from the
   level's nodes (`Story::places`), by the hashes in the tasks.
+- **D49** A failed mission is in the state as why (`Failure`) and how long until it is over (`lost`), set at the cause, so the time between a cause and what is told of it needs no other field. `sim::failed` and `sim::lost` tell the rest.
+  Of two causes the one that ends it sooner counts. `socom_play` ends with 11, which the menus take as a mission that was left.

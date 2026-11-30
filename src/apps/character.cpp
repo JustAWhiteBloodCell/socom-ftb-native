@@ -20,6 +20,10 @@ constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{1
 }  // namespace
 
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
+	if (player.health <= 0) {
+		// As others who are dead, until it is known which clips the game has for it.
+		return {kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
+	}
 	const auto stance = static_cast<std::size_t>(player.stance);
 	const bool prone = player.stance == sim::Stance::Prone;
 	if (player.change > 0) {

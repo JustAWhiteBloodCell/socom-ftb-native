@@ -119,6 +119,22 @@ The capture needs luck: the man runs or shoots, differently in each run. An arme
 BUTT on screen, one-off), thrown up to 40 units away, and gets up after 1.8 s (one-off). A second press beside him in that time restrains him.
 Between the two the mission also fails if the teammate dies (one-off).
 
+## How a mission fails
+
+`tools/harness/watch_gameplay_mission_failed.py`, 8 claims, in the second and third missions. What is on screen was seen in pictures of one run each, taken with the software renderer (one-off).
+
+| Finding | Confidence |
+|---|---|
+| The player's death, by the script command, fails it. The level leaves memory 7.75 s later, twice. A health of 0 that is written into memory does nothing | confirmed; the last one-off |
+| On screen: within 1 s a message that it has failed and that the player needs to be taken out. The camera is over the body and looks down. From about 2.5 s it gets dark, at about 5.5 s it is black, under the HUD. Then the screen with the results and the worst grade | one-off |
+| The teammate's death is first told as incapacitated; the mission goes on. The level leaves memory 26.75 s after it, twice, so it fails after about 19 s | confirmed for the first time; likely |
+| Setting the teammate's health to 1 after 10 s changes nothing of that, nor does Square held for 6 s beside them. How they are helped up, if at all, is not known | confirmed |
+| A hostage's death in the second mission sets its primary objective to 2, which is told within a second. The level leaves memory 13.5 s later, twice, so the mission fails about 6 s after the objective | confirmed for the time |
+| With the software renderer it was 14 to 15 s, with the failure told at 7 to 8 s | one-off |
+| A secondary objective that fails, in the third mission, ends nothing in 32 s | confirmed |
+
+Not looked at: who else's death counts, scripts that fail a mission by themselves, and whether one that is already won can still be lost.
+
 ## The fifth mission, in part (all one-off)
 
 Not finished: the demolition of a plane (kind 8, `gn_Demo_U1`) could not be done. No prompt came from about 40 places around and under it,

@@ -132,6 +132,9 @@ struct Shot {
 };
 inline constexpr std::size_t kMostShots = 16;
 
+// Why a mission has failed.
+enum class Failure : std::uint8_t { None, Player, Teammate, Objective };
+
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 struct State {
 	std::uint64_t tick = 0;
@@ -139,6 +142,9 @@ struct State {
 	std::vector<Person> people;
 	script::State scripts;  // of the story, with its variables
 	float done = 0;                                    // how long all objectives have been done
+	Failure failure = Failure::None;                   // once it is sure, even before it is told
+	float lost = 0;                                    // how long until the failed mission is over
+	float mateDown = 0;                                // how long the teammate has been struck down
 	std::uint64_t random = 0;                          // of shots
 	std::vector<Shot> shots;                           // of the last step
 	std::vector<Thrown> thrown;

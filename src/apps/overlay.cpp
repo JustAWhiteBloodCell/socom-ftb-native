@@ -108,6 +108,18 @@ std::vector<std::string> describe(const Facts &facts) {
 	return lines;
 }
 
+Flat darken(float seconds) {
+	constexpr float kFrom = 2.5f, kFor = 3;
+	const float dark = std::clamp((seconds - kFrom) / kFor, 0.0f, 1.0f);
+	Flat out;
+	if (dark > 0) {
+		const std::array<std::uint8_t, 4> color{0, 0, 0, static_cast<std::uint8_t>(std::lround(dark * 255))};
+		out.vertices = {{{-1, -1, 0}, color}, {{1, -1, 0}, color}, {{1, 1, 0}, color}, {{-1, 1, 0}, color}};
+		out.indices = {0, 1, 2, 0, 2, 3};
+	}
+	return out;
+}
+
 Flat layOut(const std::vector<std::string> &lines) {
 	Flat out;
 	if (lines.empty()) {

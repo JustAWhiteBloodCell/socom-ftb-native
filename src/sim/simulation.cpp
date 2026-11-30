@@ -256,7 +256,7 @@ Input beside(const Player &player, Input input) {
 		// They only look.
 		input.strafe = input.lock = input.stance = input.fire = input.reload = input.freeLook = false;
 	}
-	if (player.acting != Act::None) {
+	if (player.acting != Act::None || player.health <= 0) {
 		input = {};
 	}
 	return input;

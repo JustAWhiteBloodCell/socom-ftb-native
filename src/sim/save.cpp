@@ -103,6 +103,9 @@ void fields(Archive &archive, S &state) {
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
+	archive(state.failure);
+	archive(state.lost);
+	archive(state.mateDown);
 	archive(state.random);
 	archive.length(state.shots, kMostShots);
 	for (auto &shot : state.shots) {
@@ -242,6 +245,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Act::Photo);
 			value = good ? static_cast<Act>(raw) : Act::None;
+		} else if constexpr (std::is_same_v<T, Failure>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Failure::Objective);
+			value = good ? static_cast<Failure>(raw) : Failure::None;
 		} else {
 			value = static_cast<T>(number(sizeof(T)));
 		}

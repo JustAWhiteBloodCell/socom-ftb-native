@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 
 #include "formats/mission.h"
 #include "formats/program.h"
@@ -15,6 +16,7 @@ struct Story {
 	formats::Program program;
 	std::vector<std::pair<std::uint32_t, std::uint32_t>> variables;  // and what they start with
 	std::map<std::uint32_t, Vector> places;  // of the level's nodes, by their hash
+	std::uint32_t teammate = 0;  // by the name's hash, or 0
 };
 
 // How often a step met a command that does nothing here, by its number.
@@ -33,6 +35,9 @@ enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 [[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);
 // Whether a mission has ended well: all that counts is done, for a while.
 [[nodiscard]] bool over(const State &state);
+// Whether it has failed, as is told, and for how long; and whether it is over with that.
+[[nodiscard]] std::optional<float> failed(const State &state);
+[[nodiscard]] bool lost(const State &state);
 
 [[nodiscard]] std::uint32_t value(const State &state, std::uint32_t variable);
 
