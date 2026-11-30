@@ -138,7 +138,7 @@ def existing(psp, mission, guard, state, paths, claims):
         seen.append((goal, begin_goto(mission, guard, goal) != 0))
     good = sum((g in by_clearance) == found for g, found in seen)
     plain = sum((g in by_free) == found for g, found in seen)
-    claims.check(good >= 0.82 * len(seen) and good > plain + 0.08 * len(seen),
+    claims.check(good == len(seen) and plain < 0.9 * len(seen),
                  f"whether there is a path: cells with a clearance, {good} of {len(seen)}; control, all that are not blocked, {plain}")
 
 

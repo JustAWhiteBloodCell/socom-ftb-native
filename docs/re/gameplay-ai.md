@@ -164,7 +164,6 @@ The word is FE00 in 4,583 points; in the other four bits 9 to 15 are the number 
 | 48 of a group ([people.md](people.md)) is what its people do. Low two bits: 0 nothing, 1 patrol (70 of 70 who do), 2 something else (14). The next three bits choose a sub-kind: 0, 1, 3 were seen to give 2, 1 and 4 | confirmed for 1; the rest one-off |
 | 4C, 50 and 54 of a group name up to three routes, at random one of them: 501 of 507 names on the disc are of routes of the mission; live 32 of 32 | confirmed; that it is at random from the routine, all three never seen |
 | Without names they take the route **of the nearest point with a straight way there** over the cells, and none if there is none: 38 of 38, 18 of them none (control, whatever is between: 14). Cells of kind 0, 10, 11, 13 and 14 are in the way; kind is bits 10 to 13 of a cell | confirmed |
-| This is asked of the grid in memory: doors change cells. With the disc's grid it is right for 35 of 38 | confirmed for the first, the doors likely |
 | They begin at that point, go from one to the next in order and **back again** from the ends (33 of 33 steps, 17 of 17 turns) | confirmed |
 | At each they stand for 2 to 3 s, at random, then go on, 9.7 a second (0.15 of 65) | confirmed |
 | Seven in ten of these stops are state 3, the rest state 2 of the task (another pose) | from the routine, not counted |
@@ -216,11 +215,16 @@ An entry is: 0 the number of maps; from 0C the offset of each, from the entry's 
 | 20-2C | 10, 10, 0.1, 0.1: the size of a cell and its inverse | confirmed for the ones read |
 | 34 | A name | likely |
 | 70 | Number of cells that have data | confirmed |
-| the end | A row table, 12 bytes for each row of z: first x, end x (16 bits each), index of the row's first cell, a word that is zero or unknown | confirmed, and the indices add up to the number of cells in all 77 |
-| before it | The cells of the rows, 4 bytes each | confirmed |
+| 110 | Vector of the places of layers, one in all 77 maps | confirmed |
+| 150 | Vector of rows, 12 bytes for each row of z: first x, end x (16 bits each), index of the row's first cell, a word that is zero or unknown | confirmed, and the indices add up to the number of cells in all 77 |
 
-A cell's low byte is FF where nobody can stand (confirmed below). Bits 27 to 31 are a clearance, 0 next to walls (below; likely; in a hangar of the fifth mission it counts down towards higher x and z only, one-off), bit 10 is 1
-where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). The other bits are unknown. 136,410 of 1,089,614 cells are FF. The text of a map's name, and the 50 bytes between it and the cells, are unread.
+At 64 of a layer is a vector of its cells, 4 bytes each, row after row; its size is that of the number of cells in all 77 (confirmed).
+**An earlier version guessed that the cells end where the rows begin. They end 4 to 196 bytes before, so every cell was read 1 to 49 cells off.** Live, 69,525 of 69,608 cells of a map
+are in memory as on the disc, read so; read the old way 53,905. Of the 83 others 24 have bit 14 changed, presumably where somebody stands, and 56 went from kind 0 to 10.
+
+A cell's low byte is FF where nobody can stand (confirmed below). Bits 10 to 13 are a kind. In the fifth mission's 69,608 cells: 10 wherever the low byte is FF (44,073), 0 walls (4,464), 1 floor (17,308),
+9 (1,599), 11 (63) and 12 (2,101) unknown. Bits 27 to 31 are a clearance: 0 for kinds 0, 9 and 10, 1 or more for 1, 11 and 12 (all cells of that map). The low byte of others is 25 on the flat ground
+of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of 1,089,614 cells are FF. The rest of the bits, the text of a map's name, and the bytes between it and the cells, are unread.
 
 | Finding | Confidence |
 |---|---|
@@ -239,9 +243,8 @@ where bits 26 to 31 are 2 or more in all but 26 of 2,435 cells read (one-off). T
 | Finding | Confidence |
 |---|---|
 | GOTO (84) has three routines: start, each frame, end. The start answers 0 if there is no path and a pointer if there is one. The command must keep its memory between frames, or it does nothing | confirmed for the answer |
-| There is a path where the cells from here to there are joined by cells with a clearance of 1 or more: right for 359 of 400 goals; by "not FF" 275 | confirmed |
+| There is a path where the cells from here to there are joined by cells with a clearance of 1 or more: right for 700 of 700 goals with the cells read as above; by "not FF" 275 of 400. (359 of 400 with the cells misread, from which an earlier version inferred one more rule) | confirmed |
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
-| Some of the 41 goals that the rule gets wrong are cells close by that are free and clear, the same each time. So there is one more rule | one-off |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
 ## What the engine does of this
