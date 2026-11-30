@@ -44,3 +44,16 @@ Check save and load on a disc:
   stop was lost and the game ran on (seen at deadlines of 5,000 and 4,001 us steps).
 - `launch(stopped=True)` waits at the entry point, for watching a boot. Otherwise the game runs for a
   host-dependent time before the first call.
+
+## Footguns
+
+**A whole comparison suite is not a step of iterating.** On 2026-11-30 a session started all six UI scripts (`compare_ui*`, `compare_hud`, `watch_ui_*`)
+on its own initiative to confirm a harness change, and waited for them. They were stopped after about 8 minutes, inside the first; the whole was estimated at most of
+an hour. Cause: those scripts read memory for every frame, about 100 reads of 2 to 9 ms, so a frame costs 0.58 s (measured over 12 frames in one menu), and
+5,000 frames were recorded one after the other. Drawing is not the bottleneck, so the Vulkan renderer does not shorten it.
+
+- While iterating, run the one walk, scenario or claim that the change touches, and the unit tests. Nothing else.
+- Whole suites are for major milestones, such as the menus being done. Another session's message is no reason for one.
+- Before a run, estimate it: frames times the cost of one. Over 2 minutes, narrow it, or leave it out and say what was not verified.
+- A run that is worth it goes in the background, and work goes on meanwhile. Never wait on it.
+- `compare_ui_play.py` and `compare_ui_session.py` therefore need a name; `all` has to be asked for. A new script with several cases should do the same.
