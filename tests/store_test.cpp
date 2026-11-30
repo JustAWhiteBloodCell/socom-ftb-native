@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <fstream>
 #include <random>
+#include <string_view>
+#include <system_error>
 #include <thread>
 
 #include "cache/sha256.h"
@@ -207,7 +209,12 @@ void testPrune() {
 	const Scratch outside("outside");
 	fs::create_directories(outside.path);
 	fs::copy_file(store->pathOf(oldOne), outside.path / "kept.asset");
-	fs::create_symlink(outside.path / "kept.asset", scratch.path / "link.asset");
+	// Not all libraries can make links on Windows.
+	std::error_code noLink;
+	fs::create_symlink(outside.path / "kept.asset", scratch.path / "link.asset", noLink);
+#ifndef _WIN32
+	check(!noLink, "a link is made");
+#endif
 
 	// An old entry in every way but its name, and one in every way but its magic.
 	fs::copy_file(store->pathOf(oldOne), scratch.path / "renamed.bin");
@@ -219,7 +226,7 @@ void testPrune() {
 	check(store->prune(current) == 2, "prunes the old version and the old leftover");
 	check(!store->load(oldOne) && store->load(newOne) && store->load(mesh), "keeps current and unknown converters");
 	for (const char *name : {"notes.txt", "foreign.asset", "b.asset.2.tmp", "unrelated.tmp", "link.asset", "renamed.bin", "lookalike.asset"}) {
-		check(fs::exists(scratch.path / name), std::string("keeps ") + name);
+		check(fs::exists(scratch.path / name) || (noLink && std::string_view(name) == "link.asset"), std::string("keeps ") + name);
 	}
 	check(fs::exists(outside.path / "kept.asset") && !fs::exists(scratch.path / "a.asset.1.tmp"), "outside is untouched");
 	check(store->prune(current) == 0 && store->prune({}) == 0, "nothing more to do");

@@ -113,6 +113,7 @@ void testDiscs(const std::filesystem::path &scratch) {
 	check(found.playable() && found.id == "UCUS-98645", "the game: " + found.problem);
 	const auto other = launcher::inspect((scratch / "other.iso").string());
 	check(!other.playable() && other.id == "TEST-00001", "another game: " + other.problem);
+	check(!launcher::inspect("/\xC3\xA9\xFF.iso").playable() && launcher::pathOf("/\xC3\xA9.iso").has_value(), "a name that is not UTF-8");
 	check(!launcher::inspect((scratch / "none.iso").string()).playable() && !launcher::inspect(scratch.string()).playable(), "no file");
 	for (const std::size_t size : {std::size_t{0}, std::size_t{5}, std::size_t{2048}, 16 * std::size_t{2048}, 17 * std::size_t{2048}, 21 * std::size_t{2048}, good.size() - 4 * 2048}) {
 		put(scratch / "cut.iso", good.substr(0, size));

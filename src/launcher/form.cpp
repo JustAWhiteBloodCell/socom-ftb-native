@@ -45,7 +45,11 @@ std::string fit(const std::string &text, std::size_t most) {
 }  // namespace
 
 Disc inspect(const std::string &image) {
-	auto opened = disc::openDisc(image);
+	const auto path = pathOf(image);
+	if (!path) {
+		return {{}, "no file can have this name"};
+	}
+	auto opened = disc::openDisc(*path);
 	auto tree = opened ? vfs::IsoTree::open(std::move(*opened)) : std::unexpected(opened.error());
 	auto id = tree ? vfs::discId(*tree) : std::unexpected(tree.error());
 	if (!id) {
