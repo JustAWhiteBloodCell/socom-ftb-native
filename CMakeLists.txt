@@ -40,10 +40,11 @@ add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
-# It opens folders in POSIX ways.
+add_library(socom_overrides STATIC src/overrides/open.cpp)
+target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache)
+# It opens folders in POSIX ways. Elsewhere there is only the disc.
 if(UNIX)
-	add_library(socom_overrides STATIC src/overrides/folder.cpp src/overrides/overlay.cpp)
-	target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache)
+	target_sources(socom_overrides PRIVATE src/overrides/folder.cpp src/overrides/overlay.cpp)
 	add_executable(disc_overrides src/apps/disc_overrides.cpp)
 	target_link_libraries(disc_overrides PRIVATE socom_overrides)
 endif()
@@ -260,7 +261,7 @@ add_test(NAME campaign COMMAND campaign_test)
 add_executable(socom_ui_shot src/apps/socom_ui_shot.cpp)
 target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_executable(socom_menu src/apps/socom_menu.cpp)
-target_link_libraries(socom_menu PRIVATE socom_menu_parts socom_platform socom_user)
+target_link_libraries(socom_menu PRIVATE socom_menu_parts socom_overrides socom_platform socom_user)
 
 add_library(socom_launcher_parts STATIC src/launcher/form.cpp src/launcher/settings.cpp)
 target_link_libraries(socom_launcher_parts PUBLIC socom_vfs)
@@ -283,7 +284,7 @@ add_test(NAME effects COMMAND effects_test)
 
 add_executable(socom_play src/apps/socom_play.cpp)
 target_sources(socom_play PRIVATE src/apps/hud_input.cpp)
-target_link_libraries(socom_play PRIVATE socom_play_parts socom_platform)
+target_link_libraries(socom_play PRIVATE socom_play_parts socom_overrides socom_platform)
 # Menus run it.
 add_dependencies(socom_menu socom_play)
 add_executable(sim_run src/apps/sim_run.cpp)

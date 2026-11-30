@@ -89,6 +89,11 @@ struct EntryInfo {
 class Library {
 public:
 	[[nodiscard]] static std::expected<std::unique_ptr<Library>, Error> open(const std::string &image, cache::Store store);
+	// The same for the files of a disc that is open already. Not null.
+	[[nodiscard]] static std::unique_ptr<Library> over(std::unique_ptr<vfs::Tree> tree, cache::Store store);
+
+	// What it reads.
+	[[nodiscard]] vfs::Tree &tree() { return *tree_; }
 
 	// The disc's ZDB files.
 	[[nodiscard]] std::vector<std::string> files() const;
@@ -169,7 +174,7 @@ private:
 		std::size_t index = 0;
 	};
 
-	Library(vfs::IsoTree tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
+	Library(std::unique_ptr<vfs::Tree> tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
 	// What the ACTN entries of the same directory hide. One that cannot be read is left out and counted in refused.
 	[[nodiscard]] std::set<std::uint32_t> hiddenAtStart(const std::string &file, std::map<std::string, int> &refused);
 	// The universe of the same directory, which a level's models are lit by. If it has none, the first on the disc.
@@ -191,7 +196,7 @@ private:
 	[[nodiscard]] const std::map<std::uint32_t, Place> &discIndex();
 	[[nodiscard]] std::optional<std::vector<std::byte>> find(std::uint32_t hash, const Records &here, const std::string &file);
 
-	vfs::IsoTree tree_;
+	std::unique_ptr<vfs::Tree> tree_;
 	cache::Store store_;
 	std::map<std::string, Records> fileRecords_;
 	std::optional<std::map<std::uint32_t, Place>> discIndex_;

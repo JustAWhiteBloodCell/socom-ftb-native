@@ -7,7 +7,7 @@
 #include <fstream>
 #include <functional>
 
-#include "overrides/overlay.h"
+#include "overrides/open.h"
 
 using namespace socom;
 namespace fs = std::filesystem;
@@ -202,9 +202,59 @@ void id() {
 	check(!vfs::discId(without) && !vfs::discId(broken), "no ID");
 }
 
+void opening() {
+	Scratch scratch;
+	scratch.write("TEST-00001/a/GAME/RUN/A.ZDB", "mine");
+	scratch.write("TEST-00001/_off/GAME/RUN/B.ZDB", "off");
+	const overrides::Choice asked{.directory = scratch.path()};
+	const auto usual = std::optional(scratch.path());
+	const auto sizeOf = [](const overrides::Opened &opened) { return opened.tree->find("GAME/RUN/A.ZDB")->size; };
+	const auto mine = overrides::open(disc(), {}, usual), also = overrides::open(disc(), asked, std::nullopt);
+	check(mine && also && sizeOf(*mine) == 4 && sizeOf(*also) == 4 && mine->fingerprint == also->fingerprint && mine->fingerprint != cache::Digest{}, "the usual folder, and one that is asked for");
+	check(mine && mine->disc == "TEST-00001" && overrides::setsOf(*mine) == "a" && overrides::describe(*mine).size() == 3, "what is told");
+	for (const auto &[choice, where] : {std::pair{overrides::Choice{.off = true}, usual}, std::pair{overrides::Choice{}, decltype(usual){}}}) {
+		const auto alone = overrides::open(disc(), choice, where);
+		check(alone && sizeOf(*alone) == 6 && alone->fingerprint == cache::Digest{} && overrides::describe(*alone).empty() && overrides::setsOf(*alone).empty(), "the disc alone");
+	}
+	check(overrides::open(disc(), {}, scratch.path() / "none").has_value(), "the usual folder need not be there");
+	check(!overrides::open(disc(), {.directory = scratch.path() / "none"}, usual), "one that is asked for has to be");
+	fs::create_symlink("A.ZDB", scratch.path() / "TEST-00001/a/GAME/RUN/B.ZDB");
+	const auto kept = overrides::open(disc(), {}, usual);
+	check(kept && sizeOf(*kept) == 6 && overrides::setsOf(*kept).empty() && overrides::describe(*kept).size() == 3, "a refused set is told, and the disc stays");
+	check(!overrides::open(disc(), {.strict = true}, usual), "strictly, it ends");
+	overrides::Opened many;
+	for (int i = 0; i < 100; ++i) {
+		many.rows.push_back({Row::What::Added, "a long name " + std::to_string(i), "A", {}});
+	}
+	check(overrides::setsOf(many) == "100 sets of overrides", "many sets are counted");
+}
+
+void options() {
+	const auto parsed = [](std::vector<std::string> words) {
+		std::vector<char *> argv;
+		for (std::string &word : words) {
+			argv.push_back(word.data());
+		}
+		std::optional<overrides::Choice> out(std::in_place);
+		for (int i = 0; out && i < static_cast<int>(argv.size()); ++i) {
+			if (!overrides::take(*out, static_cast<int>(argv.size()), argv.data(), i)) {
+				out.reset();
+			}
+		}
+		return out;
+	};
+	for (const std::vector<std::string> &words : {std::vector<std::string>{}, {"--overrides", "/some where"}, {"--no-overrides"}, {"--overrides", "x", "--strict-overrides"}}) {
+		const auto choice = parsed(words);
+		check(choice && overrides::arguments(*choice) == words, "options as they were");
+	}
+	check(!parsed({"--overrides"}) && !parsed({"other"}), "what is none of them");
+}
+
 }  // namespace
 
 int main() {
+	opening();
+	options();
 	replacing();
 	refusing();
 	limits();

@@ -69,7 +69,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as scratch:
         picture = pathlib.Path(scratch) / "picture.ppm"
         for name, file, options, *program in SHOTS:
-            subprocess.run([str(ROOT / "tools" / (program or ["view.sh"])[0]), sys.argv[1], file, "--picture", str(picture), *options], check=True,
+            subprocess.run([str(ROOT / "tools" / (program or ["view.sh"])[0]), sys.argv[1], file, "--picture", str(picture), *options, *(["--no-overrides"] if program else [])], check=True,
                            stdout=subprocess.DEVNULL)
             drawn = read_ppm(picture)
             while drawn[0] > 800:

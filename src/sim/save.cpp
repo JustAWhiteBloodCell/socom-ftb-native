@@ -307,6 +307,10 @@ std::vector<std::byte> save(const State &state, const Origin &origin) {
 	out.number(kSaveVersion, 4);
 	out.text(origin.disc);
 	out.text(origin.level);
+	for (const std::uint8_t byte : origin.overrides) {
+		out.number(byte, 1);
+	}
+	out.text(origin.sets);
 	fields(out, state);
 	out.number(checksum(out.bytes), 4);
 	return std::move(out.bytes);
@@ -326,12 +330,22 @@ std::expected<State, std::string> load(std::span<const std::byte> bytes, const O
 	if (Reader(bytes.last(4)).number(4) != checksum(bytes.first(bytes.size() - 4))) {
 		return std::unexpected("damaged");
 	}
-	const Origin of{in.text(), in.text()};
+	Origin of{in.text(), in.text()};
+	for (std::uint8_t &byte : of.overrides) {
+		byte = static_cast<std::uint8_t>(in.number(1));
+	}
+	of.sets = in.text();
 	if (!in.good) {
 		return std::unexpected("damaged");
 	}
-	if (of != origin) {
+	if (of.disc != origin.disc || of.level != origin.level) {
 		return std::unexpected("of disc " + of.disc + ", " + of.level + ", not of " + origin.disc + ", " + origin.level);
+	}
+	if (of.overrides != origin.overrides) {
+		const auto call = [](const Origin &one) {
+			return !one.sets.empty() ? "with " + one.sets : one.overrides == decltype(one.overrides){} ? std::string("without overrides") : std::string("with overrides");
+		};
+		return std::unexpected("saved " + call(of) + "; now " + call(origin) + (of.sets == origin.sets ? ", which have changed" : ""));
 	}
 	State state;
 	fields(in, state);
