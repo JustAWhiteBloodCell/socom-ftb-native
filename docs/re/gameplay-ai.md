@@ -100,6 +100,26 @@ Operands: 0, 0, 0, a viewer, a target.
 | MAP: operands 0, 2, 1 or 0, a region. 1 adds a marker with a name to the tactical map, 0 takes it back. So it is for showing | confirmed that it is written and taken back |
 | SIGNAL: operands 0, 2 or 3, the target, then zeros. 2 starts something for that character (43 words written), 3 wrote nothing without it. Scripts put 2 before and 3 after what a character is made to do | one-off |
 
+## What enemies notice, and shooting
+
+`tools/harness/watch_gameplay_sight.py`, 9 of 9 claims, in the fifth mission, on one enemy that stands still; the others are dead. The wider
+figures are from samples by hand with other enemies.
+
+| Finding | Confidence |
+|---|---|
+| Characters farther than 650 from the player are all asleep (parameter 5). Nearer, some are and some are not: in 646 samples nobody is awake beyond about 620; at 100 to 600 a free line of sight goes with being awake, but some are awake without one. The rule is not known | confirmed for 650; the rest one-off |
+| An enemy that stands still does not notice the player through walls (0 of 161 here, 0 of 403 by hand). A walking one did in 1 of 34 samples by hand, where it may have come into view in the meantime | confirmed for the first |
+| It sees the player within about 60 degrees on either side of its facing and none beyond 100. Of those within 48 degrees and 120 units 15 of 22 were seen within half a second | confirmed |
+| The range is between 140 and 200 for two enemies (140 for one, 180 for the other) | one-off |
+| Standing, crouching and prone made no difference at up to 120 (30 samples) | one-off |
+| A guard that turns while it looks around sees to the side it is turning to, some 30 degrees ahead of its body | guess |
+| Health is a float at A48 of a character's object | confirmed |
+| A hit takes 0.11 of full health most often and 0.074, two thirds, next; larger losses of 0.18 to 1 are seen, which may be explosions or several hits in a frame | confirmed for the two; the rest guess |
+| The first hit comes about 0.1 to 0.3 s after the player stands in view at 15 to 45, 1 to 3 s at 90 and more. Bursts at about 0.1 s between hits, 1.4 to 4.6 s between bursts | confirmed that near is sooner; the rest one-off |
+| State 7 of INSTATE is true of one that has noticed the player, 18 hexadecimal of one that patrols, 5 of one that idles | one-off |
+
+How it decides to move, take cover, throw, call for help and follow orders, and how it hears, is not known.
+
 ## Wrong turns
 
 - The hash table at 09D22870 looks like names by index but is not the one that is used: the teammate's entry there is someone else's.

@@ -115,6 +115,7 @@ git config core.hooksPath .githooks
 | [docs/re/](docs/re/README.md) | File formats and behaviour of the game, each claim with its evidence |
 | [docs/harness.md](docs/harness.md) | Driving PPSSPP to check those claims |
 | [docs/open-items.md](docs/open-items.md) | What is unknown, missing or a known risk |
+| [docs/capabilities.md](docs/capabilities.md) | Who works on what, when several sessions do at once |
 | [CLAUDE.md](CLAUDE.md) | Rules for code and for reverse engineering, for people and tools alike |
 
 Draw the screenshots above again:
