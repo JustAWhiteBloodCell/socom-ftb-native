@@ -52,10 +52,12 @@ std::optional<float> meets(const Vector &from, const Vector &way, const Vector &
 	return first <= last ? std::optional(first) : std::nullopt;
 }
 
-// Whether someone can be hit or locked on to. In the game those who sleep are not there at all. What wakes people is not known, but
-// nobody in sight this near was asleep.
-bool there(const Player &player, const Person &person) {
-	return person.health > 0 && (!person.asleep || length(minus(person.position, player.position)) <= rules::kAwake);
+// Whether someone can be hit or locked on to. In the game those who sleep are not there at all. What wakes others than enemies is
+// not known.
+bool there(const Arsenal &arsenal, const Player &player, const Person &person) {
+	const auto body = arsenal.bodies.find(person.type);
+	const bool hostile = body != arsenal.bodies.end() && body->second.hostile;
+	return person.health > 0 && (!person.asleep || (!hostile && length(minus(person.position, player.position)) <= rules::kAwake));
 }
 
 struct Met {
@@ -65,12 +67,12 @@ struct Met {
 };
 
 // What a line meets first, of the ground and of those who can be hit.
-Met firstOn(const Ground &ground, const State &state, const Vector &from, const Vector &to) {
+Met firstOn(const Ground &ground, const Arsenal &arsenal, const State &state, const Vector &from, const Vector &to) {
 	Met out{ground.open(from, to), kNobody, 0};
 	const Vector way = minus(to, from);
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		const Person &person = state.people[i];
-		if (!there(state.player, person)) {
+		if (!there(arsenal, state.player, person)) {
 			continue;
 		}
 		for (const rules::Shape &shape : rules::kShapes) {
@@ -98,7 +100,7 @@ float offAxis(const Player &player, const Person &person) {
 
 bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &player, const Person &person) {
 	const Arsenal::Body *body = bodyOf(arsenal, person);
-	if (body == nullptr || !body->hostile || person.restrained || !there(player, person)) {
+	if (body == nullptr || !body->hostile || person.restrained || !there(arsenal, player, person)) {
 		return false;
 	}
 	const Vector eye = eyeOf(player, eyeHeight(player)), chest = chestOf(person);
@@ -165,7 +167,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	way = scaled(way, 1 / length(way));
 
 	const Vector end = plus(from, way, weapon.farthest);
-	const Met met = firstOn(ground, state, from, end);
+	const Met met = firstOn(ground, arsenal, state, from, end);
 	const Vector hit = plus(from, minus(end, from), met.part);
 	if (met.who != kNobody) {
 		Person &person = state.people[met.who];
@@ -287,7 +289,7 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 	state.blasts.push_back(one.position);
 	for (Person &person : state.people) {
 		const Arsenal::Body *body = bodyOf(arsenal, person);
-		if (body != nullptr && there(state.player, person)) {
+		if (body != nullptr && there(arsenal, state.player, person)) {
 			hurtByBlast(ground, grenade, *body, person, one.position, state.random);
 		}
 	}

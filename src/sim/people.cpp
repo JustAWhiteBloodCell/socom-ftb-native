@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <ranges>
 #include <string>
 
@@ -44,7 +45,7 @@ private:
 
 class Crowd {
 public:
-	Crowd(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed) : mission_(&mission), regions_(&regions), ground_(&ground), random_(seed) {}
+	Crowd(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed, const formats::AiGrid &ways) : mission_(&mission), regions_(&regions), ground_(&ground), ways_(&ways), random_(seed) {}
 
 	// Puts people of these kinds into a group.
 	void put(std::size_t number, const std::vector<std::size_t> &kinds) {
@@ -69,6 +70,9 @@ public:
 			person.position = places[i];
 			// One of eight ways.
 			person.yaw = rules::kHalfTurn - static_cast<float>(random_.below(8)) * rules::kHalfTurn / 4;
+			if (group.patrols) {
+				findRoute(group, person);
+			}
 			people.push_back(person);
 		}
 	}
@@ -88,6 +92,56 @@ public:
 		return out;
 	}
 
+	// One of those that the group names, or that of the nearest point that there is a straight way to.
+	void findRoute(const Mission::Group &group, Person &person) {
+		const auto &routes = regions_->routes;
+		std::vector<std::size_t> named;
+		for (const std::uint32_t name : group.routes) {
+			const auto found = std::ranges::find(routes, name, &formats::Regions::Route::name);
+			if (name != 0 && found != routes.end()) {
+				named.push_back(static_cast<std::size_t>(found - routes.begin()));
+			}
+		}
+		std::optional<std::size_t> only = named.empty() ? std::nullopt : std::optional(named[random_.below(named.size())]);
+		float best = std::numeric_limits<float>::max();
+		for (std::size_t i = 0; i < routes.size(); ++i) {
+			if (only && i != *only) {
+				continue;
+			}
+			for (std::size_t k = 0; k < routes[i].points.size(); ++k) {
+				const auto &to = routes[i].points[k];
+				const float far = std::hypot(to[0] - person.position[0], to[1] - person.position[2]);
+				if (far < best && (only || straight(routes[i].map, person.position, to))) {
+					best = far;
+					person.mind.route = static_cast<std::uint32_t>(i);
+					person.mind.point = static_cast<std::uint32_t>(k);
+				}
+			}
+		}
+	}
+
+	bool straight(std::size_t map, const Vector &from, const std::array<float, 2> &to) const {
+		if (map >= ways_->maps.size()) {
+			return false;
+		}
+		constexpr float kStep = 2;
+		constexpr std::array<std::uint8_t, 5> kInTheWay{0, 10, 11, 13, 14};
+		const formats::AiGrid::Map &cells = ways_->maps[map];
+		if (from[1] < cells.low[1] - rules::kMapEdge || from[1] > cells.high[1] + rules::kMapEdge) {
+			return false;
+		}
+		const float x = to[0] - from[0], z = to[1] - from[2];
+		const int steps = static_cast<int>(std::min(std::hypot(x, z), 100'000.0f) / kStep) + 1;
+		for (int i = 0; i <= steps; ++i) {
+			const float part = static_cast<float>(i) / static_cast<float>(steps);
+			const auto cell = [](float at) { return static_cast<std::int64_t>(std::floor(std::clamp(at / formats::AiGrid::kCell, -1.0f, 1e6f))); };
+			if (std::ranges::contains(kInTheWay, cells.kindAt(cell(from[0] + part * x - cells.low[0]), cell(from[2] + part * z - cells.low[2])))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	std::vector<Person> people;
 	Random &random() { return random_; }
 
@@ -95,6 +149,7 @@ private:
 	const Mission *mission_;
 	const formats::Regions *regions_;
 	const Ground *ground_;
+	const formats::AiGrid *ways_;
 	Random random_;
 };
 
@@ -127,8 +182,8 @@ std::optional<Vector> standingPlace(const Mission::Group &group, const std::arra
 	return Vector{x, best.value_or(group.height), z};
 }
 
-std::vector<Person> populate(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed) {
-	Crowd crowd(mission, regions, ground, seed);
+std::vector<Person> populate(const Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed, const formats::AiGrid &ways) {
+	Crowd crowd(mission, regions, ground, seed, ways);
 	for (const Mission::Area &area : mission.areas) {
 		const std::vector<std::size_t> groups = crowd.random().mixed(area.groups);
 		std::size_t next = 0;

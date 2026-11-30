@@ -125,7 +125,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		}
 	}
 	for (const std::size_t at : *groups) {
-		Mission::Group group{text(entry, at + 4), {}, {}, std::bit_cast<float>(in.word(at + 0xFC))};
+		Mission::Group group{text(entry, at + 4), {}, {}, std::bit_cast<float>(in.word(at + 0xFC)), (in.word(at + 0x48) & 3) == 1, {in.word(at + 0x4C), in.word(at + 0x50), in.word(at + 0x54)}};
 		if (!(std::abs(group.height) < 1e6f)) {
 			return std::unexpected(corrupt("height of a group"));
 		}
@@ -220,7 +220,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 }
 
 std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
-	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64;
+	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoutes = 0x84, kRoute = 0x20, kPoint = 12;
 	if (entry.size() < kMaps) {
 		return std::unexpected(corrupt("regions shorter than their header"));
 	}
@@ -233,7 +233,7 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 		return std::unexpected(corrupt("number of maps"));
 	}
 	Regions out;
-	std::size_t budget = entry.size() / kRegion;
+	std::size_t budget = entry.size() / kRegion, routeBudget = entry.size() / kRoute, pointBudget = entry.size() / kPoint;
 	for (std::size_t i = 0; i < count; ++i) {
 		Regions::Map map;
 		for (std::size_t axis = 0; axis < 3; ++axis) {
@@ -245,7 +245,7 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 		}
 		out.maps.push_back(map);
 		const std::size_t list = le32(entry, top + 0x14 + 4 * i);
-		if (!node::fits(entry, list, 0x58)) {
+		if (!node::fits(entry, list, kRoutes + 8)) {
 			return std::unexpected(corrupt("map outside the entry"));
 		}
 		const std::size_t first = le32(entry, list + 0x50), last = le32(entry, list + 0x54);
@@ -259,6 +259,25 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 				return std::unexpected(corrupt("region of another map"));
 			}
 			out.regions.push_back({text(entry, at + 0x10), number, i, {number >> 6 & 0x1FFF, number >> 19}, {across & 0xFFFF, across >> 16}});
+		}
+		const std::size_t route = le32(entry, list + kRoutes), routesEnd = le32(entry, list + kRoutes + 4);
+		if (route > routesEnd || routesEnd > entry.size() || (routesEnd - route) % kRoute != 0 || (routesEnd - route) / kRoute > routeBudget) {
+			return std::unexpected(corrupt("routes"));
+		}
+		routeBudget -= (routesEnd - route) / kRoute;
+		for (std::size_t at = route; at < routesEnd; at += kRoute) {
+			const std::size_t from = le32(entry, at + 0x10), to = le32(entry, at + 0x14);
+			if (from > to || to > entry.size() || (to - from) % kPoint != 0 || (to - from) / kPoint > pointBudget) {
+				return std::unexpected(corrupt("points of a route"));
+			}
+			pointBudget -= (to - from) / kPoint;
+			Regions::Route &one = out.routes.emplace_back(Regions::Route{le32(entry, at), i, {}});
+			for (std::size_t point = from; point < to; point += kPoint) {
+				// A cell and tenths of it.
+				const std::uint32_t cell = le32(entry, point), part = le32(entry, point + 4);
+				const auto where = [](std::uint32_t whole, std::uint32_t tenths) { return (static_cast<float>(whole) + static_cast<float>(tenths) / 10) * Regions::kCell; };
+				one.points.push_back({map.low[0] + where(cell >> 6 & 0x1FFF, part & 15), map.low[2] + where(cell >> 19, part >> 4 & 15)});
+			}
 		}
 	}
 	return out;

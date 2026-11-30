@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "sim/ai_way.h"
 #include "sim/rules.h"
@@ -26,15 +27,59 @@ const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
 	return found == arsenal.bodies.end() ? nullptr : &found->second;
 }
 
-// Whether they do anything at all. What wakes those who sleep is not known, but nobody in sight this near was asleep.
-bool acts(const Arsenal &arsenal, const State &state, const Person &person) {
+// Whether they do anything at all.
+bool acts(const Arsenal &arsenal, const Person &person) {
 	const Arsenal::Body *body = bodyOf(arsenal, person);
-	return body != nullptr && body->hostile && person.health > 0 && !person.restrained && (!person.asleep || between(person.position, state.player.position) <= rules::kAwake);
+	return body != nullptr && body->hostile && person.health > 0 && !person.restrained && !person.asleep;
 }
 
 void turnTo(Person &person, float heading) {
 	person.mind.turning = true;
 	person.mind.heading = heading;
+}
+
+// To look at something for a while.
+void attend(Person &person, float heading) {
+	turnTo(person, heading);
+	person.mind.stop = rules::kLooks;
+}
+
+// Those with most points are awake, and no more than so many. What part of the level can be seen from where is not known, so all of it.
+void wake(const Arsenal &arsenal, State &state) {
+	const Player &player = state.player;
+	std::vector<std::pair<int, std::size_t>> most;
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		Person &person = state.people[i];
+		const Arsenal::Body *body = bodyOf(arsenal, person);
+		if (body == nullptr || !body->hostile || person.health <= 0) {
+			continue;
+		}
+		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
+		int points = 0;
+		if (away < rules::kFarthest && up < rules::kFarthest) {
+			const auto near = std::ranges::find_if(rules::kNearness, [&](const rules::Nearness &one) { return away < one.radius && up <= one.height; });
+			points = near == rules::kNearness.end() ? 0 : near->points;
+			const float s = std::sin(player.yaw), c = std::cos(player.yaw);
+			const float right = -x * c + z * s - rules::kEyeRight, ahead = x * s + z * c + rules::kViewBack;
+			if (up <= rules::kFarthestUp && ahead > 0 && std::abs(std::atan2(right, ahead)) <= rules::kViewAngle) {
+				points += rules::kInViewPoints;
+			}
+			points += 1 + (person.asleep ? 0 : rules::kAwakePoints);
+			if (!person.mind.counted) {
+				points += rules::kFirstPoints;
+				person.mind.counted = true;
+			}
+		}
+		person.asleep = true;
+		if (points >= rules::kLeastPoints) {
+			most.emplace_back(points, i);
+		}
+	}
+	// Of those with as many the later one.
+	std::ranges::sort(most, std::greater<>{});
+	for (std::size_t i = 0; i < most.size() && i < rules::kMostAwake; ++i) {
+		state.people[most[i].second].asleep = false;
+	}
 }
 
 bool views(const Ground &ground, const Person &person, const Vector &at, float angle) {
@@ -56,8 +101,8 @@ void tell(const Arsenal &arsenal, State &state, std::size_t who) {
 	const Vector from = state.people[who].position;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		Person &other = state.people[i];
-		if (i != who && !other.mind.alarmed && acts(arsenal, state, other) && between(from, other.position) <= rules::kTold) {
-			turnTo(other, bearing(other.position, from));
+		if (i != who && !other.mind.alarmed && acts(arsenal, other) && between(from, other.position) <= rules::kTold) {
+			attend(other, bearing(other.position, from));
 		}
 	}
 }
@@ -67,11 +112,11 @@ void listen(const State &state, Person &person) {
 	const float away = between(person.position, player);
 	const bool steps = std::hypot(state.player.velocity[0], state.player.velocity[1]) > rules::kLoudSpeed && away <= rules::kStepsHeard;
 	if (steps || (!state.shots.empty() && away <= rules::kShotsHeard)) {
-		turnTo(person, bearing(person.position, player));
+		attend(person, bearing(person.position, player));
 	}
 	for (const Vector &blast : state.blasts) {
 		if (between(person.position, blast) <= rules::kBlastsHeard) {
-			turnTo(person, bearing(person.position, blast));
+			attend(person, bearing(person.position, blast));
 		}
 	}
 }
@@ -115,7 +160,7 @@ void fallen(const Ground &ground, const Arsenal &arsenal, State &state) {
 		person.mind.fell = true;
 		for (Person &other : state.people) {
 			const bool near = between(person.position, other.position) <= rules::kSight;
-			if (near && !other.mind.alarmed && other.mind.startled <= 0 && acts(arsenal, state, other) && views(ground, other, over(person.position, rules::kMiddles[2]), rules::kSightAngle)) {
+			if (near && !other.mind.alarmed && other.mind.startled <= 0 && acts(arsenal, other) && views(ground, other, over(person.position, rules::kMiddles[2]), rules::kSightAngle)) {
 				other.mind.startled = rules::kStartled + chance(state.random) * rules::kStartled;
 			}
 		}
@@ -133,22 +178,22 @@ bool taken(const State &state, std::size_t who, const Vector &at) {
 	return false;
 }
 
-// Runs after the player, over the grid.
-void run(const Ground &ground, const formats::AiGrid &grid, State &state, std::size_t who) {
+// Goes to a place, over the grid.
+void go(const Ground &ground, const formats::AiGrid &grid, State &state, std::size_t who, const Vector &aim, float speed) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
 	mind.plan = std::max(mind.plan - rules::kStep, 0.0f);
 	const auto left = [&] { return std::hypot(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]); };
 	if (mind.plan <= 0 || (mind.going && left() < rules::kThere)) {
 		mind.plan = rules::kPlans;
-		const auto way = wayTo(grid, ground, person.position, state.player.position);
+		const auto way = wayTo(grid, ground, person.position, aim);
 		mind.going = way.has_value();
 		mind.goal = way.value_or(std::array<float, 2>{});
 	}
 	if (!mind.going || left() < 1e-3f) {
 		return;
 	}
-	const float far = std::min(rules::kTheirRun * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
+	const float far = std::min(speed * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
 	Vector to{person.position[0] + far * std::sin(yaw), person.position[1], person.position[2] + far * std::cos(yaw)};
 	const auto support = ground.support(to[0], to[2], person.position[1] + rules::kClimb);
 	if (!support || person.position[1] - support->feet > rules::kClimb) {
@@ -162,19 +207,52 @@ void run(const Ground &ground, const formats::AiGrid &grid, State &state, std::s
 	}
 }
 
+// To and fro between the points of a route, and stands for a while at each.
+void patrol(const Ground &ground, const formats::AiGrid &grid, const formats::Regions::Route &route, State &state, std::size_t who) {
+	Person &person = state.people[who];
+	Mind &mind = person.mind;
+	if (mind.stop > 0) {
+		mind.stop = std::max(mind.stop - rules::kStep, 0.0f);
+		mind.going = false;
+		return;
+	}
+	if (mind.point >= route.points.size()) {
+		mind.point = 0;
+		return;
+	}
+	const std::array<float, 2> &to = route.points[mind.point];
+	const float left = std::hypot(to[0] - person.position[0], to[1] - person.position[2]);
+	if (left < rules::kThere) {
+		mind.stop = rules::kStops + chance(state.random) * rules::kStopsMore;
+		mind.going = false;
+		mind.plan = 0;
+		mind.back = mind.point + 1 >= route.points.size() || (mind.back && mind.point > 0);
+		mind.point = route.points.size() < 2 ? 0 : mind.back ? mind.point - 1 : mind.point + 1;
+		return;
+	}
+	// The middle of its cell is not where the point is.
+	if (left < formats::AiGrid::kCell) {
+		mind.goal = to;
+		mind.going = true;
+		mind.plan = rules::kPlans;
+	}
+	go(ground, grid, state, who, {to[0], person.position[1], to[1]}, rules::kTheirWalk);
+}
+
 }  // namespace
 
 float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f); }
 
 float aimingTime(float distance) { return line(distance, 45, 90, 0.15f, 1.5f); }
 
-void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state) {
+void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes) {
+	wake(arsenal, state);
 	fallen(ground, arsenal, state);
 	std::vector<Shot> shots;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		Person &person = state.people[i];
 		Mind &mind = person.mind;
-		if (!acts(arsenal, state, person)) {
+		if (!acts(arsenal, person)) {
 			mind.going = false;
 			continue;
 		}
@@ -187,6 +265,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			mind.alarmed = true;
 			mind.startled = 0;
 			mind.wait = aimingTime(away);
+			mind.plan = 0;
 			tell(arsenal, state, i);
 		} else if (mind.alarmed && (mind.unseen >= rules::kForgets || state.player.health <= 0)) {
 			mind.alarmed = mind.going = false;
@@ -200,7 +279,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			mind.startled -= rules::kStep;
 			if (mind.startled <= 0) {
 				mind.startled = 0;
-				turnTo(person, std::remainder(person.yaw + rules::kHalfTurn, 2 * rules::kHalfTurn));
+				attend(person, std::remainder(person.yaw + rules::kHalfTurn, 2 * rules::kHalfTurn));
 			}
 		}
 		const auto &gun = bodyOf(arsenal, person)->gun;
@@ -208,13 +287,18 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			// Runs when there is nobody to shoot at, and between bursts from far away.
 			const bool shoots = sees && gun && (away <= rules::kStandsToShoot || mind.burst > 0 || mind.wait < rules::kAimsFor);
 			if (gun && !shoots && away > rules::kNearEnough) {
-				run(ground, grid, state, i);
+				go(ground, grid, state, i, state.player.position, rules::kTheirRun);
 			} else {
 				mind.going = false;
 			}
 			if (sees && !mind.going) {
 				turnTo(person, bearing(person.position, state.player.position));
 			}
+		}
+		if (!mind.alarmed && mind.route < routes.size() && mind.startled <= 0 && mind.watched <= 0) {
+			patrol(ground, grid, routes[mind.route], state, i);
+		} else if (!mind.alarmed) {
+			mind.going = false;
 		}
 		if (mind.turning) {
 			const float left = std::remainder(mind.heading - person.yaw, 2 * rules::kHalfTurn), most = rules::kTheirTurn * rules::kStep;
