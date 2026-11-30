@@ -5,6 +5,7 @@
 
 #include "cache/store.h"
 #include "convert/texture.h"
+#include "formats/mission_list.h"
 #include "formats/movie.h"
 #include "formats/program.h"
 #include "formats/texts.h"
@@ -33,6 +34,9 @@ struct Screens {
 
 // The scripts of the first ZANM entry of a file.
 [[nodiscard]] std::expected<formats::Program, Error> loadProgram(vfs::IsoTree &tree, const std::string &file);
+
+// What the campaign's map tells of the missions of the story.
+[[nodiscard]] std::expected<std::vector<formats::MissionCard>, Error> loadMissions(vfs::IsoTree &tree);
 
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::IsoTree &tree);
