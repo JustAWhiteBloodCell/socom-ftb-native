@@ -144,6 +144,33 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	});
 }
 
+std::set<std::uint32_t> findable(const formats::Mission &mission) {
+	std::set<std::uint32_t> out;
+	for (const formats::Mission::Task &task : mission.tasks) {
+		if ((task.kind == kPickUp || task.kind == kPhotograph) && task.node != 0) {
+			out.insert(task.node);
+		}
+	}
+	return out;
+}
+
+std::set<std::uint32_t> gone(const Story &story, const State &state) {
+	std::set<std::uint32_t> out;
+	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
+		const formats::Mission::Task &task = story.mission.tasks[i];
+		if (task.kind != kPickUp && task.kind != kPhotograph) {
+			continue;
+		}
+		// A picture stays when it was photographed.
+		const bool taken = task.kind == kPickUp && std::ranges::contains(state.handled, static_cast<std::uint32_t>(i));
+		// What every run has is part of the level, whatever becomes of it.
+		if (taken || (task.title != 0 && !state.scripts.variables.contains(task.variable))) {
+			out.insert(task.node);
+		}
+	}
+	return out;
+}
+
 void act(const Ground &ground, const Story &story, State &state, const Input &raw) {
 	Player &player = state.player;
 	for (Charge &charge : state.charges) {

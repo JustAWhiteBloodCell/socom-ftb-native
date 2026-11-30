@@ -44,13 +44,14 @@ std::array<std::uint8_t, 4> readColor(std::span<const std::byte> bytes, std::siz
 
 // Reads the nodes below the world.
 std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size_t world, const std::set<std::size_t> &known,
-									const std::set<std::uint32_t> &hide, Level &level) {
+									const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart, Level &level) {
 	struct Pending {
 		std::size_t node;
 		std::size_t depth;
 		Matrix parent;
 		bool shown;
 		bool early;
+		std::uint32_t below;
 	};
 	const auto top = readList(entry, world + 0x50);
 	const auto early = readList(entry, world + kEarlyList);
@@ -60,7 +61,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 	std::vector<Pending> pending;
 	// Backwards, so that they come off in the file's order.
 	for (const std::size_t node : *top | std::views::reverse) {
-		pending.push_back({node, 1, kIdentity, true, std::ranges::contains(*early, node)});
+		pending.push_back({node, 1, kIdentity, true, std::ranges::contains(*early, node), 0});
 	}
 	std::set<std::size_t> seen{world};
 	while (!pending.empty()) {
@@ -85,6 +86,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		const Matrix matrix = multiply(own, now.parent);
 		level.places.try_emplace(le32(entry, now.node + node::kHash), std::array{matrix[12], matrix[13], matrix[14]});
 		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + node::kHash));
+		const std::uint32_t hash = le32(entry, now.node + node::kHash), below = apart.contains(hash) ? hash : now.below;
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {
 				return std::unexpected(corrupt("not a mesh of the part"));
@@ -93,13 +95,13 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 				return std::unexpected(corrupt("more objects than nodes"));
 			}
 			if (shown) {
-				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0)});
+				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0), below});
 			} else {
 				++level.hidden;
 			}
 		}
 		for (const std::size_t child : *children | std::views::reverse) {
-			pending.push_back({child, now.depth + 1, matrix, shown, now.early});
+			pending.push_back({child, now.depth + 1, matrix, shown, now.early, below});
 		}
 		if (pending.size() > entry.size() / 4) {
 			return std::unexpected(corrupt("node tree"));
@@ -251,7 +253,7 @@ std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Par
 }
 
 std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
-													   const std::set<std::uint32_t> &hide) {
+													   const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) {
 	std::optional<Level> level;
 	for (std::size_t p = 0; p < parts.size(); ++p) {
 		const auto world = findWorld(entry, parts[p]);
@@ -293,7 +295,7 @@ std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte>
 				level->far = level->order.size();
 			}
 		}
-		if (auto done = readNodes(entry, *world, known, hide, *level); !done) {
+		if (auto done = readNodes(entry, *world, known, hide, apart, *level); !done) {
 			return std::unexpected(done.error());
 		}
 	}

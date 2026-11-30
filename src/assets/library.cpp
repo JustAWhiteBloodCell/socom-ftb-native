@@ -232,7 +232,7 @@ std::expected<formats::Characters, Error> Library::characters(const MissionFiles
 	return formats::parseCharacters(entries->front());
 }
 
-std::expected<Asset, Error> Library::player(const std::string &level) {
+std::expected<Asset, Error> Library::player(const std::string &level, bool second) {
 	const auto files = missionFiles(level);
 	const auto all = files ? characters(*files) : std::unexpected(files.error());
 	if (!all) {
@@ -242,7 +242,7 @@ std::expected<Asset, Error> Library::player(const std::string &level) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no characters"});
 	}
 	// The player is the first.
-	return dress(level, *files, *all, all->types.front());
+	return dress(level, *files, *all, all->types.front(), second);
 }
 
 std::expected<Asset, Error> Library::person(const std::string &level, std::uint32_t type) {
@@ -256,6 +256,35 @@ std::expected<Asset, Error> Library::person(const std::string &level, std::uint3
 		return std::unexpected(Error{ErrorCode::OutOfRange, files->mission + ": no such type of character"});
 	}
 	return dress(level, *files, *all, *found);
+}
+
+std::expected<Asset, Error> Library::item(const std::string &level, std::uint32_t name) {
+	const auto files = missionFiles(level);
+	const auto entries = files ? ofType(files->global, "WEAP") : std::unexpected(files.error());
+	if (!entries || entries->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
+	}
+	const auto weapons = formats::parseWeapons(entries->front());
+	if (!weapons) {
+		return std::unexpected(weapons.error());
+	}
+	const auto found = std::ranges::find(weapons->weapons, name, &formats::Weapons::Weapon::name);
+	if (found == weapons->weapons.end() || found->model == 0) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, level + ": no such thing to carry"});
+	}
+	Asset asset;
+	if (const auto *universe = universeFor(level); universe != nullptr) {
+		asset.lights = universe->first;
+		asset.universe = universe->second;
+	}
+	const std::array<std::string, 2> from{files->common, files->global};
+	addModel(asset, found->model, from, std::nullopt);
+	if (asset.model.batches.empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no model of something to carry"});
+	}
+	asset.meshes = asset.pieces.size();
+	addTextures(asset, {}, files->common);
+	return asset;
 }
 
 std::expected<std::uint32_t, Error> Library::teammate(const std::string &level) {
@@ -352,7 +381,7 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 	return out;
 }
 
-std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type) {
+std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second) {
 	// The names of texts that the game has, as CRC-32.
 	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC, kSecondary = 0x5F916AFA;
 	const auto weaponEntries = ofType(files.global, "WEAP");
@@ -400,8 +429,9 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 		const auto found = std::ranges::find(weapons->weapons, name, &formats::Weapons::Weapon::name);
 		return found == weapons->weapons.end() || found->model == 0 ? nullptr : &*found;
 	};
-	// The first weapon is in the right hand, with the attachments there is a point for. A pistol that is not in the hand hangs at the side.
+	// The first weapon, or the second, is in the right hand, with the attachments there is a point for. A pistol that is not in the hand hangs at the side.
 	const formats::Weapons::Weapon *held = nullptr;
+	bool passed = !second;
 	for (std::size_t i = 0; i < type.items.size(); ++i) {
 		const auto *weapon = weaponOf(i);
 		if (weapon == nullptr) {
@@ -411,6 +441,11 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 			if (weapon->sort == kSecondary && weapon != held) {
 				wear(weapon->model, kHolster);
 			}
+			continue;
+		}
+		// What is not in the hands is not shown, as it is not known where it goes.
+		if (!passed) {
+			passed = true;
 			continue;
 		}
 		held = weapon;
@@ -629,7 +664,7 @@ std::optional<std::vector<std::byte>> Library::find(std::uint32_t hash, const Re
 	return it == there.end() ? std::nullopt : std::optional(std::move(it->second));
 }
 
-std::expected<Asset, Error> Library::load(const std::string &file, std::size_t index, std::optional<std::size_t> wanted, bool atStart) {
+std::expected<Asset, Error> Library::load(const std::string &file, std::size_t index, std::optional<std::size_t> wanted, bool atStart, const std::set<std::uint32_t> &apart) {
 	const auto data = read(file, index);
 	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
 	if (!parts) {
@@ -637,8 +672,8 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 	}
 	Asset asset;
 	auto level = formats::parseLevel(*data, *parts);
-	if (level && *level && atStart) {
-		level = formats::parseLevel(*data, *parts, hiddenAtStart(file, asset.refused));
+	if (level && *level) {
+		level = formats::parseLevel(*data, *parts, atStart ? hiddenAtStart(file, asset.refused) : std::set<std::uint32_t>{}, apart);
 	}
 	if (!level) {
 		return std::unexpected(level.error());
@@ -684,7 +719,11 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 	};
 	const auto addObjects = [&](const std::vector<formats::Placement> &objects) {
 		for (const formats::Placement &object : objects) {
+			const std::size_t first = asset.model.batches.size();
 			add(object.mesh, &object);
+			for (std::size_t k = first; k < asset.model.batches.size(); ++k) {
+				asset.model.batches[k].below = object.below;
+			}
 		}
 	};
 	if (wanted) {

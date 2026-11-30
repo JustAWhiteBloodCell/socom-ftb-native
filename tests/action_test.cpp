@@ -323,6 +323,21 @@ void testRuns() {
 		check(inThisRun(of, seed) == one, "by the seed");
 	}
 	check(all.size() == 6, "all of them come up");
+	{
+		// What is drawn.
+		World world;
+		world.of.mission.tasks[1].title = 4;
+		world.of.mission.tasks[2].title = 4;
+		check(findable(world.of.mission) == std::set<std::uint32_t>{1, 2}, "what can be gone");
+		check(gone(world.of, world.state).empty(), "all there");
+		world.state.handled = {1, 2, 3};
+		check(gone(world.of, world.state) == std::set<std::uint32_t>{1}, "what is picked up is gone, pictures and charges are not");
+		world.state.handled.clear();
+		world.state.scripts.variables.erase(102);
+		check(gone(world.of, world.state) == std::set<std::uint32_t>{2}, "and what is not in the run");
+		world.of.mission.tasks[2].title = 0;
+		check(gone(world.of, world.state).empty(), "but not what is no choice");
+	}
 	// Those that are not in a run have no variable.
 	World w;
 	w.of.mission.tasks.push_back(task(kPickUp, 105, 9, 4));

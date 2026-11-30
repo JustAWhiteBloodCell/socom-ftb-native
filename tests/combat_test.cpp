@@ -220,7 +220,7 @@ Arsenal makeFull() {
 	out.second->farthest = 225;
 	out.second->interval = 0.7f;
 	out.secondDamage = 0.035f;
-	out.grenades = {{{98, 110, 3}, {}}};
+	out.grenades = {{{20, 98, 110, 3}, {}}};
 	out.medkits = 5;
 	out.player = {{56, 14, 14, 210, 14, 14}, {70, 14, 14, 14, 14, 14}, false};
 	return out;
@@ -791,7 +791,7 @@ void testArsenal() {
 	characters.types[0].items = {1, 2, 22, 20, 21};
 	made = arsenal(characters, more);
 	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
-	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[1].count == 0, "grenades that go off");
+	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[0].name == 20 && made.grenades[1].count == 0, "grenades that go off");
 	characters.types[0].items = {1, 2, 20, 20, 20, 20};
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 3 && made.grenades[1].count == 3, "two kinds at most");

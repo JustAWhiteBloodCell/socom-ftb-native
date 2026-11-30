@@ -17,6 +17,7 @@ struct Arsenal {
 		bool operator==(const Body &) const = default;
 	};
 	struct Grenade {
+		std::uint32_t name = 0;
 		float points = 0;  // of one fragment
 		float radius = 0;
 		std::uint8_t count = 0;

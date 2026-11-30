@@ -442,7 +442,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		if (found->sort == formats::kGrenade) {
 			// A place on the wheel each, whether it goes off with fragments or not.
 			if (grenades < out.grenades.size() && ammunition.blast > 0) {
-				out.grenades[grenades] = {rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255))};
+				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255))};
 			}
 			++grenades;
 		} else if (found->sort == formats::kEquipment) {

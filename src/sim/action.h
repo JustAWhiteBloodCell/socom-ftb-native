@@ -1,5 +1,7 @@
 #pragma once
 
+#include <set>
+
 #include "sim/story.h"
 
 namespace socom::sim {
@@ -11,6 +13,10 @@ struct Offer {
 	bool operator==(const Offer &) const = default;
 };
 [[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
+
+// The nodes of things to find, and which of them are not there, or not any more.
+[[nodiscard]] std::set<std::uint32_t> findable(const formats::Mission &mission);
+[[nodiscard]] std::set<std::uint32_t> gone(const Story &story, const State &state);
 
 // Goes on by one step: what is begun, and goes on, by hand. After the steps that move the player and shoot, before the story's.
 void act(const Ground &ground, const Story &story, State &state, const Input &input);

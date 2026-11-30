@@ -91,12 +91,15 @@ public:
 	[[nodiscard]] std::expected<std::vector<EntryInfo>, Error> entries(const std::string &file);
 	// A level as its file lays it out, all meshes of any other entry, or only one mesh, where it is. A texture is looked for in the entry, then in its file, then
 	// on the whole disc: the same hash can name different images in different files.
-	// atStart: hide what a mission there starts without, as far as its files tell.
+	// atStart: hide what a mission there starts without, as far as its files tell. apart: nodes of a level by their hashes, whose batches are to tell that they are theirs.
 	[[nodiscard]] std::expected<Asset, Error> load(const std::string &file, std::size_t index,
-												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true);
+												   std::optional<std::size_t> mesh = std::nullopt, bool atStart = true, const std::set<std::uint32_t> &apart = {});
 
 	// The player of a mission, dressed and armed as they are when it starts. level: the file with its level.
-	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level);
+	// second: with the second weapon in the hands.
+	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level, bool second = false);
+	// A weapon or grenade alone, by its name.
+	[[nodiscard]] std::expected<Asset, Error> item(const std::string &level, std::uint32_t name);
 	// The same for one of its other characters, by the name of their type.
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
 	// The type of the player's teammate.
@@ -163,7 +166,7 @@ private:
 	};
 	[[nodiscard]] std::expected<MissionFiles, Error> missionFiles(const std::string &level) const;
 	[[nodiscard]] std::expected<formats::Characters, Error> characters(const MissionFiles &from);
-	[[nodiscard]] std::expected<Asset, Error> dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type);
+	[[nodiscard]] std::expected<Asset, Error> dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second = false);
 	// Adds the meshes of a model that one of the files has. Adds nothing if none has it, and says so in refused.
 	void addModel(Asset &asset, std::uint32_t hash, std::span<const std::string> from, const std::optional<Carried> &carried);
 	void addTextures(Asset &asset, const Records &here, const std::string &file);

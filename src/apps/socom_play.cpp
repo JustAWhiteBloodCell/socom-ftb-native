@@ -76,6 +76,11 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F'), has('O')}};
 }
 
+// Other things that are drawn as people are: keys among the types.
+constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
+constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
+using Things = std::map<std::uint32_t, const assets::Asset *>;
+
 // The level, the character and the other people together, in the renderer's terms.
 struct Scenery {
 	apps::Drawable level, character;
@@ -84,7 +89,7 @@ struct Scenery {
 	std::vector<std::uint32_t> indices;
 	std::vector<render::Batch> batches;
 
-	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd) {
+	static std::expected<Scenery, render::Error> make(render::Renderer &renderer, const assets::Asset &level, const assets::Asset &person, const apps::Crowd &crowd, const Things &things) {
 		auto first = apps::Drawable::make(renderer, level);
 		auto second = apps::Drawable::make(renderer, person);
 		if (!first || !second) {
@@ -98,6 +103,13 @@ struct Scenery {
 			}
 			out.people.emplace(type, std::move(*made));
 		}
+		for (const auto &[key, thing] : things) {
+			auto made = apps::Drawable::make(renderer, *thing);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			out.people.emplace(key, std::move(*made));
+		}
 		out.vertices = out.level.vertices;
 		out.vertices.insert(out.vertices.end(), out.character.vertices.begin(), out.character.vertices.end());
 		out.indices = level.model.indices;
@@ -108,15 +120,23 @@ struct Scenery {
 		return out;
 	}
 
-	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const render::Matrix &seen, float seconds) {
+	void update(const assets::Asset &asset, const convert::Model &person, std::span<const apps::Crowd::Shown> others, const std::set<std::uint32_t> &gone, bool shown, const render::Matrix &seen, float seconds) {
 		level.sort(asset, apps::eyeOf(seen));
 		level.scroll(asset, seconds);
 		for (std::size_t i = 0; i < person.vertices.size() && level.vertices.size() + i < vertices.size(); ++i) {
 			vertices[level.vertices.size() + i] = {person.vertices[i].position, person.vertices[i].color, person.vertices[i].uv};
 		}
 		// Before what is drawn at the end of a frame.
-		batches.assign(level.batches.begin(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late));
-		for (render::Batch batch : character.batches) {
+		batches.clear();
+		const auto add = [&](std::size_t from, std::size_t to) {
+			for (std::size_t i = from; i < to; ++i) {
+				if (!gone.contains(asset.model.batches[level.source[i]].below)) {
+					batches.push_back(level.batches[i]);
+				}
+			}
+		};
+		add(0, level.late);
+		for (render::Batch batch : shown ? character.batches : std::vector<render::Batch>{}) {
 			batch.first += static_cast<std::uint32_t>(asset.model.indices.size());
 			batches.push_back(batch);
 		}
@@ -140,7 +160,7 @@ struct Scenery {
 				batches.push_back(batch);
 			}
 		}
-		batches.insert(batches.end(), level.batches.begin() + static_cast<std::ptrdiff_t>(level.late), level.batches.end());
+		add(level.late, level.batches.size());
 	}
 
 	void cover(apps::HudView &hud) { hud.draw(vertices, indices, batches); }
@@ -234,7 +254,8 @@ int main(int argc, char **argv) {
 		return fail(!id ? id.error().message : "no level has \"" + levelText + "\" in its path");
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
-	auto level = library.load(*levelFile, levelIndex);
+	const auto about = library.mission(*levelFile);
+	auto level = library.load(*levelFile, levelIndex, std::nullopt, true, about ? sim::findable(about->people) : std::set<std::uint32_t>{});
 	// The mission's player, or a mesh that is asked for.
 	const auto loadPerson = [&]() -> std::expected<assets::Asset, assets::Error> {
 		if (personText.empty()) {
@@ -271,7 +292,7 @@ int main(int argc, char **argv) {
 	// The others and what happens, if it is a mission for one player.
 	sim::Story story;
 	if (seed) {
-		const auto mission = library.mission(*levelFile);
+		const auto &mission = about;
 		if (mission) {
 			state.people = sim::populate(mission->people, mission->regions, ground, *seed);
 			auto scripts = library.scripts(*levelFile);
@@ -329,6 +350,27 @@ int main(int argc, char **argv) {
 		hud = std::move(*view);
 	}
 	apps::Character character(library, std::move(*person));
+	// With the second weapon, and what can be thrown: only if they are on the disc.
+	std::optional<apps::Character> armed;
+	std::map<std::uint32_t, assets::Asset> carried;
+	if (personText.empty() && arsenal.second) {
+		if (auto asset = library.player(*levelFile, true)) {
+			armed.emplace(library, std::move(*asset));
+		}
+	}
+	for (std::size_t i = 0; i < arsenal.grenades.size(); ++i) {
+		if (auto asset = arsenal.grenades[i].count > 0 ? library.item(*levelFile, arsenal.grenades[i].name) : std::unexpected(assets::Error{})) {
+			carried.emplace(kGrenades[i], std::move(*asset));
+		}
+	}
+	Things things;
+	for (const auto &[key, asset] : carried) {
+		things.emplace(key, &asset);
+	}
+	if (armed) {
+		things.emplace(kArmedOtherwise, &armed->asset());
+	}
+	const auto otherwise = [&] { return armed && state.player.second; };
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
 	float height = sim::eyeHeight(state.player.stance);
@@ -366,6 +408,9 @@ int main(int argc, char **argv) {
 			moving.stickY = 128;
 		}
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		if (armed) {
+			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		}
 		crowd.step(state.people, sim::rules::kStep);
 		look({});
 		// As fast as a change of stance takes.
@@ -377,7 +422,25 @@ int main(int argc, char **argv) {
 		return render::Fog{f.color, f.start, f.end};
 	};
 	// As far as the level is seen.
-	const auto others = [&](const apps::Chase &camera) { return crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000); };
+	const auto others = [&](const apps::Chase &camera) {
+		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
+		if (otherwise()) {
+			out.push_back({kArmedOtherwise, armed->model(state.player)});
+		}
+		for (const sim::Thrown &one : state.thrown) {
+			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
+			if (thing != things.end()) {
+				apps::Crowd::Shown shown{thing->first, thing->second->model};
+				for (convert::Model::Vertex &vertex : shown.model.vertices) {
+					for (std::size_t axis = 0; axis < 3; ++axis) {
+						vertex.position[axis] += one.position[axis];
+					}
+				}
+				out.push_back(std::move(shown));
+			}
+		}
+		return out;
+	};
 	const auto facts = [&](const render::Device &device, const render::Renderer &renderer, const apps::Chase &camera, float speed, std::optional<float> rate) {
 		return apps::Facts{origin.disc + " " + origin.level, device.name(), state.tick, state.player, last, camera.eye, speed, rate, settings,
 						   renderer.extent(), renderer.samples(), level->fog ? std::optional(fog()) : std::nullopt, objectives(), sim::over(state)};
@@ -393,7 +456,7 @@ int main(int argc, char **argv) {
 			return fail(device.error().message);
 		}
 		auto renderer = render::Renderer::create(**device, settings);
-		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd) : std::unexpected(renderer.error());
+		auto scenery = renderer ? Scenery::make(*renderer, *level, character.asset(), crowd, things) : std::unexpected(renderer.error());
 		if (!scenery) {
 			return fail(scenery.error().message);
 		}
@@ -415,7 +478,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), seen, 0);
+		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, 0);
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}
@@ -459,7 +522,7 @@ int main(int argc, char **argv) {
 			return std::unexpected(made.error());
 		}
 		renderer.emplace(std::move(*made));
-		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd);
+		auto drawn = Scenery::make(*renderer, *level, character.asset(), crowd, things);
 		if (!drawn) {
 			return std::unexpected(drawn.error());
 		}
@@ -587,7 +650,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, character.model(state.player), others(camera), sim::gone(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		if (hud && showHud) {
 			scenery->cover(*hud);
 		}
