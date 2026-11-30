@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <system_error>
 #include <utility>
 
 namespace socom::launcher {
@@ -70,6 +71,15 @@ Settings read(std::string_view text) {
 		}
 	}
 	return out;
+}
+
+std::optional<std::filesystem::path> pathOf(const std::string &image) {
+	// Windows turns names into UTF-16, and the library has no other way to say that it cannot.
+	try {
+		return std::filesystem::path(image);
+	} catch (const std::system_error &) {
+		return std::nullopt;
+	}
 }
 
 Settings readFile(const std::filesystem::path &file) {

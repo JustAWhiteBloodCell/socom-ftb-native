@@ -105,6 +105,13 @@ Bytes entry(const std::vector<ScriptDef> &scripts, std::size_t shift = 0) {
 			out.resize(out.size() + 2);
 			put(out, out.size() - 2, number, 2);
 		}
+		// Two objects, which stand for symbols.
+		put(out, at + 0x38, 2 << 16);
+		put(out, at + 0x44, static_cast<std::uint32_t>(out.size()));
+		for (const std::uint32_t object : {0x300u, 0x500u}) {
+			word(object);
+			word(0);
+		}
 		const std::size_t code = out.size();
 		put(out, at + 0x60, static_cast<std::uint32_t>(code));
 		for (const BlockDef &block : scripts[i].blocks) {
@@ -179,6 +186,7 @@ void testParse() {
 		check(program && program->scripts.size() == 2, "two scripts");
 		if (program && program->scripts.size() == 2) {
 			const auto &first = program->scripts[0];
+			check(first.objects.size() == 2 && first.objects[0] == first.symbols[3] && first.objects[1] == first.symbols[5], "objects that stand for symbols");
 			check(first.name == hash(kFirst) && first.starts && !program->scripts[1].starts && first.blocks.size() == 2, "a script");
 			check(first.blocks[0].name == hash(kA) && first.blocks[0].starts && !first.blocks[1].starts, "blocks");
 			check(first.blocks[0].commands.size() == 1 && first.blocks[0].commands[0].operands == Words{kA, 7, kSet}, "a command");

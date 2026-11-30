@@ -74,8 +74,8 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		if (!seen.insert(now.node).second || now.depth > kMaxDepth) {
 			return std::unexpected(corrupt("node tree"));
 		}
-		const Matrix own = readMatrix(entry, now.node + node::kMatrix);
-		if (!isPlacement(own)) {
+		const Matrix local = readMatrix(entry, now.node + node::kMatrix);
+		if (!isPlacement(local)) {
 			return std::unexpected(corrupt("node matrix"));
 		}
 		const auto children = readList(entry, now.node + node::kChildren);
@@ -83,10 +83,13 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		if (!children || !meshes) {
 			return std::unexpected(!children ? children.error() : meshes.error());
 		}
-		const Matrix matrix = multiply(own, now.parent);
+		const Matrix matrix = multiply(local, now.parent);
 		level.places.try_emplace(le32(entry, now.node + node::kHash), std::array{matrix[12], matrix[13], matrix[14]});
-		const bool shown = now.shown && (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(le32(entry, now.node + node::kHash));
 		const std::uint32_t hash = le32(entry, now.node + node::kHash), below = apart.contains(hash) ? hash : now.below;
+		const bool own = (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(hash), shown = now.shown && (own || apart.contains(hash));
+		if (apart.contains(hash)) {
+			level.apart.try_emplace(hash, Apart{now.below, own, {matrix[12], matrix[13], matrix[14]}, {matrix[4], matrix[5], matrix[6]}});
+		}
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {
 				return std::unexpected(corrupt("not a mesh of the part"));

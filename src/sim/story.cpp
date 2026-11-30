@@ -41,6 +41,8 @@ std::optional<bool> compared(std::uint32_t operation, T a, T b) {
 std::uint32_t operand(const Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0; }
 
 // What scripts of a mission do besides their flow.
+float angleOf(const Turned &one) { return one.angle + (one.time > 0 ? one.by * (1 - one.left / one.time) : one.by); }
+
 class MissionMachine final : public script::Machine {
 public:
 	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground) : story_(&story), state_(&state), skipped_(&skipped), ground_(ground) {}
@@ -48,6 +50,23 @@ public:
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
 		if (command.is(Op::Debug)) {
+			return Done::Yes;
+		}
+		if (command.is(Op::Active)) {
+			const std::uint32_t object = operand(command, 0) >> 16, node = object < script.objects.size() ? script.objects[object] : 0;
+			if (story_->nodes.contains(node)) {
+				const auto there = std::ranges::lower_bound(state_->switched, node, {}, &Switched::node);
+				const bool on = (operand(command, 0) & 0xFFFF) != 0;
+				if (there != state_->switched.end() && there->node == node) {
+					there->shown = on;
+				} else if (state_->switched.size() < kMostSwitched) {
+					state_->switched.insert(there, {node, on});
+				}
+				return Done::Yes;
+			}
+			// Characters, and the scenery of scenes.
+		}
+		if (command.is(Op::FromTo) && turn(command)) {
 			return Done::Yes;
 		}
 		if (command.is(Op::Mark)) {
@@ -142,6 +161,33 @@ public:
 private:
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
+
+	// Turns what the script runs for, as doors do: relative to how it is, about its own y, in a time.
+	bool turn(const Command &command) {
+		constexpr std::uint32_t kItself = 0xFA, kRelative = 0x61;
+		constexpr float kSmall = 1e-3f, kLongest = 600;
+		const auto number = [&](std::size_t i) { return std::bit_cast<float>(operand(command, i)); };
+		if (operand(command, 0) != (kItself << 16 | kRelative)) {
+			return false;
+		}
+		const auto usable = std::ranges::find(story_->usables, self, &formats::Usable::variable);
+		const bool straight = self != 0 && usable != story_->usables.end() && story_->nodes.contains(usable->node);
+		const auto flat = [&](std::size_t from) { return std::abs(number(from)) < kSmall && std::abs(number(from + 2)) < kSmall && std::abs(std::hypot(number(from + 1), number(from + 3)) - 1) < kSmall; };
+		constexpr std::size_t kFrom = 3, kTo = 7, kTime = 12;
+		if (!straight || !flat(kFrom) || !flat(kTo) || !(number(kTime) >= 0 && number(kTime) < kLongest)) {
+			return false;
+		}
+		const float by = 2 * std::atan2(number(kTo + 1), number(kTo + 3));
+		auto there = std::ranges::lower_bound(state_->turned, usable->node, {}, &Turned::node);
+		if (there == state_->turned.end() || there->node != usable->node) {
+			if (state_->turned.size() >= kMostTurned) {
+				return false;
+			}
+			there = state_->turned.insert(there, {usable->node, 0, 0, 0, 0});
+		}
+		*there = {usable->node, std::remainder(angleOf(*there), 2 * rules::kHalfTurn), by, number(kTime), number(kTime)};
+		return true;
+	}
 
 	// Whether the player does.
 	bool sees(const Person &person) const {
@@ -332,6 +378,97 @@ bool becomesOne(const formats::Program &program, std::uint32_t variable) {
 
 }  // namespace
 
+void placeDoors(Story &story, std::span<const formats::CollisionPolygon> polygons) {
+	std::map<std::uint32_t, std::pair<Vector, Vector>> boxes;
+	for (const formats::CollisionPolygon &polygon : polygons) {
+		for (const Vector &corner : polygon.below != 0 ? polygon.corners : std::vector<Vector>{}) {
+			auto &[low, high] = boxes.try_emplace(polygon.below, corner, corner).first->second;
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				low[axis] = std::min(low[axis], corner[axis]);
+				high[axis] = std::max(high[axis], corner[axis]);
+			}
+		}
+	}
+	for (const formats::Usable &one : story.usables) {
+		const auto box = boxes.find(one.node);
+		const auto place = story.places.find(one.node);
+		if (one.how == 0 && box != boxes.end() && place != story.places.end()) {
+			const auto &[low, high] = box->second;
+			// As high as it was: how far up one reaches is from there.
+			place->second = {(low[0] + high[0]) / 2, place->second[1], (low[2] + high[2]) / 2};
+		}
+	}
+}
+
+std::vector<Ground::Turn> turns(const Story &story, const State &state) {
+	std::vector<Ground::Turn> out;
+	for (const Turned &one : state.turned) {
+		if (const auto node = story.nodes.find(one.node); node != story.nodes.end()) {
+			out.push_back({one.node, node->second.at, node->second.up, angleOf(one)});
+		}
+	}
+	return out;
+}
+
+std::set<std::uint32_t> switchable(const Mission &mission, const formats::Program &program, const std::vector<formats::Usable> &usables) {
+	std::set<std::uint32_t> out = findable(mission);
+	// And those that turn themselves when they are used.
+	constexpr std::uint32_t kDoor = 0;
+	for (const formats::Usable &one : usables) {
+		if (one.how == kDoor && one.script != 0) {
+			out.insert(one.node);
+		}
+	}
+	for (const Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			for (const Command &command : block.commands) {
+				const std::uint32_t object = operand(command, 0) >> 16;
+				if (command.is(Op::Active) && object < script.objects.size() && script.objects[object] != 0) {
+					out.insert(script.objects[object]);
+				}
+			}
+		}
+	}
+	return out;
+}
+
+std::set<std::uint32_t> unseen(const Story &story, const State &state) {
+	std::map<std::uint32_t, bool> shown;
+	for (const auto &[node, one] : story.nodes) {
+		shown[node] = one.shown;
+	}
+	const std::set<std::uint32_t> taken = gone(story, state);
+	for (const Mission::Task &task : story.mission.tasks) {
+		if ((task.kind != kPickUp && task.kind != kPhotograph) || task.node == 0) {
+			continue;
+		}
+		if (taken.contains(task.node)) {
+			shown[task.node] = false;
+		} else if (task.title != 0) {
+			// Of those that are a choice the level starts without any.
+			shown[task.node] = true;
+		}
+	}
+	for (const Switched &one : state.switched) {
+		shown[one.node] = one.shown;
+	}
+	std::set<std::uint32_t> out;
+	for (const auto &[node, on] : shown) {
+		// With what is above.
+		bool all = on;
+		std::size_t steps = 0;
+		for (auto at = story.nodes.find(node); all && at != story.nodes.end() && at->second.above != 0 && steps < shown.size(); ++steps) {
+			const auto above = shown.find(at->second.above);
+			all = above == shown.end() || above->second;
+			at = story.nodes.find(at->second.above);
+		}
+		if (!all) {
+			out.insert(node);
+		}
+	}
+	return out;
+}
+
 void use(const Story &story, State &state, std::size_t usable) {
 	if (usable >= story.usables.size()) {
 		return;
@@ -363,7 +500,7 @@ std::vector<formats::Usable> meaningful(const Mission &mission, const formats::P
 			}
 		}
 	}
-	std::erase_if(all, [&](const formats::Usable &one) { return !looked.contains(one.variable) && !telling.contains(one.script) && std::ranges::find(mission.tasks, one.node, &Mission::Task::node) == mission.tasks.end(); });
+	std::erase_if(all, [&](const formats::Usable &one) { return !looked.contains(one.variable) && !telling.contains(one.script) && (one.how != 0 || one.script == 0) && std::ranges::find(mission.tasks, one.node, &Mission::Task::node) == mission.tasks.end(); });
 	return all;
 }
 
@@ -410,6 +547,8 @@ void begin(const Story &story, State &state) {
 	// What is not there in this run has no variable.
 	const std::vector<bool> chosen = inThisRun(story, state.random);
 	state.handled.clear();
+	state.switched.clear();
+	state.turned.clear();
 	state.charges.clear();
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		const Mission::Task &task = story.mission.tasks[i];
@@ -448,6 +587,9 @@ bool fits(const Story &story, const State &state) { return script::Runner(story.
 void step(const Story &story, State &state, Skipped &skipped, const Ground *ground) {
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground);
+	for (Turned &one : state.turned) {
+		one.left = std::max(0.0f, one.left - rules::kStep);
+	}
 	runner.step(state.scripts, machine);
 	// How many are restrained: those one is to find, and those one is to take.
 	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;

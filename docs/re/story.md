@@ -1,6 +1,6 @@
 # How a mission runs: which scripts start, and what objectives set off
 
-FTB2 (UCUS-98645). Evidence: static, `tools/re/check_story.py` on all ZANM and MSNd entries; live, `tools/harness/compare_story.py`, 18 of 18 claims on
+FTB2 (UCUS-98645). Evidence: static, `tools/re/check_story.py` on all ZANM and MSNd entries; live, `tools/harness/compare_story.py`, 26 of 26 claims on
 four missions: it compares where every block of every script is with the engine's after the same time. The commands are in
 [gameplay-script.md](gameplay-script.md), objectives and tasks in [gameplay-missions.md](gameplay-missions.md). Little-endian, offsets in bytes.
 
@@ -52,6 +52,10 @@ It is the one of the task or objective that the script was started for (likely):
 After 28 to 43 s, 155 of 156 blocks are at the same command as the game's, and one script ends early, which depends on variables of the campaign. Two scripts are left out: they name
 people who are in only one of the two runs. `disc_story IMAGE play` does what the objectives ask for, as the harness did in the game: missions 1 to 3 go through the same objectives in the same order and
 end, and so does the fifth, by the chain that the game has: photos, an object that is used, a region, the plane, the last five characters of whom two need not be there. Of the other ten all end too, which says that the commands suffice, not that the game goes that way. One of them, RIVERBED, is after someone who surrenders when a script that waits for their health to be under 0.95 says so; the engine does what [gameplay-ai.md](gameplay-ai.md) says of STATE 6, and that they can be restrained then, and do nothing any more, are ours. In VILLAGE_SP1 a bridge is used, whose script is in one of the files `Z*.ZDB` that come with the scenes: they have 9 to 40 scripts in a directory, none of which starts by itself, and the engine has them too, after the others. Without them each of the 14 missions met code that could not be run, with them six do. VILLAGE_SP2 waits for someone to be in the player's view (INVIEW, with the wedge of [gameplay-ai.md](gameplay-ai.md); of a character as viewer the engine takes whether they are alarmed). The program also kills whom it has to fight, goes to where running scripts wait, and takes back a step into a region that fails an objective: two in VILLAGE_SP2 are there for that. It sets what would be done by hand (charges, photos, things to pick up) and kills without a weapon.
+
+Scripts show and hide nodes of the level: their objects of OBJECT_ACTIVE_STATE, by the node's hash. At the same time as above, 15 of 16 such nodes of the four missions are
+shown as in the game, or not, 10 of them switched by then (confirmed, the same checker); the other is hidden by a script that asks for a variable of the campaign. With a node goes what is
+below it, and what is collided with. What an animation does with itself (F9, FA), with characters and with what scenes bring is not done.
 
 ## Wrong turns
 

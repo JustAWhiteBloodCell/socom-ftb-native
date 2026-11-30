@@ -289,7 +289,8 @@ void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State 
 		}
 		wait(any ? 60 : 12);
 	}
-	std::printf(" %s\n", sim::over(state) ? "OVER" : "not over");
+	const std::set<std::uint32_t> unseen = sim::unseen(story, state);
+	std::printf(" %s; of %zu nodes %zu switched, %zu unseen\n", sim::over(state) ? "OVER" : "not over", story.nodes.size(), state.switched.size(), unseen.size());
 }
 
 // Whether a task is done by the buttons alone, from some place around it where the player can stand.
@@ -394,7 +395,11 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		auto scripts = population ? (*library)->scripts(file) : std::unexpected(population.error());
-		const auto polygons = (*library)->collision(file, entries->front().index);
+		const auto all = (*library)->usables(file);
+		const std::vector<formats::Usable> doors = all ? *all : std::vector<formats::Usable>{};
+		const auto apart = scripts ? sim::switchable(population->people, scripts->program, doors) : std::set<std::uint32_t>{};
+		const auto polygons = (*library)->collision(file, entries->front().index, apart);
+		auto nodes = (*library)->apart(file, entries->front().index, apart);
 		const auto start = (*library)->start(file);
 		auto places = (*library)->places(file, entries->front().index);
 		if (!scripts || !polygons || !start || !places) {
@@ -404,6 +409,11 @@ int main(int argc, char **argv) {
 		}
 		++missions;
 		const sim::Ground ground(*polygons);
+		if (!nodes) {
+			std::printf("%s: %s\n", file.c_str(), nodes.error().message.c_str());
+			++bad;
+			continue;
+		}
 		sim::Story story{std::move(population->people), std::move(population->regions), std::move(scripts->program), std::move(scripts->variables), std::move(*places), {}};
 		auto usables = (*library)->usables(file);
 		if (!usables) {
@@ -411,6 +421,7 @@ int main(int argc, char **argv) {
 			++bad;
 			continue;
 		}
+		story.nodes = std::move(*nodes);
 		story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
 		sim::State state;
 		if (*start) {
@@ -456,6 +467,14 @@ int main(int argc, char **argv) {
 		if (argc == 4) {
 			for (const sim::Person &person : state.people) {
 				std::printf("person %08x\n", person.name);
+			}
+			const std::set<std::uint32_t> unseen = sim::unseen(story, state), choice = sim::findable(story.mission);
+			for (const auto &[node, one] : story.nodes) {
+				const bool switched = std::ranges::contains(state.switched, node, &sim::Switched::node);
+				std::printf("node %08x %d %s\n", node, unseen.contains(node) ? 0 : 1, choice.contains(node) ? "choice" : switched ? "switched" : "as it began");
+				if (const auto place = story.places.find(node); place != story.places.end()) {
+					std::printf("place %08x %.1f %.1f %.1f\n", node, static_cast<double>(place->second[0]), static_cast<double>(place->second[1]), static_cast<double>(place->second[2]));
+				}
 			}
 			for (const auto &[name, value] : state.scripts.variables) {
 				std::printf("variable %08x %x\n", name, value);
