@@ -277,7 +277,7 @@ the player 25 behind the friend and the teammate far away.
 |---|---|
 | They shoot at each other at 40 and 70, without anybody having done anything: 22 of 24 in 10 s | confirmed |
 | At 130 5 of 5, 160 3 of 3, 190 2 of 4, 220 1 of 1, 260 0 of 2, 320 0 of 1: the range is not settled, and beyond 170, the enemies' towards the player | one-off |
-| A hit takes half of the health, whoever of the two it is: 40 of 42 losses were 0.5, the other two 1, two hits within 0.05 s | confirmed |
+| A hit takes half of the health, whoever of the two it is: 40 of 42 losses were 0.5, the other two 1, two hits within 0.05 s or a stronger one (unknown) | confirmed for the half |
 | Either wins, the enemy more often: 14 to 7, 3 undecided | confirmed that either does |
 | Friends and civilians sleep far from the player and wake near, as enemies do, and are thus of the 8 | confirmed for one of each that they do; that they are of the 8 likely, by the same routine |
 | Three of them, left alone beside the player for 3 to 20 s, did nothing | one-off |
