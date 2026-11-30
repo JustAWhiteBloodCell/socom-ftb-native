@@ -21,7 +21,7 @@ const char *const kUsage =
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
-	"  The campaign is kept in the cache directory, in campaign.save, but not with --press or --frames. --new begins another one in its place.\n"
+	"  The campaign is kept in $XDG_DATA_HOME/socom-me/campaign.save, or in ~/.local/share, but not with --press or --frames. --new begins another one in its place.\n"
 	"  --list tells which movies are open when that changes.\n";
 
 int fail(const std::string &message) {
@@ -151,10 +151,10 @@ struct Menus {
 	}
 
 	// Goes on with the campaign of a file, and keeps it there from now on.
-	void keep(const std::filesystem::path &in, const std::string &of) {
-		auto before = options.fresh ? std::optional<apps::Campaign>{} : apps::readCampaign(in, of);
+	void keep(const std::filesystem::path &in, const std::filesystem::path &older, const std::string &of) {
+		auto before = options.fresh ? std::optional<apps::Campaign>{} : apps::readCampaign(in, older, of);
 		if (!before) {
-			std::fprintf(stderr, "%s: %s. What is played now is not kept\n", in.c_str(), before.error().c_str());
+			std::fprintf(stderr, "the campaign of %s: %s. What is played now is not kept\n", in.c_str(), before.error().c_str());
 			return;
 		}
 		file = in;
@@ -167,7 +167,9 @@ struct Menus {
 			}
 			program.resume(**before);
 		}
-		written = program.campaign();
+		if (std::error_code error; std::filesystem::exists(in, error)) {
+			written = program.campaign();
+		}
 	}
 
 	void store() {
@@ -450,7 +452,13 @@ int main(int argc, char **argv) {
 		if (!disc) {
 			return fail(disc.error().message);
 		}
-		menus.keep(*directory / "campaign.save", *disc);
+		const auto data = apps::userDataDirectory();
+		if (data) {
+			// Once it was in the cache, which may be cleared.
+			menus.keep(*data / "campaign.save", *directory / "campaign.save", *disc);
+		} else {
+			std::fprintf(stderr, "no directory for the campaign: set XDG_DATA_HOME or HOME. What is played now is not kept\n");
+		}
 	}
 	render::Settings settings = options->settings;
 	for (;;) {

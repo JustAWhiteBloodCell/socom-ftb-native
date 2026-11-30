@@ -74,3 +74,4 @@
   for a second reload, as measured, is not modelled. Bullets are stopped by all that is collided with except water. There are no sounds, flashes, tracers or marks, and no animation of firing or reloading. Since what
   wakes people is not known, everyone within 600 can be hit. The dead lie in the pose of someone who is prone, at once. Nobody shoots at the player. `State::shots` is for those who will hear them. The damage of 35 points
   and the resting cone's 1.1 were measured with one rifle.
+- **O22** `socom_play` keeps `quick.save` in the cache directory, which may be cleared (D4). It belongs in the data directory, as the campaign is.

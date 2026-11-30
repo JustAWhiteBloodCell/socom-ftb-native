@@ -78,7 +78,15 @@ void testFile() {
 	check(std::distance(std::filesystem::directory_iterator(directory), {}) == 1, "nothing is left beside it");
 	std::ofstream(file, std::ios::binary) << "else";
 	check(!apps::readCampaign(file, kDisc), "another file");
-	check(!apps::writeCampaign(directory / "nowhere" / "campaign.save", some(), kDisc), "nowhere to write");
+	check(!apps::readCampaign(file, directory / "none", kDisc), "nor an older one, where it is refused");
+	const auto below = directory / "new" / "campaign.save";
+	check(apps::writeCampaign(directory / "older", some(), kDisc).has_value(), "an older one");
+	const auto older = apps::readCampaign(below, directory / "older", kDisc);
+	check(older && *older && **older == some(), "is taken where there is no new one");
+	check(apps::writeCampaign(below, {}, kDisc).has_value(), "a new one");
+	const auto newer = apps::readCampaign(below, directory / "older", kDisc);
+	check(newer && *newer && **newer == Campaign{} && std::filesystem::exists(directory / "older"), "and not again");
+	check(!apps::writeCampaign(file / "campaign.save", some(), kDisc), "nowhere to write");
 	std::filesystem::remove_all(directory);
 }
 
