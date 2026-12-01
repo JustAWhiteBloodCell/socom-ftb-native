@@ -21,6 +21,8 @@ constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
 constexpr int kUpOrder = 1, kDownOrder = 2, kRightOrder = 4, kFirstOrder = 5;
+// That the map and the team menu are to close. Ours: they do within this many frames.
+constexpr int kCloseMap = 300, kCloseTeam = 304, kLongestClose = 60;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
 
 class Host final : public ui::Host {
@@ -127,13 +129,14 @@ public:
 			// Numbers of its left list come after its middle and its four sides.
 			const int number = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)), which = number - kFirstOrder, all = static_cast<int>(state_.facts.orders.size());
 			const bool side = number == kUpOrder || number == kDownOrder;
+			state_.closing = std::max(state_.closing, 1);
 			state_.ordered = side ? all + number - kUpOrder : number == kRightOrder && state_.facts.plants ? all + 2 : which >= 0 && which < all ? which : -1;
 		}
 		constexpr std::size_t kMostHeard = 16;
 		if (command == "sound_Play" && state_.heard.size() < kMostHeard) {
 			state_.heard.push_back(formats::nameHash(argument));
 		}
-		if (command == "hudTcm_TcmClosed") {
+		if (command == "hudTcm_TcmClosed" || (command == "system_RemoveSelf" && state_.page != Page::Playing)) {
 			state_.closed = true;
 		}
 		if (command == "PauseMenu_ExecuteSelection") {
@@ -273,9 +276,29 @@ void Hud::show(State &state, Page page, const Facts &facts) {
 	state.chosen.reset();
 	state.ordered.reset();
 	state.closed = false;
+	state.closing = 0;
 }
 
-std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Facts &facts, const Buttons &buttons) const {
+void Hud::close(State &state) {
+	if (state.page == Page::Playing || state.closing > 0) {
+		return;
+	}
+	state.closing = 1;
+	if (state.page == Page::Pause) {
+		// Is gone at once, though its movie has an end.
+		state.closed = true;
+		return;
+	}
+	for (State::Movie &movie : state.movies) {
+		movie.events.insert(state.page == Page::Map ? kCloseMap : kCloseTeam);
+	}
+}
+
+std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Facts &facts, const Buttons &asked) const {
+	const Buttons buttons = state.closing > 0 ? Buttons{} : asked;
+	if (state.closing > 0 && ++state.closing > kLongestClose) {
+		state.closed = true;
+	}
 	if (state.page == Page::Playing && facts.view != state.facts.view) {
 		state.movies.clear();
 	}

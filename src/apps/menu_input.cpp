@@ -73,6 +73,16 @@ std::uint32_t menuButtons(const SDL_Event &event) {
 	}
 }
 
+std::uint32_t menuReleased(const SDL_Event &event) {
+	for (const Row &row : kRows) {
+		if ((event.type == SDL_EVENT_KEY_UP && (event.key.key == row.keys[0] || (row.keys[1] != 0 && event.key.key == row.keys[1]))) ||
+			(event.type == SDL_EVENT_GAMEPAD_BUTTON_UP && event.gbutton.button == row.pad)) {
+			return row.button;
+		}
+	}
+	return 0;
+}
+
 MenuCommand menuCommand(const SDL_Event &event) {
 	for (const Command &one : kCommands) {
 		if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.key == one.key) ||

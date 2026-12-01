@@ -299,13 +299,18 @@ void testPages() {
 	check(!Hud::pieces(state).empty(), "over the picture");
 	go({.pressed = ui::kCross});
 	go({});
-	check(state.ordered == 2 && !state.closed, "an order");
+	check(state.ordered == 2 && !state.closed && state.closing > 0, "an order, and it closes");
+	go({.pressed = ui::kUp});
+	check(state.ordered == 2, "no other while it does");
 	state.ordered.reset();
+	state.closing = 0;
 	go({.pressed = ui::kUp});
 	check(state.ordered == 3, "the side that is up");
 	state.ordered.reset();
+	state.closing = 0;
 	go({.pressed = ui::kDown});
 	check(state.ordered == -1, "none that is known");
+	state.closing = 0;
 	go({.pressed = ui::kCircle});
 	go({});
 	check(state.closed, "left");
@@ -317,6 +322,25 @@ void testPages() {
 	go({.pressed = ui::kDown});
 	check(state.ordered == 5, "which tells the teammate to plant it");
 	facts.plants = false;
+	// Pages are told to close, and say when they have. One that says nothing is over after a while.
+	for (const auto &[page, event] : {std::pair{hud::Page::Map, "300"}, {hud::Page::Team, "304"}}) {
+		Hud::show(state, page, facts);
+		go({});
+		Hud::close(state);
+		Hud::close(state);
+		go({});
+		check(variable("heard").ends_with(std::string(" ") + event + " 0") && !state.closed, std::string("told by ") + event + ": " + variable("heard"));
+		go({.pressed = ui::kCross}, 70);
+		check(state.closed && !state.chosen && !state.ordered, "over after a while, and not listening");
+	}
+	Hud::show(state, hud::Page::Pause, facts);
+	go({});
+	Hud::close(state);
+	check(state.closed, "the pause menu is gone at once");
+	Hud::show(state, hud::Page::Playing, facts);
+	go({});
+	Hud::close(state);
+	check(state.closing == 0, "there is nothing to close");
 	Hud::show(state, hud::Page::Pause, facts);
 	go({});
 	check(variable("kept_PauseMenu_Count") == "3" && variable("kept_PauseMenu_Item_2") == "STAY" && variable("kept_PauseMenu_Item_9").empty() && Hud::pieces(state).empty(), "the pause menu");

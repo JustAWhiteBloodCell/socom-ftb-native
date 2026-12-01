@@ -840,7 +840,7 @@ int main(int argc, char **argv) {
 		} else if (hud) {
 			const bool mapButton = pages.takeMap(), pauseButton = pages.takePause(), teamButton = pages.takeTeam();
 			if (hud->page() == hud::Page::Map ? mapButton : hud->page() == hud::Page::Team ? teamButton : pauseButton) {
-				hud->show(hud::Page::Playing);
+				hud->close();
 			}
 		}
 		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
@@ -864,7 +864,7 @@ int main(int argc, char **argv) {
 						sounds->say(said->name, said->at);
 					}
 				}
-				if (hud && (order || hud->takeClosed() || state.player.health <= 0)) {
+				if (hud && (hud->takeClosed() || state.player.health <= 0)) {
 					hud->show(hud::Page::Playing);
 				}
 				continue;
@@ -893,7 +893,12 @@ int main(int argc, char **argv) {
 					}
 					gather();
 					again = true;
+					hud->show(hud::Page::Playing);
+				} else {
+					hud->close();
 				}
+			}
+			if (hud && hud->takeClosed()) {
 				hud->show(hud::Page::Playing);
 			}
 		}

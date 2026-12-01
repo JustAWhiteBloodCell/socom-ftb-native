@@ -47,6 +47,7 @@ public:
 
 	// The page on the screen. While it is not the one of playing, the mission waits.
 	hud::Page page() const { return state_.page; }
+	void close() { hud::Hud::close(state_); }
 	void show(hud::Page page) { hud::Hud::show(state_, page, state_.facts); }
 	enum class Choice { Resume, Restart, Abort, Invert };
 	// Of the pause menu, once.
@@ -54,7 +55,7 @@ public:
 
 	// The sounds its movies have asked for since.
 	[[nodiscard]] std::vector<std::uint32_t> takeSounds() { return std::exchange(state_.heard, {}); }
-	// Of the team menu, once: whether it is over, and what was chosen in it.
+	// Of a page, once: whether it is over. And of the team menu, what was chosen in it.
 	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();

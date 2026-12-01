@@ -16,6 +16,7 @@
 //     fact WHAT VALUE       what it tells: health, posture, hidden and name, with mate. before for the teammate's, ammunition, mode, mission;
 //                           objective and choice add one
 //     page NAME             map, pause or playing
+//     close                 the page has come to its end; when it is there, playing follows
 //     step BITS              one frame of all, with conditions as a hexadecimal number
 // After each step, for each movie: "frame" and its name, then one line for each draw as in socom_ui_shot, "call" for each call and "set" for each
 // of the program's variables that the movie sets.
@@ -163,6 +164,8 @@ int main(int argc, char **argv) {
 			} else {
 				return fail("script: " + line);
 			}
+		} else if (kind == "close") {
+			hud::Hud::close(hudState);
 		} else if (kind == "page") {
 			hud::Hud::show(hudState, what == "map" ? hud::Page::Map : what == "pause" ? hud::Page::Pause : hud::Page::Playing, facts);
 		} else if (kind == "scripts") {
@@ -240,6 +243,9 @@ int main(int argc, char **argv) {
 		} else if (kind == "step") {
 			const auto pressed = static_cast<std::uint32_t>(std::stoul(what, nullptr, 16));
 			if (hud) {
+				if (hudState.closed) {
+					hud::Hud::show(hudState, hud::Page::Playing, facts);
+				}
 				const auto draws = hud->step(hudState, facts, {.pressed = pressed});
 				if (!draws) {
 					return fail(draws.error().message);

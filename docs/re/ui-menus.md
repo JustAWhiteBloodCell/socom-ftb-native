@@ -60,6 +60,8 @@ A timeline goes **one frame on each game frame**. The movie's rate is not used: 
 a frame in frames of 11.5 to 13 ms in a mission and 16.7 ms in menus (confirmed, the mission's one over 50 frames; control: not two).
 So on a faster or slower machine fades last shorter or longer. How fast the real PSP draws is unknown (O2).
 
+**A direction that is held** counts again after 0.418 s, 25 frames, and from then on every 0.134 s, 8 frames (confirmed, `tools/harness/watch_ui_hold.py`, 7 of 7: three menus, two directions). Whether other buttons do was not tried; in the engine they do not.
+
 ## How a movie plays
 
 Each game frame, of every movie that is open, from the lowest to the highest:

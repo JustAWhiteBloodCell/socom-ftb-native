@@ -17,6 +17,7 @@
 #include "platform/window.h"
 #include "screen.h"
 #include "sounds.h"
+#include "ui/repeat.h"
 #include "user/directories.h"
 
 using namespace socom;
@@ -518,7 +519,8 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	menus.program.showFilms();
 	Cinema cinema{pictures.tree};
 	std::vector<ui::Draw> draws;
-	std::uint32_t pressed = 0;
+	std::uint32_t pressed = 0, held = 0;
+	ui::Repeat repeat;
 	bool helping = false;
 	std::uint64_t before = SDL_GetTicksNS(), owed = kSecond / 60;
 	while (options.frames < 0 || menus.step < static_cast<std::uint32_t>(options.frames)) {
@@ -526,6 +528,10 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			controls->handle(event);
+			held &= ~apps::menuReleased(event);
+			if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+				held = 0;
+			}
 			if (event.type == SDL_EVENT_QUIT) {
 				return std::nullopt;
 			}
@@ -543,7 +549,10 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
 				again = true;
 			} else {
-				pressed |= apps::menuButtons(event);
+				const std::uint32_t button = apps::menuButtons(event);
+				pressed |= button;
+				// The wheel is not held, nor are clicks let go as buttons are.
+				held |= event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? button : 0;
 			}
 		}
 		if (again) {
@@ -556,7 +565,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		owed += std::min(now - before, kSecond / 10);
 		before = now;
 		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
-			const std::uint32_t buttons = std::exchange(pressed, 0);
+			const std::uint32_t buttons = std::exchange(pressed, 0) | repeat.step(helping ? 0 : held);
 			const bool filming = cinema.player.has_value();
 			cinema.step(menus.program, &sounds, filming && (buttons & (ui::kStart | ui::kCross)) != 0);
 			auto drawn = menus.advance(filming ? 0 : buttons);

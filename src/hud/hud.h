@@ -106,7 +106,8 @@ struct State {
 	int choice = 0;     // of the pause menu
 	std::optional<int> chosen;  // until who asks for it takes it away
 	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, the next two for up and down, or -1 for nothing
-	bool closed = false;          // the team menu, by its movie
+	bool closed = false;   // the page has come to its end, until who asks for it takes it away
+	int closing = 0;       // for how many frames it has been on its way there, or 0
 	std::vector<std::uint32_t> heard;  // sounds its movies have asked for, until who plays them takes them away
 	float spread = kRest;  // of the reticle
 	bool operator==(const State &) const = default;
@@ -120,6 +121,8 @@ public:
 
 	// Puts a page on the screen, from its beginning.
 	static void show(State &state, Page page, const Facts &facts);
+	// Has the movie of a page come to its end. Buttons do nothing from then on.
+	static void close(State &state);
 	// One frame, and what is seen of it. The map itself is not in it.
 	[[nodiscard]] std::expected<std::vector<ui::Draw>, ui::Error> step(State &state, const Facts &facts, const Buttons &buttons = {}) const;
 
