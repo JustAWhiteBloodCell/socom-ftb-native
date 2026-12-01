@@ -567,6 +567,21 @@ void gas(const Ground &ground, const Arsenal &arsenal, State &state) {
 	std::erase_if(state.clouds, [](const Cloud &cloud) { return cloud.left <= 0; });
 }
 
+void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Arsenal::Grenade &grenade, const Vector &at) {
+	state.blasts.push_back(at);
+	for (Person &person : state.people) {
+		const Arsenal::Body *body = bodyOf(arsenal, person);
+		if (body != nullptr && there(arsenal, state.player, person)) {
+			const bool lived = person.health > 0;
+			hurtByBlast(ground, grenade, *body, person, at, state.random);
+			if (lived && person.health <= 0) {
+				blow(arsenal, person, at);
+			}
+		}
+	}
+	hurtByBlast(ground, grenade, arsenal.player, state.player, at, state.random);
+}
+
 void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
 	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
 	if (grenade.gas || grenade.smoke) {
@@ -579,18 +594,7 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 		dazzle(ground, arsenal, state, grenade, one.position);
 		return;
 	}
-	state.blasts.push_back(one.position);
-	for (Person &person : state.people) {
-		const Arsenal::Body *body = bodyOf(arsenal, person);
-		if (body != nullptr && there(arsenal, state.player, person)) {
-			const bool lived = person.health > 0;
-			hurtByBlast(ground, grenade, *body, person, one.position, state.random);
-			if (lived && person.health <= 0) {
-				blow(arsenal, person, one.position);
-			}
-		}
-	}
-	hurtByBlast(ground, grenade, arsenal.player, state.player, one.position, state.random);
+	burst(ground, arsenal, state, grenade, one.position);
 }
 
 // One step of what was thrown.
@@ -782,6 +786,18 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 	if (characters.types.empty()) {
 		return out;
 	}
+	for (const formats::Firearm &one : firearms.weapons) {
+		if (one.ammunition < firearms.ammunition.size()) {
+			const formats::Ammunition &ammunition = firearms.ammunition[one.ammunition];
+			if (ammunition.blast > rules::kLeastBlast && ammunition.radius > 0) {
+				Arsenal::Grenade bomb;
+				bomb.name = one.name;
+				bomb.points = rules::kDamage * rules::kFragment * ammunition.blast * one.damage;
+				bomb.radius = ammunition.radius;
+				out.bombs.try_emplace(one.name, bomb);
+			}
+		}
+	}
 	const formats::Characters::Type &player = characters.types.front();
 	out.player = {player.whole, player.armour, false, {}};
 	std::size_t weapons = 0, grenades = 0;
@@ -890,6 +906,12 @@ float throwSpeed(float held) {
 void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &raw) {
 	state.shots.clear();
 	state.blasts.clear();
+	for (const Fired &one : state.fired) {
+		if (const auto bomb = arsenal.bombs.find(one.weapon); bomb != arsenal.bombs.end()) {
+			burst(ground, arsenal, state, bomb->second, one.place);
+		}
+	}
+	state.fired.clear();
 	gas(ground, arsenal, state);
 	die(ground, arsenal, state);
 	state.player.dazzle = std::max(state.player.dazzle - rules::kDazzleGoes * rules::kStep, 0.0f);

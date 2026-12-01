@@ -164,7 +164,7 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | Of nine places for the two, 30 apart, near the smoke with the clear control yes at six: with smoke no at all six, up to 80 from where it was thrown to | one-off |
 | What shots, the player's lock and those who are in it do, and how far it reaches | not looked at |
 | In the engine smoke hides whoever is behind or in a ball of 100 (guess) for 14.6 s, at once, from those who would notice or shoot, not from the player's lock | ours beyond the above |
-| What the stinger does, how far gas works, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+| What the stinger does, how far gas works, whether walls stop fragments (air strikes and supply drops are in [gameplay-missions.md](gameplay-missions.md)) | unknown |
 
 ## Binoculars
 

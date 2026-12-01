@@ -467,6 +467,18 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 		}
 		people->named = std::move(*read);
 	}
+	// What is called from the air is asked of the first map, which is the one that was measured. docs/re/gameplay-missions.md
+	constexpr std::uint64_t kMostCells = 1u << 22;
+	if (const auto grid = ways(level); grid && !grid->maps.empty() && std::uint64_t{grid->maps.front().width} * grid->maps.front().rows.size() <= kMostCells) {
+		const formats::AiGrid::Map &map = grid->maps.front();
+		formats::Regions::Sky &sky = regions->skies.emplace_back();
+		sky = {{map.low[0], map.low[2]}, map.width, static_cast<std::uint32_t>(map.rows.size()), {}};
+		for (std::uint32_t z = 0; z < sky.depth; ++z) {
+			for (std::uint32_t x = 0; x < sky.width; ++x) {
+				sky.open.push_back(!map.roofedAt(x, z));
+			}
+		}
+	}
 	return Population{std::move(*people), std::move(*regions)};
 }
 

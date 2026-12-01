@@ -25,6 +25,10 @@ using formats::Script;
 // Kinds of tasks.
 constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
 constexpr std::uint32_t kScriptTask = 0, kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
+// The scripts that a call starts, one in a mission; of those that fire, those that do so round the place, and those of things that fly a way.
+constexpr std::array<std::uint32_t, 4> kCalls{0x6DD5113E, 0x0332B307, 0x1967481B, 0xAD2C1AA5};
+constexpr std::array<std::uint32_t, 2> kStrikes{0x0332B307, 0xAD2C1AA5};
+constexpr std::array<std::uint32_t, 3> kMoving{0x6DD5113E, 0xE513C680, 0xDCBBC159};
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5, kAlert = 7;
 
@@ -103,6 +107,10 @@ public:
 			const float seconds = std::bit_cast<float>(operand(command, 3));
 			pause = seconds > 0 && seconds < kLongestPlay ? static_cast<std::uint32_t>(std::ceil(seconds / rules::kStep)) : 0;
 			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		if (command.is(Op::Fire)) {
+			fire(script, command);
 			return Done::Yes;
 		}
 		if (command.is(Op::Say)) {
@@ -225,6 +233,7 @@ public:
 private:
 	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr float kLongestPlay = 60;  // seconds
+	static constexpr float kFarthestFired = 1000, kAbove = 100;
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
 
@@ -364,6 +373,29 @@ private:
 			mind.plan = 0;
 		}
 		return Done::Yes;
+	}
+
+	// docs/re/gameplay-missions.md: only of what was called in, as where else things are fired is not known.
+	void fire(const Script &script, const Command &command) {
+		const bool strike = std::ranges::contains(kStrikes, script.name), moves = std::ranges::contains(kMoving, script.name);
+		const std::uint32_t symbol = operand(command, 0) >> 16;
+		const std::array<float, 2> off{std::bit_cast<float>(operand(command, 4)), std::bit_cast<float>(operand(command, 6))};
+		if ((!strike && !moves) || command.operands.size() < 7 || symbol >= script.symbols.size() || !(std::abs(off[0]) <= kFarthestFired && std::abs(off[1]) <= kFarthestFired) || state_->fired.size() >= kMostFired) {
+			++(*skipped_)[command.number];
+			return;
+		}
+		Vector at = state_->called.place;
+		at[0] += off[0];
+		at[2] += off[1];
+		if (moves) {
+			// As even over a round place as it gets.
+			const float far = rules::kScattered * std::sqrt(chance(state_->random)), way = 2 * rules::kHalfTurn * chance(state_->random);
+			at[0] += far * std::sin(way);
+			at[2] += far * std::cos(way);
+		}
+		const auto support = ground_ == nullptr ? std::nullopt : ground_->support(at[0], at[2], at[1] + kAbove);
+		at[1] = support ? support->feet : at[1];
+		state_->fired.push_back({script.symbols[symbol], at});
 	}
 
 	// A cell near a place where nobody is or goes to. Which one is ours.
@@ -838,6 +870,34 @@ void begin(const Story &story, State &state) {
 	runner.load(state.scripts);
 	state.done = state.lost = state.mateDown = 0;
 	state.failure = Failure::None;
+}
+
+std::optional<std::uint32_t> strikeOf(const Story &story) {
+	for (const std::uint32_t name : kCalls) {
+		if (std::ranges::contains(story.program.scripts, name, &Script::name)) {
+			return name;
+		}
+	}
+	return std::nullopt;
+}
+
+bool underSky(const Story &story, const Vector &place) {
+	return std::ranges::any_of(story.regions.skies, [&](const formats::Regions::Sky &sky) {
+		const float x = std::floor((place[0] - sky.low[0]) / formats::Regions::kCell), z = std::floor((place[2] - sky.low[1]) / formats::Regions::kCell);
+		if (!(x >= 0 && z >= 0 && x < static_cast<float>(sky.width) && z < static_cast<float>(sky.depth))) {
+			return false;
+		}
+		const std::size_t at = static_cast<std::size_t>(z) * sky.width + static_cast<std::size_t>(x);
+		return at < sky.open.size() && sky.open[at];
+	});
+}
+
+void callStrike(const Story &story, State &state, const Vector &place) {
+	const auto name = strikeOf(story);
+	if (name) {
+		state.called.place = place;
+		(void)script::Runner(story.program).start(state.scripts, *name);
+	}
 }
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }

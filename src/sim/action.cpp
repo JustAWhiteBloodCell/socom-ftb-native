@@ -433,6 +433,28 @@ std::set<std::uint32_t> gone(const Story &story, const State &state) {
 	return out;
 }
 
+// Through the binoculars, for as long as the button is held.
+void call(const Ground &ground, const Story &story, State &state, bool held) {
+	Called &called = state.called;
+	Player &player = state.player;
+	if (called.held < 0) {
+		called.held = std::min(called.held + rules::kStep, 0.0f);
+		return;
+	}
+	const auto aimed = held && player.binoculars && player.health > 0 && called.strikes > 0 && strikeOf(story) ? aimedAt(ground, player, rules::kCallReach) : std::nullopt;
+	if (!aimed || !underSky(story, aimed->at)) {
+		called.held = 0;
+		return;
+	}
+	called.held += rules::kStep;
+	if (called.held >= rules::kCalling) {
+		--called.strikes;
+		called.held = -rules::kCallsAgain;
+		player.binoculars = player.freeLook = false;
+		callStrike(story, state, aimed->at);
+	}
+}
+
 void act(const Ground &ground, const Story &story, State &state, const Input &raw) {
 	Player &player = state.player;
 	for (Charge &charge : state.charges) {
@@ -474,6 +496,7 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 	const bool circle = raw.circle && !player.heldCircle && !open;
 	player.heldCircle = raw.circle;
 
+	call(ground, story, state, raw.fire && !open);
 	if (player.acting != Act::None) {
 		const float before = player.actingLeft;
 		player.actingLeft -= rules::kStep;

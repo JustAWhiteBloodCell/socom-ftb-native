@@ -216,6 +216,18 @@ void fields(Archive &archive, S &state) {
 		}
 		archive(satchel.left);
 	}
+	archive(state.called.strikes);
+	archive(state.called.held);
+	for (auto &value : state.called.place) {
+		archive(value);
+	}
+	archive.length(state.fired, kMostFired);
+	for (auto &fired : state.fired) {
+		archive(fired.weapon);
+		for (auto &value : fired.place) {
+			archive(value);
+		}
+	}
 	archive.length(state.clouds, kMostClouds);
 	for (auto &cloud : state.clouds) {
 		for (auto &value : cloud.at) {

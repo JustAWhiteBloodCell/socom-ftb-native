@@ -254,6 +254,22 @@ struct Turned {
 	bool operator==(const Turned &) const = default;
 };
 
+// What is called in through the binoculars. docs/re/gameplay-missions.md
+struct Called {
+	std::uint8_t strikes = 1;  // that are left; one is there with nothing bought
+	float held = 0;            // for how long the button has been; below 0 until it can be again
+	Vector place{};            // of the last one
+	bool operator==(const Called &) const = default;
+};
+
+// What scripts fire, in the step after.
+struct Fired {
+	std::uint32_t weapon = 0;  // by its name
+	Vector place{};
+	bool operator==(const Fired &) const = default;
+};
+inline constexpr std::size_t kMostFired = 64;
+
 struct State {
 	std::uint64_t tick = 0;
 	Player player;
@@ -274,6 +290,8 @@ struct State {
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
 	std::vector<Switched> switched;                    // by node
+	Called called;
+	std::vector<Fired> fired;
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;
 };

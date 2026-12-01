@@ -51,6 +51,11 @@ struct Sounded {
 };
 inline constexpr std::size_t kMostSounded = 32;  // of a step
 
+// The script of a mission's air strikes, if it has any; whether one can be called to a place; and calls it.
+[[nodiscard]] std::optional<std::uint32_t> strikeOf(const Story &story);
+[[nodiscard]] bool underSky(const Story &story, const Vector &place);
+void callStrike(const Story &story, State &state, const Vector &place);
+
 // Gives a state the variables and scripts of a story that begins. Its people must be there.
 void begin(const Story &story, State &state);
 

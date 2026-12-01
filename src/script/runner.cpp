@@ -19,6 +19,7 @@ constexpr std::uint32_t kValue = 0xFFFFFF;       // the bits of a variable
 constexpr std::size_t kMostThreads = 1024, kMostVariables = 16384;
 constexpr std::uint32_t kMostCommands = 20'000;  // of one block in one step
 constexpr std::uint32_t kLongestWait = 60 * 60 * 24;
+constexpr std::uint32_t kThis = 0xFEEE8227;  // CRC-32 of "this"
 constexpr std::uint32_t kMagic = 0x53435253;  // "SRCS"
 constexpr std::uint32_t kVersion = 4;
 
@@ -142,7 +143,8 @@ private:
 		case Op::CallAnimation: return call(c);
 		case Op::StopAnimation:
 			if (const auto name = symbol(script_, operand(c, 0))) {
-				const auto number = find(*name);
+				// Its own goes by that name.
+				const auto number = *name == kThis ? std::optional(thread_.script) : find(*name);
 				if (number) {
 					stopped.push_back(*number);
 					std::erase_if(called, [&](const Thread &one) { return one.script == *number; });

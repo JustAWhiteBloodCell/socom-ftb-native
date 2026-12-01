@@ -408,6 +408,23 @@ void testGrenades() {
 		return sum / 40;
 	};
 	check(lost(15, ground) > 0.99f, "near by it kills");
+	// What scripts fire goes off there, if it is known.
+	Arsenal bombs = arsenal;
+	bombs.bombs[55].points = 5000;
+	bombs.bombs[55].radius = 150;
+	for (const auto &[weapon, away, dead] : {std::tuple{55u, 140.0f, true}, {55u, 170.0f, false}, {56u, 10.0f, false}}) {
+		State one = scene(ground, arsenal, 500);
+		Person strong;
+		strong.type = kEnemy;
+		strong.asleep = false;
+		strong.position = {away, 0, 100};
+		strong.parts = arsenal.bodies.at(kEnemy).whole;
+		one.people = {strong};
+		one.player.position = {0, 0, -1000};
+		one.fired = {{weapon, {0, 0, 100}}};
+		step(ground, bombs, one, {});
+		check((one.people[0].health <= 0) == dead && one.fired.empty() && one.blasts.size() == (weapon == 55 ? 1u : 0u), "a bomb");
+	}
 	const auto blown = [&](float yaw, bool known, int count) {
 		Arsenal with = arsenal;
 		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1]}) {

@@ -70,7 +70,7 @@ every frame, end; 0 for none). Any name can be checked by hashing. All 172 names
 | 30 | EXPRESSION | Joins conditions (below) | confirmed |
 | 32 | CALL_ANIMATION | Byte 3 of word 4 is the symbol of a script, which starts on the next frame. Flag 200 in that word makes the caller wait until it is over; without it (0 and 4 seen) both go on | confirmed |
 | 31 | BREAK | Leaves the WHILE it is in, also out of an IF in it | confirmed |
-| 33 | STOP_ANIMATION | Operand: a symbol. Ends the script of that name that runs; a later call starts it again | confirmed |
+| 33 | STOP_ANIMATION | Operand: a symbol. Ends the script of that name that runs; a later call starts it again. FEEE8227, the CRC-32 of `this`, in 309 of 509 in the missions, is the script itself, with all its blocks, also one that loops for ever | confirmed; `this` one-off, the script of an air strike: 5 in its word and those of its blocks 16.5 s after, 4 before |
 | 36 | INVALIDATE_ANIMATION | Operand: a symbol. The script does not start when called; one that runs goes on | confirmed |
 | 14 | OBJECT_ACTIVE_STATE | Operand: an object of the animation in the high half (below; F9 and FA are the animation itself), in the low half 0 to hide it and 1 to show it | confirmed for one object |
 | 37, 38 | CALL_SEQUENCE, STOP_SEQUENCE | Operand: a symbol that names a block of the same animation: 2,008 of 2,011 calls and all 129 stops | confirmed for calls by the checker, the 3 exceptions are unexplained |

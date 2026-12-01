@@ -1147,7 +1147,7 @@ std::vector<std::byte> entryOf() {
 		put(out, at + 0x160, here(0x170));
 		put(out, at + 0x170 + 0x64, here(0x1E0));
 		put(out, at + 0x170 + 0x68, here(0x1F0));
-		const std::array<std::uint32_t, 4> cells{3u << 27 | 11u << 10 | 5, 10u << 10 | 0xFF, 31u << 27 | 0xFF, 1u << 27 | 1u << 10};
+		const std::array<std::uint32_t, 4> cells{3u << 27 | 11u << 10 | 5, 10u << 10 | 0xFF, 31u << 27 | 0xFF, 1u << 27 | 1u << 26 | 1u << 10};
 		for (std::size_t i = 0; i < 4; ++i) {
 			put(out, at + 0x1E0 + 4 * i, cells[i]);
 		}
@@ -1176,6 +1176,7 @@ void testGrid() {
 		constexpr std::uint8_t kNo = formats::AiGrid::kBlocked;
 		check(map.at(0, 0) == kNo && map.at(1, 0) == 3 && map.at(2, 0) == kNo && map.at(0, 1) == kNo && map.at(1, 1) == 1 && map.at(2, 1) == kNo, "its cells");
 		check(map.kindAt(1, 0) == 11 && map.kindAt(1, 1) == 1 && map.kindAt(2, 0) == 10 && map.kindAt(0, 0) == 10 && map.kindAt(0, 9) == 10, "and their kinds");
+		check(!map.roofedAt(1, 0) && map.roofedAt(1, 1) && map.roofedAt(0, 0) && map.roofedAt(0, 9) && map.roofedAt(-1, 0), "and roofs");
 		check(map.at(-1, 0) == kNo && map.at(0, -1) == kNo && map.at(0, 2) == kNo && map.at(3, 0) == kNo, "and none beside them");
 	}
 	for (std::size_t size = 0; size < entry.size(); ++size) {

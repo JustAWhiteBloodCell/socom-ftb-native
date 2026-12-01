@@ -127,6 +127,13 @@ struct Regions {
 		std::vector<std::array<float, 2>> points;  // along x and z
 		bool operator==(const Route &) const = default;
 	};
+	// Where there is sky, by the cells of a map of ways: what is called from the air comes there. Not of the entry.
+	struct Sky {
+		std::array<float, 2> low{};  // along x and z
+		std::uint32_t width = 0, depth = 0;
+		std::vector<bool> open;      // row after row
+	};
+	std::vector<Sky> skies = {};
 	static constexpr float kCell = 10;
 	std::vector<Map> maps;
 	std::vector<Region> regions;

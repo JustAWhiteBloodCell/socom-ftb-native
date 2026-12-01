@@ -51,6 +51,11 @@ std::uint8_t AiGrid::Map::kindAt(std::int64_t x, std::int64_t z) const {
 	return index ? kinds[*index] : kNoKind;
 }
 
+bool AiGrid::Map::roofedAt(std::int64_t x, std::int64_t z) const {
+	const auto index = indexOf(x, z);
+	return !index || roofed[*index];
+}
+
 std::expected<AiGrid, disc::Error> parseAiGrid(std::span<const std::byte> entry) {
 	if (entry.size() < kOffsets) {
 		return std::unexpected(corrupt("shorter than its header"));
@@ -105,6 +110,7 @@ std::expected<AiGrid, disc::Error> parseAiGrid(std::span<const std::byte> entry)
 			const std::uint32_t word = le32(entry, start + kWord * k);
 			map.cells.push_back((word & 0xFF) == 0xFF ? AiGrid::kBlocked : static_cast<std::uint8_t>(word >> 27));
 			map.kinds.push_back(static_cast<std::uint8_t>(word >> 10 & 15));
+			map.roofed.push_back((word >> 26 & 1) != 0);
 		}
 		out.maps.push_back(std::move(map));
 	}

@@ -554,6 +554,63 @@ void testUsing() {
 	check(kept.size() == 2 && kept[0].variable == 302 && kept[1].node == 3, "what means something");
 }
 
+void testCalling() {
+	constexpr std::uint32_t kBombs = 0x0332B307;
+	World w;
+	formats::Script script{kBombs, false, {0, 77}, {}};
+	script.blocks = {{1, true, {{static_cast<std::uint16_t>(formats::Op::Fire), {1u << 16, 0xF9, 0, 0, 0, 0, 0, 0}, {}, 0, 0}}}};
+	w.of.program.scripts = {script};
+	w.of.regions.skies = {{{-2000, -2000}, 400, 400, std::vector<bool>(160'000, true)}};
+	Input open, fire;
+	open.mode = fire.fire = true;
+	const auto look = [&] {
+		w.restart();
+		w.run(open, 25);
+		Input triangle = open;
+		triangle.stance = true;
+		w.run(triangle, 2);
+		w.run({}, 2);
+		w.state.player.pitch = -0.1f;
+	};
+	look();
+	w.run(fire, 100);
+	check(w.state.called.held > 1.6f && w.state.called.held < 1.7f && w.state.called.strikes == 1, "for as long as it is held");
+	w.run({}, 1);
+	check(w.state.called.held == 0 && w.state.player.binoculars, "let go of it begins anew");
+	w.run(fire, 182);
+	check(w.state.called.strikes == 0 && w.state.called.held < -16.9f && !w.state.player.binoculars && !w.state.player.freeLook, "called");
+	check(w.state.called.place[2] > 50 && std::abs(w.state.called.place[1]) < 1, "to where one looks");
+	w.run({}, 1);
+	check(w.state.called.strikes == 0, "once");
+	look();
+	w.state.called.strikes = 0;
+	w.run(fire, 200);
+	check(w.state.called.held == 0, "there is none");
+	look();
+	w.state.called.held = -0.5f;
+	w.run(fire, 20);
+	check(w.state.called.held < 0, "not so soon again");
+	w.run(fire, 20);
+	check(w.state.called.held > 0, "but then");
+	look();
+	w.of.regions.skies[0].open.assign(160'000, false);
+	w.run(fire, 200);
+	check(w.state.called.strikes == 1 && w.state.called.held == 0, "not under a roof");
+	w.of.regions.skies[0].open.assign(160'000, true);
+	look();
+	w.state.player.pitch = 0.5f;
+	w.run(fire, 200);
+	check(w.state.called.strikes == 1, "nor to the sky");
+	look();
+	w.of.program.scripts.clear();
+	w.run(fire, 200);
+	check(w.state.called.strikes == 1, "nor where a mission has none");
+	w.of.program.scripts = {script};
+	w.restart();
+	w.run(fire, 200);
+	check(w.state.called.strikes == 1 && w.state.called.held == 0, "nor without the binoculars");
+}
+
 void testPhotos() {
 	World w;
 	Input open;
@@ -690,6 +747,7 @@ int main() {
 	testFinding();
 	testCharges();
 	testUsing();
+	testCalling();
 	testPhotos();
 	testRuns();
 	return failures == 0 ? 0 : 1;

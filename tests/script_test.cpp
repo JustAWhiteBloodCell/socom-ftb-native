@@ -397,6 +397,16 @@ void testCalls() {
 		check(run.value(kA) == 1 && run.value(kB) == 0 && run.state.threads.empty(), "stops itself");
 	}
 	{
+		// By the name "this", which none has, with a block that goes on for ever.
+		Run run({{kFirst, {{kA, 0x102, {frames(3), make(Op::StopAnimation, {kExtra}), valve(kC, 1)}}, {kB, 0x102, {during({}), valve(kB, 1, kAdd), kEndWhile}}}, false}});
+		run.program.scripts[0].symbols[kExtra] = 0xFEEE8227;
+		run.runner.start(run.state, hash(kFirst));
+		run.step(2);
+		check(run.state.threads.size() == 2, "both blocks run");
+		run.step(5);
+		check(run.state.threads.empty() && run.value(kC) == 0, "stops itself, whole, as this");
+	}
+	{
 		Run run({{kFirst, {{kA, 0x102, {make(Op::CallSequence, {kExtra}), frames(2), make(Op::StopSequence, {kExtra}), valve(kC, 1)}}, {kExtra, 0x104, {during({}), valve(kB, 1, kAdd), kEndWhile}},
 						  {kB, 0x102, {valve(kA, 1)}}}, false}});
 		run.runner.start(run.state, hash(kFirst));

@@ -362,14 +362,18 @@ with the script command and the player was kept alive and put from place to plac
 | For a strike and a drop it is the same | confirmed, 24 of 24 |
 | Too near is no reason: 23 away was taken | one-off |
 | **Four kinds**, by the variable `ui_maAirstrikeType` that each mission sets: 1 in VILLA, DAM, AIRPORT and OLYMPIC_CAMP, 2 in HEROIN_COMPLEX, the villages, WATER_RIG, FORT and SOVIET_BASE, 3 in MOUNTAIN and POPPY_FIELD, 4 in RIVERBED and BORDER_TOWN | confirmed static |
-| Each mission has one script of these: 6DD5113E with kind 1, 2705DE09 with 2 and 3, AD2C1AA5 with 4. Command 40 (FIRE_WEAPON) in it names the weapon, an object and where from it, in the fifth to seventh operand | static; that it is started by the call one-off, kinds 1 and 2 |
+| Each mission has one script of these: 6DD5113E with kind 1, 0332B307 with 2, 1967481B with 3 (and in FORT, whose variable says 2), which calls E513C680, and AD2C1AA5 with 4. Command 40 (FIRE_WEAPON) in it names the weapon, an object and where from it, in the fifth to seventh operand | static; that it is started by the call one-off, kinds 1 and 2 |
 | Kind 1 waits 6 s and fires every 0.1 s, 80 times, as its object goes along a path; kind 2 fires 18 times in two rounds 2 s apart: at the target, 80 from it on four sides and 150 to both at four corners, and then at four corners of 80 and 150 on four sides. Kind 4 the same, some frames apart | the times of kind 1 confirmed (5.9 to 14.4 s after); the rest read |
 | The weapons are 4B71CF1B and ADC93C65, whose ammunition is the same: blast 10,000 and radius 150 ([weapons.md](weapons.md)) | confirmed static |
 | Enemies put round the target, dead of kind 1: 6 of 7 at 60, 7 of 8 at 120, 4 of 8 at 180, 0 of 6 at 240, 0 of 5 at 320, between 6.2 and 8 s after the call | confirmed |
 | Kind 2, with enemies on uneven ground: some of those at 60 to 240 from 5.7 s on, more at 8.1 s, none at 320 | one-off |
 | The teammate, some 200 away, went down, and then the mission had failed for that | one-off, seen |
 | A drop: the armory opens over the picture 16 to 18 s after the call, though the player was 200 from the target; there is a crate (a node), and a use in ACTN for it | one-off, seen; the crate was not looked at |
+| Nowhere in HEROIN_COMPLEX: all its cells have bit 26, 49,008 of 49,016 | static |
 | How strikes are refused in other ways, whether bought ones add up, and what weather does | unknown |
+
+In the engine: strikes, not drops. Where those with a path of their own land is within 80 of the target, as even as by chance (ours), and what a bomb does to whom is by the rule of grenades with its own radius (ours).
+All 14 missions have their script fire in it: 86 times from 6.0 s on with kind 1, 18 times from 1.6 s with kind 4, 10 times from 4.6 s with kind 3, and 18 from 4.6 s with kind 2, where the game's first were dead at 5.7 s. The sky is asked of the first map of cells only.
 
 ## Dynamic missions
 

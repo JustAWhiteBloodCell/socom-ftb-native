@@ -840,6 +840,57 @@ void testSays() {
 	check(run(cut).heard.empty() && run(made(Op::Say, {0, 0x20220})).heard.empty() && run(made(Op::Say)).heard.empty(), "odd operands");
 }
 
+void testStrikes() {
+	constexpr std::uint32_t kGunship = 0x6DD5113E, kBombs = 0x0332B307;
+	const auto fire = [](float x, float z, std::uint32_t symbol = 5) { return made(Op::Fire, {symbol << 16 | 1, 0xF9, 0, 0, bits(x), 0, bits(z), 0x80000000}); };
+	const auto storyWith = [&](std::uint32_t name, const Code &code) {
+		sim::Story story = storyOf();
+		story.program.scripts[0].name = name;
+		story.program.scripts[0].starts = false;
+		story.program.scripts[0].blocks = {{10, true, code}};
+		return story;
+	};
+	const std::vector<formats::CollisionPolygon> flat{{{{-900, 0, -900}, {-900, 0, 900}, {900, 0, 900}, {900, 0, -900}}, 12}};
+	const sim::Ground floor(flat);
+	const auto after = [&](const sim::Story &story, sim::Skipped &skipped, std::uint64_t random = 1) {
+		sim::State state;
+		state.random = random;
+		sim::begin(story, state);
+		sim::callStrike(story, state, {100, 20, 200});
+		sim::step(story, state, skipped, &floor);
+		sim::step(story, state, skipped, &floor);
+		return state;
+	};
+	sim::Skipped skipped;
+	const sim::Story bombs = storyWith(kBombs, fire(0, 0) + fire(80, -150));
+	check(sim::strikeOf(bombs) == kBombs && !sim::strikeOf(storyWith(7, {})), "a mission has a script for it, or none");
+	check(after(bombs, skipped).fired == std::vector<sim::Fired>{{105, {100, 0, 200}}, {105, {180, 0, 50}}}, "round the place, on the ground");
+	check(after(storyWith(7, fire(0, 0)), skipped).fired.empty() && skipped.empty(), "nothing is called without one");
+	std::set<std::pair<float, float>> places;
+	for (std::uint64_t random = 1; random < 30; ++random) {
+		const sim::State state = after(storyWith(kGunship, fire(0, 0)), skipped, random * 0x9E3779B97F4A7C15);
+		check(state.fired.size() == 1 && std::hypot(state.fired[0].place[0] - 100, state.fired[0].place[2] - 200) <= sim::rules::kScattered, "near it, as its way is not there");
+		places.emplace(state.fired[0].place[0], state.fired[0].place[2]);
+	}
+	check(places.size() > 20, "at places of their own");
+	for (const Code &odd : {fire(5000, 0), fire(std::numeric_limits<float>::quiet_NaN(), 0), fire(0, 0, 99), made(Op::Fire)}) {
+		check(after(storyWith(kBombs, odd), skipped).fired.empty(), "odd operands");
+	}
+	check(skipped[0x40] == 4, "are counted");
+	Code many;
+	for (std::size_t i = 0; i < sim::kMostFired + 5; ++i) {
+		many = many + fire(0, 0);
+	}
+	check(after(storyWith(kBombs, many), skipped).fired.size() == sim::kMostFired, "no more than so many");
+	sim::Story under = storyOf();
+	check(!sim::underSky(under, {0, 0, 0}), "no sky is known");
+	under.regions.skies = {{{-10, -10}, 2, 2, {true, false, false, true}}};
+	check(sim::underSky(under, {-5, 99, -5}) && !sim::underSky(under, {5, 0, -5}) && !sim::underSky(under, {-5, 0, 5}) && sim::underSky(under, {5, 0, 5}), "of its cell");
+	check(!sim::underSky(under, {15, 0, 5}) && !sim::underSky(under, {-15, 0, -5}) && !sim::underSky(under, {std::numeric_limits<float>::quiet_NaN(), 0, 0}), "or of none");
+	under.regions.skies[0].open = {true};
+	check(!sim::underSky(under, {5, 0, 5}), "too few cells");
+}
+
 void testCounts() {
 	constexpr std::uint32_t kCounts = 0x766D9AA6, kShares = 8;
 	sim::Story story = storyOf();
@@ -1000,6 +1051,7 @@ int main() {
 	testEarning();
 	testCharacters();
 	testSays();
+	testStrikes();
 	testCounts();
 	testGoTo();
 	testTold();
