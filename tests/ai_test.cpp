@@ -42,7 +42,7 @@ Ground flat(float wall = 0) {
 Arsenal makeArsenal() {
 	Arsenal out;
 	out.player = {{7, 7, 7, 210, 7, 7}, {}, false, {}};
-	const Arsenal::Gun gun{42, 450, 800, 0.1f};
+	const Arsenal::Gun gun{42, 450, 800, 0.1f, 0};
 	out.bodies[kGuard] = {{7, 7, 7, 140, 7, 7}, {}, true, gun};
 	out.bodies[kVillager] = {{7, 7, 7, 140, 7, 7}, {}, false, {}};
 	out.bodies[kUnarmed] = {{7, 7, 7, 140, 7, 7}, {}, true, {}};
@@ -577,11 +577,42 @@ void testReeling() {
 	check(shots(0) > 0 && shots(100) == 0, "who has been hit does not shoot");
 }
 
+void testReloading() {
+	const Ground open = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kGuard].gun->rounds = 5;
+	arsenal.falls = {{129, 1.6f, {}}, {128, 1.9f, {}}};
+	State state = scene(open, {someone(0, 60, 180)});
+	std::vector<int> shots;
+	int shown = 0;
+	for (int i = 0; i < 1800 && shots.size() < 11; ++i) {
+		state.shots.clear();
+		state.player.health = 1;
+		think(open, kNowhere, arsenal, state);
+		// As the combat's step does.
+		Person &one = state.people[0];
+		one.reels = std::max(one.reels - rules::kStep, 0.0f);
+		one.flinch = one.reels > 0 ? one.flinch : 0;
+		for (std::size_t n = 0; n < state.shots.size(); ++n) {
+			shots.push_back(i);
+		}
+		shown += state.people[0].flinch == 128 ? 1 : 0;
+		check(!state.people[0].mind.alarmed || state.people[0].mind.going || state.people[0].stance == Stance::Crouching, "who fights crouches");
+		check(state.people[0].reels <= 0 || state.shots.size() <= 1, "no shot meanwhile");
+	}
+	check(shots.size() == 11 && shots[5] - shots[4] >= 96 && shots[10] - shots[9] >= 96, "after five rounds nothing is fired for 1.6 s");
+	check(shown > 150 && shown < 200, "which is seen, crouching");
+	state.people[0].mind.alarmed = false;
+	state.player.health = 0;
+	think(open, kNowhere, arsenal, state);
+	check(state.people[0].reels > 0 || state.people[0].stance == Stance::Standing, "and stands again after the fight");
+}
+
 void testMate() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground open = flat();
 	Arsenal arsenal = makeArsenal();
-	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f}};
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
 	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
 	// Beside the player, who looks along +z.
 	const auto begin = [&](std::vector<Person> others = {}) {
@@ -993,6 +1024,7 @@ int main() {
 	testAwake();
 	testPatrols();
 	testReeling();
+	testReloading();
 	testMate();
 	testFriends();
 	testSight();

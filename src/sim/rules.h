@@ -106,6 +106,7 @@ inline constexpr float kTheirInterval = 0.1f, kBetweenBursts = 1.4f, kBetweenBur
 inline constexpr std::array<float, 3> kMiddles{13.5f, 9, 4};
 inline constexpr float kTheirEyes = 18.5f, kTheirMuzzle = 16;
 inline constexpr float kForgets = 20, kFight = 300, kAims = 10 * 0.0174533f;
+inline constexpr float kTheirReload = 1.6f;
 inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
 inline constexpr float kTheirRun = 69;
 inline constexpr std::int32_t kFightNearest = 5, kFightFarthest = 10;  // cells

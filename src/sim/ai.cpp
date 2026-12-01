@@ -198,6 +198,19 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &p
 	shots.push_back({from, to, hit ? foe.who : kNobody, static_cast<std::uint32_t>(&person - state.people.data())});
 }
 
+// After a shot: what is empty is filled again at once, and takes a while.
+void reload(const Arsenal &arsenal, Person &person, const Arsenal::Gun &gun) {
+	if (gun.rounds == 0 || ++person.mind.fired < gun.rounds) {
+		return;
+	}
+	person.mind.fired = 0;
+	person.mind.burst = 0;
+	const std::uint16_t clip = kTheirReloads[person.stance == Stance::Crouching ? 1 : 0];
+	person.flinch = std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip) ? clip : std::uint16_t{0};
+	person.flinched = 0;
+	person.reels = rules::kTheirReload;
+}
+
 // Who sees someone fall turns round a while later.
 void fallen(const Ground &ground, const Arsenal &arsenal, State &state) {
 	for (Person &person : state.people) {
@@ -638,9 +651,16 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		} else if (!mind.alarmed) {
 			mind.going = false;
 		}
+		// They fight crouching, and run upright.
+		if (mind.going || !mind.alarmed) {
+			person.stance = Stance::Standing;
+		} else if (sees && gun) {
+			person.stance = Stance::Crouching;
+		}
 		turn(person);
 		if (mind.alarmed && sees && !mind.going && gun && mind.wait <= 0 && aims(person, *foe) && shots.size() + state.shots.size() < kMostShots && (!against || state.player.health > 0)) {
 			shoot(ground, arsenal, state, person, *gun, *foe, shots, foe->who != kThePlayer && foe->who != mate);
+			reload(arsenal, person, *gun);
 		}
 	}
 	if (mate < state.people.size()) {

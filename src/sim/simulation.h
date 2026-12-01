@@ -132,6 +132,7 @@ struct Mind {
 	std::uint32_t plants = 0;       // and to plant a satchel there, at the node of this hash
 	float planting = 0;             // how long until it is, once there
 	bool fled = false;              // has run from one
+	std::uint16_t fired = 0;        // rounds of their magazine
 	bool operator==(const Mind &) const = default;
 };
 

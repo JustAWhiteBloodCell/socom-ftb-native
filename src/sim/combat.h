@@ -15,6 +15,7 @@ struct Arsenal {
 		float points = 0;  // of a shot near by
 		float effective = 0, farthest = 0;
 		float interval = 0;
+		std::uint16_t rounds = 0;  // that a magazine takes, or 0 if it is never empty
 		[[nodiscard]] float pointsAt(float distance) const;
 		bool operator==(const Gun &) const = default;
 	};
@@ -67,6 +68,8 @@ inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 39
 // Those that hits on heads and limbs have people do who stand.
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 // Of whom a grenade dazzles.
+// Filling a magazine, standing and crouching.
+inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
 inline constexpr std::uint16_t kCowers = 292;
 // Of whom gas reaches, before they give up.
 inline constexpr std::uint16_t kCoughs = 270;

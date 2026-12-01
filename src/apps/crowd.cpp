@@ -46,6 +46,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
 	numbers.insert(sim::kCowers);
 	numbers.insert(sim::kCoughs);
+	numbers.insert(sim::kTheirReloads.begin(), sim::kTheirReloads.end());
 	numbers.insert(sim::kFlinches.begin(), sim::kFlinches.end());
 	numbers.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
 	for (const std::uint16_t number : numbers) {
@@ -132,7 +133,8 @@ std::optional<Character::Muzzle> Crowd::muzzle(const sim::Person &person) const 
 	sim::Player at;
 	at.position = person.position;
 	at.yaw = person.yaw;
-	return found->second.muzzle(at);
+	const auto low = crouching_.find(person.type);
+	return (poseOf(person, fall_) == Pose::Crouching && low != crouching_.end() ? low : found)->second.muzzle(at);
 }
 
 bool Crowd::inSight(const sim::Person &person, const sim::Vector &eye, float yaw, float range) {

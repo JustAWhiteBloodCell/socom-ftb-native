@@ -593,7 +593,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			// The first is what they hold.
 			const auto found = std::ranges::find(firearms.weapons, type.items.front(), &formats::Firearm::name);
 			if (found != firearms.weapons.end() && found->ammunition < firearms.ammunition.size() && found->interval > 0 && found->sort != formats::kGrenade && found->sort != formats::kEquipment) {
-				gun = {rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage, found->effective, found->farthest, found->interval};
+				gun = {rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage, found->effective, found->farthest, found->interval, found->rounds};
 			}
 		}
 		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty(), gun});
@@ -674,7 +674,7 @@ float Arsenal::Gun::pointsAt(float distance) const {
 
 float pointsAt(const Arsenal &arsenal, const Player &player, float distance) {
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
-	return Arsenal::Gun{player.second ? arsenal.secondDamage : arsenal.damage, weapon.effective, weapon.farthest, weapon.interval}.pointsAt(distance);
+	return Arsenal::Gun{player.second ? arsenal.secondDamage : arsenal.damage, weapon.effective, weapon.farthest, weapon.interval, weapon.rounds}.pointsAt(distance);
 }
 
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points) { hurtBody(body, person, part, points); }

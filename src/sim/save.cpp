@@ -145,6 +145,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.plants);
 		archive(person.mind.planting);
 		archive(person.mind.fled);
+		archive(person.mind.fired);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
