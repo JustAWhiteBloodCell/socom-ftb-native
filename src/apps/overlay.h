@@ -39,6 +39,8 @@ struct Flat {
 // Lines of text on a dark panel at the top left, in pixels of the PSP's screen. Small letters are shown as capitals, and what
 // there is no sign for as a box.
 [[nodiscard]] Flat layOut(const std::vector<std::string> &lines);
+// Which of them is there, if one is. A line goes as far as its letters.
+[[nodiscard]] std::optional<std::size_t> lineAt(const std::vector<std::string> &lines, float x, float y);
 
 // Black over everything. seconds: since it was told that the mission has failed. The end is all black.
 [[nodiscard]] Flat darken(float seconds);

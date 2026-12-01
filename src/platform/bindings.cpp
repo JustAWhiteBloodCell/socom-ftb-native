@@ -428,7 +428,7 @@ std::string_view nameOf(Action action, Scheme scheme) {
 	case Action::Slow: return "Half speed";
 	case Action::Normal: return "Normal speed";
 	case Action::Fast: return "Double speed";
-	case Action::Quit: return "Quit";
+	case Action::Quit: return "Quit (asks first)";
 	case Action::Up: return "Pages: up";
 	case Action::Down: return "Pages: down";
 	case Action::PageLeft: return "Pages: left";

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../src/apps/hud_input.h"
+#include "../src/apps/leaving.h"
 #include "../src/apps/menu_input.h"
 #include "../src/apps/overlay.h"
 #include "platform/controls.h"
@@ -556,6 +557,74 @@ void testMenus() {
 	}
 }
 
+void testLeaving() {
+	using apps::Leaving;
+	using Quit = Leaving::Quit;
+	const std::vector<std::string> what{"Quit?", "All is lost."};
+	// What a program does: the layout says that a key quits, and then the question has the events. How it ended.
+	enum class End { Asked, Stayed, Left };
+	auto controls = platform::Controls::create(Layout(Scheme::Modern));
+	const auto run = [&](std::vector<SDL_Event> events, bool asks = true, bool onPage = false) {
+		Leaving leaving(asks, what);
+		SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+		for (SDL_Event event : events) {
+			check(SDL_PushEvent(&event), "pushed");
+		}
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			const auto actions = controls->handle(event);
+			if (leaving.open()) {
+				if (leaving.handle(event, std::nullopt)) {
+					return End::Left;
+				}
+			} else if (std::ranges::contains(actions, Action::Quit) && leaving.press(onPage) == Quit::Leaves) {
+				return End::Left;
+			}
+		}
+		return leaving.open() ? End::Asked : End::Stayed;
+	};
+	const SDL_Event escape = keyEvent(SDL_SCANCODE_ESCAPE, true), up = keyEvent(SDL_SCANCODE_ESCAPE, false), enter = keyEvent(SDL_SCANCODE_RETURN, true);
+	SDL_Event held = escape, heldEnter = enter;
+	held.key.repeat = heldEnter.key.repeat = true;
+	check(run({escape}) == End::Asked && run({escape, up}) == End::Asked, "quitting: one press asks");
+	check(run({enter}) == End::Stayed && run({padEvent(SDL_GAMEPAD_BUTTON_SOUTH)}) == End::Stayed, "quitting: nothing asked");
+	check(run({escape, up, escape}) == End::Stayed && run({escape, up, escape, up, escape}) == End::Asked, "quitting: pressed again, it stays");
+	check(run({escape, held, held, held}) == End::Asked && run({enter, escape, heldEnter, heldEnter}) == End::Asked, "quitting: held down, nothing answers");
+	check(run({escape, enter}) == End::Left && run({escape, keyEvent(SDL_SCANCODE_KP_ENTER, true)}) == End::Left && run({escape, padEvent(SDL_GAMEPAD_BUTTON_SOUTH)}) == End::Left, "quitting: yes");
+	check(run({escape, keyEvent(SDL_SCANCODE_BACKSPACE, true)}) == End::Stayed && run({escape, padEvent(SDL_GAMEPAD_BUTTON_EAST)}) == End::Stayed && run({escape, padEvent(SDL_GAMEPAD_BUTTON_NORTH)}) == End::Stayed && run({escape, clickEvent(SDL_BUTTON_RIGHT, true)}) == End::Stayed, "quitting: no");
+	check(run({escape, keyEvent(SDL_SCANCODE_SPACE, true), keyEvent(SDL_SCANCODE_F2, true), clickEvent(SDL_BUTTON_LEFT, true), clickEvent(SDL_BUTTON_MIDDLE, true), wheelEvent(-1), padEvent(SDL_GAMEPAD_BUTTON_START), motionEvent(9, 9)}) == End::Asked, "quitting: all else is for nothing");
+	check(run({escape, up, escape}, true, true) == End::Stayed && Leaving(false, what).press(true) == Quit::Closes, "quitting: a page is closed instead");
+	check(run({escape}, false) == End::Left && Leaving(false, what).press(false) == Quit::Leaves, "quitting: runs that are made up do not ask");
+	check(Leaving(true, what).lines().empty(), "quitting: not shown before");
+
+	Leaving asked(true, what);
+	check(asked.press(false) == Quit::Asks && asked.lines().size() > what.size(), "quitting: shown");
+	const auto lines = asked.lines();
+	check(std::ranges::all_of(lines, [](const std::string &line) { return line.size() <= 76 && std::ranges::all_of(line, [](char c) { return apps::signOf(c) != apps::signOf('\x01'); }); }), "quitting: fits");
+	// Where the pictures of the letters are, so that a click is on what is seen: the last boxes are of the last line.
+	const auto drawn = apps::layOut(lines);
+	const auto &corner = drawn.vertices[drawn.vertices.size() - 4].position;
+	const std::array last{(corner[0] + 1) / 2 * 480, (corner[1] + 1) / 2 * 272};
+	check(apps::lineAt(lines, last[0], last[1]) == lines.size() - 1 && !apps::lineAt(lines, 0, 0) && !apps::lineAt(lines, 479, last[1]) && !apps::lineAt(lines, last[0], 271) && !apps::lineAt(lines, -5, last[1]), "quitting: which line is there");
+	const SDL_Event click = clickEvent(SDL_BUTTON_LEFT, true);
+	const auto yes = static_cast<float>(std::ranges::find_if(lines, [](const std::string &line) { return line.starts_with("Yes"); }) - lines.begin());
+	const std::array onYes{20.f, 12 + 9 * yes};
+	check(!asked.handle(click, std::array{20.f, 12.f}) && !asked.handle(click, std::array{300.f, 200.f}) && !asked.handle(clickEvent(SDL_BUTTON_LEFT, false), onYes) && asked.open(), "quitting: clicks beside");
+	check(asked.handle(click, onYes) && !asked.open(), "quitting: a click on yes");
+	(void)asked.press(false);
+	check(!asked.handle(click, last) && !asked.open(), "quitting: a click on no");
+
+	// In a window of another shape than the PSP's.
+	SDL_Window *window = SDL_CreateWindow("test", 960, 744, 0);
+	SDL_Event there = click;
+	there.button.windowID = SDL_GetWindowID(window);
+	there.button.x = 480;
+	there.button.y = 372;
+	const auto at = apps::clickedAt(there);
+	check(at && std::abs((*at)[0] - 240) < 0.01f && std::abs((*at)[1] - 136) < 0.01f && !apps::clickedAt(escape) && !apps::clickedAt(click), "quitting: where a click was");
+	SDL_DestroyWindow(window);
+}
+
 }  // namespace
 
 int main() {
@@ -574,6 +643,7 @@ int main() {
 	testList();
 	testPages();
 	testMenus();
+	testLeaving();
 	SDL_Quit();
 	std::printf(failures == 0 ? "ok\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;

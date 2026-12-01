@@ -42,6 +42,7 @@ constexpr std::array kSigns{
 	Sign{'+', {0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00}}, Sign{'/', {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10}},
 	Sign{'(', {0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02}}, Sign{')', {0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08}},
 	Sign{'_', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F}}, Sign{'%', {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03}},
+	Sign{'?', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04}},
 };
 
 constexpr float kColumn = 6, kLine = 9, kMargin = 4;
@@ -119,6 +120,15 @@ Flat darken(float seconds) {
 		out.indices = {0, 1, 2, 0, 2, 3};
 	}
 	return out;
+}
+
+std::optional<std::size_t> lineAt(const std::vector<std::string> &lines, float x, float y) {
+	const float row = (y - 2 * kMargin) / kLine, column = (x - 2 * kMargin) / kColumn;
+	if (!(row >= 0) || !(row < static_cast<float>(lines.size())) || !(column >= 0)) {
+		return std::nullopt;
+	}
+	const auto at = static_cast<std::size_t>(row);
+	return column < static_cast<float>(std::min(lines[at].size(), kColumns)) ? std::optional(at) : std::nullopt;
 }
 
 Flat layOut(const std::vector<std::string> &lines) {

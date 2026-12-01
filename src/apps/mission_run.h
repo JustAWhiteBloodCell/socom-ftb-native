@@ -26,6 +26,8 @@ struct MissionOptions {
 	bool wantSound = true;
 	bool fullscreen = false;
 	bool showControls = false;
+	bool showQuestion = false;  // in the picture, as showControls
+	bool asks = true;  // before the player's key to quit ends it, unless the run is made up
 	Sounds::Volumes volumes = Sounds::kUsual;
 	hud::Page page = hud::Page::Playing;
 	platform::Scheme scheme = platform::Scheme::Modern;

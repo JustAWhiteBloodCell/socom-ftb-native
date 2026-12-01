@@ -12,6 +12,7 @@
 #include "hud_input.h"
 #include "hud_view.h"
 #include "acts.h"
+#include "leaving.h"
 #include "scenes.h"
 #include "callouts.h"
 #include "mission_music.h"
@@ -69,6 +70,11 @@ float mouseScale(const SDL_Event &event) {
 	}
 	const std::int32_t drawn = platform::letterbox({static_cast<std::uint32_t>(std::max(width, 0)), static_cast<std::uint32_t>(std::max(height, 0))}).width;
 	return drawn > 0 ? static_cast<float>(render::kPspScreen.width) / static_cast<float>(drawn) : 1;
+}
+
+// What is asked before the mission is left, and what it comes to.
+std::vector<std::string> whatIsLeft(bool alone) {
+	return alone ? std::vector<std::string>{"Quit the game?", "What you did not save is lost."} : std::vector<std::string>{"Leave the mission?", "It counts as left, and you are back in the menus."};
 }
 
 // The window may go on after the mission, so it gives back the mouse.
@@ -668,6 +674,10 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (showControls) {
 			platform::Layout usual(scheme);
 			scenery->cover(apps::layOut(platform::ControlsPage(usual).lines(platform::Device::Keyboard)));
+		} else if (options.showQuestion) {
+			apps::Leaving question(true, whatIsLeft(given == nullptr));
+			(void)question.press(false);
+			scenery->cover(apps::layOut(question.lines()));
 		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
@@ -744,6 +754,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			}
 		}
 	};
+	apps::Leaving leaving(options.asks && frames < 0 && script.empty(), whatIsLeft(given == nullptr));
 	constexpr std::uint64_t kHint = 8'000'000'000;
 	apps::HudInput pages;
 	bool wasPlaying = true;
@@ -770,6 +781,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				continue;
 			}
+			if (leaving.open()) {
+				if (leaving.handle(event, apps::clickedAt(event))) {
+					return 0;
+				}
+				continue;
+			}
 			if (hud) {
 				pages.mouse(event, hud->page(), mouseScale(event));
 			}
@@ -781,7 +798,13 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				pages.press(action);
 				switch (action) {
-				case platform::Action::Quit: return 0;
+				case platform::Action::Quit:
+					switch (leaving.press(hud && hud->page() != hud::Page::Playing)) {
+					case apps::Leaving::Quit::Closes: hud->close(); break;
+					case apps::Leaving::Quit::Asks: break;
+					case apps::Leaving::Quit::Leaves: return 0;
+					}
+					break;
 				case platform::Action::Overlay: overlay = !overlay; break;
 				case platform::Action::Hud: showHud = !showHud; break;
 				case platform::Action::Slow: speed = 0.5f; break;
@@ -837,11 +860,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
 		before = now;
 		const bool playing = !hud || hud->page() == hud::Page::Playing;
-		wasPlaying = wasPlaying && playing && !helping;
+		wasPlaying = wasPlaying && playing && !helping && !leaving.open();
 		controls->steady(state.player);
 		controls->aim(playing);
-		controls->capture(!helping && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
-		if (helping) {
+		controls->capture(!helping && !leaving.open() && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
+		if (helping || leaving.open()) {
 			owed = 0;
 		}
 		if (hud && hud->page() == hud::Page::Playing) {
@@ -973,6 +996,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		if (helping) {
 			scenery->cover(apps::layOut(controlsPage.lines()));
+		} else if (leaving.open()) {
+			scenery->cover(apps::layOut(leaving.lines()));
 		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(window->device(), *renderer, camera, speed, rate))));
 		} else if (!hinted && now - begun < kHint) {

@@ -9,6 +9,7 @@
 #include <fstream>
 
 #include "film/player.h"
+#include "leaving.h"
 #include "menu.h"
 #include "menu_input.h"
 #include "mission_run.h"
@@ -27,14 +28,14 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls|quit] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
-	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
+	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape asks whether to quit, but not with --press, --over or --frames. What the menus asked for that is not done yet is told at the end.\n"
 	"  F2 shows all of them, for the device in use, and changes them, kept in controls.conf of the data directory but not used with --press or --frames. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
 	"  Start or cross ends a film. --films shows them with --picture and --press too, as many steps as they take.\n"
-	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture.\n"
+	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture, and quit what Escape does.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
@@ -54,6 +55,7 @@ struct Options {
 	bool fresh = false;
 	bool fullscreen = false;
 	bool help = false;
+	bool question = false;  // in the picture
 	bool sound = true;
 	bool films = false;  // with --picture and --press, where they are left out otherwise
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
@@ -107,9 +109,8 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.fresh = true;
 		} else if (arg == "--fullscreen") {
 			out.fullscreen = true;
-		} else if (arg == "--page" && more && std::strcmp(argv[i + 1], "controls") == 0) {
-			++i;
-			out.help = true;
+		} else if (arg == "--page" && more && (std::strcmp(argv[i + 1], "controls") == 0 || std::strcmp(argv[i + 1], "quit") == 0)) {
+			(std::strcmp(argv[++i], "controls") == 0 ? out.help : out.question) = true;
 		} else if (arg == "--no-sound") {
 			out.sound = false;
 		} else if (arg == "--films") {
@@ -421,6 +422,12 @@ void hear(Menus &menus, apps::Sounds &sounds) {
 	sounds.step();
 }
 
+// What Escape asks. Not where presses are made up, which nobody would answer.
+apps::Leaving leavingOf(const Menus &menus) {
+	const Options &options = menus.options;
+	return {options.presses.empty() && options.overs.empty() && options.frames < 0, {"Quit the game?", menus.file.empty() ? "What you played is not kept." : "The campaign is kept."}};
+}
+
 int drawOne(Menus &menus, const assets::Screens &screens, const Options &options, Pictures pictures) {
 	std::vector<ui::Draw> draws;
 	Cinema cinema{pictures.tree};
@@ -463,7 +470,11 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		cinema.show(*renderer, *screen);
 	}
 	platform::Layout usual(platform::Scheme::Menus);
-	const auto cover = apps::layOut(options.help ? platform::ControlsPage(usual).lines(platform::Device::Keyboard) : std::vector<std::string>{});
+	apps::Leaving question(options.question, {"Quit the game?", "The campaign is kept."});
+	if (options.question) {
+		(void)question.press(false);
+	}
+	const auto cover = apps::layOut(options.help ? platform::ControlsPage(usual).lines(platform::Device::Keyboard) : question.lines());
 	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices)) : std::unexpected(screen.error());
 	if (!picture) {
 		return fail(picture.error().message);
@@ -491,6 +502,7 @@ std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(c
 	mission.wantSound = options.sound;
 	mission.result = result.string();
 	mission.frames = options.frames;
+	mission.asks = options.presses.empty() && options.overs.empty();
 	mission.dynamic = dynamic.has_value();
 	mission.items = std::move(items);
 	mission.strikes = strikes;
@@ -546,10 +558,11 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	}
 	Cinema cinema{pictures.tree};
 	std::vector<ui::Draw> draws;
-	std::uint32_t pressed = 0, past = 0;  // the last is held from the page of controls
+	std::uint32_t pressed = 0, past = 0;  // the last is held from the page of controls or the question
 	ui::Repeat repeat;
 	bool helping = false;
 	platform::ControlsPage page(controls->layout());
+	apps::Leaving leaving = leavingOf(menus);
 	const auto closePage = [&] {
 		helping = false;
 		if (page.takeChanged()) {
@@ -578,9 +591,19 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				}
 				continue;
 			}
+			if (leaving.open()) {
+				if (leaving.handle(event, apps::clickedAt(event))) {
+					return std::nullopt;
+				}
+				continue;
+			}
 			for (const platform::Action action : actions) {
 				switch (action) {
-				case platform::Action::Quit: return std::nullopt;
+				case platform::Action::Quit:
+					if (leaving.press(false) == apps::Leaving::Quit::Leaves) {
+						return std::nullopt;
+					}
+					break;
 				case platform::Action::Help:
 					helping = true;
 					page.show(controls->device());
@@ -595,7 +618,8 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 			}
 		}
 		const std::uint32_t down = apps::menuHeld(controls->layout(), controls->held());
-		past = helping ? down : past & down;
+		const bool covered = helping || leaving.open();
+		past = covered ? down : past & down;
 		if (again) {
 			if (auto done = remake(); !done) {
 				return std::unexpected(done.error().message);
@@ -606,7 +630,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		owed += std::min(now - before, kSecond / 10);
 		before = now;
 		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
-			const std::uint32_t buttons = std::exchange(pressed, 0) | repeat.step(helping ? 0 : down & ~past);
+			const std::uint32_t buttons = std::exchange(pressed, 0) | repeat.step(covered ? 0 : down & ~past);
 			const bool filming = cinema.player.has_value();
 			cinema.step(menus.program, &sounds, filming && (buttons & (ui::kStart | ui::kCross)) != 0);
 			auto drawn = menus.advance(filming ? 0 : buttons);
@@ -621,7 +645,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
-		const auto cover = apps::layOut(helping ? page.lines() : std::vector<std::string>{});
+		const auto cover = apps::layOut(helping ? page.lines() : leaving.lines());
 		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);
 		}

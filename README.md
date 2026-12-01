@@ -49,7 +49,7 @@ flatpak install flathub org.freedesktop.Sdk//26.08
 tools/launch.sh
 ```
 
-The first run builds it. Choose your disc image and settings in the window, then play. **F2** in a mission shows the controls and changes them, **F1** the objectives.
+The first run builds it. Choose your disc image and settings in the window, then play. **F2** in a mission shows the controls and changes them, **F1** the objectives. **Escape** closes a page, and else asks before it quits.
 
 Without the launcher (add `--help` for all options):
 
