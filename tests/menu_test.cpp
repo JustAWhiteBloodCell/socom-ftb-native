@@ -47,10 +47,10 @@ void testVariables() {
 
 void testCalls() {
 	MenuProgram program;
-	program.call("sound_Play", ".A");
-	program.call("sound_Play", ".A");
+	program.call("game_Films", ".A");
+	program.call("game_Films", ".A");
 	program.call("game_Memcard", "");
-	check(program.undone().size() == 2 && program.undone().at("sound_Play .A") == 2 && program.undone().contains("game_Memcard"), "counted");
+	check(program.undone().size() == 2 && program.undone().at("game_Films .A") == 2 && program.undone().contains("game_Memcard"), "counted");
 	for (int i = 0; i < 1000; ++i) {
 		program.call("zanim_Play", std::to_string(i));
 	}
@@ -271,10 +271,22 @@ void testScreen() {
 	}
 }
 
+void testSounds() {
+	MenuProgram program;
+	program.call("sound_Play", ".SLIDE");
+	program.call("sound_Play", ".NEG");
+	check(program.takeSounds() == std::vector<std::string>{".SLIDE", ".NEG"} && program.takeSounds().empty() && program.undone().empty(), "sounds are handed over once");
+	for (int i = 0; i < 1000; ++i) {
+		program.call("sound_Play", ".SLIDE");
+	}
+	check(program.takeSounds().size() == 16, "and no more than so many");
+}
+
 }  // namespace
 
 int main() {
 	testVariables();
+	testSounds();
 	testCalls();
 	testPresses();
 	testScripts();

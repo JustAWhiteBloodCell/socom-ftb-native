@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "assets/interface.h"
 #include "campaign.h"
@@ -25,7 +26,7 @@ struct Worlds {
 	const std::vector<assets::Variable> *variables = nullptr;
 };
 
-// What menus get from the program: variables, time and scripts. There are no missions, sounds, profiles, films or network behind it yet, so
+// What menus get from the program: variables, time and scripts. There are no missions, profiles, films or network behind it yet, so
 // what cannot be done is counted, so that it can be told, and goes on as if it were done.
 class MenuProgram final : public ui::Outside {
 public:
@@ -44,6 +45,8 @@ public:
 	const script::State &scripts() const { return scripts_; }
 	// The mission that menus have started, once.
 	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
+	// The sounds that menus have asked for since, by their names, for who plays them. No more than so many a step.
+	std::vector<std::string> takeSounds() { return std::exchange(sounds_, {}); }
 	// Pictures of a mission in place of textures of the library, both as hashes.
 	struct Pictures {
 		std::uint32_t mission = 0;
@@ -93,6 +96,7 @@ private:
 	Map map_;
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
+	std::vector<std::string> sounds_;
 };
 
 // The condition of a button by its name, as "cross". None if there is no such.

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "audio/output.h"
 #include "menu.h"
 #include "overrides/open.h"
 #include "platform/controls.h"
@@ -18,12 +19,13 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --controls are those of missions, which F2 shows there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
+	"  --no-sound keeps quiet.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
@@ -80,6 +82,7 @@ struct Options {
 	bool boot = false;
 	bool fresh = false;
 	bool fullscreen = false;
+	bool sound = true;
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
@@ -119,6 +122,8 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.fresh = true;
 		} else if (arg == "--fullscreen") {
 			out.fullscreen = true;
+		} else if (arg == "--no-sound") {
+			out.sound = false;
 		} else if (arg == "--list") {
 			out.list = true;
 		} else if (overrides::take(out.overrides, argc, argv, i)) {
@@ -284,6 +289,57 @@ struct Pictures {
 	}
 };
 
+// What is heard of the menus, if there is a device. Without one they go on quietly.
+struct Sounds {
+	audio::Player player;
+	std::optional<audio::Output> output;
+
+	Sounds(vfs::Tree &tree, bool wanted) {
+		if (!wanted) {
+			return;
+		}
+		for (const char *name : {"UI", "ECHO"}) {
+			if (auto bank = assets::loadSoundBank(tree, name)) {
+				player.add(std::make_shared<const formats::SoundBank>(std::move(*bank)));
+			} else {
+				std::fprintf(stderr, "%s\n", bank.error().message.c_str());
+			}
+		}
+		auto made = audio::Output::create();
+		if (!made) {
+			std::fprintf(stderr, "no sound: %s\n", made.error().c_str());
+			return;
+		}
+		output.emplace(std::move(*made));
+	}
+
+	void step(apps::MenuProgram &program) {
+		const auto asked = program.takeSounds();
+		if (!output) {
+			return;
+		}
+		const auto volume = program.get("uivar_SOUND_VOLUME");
+		const float part = volume ? static_cast<float>(std::clamp(ui::toNumber(*volume), 0.0, 100.0) / 100) : 1.0F;
+		for (const std::string &name : asked) {
+			player.play(name, part);
+		}
+		output->fill(player);
+	}
+
+	void stop() {
+		player.stop();
+		if (output) {
+			output->drop();
+		}
+	}
+
+	void tell() const {
+		for (const auto &[what, times] : player.undone()) {
+			std::printf("not heard: %s (%u)\n", what.c_str(), times);
+		}
+	}
+};
+
 int drawOne(Menus &menus, const assets::Screens &screens, const Options &options, Pictures pictures) {
 	std::vector<ui::Draw> draws;
 	for (long i = 0; i < options.frames; ++i) {
@@ -354,7 +410,7 @@ std::expected<bool, std::string> runMission(const std::string &directory, const 
 }
 
 // Until the player quits, which is nothing, or starts a mission.
-std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures) {
+std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, Sounds &sounds) {
 	const Options &options = menus.options;
 	auto window = platform::Window::create("socom-me", {1440, 816}, options.fullscreen);
 	if (!window) {
@@ -428,6 +484,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				return started;
 			}
 		}
+		sounds.step(menus.program);
 		pictures.show(menus.program, *renderer, *screen);
 		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
 			return std::unexpected(done.error().message);
@@ -491,14 +548,17 @@ int main(int argc, char **argv) {
 		}
 	}
 	render::Settings settings = options->settings;
+	Sounds sounds(tree, options->sound);
 	for (;;) {
-		const auto started = play(menus, *screens, settings, {tree, *store});
+		const auto started = play(menus, *screens, settings, {tree, *store}, sounds);
+		sounds.stop();
 		if (!started) {
 			return fail(started.error());
 		}
 		menus.store();
 		if (!*started) {
 			menus.tell();
+			sounds.tell();
 			return 0;
 		}
 		const auto place = assets::findMission(tree, **started);

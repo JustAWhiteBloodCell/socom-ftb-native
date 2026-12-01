@@ -23,3 +23,5 @@ tree, but only the root has any on these discs: deeper nesting is a guess.
 Data is in table order without overlaps, at multiples of 128, and gaps hold AF. Except in the 4096-byte
 files, which hold one padding entry, the file ends with the last data padded to 128. One entry in each
 disc's largest ZAR sits at a multiple of 2048 and so does the next, so do not compute offsets: read them.
+
+What is in them: [sound-list.md](sound-list.md).

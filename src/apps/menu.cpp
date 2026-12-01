@@ -12,7 +12,7 @@ namespace socom::apps {
 
 namespace {
 
-constexpr std::size_t kMostValues = 4096, kMostUndone = 512;
+constexpr std::size_t kMostValues = 4096, kMostUndone = 512, kMostSounds = 16;
 
 // Variables that are the program's begin with one of these and _, docs/re/ui-menus.md.
 constexpr std::array<std::string_view, 20> kPrefixes{"valve", "uivar", "game", "system", "popup", "MissionInfo", "OpsMap", "armory", "PauseMenu", "IngameHelp",
@@ -242,6 +242,12 @@ bool MenuProgram::set(std::string_view name, const ui::Value &value) {
 
 void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
+		return;
+	}
+	if (command == "sound_Play") {
+		if (sounds_.size() < kMostSounds) {
+			sounds_.emplace_back(argument);
+		}
 		return;
 	}
 	if (callMap(command, argument) || callInfo(command, argument) || callArmory(command)) {

@@ -36,7 +36,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/effects.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/effects.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/script.cpp src/formats/skeleton.cpp src/formats/sound_bank.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
@@ -164,6 +164,10 @@ target_link_libraries(session_test PRIVATE socom_ui)
 add_test(NAME session COMMAND session_test)
 add_library(socom_assets STATIC src/assets/interface.cpp src/assets/library.cpp)
 target_link_libraries(socom_assets PUBLIC socom_convert)
+add_library(socom_audio STATIC src/audio/player.cpp)
+target_link_libraries(socom_audio PUBLIC socom_formats)
+add_executable(disc_sounds src/apps/disc_sounds.cpp)
+target_link_libraries(disc_sounds PRIVATE socom_assets socom_audio)
 add_executable(disc_players src/apps/disc_players.cpp)
 target_link_libraries(disc_players PRIVATE socom_assets)
 add_executable(disc_models src/apps/disc_models.cpp)
@@ -242,6 +246,12 @@ if(SOCOM_OPENGL)
 endif()
 target_link_libraries(socom_platform PUBLIC socom_render socom_sim SDL3::SDL3)
 
+add_library(socom_audio_output STATIC src/audio/output.cpp)
+target_link_libraries(socom_audio_output PUBLIC socom_audio SDL3::SDL3)
+add_executable(sound_test tests/sound_test.cpp)
+target_link_libraries(sound_test PRIVATE socom_audio_output)
+add_test(NAME sound COMMAND sound_test)
+
 add_executable(socom_view src/apps/socom_view.cpp)
 target_link_libraries(socom_view PRIVATE socom_platform)
 
@@ -261,7 +271,7 @@ add_test(NAME campaign COMMAND campaign_test)
 add_executable(socom_ui_shot src/apps/socom_ui_shot.cpp)
 target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_executable(socom_menu src/apps/socom_menu.cpp)
-target_link_libraries(socom_menu PRIVATE socom_menu_parts socom_overrides socom_platform socom_user)
+target_link_libraries(socom_menu PRIVATE socom_audio_output socom_menu_parts socom_overrides socom_platform socom_user)
 
 add_library(socom_launcher_parts STATIC src/launcher/form.cpp src/launcher/settings.cpp)
 target_link_libraries(socom_launcher_parts PUBLIC socom_vfs)

@@ -198,4 +198,22 @@ std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree) {
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no table of texts on the disc"});
 }
 
+std::expected<formats::SoundBank, Error> loadSoundBank(vfs::Tree &tree, std::string_view name) {
+	const std::string path = "PSP_GAME/USRDIR/RUN/SOUNDS/" + std::string(name) + ".BNK";
+	const auto file = tree.find(path);
+	if (!file) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, "no file " + path});
+	}
+	// The largest has less than 2 MB.
+	constexpr std::uint64_t kLargest = 16U << 20U;
+	if (file->size > kLargest) {
+		return std::unexpected(Error{ErrorCode::Unsupported, path + " is too large"});
+	}
+	std::vector<std::byte> bytes(static_cast<std::size_t>(file->size));
+	if (auto done = tree.read(*file, 0, bytes); !done) {
+		return std::unexpected(done.error());
+	}
+	return formats::parseSoundBank(bytes);
+}
+
 }  // namespace socom::assets

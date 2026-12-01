@@ -8,7 +8,7 @@ with `tools/re/extract.sh IMAGE NAME`.
 | zdb | 393 | 350,373,760 | [Container](zdb.md), one directory per level for most | confirmed |
 | zar | 9 | 334,247,168 | [Archive](zar.md) of sounds and sound banks | container confirmed |
 | pmf | 17 | 146,958,336 | Standard PSP movie (by its magic) | likely |
-| bnk | 41 | 25,228,152 | Sound bank, probably for Sony's SCREAM library, which the game's log names | guess |
+| bnk | 41 | 25,228,152 | [Sound bank](sound-banks.md) for Sony's SCREAM library, which the game's log names | confirmed |
 | at3 | 2 | 181,576 | Standard ATRAC3 in RIFF | likely |
 | raw | 7 | 3,932,160 | Unknown | unknown |
 | dat | 1 | 8,303,888 | Standard PSP PBP package (by its magic) | likely |

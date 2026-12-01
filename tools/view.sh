@@ -16,5 +16,5 @@ flatpak run --filesystem="$root" --command=sh org.freedesktop.Sdk -c 'cd "$0"
 exec flatpak run --filesystem="$image":ro --filesystem="$root" --filesystem="$cache" --env=XDG_CACHE_HOME="$(dirname "$cache")" \
 	--filesystem="$data" --env=XDG_DATA_HOME="$(dirname "$data")" \
 	--env=SOCOM_RENDERER="${SOCOM_RENDERER:-auto}" \
-	--device=dri --socket=wayland --share=ipc --env=LIBDECOR_PLUGIN_DIR=/nonexistent \
+	--device=dri --socket=wayland --socket=pulseaudio --share=ipc --env=LIBDECOR_PLUGIN_DIR=/nonexistent \
 	--command="$root/build/release/$program" org.freedesktop.Sdk "$image" "$@"

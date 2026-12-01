@@ -37,7 +37,7 @@ The program gives, by name:
 - `valve_X` **is the mission scripts' variable whose hash is the CRC-32 of X** ([gameplay-script.md](gameplay-script.md)) (confirmed: the main menu's choice).
 - **Calls**, opcode 83: `FSCommand:prefix_function`, with one argument string of words. 1,577 on the disc. Uses: `system_Play`,
   `_Stop`, `_SwitchMovie`, `_Pause`, `_RemoveSelf`, `_PlayAsPopup` with a movie's name, so movies open and close each other; `system_PopupInit` with a kind of popup;
-  `sound_Play` with a sound's name (372); `zanim_Play` with a **script of the ZANM entries** (199); `game_Memcard`; lists and armory through their own prefixes. Meanings are from the names (guess), but for movies opening (seen on screen).
+  `sound_Play` with a sound's name (372), of a [bank](sound-banks.md): one is heard at the press of cross and one of circle (confirmed, the UI bank's `.NAV_FORWARD` and `.NAV_BACK` by their samples); `zanim_Play` with a **script of the ZANM entries** (199); `game_Memcard`; lists and armory through their own prefixes. Meanings are from the names (guess), but for movies opening (seen on screen).
 
 Lists (missions, pause menu, help) are windows: variables numbered from 1, a count and next and previous to turn, registered with a name and a number of rows (likely, from the calls).
 

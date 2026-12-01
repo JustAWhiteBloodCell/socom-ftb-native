@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Check every claim marked confirmed in docs/re/sound-list.md. Takes the directory of an extracted disc (FTB2)."""
+import collections
+import pathlib
+import struct
+import sys
+import zlib
+
+SETTINGS, ALIGN = 20, 0x800
+
+
+def entry(zdb, kind):
+    count, = struct.unpack_from("<I", zdb, 0xC4)
+    start, = struct.unpack_from("<I", zdb, 0x10)
+    for i in range(count):
+        row = zdb[0xC8 + 88 * i:0xC8 + 88 * (i + 1)]
+        if row[64:68] == kind:
+            offset, size = struct.unpack_from("<II", row, 0x48)
+            return zdb[start + offset:start + offset + size]
+    return b""
+
+
+def archive(path):
+    with path.open("rb") as file:
+        head = file.read(0x64)
+        count, text, pointer = struct.unpack_from("<3I", head, 4)
+        rest = file.read(text + count * 16)
+        base = (0x64 + len(rest) + ALIGN - 1) // ALIGN * ALIGN
+        for i in range(1, count):
+            name, offset, size, _ = struct.unpack_from("<4I", rest, text + 16 * i)
+            name = rest[name - pointer:rest.index(b"\0", name - pointer)]
+            if name != b"padding":
+                file.seek(base + offset)
+                yield name, file.read(min(size, 256))
+
+
+def bank_names(path):
+    data = path.read_bytes()
+    at, size = struct.unpack_from("<II", data, 8)
+    block = data[at:at + size]
+    names, = struct.unpack_from("<I", block, 0x38)
+    for place in range(names + 0x98 if names else len(block), len(block) - 19, 20):
+        name = block[place:place + 16].split(b"\0")[0]
+        if name:
+            yield name
+
+
+def main():
+    root = pathlib.Path(sys.argv[1])
+    sounds = next(root.rglob("SOUNDS/VAGSTORE.ZAR")).parent
+    data = entry(next(root.rglob("GLOBAL.ZDB")).read_bytes(), b"ZSND")
+    failed = 0
+
+    def claim(ok, what):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'ok ' if ok else 'BAD'} {what}")
+
+    head = struct.unpack_from("<20I", data, 0)
+    count, (settings, number, table) = head[0], head[17:20]
+    claim(count == 7413, "7,413 sounds")
+    claim(all(0x60 < at < len(data) for at in head[1:17]), "16 tables inside")
+    claim(settings == 0x60 and settings + SETTINGS * number == table, "settings of 20 bytes lie before the table of sounds")
+    at = struct.unpack_from(f"<{count}I", data, table)
+    claim(all(a + 32 <= b for a, b in zip(at, at[1:])) and at[0] >= table + 4 * count, "offsets ascend, 32 bytes apart or more, and begin after the table")
+    rows = [struct.unpack_from("<5I", data, a) for a in at]
+    claim(all(a[1] < b[1] for a, b in zip(rows, rows[1:])), "hashes ascend")
+    kinds = collections.Counter(row[0] for row in rows)
+    claim(sorted(kinds.values()) == [6, 29, 99, 730, 771, 5778], "six kinds")
+    claim(all((row[4] - settings) % SETTINGS == 0 and settings <= row[4] < table for row in rows), "every sound has settings")
+    names = {zlib.crc32(n) for p in sorted(sounds.glob("*.BNK")) for n in bank_names(p)}
+    bank = {kind for kind, n in kinds.items() if n == 771}
+    known = [row for row in rows if row[1] in names]
+    claim(len(names) == 608 and len(known) == 524 and {row[0] for row in known} == bank, "524 of 608 names of banks are sounds, all of one kind")
+    streams = {kind for kind, n in kinds.items() if n in (5778, 6)}
+    used = [row[2] for row in rows if row[0] in streams]
+    claim(all(row[2] == 0 for row in rows if row[0] not in streams), "only streams have a file")
+    files, formats = {}, collections.Counter()
+    for name in ("VAGSTORE.ZAR", "VAGS_ENG.ZAR"):
+        for file, start in archive(sounds / name):
+            files[zlib.crc32(file)] = file
+            if start[:4] == b"RIFF":
+                form, channels, rate, _, frame = struct.unpack_from("<HHIIH", start, 20)
+                formats[form, rate, frame] += 1
+    found = sum(h in files for h in used)
+    claim(len(used) == 5784 and found == 5162, f"{found} of {len(used)} streams name a file of the archives")
+    claim(sum(formats.values()) == 5633 and formats[0xFFFE, 44100, 376] == 5628 and all(f[:2] == (0xFFFE, 44100) for f in formats),
+          "5,633 files are ATRAC3plus at 44,100 Hz, 5,628 of them with frames of 376 bytes")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

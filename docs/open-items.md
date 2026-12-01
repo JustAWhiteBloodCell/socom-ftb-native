@@ -88,3 +88,7 @@
 - **O27** Optimizations (`renderer`). `socom_play --bench` on one machine (Iris Pro 580, Vulkan, 300 pictures while turning at the start of three missions), ms a picture, Enhanced: 16.1, 18.9 and 12.7 before, 6.3, 4.7 and 5.1 now,
   of which the program itself takes 0.6 to 1.0 (before, 4.4 to 10.2). What is left is the card's, likely many layers of what is translucent or has holes, at four samples. Options, of which most change pictures: mipmaps, opaque batches from near to far
   (equal depths then fall out otherwise, as the PSP's 16 bits often have them), depths first. Not measured: fights, other cards, the software drivers. The viewer (`socom_assets_view`) still sends its whole model for each picture.
+- **O28** Sound ([re/sound-banks.md](re/sound-banks.md), [re/sound-list.md](re/sound-list.md)): only the menus' clicks are heard. Music, speech and what movies and missions ask for are not: streams are
+  ATRAC3plus, for which there is no decoder here. The player leaves out the oscillator (kind 4, in 184 sounds), kinds 23, 40, 43 and 44, limits, priorities and reverberation, and counts those it
+  meets. Ours are how a child's volume counts, that a sound's volume option counts as a hundredth part, the range of chance, linear filtering between samples and the envelope's rates, which follow
+  the public description of the SPU. Nothing was compared with PPSSPP's output by ear or sample. FTB1's banks were not tried.
