@@ -127,6 +127,8 @@ inline constexpr float kMatePlantsFrom = 75, kFlees = 165;  // ours, within what
 inline constexpr float kSentFarthest = 1000, kSentBefore = 3;  // ours
 inline constexpr float kHitBetweenOthers = 0.5f;
 inline constexpr float kMateHits = 1.5f;  // ours: times as many of their shots as of an enemy's
+// Their blows: from how near, how long one takes, how long from one to the next, and what it takes.
+inline constexpr float kTheirReach = 21, kTheirBlow = 1.65f, kTheirBlows = 3.3f, kBlowTakes = 0.3f, kBlowTakesMore = 0.08f;
 inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another
 inline constexpr std::int32_t kOffWay = 3;  // ours: cells

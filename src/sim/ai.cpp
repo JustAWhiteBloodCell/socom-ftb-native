@@ -217,6 +217,16 @@ void reload(const Arsenal &arsenal, Person &person, const Arsenal::Gun &gun) {
 	person.reels = rules::kTheirReload;
 }
 
+// With what is held, at the player, who is as hurt whatever they wear.
+void strike(State &state, Person &person) {
+	person.mind.wait = rules::kTheirBlows - rules::kTheirBlow;
+	person.mind.burst = 0;
+	person.flinch = kTheirBlowClip;
+	person.flinched = 0;
+	person.reels = rules::kTheirBlow;
+	state.player.health = std::max(state.player.health - rules::kBlowTakes - chance(state.random) * rules::kBlowTakesMore, 0.0f);
+}
+
 // Who sees someone fall turns round a while later.
 void fallen(const Ground &ground, const Arsenal &arsenal, State &state) {
 	for (Person &person : state.people) {
@@ -727,7 +737,15 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			}
 		}
 		const auto &gun = bodyOf(arsenal, person)->gun;
-		if (mind.alarmed) {
+		const bool within = against && sees && foe->who == kThePlayer && mind.alarmed && away <= rules::kTheirReach;
+		if (within) {
+			// They strike there, and do not shoot.
+			mind.going = mind.placed = false;
+			turnTo(person, bearing(person.position, foe->feet));
+			if (mind.wait <= 0 && aims(person, *foe)) {
+				strike(state, person);
+			}
+		} else if (mind.alarmed) {
 			// Who does not see the player goes to them.
 			if (gun && sees) {
 				fight(ground, grid, shut, *foe, state, i);
@@ -754,7 +772,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			person.stance = Stance::Crouching;
 		}
 		turn(person);
-		if (mind.alarmed && sees && !mind.going && gun && mind.wait <= 0 && aims(person, *foe) && shots.size() + state.shots.size() < kMostShots && (!against || state.player.health > 0)) {
+		if (mind.alarmed && sees && !within && (!mind.going || mind.placed) && gun && mind.wait <= 0 && aims(person, *foe) && shots.size() + state.shots.size() < kMostShots && (!against || state.player.health > 0)) {
 			shoot(ground, arsenal, state, person, *gun, *foe, shots, foe->who != kThePlayer && foe->who != mate);
 			reload(arsenal, person, *gun);
 		}

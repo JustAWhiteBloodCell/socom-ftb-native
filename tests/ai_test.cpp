@@ -412,11 +412,13 @@ void testRunning() {
 	// In sight it runs from place to place, stands at each and shoots.
 	state = scene(open, {someone(0, 150, 180)});
 	std::vector<std::array<float, 2>> places;
-	std::size_t shots = 0, stood = 0, longest = 0, ran = 0, faced = 0, aside = 0;
+	std::size_t shots = 0, stood = 0, longest = 0, ran = 0, faced = 0, aside = 0, onTheWay = 0;
 	float quickest = 0;
 	for (int i = 0; i < 60 * 120; ++i) {
 		const Vector before = state.people[0].position;
 		going(open, all, state, 1);
+		// As the combat's step does.
+		state.people[0].reels = std::max(state.people[0].reels - rules::kStep, 0.0f);
 		const float speed = std::hypot(state.people[0].position[0] - before[0], state.people[0].position[2] - before[2]) * 60;
 		quickest = std::max(quickest, speed);
 		if (speed > 1) {
@@ -428,9 +430,11 @@ void testRunning() {
 			if (off(one.position[0] - before[0], one.position[2] - before[2]) > kPi / 2 && speed < rules::kFightOtherwise + 1) {
 				++aside;
 			}
-			check(state.shots.empty(), "does not shoot on the way");
+			onTheWay += state.shots.size();
 		} else {
-			longest = std::max(longest, ++stood);
+			// Within reach they stay.
+			stood = away(state) > rules::kTheirReach + 1 ? stood + 1 : 0;
+			longest = std::max(longest, stood);
 		}
 		shots += state.shots.size();
 		const Mind &mind = state.people[0].mind;
@@ -442,9 +446,10 @@ void testRunning() {
 		}
 	}
 	check(places.size() > 12 && shots > 20 && quickest > rules::kFightOtherwise - 1 && quickest < rules::kFightAhead + 1, "from place to place, and shoots");
+	check(onTheWay > 5, "shoots on the way: " + std::to_string(onTheWay));
 	check(aside > 300, "also aside and back, slower: " + std::to_string(aside));
 	check(faced * 10 > ran * 8, "looks at the player on the way: " + std::to_string(faced) + " of " + std::to_string(ran));
-	check(ran > 600 && longest > 140 && longest < 330, "stands now and then for longer");
+	check(ran > 600 && longest > 140 && longest < 330, "stands now and then for longer: " + std::to_string(ran) + " " + std::to_string(longest));
 	check(away(state) < 120, "nearer in the end");
 	state = scene(open, {someone(0, 45, 180)});
 	check(going(open, kNowhere, state, 600) == 0 && state.people[0].mind.alarmed, "without cells it stands and shoots");
@@ -775,6 +780,55 @@ void testRound() {
 		}
 		check(least < 30 && nearest > rules::kBeside - 1, "goes round who is in the way: " + std::to_string(least) + " " + std::to_string(nearest));
 	}
+}
+
+void testBlows() {
+	const Ground open = flat();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	const auto run = [&](Person person, int steps, std::vector<int> &blows) {
+		State state = scene(open, {person});
+		std::size_t shots = 0;
+		for (int i = 0; i < steps; ++i) {
+			state.shots.clear();
+			const float before = state.player.health;
+			think(open, all, arsenal, state);
+			shots += state.shots.size();
+			if (state.player.health < before - 0.2f) {
+				blows.push_back(i);
+				check(before - state.player.health > 0.299f && before - state.player.health < 0.381f, "takes a third");
+				check(state.people[0].flinch == kTheirBlowClip && state.people[0].reels > 1.6f, "and is seen");
+			}
+			state.player.health = 1;
+			// As the combat's step does.
+			Person &one = state.people[0];
+			one.reels = std::max(one.reels - rules::kStep, 0.0f);
+			one.flinch = one.reels > 0 ? one.flinch : 0;
+		}
+		check(shots == 0, "nobody shoots from there");
+		return state.people[0];
+	};
+	std::vector<int> blows;
+	run(someone(0, 18, 180), 600, blows);
+	check(blows.size() == 3 && blows[0] < 40 && std::abs(blows[1] - blows[0] - 198) < 4 && std::abs(blows[2] - blows[1] - 198) < 4, "every 3.3 s");
+	blows.clear();
+	run(someone(0, 18, 0), 100, blows);
+	check(blows.empty(), "not who looks the other way and has noticed nobody");
+	// The teammate is not struck, nor somebody farther away.
+	State state = scene(open, {someone(0, 24, 180)});
+	for (int i = 0; i < 200; ++i) {
+		state.player.health = 1;
+		think(open, kNowhere, arsenal, state);
+		check(state.people[0].flinch == 0, "nor from farther away");
+	}
+	state = scene(open, {someone(0, 18, 180)});
+	state.people[0].mind.alarmed = true;
+	state.player.health = 0.1f;
+	for (int i = 0; i < 300; ++i) {
+		think(open, all, arsenal, state);
+		state.people[0].reels = 0;
+	}
+	check(state.player.health == 0, "till one is dead");
 }
 
 void testMate() {
@@ -1197,6 +1251,7 @@ int main() {
 	testReloading();
 	testDoors();
 	testRound();
+	testBlows();
 	testMate();
 	testFriends();
 	testSight();
