@@ -395,8 +395,7 @@ std::set<std::uint32_t> gone(const Story &story, const State &state) {
 		}
 		// A picture stays when it was photographed.
 		const bool taken = task.kind == kPickUp && std::ranges::contains(state.handled, static_cast<std::uint32_t>(i));
-		// What every run has is part of the level, whatever becomes of it.
-		if (taken || (task.title != 0 && !state.scripts.variables.contains(task.variable))) {
+		if (taken || !state.scripts.variables.contains(task.variable)) {
 			out.insert(task.node);
 		}
 	}
@@ -463,29 +462,6 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 			finish(story, state);
 		}
 	}
-}
-
-std::vector<bool> inThisRun(const Story &story, std::uint64_t seed) {
-	std::vector<bool> out(story.mission.tasks.size(), true);
-	for (const formats::Mission::Objective &objective : story.mission.objectives) {
-		for (const std::vector<std::size_t> &set : objective.sets) {
-			const bool findable = std::ranges::all_of(set, [&](std::size_t number) {
-				const formats::Mission::Task &task = story.mission.tasks[number], &first = story.mission.tasks[set.front()];
-				return (task.kind == kPickUp || task.kind == kPhotograph) && task.title != 0 && task.title == first.title;
-			});
-			if (!findable || set.size() < 2 || set.size() > rules::kMostToChoose) {
-				continue;
-			}
-			seed += 0x9E3779B97F4A7C15;
-			std::uint64_t mixed = (seed ^ (seed >> 30)) * 0xBF58476D1CE4E5B9;
-			mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EB;
-			const std::size_t chosen = static_cast<std::size_t>((mixed ^ (mixed >> 31)) >> 33) % set.size();
-			for (std::size_t i = 0; i < set.size(); ++i) {
-				out[set[i]] = i == chosen;
-			}
-		}
-	}
-	return out;
 }
 
 }  // namespace socom::sim

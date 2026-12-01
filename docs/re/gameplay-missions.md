@@ -15,7 +15,8 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 
 | Record | Offset | Meaning | Confidence |
 |---|---|---|---|
-| Objective | 30 | CRC-32 of the name of its variable | confirmed live for five |
+| Objective | 00 | **How many of its tasks are in a run**: the low half at least, the high half so many more at most; or all there are, if those are fewer. They are dealt one to a set, and a set gets a second one only when the others have had one. For kinds 1 to 3 and 5 to 8 | confirmed at 17 starts, 85 of 85 objectives (`watch_gameplay_mission_amounts.py`; one of each set is wrong for 33). Among the sets and in them, at random: likely |
+| | 30 | CRC-32 of the name of its variable | confirmed live for five |
 | | 34 | Hash of a variable, 1 when the objective **can be done**. Its objects' own variables are 3 while it is 0, and then nothing can be used or planted at them | confirmed in the fifth mission; in three more by hand, 20 objectives without exception |
 | | 38 | Hash of a variable that makes the objective active. 1 for those the tactical map lists (one-off); 0 and then 1 for two that became active in the second mission | confirmed that they change; likely for the meaning |
 | | 3C, 40 | x and z on the map | guess |
@@ -24,7 +25,7 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 | | 84 | Vector of **the objectives that come first**: by the hash at 30 of each, in one mission by the one at 08. With all of them done the objective becomes active and can be done (34 and 38 go from 0 to 1) | that they name other objectives confirmed static, in all that have one, none of which has bit 2 of the word at 98; what it does confirmed in the twelfth mission for four after one, and in the eleventh for one after four |
 | Task | 78 | Low 5 bits: its kind (below). The rest is usually 7FFFE0 | confirmed |
 | | 7C | Of kinds 5 to 8: the hash of a node of the level, which is where it is done | confirmed static, 184 of 184 in the missions for one player; live for a charge and for intel, whose places were found by names that hash to it |
-| | 80 | Of things to find, the same word for those of which one is in a run (as A01 to A03), 0 for those that are all there | likely: the three of eighteen seen in the second mission do not fit. One set of 15 has one word too |
+| | 80 | Of things to find, the same word for those of which one is in a run (as A01 to A03), 0 for those that are all there | superseded by the word at 00 of the objective; what it is for is not known. Before: likely: the three of eighteen seen in the second mission do not fit. One set of 15 has one word too |
 | | 54 | Vector of regions, of kind 12 only | confirmed |
 | | D8 | Vector of areas, of kind 11 only | confirmed |
 | Area | 04 | How many of the listed groups are in a run: 1 and 2 of 4 and 4 gave three groups with six characters | confirmed for the third mission; in the second the groups have one character each |
@@ -202,7 +203,7 @@ Seven objectives are active from the start and can be done; the extraction can n
 | The level leaves memory | confirmed |
 
 The patrol (secondary) was left alive and did not prevent the end. The gun's set and the complex's have the word 2 at the start of the objective's record, and the charges' 3, the
-intel's 1: it is not how many tasks are needed, as the first two need one (confirmed for these). Alternatives may be the kind 12 (guess). **A charge and the satchel kill the player beside them**, with health at 1000.
+intel's 1: it is how many are in the run (see 00), not how many are needed, as the first two need one (confirmed for these). Alternatives may be the kind 12 (guess). **A charge and the satchel kill the player beside them**, with health at 1000.
 
 ## The seventh mission, as played (the first in the village)
 
@@ -371,9 +372,9 @@ places (rig, dam, airport; 10 each, the moment of deploying differing by 0.3 s),
 | That objective 9, which all have, is for a joke mode that a script opens (99 of something) | read |
 
 In the engine a mission is made up by a seed, with those that were only primary, only secondary or anything as in the table (so that bombs are the first, sabotage the second of kind 7), primary ones one or two of equal chance, 0 to 3 secondary
-ones, and all that could be a bonus one is it: those shares are ours. Rescue has at most one person of a set, where the game had two in some.
+ones, and all that could be a bonus one is it: those shares are ours. How many things there are of each is as the word at 00 says.
 
-Not known: what picks the kinds, how the number of things is picked, what the menus' command equity adds up, and everything of the other 9 places but the mountain's. `told` in `watch_gameplay_mission12.py` had taken
+Not known: what picks the kinds, what the menus' command equity adds up, and everything of the other 9 places but the mountain's. `told` in `watch_gameplay_mission12.py` had taken
 the word 08D3DC88 for "an order is offered"; in the dam's it stayed 0 with the order on screen, so it holds only where it was found.
 
 ## What the progress of missions 1 to 4 hangs on

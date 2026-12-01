@@ -1,11 +1,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numeric>
 #include <set>
+#include <span>
 #include <string>
 
 #include "sim/action.h"
 #include "sim/combat.h"
+#include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
@@ -582,15 +585,37 @@ void testRuns() {
 	Mission::Objective objective;
 	objective.sets = {{0, 1, 2}, {3, 4}, {5, 6}, {7, 8}, {9, 10}, {}};
 	of.mission.objectives = {objective};
+	// As many as an objective says, one to a set, round and round.
+	const auto counts = [&](const std::vector<bool> &one) {
+		std::vector<std::ptrdiff_t> out;
+		for (const std::vector<std::size_t> &set : of.mission.objectives[0].sets) {
+			out.push_back(std::ranges::count_if(set, [&](std::size_t number) { return one[number]; }));
+		}
+		return out;
+	};
 	std::set<std::vector<bool>> all;
-	for (std::uint64_t seed = 0; seed < 60; ++seed) {
-		const auto one = inThisRun(of, seed);
-		check(std::ranges::count(std::vector<bool>(one.begin(), one.begin() + 3), true) == 1 && one[3] != one[4], "one of each");
-		check(std::all_of(one.begin() + 5, one.end(), [](bool b) { return b; }), "and all of what is no choice");
-		all.insert(one);
-		check(inThisRun(of, seed) == one, "by the seed");
+	std::set<std::ptrdiff_t> totals;
+	for (std::uint64_t seed = 0; seed < 120; ++seed) {
+		of.mission.objectives[0].amount = {3, 2};
+		const auto few = tasksThere(of.mission, seed);
+		const auto total = std::ranges::count(few, true);
+		check(total >= 3 && total <= 5 && std::ranges::max(counts(few)) == 1, "no second one of a set before the others");
+		check(tasksThere(of.mission, seed) == few, "by the seed");
+		all.insert(few);
+		totals.insert(total);
+		of.mission.objectives[0].amount = {7, 0};
+		const auto more = counts(tasksThere(of.mission, seed));
+		check(std::ranges::min(std::span(more).first(5)) == 1 && std::accumulate(more.begin(), more.end(), std::ptrdiff_t{0}) == 7, "then second ones");
+		of.mission.objectives[0].amount = {40, 3};
+		check(std::ranges::count(tasksThere(of.mission, seed), true) == 11, "not more than there are");
+		of.mission.objectives[0].amount = {};
+		check(std::ranges::count(tasksThere(of.mission, seed), true) == 11, "all, if it says nothing");
 	}
-	check(all.size() == 6, "all of them come up");
+	check(all.size() > 40 && totals == std::set<std::ptrdiff_t>{3, 4, 5}, "all sorts come up");
+	of.mission.objectives[0].amount = {1, 0};
+	of.mission.tasks[7].kind = 12;
+	check(std::ranges::count(tasksThere(of.mission, 1), true) == 11, "places are no choice");
+	of.mission.tasks[7].kind = kDemolish;
 	{
 		// What is drawn.
 		World world;
@@ -604,13 +629,14 @@ void testRuns() {
 		world.state.scripts.variables.erase(102);
 		check(gone(world.of, world.state) == std::set<std::uint32_t>{2}, "and what is not in the run");
 		world.of.mission.tasks[2].title = 0;
-		check(gone(world.of, world.state).empty(), "but not what is no choice");
+		check(gone(world.of, world.state) == std::set<std::uint32_t>{2}, "with or without a title");
 	}
 	// Those that are not in a run have no variable.
 	World w;
 	w.of.mission.tasks.push_back(task(kPickUp, 105, 9, 4));
 	w.of.mission.tasks[1].title = 4;
 	w.of.mission.objectives[0].sets = {{1, 4}};
+	w.of.mission.objectives[0].amount = {1, 0};
 	w.restart();
 	check(w.state.scripts.variables.contains(101) != w.state.scripts.variables.contains(105), "one of the two");
 	w.state.handled = {0};

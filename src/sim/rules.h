@@ -162,7 +162,6 @@ inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPick
 inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
 inline constexpr float kReachUp = 20;  // ours
 inline constexpr float kDoorReach = 40.5f, kOpening = 0.7f;
-inline constexpr std::size_t kMostToChoose = 3;  // ours: one longer set is all to be found
 inline constexpr float kTap = 0.17f;   // a longer press is none
 // Of the binoculars: how much wider things look than a screen, across, at 1, 4, 6 and 8 times, and upright; and where one looks from, over the feet by stance.
 inline constexpr std::array<std::array<float, 2>, 4> kZooms{{{1.5881f, 2.8025f}, {6.5314f, 11.5259f}, {9.8105f, 17.3125f}, {13.0872f, 23.0947f}}};

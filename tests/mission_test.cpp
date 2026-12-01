@@ -77,6 +77,7 @@ Bytes makeMission() {
 	putVector(out, kObjective + 0x84, {0xA1});
 	put(out, kObjective + 0x30, 0xA1);
 	put(out, kObjective + 0x08, 0xA8);
+	put(out, kObjective, 0x40003);
 	put(out, kObjective + 0x38, 0xA2);
 	put(out, kObjective + 0x34, 0xA4);
 	put(out, kObjective + 0x7C, 0xA3);
@@ -175,6 +176,7 @@ void testMission() {
 		return formats::parseMission(other)->objectives[0];
 	};
 	const Mission::Objective &o = read->objectives[0];
+	check(o.amount.least == 3 && o.amount.more == 4, "how many are there");
 	check(o.variable == 0xA1 && o.active == 0xA2 && o.then == 0xA3 && o.possible == 0xA4 && o.possibleFromStart && o.primary && o.last && !o.fromStart && o.after == std::vector<std::size_t>{0} && o.sets == std::vector<std::vector<std::size_t>>{{0}, {1, 2}}, "objectives");
 	check(!flagged(1, 0x206).primary && !flagged(0x10, 0x206).primary && !flagged(0x40, 0x206).last, "their flags");
 	check(flagged(8, 0x202).fromStart && !flagged(8, 0x202).possibleFromStart && !flagged(0, 0x204).fromStart && flagged(0, 0x204).possibleFromStart && !flagged(0, 0x22E).fromStart && flagged(0, 0x20E).fromStart, "and when they are active");

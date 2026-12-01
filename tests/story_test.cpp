@@ -605,6 +605,7 @@ void testMakeUp() {
 		objective.primary = !bonus;
 		objective.fromStart = starts && !bonus;
 		objective.last = last;
+		objective.amount = kinds[0] == 1 || kinds[0] == 2 ? Mission::Amount{1, 0} : sets > 1 ? Mission::Amount{3, 3} : Mission::Amount{};
 		for (std::size_t k = 0; k < sets; ++k) {
 			std::vector<std::size_t> set;
 			for (std::size_t n = 0; n < of; ++n) {
@@ -665,7 +666,7 @@ void testMakeUp() {
 			std::size_t filled = 0;
 			for (const auto &set : one.sets) {
 				filled += set.empty() ? 0u : 1u;
-				check(one.sets.size() == 1 || set.size() <= 1, "one of a set");
+				check(one.sets.size() == 1 || set.size() <= 2, "one or two of a set");
 			}
 			people += i < 2 ? filled : 0;
 			check(i < 2 ? filled == 1 : one.sets.size() == 1 || filled >= 3, "enough of them");

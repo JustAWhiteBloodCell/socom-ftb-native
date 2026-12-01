@@ -75,6 +75,7 @@ struct Mission {
 		std::vector<std::size_t> after;  // of the objectives: when they are done it becomes active and can be done
 		std::vector<std::vector<std::size_t>> sets;  // of tasks
 		std::uint32_t points = 0;  // of command equity, when it is done
+		Amount amount{};  // of its tasks that are there, not counting those to kill in areas and places; 0: all
 	};
 	// Somebody with a name of their own. The first four are the two teams.
 	struct Named {

@@ -30,7 +30,4 @@ void heal(State &state, std::size_t person);
 // Goes on by one step: what is begun, and goes on, by hand. After the steps that move the player and shoot, before the story's.
 void act(const Ground &ground, const Story &story, State &state, const Input &input);
 
-// Which things to find are in this run, by its seed: one of each set of which all have the same title. Those of the others get no variable.
-[[nodiscard]] std::vector<bool> inThisRun(const Story &story, std::uint64_t seed);
-
 }  // namespace socom::sim

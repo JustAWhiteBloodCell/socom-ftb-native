@@ -61,7 +61,7 @@ const std::vector<Course> &courses() {
 		  {Do::Handle, 3, "", "adwddw"},
 		  {Do::Handle, 4, "", "adwddw"},
 		  {Do::Handle, 5, "", "ddwddw"},
-		  {Do::Restrain, 2, "", "dd?dd?"},
+		  {Do::RestrainOne, 0, "gr_Host_A01_Dyn_0", "ddaddw"},
 		  {Do::Enter, 0x3081180, "", "ddddda", 20},
 		  {Do::Enter, 18, "", "dddddd"}}},
 		{"VILLA_SP/",

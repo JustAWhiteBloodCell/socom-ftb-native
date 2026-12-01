@@ -11,6 +11,9 @@ namespace socom::sim {
 // nowhere are left out. Those who patrol have a route, of those of the regions; ways: the grid that says which can be gone to.
 [[nodiscard]] std::vector<Person> populate(const formats::Mission &mission, const formats::Regions &regions, const Ground &ground, std::uint64_t seed, const formats::AiGrid &ways = {});
 
+// Which tasks are in a run. docs/re/gameplay-missions.md
+[[nodiscard]] std::vector<bool> tasksThere(const formats::Mission &mission, std::uint64_t seed);
+
 // What a dynamic mission is made of this time, of the file that has all there can be. docs/re/gameplay-missions.md
 [[nodiscard]] formats::Mission makeUp(formats::Mission all, std::uint64_t seed);
 

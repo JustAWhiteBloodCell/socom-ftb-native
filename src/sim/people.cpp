@@ -139,9 +139,44 @@ private:
 
 }  // namespace
 
+std::vector<bool> tasksThere(const Mission &mission, std::uint64_t seed) {
+	constexpr std::uint32_t kKill = 11, kBeThere = 12;
+	Random random(seed ^ 0x7461736B73ull);
+	std::vector<bool> out(mission.tasks.size(), true);
+	for (const Mission::Objective &objective : mission.objectives) {
+		const bool dealt = std::ranges::none_of(objective.sets, [&](const std::vector<std::size_t> &set) {
+			return std::ranges::any_of(set, [&](std::size_t task) { return mission.tasks[task].kind == kKill || mission.tasks[task].kind == kBeThere; });
+		});
+		std::size_t left = random.of(objective.amount);
+		if (!dealt || left == 0) {
+			continue;
+		}
+		// One to a set, round and round, as long as there are any.
+		std::vector<std::vector<std::size_t>> sets = random.mixed(objective.sets);
+		for (std::vector<std::size_t> &set : sets) {
+			set = random.mixed(std::move(set));
+			for (const std::size_t task : set) {
+				out[task] = false;
+			}
+		}
+		for (bool some = true; some && left > 0;) {
+			some = false;
+			for (std::vector<std::size_t> &set : sets) {
+				if (left > 0 && !set.empty()) {
+					out[set.back()] = true;
+					set.pop_back();
+					--left;
+					some = true;
+				}
+			}
+		}
+	}
+	return out;
+}
+
 Mission makeUp(Mission all, std::uint64_t seed) {
 	constexpr std::uint32_t kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11;
-	constexpr std::size_t kMostPrimary = 2, kMostSecondary = 3, kLeastFilled = 3;
+	constexpr std::size_t kMostPrimary = 2, kMostSecondary = 3;
 	enum class Role : std::uint8_t { None, Primary, Secondary, Bonus, WayOut };
 	Random random(seed);
 	// After the way out come the same once more, of another kind of game.
@@ -227,31 +262,17 @@ Mission makeUp(Mission all, std::uint64_t seed) {
 		if (roles[i] == Role::Primary) {
 			primary.push_back(i);
 		}
-		// Of a set of alternatives one is there, and of some sets none.
-		const bool alternatives = std::ranges::any_of(objective.sets, [&](const std::vector<std::size_t> &set) { return set.size() > 1; }) && objective.sets.size() > 1;
-		const bool single = std::ranges::contains(people, i);
-		if (alternatives) {
-			std::vector<std::size_t> order(objective.sets.size());
-			for (std::size_t k = 0; k < order.size(); ++k) {
-				order[k] = k;
-			}
-			order = random.mixed(order);
-			const std::size_t least = single ? 1 : std::min(kLeastFilled, order.size());
-			const std::size_t filled = single ? 1 : least + random.below(order.size() - least + 1);
-			for (std::size_t k = 0; k < order.size(); ++k) {
-				std::vector<std::size_t> &set = objective.sets[order[k]];
-				if (k >= filled || set.empty()) {
-					set.clear();
-				} else {
-					set = {set[random.below(set.size())]};
-				}
-			}
-		}
-		for (const std::vector<std::size_t> &set : objective.sets) {
+	}
+	// The others of their tasks are not there at all.
+	const std::vector<bool> dealt = tasksThere(all, seed);
+	for (Mission::Objective &objective : all.objectives) {
+		for (std::vector<std::size_t> &set : objective.sets) {
+			std::erase_if(set, [&](std::size_t task) { return !dealt[task]; });
 			for (const std::size_t task : set) {
 				there[task] = true;
 			}
 		}
+		objective.amount = {};
 	}
 	if (wayOut < all.objectives.size()) {
 		all.objectives[wayOut].after = primary;
@@ -318,11 +339,12 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 			}
 		}
 	}
-	// One of each set: how many of them the game takes is not known.
+	const std::vector<bool> dealt = tasksThere(mission, seed);
 	for (const std::vector<Mission::Single> &set : mission.singles) {
-		if (!set.empty()) {
-			const Mission::Single &single = set[crowd.random().below(set.size())];
-			crowd.put(single.group, {single.kind}, kEnemy);  // those with nothing in their hands are none all the same
+		for (const Mission::Single &single : set) {
+			if (single.task >= dealt.size() || dealt[single.task]) {
+				crowd.put(single.group, {single.kind}, kEnemy);  // those with nothing in their hands are none all the same
+			}
 		}
 	}
 	for (std::size_t i = Mission::kTeams; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {

@@ -9,6 +9,7 @@
 
 #include "formats/names.h"
 #include "sim/action.h"
+#include "sim/people.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
@@ -646,7 +647,7 @@ void begin(const Story &story, State &state) {
 		}
 	}
 	// What is not there in this run has no variable.
-	const std::vector<bool> chosen = inThisRun(story, state.random);
+	const std::vector<bool> chosen = tasksThere(story.mission, state.random);
 	state.handled.clear();
 	state.switched.clear();
 	state.turned.clear();

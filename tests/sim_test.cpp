@@ -803,7 +803,11 @@ void testPeople() {
 	check(first && second, "one group of an area, either");
 	bool one = false, two = false, single = false, other = false;
 	mission.areas = {{{1, 0, 0}, {1}}};
-	mission.singles = {{{0, 0, 0}, {0, 0, 2}}};
+	mission.tasks.resize(3);
+	mission.objectives.resize(1);
+	mission.objectives[0].sets = {{0, 1}};
+	mission.objectives[0].amount = {1, 0};
+	mission.singles = {{{0, 0, 0}, {1, 0, 2}}};
 	for (std::uint64_t seed = 0; seed < 50; ++seed) {
 		const auto some = people(seed);
 		one |= count(some, 21) != 0;
@@ -824,7 +828,9 @@ void testPeople() {
 	check(people(3).size() == 1 && count(people(3), 31) == 1, "the third slot");
 
 	mission.areas.clear();
-	mission.singles = {{{0, 0, 1}, {0, 1, 1}}, {{0, 2, 2}}};
+	mission.objectives[0].sets = {{0, 1}, {2}};
+	mission.objectives[0].amount = {2, 0};
+	mission.singles = {{{0, 0, 1}, {1, 1, 1}}, {{2, 2, 2}}};
 	there = people(5);
 	check(there.size() == 2 && there[0].type > 20 && there[1].type == 31, "one of each set");
 	mission.singles.clear();
