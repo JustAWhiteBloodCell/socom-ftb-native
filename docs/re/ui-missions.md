@@ -69,6 +69,20 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
+**Choosing.** In the first mission's lobby with no command equity; one run in PPSSPP, the script not kept (one-off, all of this):
+
+| Finding | Confidence |
+|---|---|
+| The movie 55376E21 sets `valve_ArmorySelIdx`: 1 the primary, 2 the secondary, 3, 4 and 9 equipment, 5 and 6 attachments of the primary, 7 of the secondary, 10 binoculars, 11 air strikes, 12 supply drops; `valve_ArmorySelDir` 0 and 1 go to the item before and after | static; that right is the next confirmed by what is shown |
+| Cross takes a slot, right and left change what is in it, round and round; cross again confirms, where it costs nothing | one-off |
+| The player has 12 primaries, 6 secondaries, 11 things for each of the three places of equipment, and 8 for the first attachment, one of which is empty | one-off |
+| They come in the order of the records in the WEAP entry of `GLOBAL.ZDB`, with the attachment's empty place among them | primaries, secondaries: all of them; equipment not looked at |
+| With another primary both attachments are empty at first, and back with the first one they stay so | one-off |
+| The three places share one list, which begins for each with what is there | one-off |
+| **What an item costs** is word 4 of its WEAP record: 0 to 2800 for 24 of 24 that were seen | one-off, static against what is shown |
+| One that costs something can only be bought; whether it stays bought, and what is locked, is unknown. Two of equipment say that they are | one-off |
+| An air strike costs 200 and a supply drop 100; one of each is there | one-off |
+
 ## After a mission
 
 Read from the disc's scripts and movies; the engine goes through it with them, and nothing of it was compared with PPSSPP.
