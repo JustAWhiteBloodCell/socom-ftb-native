@@ -50,9 +50,11 @@ skips it (read; not watched).
 ## In the engine
 
 A scene runs as its scripts do: 13 of the 14 missions begin with one, of 11 to 23 s, at whose end the player and the teammate are where the mission starts (the engine; POPPY_FIELD_SP has none that starts). While one
-is on nobody else does anything. Cross ends it, with what comes at its end (which button does in the game was not watched). The camera looks along its own -z: of the six axes, both ways, the one that has an
+is on nobody else does anything. Cross ends it, with what comes at its end (ours, below). The camera looks along its own -z: of the six axes, both ways, the one that has an
 actor nearest the middle of the picture, 24.6 degrees off at the median of 160 moments (the next 63.6); how it leans is left out, and the picture is as wide as usual (ours). Who acts is posed by the
 tracks of the bones' names, and others stand where they are. Letterbox, lights and titles are not shown. Nodes of the level go along tracks, or are put by PLACE and ROTATE, with all that is below them and with what can be walked into, and
 stay where they end; of those whose name there is twice, only parts of a thing that is moved can be told apart, and the others stay (ours). What files of scenes bring along is there while a track moves it; what is not moved (two of the seven) and the aircraft of strikes are not.
 A helicopter's landing at the end of BORDER_TOWN_SP was looked at (one-off).
-Pictures of three missions were looked at (one-off), none beside the game's.
+The opening scene of the first mission was looked at beside the game's, one picture a second for 14 s (one-off, by eye): the cuts, where the camera is, how wide it sees, and how both men stand are the same. The game has no letterbox there, and
+shows what is said in a box at the top, which ours hides with the HUD. Near its end smoke rises behind a mountain in the game and not in ours.
+In the game Cross, Circle, Square, Triangle, Start, Select, both triggers, up and left, each pressed for 6 frames some 5 s into that scene, did not end it within 2 s (one-off, a new profile), so that Cross does is ours.
