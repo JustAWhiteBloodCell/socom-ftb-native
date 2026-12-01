@@ -518,7 +518,7 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 
 std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second) {
 	// The names of texts that the game has, as CRC-32.
-	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC, kSecondary = 0x5F916AFA;
+	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC, kSecondary = 0x5F916AFA, kBack = 0x909BECC0;
 	const auto weaponEntries = ofType(files.global, "WEAP");
 	if (!weaponEntries || weaponEntries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files.global + ": no weapons"});
@@ -578,9 +578,20 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 			}
 			continue;
 		}
-		// What is not in the hands is not shown, as it is not known where it goes.
+		// The first is at the back while the second is in the hands.
 		if (!passed) {
 			passed = true;
+			wear(weapon->model, kBack);
+			const auto mount = std::ranges::find(characters.mounts, kBack, &formats::Characters::Mount::name);
+			const auto node = mount == characters.mounts.end() ? std::nullopt : nodeOf(mount->bone);
+			for (const std::uint32_t item : type.items) {
+				for (const formats::Weapons::Point &point : weapon->points) {
+					const formats::Weapons::Attachment &attachment = weapons->attachments[point.attachment];
+					if (node && attachment.name == item && attachment.model != 0) {
+						addModel(asset, attachment.model, from, Carried{*node, formats::node::multiply(point.place, mount->place), false});
+					}
+				}
+			}
 			continue;
 		}
 		held = weapon;

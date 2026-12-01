@@ -56,8 +56,8 @@ for two attachments). An attachment for which a weapon has no point is not on it
 
 The track `weapon` of a clip ([animations.md](animations.md)) is where the weapon is, relative to the right hand, the node with hash F708CF93: 253 of 296 clips
 have it, and all of them move that node (confirmed). Live, the rifle was where 145 of those clips have it. It is the first of the player's items. The second hung at the
-mount 80F960DE, on the thigh (confirmed for the player). What happens to it when weapons are changed was not watched, nor how other classes of
-weapon are carried. 13 clips have a track `rifle` and 7 a track `pistol`; they are not used.
+mount 80F960DE, on the thigh (confirmed for the player). With the second in the hand the first is at the mount 909BECC0, on 5E4CDCAC, at the place and turn that
+the mount has, with its attachments (one-off, the nodes of the player in the second mission, before and after changing). How other classes of weapon are carried was not looked at. 13 clips have a track `rifle` and 7 a track `pistol`; they are not used.
 
 ## Where the player starts
 
