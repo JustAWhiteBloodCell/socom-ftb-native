@@ -11,6 +11,17 @@ namespace socom::apps {
 // What the simulation has to know of how people fall down dead, from the disc.
 [[nodiscard]] std::vector<sim::Arsenal::Fall> falls(assets::Library &library);
 
+// How someone is shown, and how they go from one such way to another.
+enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, Dying, Flinching };
+struct PoseChange {
+	Pose from = Pose::Standing, to = Pose::Standing;
+	float since = kDone;
+	static constexpr float kDone = 1000;  // more than any change takes
+	void step(Pose now, float seconds);
+	// How much is of what they go to.
+	[[nodiscard]] float share() const;
+};
+
 // Shows the other people of a mission, standing. Nothing in the simulation depends on it.
 class Crowd {
 public:
@@ -44,6 +55,8 @@ private:
 	std::map<std::uint32_t, Character> restrained_, surrendered_;
 	std::map<std::uint32_t, Character> running_, walking_, crouching_;
 	std::set<std::uint32_t> tried_;
+	[[nodiscard]] const Character *shownAs(std::uint32_t type, Pose pose) const;
+	std::vector<PoseChange> changes_;  // of each of the people
 	bool fall_ = false;  // whether the disc has how people fall
 };
 

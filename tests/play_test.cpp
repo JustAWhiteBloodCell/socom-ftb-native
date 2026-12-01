@@ -296,6 +296,25 @@ void testCarried() {
 	check(assets::carriedPlaces(plain, pose) == std::vector{formats::node::kIdentity}, "nobody to carry it");
 }
 
+void testPoses() {
+	using apps::Pose;
+	apps::PoseChange change;
+	check(change.share() == 1, "nothing changes");
+	change.step(Pose::Crouching, 0.1f);
+	check(change.share() == 0, "a change begins from what was");
+	change.step(Pose::Crouching, 0.325f);
+	check(std::abs(change.share() - 0.5f) < 0.01f, "a stance takes 0.65 s");
+	change.step(Pose::Crouching, 0.4f);
+	check(change.share() == 1, "and is there");
+	change.step(Pose::Running, 0.1f);
+	change.step(Pose::Running, convert::kFade / 2);
+	check(std::abs(change.share() - 0.5f) < 0.01f && change.from == Pose::Crouching, "others are as fast as clips are");
+	change.step(Pose::Dying, 0.1f);
+	check(change.share() == 1, "what has a clip of its own fades by itself");
+	change.step(Pose::Dying, 1e9f);
+	check(change.since <= apps::PoseChange::kDone, "for ever");
+}
+
 void testCrowd() {
 	sim::Person person;
 	person.position = {100, 0, 0};
@@ -445,6 +464,7 @@ int main() {
 	testStanding();
 	testCarried();
 	testCrowd();
+	testPoses();
 	testChase();
 	testOverlay();
 	return failures == 0 ? 0 : 1;

@@ -9,11 +9,11 @@ namespace socom::apps {
 
 namespace {
 
+// Standing up and crouching down: docs/re/gameplay-ai.md.
+constexpr float kStanceTakes = 0.65f;
 // The clips of someone who was restrained and lies, and of someone who surrendered, by their names.
 constexpr std::uint32_t kRestrained = 326, kSurrendered = 202;
 constexpr float kRuns = 30;  // faster than that they are shown running
-
-enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, Dying, Flinching };
 
 Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.health <= 0) {
@@ -36,6 +36,24 @@ Pose poseOf(const sim::Person &person, bool fall) {
 }
 
 }  // namespace
+
+void PoseChange::step(Pose now, float seconds) {
+	since = std::min(since + seconds, kDone);
+	if (now != to) {
+		from = to;
+		to = now;
+		since = 0;
+	}
+}
+
+float PoseChange::share() const {
+	const auto own = [](Pose pose) { return pose == Pose::Dying || pose == Pose::Flinching; };
+	if (own(from) || own(to)) {
+		return 1;
+	}
+	const bool stance = (from == Pose::Standing && to == Pose::Crouching) || (from == Pose::Crouching && to == Pose::Standing);
+	return std::min(since / (stance ? kStanceTakes : convert::kFade), 1.0f);
+}
 
 std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	constexpr std::uint32_t kRoot = 0x89ED856D;  // the node whose track says where a clip goes
@@ -86,7 +104,23 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 	return out;
 }
 
+const Character *Crowd::shownAs(std::uint32_t type, Pose pose) const {
+	const auto &all = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : pose == Pose::Walking ? walking_ : types_;
+	const auto found = all.find(type);
+	return found == all.end() ? nullptr : &found->second;
+}
+
 void Crowd::step(std::span<const sim::Person> people, float seconds) {
+	const std::size_t known = std::min(changes_.size(), people.size());
+	changes_.resize(people.size());
+	for (std::size_t i = 0; i < people.size(); ++i) {
+		const Pose pose = poseOf(people[i], fall_);
+		if (i < known) {
+			changes_[i].step(pose, seconds);
+		} else {
+			changes_[i] = {pose, pose, PoseChange::kDone};
+		}
+	}
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
 		const Pose pose = poseOf(person, fall_);
@@ -135,8 +169,8 @@ std::optional<Character::Muzzle> Crowd::muzzle(const sim::Person &person) const 
 	sim::Player at;
 	at.position = person.position;
 	at.yaw = person.yaw;
-	const auto low = crouching_.find(person.type);
-	return (poseOf(person, fall_) == Pose::Crouching && low != crouching_.end() ? low : found)->second.muzzle(at);
+	const Character *low = poseOf(person, fall_) == Pose::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
+	return (low != nullptr ? *low : found->second).muzzle(at);
 }
 
 bool Crowd::inSight(const sim::Person &person, const sim::Vector &eye, float yaw, float range) {
@@ -147,28 +181,29 @@ bool Crowd::inSight(const sim::Person &person, const sim::Vector &eye, float yaw
 
 std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const sim::Vector &eye, float yaw, float range) const {
 	std::vector<Shown> out;
-	for (const sim::Person &person : people) {
-		const auto found = types_.find(person.type);
-		if (found == types_.end() || !inSight(person, eye, yaw, range)) {
+	for (std::size_t i = 0; i < people.size(); ++i) {
+		const sim::Person &person = people[i];
+		if (!types_.contains(person.type) || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
 		const Pose pose = poseOf(person, fall_);
-		const bool other = pose != Pose::Standing && pose != Pose::Dying && pose != Pose::Flinching;
-		const auto &all = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
-		const auto lying = all.find(person.type);
-		if (other && lying == all.end()) {
-			continue;
-		}
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
-		if (pose == Pose::Flinching) {
-			out.push_back({person.type, found->second.after(at, person.flinch, person.flinched, person.reels)});
+		if (pose == Pose::Flinching || pose == Pose::Dying) {
+			const Character *low = person.stance == sim::Stance::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
+			const Character *from = low != nullptr ? low : shownAs(person.type, Pose::Standing);
+			out.push_back({person.type, pose == Pose::Dying ? from->after(at, person.death, person.dying) : from->after(at, person.flinch, person.flinched, person.reels)});
 			continue;
 		}
-		const auto low = crouching_.find(person.type);
-		const Character &from = person.stance == sim::Stance::Crouching && low != crouching_.end() ? low->second : found->second;
-		out.push_back({person.type, pose == Pose::Dying ? from.after(at, person.death, person.dying) : (other ? lying : found)->second.posed(at)});
+		const Character *shown = shownAs(person.type, pose);
+		if (shown == nullptr) {
+			continue;
+		}
+		// What is shown may be newer than the last step.
+		const PoseChange change = i < changes_.size() && changes_[i].to == pose ? changes_[i] : PoseChange{pose, pose, PoseChange::kDone};
+		const Character *from = shownAs(person.type, change.from);
+		out.push_back({person.type, from != nullptr ? shown->posed(at, *from, change.share()) : shown->posed(at)});
 	}
 	return out;
 }

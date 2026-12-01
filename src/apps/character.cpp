@@ -174,6 +174,23 @@ Character::Posed Character::posed(const sim::Player &player) const {
 	return standing(asset_, std::move(bones), player, motions_.empty() ? std::vector<convert::Matrix>{} : assets::carriedPlaces(asset_, shown(0)));
 }
 
+Character::Posed Character::posed(const sim::Player &player, const Character &from, float share) const {
+	if (share >= 1 || from.motions_.size() != motions_.size()) {
+		return posed(player);
+	}
+	std::vector<std::vector<convert::Matrix>> bones;
+	std::vector<convert::Matrix> carried;
+	for (std::size_t i = 0; i < motions_.size(); ++i) {
+		const auto &skeleton = asset_.pieces[i].skeleton;
+		const convert::LocalPose pose = skeleton ? convert::fade(from.shown(i), shown(i), share) : convert::LocalPose{};
+		bones.push_back(skeleton ? convert::matrices(*skeleton, pose) : std::vector<convert::Matrix>{});
+		if (i == 0) {
+			carried = assets::carriedPlaces(asset_, pose);
+		}
+	}
+	return standing(asset_, std::move(bones), player, std::move(carried));
+}
+
 Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left) const {
 	const auto clip = library_->clipOf(number);
 	if (!clip) {
