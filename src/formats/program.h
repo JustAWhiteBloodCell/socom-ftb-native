@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "disc/disc.h"
+#include "formats/scenes.h"
 
 namespace socom::formats {
 
@@ -44,6 +45,7 @@ struct Script {
 	std::vector<std::uint32_t> symbols;  // hashes, which operands number
 	std::vector<Block> blocks;
 	std::vector<std::uint32_t> objects = {};  // hashes, which operands number too; 0 for none
+	std::size_t motions = 0;                  // where in the program those begin that operands number
 };
 
 // What Say names: which sound of the list that is, and how long it takes.
@@ -54,6 +56,7 @@ struct Line {
 
 struct Program {
 	std::vector<Script> scripts;
+	std::vector<Motion> motions = {};         // of all its scripts
 	std::map<std::uint32_t, Line> lines = {};  // by the names in the scripts. Not of the entry
 };
 

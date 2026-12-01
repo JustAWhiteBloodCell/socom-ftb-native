@@ -536,7 +536,11 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			if (!program) {
 				return std::unexpected(program.error());
 			}
+			for (formats::Script &script : program->scripts) {
+				script.motions = out.program.motions.size();
+			}
 			std::ranges::move(program->scripts, std::back_inserter(out.program.scripts));
+			std::ranges::move(program->motions, std::back_inserter(out.program.motions));
 		}
 	}
 	for (const std::string &file : {own->global, own->mission}) {

@@ -180,6 +180,11 @@ std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
 		}
 		out.scripts.push_back(std::move(script));
 	}
+	auto motions = parseMotions(entry);
+	if (!motions) {
+		return std::unexpected(motions.error());
+	}
+	out.motions = std::move(*motions);
 	return out;
 }
 
