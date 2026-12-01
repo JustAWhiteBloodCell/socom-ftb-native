@@ -26,10 +26,15 @@ int signedOf(std::uint32_t value, unsigned byte) { return static_cast<std::int8_
 
 int signed24(std::uint32_t value) { return static_cast<int>(value ^ 0x800000) - 0x800000; }
 
-double pitchOf(const formats::SoundTone &tone, int bend) {
+// What oscillators change.
+constexpr std::uint8_t kVolume = 1, kPan = 2, kPitch = 3, kBend = 4;
+constexpr std::uint8_t kSine = 1, kTriangle = 3, kSaw = 4;
+constexpr std::uint32_t kTurn = 2048U << 16U;
+
+double pitchOf(const formats::SoundTone &tone, double bend, double semitones) {
 	constexpr double kMiddle = 4463.2 / 4096;  // for a note of 60
 	const double turned = bend >= 0 ? bend / 127.0 * tone.bendUp : bend / 128.0 * tone.bendDown;
-	return kMiddle * std::pow(2.0, (60 + tone.note + tone.fine / 128.0 + turned) / 12);
+	return kMiddle * std::pow(2.0, (60 + tone.note + tone.fine / 128.0 + turned + semitones) / 12);
 }
 
 }  // namespace
@@ -219,19 +224,38 @@ void Player::tone(Running &running, const formats::SoundTone &tone) {
 	voice.tone = &tone;
 	voice.samples = &running.bank->samples[tone.samples];
 	voice.envelope = Envelope(tone.envelope1, tone.envelope2);
-	voice.own = square(running.sound->volume) * square(volume);
+	voice.own = square(volume);
 	voice.pan = pan;
 	turn(voice, running);
 	running.voices.push_back(voice);
 }
 
+float Player::swing(const Running &running, std::uint8_t target) {
+	for (const Oscillator &one : running.oscillators) {
+		if (one.what == nullptr || one.what->target != target) {
+			continue;
+		}
+		constexpr float kWhole = 1024;
+		const float turn = static_cast<float>(one.phase % kTurn) / static_cast<float>(kTurn), depth = std::min(static_cast<float>(one.what->depth) / kWhole, 1.0F);
+		const float wave = one.what->shape == kSine ? std::cos(2 * std::numbers::pi_v<float> * turn)
+			: one.what->shape == kTriangle ? (turn < 0.25F ? 4 * turn : turn < 0.75F ? 2 - 4 * turn : 4 * turn - 4) : turn < 0.5F ? 2 * turn : 2 * turn - 2;
+		// Volumes are only made less.
+		return depth * (target == kVolume ? (1 - wave) / 2 : wave);
+	}
+	return 0;
+}
+
 void Player::turn(Voice &voice, const Running &running) {
-	int pan = (voice.pan + running.sound->pan + running.pan) % 360;
+	constexpr float kHalfTurn = 180;
+	int pan = (voice.pan + running.sound->pan + running.pan + static_cast<int>(kHalfTurn * swing(running, kPan))) % 360;
 	pan += pan > 180 ? -360 : pan < -180 ? 360 : 0;
 	// What is behind is heard as what is in front.
 	const int folded = pan > 90 ? 180 - pan : pan < -90 ? -180 - pan : pan;
 	const float angle = (45.0F + static_cast<float>(folded) / 2) * std::numbers::pi_v<float> / 180;
-	const float full = running.volume * running.part * voice.own;
+	// Only a part of the sound's volume is left at the end of its swing.
+	const float swung = swing(running, kVolume);
+	const int volume = static_cast<int>(static_cast<float>(running.sound->volume) * (1 - std::abs(swung)));
+	const float full = running.volume * running.part * square(volume) * voice.own;
 	voice.left = full * std::cos(angle);
 	voice.right = full * std::sin(angle);
 }
@@ -283,6 +307,7 @@ void Player::run(Running &running, const SoundGrain &grain) {
 		break;
 	}
 	case SoundBank::Nothing:
+	case SoundBank::OnStop:  // where one goes on that is ended, which is not done
 	case SoundBank::Marker: break;
 	case SoundBank::Loop: running.loop = running.at; break;
 	case SoundBank::LoopEnd:
@@ -305,6 +330,23 @@ void Player::run(Running &running, const SoundGrain &grain) {
 	}
 	case SoundBank::Bend: running.bend = std::clamp(signed24(value), -128, 127); break;
 	case SoundBank::BendMore: running.bend = std::clamp(running.bend + signedOf(value, 0), -128, 127); break;
+	case SoundBank::Oscillator: {
+		const formats::SoundOscillator &what = running.bank->oscillators[value];
+		const bool known = what.target >= kVolume && what.target <= kBend && (what.shape == kSine || what.shape == kTriangle || what.shape == kSaw);
+		if (what.which >= running.oscillators.size() || !known) {
+			undo("an oscillator of another kind");
+			break;
+		}
+		running.oscillators[what.which] = {&what, (what.start % 2048U) << 16U};
+		break;
+	}
+	case SoundBank::Add: change(value >> 8, [&](int now) { return now + signedOf(value, 0); }); break;
+	case SoundBank::Copy:
+		if (const std::int8_t *from = registerOf(running, value)) {
+			const int copied = *from;
+			change(value >> 8, [&](int) { return copied; });
+		}
+		break;
 	case SoundBank::Set: change(value, [&](int) { return signedOf(value, 1); }); break;
 	case SoundBank::SetRandom: change(value, [&](int) { return between(signedOf(value, 1), signedOf(value, 2)); }); break;
 	case SoundBank::Increase: change(value, [](int now) { return now + 1; }); break;
@@ -392,8 +434,16 @@ void Player::mix(std::span<float> out) {
 			fresh_.clear();
 			for (Running &running : sounds_) {
 				tick(running);
+				for (Oscillator &one : running.oscillators) {
+					one.phase += one.what != nullptr ? one.what->step % kTurn : 0;
+					one.phase %= kTurn;
+				}
+				// A bend is from -1 to 1, and pitch by octaves, four at most.
+				constexpr double kMostBend = 127, kMostSemitones = 48;
+				const double bend = std::clamp(running.bend + kMostBend * swing(running, kBend), -128.0, kMostBend), semitones = kMostSemitones * swing(running, kPitch);
 				for (Voice &voice : running.voices) {
-					voice.pitch = pitchOf(*voice.tone, running.bend);
+					voice.pitch = pitchOf(*voice.tone, bend, semitones);
+					turn(voice, running);
 				}
 			}
 			std::erase_if(sounds_, [](const Running &running) { return running.over && running.voices.empty(); });

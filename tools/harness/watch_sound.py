@@ -198,7 +198,31 @@ def check_distance(w, claim):
         claim(full > 0 and abs(places[-1] - places[0]) <= (far - near) / 127 * 2 + 4, f"{near} to {far}: {got} of {full}, so {places[-1]:.0f} away")
 
 
-CHECKS = {"distance": check_distance, "volume": check_volume, "pan": check_pan, "pitch": check_pitch, "bend": check_bend, "grains": check_grains}
+def check_oscillator(w, claim):
+    """Grain 4 before a tone that lasts a second: what it does to pitch and pan in its first turn, of 256 ticks."""
+    tone = bytearray(w.psp.read(w.tone, 24))
+    tone[2], tone[8], tone[9] = -100 & 255, 12, 12
+    at = w.parts + 24 * 30
+
+    def swing(target, shape, depth, what):
+        record = struct.pack("<BBBBHHHHI", 0, target, 0, shape, 0x400, depth, 0, 0, 0x80000)
+        data = struct.pack("<IiIi", 4 << 24 | 24 * 30, 0, 1 << 24 | w.tone - w.parts, 0)
+        out = w.click([(at, record), (w.tone, bytes(tone)), (w.first, data), (w.sound + 4, b"\2")], 1_000_000)
+        start = next(us for us, name, _ in out if name == "SetKeyOn")
+        return [(us - start, args[1:]) for us, name, args in out if name == what and us > start]
+
+    base = pitch(-100, 66)
+    for target, depth, high, low in ((4, 256, 3.02, -3.0), (4, 512, 6.05, -5.95), (3, 256, 12.0, -12.0)):
+        steps = [12 * math.log2(args[0] / base) for _, args in swing(target, 1, depth, "SetPitch")]
+        claim(abs(max(steps) - high) < 0.15 and abs(min(steps) - low) < 0.15, f"target {target}, depth {depth}: {min(steps):.2f} to {max(steps):.2f} semitones")
+    for shape, first, name in ((1, 1, "a sine"), (3, 0, "a triangle"), (4, 0, "a saw")):
+        early = [12 * math.log2(args[0] / base) for us, args in swing(4, shape, 256, "SetPitch") if us < 60_000]
+        claim(abs(early[0] - 3.02 * first) < 0.5, f"{name} begins at {early[0]:.2f}")
+    turned = [math.degrees(math.atan2(args[1], args[0])) * 2 - 90 for _, args in swing(2, 1, 256, "SetVolume")]
+    claim(abs(max(turned) - 45) < 3 and abs(min(turned) + 45) < 3, f"pan, depth 256: {min(turned):.0f} to {max(turned):.0f} degrees")
+
+
+CHECKS = {"oscillator": check_oscillator, "distance": check_distance, "volume": check_volume, "pan": check_pan, "pitch": check_pitch, "bend": check_bend, "grains": check_grains}
 
 
 def main():

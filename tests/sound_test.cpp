@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <random>
 
 #include "audio/output.h"
@@ -63,7 +64,7 @@ void line(Bytes &out, unsigned flags, unsigned nibble) {
 }
 
 // Tones are the parts, one after the other, and then one child that plays a sound by its name.
-Bytes bankOf(const std::vector<Sound> &sounds, const std::vector<Tone> &tones, const std::string &child = ".B") {
+Bytes bankOf(const std::vector<Sound> &sounds, const std::vector<Tone> &tones, const std::string &child = ".B", const std::array<std::uint32_t, 4> &oscillator = {}) {
 	Bytes samples, parts, table, grains, names;
 	for (const Tone &tone : tones) {
 		const std::size_t at = samples.size();
@@ -91,6 +92,9 @@ Bytes bankOf(const std::vector<Sound> &sounds, const std::vector<Tone> &tones, c
 	Bytes called(16);
 	std::memcpy(called.data(), child.data(), std::min<std::size_t>(child.size(), 15));
 	parts.insert(parts.end(), called.begin(), called.end());
+	for (const std::uint32_t word : oscillator) {
+		put32(parts, word);
+	}
 	std::size_t first = 0;
 	for (std::size_t i = 0; i < sounds.size(); ++i) {
 		const Sound &sound = sounds[i];
@@ -302,6 +306,43 @@ void testPitch() {
 	check(near5600(lengthOf({{28, 0xFFFF80}, {1, 0}}, tone), 11200), "bent down");
 }
 
+// An oscillator is after the tones and the child.
+void testOscillator() {
+	const auto word = [](std::uint32_t target, std::uint32_t shape, std::uint32_t depth, std::uint32_t start = 0, std::uint32_t step = 0, std::uint32_t which = 0) {
+		return std::array<std::uint32_t, 4>{which | target << 8 | shape << 24, 0x400 | depth << 16, start << 16, step};
+	};
+	const auto heardWith = [&](const std::array<std::uint32_t, 4> &what, std::size_t at, float *right) {
+		audio::Player player;
+		player.add(parsed(bankOf({{".A", {{4, 56}, {1, 0}}}}, {kLong}, ".B", what)));
+		player.play(".A");
+		std::vector<float> other;
+		const auto left = heard(player, at + 1, &other);
+		*right = other[at];
+		return left[at];
+	};
+	float right = 0;
+	// Half of what there is: a quarter of a turn to the side.
+	check(near(heardWith(word(2, 1, 512), 1500, &right), 0) && near(right, kLevel), "a sine begins at its most");
+	check(near(heardWith(word(2, 3, 512), 1500, &right), kLevel * kHalf) && near(right, kLevel * kHalf), "a triangle in the middle");
+	check(near(heardWith(word(2, 3, 512, 512), 1500, &right), 0), "unless it starts later");
+	check(near(heardWith(word(2, 4, 512, 1536), 1500, &right), kLevel * std::cos(std::numbers::pi_v<float> / 8), 0.01F), "a saw jumps in the middle");
+	check(near(heardWith(word(1, 1, 1024), 1500, &right), kLevel * kHalf), "volume begins as it is");
+	check(near(heardWith(word(1, 1, 512, 1024), 1500, &right), kLevel * kHalf * 31 / 127, 0.01F), "and is half of it at the other end");
+	// One turn in 256 ticks, 43,690 samples: after a quarter a sine is in the middle.
+	check(near(heardWith(word(2, 1, 512, 0, 0x80000), 43'690 / 4, &right), kLevel * kHalf, 0.03F), "it goes on with the ticks");
+	const auto length = [&](const std::array<std::uint32_t, 4> &what, unsigned bend) {
+		audio::Player player;
+		player.add(parsed(bankOf({{".A", {{4, 56}, {1, 0}}}}, {Tone{.lines = 200, .fine = 66, .bend = bend}}, ".B", what)));
+		player.play(".A");
+		const auto out = heard(player, 60'000);
+		return static_cast<std::size_t>(std::ranges::count_if(out, [](float v) { return std::abs(v) > 0.001F; }));
+	};
+	const std::size_t higher = length(word(4, 1, 1024), 12), octave = length(word(3, 1, 256), 0), other = length(word(5, 1, 256), 0), square = length(word(3, 2, 256), 0);
+	check(higher + 15 >= 2800 && higher <= 2815, "a whole bend: " + std::to_string(higher));
+	check(octave + 15 >= 2800 && octave <= 2815, "an octave: " + std::to_string(octave));
+	check(other > 5500 && square > 5500 && length(word(3, 1, 256, 0, 0, 9), 0) > 5500, "what is not known changes nothing");
+}
+
 // When tones of sounds of their own loudness start, as the volumes they add.
 void testGrains() {
 	const auto with = [](std::vector<Grain> grains) {
@@ -334,6 +375,7 @@ void testGrains() {
 	check(with({{30, 5}, {21, 0}, {1, 0}, {32, 5}, {34, 0x020105}, {24, 0}, {22, 0, 40}}) == "a", "a register counts");
 	check(with({{31, 0x060605}, {34, 0x060105}, {1, 0}}) == "a" && with({{33, 5}, {34, 0x000005}, {1, 0}}) == "a", "chance between the same, and one less");
 	check(with({{5, 48}}) == "b", "another sound, by its name");
+	check(with({{30, 50u << 8 | 5}, {40, 5u << 8 | 10}, {34, 60u << 16 | 1u << 8 | 5}, {1, 0}}) == "a" && with({{30, 7u << 8 | 5}, {44, 6u << 8 | 5}, {34, 7u << 16 | 1u << 8 | 6}, {1, 0}}) == "a", "adds and copies");
 	std::string seen;
 	for (std::uint32_t seed = 1; seed < 12; ++seed) {
 		audio::Player player(seed);
@@ -808,6 +850,7 @@ int main() {
 	testParse();
 	testVolume();
 	testPitch();
+	testOscillator();
 	testGrains();
 	testTime();
 	testEnvelope();

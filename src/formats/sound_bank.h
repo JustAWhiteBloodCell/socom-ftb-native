@@ -23,6 +23,14 @@ struct SoundTone {
 	std::size_t samples = 0;  // of the bank's
 };
 
+// What makes a sound waver.
+struct SoundOscillator {
+	std::uint8_t which = 0, target = 0, shape = 0;
+	std::uint16_t depth = 0;  // in 1024ths
+	std::uint16_t start = 0;  // in 2048ths of a turn
+	std::uint32_t step = 0;   // of a turn of 2048 times 65536, each tick
+};
+
 // Another sound that one plays.
 struct SoundChild {
 	std::int32_t volume = 0;
@@ -32,7 +40,7 @@ struct SoundChild {
 
 struct SoundGrain {
 	std::uint8_t kind = 0;
-	std::uint32_t value = 0;  // 24 bits; of tones and children their index in the bank
+	std::uint32_t value = 0;  // 24 bits; of tones, children and oscillators their index in the bank
 	std::uint32_t wait = 0;   // ticks before it
 };
 
@@ -55,6 +63,7 @@ struct SoundBank {
 	std::vector<BankSound> sounds;
 	std::vector<SoundTone> tones;
 	std::vector<SoundChild> children;
+	std::vector<SoundOscillator> oscillators;
 	std::vector<SoundSamples> samples;
 
 	[[nodiscard]] const BankSound *find(std::string_view name) const;

@@ -115,6 +115,15 @@ struct Reader {
 		return children[offset] = static_cast<std::uint32_t>(bank.children.size() - 1);
 	}
 
+	std::expected<std::uint32_t, Error> oscillator(std::uint32_t offset) {
+		const auto raw = part(offset, kOscillator);
+		if (!raw) {
+			return std::unexpected(raw.error());
+		}
+		bank.oscillators.push_back({byteAt(*raw, 0), byteAt(*raw, 1), byteAt(*raw, 3), le16(*raw, 6), le16(*raw, 10), le32(*raw, 12)});
+		return static_cast<std::uint32_t>(bank.oscillators.size() - 1);
+	}
+
 	std::expected<SoundGrain, Error> grain(std::size_t at, std::size_t sounds) {
 		const std::uint32_t word = le32(block, at);
 		SoundGrain out{static_cast<std::uint8_t>(word >> 24), word & 0xFFFFFF, le32(block, at + 4)};
@@ -127,11 +136,7 @@ struct Reader {
 		case SoundBank::ToneToo: value = tone(out.value); break;
 		case SoundBank::Play:
 		case SoundBank::StopOther: value = child(out.value, sounds); break;
-		case SoundBank::Oscillator:
-			if (auto raw = part(out.value, kOscillator); !raw) {
-				value = std::unexpected(raw.error());
-			}
-			break;
+		case SoundBank::Oscillator: value = oscillator(out.value); break;
 		case SoundBank::Nothing: case SoundBank::Loop: case SoundBank::LoopEnd: case SoundBank::LoopOn: case SoundBank::Stop: case SoundBank::Choose:
 		case SoundBank::WaitRandom: case SoundBank::BendRandom: case SoundBank::Bend: case SoundBank::BendMore: case SoundBank::Set: case SoundBank::SetRandom:
 		case SoundBank::Increase: case SoundBank::Decrease: case SoundBank::Test: case SoundBank::Marker: case SoundBank::GoTo: case SoundBank::GoToRandom:

@@ -66,7 +66,7 @@ Measured on the click of the menu's cross button, with the bank changed in RAM a
 | Kind | Value | What it does | Confidence |
 |---|---|---|---|
 | 1, 9 | Offset | Plays a tone | confirmed, 9 likely (3 on both discs) |
-| 4 | Offset of 16 bytes | Low-frequency oscillator | guess |
+| 4 | Offset of 16 bytes | Oscillator, below | confirmed |
 | 5, 6 | Offset of 32 bytes | Plays, stops another sound: volume, two words, its index or -1 and a name, which another bank may have. How its volume counts is not known | likely |
 | 20 | | Nothing but its wait | confirmed |
 | 21, 22 | | Start and end of a loop without end. The wait of the end is in the loop | confirmed |
@@ -76,7 +76,9 @@ Measured on the click of the menu's cross button, with the bank changed in RAM a
 | 27 | n | Bends by chance, at most n either way | likely |
 | 28, 29 | n | Sets the bend; adds to it (8 bits) | confirmed |
 | 30, 31 | r, v or r, low, high | Sets a register; by chance from low to high | 30 confirmed, 31 likely |
-| 32, 33, 40, 44 | r | Adds one, takes one, adds, copies | 32 confirmed in one case, others guess |
+| 32, 33 | r | Adds one, takes one | confirmed in one case each |
+| 40 | v, r | Adds v to a register | one-off |
+| 44 | r, s | Copies register r to s | one-off |
 | 34 | r, how, v | Skips the next grain unless r is below (0), equal to (1), above (2) v; 3 never skips | confirmed |
 | 35, 36, 37 | n | Marker n; goes on at marker n; at one of a range | confirmed, 37 one case |
 | 38 | | Waits for its tones to end | confirmed |
@@ -84,6 +86,18 @@ Measured on the click of the menu's cross button, with the bank changed in RAM a
 | 41 | | Releases its tones | confirmed |
 | 23, 43 | | Others | unknown |
 
+**Oscillator**: which of the sound's (0 to 3 likely), target, 0, shape; a word of 400 in those seen; depth (16 bits at 6); start (at 0A, likely in 2048ths of a turn); what it goes on by each tick (at 0C),
+of a turn of 2^27. Measured live, `watch_sound.py oscillator`:
+
+| Target | Depth d does | Confidence |
+|---|---|---|
+| 1 | Volume, between as it is and less, 1 - d/1024 of it at the end | likely, one series |
+| 2 | Pan, 180 d/1024 degrees to either side | confirmed |
+| 3 | Pitch, 48 d/1024 semitones to either side | confirmed for one depth |
+| 4 | Bend, 127 d/1024 to either side | confirmed for two |
+
+Shapes: 1 a cosine (begins at its most), 3 a triangle and 4 a saw (begin in the middle), confirmed where they begin; 2 did nothing. A turn took 977 ms where 2^27 over the step is 256 ticks, 990 ms.
+
 Registers below zero, -1 to -4, are shared by all sounds (guess). Tones of one sound sound together; a grain does not wait for a tone before it (confirmed).
 
-Not looked into: limits and flags of sounds, priorities, reverberation, the oscillator.
+Not looked into: limits and flags of sounds, priorities, reverberation, other targets and shapes of oscillators.

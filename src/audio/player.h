@@ -58,12 +58,16 @@ public:
 	[[nodiscard]] const std::map<std::string, std::uint32_t, std::less<>> &undone() const { return undone_; }
 
 private:
+	struct Oscillator {
+		const formats::SoundOscillator *what = nullptr;
+		std::uint32_t phase = 0;
+	};
 	struct Voice {
 		const formats::SoundTone *tone = nullptr;
 		const formats::SoundSamples *samples = nullptr;
 		Envelope envelope;
 		double place = 0, pitch = 1, owed = 0;
-		float own = 0;  // volume, before who plays it
+		float own = 0;  // volume of the tone, before who plays it
 		int pan = 0;
 		float left = 0, right = 0;
 		bool over = false;
@@ -82,6 +86,7 @@ private:
 		std::map<std::size_t, std::uint32_t> cycles;
 		std::array<std::int8_t, 8> registers{};
 		int bend = 0;
+		std::array<Oscillator, 4> oscillators{};
 		std::vector<Voice> voices;
 		bool over = false;
 	};
@@ -92,6 +97,8 @@ private:
 
 	[[nodiscard]] Place find(std::string_view name) const;
 	bool start(Place place, float volume, int pan, int depth, float part = 1, std::uint32_t tag = 0);
+	// How far an oscillator of the target is out, from -1 to 1 times its depth; nothing without one.
+	[[nodiscard]] static float swing(const Running &running, std::uint8_t target);
 	static void turn(Voice &voice, const Running &running);
 	void tick(Running &running);
 	void run(Running &running, const formats::SoundGrain &grain);
