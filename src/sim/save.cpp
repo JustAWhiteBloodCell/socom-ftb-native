@@ -211,8 +211,11 @@ void fields(Archive &archive, S &state) {
 		archive(cloud.left);
 	}
 	archive.length(state.told, kMostTold);
-	for (auto &text : state.told) {
-		archive(text);
+	for (auto &one : state.told) {
+		archive(one.text);
+		for (auto &number : one.numbers) {
+			archive(number);
+		}
 	}
 	archive.length(state.turned, kMostTurned);
 	for (auto &one : state.turned) {

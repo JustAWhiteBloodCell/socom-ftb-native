@@ -34,6 +34,21 @@ ui::Draw centred(const formats::MovieLibrary &library, float x, float y, std::st
 
 }  // namespace
 
+std::string withNumbers(std::string_view text, std::span<const std::uint32_t> numbers) {
+	std::string out;
+	for (std::size_t i = 0; i < text.size(); ++i) {
+		const bool mark = i + 2 < text.size() && text[i] == '$' && text[i + 1] >= '1' && text[i + 1] <= '9' && text[i + 2] == 'v';
+		const std::size_t which = mark ? static_cast<std::size_t>(text[i + 1] - '1') : 0;
+		if (mark && which < numbers.size()) {
+			out += std::to_string(numbers[which]);
+			i += 2;
+		} else {
+			out += text[i];
+		}
+	}
+	return out;
+}
+
 void pass(std::vector<Message> &messages, float seconds, std::span<const std::string> more) {
 	for (Message &message : messages) {
 		message.age += seconds;

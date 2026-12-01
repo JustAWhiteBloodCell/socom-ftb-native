@@ -410,6 +410,8 @@ void testDrawing() {
 	const auto mark = hud::drawMark(movies, "AB", 483.7f, 100.2f, 60);
 	check(!mark.empty() && mark[0].color == formats::Color{0xD8, 0xF0, 0xFF, 140}, "a mark");
 	check(hud::drawMark(movies, "AB", 1, 700, 60).empty() && hud::drawMark(movies, "AB", 1, 100, -200).empty(), "not beside the screen");
+	const std::array<std::uint32_t, 2> numbers{80, 180};
+	check(hud::withNumbers("+$1v ($2v)", numbers) == "+80 (180)" && hud::withNumbers("$3v $0v $1 $", numbers) == "$3v $0v $1 $" && hud::withNumbers("$1v", {}) == "$1v", "numbers in texts");
 	// Messages: the last one lowest, in the middle, and gone after a while.
 	std::vector<hud::Message> said;
 	hud::pass(said, 0.5f, std::vector<std::string>{"A", "AB"});

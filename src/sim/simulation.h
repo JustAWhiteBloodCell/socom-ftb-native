@@ -173,6 +173,13 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
+// What a script tells: a text by its hash, and the numbers that go into it.
+struct Told {
+	std::uint32_t text = 0;
+	std::array<std::uint32_t, 4> numbers{};
+	bool operator==(const Told &) const = default;
+};
+
 // A satchel that will go off, at a node by its hash.
 struct Satchel {
 	std::uint32_t node = 0;
@@ -246,7 +253,7 @@ struct State {
 	std::vector<Charge> charges;
 	std::vector<Satchel> satchels;
 	std::vector<Cloud> clouds;
-	std::vector<std::uint32_t> told;                   // texts that scripts told in the last step, by their hashes
+	std::vector<Told> told;                            // what scripts told in the last step
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
 	std::vector<Switched> switched;                    // by node

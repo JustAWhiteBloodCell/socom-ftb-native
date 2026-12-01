@@ -17,6 +17,9 @@ struct Message {
 	bool operator==(const Message &) const = default;
 };
 
+// A text with $1v and so on in it, which stand for the first of some numbers and so on. docs/re/story.md
+[[nodiscard]] std::string withNumbers(std::string_view text, std::span<const std::uint32_t> numbers);
+
 // One step later, and with more. Those that were seen long enough are gone.
 void pass(std::vector<Message> &messages, float seconds, std::span<const std::string> more);
 

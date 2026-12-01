@@ -248,18 +248,44 @@ Words keyOf(const std::string &key) {
 
 void testTold() {
 	sim::Story story = plot();
-	const Words plain{1, 0, 0, 0, bits(5), 0, 0, 0, 0, 0}, numbers{1, 0, 0x200, 0, bits(5), 0x4C, 0x5C, 0, 0, 0};
+	const Words plain{1, 0, 0, 0, bits(5), 0, 0, 0, 0, 0};
+	// Names come after the key, at bytes from the command's own word.
+	const auto numbered = [&](std::uint32_t count, std::uint32_t first, std::uint32_t second) {
+		Words out = Words{1, 0, count << 8, 0, bits(5), first, second, 0, 0, 0} + keyOf("_1_One_MSG");
+		out.resize(14);
+		out = out + keyOf("first_variable");
+		out.resize(18);
+		return out + keyOf("other");
+	};
 	const auto told = [&](const Code &code) {
 		story.program.scripts[0].blocks = {{10, true, code}};
 		sim::State state;
 		sim::begin(story, state);
 		sim::Skipped skipped;
 		sim::step(story, state, skipped);
-		return std::pair(state.told, skipped.size());
+		Words texts;
+		for (const sim::Told &each : state.told) {
+			texts.push_back(each.text);
+		}
+		return std::pair(texts, skipped.size());
 	};
 	const std::uint32_t one = formats::nameHash("_1_One_MSG"), two = formats::nameHash("_2_Four");
 	check(told(made(Op::Message, plain + keyOf("_1_One_MSG")) + made(Op::Message, plain + keyOf("_2_Four"))) == std::pair(Words{one, two}, std::size_t{0}), "what scripts tell");
-	check(told(made(Op::Message, numbers + keyOf("_1_One_MSG"))) == std::pair(Words{}, std::size_t{1}), "not yet with numbers in it");
+	constexpr std::uint32_t kFirst = 0x3C, kOther = 0x4C;
+	{
+		sim::Story with = plot();
+		with.program.scripts[0].blocks = {{10, true, made(Op::Message, numbered(2, kFirst, kOther))}};
+		with.variables = {{formats::nameHash("first_variable"), 80}, {formats::nameHash("other"), 180}};
+		sim::State state;
+		sim::begin(with, state);
+		sim::Skipped skipped;
+		sim::step(with, state, skipped);
+		check(state.told == std::vector<sim::Told>{{one, {80, 180, 0, 0}}}, "with numbers in it");
+		check(sim::load(sim::save(state, {}), {}) == state, "which are saved");
+	}
+	for (const auto &[count, first, second] : {std::array<std::uint32_t, 3>{5, kFirst, kOther}, {2, kFirst, 0x5000}, {2, 3, kOther}, {2, kFirst, 0xFFFFFFFF}}) {
+		check(told(made(Op::Message, numbered(count, first, second))) == std::pair(Words{}, std::size_t{1}), "not with numbers of nowhere");
+	}
 	check(told(made(Op::Message, plain)) == std::pair(Words{}, std::size_t{1}) && told(made(Op::Message, {1})).first.empty(), "nor nothing");
 	Words endless = plain;
 	endless.resize(200, 0x41414141);
@@ -291,7 +317,9 @@ void testTold() {
 		Words all;
 		for (int i = 0; i < steps; ++i) {
 			sim::step(story, out, skipped);
-			all = all + out.told;
+			for (const sim::Told &each : out.told) {
+				all.push_back(each.text);
+			}
 		}
 		return std::pair(out, all);
 	};

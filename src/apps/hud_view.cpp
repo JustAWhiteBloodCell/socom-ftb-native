@@ -400,8 +400,8 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		if (down && !wasDown_) {
 			say(down_, facts.mate.name);
 		}
-		for (const std::uint32_t hash : state.told) {
-			said.emplace_back(texts_->find(hash).value_or(std::string_view{}));
+		for (const sim::Told &told : state.told) {
+			said.push_back(hud::withNumbers(texts_->find(told.text).value_or(std::string_view{}), told.numbers));
 		}
 		// That of an objective is told by a script, with why.
 		if (failed && !hadFailed_ && state.failure != sim::Failure::Objective) {

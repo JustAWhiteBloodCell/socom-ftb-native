@@ -115,25 +115,37 @@ public:
 		return Done::Yes;
 	}
 
-	bool tell(const Command &command) {
-		// Some put numbers into the text.
-		constexpr std::uint32_t kNumbers = 0xFF00;
-		constexpr std::size_t kKey = 10, kMostWords = 32;
-		std::string key;
-		for (std::size_t i = kKey; i < std::min(command.operands.size(), kKey + kMostWords); ++i) {
-			for (int k = 0; k < 4; ++k) {
-				if (const char c = static_cast<char>(command.operands[i] >> 8 * k & 0xFF); c != 0) {
-					key += c;
-				} else {
-					i = command.operands.size();
-					break;
-				}
+	// The characters from a byte of a command on, before a zero or the end.
+	static std::string written(const Command &command, std::size_t at, std::size_t most) {
+		std::string out;
+		for (std::size_t i = at; out.size() < most && i / 4 < command.operands.size(); ++i) {
+			const char c = static_cast<char>(command.operands[i / 4] >> 8 * (i % 4) & 0xFF);
+			if (c == 0) {
+				break;
 			}
+			out += c;
 		}
-		if (key.empty() || (operand(command, 2) & kNumbers) != 0 || state_->told.size() >= kMostTold) {
+		return out;
+	}
+
+	// docs/re/story.md: a key of a text, and the names of variables that go into it.
+	bool tell(const Command &command) {
+		constexpr std::size_t kKey = 10, kNames = 5, kLongestKey = 128, kLongestName = 16, kHead = 4;  // offsets count from the command's own word
+		const std::string key = written(command, 4 * kKey, kLongestKey);
+		const std::size_t count = operand(command, 2) >> 8 & 0xFF;
+		Told out{formats::nameHash(key)};
+		if (key.empty() || count > out.numbers.size() || state_->told.size() >= kMostTold) {
 			return false;
 		}
-		state_->told.push_back(formats::nameHash(key));
+		for (std::size_t i = 0; i < count; ++i) {
+			const std::size_t at = operand(command, kNames + i);
+			const std::string name = at < kHead + 4 * kKey ? std::string{} : written(command, at - kHead, kLongestName);
+			if (name.empty()) {
+				return false;
+			}
+			out.numbers[i] = state_->scripts.variable(formats::nameHash(name));
+		}
+		state_->told.push_back(out);
 		return true;
 	}
 
