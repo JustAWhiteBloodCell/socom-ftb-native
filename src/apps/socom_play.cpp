@@ -1,5 +1,6 @@
 // Walks about in a level. Fireteam Bravo 2 only.
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -41,7 +42,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
@@ -92,6 +93,7 @@ int main(int argc, char **argv) {
 	long frames = -1, bench = 0;
 	bool timed = false;
 	bool overlay = false, showHud = true, wantSound = true, fullscreen = false, showControls = false;
+	apps::Sounds::Volumes volumes = apps::Sounds::kUsual;
 	auto page = hud::Page::Playing;
 	auto scheme = platform::Scheme::Modern;
 	std::vector<std::pair<int, sim::Input>> script;
@@ -129,6 +131,13 @@ int main(int argc, char **argv) {
 			scheme = which == "modern" ? platform::Scheme::Modern : platform::Scheme::Legacy;
 		} else if (arg == "--no-hud") {
 			showHud = false;
+		} else if ((arg == "--volume-effects" || arg == "--volume-music" || arg == "--volume-speech") && i + 1 < argc) {
+			const std::string text = argv[++i];
+			int percent = -1;
+			if (const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), percent); error != std::errc{} || end != text.data() + text.size() || percent < 0 || percent > 100) {
+				return fail(arg + " " + text + ": not 0 to 100");
+			}
+			(arg == "--volume-effects" ? volumes.effects : arg == "--volume-music" ? volumes.music : volumes.speech) = static_cast<float>(percent) / 100;
 		} else if (arg == "--no-sound") {
 			wantSound = false;
 		} else if (arg == "--fullscreen") {
@@ -306,6 +315,7 @@ int main(int argc, char **argv) {
 			std::erase_if(banks, [&](const std::string &bank) { return library.tree().find("PSP_GAME/USRDIR/RUN/SOUNDS/" + bank + ".BNK") == nullptr; });
 			banks.push_back("ECHO");
 			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
+			sounds->setVolumes(volumes);
 			heard.emplace(std::move(*has), std::move(*shown), story.program);
 		} else {
 			std::fprintf(stderr, "no sounds: %s\n", (!has ? has.error() : shown.error()).message.c_str());

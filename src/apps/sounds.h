@@ -23,6 +23,8 @@ public:
 	struct Volumes {
 		float effects = 1, music = 1, speech = 1;
 	};
+	// As a new profile has them.
+	static constexpr Volumes kUsual{1, 0.85F, 1};
 	void setVolumes(const Volumes &volumes);
 	using Point = std::array<float, 3>;
 	// at: where it comes from, if from somewhere. part: of its volume.

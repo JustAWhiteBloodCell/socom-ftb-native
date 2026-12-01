@@ -231,9 +231,9 @@ private:
 
 	// docs/re/sound-list.md
 	void sound(const Script &script, const Command &command) {
-		constexpr std::uint32_t kAtObject = 2, kAtPlace = 4, kStops = 0x100, kItself = 0xFA;
+		constexpr std::uint32_t kAtObject = 2, kAtPlace = 4, kBegins = 0x80, kStops = 0x100, kItself = 0xFA;
 		const std::uint32_t flags = operand(command, 0), symbol = operand(command, 1), object = operand(command, 4) & 0xFF;
-		if (symbol >= script.symbols.size() || script.symbols[symbol] == 0) {
+		if (symbol >= script.symbols.size() || script.symbols[symbol] == 0 || (flags & (kBegins | kStops)) == 0) {
 			return;
 		}
 		Sounded out{script.symbols[symbol], (flags & kStops) != 0, {}};

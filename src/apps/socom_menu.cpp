@@ -1,5 +1,6 @@
 // Plays the menus of Fireteam Bravo 2.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -290,13 +291,17 @@ struct Pictures {
 	}
 };
 
-// Plays what the menus have asked for, as loud as their options say.
-void hear(Menus &menus, apps::Sounds &sounds) {
+apps::Sounds::Volumes volumes(const Menus &menus) {
 	const auto volume = [&](std::string_view name) {
 		const auto value = menus.program.get(name);
-		return value ? static_cast<float>(ui::toNumber(*value) / 100) : 1.0F;
+		return value ? static_cast<float>(std::clamp(ui::toNumber(*value), 0.0, 100.0) / 100) : 1.0F;
 	};
-	sounds.setVolumes({volume("uivar_SOUND_VOLUME"), volume("uivar_MUSIC_VOLUME"), volume("uivar_DIALOG_VOLUME")});
+	return {volume("uivar_SOUND_VOLUME"), volume("uivar_MUSIC_VOLUME"), volume("uivar_DIALOG_VOLUME")};
+}
+
+// Plays what the menus have asked for, as loud as their options say.
+void hear(Menus &menus, apps::Sounds &sounds) {
+	sounds.setVolumes(volumes(menus));
 	for (const auto &[what, name] : menus.program.takeSounds()) {
 		switch (what) {
 		case apps::MenuProgram::Heard::What::Play: sounds.play(name); break;
@@ -350,7 +355,7 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 }
 
 // Runs the program that plays missions, which is beside this one, until it ends. True if the mission is won.
-std::expected<bool, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options) {
+std::expected<bool, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes) {
 	const char *base = SDL_GetBasePath();
 	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
 #ifdef _WIN32
@@ -358,6 +363,13 @@ std::expected<bool, std::string> runMission(const std::string &directory, const 
 #endif
 	const char *mode = settings == render::Settings::accurate() ? "accurate" : "enhanced";
 	std::vector<std::string> words{program, options.image, directory, "--mode", mode, "--controls", options.scheme == platform::Scheme::Modern ? "modern" : "legacy"};
+	for (const auto &[name, value] : {std::pair{"--volume-effects", volumes.effects}, {"--volume-music", volumes.music}, {"--volume-speech", volumes.speech}}) {
+		words.emplace_back(name);
+		words.push_back(std::to_string(std::lround(value * 100)));
+	}
+	if (!options.sound) {
+		words.emplace_back("--no-sound");
+	}
 	if (options.fullscreen) {
 		words.push_back("--fullscreen");
 	}
@@ -534,7 +546,7 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 		const auto place = assets::findMission(tree, **started);
-		const auto won = place ? runMission(*place, settings, *options) : std::unexpected(place.error().message);
+		const auto won = place ? runMission(*place, settings, *options, volumes(menus)) : std::unexpected(place.error().message);
 		if (!won) {
 			std::fprintf(stderr, "%s\n", won.error().c_str());
 		}

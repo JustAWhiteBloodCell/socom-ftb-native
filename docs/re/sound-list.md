@@ -24,8 +24,8 @@ weights that add up to 1 (confirmed one-off, all 730). 622 streams name a file t
 
 Settings have two **distances** at 2 and 4: as loud as it is up to the near one, not played from the far one on, and between them 1 less the part of the way, squared (confirmed live,
 `watch_sound.py distance`: a shot at a wall with five pairs of distances gives the same place, 146 to 154 away, within what the steps of volume allow). The pan is by the direction, a sound behind
-as one in front (likely). Byte 9 is 20 for the streams `645_` and `UIJUKE`, 60 for those that missions play as a whole, and 30 to 36 for speech (names one-off; that it is the group of the
-options' volumes is a guess). Other bytes are unknown.
+as one in front (likely). Byte 9 is 20 for the streams `645_` and `UIJUKE`, 60 for the sound of a mission's scenes, and 30 to 36 for speech (names one-off). Seen at the first mission's start with the music's
+option at 85: 5C5C of 8000 for 20, and 7FFC for 60 and 30 to 36, whose options are 100 (one-off, the third mission's music too). Which of the two others counts for scenes is a guess. Other bytes are unknown.
 
 **Streams** are RIFF files in ATRAC3plus (format FFFE), 44,100 Hz, 5,628 of 5,633 with 376-byte frames of 2048 samples. Together 11.6 hours. `fact` has the number of samples and
 those at the start that are not heard (likely); four have a `smpl` chunk with a loop. Entries named `padding` are none. `645_261`, `_262` and `_263` are damaged on the disc, the first with a byte too
@@ -34,8 +34,8 @@ many, as from a conversion of line ends. The first 12 frames of all others decod
 ## Who asks
 
 **Scripts**, with command 21 ([ui-scripts.md](ui-scripts.md)): the second operand is a symbol that is the name of one in the list in 9,416 of 9,896 (one-off). In the first: 100 ends it rather than begins;
-2 is at an object, the fifth operand's (FA for the script's own), 4 at the place of operands six to eight, 8 where the effect is (likely, by which of them have what). Others, as 80, 200 and
-800, are unknown. In the menus the script 028785FD plays `645_001`, which is what RAM holds of VAGSTORE in three states of menus (confirmed one-off, 3,198 pieces of 64 bytes). 44 with
+2 is at an object, the fifth operand's (FA for the script's own), 4 at the place of operands six to eight, 8 where the effect is (likely, by which of them have what). 80 begins it (likely: the rest
+without 100, as 80200 with a time after one that began, change what plays, if at all). Others, as 200 and 800, are unknown. In the menus the script 028785FD plays `645_001`, which is what RAM holds of VAGSTORE in three states of menus (confirmed one-off, 3,198 pieces of 64 bytes). 44 with
 `FadeAllSounds` is in the scripts `StopStreamingMusic` and `ForceQuitStreamingMusic`, before waits of a second (read). Movies name sounds with `sound_Play`.
 
 **Weapons**, as effects ([effects.md](effects.md)) whose name is a sound: sort 149 is the player's own shot, 14A others' in three rings of distance (0 to 100, 300 and 600), 144 with a suppressor,

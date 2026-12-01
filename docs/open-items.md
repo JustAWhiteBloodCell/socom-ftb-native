@@ -91,7 +91,7 @@
 - **O28** Sound ([re/sound-banks.md](re/sound-banks.md), [re/sound-list.md](re/sound-list.md)): films have none. In missions not: what people say of themselves, jumps, grenades on the ground, planting,
   hits on people, ambience that is not begun by a script, and where a script's own object is not known its sound is heard as if it were the player's. The player leaves out the oscillator (kind 4, in
   184 sounds), kinds 23, 40, 43 and 44, limits, priorities and reverberation, and counts those it meets; of the list, timed sounds and those of three choices. Streams come from nowhere. Ours are how a child's
-  volume counts, that the effects' and speech's options count as the music's does (missions use 100 for all, whatever the menus say), the range of chance, linear filtering between samples, the envelope's
+  volume counts, that the effects' and speech's options count as the music's does, that scenes have the effects', the range of chance, linear filtering between samples, the envelope's
   rates, which follow the public description of the SPU, a fade of a second, loops of streams in whole frames, that streams go on after a mission where they were, which settings are music, how far apart
   steps are and that others' are heard to 250, and that of an impact's script only what begins at once is heard. A sound that goes on is not saved: after loading, what a script began before is
   missing. Pages of the HUD do not quiet the mission. Streams are read where they are heard, in the program's loop. Nothing was compared with PPSSPP's output by ear or sample. FTB1's banks were not

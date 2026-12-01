@@ -59,7 +59,7 @@ public:
 			region(script, command);
 		} else if (command.is(Op::Program)) {
 			ask(script, command);
-		} else if (command.number == kSound) {
+		} else if (command.number == kSound && (first & kBegins) != 0) {
 			program_.hear(MenuProgram::Heard::What::Play, nameOf(script, command, 1));
 		} else if (command.number != kText) {
 			program_.call("script command " + hex(command.number), "");
@@ -76,6 +76,7 @@ public:
 
 private:
 	static constexpr std::uint16_t kSound = 0x21;
+	static constexpr std::uint32_t kBegins = 0x80;  // of its flags
 	static constexpr std::uint16_t kText = 0x7E;  // only has a text in it, which nothing on the screen shows
 
 	static std::string hex(std::uint32_t value) {

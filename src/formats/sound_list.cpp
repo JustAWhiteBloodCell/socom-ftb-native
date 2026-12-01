@@ -11,6 +11,7 @@ namespace {
 constexpr std::size_t kHeader = 0x60, kSettings = 20, kRecord = 32, kChoice = 0x44;
 // The first words of the kinds. They differ from build to build, so another disc's list is refused.
 constexpr std::uint32_t kBank = 0x912A28, kStream = 0x913148, kStreamToo = 0x9130A0, kChoiceOf = 0x913840, kTimed = 0x9133D8, kVoices = 0x9135F0;
+constexpr unsigned kMusic = 0x20, kScene = 0x60;  // what scenes of a mission sound like
 constexpr std::size_t kMostChoices = 64;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "list of sounds: " + what}; }
@@ -47,7 +48,7 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 			sound.kind = ListedSound::Kind::Stream;
 			sound.file = le32(bytes, at + 8);
 			const unsigned family = std::to_integer<unsigned>(bytes[own + 9]);
-			sound.part = family == 0x20 || family == 0x60 ? ListedSound::Part::Music : ListedSound::Part::Speech;
+			sound.part = family == kMusic ? ListedSound::Part::Music : family == kScene ? ListedSound::Part::Effects : ListedSound::Part::Speech;
 			break;
 		}
 		case kChoiceOf: {

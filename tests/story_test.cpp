@@ -542,6 +542,7 @@ void testSounds() {
 	check(run(made(kSound, Words{0x84, 5, 0, 0, 0, 0x7FC00000, 0, 0})) == Heard{{105, false, {}}}, "at no place");
 	check(run(made(kSound, Words{0x82, 5, 0, 0, 1, 0, 0, 0})) == Heard{{105, false, sim::Vector{1, 2, 3}}}, "at an object");
 	check(run(made(kSound, Words{0x82, 5, 0, 0, 7, 0, 0, 0}) + made(kSound, Words{0x82, 6, 0, 0, 0xFA, 0, 0, 0})) == Heard{{105, false, {}}, {106, false, {}}}, "at none that is known");
+	check(run(made(kSound, Words{0x80200, 5, 0, 0, 0, 0, 0, 0})).empty(), "changes one that plays, which is not known");
 	check(run(made(kSound, Words{0x100, 5, 0, 0, 0, 0, 0, 0})) == Heard{{105, true, {}}}, "ends one");
 	check(run(made(Op::Program, Words{8, 0, 0, 0})) == Heard{{0, true, {}}}, "ends all");
 	check(run(made(kSound, Words{0x80, 99}) + made(kSound, Words{})).size() <= 1, "symbols that are not there");

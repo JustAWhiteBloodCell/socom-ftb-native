@@ -66,6 +66,7 @@ Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &ban
 
 void Sounds::setVolumes(const Volumes &volumes) {
 	effects_ = loudness(volumes.effects);
+	streams_.setVolume(static_cast<std::size_t>(formats::ListedSound::Part::Effects), effects_);
 	streams_.setVolume(static_cast<std::size_t>(formats::ListedSound::Part::Music), loudness(volumes.music));
 	streams_.setVolume(static_cast<std::size_t>(formats::ListedSound::Part::Speech), loudness(volumes.speech));
 }

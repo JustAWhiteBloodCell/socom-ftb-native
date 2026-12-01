@@ -631,6 +631,10 @@ void testList() {
 	check(list && list->size() == 4 && list->at(1).kind == Kind::Bank && list->at(2).kind == Kind::Stream && list->at(2).file == 77 && list->at(2).part == Part::Music && list->at(1).near == 50 && list->at(1).far == 350 &&
 			  list->at(3).part == Part::Speech && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2},
 		  "a list of sounds" + (list ? std::string() : ": " + list.error().message));
+	Bytes scene = good;
+	scene[0x60 + 9] = std::byte{0x60};
+	const auto scenes = formats::parseSoundList(scene);
+	check(scenes && scenes->at(2).part == Part::Effects, "a scene's");
 	for (std::size_t size = 0; size < good.size(); ++size) {
 		check(!formats::parseSoundList(std::span(good).first(size)), "cut off at " + std::to_string(size));
 	}
