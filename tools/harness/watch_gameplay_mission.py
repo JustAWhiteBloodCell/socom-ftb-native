@@ -35,10 +35,10 @@ PRIMARY = [f"pobj{i}" for i in (1, 2, 3, 4)]
 
 
 class Mission:
-    def __init__(self, psp, directory, folder):
+    def __init__(self, psp, directory, folder, file=None):
         self.psp, self.directory = psp, directory
         # A folder may have another mission's file: VILLAGE_SP1 has SP1.ZDB.
-        names = {f"{folder}/SP{n}.ZDB" for n in ("", "1", "2")}
+        names = {f"{folder}/{file}"} if file else {f"{folder}/SP{n}.ZDB" for n in ("", "1", "2")}
         path = next(p for p in sorted(directory.rglob("*")) if any(str(p).upper().replace("\\", "/").endswith(n) for n in names))
         data = path.read_bytes()
         self.data = next(e for _, e in entries(data, b"MSNd"))

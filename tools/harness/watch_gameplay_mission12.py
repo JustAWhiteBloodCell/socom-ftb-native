@@ -21,7 +21,7 @@ VALLEY, RADAR, ENTRY, BASE, INTEL, TARGET, HOSTAGES, POWER = 0, 1, 2, 3, 4, 5, 7
 AFTER_RADAR = (ENTRY, BASE, INTEL, HOSTAGES)  # whose record names the radar's
 
 
-def told(play, task, distances=(16, 12, 20), off=5):
+def told(play, task, distances=(16, 12, 20), off=5, shown=True):
     """Stands around an object, facing it, with the teammate beside, and gives the order at its place in the wheel, until it is done."""
     mission, psp = play.mission, play.psp
     x, y, z = named_node(mission, play.node(task))
@@ -36,7 +36,7 @@ def told(play, task, distances=(16, 12, 20), off=5):
             side = max(((mission.room(here[0] + dx, here[2] + dz, floor), dx, dz) for dx, dz in ((14, 0), (-14, 0), (0, 14), (0, -14))))
             psp.write(mission.object_at(1) + 0x18, struct.pack("<3f", here[0] + side[1], floor + 0.5, here[2] + side[2]))
             mission.face(x, z)
-            if not u32(psp, ORDER):
+            if shown and not u32(psp, ORDER):
                 continue
             for button in ("circle", "right", "cross"):
                 mission.tap(**{button: True})

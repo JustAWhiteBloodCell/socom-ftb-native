@@ -30,13 +30,14 @@ class Objects:
     """The records of ACTN, by node: the variable, how it is used, and the radius."""
 
     def __init__(self, directory, folder):
-        self.records = {}
+        self.records, self.sides = {}, {}
         for path in sorted(p for p in directory.rglob("*.ZDB") if folder == p.parent.name):
             for _, entry in entries(path.read_bytes(), b"ACTN"):
                 begin = struct.unpack_from("<I", entry, 0x14)[0]
                 for at in range(begin, len(entry) - 99, 100):
                     word = struct.unpack_from("<25I", entry, at)
                     self.records[word[2]] = word[5], word[15] & 15, struct.unpack_from("<f", entry, at + 0x44)[0]
+                    self.sides[word[2]] = word[19]  # who can use it: docs/re/actions.md
 
 
 def unhurt(mission):

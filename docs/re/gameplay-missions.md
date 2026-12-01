@@ -48,7 +48,7 @@ On the disc, 1,971 tasks: 0 49, 1 195, 2 200, 3 244, 5 461, 6 194, 7 391, 8 127,
 | 11 | Kill everyone in its areas | confirmed for four |
 | 12 | Be in one of its regions. The low six bits of a region's number are the map it is on | confirmed for three |
 | 2 | Take a character alive: done by restraining it. Killing one in the second mission set its objective to 2 | restraining confirmed for one; the killing is one-off |
-| 1 | Unknown | unknown |
+| 1 | Kill one person | confirmed for one, in a dynamic mission |
 
 An objective's variable is **1 when done and 2 when failed** (1 confirmed; 2 one-off, a villager killed). A script tests
 and sets the same variables, so scripts and objectives meet there.
@@ -323,7 +323,7 @@ That photo was only counted from nearer than in other missions (28, in a small r
 **A crash of the game's own**: an order to the teammate is given the point the crosshair is at; if that is in no cell of the grid, the search for a place near it starts from cell FFFFFFFF, which has no map, and
 reads address 1C. Done from inside the tank's wall, where no player gets, PPSSPP stops (seven times of seven, read and by breakpoint). An engine has to refuse such a point.
 
-`08D3DC88` is 1 while the screen says what the teammate can be told to do with what the crosshair is at (confirmed for the radar and the tank).
+`08D3DC88` is 1 while the screen says what the teammate can be told to do with what the crosshair is at (confirmed for the radar and the tank; not so in a dynamic mission at the dam).
 
 ## The fourteenth mission, as played (RIVERBED_SP)
 
@@ -347,6 +347,31 @@ The menus offer them in this order: MOUNTAIN, POPPY_FIELD, HEROIN_COMPLEX, VILLA
 (one-off: the first three by their folders in the scripts; after the sixth, three were open, and the first on offer was taken each time). Each was played to its end from what its files say.
 How each ends: by an extraction (kind 12) where one has bit 3 at 44, else with the last primary objective. Played were the commands and the buttons that the objectives need; people were killed
 with the script command and the player was kept alive and put from place to place, so nothing here says how hard or how long they are.
+
+## Dynamic missions
+
+`DYNAMIC.ZDB`, 13 of them (WATER_RIG's in a directory of its own, VILLAGE_SP1 has none). The menus offer one at a place on the map that is won, and make it up anew: at one place and one time they offered demolishing and
+a capture, later hostages and bombs (one-off). `tools/harness/watch_gameplay_mission_dynamic.py` checks four starts and plays their primary objectives to the end; which kinds come together is from 30 starts at three
+places (rig, dam, airport; 10 each, the moment of deploying differing by 0.3 s), which is one-off.
+
+| Finding | Confidence |
+|---|---|
+| The file is a template of all there can be. Objectives 0 to 11, in 11 of the 13 files: kill someone (tasks of kind 1), take someone (2), rescue (3), intel (5, and one of kind 0), photos (6), bombs (7), sabotage (7), an area (11), demolish (8, or 7), a thing that all have (5), small charges (8, bonus), the way out (12). FORT and VILLAGE_SP2 lack one of them, so their numbers shift | the kinds static, by a listing that was not kept: one-off; the names from the texts on screen |
+| Objectives 12 to 22 are the same again but have no variables and are never chosen | confirmed for four starts; in the 30 none |
+| **In memory the word at 44 says what is chosen: bit 20 that it is, bit 0 secondary, bit 4 bonus, neither primary.** In the file it has none of them but in the one bonus | confirmed for four: the list on screen has them as gold (primary), grey (secondary) and not at all (bonus) |
+| Primary are one or two | confirmed for four; 30 of 30 |
+| What is chosen can be done (34 is 1) and is active (38), a bonus is not active | confirmed for four |
+| Tasks that are in a run have variables. Of a set of three alternatives there is one, seldom two, or none: a killing or taking has one set with one | confirmed for four (at most two); 30 of 30 |
+| Rescue, intel, photos, bombs and sabotage had at least three sets filled | one-off, 30 starts |
+| Only primary were: killing, taking, bombs, demolishing. Only secondary: photos, the area. Secondary or bonus: intel. All three: rescue and sabotage. Never killing and taking together | one-off, 30 starts |
+| 0 to 3 secondary and 1 to 4 bonus ones | one-off, 30 starts |
+| The way out (last flag) is neither active nor possible at first. **When the last primary one is done it opens**, the secondary ones not being needed; in one of its regions the level leaves memory | confirmed for four; with one left of two it stays shut, three of three |
+| Kind 1: one person to be killed | confirmed for one |
+| Bombs: the teammate's, by the order at the right of the wheel. Sabotage: as the record's mask (4C of [actions.md](actions.md)) says. Rescue: restraining each | confirmed for two, one and two missions |
+| That objective 9, which all have, is for a joke mode that a script opens (99 of something) | read |
+
+Not known: what picks the kinds, how the number of things is picked, what the menus' command equity adds up, and everything of the other 9 places but the mountain's. `told` in `watch_gameplay_mission12.py` had taken
+the word 08D3DC88 for "an order is offered"; in the dam's it stayed 0 with the order on screen, so it holds only where it was found.
 
 ## What the progress of missions 1 to 4 hangs on
 
