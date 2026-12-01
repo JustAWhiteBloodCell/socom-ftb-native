@@ -94,6 +94,9 @@ int main(int argc, char **argv) {
 				}
 				out.items.push_back(name);
 			}
+			if (out.items.size() != 8) {
+				return fail(arg + " " + text + ": not 8 of them");
+			}
 		} else if (arg == "--dynamic") {
 			out.dynamic = true;
 		} else if (arg == "--no-hud") {

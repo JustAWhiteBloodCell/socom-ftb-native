@@ -378,6 +378,20 @@ std::uint32_t checksum(std::span<const std::byte> bytes) {
 
 }  // namespace
 
+std::string levelOf(const std::string &file, std::optional<std::uint64_t> madeUpBy, std::span<const std::uint32_t> items) {
+	std::string out = file;
+	if (madeUpBy) {
+		out += " dynamic " + std::to_string(*madeUpBy);
+	}
+	if (!items.empty()) {
+		out += " with";
+	}
+	for (const std::uint32_t name : items) {
+		out += " " + std::to_string(name);
+	}
+	return out;
+}
+
 std::vector<std::byte> save(const State &state, const Origin &origin) {
 	Writer out;
 	out.number(kMagic, 4);

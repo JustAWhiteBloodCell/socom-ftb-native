@@ -115,6 +115,7 @@ int main(int argc, char **argv) {
 	std::vector<formats::MissionCard> missions;
 	std::map<std::uint32_t, assets::Team> teams;
 	std::vector<assets::Variable> variables;
+	assets::Armory armory;
 	std::optional<apps::MenuProgram> program;
 	std::optional<hud::Hud> hud;
 	hud::State hudState;
@@ -173,9 +174,11 @@ int main(int argc, char **argv) {
 			auto list = assets::loadMissions(*tree);
 			auto all = assets::loadTeams(*tree);
 			auto start = assets::loadVariables(*tree);
-			if (!start) {
-				return fail(start.error().message);
+			auto stock = assets::loadArmory(*tree);
+			if (!start || !stock) {
+				return fail((!start ? start.error() : stock.error()).message);
 			}
+			armory = std::move(*stock);
 			variables = std::move(*start);
 			if (!loaded || !list || !all) {
 				return fail((!loaded ? loaded.error() : !list ? list.error() : all.error()).message);
@@ -183,7 +186,7 @@ int main(int argc, char **argv) {
 			scripts = std::move(*loaded);
 			missions = std::move(*list);
 			teams = std::move(*all);
-			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts, &teams, &variables});
+			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts, &teams, &variables, &armory});
 		} else if (kind == "unlock") {
 			// In place of what the script does, as tools/harness/compare_ui_session.py writes into the game's.
 			const auto found = scripts ? std::ranges::find(scripts->scripts, formats::nameHash(what), &formats::Script::name) : std::vector<formats::Script>::iterator{};
@@ -223,7 +226,7 @@ int main(int argc, char **argv) {
 			if (!kept) {
 				return fail(kept.error());
 			}
-			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts, &teams, &variables});
+			program.emplace(apps::Worlds{&*scripts, nullptr, &missions, &*texts, &teams, &variables, &armory});
 			program->resume(*kept);
 		} else if (kind == "ask") {
 			std::printf("value %s %s\n", what.c_str(), program ? ui::toText(program->get(what).value_or(ui::Value{std::string{}})).c_str() : "");

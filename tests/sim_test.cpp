@@ -985,6 +985,17 @@ void testSave() {
 	};
 	refused(bytes, "of disc UCUS-00000", "another disc", {"UCUS-11111", origin.level, origin.overrides, origin.sets});
 	refused(bytes, "LEVEL/FILE.ZDB, not of", "another level", {origin.disc, "OTHER", origin.overrides, origin.sets});
+	{
+		const std::vector<std::uint32_t> one{1, 2, 3, 4, 5, 6, 7, 8}, two{1, 2, 3, 4, 5, 6, 7, 9}, most(8, 0xFFFFFFFF);
+		const std::string file(64, 'a');
+		const auto with = [&](std::span<const std::uint32_t> items, std::optional<std::uint64_t> seed = std::nullopt) { return Origin{"X", levelOf(file, seed, items)}; };
+		check(levelOf(file, std::nullopt, {}) == file, "as the mission gives them it is the file alone");
+		refused(save(state, with(one)), "not of", "saved with items, loaded without", with({}));
+		refused(save(state, with({})), "not of", "saved without items, loaded with", with(one));
+		refused(save(state, with(one)), "not of", "saved with other items", with(two));
+		refused(save(state, with(one, 5)), "not of", "made up otherwise", with(one, 6));
+		check(load(save(state, with(one)), with(one)) == state && load(save(state, with(most, ~0ull)), with(most, ~0ull)) == state, "with the same items");
+	}
 	refused(bytes, "saved with mine; now without overrides", "without the overrides", {origin.disc, origin.level});
 	refused(bytes, "saved with mine; now with theirs", "other overrides", {origin.disc, origin.level, {4}, "theirs"});
 	refused(bytes, "which have changed", "the same overrides, changed", {origin.disc, origin.level, {4}, origin.sets});

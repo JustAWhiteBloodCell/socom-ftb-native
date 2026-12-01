@@ -162,13 +162,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		return fail("mesh " + std::to_string(personMesh + 1) + " of \"" + personText + "\" is no character");
 	}
 	sim::Ground ground(*polygons);
-	// What was saved of one made up otherwise is of another mission.
-	// Nor is what was saved with other things in the hands.
-	std::string taken;
-	for (const std::uint32_t name : options.items) {
-		taken += " " + std::to_string(name);
-	}
-	const sim::Origin origin{opened->disc, *levelFile + (options.dynamic ? " dynamic " + std::to_string(*seed) : "") + (taken.empty() ? taken : " with" + taken), opened->fingerprint, overrides::setsOf(*opened)};
+	// What was saved of one made up otherwise, or with other things in the hands, is of another mission.
+	const sim::Origin origin{opened->disc, sim::levelOf(*levelFile, options.dynamic ? seed : std::nullopt, options.items), opened->fingerprint, overrides::setsOf(*opened)};
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
 		const formats::Placing &first = **placing;
