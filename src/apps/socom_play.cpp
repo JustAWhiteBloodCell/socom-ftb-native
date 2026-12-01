@@ -13,6 +13,7 @@
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
+#include "callouts.h"
 #include "mission_sounds.h"
 #include "overlay.h"
 #include "overrides/open.h"
@@ -323,6 +324,7 @@ int main(int argc, char **argv) {
 	// What is heard, only in a window.
 	std::unique_ptr<apps::Sounds> sounds;
 	std::optional<apps::MissionSounds> heard;
+	std::optional<apps::Callouts> callouts;
 	if (wantSound && picture.empty() && bench == 0 && !story.program.scripts.empty()) {
 		auto has = library.sounds(*levelFile);
 		auto shown = library.effects(*levelFile);
@@ -331,6 +333,7 @@ int main(int argc, char **argv) {
 			banks.push_back("ECHO");
 			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
 			sounds->setVolumes(volumes);
+			callouts.emplace(has->voices);
 			heard.emplace(std::move(*has), std::move(*shown), story.program);
 		} else {
 			std::fprintf(stderr, "no sounds: %s\n", (!has ? has.error() : shown.error()).message.c_str());
@@ -495,6 +498,9 @@ int main(int argc, char **argv) {
 		for (const apps::MissionSounds::Sound &one : heard->moved(ground, state, own.weapon, thrown)) {
 			sounds->play(one.name, one.at, one.part);
 		}
+		for (const apps::Callouts::Said &one : callouts->heard(ground, state, story.teammate)) {
+			sounds->say(one.name, one.at);
+		}
 		for (const sim::Sounded &one : asked) {
 			if (!one.stops) {
 				sounds->keep(one.name, one.at);
@@ -510,6 +516,7 @@ int main(int argc, char **argv) {
 		if (sounds) {
 			sounds->stop();
 			heard->clear();
+			callouts->clear();
 		}
 	};
 	const auto advance = [&](sim::Input input) {
@@ -852,6 +859,9 @@ int main(int argc, char **argv) {
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
 				if (order) {
 					sim::tell(ground, state, story.teammate, static_cast<sim::Order>(*order));
+					if (const auto said = callouts && sounds ? callouts->ordered(state, story.teammate, static_cast<sim::Order>(*order)) : std::nullopt) {
+						sounds->say(said->name, said->at);
+					}
 				}
 				if (hud && (order || hud->takeClosed() || state.player.health <= 0)) {
 					hud->show(hud::Page::Playing);

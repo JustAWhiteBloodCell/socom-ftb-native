@@ -12,7 +12,7 @@ constexpr std::size_t kMost = 8;
 
 }  // namespace
 
-std::expected<void, formats::Error> Streams::play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder, std::uint32_t tag) {
+std::expected<void, formats::Error> Streams::play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder, std::uint32_t tag, float part) {
 	if (std::ranges::any_of(playing_, [&](const Playing &one) { return one.fade == 0 && one.source == &source && one.stream.dataAt == stream.dataAt; })) {
 		return {};
 	}
@@ -32,6 +32,7 @@ std::expected<void, formats::Error> Streams::play(formats::Source &source, const
 	playing.decoder = std::move(decoder);
 	playing.group = group % kGroups;
 	playing.tag = tag;
+	playing.part = part;
 	playing.skip = stream.skipped;
 	playing_.push_back(std::move(playing));
 	return {};
@@ -90,7 +91,7 @@ void Streams::mix(std::span<float> out) {
 			if (playing.over) {
 				break;
 			}
-			float volume = volumes_[playing.group];
+			float volume = volumes_[playing.group] * playing.part;
 			if (playing.fade > 0) {
 				volume *= static_cast<float>(playing.left) / static_cast<float>(playing.fade);
 				playing.over = --playing.left == 0;

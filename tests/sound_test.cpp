@@ -777,7 +777,7 @@ void testPlaces() {
 	word(people, 0x28, 0x34);
 	word(people, 0x30, 0x40);
 	word(people, 0x40, 5);
-	word(people, 0x40 + 0xC4, 99);
+	word(people, 0x40 + 0xCC, 99);
 	const auto voices = formats::parseVoices(people);
 	check(voices && voices->size() == 1 && voices->at(5).death() == 99, "what they say");
 	for (std::size_t size = 0; size < people.size(); ++size) {

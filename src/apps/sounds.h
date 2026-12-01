@@ -29,6 +29,8 @@ public:
 	using Point = std::array<float, 3>;
 	// at: where it comes from, if from somewhere. part: of its volume.
 	void play(std::uint32_t name, const std::optional<Point> &at = {}, float part = 1);
+	// What someone says there: a stream too is as loud as it is from there, where it begins.
+	void say(std::uint32_t name, const std::optional<Point> &at);
 	// One that goes on, so that it is begun again after loading.
 	void keep(std::uint32_t name, const std::optional<Point> &at);
 	// What was begun with keep and plays still, and all of that again.
@@ -63,8 +65,8 @@ private:
 		float volume = 1;
 		int pan = 0;
 	};
-	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth);
-	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound);
+	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said = false);
+	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound, float part);
 	[[nodiscard]] Heard heard(const Placed &placed) const;
 
 	std::vector<Archive> archives_;

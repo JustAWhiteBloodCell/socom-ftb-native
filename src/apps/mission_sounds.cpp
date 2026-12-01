@@ -174,14 +174,6 @@ std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground
 	health_ = player.health;
 	aiming_ = aiming;
 	act_ = player.acting;
-	// Others die.
-	alive_.resize(state.people.size(), 0);
-	for (std::size_t i = 0; i < alive_.size(); ++i) {
-		if (known_ && alive_[i] > 0 && state.people[i].health <= 0) {
-			add(death(state.people[i].type), state.people[i].position);
-		}
-		alive_[i] = state.people[i].health;
-	}
 	// What came down goes up again. Those that went off are gone from the list, so no more than the places that both have are compared.
 	if (state.thrown.size() == flying_.size()) {
 		for (std::size_t i = 0; i < flying_.size(); ++i) {
@@ -217,7 +209,6 @@ void MissionSounds::clear() {
 	known_ = false;
 	aiming_ = false;
 	act_ = sim::Act::None;
-	alive_.clear();
 	flying_.clear();
 }
 

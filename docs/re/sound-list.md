@@ -51,14 +51,25 @@ what is in RAM there (confirmed one-off).
 the bank's name; a sound is 16 bytes: its hash, 0, the bank's, and its place in the bank. 2,658 of 2,888 sounds of banks that have names are at that place (one-off; what the others are is not known). That
 gives the sounds of `P1A_CHAR` (16), which has no file. `P1A_W.BNK` is what RAM holds in the first three missions, and not `P1A_B` or `_L` (one-off).
 
-**What people say** is in their record of CHAR ([characters.md](characters.md)), 84 hashes from 20 to 16C, one for each thing that happens (static one-off, 294 characters: every one is of the list or 0;
-characters of the player's side have 45 of them, others 18 or fewer). Known are only:
+**What people say** is in their record of CHAR ([characters.md](characters.md)), 86 hashes from 14 to 16C, by the number of what happens (static one-off, 294 characters: every one is of the list or 0;
+85 of the player's side have 45 of them, the others 21 or fewer). In RAM the 86 places of those sounds follow from 16C on. `tools/harness/watch_sound_voices.py` watches each request in the second mission, whether
+it is heard or not.
 
-| What | Sound | Confidence |
+| Number | When | Confidence |
 |---|---|---|
-| An enemy is killed | C4 and CC, which are the same: the twelfth of the bank of characters | one-off, three of three enemies killed by the script command in the second mission; which of the two is a guess |
-| The player is hit | the first of that bank, 4EDC31B0, which is in no character's list | one-off, at each hit of some seconds under fire |
+| 44 | Someone is hurt, the player's teammate too | confirmed |
+| 46 | Someone dies of a shot; the same sound as 44 for all in the second mission. 47 and 48 are other deaths | confirmed for 46; others read |
+| 14 | By the teammate, after an enemy is killed by a shot | confirmed |
+| 52 | By the teammate, as it fires | confirmed |
+| 16 to 23 | By the teammate of an enemy that it has come to see, by the direction from the player: 16 is towards -z, 18 towards +x, 20 towards +z | confirmed for the directions; that it is from the player is read |
+| 15, 49 | The same for an enemy in some areas, and for what is no person. An enemy says 49 of whom it has seen. Each is told of once by a team | 49 of enemies confirmed, the rest read |
+| 57, 78 | What someone makes of what they notice rises, and falls again, one time in four | 57 one-off; read |
+| 12, 40 | The teammate's answers: to moving to the crosshairs 12, to covering 40. To fire at will, hold fire, follow and hold position 81 to 84, for which there are no files | confirmed for the first two; 81 to 84 one-off |
+| 41 | By who throws, and by the teammate told to | likely |
+| 59 | By an enemy that is shot at | one-off, two |
+| 3, 5, 6, 11, 13, 24, 29 to 32, 36, 43, 53 to 56, 58, 60 to 63, 68 to 77, 79, 80, 85 | Unknown | |
 
-Two of the voices of streams heard there, COM_0457 as the player died and PM4B_034, were in no character's list of that mission.
+Nobody says the same again for a while, whoever said it: 15 s for 14, 20 s for 15 to 23 and 49, 1.25 s for 44, 1.5 s for 46, 45 s for 52, 10 s for 57 and 78, none for 12 and 40
+(the table confirmed, that it is that: read). The player's pain is the first sound of the bank of characters, 4EDC31B0, which is in no character's list (one-off, at each hit of some seconds under fire).
 
 The music is played at 5C5C of 8000 while its option is at 85: 85 squared is 7225, and 5C5C 7216 (confirmed one-off).

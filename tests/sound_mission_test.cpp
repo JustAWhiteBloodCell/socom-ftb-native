@@ -1,7 +1,9 @@
 // Which sounds go with what happens in a mission.
 #include <cstdio>
+#include <cmath>
 #include <string>
 
+#include "apps/callouts.h"
 #include "apps/mission_sounds.h"
 #include "formats/names.h"
 
@@ -48,8 +50,7 @@ MissionSounds sounds() {
 	assets::Library::Sounds about;
 	about.steps = {{31, 32, 33, 34}, {41, 42, 43, 44}};
 	about.reloads = {{1, 51}};
-	about.voices[81].sounds[41] = 61;
-	about.voices[82].sounds[41] = 62;
+	about.voices[81].sounds[formats::Voice::kDeath] = 61;
 	about.player = 81;
 	return {about, effects, program};
 }
@@ -157,8 +158,6 @@ void testHurt() {
 	check(heard() == Names{0x4EDC31B0} && heard().empty(), "the player is hit, once");
 	state.player.health = 0.8f;
 	check(heard().empty(), "and helped");
-	state.people[1].health = 0;
-	check(heard() == Names{62} && heard().empty(), "another dies, once");
 	state.player.throwing = 0.1f;
 	check(heard() == Names{formats::nameHash(".GREN_PIN_PULL1")} && heard().empty(), "a throw begins");
 	state.player.throwing = 0;
@@ -188,12 +187,121 @@ void testHurt() {
 	check(heard().empty(), "not what was before a state is loaded");
 }
 
+// Those of the player's side have the type 1 here and the others 2; what they say is 100 or 200 and what happens.
+void testCallouts() {
+	using formats::Voice;
+	std::map<std::uint32_t, Voice> voices;
+	for (std::uint32_t i = 0; i < 86; ++i) {
+		voices[1].sounds[i] = 100 + i;
+		voices[2].sounds[i] = 200 + i;
+	}
+	apps::Callouts s(voices);
+	const sim::Ground ground(std::vector<formats::CollisionPolygon>{});
+	constexpr std::uint32_t kMate = 7;
+	sim::State state;
+	sim::Person mate;
+	mate.name = kMate;
+	mate.type = 1;
+	mate.side = sim::kMateSide;
+	mate.position = {0, 0, 10};
+	mate.yaw = 3;  // looks away from where the others will be
+	mate.asleep = false;
+	sim::Person other;
+	other.type = 2;
+	other.group = 3;
+	other.asleep = false;
+	other.position = {0, 0, 900};
+	sim::Person silent = other;
+	silent.type = 99;
+	silent.group = 4;
+	state.people = {mate, other, other, silent};
+	const auto heard = [&] {
+		Names out;
+		for (const auto &one : s.heard(ground, state, kMate)) {
+			out.push_back(one.name);
+		}
+		return out;
+	};
+	const auto wait = [&](float seconds) {
+		Names out;
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			const Names now = heard();
+			out.insert(out.end(), now.begin(), now.end());
+		}
+		return out;
+	};
+	const auto hurt = [&](std::size_t i, float by) { state.people[i].health -= by; };
+	check(wait(1).empty(), "nothing happens");
+	hurt(1, 0.1f);
+	check(heard() == Names{200 + Voice::kHurt}, "someone is hurt");
+	hurt(2, 0.1f);
+	check(heard().empty(), "not two at once");
+	(void)wait(1.5f);
+	state.people[2].parts[0] = 5;
+	(void)heard();
+	state.people[2].parts[0] = 3;
+	check(heard() == Names{200 + Voice::kHurt}, "a while later, and in a limb");
+	(void)wait(1.5f);
+	hurt(3, 0.1f);
+	check(heard().empty(), "who has no voice");
+	// The one that notices first tells of it for all of the group.
+	state.people[1].mind.alarmed = true;
+	check(heard() == Names{200 + Voice::kContact}, "contact");
+	state.people[2].mind.alarmed = true;
+	check(wait(30).empty(), "not again by the same group");
+	// Chance is one in four, and no more than once in ten seconds.
+	std::size_t told = 0;
+	for (int i = 0; i < 40; ++i) {
+		state.people[1].mind.alarmed = false;
+		for (const std::uint32_t name : wait(11)) {
+			told += name == 200 + Voice::kCalm ? 1 : 1000;
+		}
+		state.people[1].mind.startled = 1;
+		for (const std::uint32_t name : wait(11)) {
+			told += name == 200 + Voice::kHears ? 1 : 1000;
+		}
+		state.people[1].mind.startled = 0;
+		state.people[1].mind.alarmed = true;
+		told += wait(1).size() * 1000;
+	}
+	check(told > 5 && told < 40, "forgetting and hearing, sometimes: " + std::to_string(told));
+	// The teammate.
+	state.shots = {{{}, {}, sim::kNobody, 0}};
+	check(heard() == Names{100 + Voice::kFires} && wait(40).empty() && wait(10) == Names{100 + Voice::kFires}, "fires, and tells so now and then");
+	state.shots.clear();
+	state.people[1].health = 0;
+	check(heard() == (Names{200 + Voice::kDeath, 100 + Voice::kTargetDown}), "one is killed");
+	state.people[0].health = 0;
+	check(heard().empty(), "a death soon after another is not heard");
+	check(!s.ordered(state, kMate, sim::Order::MoveTo), "who is dead answers nothing");
+	state.people[0].health = 1;
+	const auto answer = s.ordered(state, kMate, sim::Order::MoveTo);
+	check(answer && answer->name == 100 + Voice::kReplyMove && answer->at == mate.position, "goes there");
+	check(s.ordered(state, kMate, sim::Order::Cover).has_value() && !s.ordered(state, kMate, sim::Order::HoldFire) && !s.ordered(state, 0, sim::Order::MoveTo), "other orders, and nobody");
+	// Those that come into view are told of once for a group, by where they are from the player.
+	for (int part = 0; part < 8; ++part) {
+		s.clear();
+		const float angle = static_cast<float>(part) * 0.785398f;
+		state.people[0].yaw = std::atan2(std::sin(angle), -std::cos(angle));
+		state.people = {state.people[0], other, other};
+		state.people[0].position = {};
+		state.people[1].position = state.people[2].position = {100 * std::sin(angle), 0, -100 * std::cos(angle)};
+		check(wait(1) == Names{static_cast<std::uint32_t>(100 + Voice::kSighted + static_cast<std::size_t>(part))}, "in direction " + std::to_string(part));
+	}
+	s.clear();
+	state.people[0].health = 0;
+	check(wait(1).empty(), "not by who is dead");
+	state.people.clear();
+	check(wait(1).empty(), "nobody is there");
+}
+
 }  // namespace
 
 int main() {
 	testWeapons();
 	testMoved();
 	testHurt();
+	testCallouts();
 	if (failures == 0) {
 		std::puts("sound_mission: ok");
 	}

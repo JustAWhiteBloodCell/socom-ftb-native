@@ -31,7 +31,7 @@ public:
 	// Where a shot ends in someone.
 	[[nodiscard]] static std::uint32_t intoBody();
 
-	// Since the step before: steps, landing, reloading, pain and death, throwing, what is thrown, and planting. weapon: in the player's hands.
+	// Since the step before: steps, landing, reloading, the player's pain and death, throwing, what is thrown, and planting. weapon: in the player's hands.
 	[[nodiscard]] std::vector<Sound> moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon, std::span<const std::uint32_t> thrown = {});
 	// Forgets the step before, as of a state that is loaded.
 	void clear();
@@ -65,7 +65,6 @@ private:
 	float health_ = 0;
 	bool aiming_ = false;
 	sim::Act act_ = sim::Act::None;
-	std::vector<float> alive_;  // the health of people
 	std::vector<Flying> flying_;
 	bool known_ = false;
 };

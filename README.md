@@ -28,7 +28,7 @@ Last updated 2026-11-30.
 | 🟡 | Enemies and teammate | See, hear, chase, shoot and patrol; the teammate takes six orders |
 | 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again; no films or profiles |
-| 🟡 | Sound | Menus and missions; no callouts, films are silent |
+| 🟡 | Sound | Menus and missions; callouts in part, films are silent |
 | 🟡 | Controls | Keyboard and mouse, gamepad, or the PSP's, changed and kept with F2 in a mission. Mouse (wheel and clicks in menus, no pointer) and gamepad untested by hand; the menus' own keys are fixed |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)) |
 | 🟡 | Windows and macOS | Built on GitHub, never run |

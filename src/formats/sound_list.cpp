@@ -117,7 +117,7 @@ std::expected<BankSounds, Error> parseBankSounds(std::span<const std::byte> byte
 }
 
 std::expected<std::map<std::uint32_t, Voice>, Error> parseVoices(std::span<const std::byte> bytes) {
-	constexpr std::size_t kTypes = 0x24, kType = 0x4D4, kSounds = 0x20;
+	constexpr std::size_t kTypes = 0x24, kType = 0x4D4, kSounds = 0x14;
 	const std::size_t begin = bytes.size() < kTypes + 8 ? bytes.size() + 1 : le32(bytes, kTypes), end = begin > bytes.size() ? 0 : le32(bytes, kTypes + 4);
 	if (end < begin || end > bytes.size() || (end - begin) % 4 != 0) {
 		return std::unexpected(corrupt("characters"));

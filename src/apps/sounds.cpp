@@ -131,7 +131,9 @@ Sounds::Heard Sounds::heard(const Placed &placed) const {
 
 void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part) { play(name, at, part, 0); }
 
-void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part, int depth) {
+void Sounds::say(std::uint32_t name, const std::optional<Point> &at) { play(name, at, 1, 0, true); }
+
+void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said) {
 	if (!output_ || depth > kDeepest || name == 0) {
 		return;
 	}
@@ -151,12 +153,13 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 			placed_.push_back(placed);
 		}
 	} else if (found->second.kind == formats::ListedSound::Kind::Stream) {
-		if (const auto done = playStream(name, found->second); !done) {
+		const float loud = at && said ? heard({0, name, *at, found->second.near, found->second.far, part}).volume : part;
+		if (const auto done = loud > 0 ? playStream(name, found->second, loud) : std::expected<void, formats::Error>{}; !done) {
 			why = done.error().message;
 		}
 	} else if (found->second.kind == formats::ListedSound::Kind::Choice && !found->second.choices.empty()) {
 		random_ = random_ * 1'664'525 + 1'013'904'223;
-		play(found->second.choices[(random_ >> 16) % found->second.choices.size()], at, part, depth + 1);
+		play(found->second.choices[(random_ >> 16) % found->second.choices.size()], at, part, depth + 1, said);
 	} else {
 		why = "a sound of a kind that is not done";
 	}
@@ -165,11 +168,11 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 	}
 }
 
-std::expected<void, formats::Error> Sounds::playStream(std::uint32_t name, const formats::ListedSound &sound) {
+std::expected<void, formats::Error> Sounds::playStream(std::uint32_t name, const formats::ListedSound &sound, float part) {
 	for (Archive &archive : archives_) {
 		if (const auto file = archive.files.find(sound.file); file != archive.files.end()) {
 			const auto stream = formats::parseSoundStream(*archive.source, file->second.offset, file->second.size);
-			return stream ? streams_.play(*archive.source, *stream, static_cast<std::size_t>(sound.part), nullptr, name) : std::unexpected(stream.error());
+			return stream ? streams_.play(*archive.source, *stream, static_cast<std::size_t>(sound.part), nullptr, name, part) : std::unexpected(stream.error());
 		}
 	}
 	return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, "a stream whose file is in no archive"});
