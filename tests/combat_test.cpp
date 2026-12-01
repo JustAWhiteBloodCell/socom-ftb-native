@@ -859,6 +859,21 @@ void testArsenal() {
 	characters.types[0].items = {1, 2, 22, 21, 20};
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 0 && made.grenades[1].count == 3, "each has its place");
+	{
+		// What else goes off: dazzling, gas, and what is not known, smoke and what has next to no blast.
+		formats::Firearms other = more;
+		other.weapons[3].ammunition = 3;
+		other.weapons[3].magazines = 2;
+		other.weapons[3].rounds = 1;
+		const auto second = [&](float blast, float radius, bool dazzles) {
+			other.ammunition.resize(3);
+			other.ammunition.push_back({0, 0, blast, radius, 2, dazzles});
+			return arsenal(characters, other).grenades[0];
+		};
+		check(second(0, 150, true).dazzles && !second(0, 150, true).gas && second(0, 150, true).count == 2 && close(second(0, 150, true).fuse, 2.05f), "one that dazzles");
+		check(second(0, 150, false).gas && !second(0, 150, false).dazzles, "one of gas");
+		check(second(0, 0, false).count == 0 && second(0.001f, 110, false).count == 0, "not smoke, nor a stinger");
+	}
 	check(close(made.player.whole[kTorso], 4) && close(made.player.armour[0], 7), "the player's body");
 	characters.types[0].items = {20, 1, 2};
 	check(!arsenal(characters, more).weapon, "the weapons come first");
@@ -962,6 +977,39 @@ void testDazzling() {
 	run(ground, arsenal, thrown, hold, 10);
 	run(ground, arsenal, thrown, {}, 3);
 	check(thrown.thrown.size() == 1 && thrown.thrown[0].left < 2 && thrown.thrown[0].left > 1.8f, "its fuse");
+}
+
+void testGas() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.grenades[1] = {9, 0, 150, 2, 0, 4, false, true};
+	State state = scene(ground, arsenal, 130, kEnemy, 0);
+	state.people[0].position = {state.player.position[0], 0, state.player.position[2] + 40};
+	state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + 20}, {}, rules::kStep / 2}};
+	const auto go = [&](float seconds) {
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			step(ground, arsenal, state, {});
+		}
+	};
+	go(0.5f);
+	check(state.clouds.size() == 1 && state.people[0].flinch == 0 && state.thrown.empty() && state.blasts.empty(), "gas comes out");
+	go(1.5f);
+	check(state.people[0].flinch == kCoughs && !state.people[0].surrendered, "and reaches them");
+	State away = state;
+	go(5);
+	check(state.people[0].surrendered && state.people[0].health == 1 && state.player.health == 1, "who then gives up, and nobody is hurt");
+	go(10);
+	check(state.clouds.empty(), "it goes");
+	state = away;
+	state.people[0].flinch = 0;
+	state.people[0].reels = 0;
+	state.people[0].position[2] += 200;
+	go(6);
+	check(!state.people[0].surrendered, "not so far away");
+	state = away;
+	state.people[0].health = 0;
+	go(6);
+	check(!state.people[0].surrendered, "nor the dead");
 }
 
 void testFlinches() {
@@ -1100,6 +1148,7 @@ int main() {
 	testFalls();
 	testFlinches();
 	testDazzling();
+	testGas();
 	testPath();
 	testFiring();
 	testModes();

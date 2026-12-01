@@ -197,6 +197,15 @@ void fields(Archive &archive, S &state) {
 		}
 		archive(satchel.left);
 	}
+	archive.length(state.clouds, kMostClouds);
+	for (auto &cloud : state.clouds) {
+		for (auto &value : cloud.at) {
+			archive(value);
+		}
+		archive(cloud.radius);
+		archive(cloud.since);
+		archive(cloud.left);
+	}
 	archive.length(state.told, kMostTold);
 	for (auto &text : state.told) {
 		archive(text);

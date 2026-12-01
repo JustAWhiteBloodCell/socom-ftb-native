@@ -179,6 +179,14 @@ struct Satchel {
 	bool operator==(const Satchel &) const = default;
 };
 inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16;
+// Gas that hangs in the air.
+struct Cloud {
+	Vector at{};
+	float radius = 0;
+	float since = 0, left = 0;
+	bool operator==(const Cloud &) const = default;
+};
+inline constexpr std::size_t kMostClouds = 8;
 inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024, kMostTurned = 256;
 
 // A grenade on its way.
@@ -235,6 +243,7 @@ struct State {
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
 	std::vector<Satchel> satchels;
+	std::vector<Cloud> clouds;
 	std::vector<std::uint32_t> told;                   // texts that scripts told in the last step, by their hashes
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node

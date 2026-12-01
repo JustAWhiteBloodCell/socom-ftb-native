@@ -33,6 +33,7 @@ struct Arsenal {
 		std::uint32_t text = 0;  // what it is called
 		float fuse = 0;          // how long until it goes off
 		bool dazzles = false;    // instead
+		bool gas = false;        // or leaves a cloud of it
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -67,6 +68,8 @@ inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 39
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 // Of whom a grenade dazzles.
 inline constexpr std::uint16_t kCowers = 292;
+// Of whom gas reaches, before they give up.
+inline constexpr std::uint16_t kCoughs = 270;
 
 // What a hit that has not killed has someone do, but the teammate.
 void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random);

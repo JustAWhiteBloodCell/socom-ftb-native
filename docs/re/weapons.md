@@ -155,7 +155,8 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | Enemies: two in cover 60 away, at a guess 30 from it, went through stance 43 and clip 201 and stood in 202, as who gives up, for good; of those put 8 to 50 beside it, all six played 292 (cowering) after 72, lying low for 4 s and more; another gave up | one-off; a second run put most of them where nothing happened, and was not used |
 | Word 1B8 of its ammunition is not 0, of the other grenades 0 but for the stinger's | one-off, static |
 | A death by an M67 plays 125 and then 126, falling and landing backwards | one-off |
-| What smoke, gas and the stinger do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+| M7-A3: the cloud is seen some seconds after it goes off and for more than 12 s. An enemy in it plays 270, as who coughs, from 1.6 to 1.9 s after they were there, for 3.6 to 4.4 s, stands, and gives up (43, 201, 202), 5 of 5, at 0 to 70 from where it fell; they lose no points. The player in it lost none and stood as before | one-off, seventh mission |
+| What smoke and the stinger do, how far gas works, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 
 ## Binoculars
 
@@ -171,7 +172,7 @@ The engine has the view and the steps, not the frame and the rest.
 
 ## What is ours
 
-That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Of grenades those that go off with fragments or dazzle are carried; half of the enemies in a fight that it dazzles give up (ours). Others, which do not go off with
+That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Of grenades those that go off with fragments, dazzle or leave gas are carried; gas works to the 150 of its record, for 12 s, where nothing is between; half of the enemies in a fight that it dazzles give up (ours). Others, which do not go off with
 fragments are not carried.
 
 Where shots begin (beside the player, on the reticle's line), the shapes of a body, the shapes of who crouches or lies, that only those in sight are locked on
