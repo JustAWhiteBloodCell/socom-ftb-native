@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import plistlib
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -202,6 +203,41 @@ class MacOS(Fake):
         (self.at / "brew/Cellar/sdl3/1/LICENSE.txt").unlink()
         self.assertEqual(self.make(), 1)
         self.assertIn("sdl3", self.told.getvalue())
+
+
+class Codec(unittest.TestCase):
+    """As far as it goes without downloading anything: with made-up programs before the system's."""
+
+    def run_with(self, **programs):
+        with tempfile.TemporaryDirectory() as where:
+            at = pathlib.Path(where)
+            for name, text in programs.items():
+                (at / name).write_text("#!/bin/sh\n" + text)
+                (at / name).chmod(0o755)
+            done = subprocess.run([pathlib.Path(__file__).parent / "codec.sh", at / "prefix"], env={**os.environ, "PATH": f"{at}:{os.environ['PATH']}"},
+                                  capture_output=True, text=True)
+            return done.returncode, done.stdout + done.stderr
+
+    def test_tells_which_step_failed(self):
+        code, told = self.run_with(curl="echo no such host\nexit 6\n")
+        self.assertEqual(code, 1)
+        self.assertIn("error: codec: download failed", told)
+        self.assertIn("no such host", told)
+
+    # What the checksum's program is called, and what it adds, differs.
+    DOWNLOAD = 'while [ "$1" != -o ]; do shift; done\necho made up >"$2"\n'
+
+    def test_refuses_another_file(self):
+        code, told = self.run_with(curl=self.DOWNLOAD)
+        self.assertEqual(code, 1)
+        self.assertIn("error: codec: checksum 01: another file: ", told)
+
+    def test_takes_a_checksum_in_either_form(self):
+        for after in ("  -", ""):
+            code, told = self.run_with(curl=self.DOWNLOAD, sha256sum=f'echo "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f{after}"\n', tar="echo not an archive\nexit 1\n")
+            self.assertEqual(code, 1)
+            self.assertIn("codec: checksum\n", told)
+            self.assertIn("error: codec: unpack 01: not an archive", told)
 
 
 if __name__ == "__main__":

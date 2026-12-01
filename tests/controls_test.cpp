@@ -106,7 +106,9 @@ std::size_t countOf(const Layout &layout, Action action) {
 void testBinding() {
 	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy, Scheme::Menus}) {
 		Layout layout(scheme);
-		for (const platform::Binding &row : Layout(scheme).rows()) {
+		// What it has at first, as layout changes.
+		const Layout usual(scheme);
+		for (const platform::Binding &row : usual.rows()) {
 			if (Layout::changeable(row.action)) {
 				check(layout.bind(row.action, row.source), "what it has can be given again");
 			}
