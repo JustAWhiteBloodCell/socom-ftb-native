@@ -62,6 +62,7 @@ struct Weapons {
 	};
 	std::vector<Weapon> weapons;
 	std::vector<Attachment> attachments;
+	std::vector<Attachment> others;  // that are carried, as the binoculars
 };
 
 // Parses a WEAP entry.

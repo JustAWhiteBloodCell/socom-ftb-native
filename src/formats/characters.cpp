@@ -130,11 +130,11 @@ std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entr
 }
 
 std::expected<Weapons, Error> parseWeapons(std::span<const std::byte> entry) {
-	const auto weapons = readWords(entry, 0x64), attachments = readWords(entry, 0x94);
-	if (!weapons || !attachments) {
-		return std::unexpected(!weapons ? weapons.error() : attachments.error());
+	const auto weapons = readWords(entry, 0x64), attachments = readWords(entry, 0x94), others = readWords(entry, 0x84);
+	if (!weapons || !attachments || !others) {
+		return std::unexpected(!weapons ? weapons.error() : !attachments ? attachments.error() : others.error());
 	}
-	for (const auto &records : {*weapons, *attachments}) {
+	for (const auto &records : {*weapons, *attachments, *others}) {
 		if (auto done = checkRecords(entry, records, kNamed, 0x194); !done) {
 			return std::unexpected(done.error());
 		}
@@ -142,6 +142,9 @@ std::expected<Weapons, Error> parseWeapons(std::span<const std::byte> entry) {
 	Weapons out;
 	for (const std::size_t at : *attachments) {
 		out.attachments.push_back({le32(entry, at + 0x190), le32(entry, at + 0x19C), le32(entry, at + 0x198)});
+	}
+	for (const std::size_t at : *others) {
+		out.others.push_back({le32(entry, at + 0x190), le32(entry, at + 0x19C), le32(entry, at + 0x198)});
 	}
 	std::size_t listed = 0;
 	for (const std::size_t at : *weapons) {

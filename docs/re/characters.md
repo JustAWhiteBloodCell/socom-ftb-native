@@ -45,6 +45,7 @@ mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess). Characters of othe
 |---|---|---|
 | 64 | Begin and end of a list of weapons | confirmed |
 | 94 | Begin and end of a list of attachments, 19 | confirmed |
+| 84 | Begin and end of a list of six, with names, texts and models where attachments have them; the third is the binoculars | one-off, static |
 
 Both: name at 190, own offset at 194. What it is called, as a hash of [ui-text.md](ui-text.md)'s table, at 198: 71 of 72 (one-off count; the other is in no table). A weapon has its model at 1A0 (an object of `GLOBAL.ZDB`, or 0), its class at 1A4, as the CRC-32 of `PRIMARY` or `SECONDARY` (confirmed for those that people hold) and a
 list of points at 1E0. An attachment has its model at 19C (17 of 19 in `GLOBAL.ZDB`).

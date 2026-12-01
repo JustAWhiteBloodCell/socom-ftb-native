@@ -325,6 +325,15 @@ std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std
 	const auto found = std::ranges::find(weapons->weapons, text, &formats::Weapons::Weapon::text);
 	const std::array<std::string, 2> from{files->common, files->global};
 	std::vector<Pictured> out;
+	const auto other = std::ranges::find(weapons->others, text, &formats::Weapons::Attachment::text);
+	if (text != 0 && found == weapons->weapons.end() && other != weapons->others.end() && other->model != 0) {
+		Pictured one{{}, formats::node::kIdentity};
+		addModel(one.asset, other->model, from, std::nullopt);
+		one.asset.meshes = one.asset.pieces.size();
+		addTextures(one.asset, {}, files->common);
+		out.push_back(std::move(one));
+		return out;
+	}
 	if (text == 0 || found == weapons->weapons.end()) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, level + ": nothing to carry is called so"});
 	}

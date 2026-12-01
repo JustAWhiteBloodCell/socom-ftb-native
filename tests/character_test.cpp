@@ -87,11 +87,11 @@ Bytes makeCharacters() {
 	return out;
 }
 
-constexpr std::size_t kWeapon = 0x200, kAttachment = 0x800, kPoint = 0x600;
+constexpr std::size_t kWeapon = 0x200, kAttachment = 0x800, kPoint = 0x600, kOther = 0xC00;
 
-// One weapon with two points, and two attachments.
+// One weapon with two points, two attachments, and something else.
 Bytes makeWeapons() {
-	Bytes out(0xD00);
+	Bytes out(0xE00);
 	const auto list = [&](std::size_t at, std::size_t words, std::initializer_list<std::uint32_t> values) {
 		put(out, at, static_cast<std::uint32_t>(words));
 		put(out, at + 4, static_cast<std::uint32_t>(words + 4 * values.size()));
@@ -102,6 +102,11 @@ Bytes makeWeapons() {
 	};
 	list(0x64, 0x100, {kWeapon});
 	list(0x94, 0x110, {kAttachment, kAttachment + 0x200});
+	list(0x84, 0x130, {kOther});
+	put(out, kOther + 0x190, 0xC7);
+	put(out, kOther + 0x194, kOther);
+	put(out, kOther + 0x198, 0xF7);
+	put(out, kOther + 0x19C, 0xD7);
 	put(out, kWeapon + 0x190, 0xAA);
 	put(out, kWeapon + 0x194, kWeapon);
 	put(out, kWeapon + 0x198, 0xEE);
@@ -199,8 +204,9 @@ void testWeapons() {
 	const auto read = formats::parseWeapons(good);
 	check(read && read->weapons.size() == 1 && read->weapons[0].name == 0xAA && read->weapons[0].model == 0xBB && read->weapons[0].text == 0xEE && read->attachments[1].text == 0xF1, "weapons");
 	check(read && read->attachments.size() == 2 && read->attachments[1].name == 0xC1 && read->attachments[1].model == 0xD1, "attachments");
+	check(read && read->others.size() == 1 && read->others[0].name == 0xC7 && read->others[0].model == 0xD7 && read->others[0].text == 0xF7, "and others");
 	check(read && read->weapons[0].points.size() == 2 && read->weapons[0].points[0].attachment == 1 && read->weapons[0].points[1].attachment == 0 && close(read->weapons[0].points[1].place[12], 1), "points");
-	hostile(good, [](const Bytes &bytes) { return formats::parseWeapons(bytes).has_value(); }, "weapons", kAttachment + 0x200 + 0x1A0);
+	hostile(good, [](const Bytes &bytes) { return formats::parseWeapons(bytes).has_value(); }, "weapons", kOther + 0x1A0);
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
 		Bytes bad = good;
 		put(bad, at, value);
@@ -212,6 +218,8 @@ void testWeapons() {
 	refused(kPoint + 4, 2, "a point for an attachment that is not there");
 	refused(kPoint + 8, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::infinity()), "a point that is no number");
 	refused(kWeapon + 0x1E4, 0x119, "points outside");
+	refused(kOther + 0x194, 0, "another that is not where it says");
+	refused(0x88, 0xFFFFFFF0, "others outside");
 	// Many weapons with the same points.
 	Bytes shared = good;
 	const std::size_t start = shared.size();
