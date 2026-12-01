@@ -349,6 +349,28 @@ The menus offer them in this order: MOUNTAIN, POPPY_FIELD, HEROIN_COMPLEX, VILLA
 How each ends: by an extraction (kind 12) where one has bit 3 at 44, else with the last primary objective. Played were the commands and the buttons that the objectives need; people were killed
 with the script command and the player was kept alive and put from place to place, so nothing here says how hard or how long they are.
 
+## Air strikes and supply drops
+
+`tools/harness/watch_gameplay_mission_called.py`, 8 of 8 claims in the fifth mission. Through the binoculars ([weapons.md](weapons.md)), where each has a bar and says how many there are and were.
+
+| Finding | Confidence |
+|---|---|
+| Cross held for 3.0 s calls a strike, Square a drop. The bar fills with the time; let go of sooner it is spent on nothing | confirmed; the drop's three seconds from its word and one call |
+| One of each is there with nothing bought, in the lobby of the ninth mission and at the starts of five others | one-off, seen |
+| Called, one is spent, the binoculars are put away, and the time of the bar is -16.9, from where it rises by a second each second, so that it is 20 s until it can be full | confirmed for the first and the number; the rest one-off |
+| **The bar does not begin to fill** where the cell of the path's grid ([gameplay-ai.md](gameplay-ai.md)) at the target has bit 26, or there is no cell; with the player's own cell the rule is wrong more often (57 of 66 rather than 65) | confirmed, 23 of 24; by hand 65 of 66 in two missions |
+| For a strike and a drop it is the same | confirmed, 24 of 24 |
+| Too near is no reason: 23 away was taken | one-off |
+| **Four kinds**, by the variable `ui_maAirstrikeType` that each mission sets: 1 in VILLA, DAM, AIRPORT and OLYMPIC_CAMP, 2 in HEROIN_COMPLEX, the villages, WATER_RIG, FORT and SOVIET_BASE, 3 in MOUNTAIN and POPPY_FIELD, 4 in RIVERBED and BORDER_TOWN | confirmed static |
+| Each mission has one script of these: 6DD5113E with kind 1, 2705DE09 with 2 and 3, AD2C1AA5 with 4. Command 40 (FIRE_WEAPON) in it names the weapon, an object and where from it, in the fifth to seventh operand | static; that it is started by the call one-off, kinds 1 and 2 |
+| Kind 1 waits 6 s and fires every 0.1 s, 80 times, as its object goes along a path; kind 2 fires 18 times in two rounds 2 s apart: at the target, 80 from it on four sides and 150 to both at four corners, and then at four corners of 80 and 150 on four sides. Kind 4 the same, some frames apart | the times of kind 1 confirmed (5.9 to 14.4 s after); the rest read |
+| The weapons are 4B71CF1B and ADC93C65, whose ammunition is the same: blast 10,000 and radius 150 ([weapons.md](weapons.md)) | confirmed static |
+| Enemies put round the target, dead of kind 1: 6 of 7 at 60, 7 of 8 at 120, 4 of 8 at 180, 0 of 6 at 240, 0 of 5 at 320, between 6.2 and 8 s after the call | confirmed |
+| Kind 2, with enemies on uneven ground: some of those at 60 to 240 from 5.7 s on, more at 8.1 s, none at 320 | one-off |
+| The teammate, some 200 away, went down, and then the mission had failed for that | one-off, seen |
+| A drop: the armory opens over the picture 16 to 18 s after the call, though the player was 200 from the target; there is a crate (a node), and a use in ACTN for it | one-off, seen; the crate was not looked at |
+| How strikes are refused in other ways, whether bought ones add up, and what weather does | unknown |
+
 ## Dynamic missions
 
 `DYNAMIC.ZDB`, 13 of them (WATER_RIG's in a directory of its own, VILLAGE_SP1 has none). The menus offer one at a place on the map that is won, and make it up anew: at one place and one time they offered demolishing and
