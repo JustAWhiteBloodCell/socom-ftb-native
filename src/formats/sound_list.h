@@ -9,13 +9,20 @@ namespace socom::formats {
 
 // docs/re/sound-list.md. Names are hashes, see names.h.
 struct ListedSound {
-	enum class Kind : std::uint8_t { Bank, Stream, Choice, Other };
+	enum class Kind : std::uint8_t { Bank, Stream, Choice, Sequence };
 	// Which of the options' volumes counts.
 	enum class Part : std::uint8_t { Effects, Music, Speech };
-	Kind kind = Kind::Other;
+	Kind kind = Kind::Bank;
 	Part part = Part::Effects;
 	std::uint32_t file = 0;              // of a stream: the hash of its name in an archive
 	std::vector<std::uint32_t> choices;  // of a choice: the names of others, all as likely
+	// Of a sequence, one after the other: a sound by its name, or 0 and how many seconds of silence.
+	struct Step {
+		std::uint32_t name = 0;
+		float wait = 0;
+		bool operator==(const Step &) const = default;
+	};
+	std::vector<Step> steps;
 	float near = 0, far = 0;             // as loud as it is up to there, and not heard from there on
 };
 
@@ -39,6 +46,14 @@ struct Voice {
 
 // Parses a BANK entry: the names of the banks of sounds that a mission has.
 [[nodiscard]] std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes);
+
+// The music of a mission, by the names of sequences: where nothing happens, and in a fight.
+struct Music {
+	std::vector<std::uint32_t> calm, fight;
+	bool operator==(const Music &) const = default;
+};
+// Of a BANK entry.
+[[nodiscard]] std::expected<Music, Error> parseMusic(std::span<const std::byte> bytes);
 
 // What is heard on a material, by its place in a MATL entry. 0: nothing.
 struct StepSounds {

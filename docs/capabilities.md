@@ -41,7 +41,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | overlay | overlay | src/apps/overlay.* |
 | renderer | vulkan, opengl, renderer, shader | src/render/* src/platform/window* src/platform/presenter.h src/platform/letterbox.cpp src/apps/cube.h src/apps/scenery.* src/apps/socom_shots.cpp src/apps/socom_view.cpp src/apps/socom_assets_view.cpp tests/render_test.cpp tests/scenery_test.cpp tools/compare_renderers.py |
 | controls | gamepad, keyboard, controls | src/platform/controls.* src/platform/bindings.* src/platform/controls_page.* tests/bindings_test.cpp tests/controls_test.cpp |
-| sound | sound, audio, music, voice | src/audio/* src/apps/sounds.* src/apps/mission_sounds.* src/apps/callouts.* src/formats/sound* docs/re/sound* tests/sound_* tools/harness/watch_sound* tools/re/check_sound* |
+| sound | sound, audio, music, voice | src/audio/* src/apps/sounds.* src/apps/mission_sounds.* src/apps/callouts.* src/apps/mission_music.* src/formats/sound* docs/re/sound* tests/sound_* tools/harness/watch_sound* tools/re/check_sound* |
 | multiplayer | multiplayer, network | src/net/* docs/re/net* |
 | overrides | override | src/overrides/* docs/design/overrides.md tests/override* tools/re/check_override* |
 | mission-dsl | dsl, decompil, mission language | src/dsl/* docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* |

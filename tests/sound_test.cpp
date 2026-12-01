@@ -2,7 +2,9 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <numbers>
@@ -688,6 +690,46 @@ void testList() {
 	for (std::size_t size = 0; size < good.size(); ++size) {
 		check(!formats::parseSoundList(std::span(good).first(size)), "cut off at " + std::to_string(size));
 	}
+	const auto word = [](Bytes &out, std::size_t at, std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	constexpr std::size_t kLast = 0x98 + 96;
+	Bytes three = good;
+	word(three, kLast, 0x9135F0);
+	const auto voices = formats::parseSoundList(three);
+	check(voices && voices->at(4).kind == Kind::Choice && voices->at(4).choices.size() == 2, "of three voices");
+	Bytes timed = good;
+	timed.resize(kLast + 0x4C);
+	word(timed, kLast, 0x9133D8);
+	word(timed, kLast + 0x34, 0);
+	word(timed, kLast + 0x38, std::bit_cast<std::uint32_t>(16.0F));
+	word(timed, kLast + 0x3C, 1);
+	word(timed, kLast + 0x40, 0xB8);
+	const auto sequence = formats::parseSoundList(timed);
+	check(sequence && sequence->at(4).kind == Kind::Sequence && sequence->at(4).steps == std::vector<formats::ListedSound::Step>{{0, 16}, {2, 0}}, "a sequence");
+	for (std::size_t size = kLast; size < timed.size(); ++size) {
+		check(!formats::parseSoundList(std::span(timed).first(size)), "a sequence that is cut off");
+	}
+	for (const float wait : {-1.0F, 1e9F, std::numeric_limits<float>::quiet_NaN()}) {
+		word(timed, kLast + 0x38, std::bit_cast<std::uint32_t>(wait));
+		check(!formats::parseSoundList(timed), "no time");
+	}
+	Bytes music(0x10 + 12 + 3 * 12);
+	word(music, 8, 0x10);
+	word(music, 0x10, 2);
+	word(music, 0x14, 1);
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		word(music, 0x1C + 12 * i, 70 + i);
+	}
+	const auto parsedMusic = formats::parseMusic(music);
+	check(parsedMusic && *parsedMusic == formats::Music{{70, 71}, {72}}, "a mission's music");
+	for (std::size_t size = 0; size < music.size(); ++size) {
+		check(!formats::parseMusic(std::span(music).first(size)), "music that is cut off");
+	}
+	word(music, 0x10, 0xFFFFFFFF);
+	check(!formats::parseMusic(music), "too much of it");
 	std::mt19937 random(9);
 	for (int i = 0; i < 4000; ++i) {
 		Bytes changed = good;

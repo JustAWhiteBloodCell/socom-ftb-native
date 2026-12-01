@@ -1,9 +1,11 @@
 // Which sounds go with what happens in a mission.
 #include <cstdio>
+#include <algorithm>
 #include <cmath>
 #include <string>
 
 #include "apps/callouts.h"
+#include "apps/mission_music.h"
 #include "apps/mission_sounds.h"
 #include "formats/names.h"
 
@@ -295,6 +297,49 @@ void testCallouts() {
 	check(wait(1).empty(), "nobody is there");
 }
 
+// A track, then silence; silence, then a track; and what has none.
+void testMusic() {
+	using Sequence = apps::MissionMusic::Sequence;
+	apps::MissionMusic m({Sequence{{0, 16}, {1, 0}}, Sequence{{0, 16}, {2, 0}}, Sequence{}, Sequence{{0, 5}}}, {Sequence{{3, 0}, {0, 30}}});
+	float left = 0;  // of what plays, which lasts 10 s
+	const auto run = [&](float seconds, bool fight, bool &faded) {
+		std::vector<std::pair<int, std::uint32_t>> out;
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			left -= 1.0F / 60;
+			const auto asked = m.step(fight, left > 0, 1.0F / 60);
+			faded = faded || asked.fade;
+			if (asked.fade) {
+				left = 0;
+			}
+			if (asked.begin != 0) {
+				left = 10;
+				out.emplace_back(static_cast<int>(static_cast<float>(i) / 60), asked.begin);
+			}
+		}
+		return out;
+	};
+	bool faded = false;
+	const auto calm = run(400, false, faded);
+	std::size_t same = 0;
+	bool timed = !calm.empty() && calm.front().first == 16;
+	for (std::size_t i = 1; i < calm.size(); ++i) {
+		same += calm[i].second == calm[i - 1].second ? 1U : 0U;
+		timed = timed && std::abs(calm[i].first - calm[i - 1].first - 26) <= 1;
+	}
+	check(timed && calm.size() > 12 && !faded, "after silence, again and again");
+	check(2 * same < calm.size() && std::ranges::any_of(calm, [](const auto &one) { return one.second == 1; }) && std::ranges::any_of(calm, [](const auto &one) { return one.second == 2; }), "mostly the other");
+	left = 5;
+	const auto fight = run(100, true, faded);
+	check(faded && fight.size() == 3 && fight[0] == std::pair{0, 3U} && std::abs(fight[1].first - 40) <= 1, "in a fight, at once and then after silence");
+	faded = false;
+	left = 5;
+	check(run(10, false, faded).empty() && faded, "over, and quiet again");
+	m.clear();
+	check(run(17, false, faded).size() == 1, "as from the start");
+	apps::MissionMusic none({}, {});
+	check(none.step(false, false, 1).begin == 0 && none.step(true, false, 1).begin == 0 && none.step(false, true, 1).fade, "without any");
+}
+
 }  // namespace
 
 int main() {
@@ -302,6 +347,7 @@ int main() {
 	testMoved();
 	testHurt();
 	testCallouts();
+	testMusic();
 	if (failures == 0) {
 		std::puts("sound_mission: ok");
 	}

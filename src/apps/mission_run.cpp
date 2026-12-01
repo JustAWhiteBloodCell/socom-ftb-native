@@ -12,6 +12,7 @@
 #include "hud_input.h"
 #include "hud_view.h"
 #include "callouts.h"
+#include "mission_music.h"
 #include "mission_sounds.h"
 #include "overlay.h"
 #include "overrides/open.h"
@@ -235,6 +236,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	std::unique_ptr<apps::Sounds> sounds;
 	std::optional<apps::MissionSounds> heard;
 	std::optional<apps::Callouts> callouts;
+	std::optional<apps::MissionMusic> music;
 	if (wantSound && picture.empty() && bench == 0 && !story.program.scripts.empty()) {
 		auto has = library.sounds(*levelFile);
 		auto shown = library.effects(*levelFile);
@@ -244,6 +246,14 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
 			sounds->setVolumes(volumes);
 			callouts.emplace(has->voices);
+			const auto sequences = [&](const std::vector<std::uint32_t> &names) {
+				std::vector<apps::MissionMusic::Sequence> all;
+				for (const std::uint32_t name : names) {
+					all.push_back(sounds->sequence(name));
+				}
+				return all;
+			};
+			music.emplace(sequences(has->music.calm), sequences(has->music.fight));
 			heard.emplace(std::move(*has), std::move(*shown), story.program);
 		} else {
 			std::fprintf(stderr, "no sounds: %s\n", (!has ? has.error() : shown.error()).message.c_str());
@@ -415,6 +425,15 @@ int runMission(MissionOptions options, platform::Window *given) {
 		for (const apps::Callouts::Said &one : callouts->heard(ground, state, story.teammate)) {
 			sounds->say(one.name, one.at);
 		}
+		// In a fight while someone who is awake fights those of the player's side.
+		const bool fight = std::ranges::any_of(state.people, [](const sim::Person &one) { return !one.asleep && one.health > 0 && one.mind.alarmed && (one.side & sim::kFriend) == 0; });
+		const auto asks = music->step(fight, sounds->musicPlaying(), sim::rules::kStep);
+		if (asks.fade) {
+			sounds->fadeMusic();
+		}
+		if (asks.begin != 0) {
+			sounds->music(asks.begin);
+		}
 		for (const sim::Sounded &one : asked) {
 			if (!one.stops) {
 				sounds->keep(one.name, one.at);
@@ -431,6 +450,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sounds->stop();
 			heard->clear();
 			callouts->clear();
+			music->clear();
 		}
 	};
 	const auto advance = [&](sim::Input input) {

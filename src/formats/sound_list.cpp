@@ -1,6 +1,7 @@
 #include "formats/sound_list.h"
 
 #include <algorithm>
+#include <bit>
 
 #include "formats/bytes.h"
 
@@ -51,6 +52,7 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 			sound.part = family == kMusic ? ListedSound::Part::Music : family == kScene ? ListedSound::Part::Effects : ListedSound::Part::Speech;
 			break;
 		}
+		case kVoices:
 		case kChoiceOf: {
 			sound.kind = ListedSound::Kind::Choice;
 			if (!within(at, kChoice, bytes.size())) {
@@ -69,8 +71,23 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 			}
 			break;
 		}
-		case kTimed:
-		case kVoices: break;
+		case kTimed: {
+			sound.kind = ListedSound::Kind::Sequence;
+			constexpr std::size_t kSteps = 0x34, kStep = 12;
+			constexpr float kLongest = 600;
+			if (!within(at, kSteps + 2 * kStep, bytes.size())) {
+				return std::unexpected(corrupt("a sequence is outside"));
+			}
+			for (std::size_t k = at + kSteps; k < at + kSteps + 2 * kStep; k += kStep) {
+				const std::size_t other = le32(bytes, k);
+				const float wait = std::bit_cast<float>(le32(bytes, k + 4));
+				if ((other != 0 && !within(other, kRecord, bytes.size())) || !(wait >= 0 && wait <= kLongest)) {
+					return std::unexpected(corrupt("a step of a sequence"));
+				}
+				sound.steps.push_back({other == 0 ? 0 : le32(bytes, other + 4), wait});
+			}
+			break;
+		}
 		default: return std::unexpected(Error{ErrorCode::Unsupported, "list of sounds: a kind that is not known"});
 		}
 		out.insert_or_assign(le32(bytes, at + 4), std::move(sound));
@@ -157,6 +174,23 @@ std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const st
 			name.push_back(c);
 		}
 		out.push_back(std::move(name));
+	}
+	return out;
+}
+
+std::expected<Music, Error> parseMusic(std::span<const std::byte> bytes) {
+	constexpr std::size_t kOffset = 8, kEntry = 12, kMost = 16;
+	const std::size_t at = bytes.size() < kOffset + 4 ? bytes.size() : le32(bytes, kOffset);
+	if (!within(at, kEntry, bytes.size())) {
+		return std::unexpected(corrupt("music of a mission"));
+	}
+	const std::size_t calm = le32(bytes, at), fight = le32(bytes, at + 4);
+	if (calm > kMost || fight > kMost || !within(at + kEntry, (calm + fight) * kEntry, bytes.size())) {
+		return std::unexpected(corrupt("music of a mission"));
+	}
+	Music out;
+	for (std::size_t i = 0; i < calm + fight; ++i) {
+		(i < calm ? out.calm : out.fight).push_back(le32(bytes, at + kEntry + i * kEntry));
 	}
 	return out;
 }

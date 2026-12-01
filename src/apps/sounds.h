@@ -41,6 +41,12 @@ public:
 	void end(std::uint32_t name);
 	// Who hears, and what they look at, as a player's yaw.
 	void listen(const Point &ear, float yaw);
+	// The steps of a sequence of the list, or none.
+	[[nodiscard]] std::vector<formats::ListedSound::Step> sequence(std::uint32_t name) const;
+	// Music, of which there is one at a time.
+	void music(std::uint32_t name);
+	[[nodiscard]] bool musicPlaying() const;
+	void fadeMusic();
 	// The sound of a film, until it is ended or another begins.
 	void film(std::shared_ptr<const formats::Film> film);
 	void endFilm();
@@ -69,8 +75,8 @@ private:
 		float volume = 1;
 		int pan = 0;
 	};
-	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said = false);
-	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound, float part);
+	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said = false, std::uint32_t tag = 0);
+	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound, float part, std::uint32_t tag);
 	[[nodiscard]] Heard heard(const Placed &placed) const;
 
 	std::vector<Archive> archives_;

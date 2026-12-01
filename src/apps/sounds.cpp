@@ -17,6 +17,7 @@ constexpr std::array<const char *, 2> kArchives{"PSP_GAME/USRDIR/RUN/SOUNDS/VAGS
 constexpr int kDeepest = 4;  // of choices of choices
 constexpr std::size_t kMostMissed = 64, kMostPlaced = 64;
 constexpr std::uint32_t kFilm = 0xFFFFFFFF;  // what its stream is called
+constexpr std::uint32_t kMusicTag = 0xFFFFFFFE;
 
 // How loud an option is: as volumes of banks, docs/re/sound-banks.md.
 float loudness(float option) {
@@ -151,7 +152,7 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 
 void Sounds::say(std::uint32_t name, const std::optional<Point> &at) { play(name, at, 1, 0, true); }
 
-void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said) {
+void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said, std::uint32_t tag) {
 	if (!output_ || depth > kDeepest || name == 0) {
 		return;
 	}
@@ -172,12 +173,12 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 		}
 	} else if (found->second.kind == formats::ListedSound::Kind::Stream) {
 		const float loud = at && said ? heard({0, name, *at, found->second.near, found->second.far, part}).volume : part;
-		if (const auto done = loud > 0 ? playStream(name, found->second, loud) : std::expected<void, formats::Error>{}; !done) {
+		if (const auto done = loud > 0 ? playStream(name, found->second, loud, tag) : std::expected<void, formats::Error>{}; !done) {
 			why = done.error().message;
 		}
 	} else if (found->second.kind == formats::ListedSound::Kind::Choice && !found->second.choices.empty()) {
 		random_ = random_ * 1'664'525 + 1'013'904'223;
-		play(found->second.choices[(random_ >> 16) % found->second.choices.size()], at, part, depth + 1, said);
+		play(found->second.choices[(random_ >> 16) % found->second.choices.size()], at, part, depth + 1, said, tag);
 	} else {
 		why = "a sound of a kind that is not done";
 	}
@@ -186,11 +187,11 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 	}
 }
 
-std::expected<void, formats::Error> Sounds::playStream(std::uint32_t name, const formats::ListedSound &sound, float part) {
+std::expected<void, formats::Error> Sounds::playStream(std::uint32_t name, const formats::ListedSound &sound, float part, std::uint32_t tag) {
 	for (Archive &archive : archives_) {
 		if (const auto file = archive.files.find(sound.file); file != archive.files.end()) {
 			const auto stream = formats::parseSoundStream(*archive.source, file->second.offset, file->second.size);
-			return stream ? streams_.play(*archive.source, *stream, static_cast<std::size_t>(sound.part), nullptr, name, part) : std::unexpected(stream.error());
+			return stream ? streams_.play(*archive.source, *stream, static_cast<std::size_t>(sound.part), nullptr, tag != 0 ? tag : name, part) : std::unexpected(stream.error());
 		}
 	}
 	return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, "a stream whose file is in no archive"});
@@ -249,6 +250,17 @@ void Sounds::end(std::uint32_t name) {
 		}
 	}
 }
+
+std::vector<formats::ListedSound::Step> Sounds::sequence(std::uint32_t name) const {
+	const auto found = list_.find(name);
+	return found == list_.end() ? std::vector<formats::ListedSound::Step>{} : found->second.steps;
+}
+
+void Sounds::music(std::uint32_t name) { play(name, {}, 1, 0, false, kMusicTag); }
+
+bool Sounds::musicPlaying() const { return streams_.playing(kMusicTag); }
+
+void Sounds::fadeMusic() { streams_.fade(audio::kRate, kMusicTag); }
 
 void Sounds::film(std::shared_ptr<const formats::Film> film) {
 	endFilm();

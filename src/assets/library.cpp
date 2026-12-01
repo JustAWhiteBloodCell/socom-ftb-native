@@ -395,10 +395,11 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 	auto reloads = formats::parseReloadSounds(weapons->front());
 	auto voices = formats::parseVoices(people->front());
 	const auto types = formats::parseCharacters(people->front());
-	if (!names || !steps || !reloads || !voices || !types) {
-		return std::unexpected(!names ? names.error() : !steps ? steps.error() : !reloads ? reloads.error() : !voices ? voices.error() : types.error());
+	auto music = formats::parseMusic(banks->front());
+	if (!names || !steps || !reloads || !voices || !types || !music) {
+		return std::unexpected(!names ? names.error() : !steps ? steps.error() : !reloads ? reloads.error() : !voices ? voices.error() : !types ? types.error() : music.error());
 	}
-	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name};
+	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name, std::move(*music)};
 }
 
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {

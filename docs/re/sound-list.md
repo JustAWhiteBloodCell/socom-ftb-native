@@ -18,8 +18,9 @@ A sound:
 | 08 | Of a stream: CRC-32 of its file's name in VAGSTORE or VAGS_ENG | confirmed, 5,162 of 5,784 |
 | 10 | Offset of its settings | confirmed |
 
-Kinds, by their first word: a sound of a bank (771, 912A28), a stream (5,778, 913148, and 6, 9130A0), a choice of others (730, 913840), 99 of three choices and three
-streams (9135F0), and 29 that are timed (9133D8; likely, by what they hold). A choice has at 24 and 28 the begin and end of a list of offsets of sounds, all in the table, and at 34 as many
+Kinds, by their first word: a sound of a bank (771, 912A28), a stream (5,778, 913148, and 6, 9130A0), a choice of others (730, 913840), 99 of three
+voices (9135F0), which begin as a choice does, with three sounds, and end with the same three hashes that are no known names, and 29 sequences (9133D8): two steps of 12 bytes at 34, each the offset of a
+sound or 0, and a time in seconds of silence (static one-off: 12 are 16 s and a choice, 17 a choice and 30 s; the 16 s confirmed live). A choice has at 24 and 28 the begin and end of a list of offsets of sounds, all in the table, and at 34 as many
 weights that add up to 1 (confirmed one-off, all 730). 622 streams name a file that no archive has.
 
 Settings have two **distances** at 2 and 4: as loud as it is up to the near one, not played from the far one on, and between them 1 less the part of the way, squared (confirmed live,
@@ -73,3 +74,17 @@ Nobody says the same again for a while, whoever said it: 15 s for 14, 20 s for 1
 (the table confirmed, that it is that: read). The player's pain is the first sound of the bank of characters, 4EDC31B0, which is in no character's list (one-off, at each hit of some seconds under fire).
 
 The music is played at 5C5C of 8000 while its option is at 85: 85 squared is 7225, and 5C5C 7216 (confirmed one-off).
+
+## Music of missions
+
+A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes each: the hash of a sequence, 0, and 1.0 (static one-off, 12 missions: 1 or 2, then 1 or 2).
+`tools/harness/watch_sound_music.py`, in the second mission with the player standing still:
+
+| Finding | Confidence |
+|---|---|
+| The first group plays where nothing happens: 16 s of silence, a track, and so on, one at a time | confirmed |
+| Each time one of the group is picked by chance. The one that was picked is then ten times less likely | confirmed for the numbers in RAM, the rest read from them |
+| The second group is picked from in a fight, and the first begins anew after it | one-off: its numbers in RAM changed as the teammate fought; what of it was heard was not told apart |
+| What begins and ends that, and whether the track before fades | unknown |
+
+In the engine it is a fight while an enemy who is awake has noticed someone; the track before fades in a second, as elsewhere.
