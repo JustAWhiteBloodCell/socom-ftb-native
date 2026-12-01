@@ -44,6 +44,9 @@ struct Buttons {
 	bool zoomIn = false, zoomOut = false;
 };
 
+// Whom the reticle is on.
+enum class Over { Nobody, Enemy, Other };
+
 // What the HUD tells.
 struct Facts {
 	Who player, mate;
@@ -51,6 +54,7 @@ struct Facts {
 	int fireMode = 0;
 	std::array<std::string, 2> actions;  // what can be done here, if anything
 	float opened = 0;    // how much wider than at rest shots scatter, in degrees across
+	Over over = Over::Nobody;
 	float yaw = 0;       // of the player, from +z to +x
 	std::array<float, 2> at{};  // x and z of the player
 	std::string mission;

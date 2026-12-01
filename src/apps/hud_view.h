@@ -26,6 +26,7 @@ public:
 		const sim::Story *story = nullptr;
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		bool plants = false;  // whether the crosshair is where the teammate can plant a satchel
+		hud::Over over = hud::Over::Nobody;
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change

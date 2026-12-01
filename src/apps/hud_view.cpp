@@ -303,6 +303,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			marks_.emplace_back(place.name, place.position);
 		}
 	}
+	facts.over = seen.over;
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
 		facts.mate = {name(mate->type), mate->health, static_cast<int>(mate->stance), hud::kNotKnown};

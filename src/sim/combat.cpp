@@ -83,6 +83,14 @@ Met firstOn(const Ground &ground, const Arsenal &arsenal, const State &state, co
 	return out;
 }
 
+std::optional<std::uint32_t> whom(const Ground &ground, const Arsenal &arsenal, const State &state) {
+	const Player &player = state.player;
+	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
+	const Vector from = plus(eyeOf(player, eyeHeight(player)), facing, rules::kEyeBack);
+	const Met met = firstOn(ground, arsenal, state, from, plus(from, facing, rules::kSentFarthest));
+	return met.who == kNobody ? std::nullopt : std::optional(met.who);
+}
+
 Vector chestOf(const Person &person) { return {person.position[0], person.position[1] + rules::kChest, person.position[2]}; }
 
 const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
@@ -701,5 +709,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		load(player, weapon);
 	}
 }
+
+std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Arsenal &arsenal, const State &state) { return whom(ground, arsenal, state); }
 
 }  // namespace socom::sim

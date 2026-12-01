@@ -377,8 +377,11 @@ int main(int argc, char **argv) {
 			return;
 		}
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
+		const auto on = sim::aimedAtWhom(ground, arsenal, state);
+		const bool ours = !on || mate == state.people.begin() + *on;
+		const hud::Over over = ours ? hud::Over::Nobody : sim::hostile(arsenal, state.people[*on]) ? hud::Over::Enemy : hud::Over::Other;
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}

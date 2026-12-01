@@ -71,6 +71,9 @@ void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float poi
 // The player, who takes less of it.
 void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points);
 
+// Whom the reticle is on, of those who can be hit: their place in the people.
+[[nodiscard]] std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Arsenal &arsenal, const State &state);
+
 // The weapon in the player's hands, or that was before a grenade.
 [[nodiscard]] const std::optional<formats::Firearm> &weaponOf(const Arsenal &arsenal, const Player &player);
 

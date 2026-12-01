@@ -83,7 +83,7 @@ Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, 
 | They are gray, and **there was no blood**, at once or within half a second | one-off |
 | Why there are two: entering and leaving, perhaps | guess |
 | A shot that goes on strikes the wall behind them too | one-off |
-| The ticks of the reticle are dark red while it is on an enemy, whether or not anybody shoots, and nothing else on screen marks a hit | one-off, 6 views |
+| The ticks of the reticle are red while it is on an enemy, whether or not anybody shoots ([ui-hud.md](ui-hud.md)), and nothing else on screen marks a hit | one-off, 6 views |
 
 ## What is ours
 

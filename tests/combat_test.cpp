@@ -708,6 +708,24 @@ void testLock() {
 		return std::remainder(state.player.yaw, 6.2831853f);
 	};
 	State state = scene(ground, arsenal, 130, kEnemy, 60);
+	{
+		// Whom the reticle is on.
+		State aimed = scene(ground, arsenal, 130, kEnemy, 0);
+		aimed.player.pitch = 0;
+		const auto on = [&] { return aimedAtWhom(ground, arsenal, aimed); };
+		const Vector eye = eyeOf(aimed.player, eyeHeight(aimed.player));
+		aimed.people[0].position[0] = eye[0];
+		aimed.people[0].position[1] = eye[1] - rules::kChest;
+		check(on() == 0u, "it is on them");
+		aimed.people[0].position[0] += 12;
+		check(!on(), "beside them");
+		aimed.people[0].position[0] -= 12;
+		aimed.people[0].asleep = true;
+		check(!on(), "not who sleeps");
+		aimed.people[0].asleep = false;
+		aimed.people[0].health = 0;
+		check(!on(), "nor the dead");
+	}
 	const float off = turned(state, ground);
 	check(off < -0.35f && off > -0.45f, "turns to them");
 	{

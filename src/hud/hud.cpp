@@ -308,16 +308,16 @@ std::vector<Hud::Piece> Hud::pieces(const State &state) {
 	}
 	const float s = state.spread;
 	const auto alpha = static_cast<std::uint8_t>(std::clamp((kClear + kClearer * (s - kRest)) * 255, 0.f, 255.f));
-	const std::array<std::uint8_t, 4> gray{0xE0, 0xE0, 0xE0, alpha};
+	const std::array<std::uint8_t, 4> ticks{static_cast<std::uint8_t>(f.over == Over::Other ? 0x18 : 0xE0), static_cast<std::uint8_t>(f.over == Over::Enemy ? 0x18 : 0xE0), static_cast<std::uint8_t>(f.over == Over::Nobody ? 0xE0 : 0x18), alpha};
 	std::vector<Piece> out{{What::View, {}, {}, 0, {}}, {What::Dial, {}, {}, kPi - f.yaw, {}}, {What::Player, {}, {}, 0, {}}};
 	if (f.toMate) {
 		out.push_back({What::Mate, blip(*f.toMate, f.yaw), {}, 0, kBlue});
 	}
 	out.push_back({What::Dot, {}, {}, 0, {}});
-	out.push_back({What::Up, {0, s}, {}, 0, gray});
-	out.push_back({What::Down, {0, -s}, {}, 0, gray});
-	out.push_back({What::Left, {-s, 0}, {}, 0, gray});
-	out.push_back({What::Right, {s, 0}, {}, 0, gray});
+	out.push_back({What::Up, {0, s}, {}, 0, ticks});
+	out.push_back({What::Down, {0, -s}, {}, 0, ticks});
+	out.push_back({What::Left, {-s, 0}, {}, 0, ticks});
+	out.push_back({What::Right, {s, 0}, {}, 0, ticks});
 	return out;
 }
 

@@ -381,6 +381,12 @@ void testPieces() {
 		return std::optional<Piece>();
 	};
 	check(Hud::pieces(state).size() == 8 && !find(Piece::What::Mate), "nobody else");
+	using Tick = std::array<std::uint8_t, 3>;
+	for (const auto &[over, color] : {std::pair{hud::Over::Nobody, Tick{0xE0, 0xE0, 0xE0}}, std::pair{hud::Over::Enemy, Tick{0xE0, 0x18, 0x18}}, std::pair{hud::Over::Other, Tick{0x18, 0xE0, 0x18}}}) {
+		state.facts.over = over;
+		const auto piece = find(Piece::What::Left);
+		check(piece && piece->color && std::ranges::equal(std::span(*piece->color).first(3), color), "whom the reticle is on");
+	}
 	check(near(find(Piece::What::Dial)->turn, 3.14159f - 0.7854f) && !find(Piece::What::Dial)->color, "the dial");
 	// Distances and places as they were seen in the game.
 	const auto blip = [&](float x, float z) {

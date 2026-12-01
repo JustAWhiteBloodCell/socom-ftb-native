@@ -36,6 +36,7 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | | Lying it is 31 a second, up to 11 | confirmed. Crouching 19 and 13.75: one-off, with jumps |
 | | After the stick is let go it waits about 0.17 s, then closes 18 a second. Turning opens it as walking does | one-off |
 | | The dot is F0AA2F as on the disc; the ticks are E0E0E0 and their light's alpha is 0.2 and 0.069 for each unit beyond rest | confirmed |
+| | They are E01818 on an enemy who is awake, 18E018 on a hostage, and E0E0E0 on the dead, an enemy who sleeps and, 2 views of 3, the teammate (the third had an enemy behind). On an enemy 1 to 5 to the side and not 0 or 6, on one 60 away; neither the range of target lock nor of the weapon changes that | one-off, views in which the one before it was the control |
 | Compass | The dial, at (162.496, 79.998, -298.24) (about pixel 445, 35), turned about z by pi - yaw of the player | confirmed |
 | | A cone and a sign (gold) at the dial's middle do not turn | confirmed for where they are, by the disc's places |
 | | The teammate's sign (4C7FB4, with the texture objective_bravo.tif in place of its own) is in their direction from where the player looks, at 23/300 of their distance on the ground, at least 2.3 | confirmed up to 150 units; that it stops at 300 is a guess |
