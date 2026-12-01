@@ -54,7 +54,7 @@ struct Folder {
 // Fills out from a file of a set, or fails, also if it is not the file any more that it was when the folder was read.
 [[nodiscard]] std::expected<void, Error> readItem(const std::filesystem::path &root, const std::string &set, const Item &item, std::uint64_t offset, std::span<std::byte> out);
 
-// Where the folders of all discs are by default. Nothing if neither XDG_DATA_HOME nor HOME is an absolute path.
+// Where the folders of all discs are by default: in the data directory, if there is one.
 [[nodiscard]] std::optional<std::filesystem::path> userDirectory();
 
 }  // namespace socom::overrides

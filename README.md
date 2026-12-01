@@ -31,7 +31,7 @@ Last updated 2026-11-30.
 | 🟡 | Sound | Menus and missions, with music; callouts in part |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)) |
-| 🟡 | Windows and macOS | Built on GitHub, never run |
+| 🟡 | Windows and macOS | Built and packaged on GitHub, never run by hand |
 | ❌ | Fireteam Bravo 1 | Images open, levels do not |
 | ❌ | Multiplayer | Not started |
 
@@ -61,7 +61,7 @@ Without the launcher (add `--help` for all options):
 
 <details><summary>Building for Windows and macOS</summary>
 
-Never run there ([O23](docs/open-items.md)), so expect to fix things. You need a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, `glslc`,
+Never run there by hand ([O23](docs/open-items.md)), so expect to fix things. You need a recent GCC, CMake, Ninja, SDL3 3.2 or later, zlib, Vulkan headers and loader, `glslc`,
 and libavcodec with pkg-config: from MSYS2 on Windows, from Homebrew with MoltenVK on macOS. `-DSOCOM_LIBAVCODEC=OFF` builds without music and speech.
 
 ```bash
@@ -72,8 +72,8 @@ cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --target socom_launcher
 ```
 
-GitHub also makes a Linux AppImage (x86-64, Debian 13 or newer) on each push to main, among the files of each run for those signed in. A folder for Windows (x86-64) and an app for macOS
-(Apple silicon) that bring what they need along are written to be made there too, and have not been yet ([O23](docs/open-items.md)). Both are signed by nobody, so the system warns.
+GitHub also makes a Linux AppImage (x86-64, Debian 13 or newer), a folder for Windows (x86-64) and an app for macOS (Apple silicon) on each push to main, among the files of each run for those
+signed in. They bring what they need along. Those for Windows and macOS are signed by nobody, so the system warns.
 Their libavcodec is FFmpeg 7.1.5 with two decoders, as `tools/codec.sh` builds it, under the LGPL.
 
 </details>

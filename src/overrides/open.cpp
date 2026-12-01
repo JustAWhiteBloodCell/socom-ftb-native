@@ -24,14 +24,6 @@ const char *nameOf(Row::What what) {
 	return "";
 }
 
-std::optional<std::filesystem::path> usualDirectory() {
-#ifdef _WIN32
-	return std::nullopt;
-#else
-	return userDirectory();
-#endif
-}
-
 }  // namespace
 
 bool take(Choice &choice, int argc, char **argv, int &i) {
@@ -68,7 +60,7 @@ std::expected<Opened, Error> open(const std::string &image, const Choice &choice
 	if (!tree) {
 		return std::unexpected(tree.error());
 	}
-	return open(std::make_unique<vfs::IsoTree>(std::move(*tree)), choice, usualDirectory());
+	return open(std::make_unique<vfs::IsoTree>(std::move(*tree)), choice, userDirectory());
 }
 
 std::expected<Opened, Error> open(std::unique_ptr<vfs::Tree> disc, const Choice &choice, const std::optional<std::filesystem::path> &usual) {
@@ -83,9 +75,6 @@ std::expected<Opened, Error> open(std::unique_ptr<vfs::Tree> disc, const Choice 
 		out.tree = std::move(disc);
 		return out;
 	}
-#ifdef _WIN32
-	return std::unexpected(Error{ErrorCode::Unsupported, "overrides are not read on Windows yet"});
-#else
 	// The usual one need not be there. One that is asked for is there, or it is misspelled.
 	std::error_code ignored;
 	if (choice.directory && !std::filesystem::is_directory(*directory, ignored)) {
@@ -106,7 +95,6 @@ std::expected<Opened, Error> open(std::unique_ptr<vfs::Tree> disc, const Choice 
 		}
 	}
 	return out;
-#endif
 }
 
 std::vector<std::string> describe(const Opened &opened) {

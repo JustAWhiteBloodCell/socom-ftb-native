@@ -1,11 +1,13 @@
+#ifndef _WIN32
 #include <sys/stat.h>
-#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <random>
 
 #include "overrides/open.h"
 
@@ -29,8 +31,10 @@ void check(bool ok, const std::string &what) {
 class Scratch {
 public:
 	Scratch() {
-		std::string name = (fs::temp_directory_path() / "socom-overrides-XXXXXX").string();
-		path_ = ::mkdtemp(name.data()) == nullptr ? fs::path() : fs::path(name);
+		std::random_device chance;
+		do {
+			path_ = fs::temp_directory_path() / ("socom-overrides-" + std::to_string(chance()));
+		} while (!fs::create_directory(path_));
 	}
 	Scratch(const Scratch &) = delete;
 	Scratch &operator=(const Scratch &) = delete;
@@ -68,6 +72,14 @@ private:
 	vfs::Entries entries_;
 	std::map<std::string, std::string> texts_;
 };
+
+// On Windows only for those who may make them.
+bool linksWork() {
+	const Scratch scratch;
+	std::error_code error;
+	fs::create_symlink(scratch.path() / "none", scratch.path() / "link", error);
+	return !error;
+}
 
 std::unique_ptr<vfs::Tree> disc() {
 	auto out = std::make_unique<MemoryTree>();
@@ -139,9 +151,19 @@ void refusing() {
 		check(has(overlay, Row::What::Refused, "bad") && textOf(overlay, "GAME/RUN/A.ZDB") == "disc a", what + " refuses the whole set");
 		check(textOf(overlay, "GAME/RUN/B.ZDB") == "good", what + " leaves the others");
 	};
-	refused("a link to a file", [](const Scratch &s) { fs::create_symlink("/etc/hostname", s.path() / "bad/GAME/LINK"); });
-	refused("a link to a directory", [](const Scratch &s) { fs::create_directory_symlink("/etc", s.path() / "bad/GAME/LINK"); });
+	if (linksWork()) {
+		refused("a link to a file", [](const Scratch &s) { fs::create_symlink(s.path() / "good/GAME/RUN/B.ZDB", s.path() / "bad/GAME/LINK"); });
+		refused("a link to a directory", [](const Scratch &s) { fs::create_directory_symlink(s.path() / "good", s.path() / "bad/GAME/LINK"); });
+	}
+#ifdef _WIN32
+	// Which need no rights.
+	refused("a junction", [](const Scratch &s) {
+		check(std::system(("cmd /c mklink /J \"" + (s.path() / "bad/GAME/LINK").make_preferred().string() + "\" \"" + (s.path() / "good").make_preferred().string() + "\" >nul").c_str()) == 0, "junction made");
+	});
+#else
 	refused("a pipe", [](const Scratch &s) { check(::mkfifo((s.path() / "bad/GAME/PIPE").c_str(), 0600) == 0, "pipe made"); });
+	refused("a backslash", [](const Scratch &s) { s.write("bad/GAME/RUN/x\\y", "x"); });
+#endif
 	// Where names that differ by case are the same file, as on most Macs, nothing can be there twice.
 	const Scratch names;
 	names.write("a", "");
@@ -150,7 +172,6 @@ void refusing() {
 		refused("a directory twice", [](const Scratch &s) { s.write("bad/game/OTHER.ZDB", "again"); });
 	}
 	refused("a name no disc has", [](const Scratch &s) { s.write("bad/GAME/RUN/\xC3\xA4.ZDB", "x"); });
-	refused("a backslash", [](const Scratch &s) { s.write("bad/GAME/RUN/x\\y", "x"); });
 	refused("a file over a directory", [](const Scratch &s) {
 		fs::remove_all(s.path() / "bad/GAME/RUN");
 		s.write("bad/GAME/RUN", "x");
@@ -158,10 +179,13 @@ void refusing() {
 	refused("an entry of an archive", [](const Scratch &s) { s.write("bad/GAME/RUN/B.ZDB/ONE.AAAA", "x"); });
 
 	Scratch scratch;
-	fs::create_directory_symlink("/etc", scratch.path() / "link");
+	const bool links = linksWork();
+	if (links) {
+		fs::create_directory_symlink(fs::temp_directory_path(), scratch.path() / "link");
+	}
 	scratch.write("file", "x");
 	const Overlay overlay = over(scratch);
-	check(has(overlay, Row::What::Refused, "link") && has(overlay, Row::What::Refused, "file"), "a set is a directory");
+	check((!links || has(overlay, Row::What::Refused, "link")) && has(overlay, Row::What::Refused, "file"), "a set is a directory");
 }
 
 void limits() {
@@ -192,9 +216,12 @@ void changing() {
 	check(!overlay.read(file, 4, bytes) && !overlay.read(file, ~std::uint64_t{0}, bytes), "not beyond the end");
 	fs::remove(scratch.path() / "set/GAME/RUN/A.ZDB");
 	check(!overlay.read(file, 0, bytes), "a file that is gone");
-	fs::create_symlink("/etc/hostname", scratch.path() / "set/GAME/RUN/A.ZDB");
-	check(!overlay.read(file, 0, bytes), "a link in its place");
-	fs::remove(scratch.path() / "set/GAME/RUN/A.ZDB");
+	if (linksWork()) {
+		scratch.write("elsewhere", "before");
+		fs::create_symlink(scratch.path() / "elsewhere", scratch.path() / "set/GAME/RUN/A.ZDB");
+		check(!overlay.read(file, 0, bytes), "a link in its place");
+		fs::remove(scratch.path() / "set/GAME/RUN/A.ZDB");
+	}
 	scratch.write("set/GAME/RUN/A.ZDB", "after it all");
 	check(!overlay.read(file, 0, bytes), "another file in its place");
 }
@@ -223,7 +250,8 @@ void opening() {
 	}
 	check(overrides::open(disc(), {}, scratch.path() / "none").has_value(), "the usual folder need not be there");
 	check(!overrides::open(disc(), {.directory = scratch.path() / "none"}, usual), "one that is asked for has to be");
-	fs::create_symlink("A.ZDB", scratch.path() / "TEST-00001/a/GAME/RUN/B.ZDB");
+	// A set that has a directory where the disc has a file.
+	scratch.write("TEST-00001/a/GAME/RUN/B.ZDB/ONE.AAAA", "x");
 	const auto kept = overrides::open(disc(), {}, usual);
 	check(kept && sizeOf(*kept) == 6 && overrides::setsOf(*kept).empty() && overrides::describe(*kept).size() == 3, "a refused set is told, and the disc stays");
 	check(!overrides::open(disc(), {.strict = true}, usual), "strictly, it ends");

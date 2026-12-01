@@ -1,16 +1,11 @@
 #include "overrides/folder.h"
 
-#include <dirent.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
-#include <cerrno>
-#include <cstdlib>
-#include <cstring>
 #include <set>
 #include <utility>
+
+#include "overrides/files.h"
+#include "user/directories.h"
 
 namespace socom::overrides {
 
@@ -18,97 +13,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-class Descriptor {
-public:
-	explicit Descriptor(int number) : number_(number) {}
-	Descriptor(Descriptor &&other) noexcept : number_(std::exchange(other.number_, -1)) {}
-	Descriptor &operator=(Descriptor &&other) noexcept {
-		std::swap(number_, other.number_);
-		return *this;
-	}
-	~Descriptor() {
-		if (number_ >= 0) {
-			::close(number_);
-		}
-	}
-	int number() const { return number_; }
-	bool good() const { return number_ >= 0; }
-
-private:
-	int number_;
-};
-
-std::unexpected<Error> io(const std::string &what) { return std::unexpected(Error{ErrorCode::Io, what + ": " + std::strerror(errno)}); }
 std::unexpected<Error> refuse(const std::string &what) { return std::unexpected(Error{ErrorCode::Unsupported, what}); }
-
-// Never through a link, and without waiting if the name is that of a pipe.
-Descriptor openBelow(int directory, const std::string &name, int flags) {
-	return Descriptor(::openat(directory, name.c_str(), flags | O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
-}
-
-Stamp stampOf(const struct stat &info) {
-#ifdef __APPLE__
-	const timespec &changed = info.st_mtimespec;
-#else
-	const timespec &changed = info.st_mtim;
-#endif
-	return {static_cast<std::uint64_t>(info.st_dev), static_cast<std::uint64_t>(info.st_ino), static_cast<std::uint64_t>(info.st_size),
-			static_cast<std::int64_t>(changed.tv_sec), static_cast<std::int64_t>(changed.tv_nsec)};
-}
-
-std::expected<void, Error> readAll(int file, std::uint64_t offset, std::span<std::byte> out, const std::string &what) {
-	while (!out.empty()) {
-		const ssize_t got = ::pread(file, out.data(), out.size(), static_cast<off_t>(offset));
-		if (got < 0 && errno == EINTR) {
-			continue;
-		}
-		if (got <= 0) {
-			return got < 0 ? io(what) : std::unexpected(Error{ErrorCode::Io, what + ": shorter than it was"});
-		}
-		out = out.subspan(static_cast<std::size_t>(got));
-		offset += static_cast<std::uint64_t>(got);
-	}
-	return {};
-}
-
-// Names in a directory by bytes, without those that are no overrides.
-std::expected<std::vector<std::string>, Error> namesIn(int directory, std::size_t most, const std::string &what) {
-	// A directory stream keeps its own descriptor, and closes it.
-	const int own = ::openat(directory, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-	DIR *stream = own < 0 ? nullptr : ::fdopendir(own);
-	if (stream == nullptr) {
-		const auto error = io(what);
-		if (own >= 0) {
-			::close(own);
-		}
-		return error;
-	}
-	std::vector<std::string> out;
-	errno = 0;
-	bool tooMany = false;
-	while (const dirent *entry = ::readdir(stream)) {
-		const std::string name = entry->d_name;
-		if (name != "." && name != "..") {
-			out.push_back(name);
-		}
-		tooMany = out.size() > most;
-		if (tooMany) {
-			break;
-		}
-		errno = 0;
-	}
-	const int problem = errno;
-	::closedir(stream);
-	if (tooMany) {
-		return refuse(what + ": too many files");
-	}
-	if (problem != 0) {
-		errno = problem;
-		return io(what);
-	}
-	std::ranges::sort(out);
-	return out;
-}
 
 bool skipped(const std::string &name) { return name.starts_with('_') || name.starts_with('.'); }
 
@@ -121,11 +26,11 @@ class Walker {
 public:
 	Walker(const Limits &limits, Set &set) : limits_(limits), set_(set) {}
 
-	std::expected<void, Error> directory(int at, const std::string &path, int depth) {
+	std::expected<void, Error> directory(const Handle &at, const std::string &path, int depth) {
 		if (depth > limits_.depth) {
 			return refuse(path + ": directories too deep");
 		}
-		const auto names = namesIn(at, limits_.files, path.empty() ? set_.name : path);
+		const auto names = at.names(limits_.files, path.empty() ? set_.name : path);
 		if (!names) {
 			return std::unexpected(names.error());
 		}
@@ -152,22 +57,19 @@ public:
 	}
 
 private:
-	std::expected<void, Error> one(int at, const std::string &name, const std::string &path, int depth) {
-		const Descriptor opened = openBelow(at, name, 0);
-		if (!opened.good()) {
-			return errno == ELOOP ? refuse(path + ": a link") : io(path);
+	std::expected<void, Error> one(const Handle &at, const std::string &name, const std::string &path, int depth) {
+		const auto opened = at.below(name, path);
+		const auto info = opened ? opened->info(path) : std::unexpected(opened.error());
+		if (!info) {
+			return std::unexpected(info.error());
 		}
-		struct stat info{};
-		if (::fstat(opened.number(), &info) != 0) {
-			return io(path);
+		switch (info->kind) {
+		case Handle::Kind::Directory: return directory(*opened, path, depth + 1);
+		case Handle::Kind::Link: return refuse(path + ": a link");
+		case Handle::Kind::Other: return refuse(path + ": neither a file nor a directory");
+		case Handle::Kind::File: break;
 		}
-		if (S_ISDIR(info.st_mode)) {
-			return directory(opened.number(), path, depth + 1);
-		}
-		if (!S_ISREG(info.st_mode)) {
-			return refuse(path + ": neither a file nor a directory");
-		}
-		const Stamp stamp = stampOf(info);
+		const Stamp stamp = info->stamp;
 		if (stamp.size > limits_.fileBytes) {
 			return refuse(path + ": too large");
 		}
@@ -176,11 +78,12 @@ private:
 		}
 		bytes_ += stamp.size;
 		std::vector<std::byte> data(static_cast<std::size_t>(stamp.size));
-		if (auto done = readAll(opened.number(), 0, data, path); !done) {
+		if (auto done = opened->read(0, data, path); !done) {
 			return done;
 		}
 		// What was hashed has to be what the stamp is of.
-		if (::fstat(opened.number(), &info) != 0 || stampOf(info) != stamp) {
+		const auto after = opened->info(path);
+		if (!after || after->stamp != stamp) {
 			return refuse(path + ": changed while it was read");
 		}
 		set_.items.push_back({path, stamp, cache::sha256(data)});
@@ -197,24 +100,27 @@ private:
 
 std::expected<Folder, Error> readFolder(const fs::path &root, const Limits &limits) {
 	Folder out{root, {}};
-	const Descriptor folder(::open(root.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-	if (!folder.good()) {
-		if (errno == ENOENT) {
-			return out;
-		}
-		return io(root.string());
+	const auto folder = Handle::root(root);
+	if (!folder) {
+		return std::unexpected(folder.error());
 	}
-	const auto names = namesIn(folder.number(), limits.files, root.string());
+	if (!*folder) {
+		return out;
+	}
+	const auto names = (*folder)->names(limits.files, root.string());
 	if (!names) {
 		return std::unexpected(names.error());
 	}
 	for (const std::string &name : *names) {
 		Set set{name, {}, skipped(name), {}};
 		if (!set.off) {
-			const Descriptor opened = openBelow(folder.number(), name, O_DIRECTORY);
-			if (!opened.good()) {
-				set.refused = errno == ELOOP || errno == ENOTDIR ? "a set is a directory, and not a link" : std::strerror(errno);
-			} else if (auto done = Walker(limits, set).directory(opened.number(), "", 1); !done) {
+			const auto opened = (*folder)->below(name, name);
+			const auto info = opened ? opened->info(name) : std::unexpected(opened.error());
+			if (!info && info.error().code != ErrorCode::Unsupported) {
+				set.refused = info.error().message;
+			} else if (!info || info->kind != Handle::Kind::Directory) {
+				set.refused = "a set is a directory, and not a link";
+			} else if (auto done = Walker(limits, set).directory(*opened, "", 1); !done) {
 				set.refused = done.error().message;
 				set.items.clear();
 			}
@@ -229,35 +135,38 @@ std::expected<void, Error> readItem(const fs::path &root, const std::string &set
 	if (offset > item.stamp.size || out.size() > item.stamp.size - offset) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, "read past the end of " + what});
 	}
-	Descriptor at(::open(root.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-	std::string_view rest = what;
-	while (at.good()) {
+	auto opened = Handle::root(root);
+	if (!opened) {
+		return std::unexpected(opened.error());
+	}
+	if (!*opened) {
+		return std::unexpected(Error{ErrorCode::Io, root.string() + ": no such directory"});
+	}
+	// All of the way stays open.
+	std::vector<Handle> way;
+	way.push_back(std::move(**opened));
+	for (std::string_view rest = what;;) {
 		const std::size_t slash = rest.find('/');
+		auto next = way.back().below(std::string(rest.substr(0, slash)), what);
+		const auto info = next ? next->info(what) : std::unexpected(next.error());
+		if (!info) {
+			return std::unexpected(info.error());
+		}
 		const bool last = slash == std::string_view::npos;
-		at = openBelow(at.number(), std::string(rest.substr(0, slash)), last ? 0 : O_DIRECTORY);
+		if (info->kind != (last ? Handle::Kind::File : Handle::Kind::Directory) || (last && info->stamp != item.stamp)) {
+			return std::unexpected(Error{ErrorCode::Io, what + ": changed since the start, start again"});
+		}
+		way.push_back(std::move(*next));
 		if (last) {
-			break;
+			return way.back().read(offset, out, what);
 		}
 		rest.remove_prefix(slash + 1);
 	}
-	struct stat info{};
-	if (!at.good() || ::fstat(at.number(), &info) != 0) {
-		return io(what);
-	}
-	if (!S_ISREG(info.st_mode) || stampOf(info) != item.stamp) {
-		return std::unexpected(Error{ErrorCode::Io, what + ": changed since the start, start again"});
-	}
-	return readAll(at.number(), offset, out, what);
 }
 
 std::optional<fs::path> userDirectory() {
-	for (const auto &[variable, below] : {std::pair{"XDG_DATA_HOME", ""}, std::pair{"HOME", ".local/share"}}) {
-		const char *value = std::getenv(variable);
-		if (value != nullptr && fs::path(value).is_absolute()) {
-			return fs::path(value) / below / "socom-me" / "overrides";
-		}
-	}
-	return std::nullopt;
+	const auto data = user::dataDirectory();
+	return data ? std::optional(*data / "overrides") : std::nullopt;
 }
 
 }  // namespace socom::overrides
