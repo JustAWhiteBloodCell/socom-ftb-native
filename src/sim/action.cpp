@@ -11,6 +11,9 @@ namespace {
 
 constexpr std::uint32_t kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8;
 
+// Those of way 11 with the mark are for charges. docs/re/actions.md
+bool forSatchel(const formats::Usable &one) { return one.satchel && one.how == 2; }
+
 float dot(const Vector &a, const Vector &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 Vector minus(const Vector &a, const Vector &b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 
@@ -54,7 +57,8 @@ Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act ac
 	Offer out;
 	float best = 0;
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
-		const Vector *place = story.mission.tasks[i].kind == kind ? placeOf(story, state, i) : nullptr;
+		const bool satchel = std::ranges::any_of(story.usables, [&](const formats::Usable &one) { return forSatchel(one) && one.node == story.mission.tasks[i].node; });
+		const Vector *place = story.mission.tasks[i].kind == kind && !satchel ? placeOf(story, state, i) : nullptr;
 		if (place == nullptr) {
 			continue;
 		}
@@ -65,6 +69,42 @@ Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act ac
 		}
 	}
 	return out;
+}
+
+// Whether that is what the crosshair is on.
+bool isOn(const std::optional<Aimed> &aimed, const formats::Usable &one) { return aimed && aimed->node != 0 && (aimed->node == one.node || aimed->node == one.seen); }
+
+// Where a satchel can be planted now. What scripts are about is not possible as long as its variable is not 0; of tasks see above.
+bool takesSatchel(const Story &story, const State &state, const formats::Usable &one) {
+	if (!forSatchel(one) || value(state, one.variable) != 0 || std::ranges::contains(state.satchels, one.node, &Satchel::node)) {
+		return false;
+	}
+	const auto task = std::ranges::find(story.mission.tasks, one.node, &formats::Mission::Task::node);
+	return task == story.mission.tasks.end() || placeOf(story, state, static_cast<std::size_t>(task - story.mission.tasks.begin())) != nullptr;
+}
+
+Offer toPlant(const Ground &ground, const Story &story, const State &state) {
+	const auto aimed = aimedAt(ground, state.player, 2 * rules::kDoorReach);
+	const float away = aimed ? std::hypot(aimed->at[0] - state.player.position[0], aimed->at[2] - state.player.position[2]) : 0;
+	for (std::size_t i = 0; i < story.usables.size(); ++i) {
+		const formats::Usable &one = story.usables[i];
+		if (isOn(aimed, one) && away <= rules::kDoorReach && takesSatchel(story, state, one)) {
+			return {Act::Use, static_cast<std::uint32_t>(i)};
+		}
+	}
+	// What the crosshair cannot be on.
+	for (std::size_t i = 0; i < story.usables.size(); ++i) {
+		const formats::Usable &one = story.usables[i];
+		const auto place = story.places.find(one.node);
+		if (ground.has(one.node) || ground.has(one.seen) || place == story.places.end() || !takesSatchel(story, state, one)) {
+			continue;
+		}
+		const Seen at = seen(state.player, place->second);
+		if (at.ahead >= 0 && at.away() <= one.radius && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp) {
+			return {Act::Use, static_cast<std::uint32_t>(i)};
+		}
+	}
+	return {};
 }
 
 // Doors can be used again. What nobody can look at is none.
@@ -86,7 +126,7 @@ Offer toUse(const Ground &ground, const Story &story, const State &state) {
 	for (std::size_t i = 0; i < story.usables.size(); ++i) {
 		const formats::Usable &one = story.usables[i];
 		const auto place = story.places.find(one.node);
-		const bool known = (one.how == 0 || one.how == 2) && !isDoor(ground, one);
+		const bool known = (one.how == 0 || one.how == 2) && !isDoor(ground, one) && !forSatchel(one);
 		if (!known || place == story.places.end() || value(state, one.variable) != 0 || std::ranges::find(story.mission.tasks, one.node, &formats::Mission::Task::node) != story.mission.tasks.end()) {
 			continue;
 		}
@@ -107,6 +147,29 @@ void done(const Story &story, State &state, std::uint32_t task) {
 		if (node != 0 && one.node == node) {
 			state.scripts.set(one.variable, 1);
 		}
+	}
+}
+
+// What is begun when a satchel is planted at a node: its script.
+void begins(const Story &story, State &state, std::uint32_t node) {
+	const auto usable = std::ranges::find(story.usables, node, &formats::Usable::node);
+	if (usable != story.usables.end() && usable->script != 0) {
+		use(story, state, static_cast<std::size_t>(usable - story.usables.begin()));
+	}
+}
+
+// And when it goes off: a task is done, and what has no script is used.
+void blow(const Story &story, State &state, std::uint32_t node) {
+	const auto task = std::ranges::find(story.mission.tasks, node, &formats::Mission::Task::node);
+	const auto usable = std::ranges::find(story.usables, node, &formats::Usable::node);
+	if (task != story.mission.tasks.end() && task->kind == kDemolish) {
+		const auto number = static_cast<std::uint32_t>(task - story.mission.tasks.begin());
+		if (state.handled.size() < kMostHandled) {
+			state.handled.push_back(number);
+			done(story, state, number);
+		}
+	} else if (usable != story.usables.end() && usable->script == 0) {
+		use(story, state, static_cast<std::size_t>(usable - story.usables.begin()));
 	}
 }
 
@@ -145,6 +208,13 @@ void finish(const Story &story, State &state) {
 		}
 		break;
 	case Act::Use:
+		if (which < story.usables.size() && forSatchel(story.usables[which])) {
+			if (state.satchels.size() < kMostSatchels) {
+				state.satchels.push_back({story.usables[which].node, state.player.position, rules::kSatchel});
+				state.player.satchel = false;
+			}
+			break;
+		}
 		use(story, state, which);
 		break;
 	case Act::None: break;
@@ -157,7 +227,7 @@ float takes(const Ground &ground, const Story &story, const Offer &offer) {
 	case Act::Restrain: return rules::kRestraining;
 	case Act::Charge: return rules::kPlanting;
 	case Act::Intel: return rules::kPicking;
-	case Act::Use: return isDoor(ground, story.usables[offer.which]) ? rules::kOpening : rules::kPicking;
+	case Act::Use: return forSatchel(story.usables[offer.which]) ? rules::kMatePlants : isDoor(ground, story.usables[offer.which]) ? rules::kOpening : rules::kPicking;
 	default: return 0;
 	}
 }
@@ -203,6 +273,10 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	if (out.act != Act::None) {
 		return out;
 	}
+	out = toPlant(ground, story, state);
+	if (out.act != Act::None) {
+		return out;
+	}
 	out = toUse(ground, story, state);
 	if (out.act != Act::None) {
 		return out;
@@ -210,6 +284,12 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	return nearest(story, state, kDemolish, Act::Charge, [](const Seen &at, const Vector &) {
 		return at.ahead > 0 && at.away() <= rules::kChargeReach && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp;
 	});
+}
+
+std::uint32_t plantable(const Ground &ground, const Story &story, const State &state) {
+	const auto aimed = aimedAt(ground, state.player, rules::kSentFarthest);
+	const auto found = std::ranges::find_if(story.usables, [&](const formats::Usable &one) { return isOn(aimed, one) && takesSatchel(story, state, one); });
+	return found == story.usables.end() ? 0 : found->node;
 }
 
 std::set<std::uint32_t> findable(const formats::Mission &mission) {
@@ -250,6 +330,18 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 	}
 	std::erase_if(state.charges, [](const Charge &charge) { return charge.left <= 0; });
 
+	for (Satchel &satchel : state.satchels) {
+		// Since the step before.
+		if (satchel.left == rules::kSatchel) {
+			begins(story, state, satchel.node);
+		}
+		satchel.left -= rules::kStep;
+		if (satchel.left <= 0) {
+			blow(story, state, satchel.node);
+		}
+	}
+	std::erase_if(state.satchels, [](const Satchel &satchel) { return satchel.left <= 0; });
+
 	const bool open = player.gun.modeHeld >= rules::kModeHeld;
 	const bool tapped = !raw.reload && player.tapHeld > 0 && player.tapHeld <= rules::kTap;
 	player.tapHeld = raw.reload && !open ? std::min(player.tapHeld + rules::kStep, 2 * rules::kTap) : 0;
@@ -266,7 +358,8 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 		return;
 	}
 	const Offer offer = (player.binoculars ? circle : tapped) ? offered(ground, story, state) : Offer{};
-	if (offer.act != Act::None) {
+	// Without one the game only says so.
+	if (offer.act != Act::None && (offer.act != Act::Use || !forSatchel(story.usables[offer.which]) || player.satchel)) {
 		player.acting = offer.act;
 		player.actingOn = offer.which;
 		player.actingLeft = takes(ground, story, offer);

@@ -116,7 +116,8 @@ inline constexpr float kMateBegins = 57, kMateFollows = 30, kMateBehind = 20, kM
 inline constexpr float kMateStance = 2.25f, kAnswers = 1.35f;
 inline constexpr float kMateAims = 0.15f;
 inline constexpr float kSentThere = 10, kSentNear = 20, kSentRuns = 55;  // ours, within what was seen
-inline constexpr float kMatePlants = 1.7f, kSatchel = 10.5f;
+// Until the script of a place begins, whose own countdown it then is; until a place without a script goes off; and until who planted it runs.
+inline constexpr float kMatePlants = 0.6f, kSatchel = 11.6f, kSatchelRuns = 1.1f;
 inline constexpr float kMatePlantsFrom = 75, kFlees = 165;  // ours, within what was seen
 inline constexpr float kSentFarthest = 1000, kSentBefore = 3;  // ours
 inline constexpr float kHitBetweenOthers = 0.5f;

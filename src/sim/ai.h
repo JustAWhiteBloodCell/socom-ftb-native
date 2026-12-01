@@ -20,8 +20,8 @@ void settle(const Arsenal &arsenal, State &state);
 
 // What the teammate can be told.
 enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
-// The last three are about what the crosshair is on; where that is nothing, nothing is told. To plant, it has to be where a satchel can go (plantable in action.h).
-void tell(const Ground &ground, State &state, std::uint32_t mate, Order order);
+// The last three are about what the crosshair is on; where that is nothing, nothing is told. place: the node of where a satchel can go (plantable in action.h).
+void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, std::uint32_t place = 0);
 
 // Seconds that the player has to be in view until they are noticed, and then until the first shot.
 [[nodiscard]] float noticingTime(float distance);

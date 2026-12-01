@@ -280,9 +280,10 @@ Seventh mission, the bridge (BB3C5285), [gameplay-missions.md](gameplay-missions
 | Then a task of kind 26: it runs, to about 166 from the node, always the same place, and stays there | one-off, 6 of 6 |
 | The countdown on screen begins at 0:09; the objective is done 10.5 s after it has planted | one-off, 3 of 3 |
 | The player, in the same mission with the satchel not yet used: the objective is done 12.2 s after the press, which is 1.7 and 10.5 | one-off |
-| Bit 18 of word 3C of the object's record is set for these places (the plane, the convoy, the bridge) and no other of way 0 or 2 that was looked at; with bits 16 and 17 too in some | one-off, static; likely |
+| Bit 18 of word 3C of the object's record in way 2: all 64 of the missions for one player have the text PLANT SATCHEL (5C). In way 11 it is set too, 60, which are the places of charges | confirmed, static, by a listing that was not kept; one-off |
+| The crosshair is on such a place if it is on the node at 0C of the record ([actions.md](actions.md)) | likely |
 
-In the engine the teammate does so in the simulation, goes on following afterwards (ours: the mission was over in all runs), and runs 165 off in the direction that is nearest to straight away.
+In the engine the script of a place begins 0.6 s after who plants is there, as its own countdown then ends when the game's does: of the 31 places that a test program could plant at, 30 were done 12.2 to 12.9 s after the press (one-off; the bridge at 12.2), and one in VILLA at 2.0, which was not looked into. The teammate does so in the simulation, goes on following afterwards (ours: the mission was over in all runs), and runs 165 off in the direction that is nearest to straight away.
 
 ## Friends
 

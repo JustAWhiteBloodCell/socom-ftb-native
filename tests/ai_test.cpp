@@ -702,10 +702,10 @@ void testMate() {
 	state = begin();
 	state.player.pitch = -0.2f;
 	const State asBefore = state;
-	tell(open, state, kName, Order::Plant);
+	tell(open, state, kName, Order::Plant, 0);
 	check(state == asBefore, "no place for a satchel");
 	state.player.pitch = 0;
-	tell(place, state, kName, Order::Plant);
+	tell(place, state, kName, Order::Plant, kPlace);
 	check(state.people[0].mind.sent && state.people[0].mind.plants == kPlace && !state.people[0].mind.stays, "goes to plant");
 	const auto planting = [&](State &s, const formats::AiGrid &grid) {
 		for (int i = 0; i < 900 && s.satchels.empty(); ++i) {
@@ -720,8 +720,12 @@ void testMate() {
 	planting(planted, all);
 	check(planted.satchels.size() == 1 && planted.satchels[0].node == kPlace && planted.satchels[0].left == rules::kSatchel && std::abs(planted.satchels[0].at[2] - 97) < 4, "has planted");
 	State told = planted;
-	tell(place, told, kName, Order::Plant);
+	tell(place, told, kName, Order::Plant, kPlace);
 	check(told.people[0].mind.plants == 0, "not a second one there");
+	const Vector beside = planted.people[0].position;
+	think(place, all, arsenal, planted, {}, kName);
+	check(planted.people[0].position == beside && !planted.people[0].mind.fled, "not at once");
+	planted.satchels[0].left = 5;
 	for (int i = 0; i < 600; ++i) {
 		think(place, all, arsenal, planted, {}, kName);
 	}

@@ -339,7 +339,7 @@ void flee(const Ground &ground, const formats::AiGrid &grid, State &state, std::
 	Person &person = state.people[who];
 	const auto far = [&](const Satchel &one) { return std::hypot(person.position[0] - one.at[0], person.position[2] - one.at[2]); };
 	const auto satchel = std::ranges::min_element(state.satchels, {}, far);
-	if (satchel == state.satchels.end() || far(*satchel) >= rules::kFlees) {
+	if (satchel == state.satchels.end() || far(*satchel) >= rules::kFlees || satchel->left > rules::kSatchel - rules::kSatchelRuns) {
 		return;
 	}
 	Mind &mind = person.mind;
@@ -504,7 +504,7 @@ void settle(const Arsenal &arsenal, State &state) {
 	}
 }
 
-void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
+void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, std::uint32_t place) {
 	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
 	if (who == state.people.end() || who->health <= 0) {
 		return;
@@ -536,7 +536,7 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 		if (!aimed) {
 			return;
 		}
-		if (order == Order::Plant && (aimed->node == 0 || std::ranges::contains(state.satchels, aimed->node, &Satchel::node))) {
+		if (order == Order::Plant && (place == 0 || std::ranges::contains(state.satchels, place, &Satchel::node))) {
 			return;
 		}
 		// Goes on following after planting, if that was so.
@@ -557,7 +557,7 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 			mind.place = {at[0], at[2]};
 			mind.up = support->feet;
 			mind.plan = 0;
-			mind.plants = order == Order::Plant ? aimed->node : 0;
+			mind.plants = order == Order::Plant ? place : 0;
 			mind.planting = rules::kMatePlants;
 		}
 		break;

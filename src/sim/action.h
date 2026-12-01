@@ -9,10 +9,13 @@ namespace socom::sim {
 // What can be done by hand, where the player stands and looks. docs/re/gameplay-missions.md
 struct Offer {
 	Act act = Act::None;
-	std::uint32_t which = 0;  // a place in the people, to restrain; else the number of a task
+	std::uint32_t which = 0;  // a place in the people, to restrain; else the number of a task; or of what can be used
 	bool operator==(const Offer &) const = default;
 };
 [[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
+
+// Where the teammate can be told to plant a satchel: the node the crosshair is on, however far, or 0.
+[[nodiscard]] std::uint32_t plantable(const Ground &ground, const Story &story, const State &state);
 
 // Whether one of the objectives that a task is of can be done, as its objects can be used only then.
 [[nodiscard]] bool possible(const Story &story, const State &state, std::size_t task);

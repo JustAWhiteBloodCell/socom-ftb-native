@@ -320,6 +320,65 @@ void testUsing() {
 		d.ground = Ground(std::vector{floorOf(2000), wall(25), leaf});
 		check(!at(-10, 0), "not through a wall");
 	}
+	// A place for a satchel is what the crosshair is on too, by the node that one sees of it.
+	{
+		World d;
+		const formats::CollisionPolygon leaf{{{-20, 0, 30}, {0, 0, 30}, {0, 60, 30}, {-20, 60, 30}}, 12, 8};
+		d.ground = Ground(std::vector{floorOf(2000), leaf});
+		d.of.usables = {{9, 300, 2, 30, -1, 50, true, 0, 8}};
+		d.of.program.scripts = {{50, false, {300, 310}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::Valve), {1, 1, 0x20B}, {}, 0, 0}}}}}};
+		const auto at = [&](float z) {
+			d.restart();
+			d.state.player.position = {-10, 1, z};
+			return d.offer() == Offer{Act::Use, 0};
+		};
+		// A node that the crosshair cannot be on is in reach by its place.
+		check(at(0) && !at(-12) && plantable(d.ground, d.of, d.state) == 9, "as near as doors, or from far for the teammate");
+		at(-200);
+		check(plantable(d.ground, d.of, d.state) == 9, "however far");
+		d.state.player.yaw = 3;
+		check(plantable(d.ground, d.of, d.state) == 0, "not where one does not look");
+		at(0);
+		d.tap();
+		d.run({}, 30);
+		check(d.state.satchels.empty() && d.state.player.acting == Act::Use, "planting");
+		d.run({}, 8);
+		check(d.state.satchels.size() == 1 && !d.state.player.satchel && d.offer().act == Act::None && plantable(d.ground, d.of, d.state) == 0, "planted, not twice");
+		d.run({}, 3);
+		check(value(d.state, 310) == 1, "its script begins, once");
+		d.state.scripts.set(310, 0);
+		d.run({}, 690);
+		check(d.state.satchels.size() == 1, "it lasts");
+		d.run({}, 20);
+		check(value(d.state, 310) == 0 && d.state.satchels.empty(), "and goes off");
+		at(0);
+		d.state.player.satchel = false;
+		d.tap();
+		check(d.offer() == Offer{Act::Use, 0} && d.state.player.acting == Act::None, "without one the player cannot");
+		check(plantable(d.ground, d.of, d.state) == 9, "but the teammate can");
+		d.state.satchels = {{9, {}, rules::kSatchel}};
+		d.run({}, 3);
+		check(value(d.state, 310) == 1, "whoever planted it");
+		d.state.satchels.clear();
+		d.of.usables[0].script = 0;
+		d.state.satchels = {{9, {}, 0.01f}};
+		d.state.scripts.set(300, 0);
+		d.run({}, 2);
+		check(value(d.state, 300) == 1, "without a script it is used when it goes off");
+		d.state.scripts.set(300, 3);
+		check(plantable(d.ground, d.of, d.state) == 0, "not when its variable is not 0");
+		d.of.usables[0].how = 11;
+		check(!at(0), "one of another way is for charges");
+		// A task's is done, and takes no charge.
+		d.of.usables = {{3, 103, 2, 30, -1, 0, true}};
+		d.of.places[3] = {-10, 5, 20};
+		check(at(0), "a task's place");
+		d.tap();
+		d.run({}, 45);
+		check(d.state.satchels.size() == 1 && d.state.charges.empty(), "takes a satchel");
+		d.run({}, 710);
+		check(d.state.handled == std::vector<std::uint32_t>{3} && value(d.state, 103) == 1, "and is done");
+	}
 	// Those that mean something: a script asks at the variable, or they tell of what one asks at.
 	const formats::Script asks{51, true, {310, 320}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::WaitUntil), {0x300, 0}, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x202}, {}, 0, 0}}, 0, 0}}}}};
 	const formats::Usable tells{9, 300, 2, 15, 10, 50}, looked{8, 310, 2, 15, 10, 0}, neither{8, 320, 2, 15, 10, 52};

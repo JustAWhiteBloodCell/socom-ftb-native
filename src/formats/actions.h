@@ -25,6 +25,7 @@ struct Usable {
 	std::uint32_t script = 0;  // that using it starts
 	bool satchel = false;      // whether that takes one
 	std::uint32_t text = 0;    // that tells what is done, by its hash, or 0
+	std::uint32_t seen = 0;    // the node that one sees of it, most often the same, or 0
 	bool operator==(const Usable &) const = default;
 };
 // Those of an ACTN entry that have a node and a variable.
