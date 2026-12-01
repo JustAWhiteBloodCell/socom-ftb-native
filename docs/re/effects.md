@@ -89,7 +89,7 @@ Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, 
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
-conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made. Shape 21, which only the script of smoke has (39E2BF19), is shown as 5. A source of one, with a time between two of them, goes on while the wait after it in the block lasts (guess: what else would the time be for; with it smoke and gas look as in the game, and last as long: 16 s of smoke).
+conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made. Shape 21, which only the script of smoke has (39E2BF19), is shown as 5. A source of one, with 0.1 s or more between two of them, goes on while the wait after it in the block lasts (guess; so smoke, 0.2 for 16 s, and gas, 0.3 for 26 s, look as in the game). Of the 218 scripts that weapons have 24 have a source of one before a wait; 22 of those have 0.03 s or less between two, or more than the wait, and are shown as one: that of hits on people is one of them, and two squares were seen of it. Those of other scripts are not shown at all.
 
 ## Wrong turns
 

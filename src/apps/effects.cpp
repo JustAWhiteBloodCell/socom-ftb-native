@@ -209,9 +209,10 @@ bool Effects::run(Running &running) {
 
 void Effects::emit(std::size_t emitter, const Vector &at, const Vector &way, float lasts) {
 	const formats::Emitter &from = emitters_[emitter];
-	// docs/re/effects.md: one of one, with a time between two of them, goes on for as long.
+	// docs/re/effects.md: one of one, with some time between two of them, goes on for as long. Those of hits have next to none and are one.
 	constexpr std::uint32_t kMost = 256;
-	const bool goesOn = from.count == 1 && from.interval > 0 && lasts > from.interval;
+	constexpr float kSome = 0.1f;
+	const bool goesOn = from.count == 1 && from.interval >= kSome && lasts > from.interval;
 	const std::uint32_t count = goesOn ? static_cast<std::uint32_t>(std::min(lasts / from.interval, static_cast<float>(kMost))) : from.count;
 	for (std::uint32_t i = 0; i < count && waiting_.size() < kMostParticles; ++i) {
 		waiting_.push_back({emitter, static_cast<float>(i) * from.interval, at, way});

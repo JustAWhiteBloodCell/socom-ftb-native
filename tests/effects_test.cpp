@@ -296,13 +296,17 @@ void testScripts() {
 	check(count({blocks}, 2) == 2, "a block that is called, and not one that is not");
 	// One source of one goes on for as long as is waited then, if there is a time between two.
 	formats::Command source = particles(1);
-	source.operands[32] = bits(0.05f);
+	source.operands[32] = bits(0.125f);
 	source.operands[44] = source.operands[45] = bits(5);
-	check(count({script(kFlash, {source, wait})}, 60) == 5 && count({script(kFlash, {source})}, 60) == 1 && count({script(kFlash, {source, particles(1), wait})}, 60) == 2, "goes on while it waits");
+	const auto longer = command(Op::Wait, {9, bits(0.5f)});
+	check(count({script(kFlash, {source, longer})}, 60) == 4 && count({script(kFlash, {source})}, 60) == 1 && count({script(kFlash, {source, particles(1), longer})}, 60) == 2, "goes on while it waits");
+	formats::Command quick = source;
+	quick.operands[32] = bits(0.001f);
+	check(count({script(kFlash, {quick, longer})}, 60) == 1, "not one with next to no time between two, as of hits");
 	formats::Command several = particles(3);
-	several.operands[32] = bits(0.05f);
+	several.operands[32] = bits(0.125f);
 	several.operands[44] = several.operands[45] = bits(5);
-	check(count({script(kFlash, {several, wait})}, 60) == 3, "not one of several");
+	check(count({script(kFlash, {several, longer})}, 60) == 3, "not one of several");
 	// One of two arms.
 	const auto chosen = [&](float first) {
 		formats::Command a = command(Op::If), b = command(Op::ElseIf), c = command(Op::Else), end = command(Op::EndIf);
