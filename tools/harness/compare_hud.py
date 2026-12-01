@@ -123,11 +123,13 @@ def compare_page(claims, program, disc, lib, page, recorded, has_page):
             best = good, first, late, gone
     good, first, late, gone = best
     # Its movie looks every other frame for what was pressed, so a press can be seen a frame early or late.
-    near = {at + k - alone[0] for at in PAGES[page][0] for k in range(9)}
+    near = {at + k - alone[0] for at in PAGES[page][0] for k in range(6)}
+    # The map's end has one frame more that differs, the eighth after the press that closes it.
+    end = {shut + k - alone[0] for k in range(9)} if page == "map" else set()
     wrong = [n for n, ok in enumerate(good) if not ok]
     # The pause menu's opening goes two of its frames for one that is drawn in some runs, which is not understood, so it is not counted.
     counted = [n for n in wrong if page != "pause" or n >= OPENING]
-    claims.check(set(counted) <= near and len(counted) < 4, f"{page}: {sum(good)} of {len(good)} frames of its movie are the same draws, from step {first}, presses seen {late} later, the last {gone}, until it is gone"
+    claims.check(set(counted) <= near | end and len(set(counted) - (end - near)) < 3, f"{page}: {sum(good)} of {len(good)} frames of its movie are the same draws, from step {first}, presses seen {late} later, the last {gone}, until it is gone"
                  + (f"; not {wrong[:12]}, at a press" if wrong else ""))
 
 

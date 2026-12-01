@@ -80,7 +80,9 @@ The engine goes to regions, people and areas as above, of several people to rest
 
 Start opens it. The movie pausemenu asks for `PauseMenu_Count`, `_Item_N` and `_DisplayableSelection`, and gives `_PreviousSelection` or `_NextSelection` to `hudPausemenu_move`; choosing is `PauseMenu_ExecuteSelection`
 (confirmed by `compare_hud.py` with seven items, 124 of 125 frames, the other being a press seen a frame early; the map's movie is 126 of 126. In later runs the game drew every second frame of the
-pause menu's opening, 119 of 127, and the map's is 126 of 127; why is not known, and the checker leaves the opening out).
+pause menu's opening, 119 of 127, and the map's is 126 of 127; why is not known). What the checker allows since: the pause menu's first 8 frames are not counted; the map's end may differ in frames up to the eighth after
+the press that closes it, where one does (115), as against five after the other presses; two other frames of a page may differ, as before. It tries up to 6 steps of lead, 3 of delay and, for the map, 4 of the
+closing press's delay, where it tried 4 and 4.
 
 **How they close**: the map's movie is told event 300 (or 200), the team menu's 304 (or 204), runs to its end and asks to be removed (read; the map's end confirmed by the same comparison with Select pressed again,
 115 of 118 frames, two of the others in the end). The pause menu is gone in the frame after Start, though its movie has an end too, at 303 or 203 (one-off, two runs). How it goes after a choice was not looked at. The game has seven: resume, help, restart, abort, y axis, compass, marks. The engine has the four whose texts are of the table and that it can do. That a
