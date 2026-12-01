@@ -298,13 +298,32 @@ void testTold() {
 		sim::begin(with, state);
 		sim::Skipped skipped;
 		sim::step(with, state, skipped);
-		check(state.told == std::vector<sim::Told>{{one, {80, 180, 0, 0}}}, "with numbers in it");
+		check(state.told == std::vector<sim::Told>{{one, {80, 180, 0, 0}, 5, false}}, "with numbers in it");
 		check(sim::load(sim::save(state, {}), {}) == state, "which are saved");
 	}
 	for (const auto &[count, first, second] : {std::array<std::uint32_t, 3>{5, kFirst, kOther}, {2, kFirst, 0x5000}, {2, 3, kOther}, {2, kFirst, 0xFFFFFFFF}}) {
 		check(told(made(Op::Message, numbered(count, first, second))) == std::pair(Words{}, std::size_t{1}), "not with numbers of nowhere");
 	}
 	check(told(made(Op::Message, plain)) == std::pair(Words{}, std::size_t{1}) && told(made(Op::Message, {1})).first.empty(), "nor nothing");
+	{
+		Words top = plain;
+		top[0] = 0;
+		top[4] = bits(2.5f);
+		sim::Story with = plot();
+		with.program.scripts[0].blocks = {{10, true, made(Op::Message, top + keyOf("_1_One_MSG"))}};
+		sim::State state;
+		sim::begin(with, state);
+		sim::Skipped skipped;
+		sim::step(with, state, skipped);
+		check(state.told == std::vector<sim::Told>{{one, {}, 2.5f, true}}, "at the top, and how long");
+		for (const std::uint32_t seconds : {bits(-1), bits(1000), 0x7FC00000u}) {
+			top[4] = seconds;
+			check(told(made(Op::Message, top + keyOf("_1_One_MSG"))) == std::pair(Words{}, std::size_t{1}), "not for so long");
+		}
+		top[4] = bits(1);
+		top[0] = 2;
+		check(told(made(Op::Message, top + keyOf("_1_One_MSG"))) == std::pair(Words{}, std::size_t{1}), "nor in another place");
+	}
 	Words endless = plain;
 	endless.resize(200, 0x41414141);
 	check(told(made(Op::Message, endless)).first.size() == 1, "a text without an end");
@@ -753,7 +772,8 @@ void testSounds() {
 	script.symbols[8] = formats::nameHash("FadeAllSounds");
 	script.objects = {900, 901};
 	story.places = {{901, {1, 2, 3}}};
-	constexpr auto kSound = static_cast<Op>(0x21);
+	constexpr auto kSound = Op::Sound;
+	std::vector<sim::Told> words;
 	const auto place = [](float value) { return std::bit_cast<std::uint32_t>(value); };
 	const auto run = [&](const Code &code) {
 		script.blocks = {{10, true, code}};
@@ -766,6 +786,7 @@ void testSounds() {
 		sim::step(story, other, skipped);
 		check(state == other, "the same state whether anyone listens or not");
 		check(skipped.empty(), "nothing skipped");
+		words = state.told;
 		return sounded;
 	};
 	using Heard = std::vector<sim::Sounded>;
@@ -783,6 +804,16 @@ void testSounds() {
 		many = many + made(kSound, Words{0x80, 5});
 	}
 	check(run(many).size() == sim::kMostSounded, "no more than so many");
+	// Those that have words.
+	story.program.lines = {{105, {105, 2, 305, 3}}, {106, {106, 2}}};
+	(void)run(made(kSound, Words{0x80, 5}) + made(kSound, Words{0x80, 6}));
+	check(words == std::vector<sim::Told>{{305, {}, 3, true}}, "its words");
+	(void)run(made(kSound, Words{0x100, 5}));
+	check(words.empty(), "not as it ends");
+	check(run(many) == Heard{{105, false, {}}} && words.size() == 1, "and one at a time");
+	story.program.lines = {{105, {105, 0, 305, 3}}};
+	(void)run(many);
+	check(words.size() == sim::kMostTold, "nor more of those");
 }
 
 void testSays() {
@@ -799,12 +830,13 @@ void testSays() {
 		std::vector<sim::Sounded> heard;
 		int steps = 0;  // until the script went on
 		sim::Skipped skipped;
+		std::vector<sim::Told> told;
 	};
 	const auto run = [&](const Code &code, const std::function<void(sim::State &)> &change = {}, std::uint64_t random = 1) {
 		sim::Story story = plot();
 		story.program.scripts[0].blocks = {{10, true, code + set(3, 1)}};
 		story.program.scripts[0].symbols[9] = formats::nameHash("guard");
-		story.program.lines = {{105, {205, 1}}, {106, {206, 2}}, {107, {207, 0}}};
+		story.program.lines = {{105, {205, 1}}, {106, {206, 2, 306, 4}}, {107, {207, 0}}};
 		sim::State state;
 		state.random = random;
 		state.people = {someone("guard")};
@@ -817,6 +849,7 @@ void testSays() {
 		Run out;
 		for (; out.steps < 300 && sim::value(state, 103) != 1; ++out.steps) {
 			sim::step(story, state, out.skipped, nullptr, &out.heard);
+			out.told.insert(out.told.end(), state.told.begin(), state.told.end());
 		}
 		return out;
 	};
@@ -824,6 +857,7 @@ void testSays() {
 	const Run radio = run(say(kRadio | kWaits, {kPlaces}));
 	check(radio.heard == std::vector<sim::Sounded>{{205, false, {}}} && near(radio.steps, 60), "waits until it is said");
 	check(near(run(say(kRadio, {kPlaces})).steps, 1), "or does not");
+	check(radio.told.empty() && run(say(kRadio, {kPlaces + 1})).told == std::vector<sim::Told>{{306, {}, 4, true}}, "with its text, where it has one");
 	const Run there = run(say(kWaits, {kPlaces}));
 	check(there.heard == std::vector<sim::Sounded>{{205, false, sim::Vector{5, 6, 7}}} && near(there.steps, 60), "by someone");
 	for (const auto &gone : std::vector<std::function<void(sim::State &)>>{[](sim::State &s) { s.people[0].health = 0; }, [](sim::State &s) { s.people[0].asleep = true; }, [](sim::State &s) { s.people.clear(); }}) {
@@ -831,6 +865,11 @@ void testSays() {
 		check(quiet.heard.empty() && near(quiet.steps, 1), "who cannot");
 		check(run(say(kRadio | kWaits, {kPlaces}), gone).heard.size() == 1, "unless by radio");
 	}
+	// One after the other, unless all is to be quiet.
+	const Run both = run(say(kRadio, {kPlaces}) + say(kRadio | kWaits, {kPlaces + 1}));
+	check(both.heard.size() == 2 && both.told.size() == 1 && near(both.steps, 180), "what is said later waits: " + std::to_string(both.steps));
+	const Run others = run(say(kRadio, {kPlaces + 1}) + made(Op::Sound, {0x100, 8, 0, 0, 0, 0, 0, 0}) + say(kRadio | kWaits, {kPlaces}));
+	check(others.heard.size() == 3 && others.steps > 100, "another that ends is nothing to it");
 	std::set<std::uint32_t> picked;
 	for (std::uint64_t random = 1; random < 40; ++random) {
 		const Run one = run(say(kRadio | kWaits, {kPlaces, kPlaces + 1, kPlaces + 2}), {}, random * 0x9E3779B97F4A7C15);

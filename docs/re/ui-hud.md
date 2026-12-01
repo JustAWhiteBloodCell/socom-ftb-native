@@ -94,12 +94,14 @@ What a mission tells is text that no movie has. Draws of frames, second mission,
 
 | Finding | Confidence |
 |---|---|
-| In font 0, color D7EFFE, alpha 249, in the middle of the screen; the last line on 264, those before 12 pixels higher each. A text of two lines takes two | one-off, three runs |
-| Seen for 6 s, the last of which it fades in proportion to time; one of two lines for 7 s | one-off |
+| In font 0, color D7EFFE, alpha 249, lines 12 pixels apart, the last message lowest. Two boxes, black at 3/15: at the top 80 to 390 by 0 to 56, text from 85 on to the left, the last line on 47; at the bottom 113 to 368, its text in the middle, the last line on 264, the box ending on 273 and 14 higher than its lines, of which it has at least three | one-off, the draws of 12 programs of ours in the first mission |
+| Broken into lines as movies do, in fields 10 narrower than the boxes: 300 and 245 wide | likely, 30 texts: the longest lines are 288 and 237, and the game's first scene has the same breaks as the engine's |
+| [Command 3C](story.md#messages-and-how-a-mission-is-lost) chooses the box by operand 0 (0 the top, 1 the bottom; 2 and 3 show nothing), and operand 4 is how many seconds it is seen, before it fades for 1 s. The box goes some 0.2 s after the last text | one-off, the same programs: 2, 5, 8 and 4 s |
+| At the bottom at most three messages are there, of nine; at the top four were | one-off |
 | The player's death: 0.8 to 1 s later that the mission has failed, and that they have to be taken out. The teammate's: at once that they are struck down; 19.2 s later that the mission has failed and that they have to be taken out. A hostage's: at once that the primary objective has failed, with its title on a second line; 5.9 s later that the mission has failed, and why | one-off |
 | Those of people are four texts each of the table, one for each callsign, by these hashes: 1B6027C3, 833E636D, C3650A25, F9BD596F struck down; 30296088, 501E9073, 552DD841, 5B10C481 to be taken out; 7C03F1A4 that the mission has failed | one-off |
 
-The first line for an objective was found in no table. The engine has texts of the table that say nearly that (14CA16F4 done, 894FC493 failed), also for objectives that are done, which was not seen. At most six lines are ours.
+The first line for an objective was found in no table. The engine has texts of the table that say nearly that (14CA16F4 done, 894FC493 failed), also for objectives that are done, which was not seen. That at most 16 messages are at the top is ours.
 Why a mission fails by an objective is told by [scripts](story.md#messages-and-how-a-mission-is-lost), which the engine runs.
 
 ## Marks
@@ -209,4 +211,4 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 
 ## Unknown
 
-What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes, other messages, subtitles (a prefix exists), damage and hit marks, target lock marks, timers.
+What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes (in the first scene there is none but for what is said), other messages, damage and hit marks, target lock marks, timers.

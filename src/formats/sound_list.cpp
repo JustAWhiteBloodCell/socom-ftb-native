@@ -48,6 +48,8 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 		case kStreamToo: {
 			sound.kind = ListedSound::Kind::Stream;
 			sound.file = le32(bytes, at + 8);
+			sound.text = le32(bytes, at + 12);
+			sound.shown = static_cast<float>(std::to_integer<unsigned>(bytes[own + 7]));
 			const unsigned family = std::to_integer<unsigned>(bytes[own + 9]);
 			sound.part = family == kMusic ? ListedSound::Part::Music : family == kScene ? ListedSound::Part::Effects : ListedSound::Part::Speech;
 			break;

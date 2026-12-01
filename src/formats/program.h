@@ -18,7 +18,7 @@ using disc::ErrorCode;
 // The scripts of a ZANM entry, docs/re/gameplay-script.md.
 
 enum class Op : std::uint16_t {
-	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10,
+	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10, Sound = 0x21,
 	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
 	Region = 0x5A, Message = 0x3C, Mark = 0xA9, Valve = 0x63, Debug = 0x7E, Active = 0x14, FromTo = 0x19, InState = 0x87, InView = 0x88, GoTo = 0x84, Macro = 0x8A, Motion = 0x1D, Cinema = 0x73, Place = 0x15, Rotate = 0x16, Timer = 0x3E, Fade = 0x4E, LookAt = 0x89, Fire = 0x40, Parameter = 0x8E, InRegion = 0x92, Play = 0x90, Say = 0x98, State = 0x9A, Team = 0x9C,
 };
@@ -49,10 +49,12 @@ struct Script {
 	std::size_t motions = 0;                  // where in the program those begin that operands number
 };
 
-// What Say names: which sound of the list that is, and how long it takes.
+// What Say names, and Sound where it has words: which sound of the list that is, and how long it takes.
 struct Line {
 	std::uint32_t sound = 0;
 	float seconds = 0;
+	std::uint32_t text = 0;  // the hash of what is said, or 0
+	float shown = 0;         // and how many seconds that is seen
 };
 
 struct Program {

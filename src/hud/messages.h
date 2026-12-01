@@ -8,12 +8,14 @@
 #include "formats/movie.h"
 #include "ui/still.h"
 
-// What a mission says in lines at the bottom of the screen, docs/re/ui-hud.md.
+// What a mission says in boxes at the top and the bottom of the screen, docs/re/ui-hud.md.
 namespace socom::hud {
 
 struct Message {
 	std::string text;
-	float age = 0;  // seconds
+	float age = 0;      // seconds
+	float seconds = 5;  // that it is seen, before it fades
+	bool top = false;   // where what is said is
 	bool operator==(const Message &) const = default;
 };
 
@@ -21,9 +23,9 @@ struct Message {
 [[nodiscard]] std::string withNumbers(std::string_view text, std::span<const std::uint32_t> numbers);
 
 // One step later, and with more. Those that were seen long enough are gone.
-void pass(std::vector<Message> &messages, float seconds, std::span<const std::string> more);
+void pass(std::vector<Message> &messages, float seconds, std::span<const Message> more);
 
-// The last one lowest.
+// The boxes and what is in them, the last one lowest.
 [[nodiscard]] std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::span<const Message> messages);
 
 // How far that is, as the binoculars tell it.

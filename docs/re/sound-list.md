@@ -16,6 +16,7 @@ A sound:
 | 00 | One value for each of six kinds | confirmed; the kinds below |
 | 04 | CRC-32 of its name, as all names of the game's files ([animsets.md](animsets.md)). Ascending | confirmed for 524 names that are in the banks |
 | 08 | Of a stream: CRC-32 of its file's name in VAGSTORE or VAGS_ENG | confirmed, 5,162 of 5,784 |
+| 0C | Of 321 streams: the text of what is said, by its hash in the table of texts; else 0 | confirmed, static |
 | 10 | Offset of its settings | confirmed |
 
 Kinds, by their first word: a sound of a bank (771, 912A28), a stream (5,778, 913148, and 6, 9130A0), a choice of others (730, 913840), 99 of three
@@ -27,6 +28,11 @@ Settings have two **distances** at 2 and 4: as loud as it is up to the near one,
 `watch_sound.py distance`: a shot at a wall with five pairs of distances gives the same place, 146 to 154 away, within what the steps of volume allow). The pan is by the direction, a sound behind
 as one in front (likely). Byte 9 is 20 for the streams `645_` and `UIJUKE`, 60 for the sound of a mission's scenes, and 30 to 36 for speech (names one-off). Seen at the first mission's start with the music's
 option at 85: 5C5C of 8000 for 20, and 7FFC for 60 and 30 to 36, whose options are 100 (one-off, the third mission's music too). Which of the two others counts for scenes is a guess. Other bytes are unknown.
+
+**Words.** What has a text (0C) shows it as it begins, in the box at the top of [the HUD](ui-hud.md#messages), also in scenes. Byte 7 of its settings, 3 for all other streams and 1 to 14 for those, is how many seconds:
+10 and 2 of the first mission's scene, as counted down in RAM (likely; a program of ours that had one said by command 98 and by 21, one-off).
+What is said by 98 waits until what was said before is over: a line after one of 2.63 s showed its text at 2.65 s (one-off). In that scene two begin in one step by 21, and the second text came some 9.2 s later, where the
+first stream is 10.4 s; the engine has it at 10.4.
 
 **Streams** are RIFF files in ATRAC3plus (format FFFE), 44,100 Hz, 5,628 of 5,633 with 376-byte frames of 2048 samples. Together 11.6 hours. `fact` has the number of samples and
 those at the start that are not heard (likely); four have a `smpl` chunk with a loop. Entries named `padding` are none. `645_261`, `_262` and `_263` are damaged on the disc, the first with a byte too

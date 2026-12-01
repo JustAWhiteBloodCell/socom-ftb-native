@@ -613,6 +613,8 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 
 std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &program, const std::string &global) {
 	std::map<std::uint32_t, formats::Line> out;
+	const auto entries = ofType(global, "ZSND");
+	const auto list = entries && !entries->empty() ? formats::parseSoundList(entries->front()) : std::unexpected(Error{});
 	for (const formats::Script &script : program.scripts) {
 		for (const formats::Block &block : script.blocks) {
 			for (const formats::Command &command : block.commands) {
@@ -620,12 +622,16 @@ std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &pr
 					for (const std::uint32_t name : formats::linesOf(script, command)) {
 						out.try_emplace(name);
 					}
+				} else if (command.is(formats::Op::Sound) && command.operands.size() > 1 && command.operands[1] < script.symbols.size()) {
+					// What scenes have said, where there are words for it.
+					const std::uint32_t name = script.symbols[command.operands[1]];
+					if (const auto found = list ? list->find(name) : decltype(list->find(name)){}; list && found != list->end() && found->second.text != 0) {
+						out.try_emplace(name);
+					}
 				}
 			}
 		}
 	}
-	const auto entries = out.empty() ? std::unexpected(Error{}) : ofType(global, "ZSND");
-	const auto list = entries && !entries->empty() ? formats::parseSoundList(entries->front()) : std::unexpected(Error{});
 	std::map<std::uint32_t, float> seconds;  // of files
 	for (const char *path : {"PSP_GAME/USRDIR/RUN/SOUNDS/VAGSTORE.ZAR", "PSP_GAME/USRDIR/RUN/SOUNDS/VAGS_ENG.ZAR"}) {
 		const vfs::Entry *file = list ? tree_->find(path) : nullptr;
@@ -656,8 +662,9 @@ std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &pr
 		if (!sound) {
 			return true;
 		}
-		const auto time = seconds.find(list->at(*sound).file);
-		one.second = {*sound, time == seconds.end() ? 0 : time->second};
+		const formats::ListedSound &listed = list->at(*sound);
+		const auto time = seconds.find(listed.file);
+		one.second = {*sound, time == seconds.end() ? 0 : time->second, listed.text, listed.shown};
 		return false;
 	});
 	return out;

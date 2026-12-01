@@ -395,11 +395,12 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		return std::unexpected(drawn.error().message);
 	}
 	draws_ = std::move(*drawn);
+	scene_ = state.scene.script != 0;
 	if (state_.page == hud::Page::Playing || state_.page == hud::Page::Team) {
-		std::vector<std::string> said;
+		std::vector<hud::Message> said;
 		const auto say = [&](const std::map<std::string, std::string> &of, const std::string &whom) {
 			if (const auto found = of.find(whom); found != of.end()) {
-				said.push_back(found->second);
+				said.push_back({found->second});
 			}
 		};
 		const bool down = state.mateDown > 0, failed = sim::failed(state).has_value();
@@ -407,11 +408,11 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			say(down_, facts.mate.name);
 		}
 		for (const sim::Told &told : state.told) {
-			said.push_back(hud::withNumbers(texts_->find(told.text).value_or(std::string_view{}), told.numbers));
+			said.push_back({hud::withNumbers(texts_->find(told.text).value_or(std::string_view{}), told.numbers), 0, told.seconds, told.top});
 		}
 		// That of an objective is told by a script, with why.
 		if (failed && !hadFailed_ && state.failure != sim::Failure::Objective) {
-			said.push_back(failed_);
+			said.push_back({failed_});
 			if (state.failure == sim::Failure::Player) {
 				say(lost_, facts.player.name);
 			} else if (state.failure == sim::Failure::Teammate) {
@@ -422,7 +423,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			const sim::Standing now = seen.objectives[i];
 			if (i < before_.size() && now != before_[i] && (now == sim::Standing::Done || now == sim::Standing::Failed)) {
 				for (const std::uint32_t hash : {now == sim::Standing::Done ? kObjectiveDone : kObjectiveFailed, objectives_[i].title}) {
-					said.emplace_back(texts_->find(hash).value_or(std::string_view{}));
+					said.push_back({std::string(texts_->find(hash).value_or(std::string_view{}))});
 				}
 			}
 		}
@@ -505,6 +506,11 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 		const render::Scene scene = screen_->scene(draws);
 		append(scene.vertices, scene.indices, scene.batches);
 	};
+	// What is said stays on the screen while a scene is on, and nothing else.
+	if (scene_ && state_.page == hud::Page::Playing) {
+		flatDraws(hud::drawMessages(screens_.library, messages_));
+		return;
+	}
 	if (map) {
 		flatDraws(draws_);
 		std::vector<ui::Draw> more;

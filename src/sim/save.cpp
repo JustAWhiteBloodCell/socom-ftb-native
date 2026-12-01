@@ -262,6 +262,19 @@ void fields(Archive &archive, S &state) {
 		for (auto &number : one.numbers) {
 			archive(number);
 		}
+		archive(one.seconds);
+		archive(one.top);
+	}
+	archive.length(state.saying, kMostSaid);
+	for (auto &one : state.saying) {
+		archive(one.sound);
+		archive(one.text);
+		archive(one.shown);
+		archive(one.left);
+		archive(one.there);
+		for (auto &value : one.at) {
+			archive(value);
+		}
 	}
 	archive.length(state.turned, kMostTurned);
 	for (auto &one : state.turned) {

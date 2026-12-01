@@ -639,7 +639,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 			}
 			phases.lap("effects");
-			if (hud && showHud && state.scene.script == 0) {
+			if (hud && showHud) {
 				hud->see(seen);
 				scenery->cover(*hud);
 			}
@@ -667,7 +667,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (state.fade.color != 0) {
 			scenery->cover(apps::tint(state.fade.color, sim::shareOf(state.fade)));
 		}
-		if (hud && showHud && state.scene.script == 0) {
+		if (hud && showHud) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}
@@ -990,7 +990,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (state.fade.color != 0) {
 			scenery->cover(apps::tint(state.fade.color, sim::shareOf(state.fade)));
 		}
-		if (hud && showHud && state.scene.script == 0) {
+		if (hud && showHud) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}

@@ -478,23 +478,45 @@ void testDrawing() {
 	check(hud::drawMark(movies, "AB", 1, 700, 60).empty() && hud::drawMark(movies, "AB", 1, 100, -200).empty(), "not beside the screen");
 	const std::array<std::uint32_t, 2> numbers{80, 180};
 	check(hud::withNumbers("+$1v ($2v)", numbers) == "+80 (180)" && hud::withNumbers("$3v $0v $1 $", numbers) == "$3v $0v $1 $" && hud::withNumbers("$1v", {}) == "$1v", "numbers in texts");
-	// Messages: the last one lowest, in the middle, and gone after a while.
-	std::vector<hud::Message> said;
-	hud::pass(said, 0.5f, std::vector<std::string>{"A", "AB"});
+	// Messages: a box and its texts, the last one lowest, in the middle, and gone after a while.
+	using Message = hud::Message;
+	std::vector<Message> said;
+	hud::pass(said, 0.5f, std::vector<Message>{{"A"}, {"AB"}});
 	check(said.size() == 2 && said[0].age == 0, "said");
 	auto lines = hud::drawMessages(movies, said);
-	const auto middleOf = [](const ui::Draw &draw) {
-		const auto [first, last] = std::ranges::minmax(draw.vertices, {}, &ui::Vertex::x);
-		return (first.x + last.x) / 2;
+	const auto sides = [](const ui::Draw &draw) {
+		const auto [left, right] = std::ranges::minmax(draw.vertices, {}, &ui::Vertex::x);
+		const auto [high, low] = std::ranges::minmax(draw.vertices, {}, &ui::Vertex::y);
+		return std::array{left.x / 20, high.y / 20, right.x / 20, low.y / 20};
 	};
-	check(lines.size() == 2 && near(middleOf(lines[0]), 4800) && near(middleOf(lines[1]), 4800) && near(lines[1].vertices[0].y - lines[0].vertices[0].y, 240) && lines[1].color[3] == 249, "lines");
-	hud::pass(said, 5.5f, std::vector<std::string>{"B"});
+	using Sides = std::array<float, 4>;
+	check(lines.size() == 3 && sides(lines[0]) == Sides{113, 223, 368, 273} && !lines[0].texture && lines[0].color[3] == 51, "a box");
+	check(near(lines[2].vertices[0].y - lines[1].vertices[0].y, 240) && lines[2].color[3] == 249 && std::abs(sides(lines[1])[0] + sides(lines[1])[2] - 480) < 12, "lines");
+	hud::pass(said, 5.5f, std::vector<Message>{{"B"}});
 	lines = hud::drawMessages(movies, said);
-	check(said.size() == 3 && lines[0].color[3] == 124 && lines[2].color[3] == 249, "fade");
+	check(said.size() == 3 && lines.size() == 4 && lines[1].color[3] == 124 && lines[3].color[3] == 249, "fade");
 	hud::pass(said, 0.5f, {});
-	check(said.size() == 1 && said[0].text == "B", "are gone");
-	hud::pass(said, 0, std::vector<std::string>(9, "A"));
-	check(said.size() == 6 && said[0].text == "A", "no more than there is room for");
+	lines = hud::drawMessages(movies, said);
+	check(lines.size() == 2 && lines[0].color[3] == 51, "are gone");
+	hud::pass(said, 0.25f, {});
+	check(said.size() == 1 && said[0].text == "B", "and their box");
+	hud::pass(said, 0, std::vector<Message>(9, Message{"A#NA"}));
+	lines = hud::drawMessages(movies, said);
+	check(said.size() == 3 && said[0].text == "A#NA" && lines.size() == 4 && sides(lines[0]) == Sides{113, 187, 368, 273}, "no more than three, in a box that grows");
+	// At the top there is another box, that does not.
+	said = {{"A", 0, 2, true}, {"A#NA", 0, 1, true}, {"B"}};
+	lines = hud::drawMessages(movies, said);
+	check(lines.size() == 5 && sides(lines[0]) == Sides{80, 0, 390, 56} && sides(lines[3]) == Sides{113, 223, 368, 273} && sides(lines[1])[0] < 95, "two boxes");
+	const float up = lines[1].vertices[0].y;
+	hud::pass(said, 2.0f, {});
+	lines = hud::drawMessages(movies, said);
+	check(said.size() == 3 && lines.size() == 4 && near(lines[1].vertices[0].y - up, 480) && lines[1].color[3] == 249, "what is left goes down");
+	hud::pass(said, 1.1f, {});
+	lines = hud::drawMessages(movies, said);
+	check(said.size() == 2 && lines.size() == 3 && lines[0].color[3] == 25 && lines[1].color[3] == 51, "the box goes last");
+	hud::pass(said, 0, std::vector<Message>(40, Message{"A", 0, 1, true}));
+	check(said.size() == 17, "no more than that there");
+	check(hud::drawMessages({}, said).empty(), "without a font");
 }
 
 void testReticle() {

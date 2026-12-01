@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <utility>
 #include <ranges>
 #include <set>
 #include <string>
@@ -160,7 +161,7 @@ public:
 		if (command.is(Op::Debug)) {
 			return Done::Yes;
 		}
-		if (command.number == kSound) {
+		if (command.is(Op::Sound)) {
 			sound(script, command);
 			return Done::Yes;
 		}
@@ -288,11 +289,15 @@ public:
 
 	// docs/re/story.md: a key of a text, and the names of variables that go into it.
 	bool tell(const Command &command) {
-		constexpr std::size_t kKey = 10, kNames = 5, kLongestKey = 128, kLongestName = 16, kHead = 4;  // offsets count from the command's own word
+		constexpr std::size_t kSeconds = 4, kKey = 10, kNames = 5, kLongestKey = 128, kLongestName = 16, kHead = 4;  // offsets count from the command's own word
+		constexpr float kLongest = 60;  // seconds, ours: the disc has up to 10
 		const std::string key = written(command, 4 * kKey, kLongestKey);
 		const std::size_t count = operand(command, 2) >> 8 & 0xFF;
 		Told out{formats::nameHash(key)};
-		if (key.empty() || count > out.numbers.size() || state_->told.size() >= kMostTold) {
+		const std::uint32_t place = operand(command, 0);
+		out.seconds = std::bit_cast<float>(operand(command, kSeconds));
+		out.top = place == 0;
+		if (key.empty() || place > 1 || !(out.seconds >= 0 && out.seconds <= kLongest) || count > out.numbers.size() || state_->told.size() >= kMostTold) {
 			return false;
 		}
 		for (std::size_t i = 0; i < count; ++i) {
@@ -363,8 +368,19 @@ public:
 		return false;
 	}
 
+	// The first of what is said is over, so the next begins.
+	void sayNext() {
+		state_->saying.erase(state_->saying.begin());
+		while (!state_->saying.empty()) {
+			begin(state_->saying.front());
+			if (state_->saying.front().left > 0) {
+				break;
+			}
+			state_->saying.erase(state_->saying.begin());
+		}
+	}
+
 private:
-	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr float kLongestPlay = 60;  // seconds
 	static constexpr float kLongestFade = 60, kLongestTimer = 3600, kFarthestPut = 1e5f;
 	static constexpr float kFarthestFired = 1000, kAbove = 100;
@@ -404,6 +420,42 @@ private:
 		}
 	}
 
+	// docs/re/sound-list.md: what is said begins, with its words.
+	void begin(const Saying &one) {
+		hear({one.sound, false, one.there ? std::optional(one.at) : std::nullopt});
+		if (one.text != 0 && state_->told.size() < kMostTold) {
+			state_->told.push_back({one.text, {}, one.shown, true});
+		}
+	}
+
+	// After what is said already. Gives how long it is until it is over.
+	float say(const formats::Line &line, const std::optional<Vector> &at) {
+		const Saying one{line.sound, line.text, line.shown, line.seconds, at.has_value(), at.value_or(Vector{})};
+		float until = line.seconds;
+		for (const Saying &before : state_->saying) {
+			until += before.left;
+		}
+		if (state_->saying.size() >= kMostSaid) {
+			return 0;
+		}
+		if (state_->saying.empty()) {
+			begin(one);
+		}
+		if (!state_->saying.empty() || one.left > 0) {
+			state_->saying.push_back(one);
+		}
+		return until;
+	}
+
+	void hush(std::uint32_t name) {
+		auto &saying = state_->saying;
+		const bool now = !saying.empty() && (name == 0 || saying.front().sound == name);
+		std::erase_if(saying, [&, first = true](const Saying &one) mutable { return !std::exchange(first, false) && (name == 0 || one.sound == name); });
+		if (now) {
+			sayNext();
+		}
+	}
+
 	// docs/re/sound-list.md
 	void sound(const Script &script, const Command &command) {
 		constexpr std::uint32_t kAtObject = 2, kAtPlace = 4, kBegins = 0x80, kStops = 0x100, kItself = 0xFA;
@@ -430,7 +482,15 @@ private:
 		} else if ((flags & kAtObject) != 0 && object < script.objects.size()) {
 			there(script.objects[object]);
 		}
+		const auto line = story_->program.lines.find(out.name);
+		if (!out.stops && line != story_->program.lines.end() && line->second.text != 0) {
+			(void)say(line->second, out.at);
+			return;
+		}
 		hear(out);
+		if (out.stops) {
+			hush(out.name);
+		}
 	}
 
 	// docs/re/gameplay-ai.md: puts someone somewhere, gives them a route, or has them go and waits until they are there.
@@ -726,12 +786,8 @@ private:
 			++(*skipped_)[command.number];
 			return;
 		}
-		Sounded out{line->second.sound, false, {}};
-		if ((flags & kRadio) == 0) {
-			out.at = person != nullptr ? person->position : state_->player.position;
-		}
-		hear(out);
-		pause = (flags & kWaits) != 0 ? static_cast<std::uint32_t>(std::ceil(line->second.seconds / rules::kStep)) : 0;
+		const float until = say(line->second, (flags & kRadio) != 0 ? std::nullopt : std::optional(person != nullptr ? person->position : state_->player.position));
+		pause = (flags & kWaits) != 0 ? static_cast<std::uint32_t>(std::ceil(until / rules::kStep)) : 0;
 	}
 
 	bool fades(const Script &script, const Command &command) {
@@ -740,6 +796,7 @@ private:
 			return false;
 		}
 		hear({0, true, {}});
+		hush(0);
 		return true;
 	}
 
@@ -1253,6 +1310,7 @@ void skipScene(const Story &story, State &state) {
 	}
 	state.scene.ends = true;
 	state.fade = {};  // ours
+	state.saying.clear();
 	(void)script::Runner(story.program).finish(state.scripts, end, state.scene.script);
 }
 
@@ -1370,6 +1428,9 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 		}
 	}
 	state.told.clear();
+	if (!state.saying.empty() && (state.saying.front().left -= rules::kStep) <= 0) {
+		machine.sayNext();
+	}
 	endRoutes(story, state);
 	note(state, runner);
 	goOn(story, state);

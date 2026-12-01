@@ -108,6 +108,12 @@ def main():
         for k in range(4, 92, 4):
             steps[k] += struct.unpack_from("<I", floors, start + 92 * i + k)[0] in listed
     claim({k for k, n in steps.items() if n} == {4, 8, 12, 16, 20} and sum(steps.values()) == 109, "109 sounds of materials, all at 4 to 14")
+    said = [row for row in rows if row[3]]
+    locz = entry(next(root.rglob("STATES.ZDB")).read_bytes(), b"LOCZ")
+    texts = set(struct.unpack_from(f"<{(len(locz) - struct.unpack_from('<I', locz, 0x28)[0]) // 8 * 2}I", locz, struct.unpack_from("<I", locz, 0x28)[0])[::2])
+    claim(len(said) == 321 and all(row[3] in texts and kinds[row[0]] == 5778 for row in said), "321 streams name a text of the table, and nothing else does")
+    claim({data[row[4] + 7] for row in rows if kinds[row[0]] == 5778 and not row[3]} == {3} and {data[row[4] + 7] for row in said} == {*range(1, 13), 14},
+          "byte 7 of the settings is 3 for other streams, and 1 to 14 for those")
     banks = 0
     for path in sorted(root.rglob("*.ZDB")):
         bank = entry(path.read_bytes(), b"BANK")

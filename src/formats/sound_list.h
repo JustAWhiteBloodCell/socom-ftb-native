@@ -23,6 +23,8 @@ struct ListedSound {
 		bool operator==(const Step &) const = default;
 	};
 	std::vector<Step> steps;
+	std::uint32_t text = 0;  // of a stream: the hash of what is said in it, or 0
+	float shown = 0;         // and how many seconds that is seen
 	float near = 0, far = 0;             // as loud as it is up to there, and not heard from there on
 };
 

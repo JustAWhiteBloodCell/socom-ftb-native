@@ -95,6 +95,7 @@ private:
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
+	bool scene_ = false;  // whether one is on
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
 	std::vector<sim::Vector> path_;
 	float dazzle_ = 0;  // of the player

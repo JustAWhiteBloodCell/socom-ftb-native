@@ -4,17 +4,26 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
+#include <ranges>
 
 #include "hud/map.h"
+#include "ui/text.h"
 
 namespace socom::hud {
 
 namespace {
 
-constexpr float kSeen = 6, kFades = 1, kAlpha = 249;
-constexpr float kMiddle = 240, kLowest = 264, kStep = 12;  // pixels
-constexpr float kUnits = 20;                               // of a pixel
-constexpr std::size_t kMost = 6;                           // ours
+constexpr float kFades = 1, kBoxFades = 0.2f, kAlpha = 249, kBoxAlpha = 51;  // seconds
+constexpr float kStep = 12, kUnits = 20;                                     // of a line in pixels, and of a pixel
+constexpr std::size_t kMost = 3, kMostSaid = 16;                             // at the bottom, and at the top, which is ours
+
+// A place of messages: a box, the sides of its text, and the baseline of its last line.
+struct Box {
+	float left, right, bottom, inside, lowest;
+	formats::Align align;
+};
+constexpr Box kTop{80, 390, 56, 5, 47, formats::Align::Left}, kBottom{113, 368, 273, 5, 264, formats::Align::Middle};
 
 constexpr formats::Color kMark{0xD8, 0xF0, 0xFF, 140};
 constexpr float kUnder = 11, kOver = 21, kMetre = 10, kEdge = 100;
@@ -30,6 +39,11 @@ ui::Draw centred(const formats::MovieLibrary &library, float x, float y, std::st
 		}
 	}
 	return draw;
+}
+
+void rectangle(ui::Draw &draw, const ui::Vertex &low, const ui::Vertex &high) {
+	const ui::Vertex right{high.x, low.y, high.u, low.v}, under{low.x, high.y, low.u, high.v};
+	draw.vertices.insert(draw.vertices.end(), {low, right, high, low, high, under});
 }
 
 }  // namespace
@@ -49,29 +63,67 @@ std::string withNumbers(std::string_view text, std::span<const std::uint32_t> nu
 	return out;
 }
 
-void pass(std::vector<Message> &messages, float seconds, std::span<const std::string> more) {
+void pass(std::vector<Message> &messages, float seconds, std::span<const Message> more) {
 	for (Message &message : messages) {
 		message.age += seconds;
 	}
-	std::erase_if(messages, [](const Message &message) { return message.age >= kSeen; });
-	for (const std::string &text : more) {
-		messages.push_back({text, 0});
-	}
-	if (messages.size() > kMost) {
-		messages.erase(messages.begin(), messages.end() - static_cast<std::ptrdiff_t>(kMost));
+	std::erase_if(messages, [](const Message &message) { return message.age >= message.seconds + kFades + kBoxFades; });
+	messages.insert(messages.end(), more.begin(), more.end());
+	for (const bool top : {false, true}) {
+		auto over = std::ranges::count(messages, top, &Message::top) - static_cast<std::ptrdiff_t>(top ? kMostSaid : kMost);
+		std::erase_if(messages, [&](const Message &message) { return message.top == top && over-- > 0; });
 	}
 }
 
 std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::span<const Message> messages) {
 	std::vector<ui::Draw> out;
-	for (std::size_t i = 0; i < messages.size(); ++i) {
-		const float left = std::clamp((kSeen - messages[i].age) / kFades, 0.0f, 1.0f);
-		const formats::Color color{0xD7, 0xEF, 0xFE, static_cast<std::uint8_t>(kAlpha * left)};
-		ui::Draw draw = centred(library, kMiddle, kLowest - kStep * static_cast<float>(messages.size() - 1 - i), messages[i].text, color);
-		if (draw.vertices.empty()) {
+	if (library.fonts.empty()) {
+		return out;
+	}
+	const formats::MovieFont &font = library.fonts[0];
+	for (const bool top : {true, false}) {
+		const Box &box = top ? kTop : kBottom;
+		formats::TextField field;
+		field.size = static_cast<std::uint16_t>(kStep * kUnits);
+		field.box = {0, 0, static_cast<std::int16_t>((box.right - box.left - 2 * box.inside) * kUnits), 1000};
+		field.align = box.align;
+		field.wraps = true;
+		float shown = 0;
+		std::size_t below = 0, gone = 0;  // lines
+		std::vector<ui::Draw> texts;
+		for (std::size_t i = messages.size(); i-- > 0;) {
+			const Message &message = messages[i];
+			if (message.top != top) {
+				continue;
+			}
+			const float left = message.seconds + kFades - message.age;
+			const ui::Laid laid = ui::layOut(font, field, message.text, [](std::string_view) { return std::nullopt; });
+			shown = std::max(shown, std::clamp(1 + left / kBoxFades, 0.0f, 1.0f));
+			if (left <= 0) {
+				gone += laid.lines;
+				continue;
+			}
+			below += laid.lines;
+			const float x = (box.left + box.inside) * kUnits, y = (box.lowest - kStep * (static_cast<float>(below) - 1)) * kUnits;
+			ui::Draw draw{font.texture, formats::Color{0xD7, 0xEF, 0xFE, static_cast<std::uint8_t>(kAlpha * std::clamp(left / kFades, 0.0f, 1.0f))}, {}};
+			for (const ui::PlacedGlyph &placed : laid.glyphs) {
+				const auto &[low, high] = font.glyphs[placed.glyph].corners;
+				rectangle(draw, {x + placed.x + low.x, y + placed.y + low.y, low.u, low.v}, {x + placed.x + high.x, y + placed.y + high.y, high.u, high.v});
+			}
+			if (!draw.vertices.empty()) {
+				texts.push_back(std::move(draw));
+			}
+		}
+		if (shown <= 0) {
 			continue;
 		}
-		out.push_back(std::move(draw));
+		// That at the bottom grows, for more than three lines.
+		const auto lines = static_cast<float>(std::max<std::size_t>(below > 0 ? below : gone, 3));
+		const float high = top ? 0 : box.bottom - 14 - kStep * lines;
+		ui::Draw back{std::nullopt, formats::Color{0, 0, 0, static_cast<std::uint8_t>(kBoxAlpha * shown)}, {}};
+		rectangle(back, {box.left * kUnits, high * kUnits, 0, 0}, {box.right * kUnits, box.bottom * kUnits, 0, 0});
+		out.push_back(std::move(back));
+		std::ranges::move(texts | std::views::reverse, std::back_inserter(out));
 	}
 	return out;
 }
@@ -112,7 +164,7 @@ std::string inMetres(float away) {
 
 std::vector<ui::Draw> drawMark(const formats::MovieLibrary &library, std::string_view name, float away, float x, float y) {
 	std::vector<ui::Draw> out;
-	if (x < -kEdge || x > 2 * kMiddle + kEdge || y < -kEdge || y > kLowest + kEdge) {
+	if (x < -kEdge || x > 480 + kEdge || y < -kEdge || y > kBottom.lowest + kEdge) {
 		return out;
 	}
 	std::array<char, 32> metres{};

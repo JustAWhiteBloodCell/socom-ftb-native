@@ -56,5 +56,5 @@ tracks of the bones' names, and others stand where they are. Letterbox, lights a
 stay where they end; of those whose name there is twice, only parts of a thing that is moved can be told apart, and the others stay (ours). What files of scenes bring along is there while a track moves it; what is not moved (two of the seven) and the aircraft of strikes are not.
 A helicopter's landing at the end of BORDER_TOWN_SP was looked at (one-off).
 The opening scene of the first mission was looked at beside the game's, one picture a second for 14 s (one-off, by eye): the cuts, where the camera is, how wide it sees, and how both men stand are the same. The game has no letterbox there, and
-shows what is said in a box at the top, which ours hides with the HUD. Near its end smoke rises behind a mountain in the game and not in ours.
+shows what is said in a box at the top ([sound-list.md](sound-list.md)), as ours does now, with the same lines. Near its end smoke rises behind a mountain in the game and not in ours.
 In the game Cross, Circle, Square, Triangle, Start, Select, both triggers, up and left, each pressed for 6 frames some 5 s into that scene, did not end it within 2 s (one-off, a new profile), so that Cross does is ours.

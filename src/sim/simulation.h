@@ -195,11 +195,22 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
-// What a script tells: a text by its hash, and the numbers that go into it.
+// What a script tells: a text by its hash, the numbers that go into it, how long it is seen, and whether at the top.
 struct Told {
 	std::uint32_t text = 0;
 	std::array<std::uint32_t, 4> numbers{};
+	float seconds = 0;
+	bool top = false;
 	bool operator==(const Told &) const = default;
+};
+
+// What is said, by its sound, its words and how long those are seen; how long it goes on, and where it is said, if somewhere.
+struct Saying {
+	std::uint32_t sound = 0, text = 0;
+	float shown = 0, left = 0;
+	bool there = false;
+	Vector at{};
+	bool operator==(const Saying &) const = default;
 };
 
 // A satchel that will go off, at a node by its hash.
@@ -209,7 +220,7 @@ struct Satchel {
 	float left = 0;
 	bool operator==(const Satchel &) const = default;
 };
-inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16;
+inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16, kMostSaid = 16;
 // Gas or smoke that hangs in the air.
 struct Cloud {
 	Vector at{};
@@ -343,6 +354,7 @@ struct State {
 	std::vector<Satchel> satchels;
 	std::vector<Cloud> clouds;
 	std::vector<Told> told;                            // what scripts told in the last step
+	std::vector<Saying> saying;                        // the first is said now, and then the others
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
 	std::vector<Placed> placed;                        // by node

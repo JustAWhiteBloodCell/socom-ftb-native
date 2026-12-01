@@ -658,7 +658,8 @@ Bytes listOf() {
 	word(0x4C, 0x88);
 	out[0x60 + 9] = std::byte{0x20};
 	out[0x74 + 9] = std::byte{0x32};
-	const std::array<std::array<std::uint32_t, 5>, 4> rows{{{0x912A28, 1, 0, 0, 0x60}, {0x913148, 2, 77, 0, 0x60}, {0x913148, 3, 78, 0, 0x74}, {0x913840, 4, 0, 0, 0x74}}};
+	out[0x74 + 7] = std::byte{6};
+	const std::array<std::array<std::uint32_t, 5>, 4> rows{{{0x912A28, 1, 0, 0, 0x60}, {0x913148, 2, 77, 0, 0x60}, {0x913148, 3, 78, 79, 0x74}, {0x913840, 4, 0, 0, 0x74}}};
 	for (std::size_t i = 0; i < rows.size(); ++i) {
 		const std::size_t at = 0x98 + 32 * i;
 		word(0x88 + 4 * i, static_cast<std::uint32_t>(at));
@@ -681,7 +682,7 @@ void testList() {
 	const Bytes good = listOf();
 	const auto list = formats::parseSoundList(good);
 	check(list && list->size() == 4 && list->at(1).kind == Kind::Bank && list->at(2).kind == Kind::Stream && list->at(2).file == 77 && list->at(2).part == Part::Music && list->at(1).near == 50 && list->at(1).far == 350 &&
-			  list->at(3).part == Part::Speech && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2},
+			  list->at(3).part == Part::Speech && list->at(3).text == 79 && list->at(3).shown == 6 && list->at(2).text == 0 && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2},
 		  "a list of sounds" + (list ? std::string() : ": " + list.error().message));
 	Bytes scene = good;
 	scene[0x60 + 9] = std::byte{0x60};
