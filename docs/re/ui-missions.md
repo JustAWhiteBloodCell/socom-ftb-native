@@ -40,7 +40,7 @@ does the way the missions' places lie beside each other.
 ## To the mission
 
 The lobby of a mission follows from the map's movie, and ends with the call `game_LaunchCurrentMission` when the player deploys (confirmed in the engine, from the disc's data; not compared). Before it the
-movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1 and that nothing was saved.
+movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine says 1, as what it keeps is kept at once ([ui-menus.md](ui-menus.md#the-keyboard-and-the-profile)).
 
 **The lobby** has four pages. "lobby": they are visited, the briefing is scrolled, and 653 of 653 frames are the same draws. The engine opens the lobby for the first mission by itself, as the question
 about saving on the way there is not the same in both. Briefing, intel, its caption, the list and the player's armory are the engine's own texts; **command equity and how many air strikes and supply drops there are come from
@@ -59,7 +59,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. The table has three more such words, whose limits are unknown | one-off |
 
 **Armory.** `armory_UpdateArmory` fills the variables `armory_*` for who `valve_UiCharSet` says, 1 the player and 2 to 4 the characters after in the mission's CHAR entry ([characters.md](characters.md)), when
-`valve_ArmorySelDir` is 2; 0 and 1 change something, which the engine does not do.
+`valve_ArmorySelDir` is 2; 0 and 1 change the item (*Choosing* below), which the engine does not do yet.
 
 | Finding | Confidence |
 |---|---|
