@@ -709,6 +709,24 @@ void testLock() {
 	};
 	State state = scene(ground, arsenal, 130, kEnemy, 60);
 	{
+		// Who crouches or lies is hit lower.
+		State aimed = scene(ground, arsenal, 130, kEnemy, 0);
+		aimed.player.pitch = 0;
+		const Vector eye = eyeOf(aimed.player, eyeHeight(aimed.player));
+		Person &person = aimed.people[0];
+		person.position[0] = eye[0];
+		const auto at = [&](Stance stance, float up, float yaw = 0) {
+			person.stance = stance;
+			person.position[1] = eye[1] - up;
+			person.yaw = yaw;
+			return aimedAtWhom(ground, arsenal, aimed).has_value();
+		};
+		check(at(Stance::Standing, 19) && !at(Stance::Crouching, 19) && at(Stance::Crouching, 12) && !at(Stance::Prone, 12) && at(Stance::Prone, 3), "as high as they are");
+		person.position[0] = eye[0] - 9;
+		check(at(Stance::Prone, 3, rules::kHalfTurn / 2) && !at(Stance::Prone, 3, 0), "and as long as they lie");
+		person.stance = Stance::Standing;
+	}
+	{
 		// Whom the reticle is on.
 		State aimed = scene(ground, arsenal, 130, kEnemy, 0);
 		aimed.player.pitch = 0;

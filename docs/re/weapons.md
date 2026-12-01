@@ -157,7 +157,7 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Grenades that do not go off with
 fragments, and binoculars, are not carried.
 
-Where shots begin (beside the player, on the reticle's line), the shapes of a body, that everyone stands, that only those in sight are locked on
+Where shots begin (beside the player, on the reticle's line), the shapes of a body, the shapes of who crouches or lies, that only those in sight are locked on
 to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water and the walls that nobody sees ([effects.md](effects.md)).
 
 ## Wrong turns

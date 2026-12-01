@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/rules.h"
+
 namespace socom::apps {
 
 namespace {
@@ -24,6 +26,17 @@ convert::Matrix turned(float yaw) {
 }
 
 }  // namespace
+
+convert::Matrix tumbled(const sim::Thrown &one) {
+	constexpr float kSpins = 12;  // radians a second
+	const float x = one.velocity[0], z = one.velocity[2], speed = std::hypot(x, z);
+	if (speed < 1) {
+		return formats::node::kIdentity;
+	}
+	// About what is level and across its way.
+	const float ax = z / speed, az = -x / speed, angle = kSpins * (sim::rules::kFuse - one.left), c = std::cos(angle), s = std::sin(angle), k = 1 - c;
+	return {c + ax * ax * k, az * s, ax * az * k, 0, -az * s, c, ax * s, 0, ax * az * k, -ax * s, c + az * az * k, 0, 0, 0, 0, 1};
+}
 
 Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
 	// A weapon points along x. What is on its barrel is a piece of its own, moved to its place.

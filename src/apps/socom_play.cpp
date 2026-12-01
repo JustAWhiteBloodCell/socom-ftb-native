@@ -540,7 +540,7 @@ int main(int argc, char **argv) {
 		for (const sim::Thrown &one : state.thrown) {
 			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
 			if (thing != things.end()) {
-				out.push_back({thing->first, {assets::palette(*thing->second, {}), one.position}});
+				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), apps::tumbled(one))), one.position}});
 			}
 		}
 		return out;

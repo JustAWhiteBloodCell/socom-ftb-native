@@ -28,6 +28,19 @@ void check(bool ok, const std::string &what) {
 
 bool close(float a, float b, float by = 1e-2f) { return std::abs(a - b) < by; }
 
+void testTumbling() {
+	sim::Thrown one;
+	one.left = sim::rules::kFuse;
+	one.velocity = {0, 5, 40};
+	check(apps::tumbled(one) == formats::node::kIdentity, "as it left the hand");
+	one.left -= 0.1f;
+	const auto turned = apps::tumbled(one);
+	// Its top goes the way that it does.
+	check(turned[6] > 0.9f && std::abs(turned[4]) < 1e-5f && std::abs(turned[0] - 1) < 1e-5f, "over, the way it goes");
+	one.velocity = {0, 0, 0};
+	check(apps::tumbled(one) == formats::node::kIdentity, "not at rest");
+}
+
 void testOver() {
 	sim::Player player;
 	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}); };
@@ -368,6 +381,7 @@ void testOverlay() {
 
 int main() {
 	testOver();
+	testTumbling();
 	testChoose();
 	testStanding();
 	testCarried();

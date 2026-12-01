@@ -6,6 +6,9 @@
 
 namespace socom::apps {
 
+// How a grenade is turned that flies: over, the way it goes. How fast is ours.
+[[nodiscard]] convert::Matrix tumbled(const sim::Thrown &one);
+
 // Shows a player of the simulation as an animated character. Nothing in the simulation depends on it.
 class Character {
 public:

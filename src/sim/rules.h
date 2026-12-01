@@ -176,7 +176,11 @@ inline constexpr float kTorsoShare = 7.0f / 12;  // ours: of those that hit, so 
 struct Shape {
 	std::size_t part;
 	float low, high, radius;
+	float ahead = 0;  // of the feet, as they face
 };
-inline constexpr std::array<Shape, 3> kShapes{{{0, 17, 20.5f, 1.6f}, {3, 10.5f, 17, 3}, {4, 0, 10.5f, 2.5f}}};
+// By stance; those of who crouches or lies are ours, after the heights of eyes and middles.
+inline constexpr std::array<std::array<Shape, 3>, 3> kShapes{{{{{0, 17, 20.5f, 1.6f}, {3, 10.5f, 17, 3}, {4, 0, 10.5f, 2.5f}}},
+															  {{{0, 11, 14, 1.6f}, {3, 6, 11, 3}, {4, 0, 6, 3.5f}}},
+															  {{{0, 0, 5, 1.8f, 9}, {3, 0, 4.5f, 3.5f, 3}, {4, 0, 4, 3.5f, -6}}}}};
 
 }  // namespace socom::sim::rules

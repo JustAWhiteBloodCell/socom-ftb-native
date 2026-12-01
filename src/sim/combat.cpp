@@ -73,8 +73,9 @@ Met firstOn(const Ground &ground, const Arsenal &arsenal, const State &state, co
 		if (!there(arsenal, state.player, person)) {
 			continue;
 		}
-		for (const rules::Shape &shape : rules::kShapes) {
-			const auto at = meets(from, way, person.position, shape);
+		for (const rules::Shape &shape : rules::kShapes[of(person.stance)]) {
+			const Vector feet{person.position[0] + shape.ahead * std::sin(person.yaw), person.position[1], person.position[2] + shape.ahead * std::cos(person.yaw)};
+			const auto at = meets(from, way, feet, shape);
 			if (at && *at < out.part) {
 				out = {*at, static_cast<std::uint32_t>(i), shape.part};
 			}
@@ -91,7 +92,7 @@ std::optional<std::uint32_t> whom(const Ground &ground, const Arsenal &arsenal, 
 	return met.who == kNobody ? std::nullopt : std::optional(met.who);
 }
 
-Vector chestOf(const Person &person) { return {person.position[0], person.position[1] + rules::kChest, person.position[2]}; }
+Vector chestOf(const Person &person) { return {person.position[0], person.position[1] + rules::kMiddles[of(person.stance)], person.position[2]}; }
 
 const Arsenal::Body *bodyOf(const Arsenal &arsenal, const Person &person) {
 	const auto found = arsenal.bodies.find(person.type);
