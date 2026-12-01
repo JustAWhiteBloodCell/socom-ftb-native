@@ -92,8 +92,8 @@ ZDB: header and table made anew, data taken by range from the disc or from the f
 | `formats/source.h` | `FileSource` takes that interface | disc-files |
 | `src/overrides` (new) | Reads the folder, makes the overlay. May depend on `vfs` and `formats` | overrides |
 | `assets/library`, `assets/interface` | Take the interface instead of `IsoTree` | shared, menus |
-| `socom_play`, `socom_menu`, the viewer | Open the disc through one function. `socom_menu` starts `socom_play` as another program and **must pass its override options on** | shared, menus |
-| `apps/hud_view` | Opens the disc by itself (`HudView::open`); has to be given the tree that its caller has | hud |
+| `socom_play`, `socom_menu`, the viewer | Open the disc through one function. `socom_menu` runs missions itself and **must pass its override options on** (`MissionOptions::files`). Built but for the viewer | shared, menus |
+| `apps/hud_view` | Takes the tree that its caller's library has. Built | hud |
 | `tools/view.sh` | Lets the sandbox read the folder | tooling |
 | Checkers (`disc_*`, `tools/re`, the harness, `tools/screenshots.py`) | **None: they never see overrides**, as their evidence is about the disc | |
 

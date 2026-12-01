@@ -129,7 +129,7 @@ Circle opens it, over the picture. Pictures of one run, and the movie run by the
 | The left list: 2F708A17, 2B26FC41, 301D1885, 3CACEB09 of the texts. Up 42E823E4, down 7B46DC1C, right 23A60958, left nearly EC661835, which has a colon | one-off |
 | What was ordered is then shown at 85, 47, in font 0, FEFE7F, alpha 249 | one-off; how long is unknown, the engine's 3 s are ours |
 
-The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which nothing opens yet. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
+The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which opens in place of it when the player looks at one. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
 
 ## What can be done here
 
@@ -206,4 +206,4 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 
 ## Unknown
 
-What concealment, the state of the AI and the fire mode are; how the HUD is hidden in cutscenes, other messages, subtitles (a prefix exists), damage and hit marks, target lock marks, timers, scopes, action prompts' conditions.
+What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes, other messages, subtitles (a prefix exists), damage and hit marks, target lock marks, timers.
