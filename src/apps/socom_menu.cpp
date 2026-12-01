@@ -9,6 +9,8 @@
 #include <fstream>
 
 #include "menu.h"
+#include "menu_input.h"
+#include "overlay.h"
 #include "overrides/open.h"
 #include "platform/controls.h"
 #include "platform/window.h"
@@ -21,13 +23,13 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
-	"  --controls are those of missions, which F2 shows there.\n"
+	"  F2 shows all of them, for the device in use. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
-	"  --no-sound keeps quiet.\n"
+	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
@@ -39,44 +41,6 @@ int fail(const std::string &message) {
 	return 1;
 }
 
-std::uint32_t buttonOf(SDL_Keycode key) {
-	switch (key) {
-	case SDLK_UP: return ui::kUp;
-	case SDLK_DOWN: return ui::kDown;
-	case SDLK_LEFT: return ui::kLeft;
-	case SDLK_RIGHT: return ui::kRight;
-	case SDLK_X:
-	case SDLK_RETURN: return ui::kCross;
-	case SDLK_Z:
-	case SDLK_BACKSPACE: return ui::kCircle;
-	case SDLK_A: return ui::kSquare;
-	case SDLK_S: return ui::kTriangle;
-	case SDLK_Q: return ui::kLeftShoulder;
-	case SDLK_W: return ui::kRightShoulder;
-	case SDLK_SPACE: return ui::kStart;
-	case SDLK_TAB: return ui::kSelect;
-	default: return 0;
-	}
-}
-
-std::uint32_t buttonOf(SDL_GamepadButton button) {
-	switch (button) {
-	case SDL_GAMEPAD_BUTTON_DPAD_UP: return ui::kUp;
-	case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return ui::kDown;
-	case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return ui::kLeft;
-	case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return ui::kRight;
-	case SDL_GAMEPAD_BUTTON_SOUTH: return ui::kCross;
-	case SDL_GAMEPAD_BUTTON_EAST: return ui::kCircle;
-	case SDL_GAMEPAD_BUTTON_WEST: return ui::kSquare;
-	case SDL_GAMEPAD_BUTTON_NORTH: return ui::kTriangle;
-	case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return ui::kLeftShoulder;
-	case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return ui::kRightShoulder;
-	case SDL_GAMEPAD_BUTTON_START: return ui::kStart;
-	case SDL_GAMEPAD_BUTTON_BACK: return ui::kSelect;
-	default: return 0;
-	}
-}
-
 struct Options {
 	std::string image, movie, picture;
 	long frames = -1;
@@ -84,6 +48,7 @@ struct Options {
 	bool boot = false;
 	bool fresh = false;
 	bool fullscreen = false;
+	bool help = false;
 	bool sound = true;
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
@@ -136,6 +101,9 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.fresh = true;
 		} else if (arg == "--fullscreen") {
 			out.fullscreen = true;
+		} else if (arg == "--page" && more && std::strcmp(argv[i + 1], "controls") == 0) {
+			++i;
+			out.help = true;
 		} else if (arg == "--no-sound") {
 			out.sound = false;
 		} else if (arg == "--list") {
@@ -366,7 +334,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	if (screen) {
 		pictures.show(menus.program, *renderer, *screen);
 	}
-	const auto picture = screen ? renderer->render(screen->scene(draws)) : std::unexpected(screen.error());
+	const auto cover = apps::layOut(options.help ? apps::menuHelp(platform::Device::Keyboard) : std::vector<std::string>{});
+	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices)) : std::unexpected(screen.error());
 	if (!picture) {
 		return fail(picture.error().message);
 	}
@@ -459,25 +428,31 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	constexpr std::uint64_t kSecond = 1'000'000'000;
 	std::vector<ui::Draw> draws;
 	std::uint32_t pressed = 0;
+	bool helping = false;
 	std::uint64_t before = SDL_GetTicksNS(), owed = kSecond / 60;
 	while (options.frames < 0 || menus.step < static_cast<std::uint32_t>(options.frames)) {
 		bool again = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			controls->handle(event);
-			if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)) {
+			if (event.type == SDL_EVENT_QUIT) {
 				return std::nullopt;
 			}
-			if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-				pressed |= buttonOf(static_cast<SDL_GamepadButton>(event.gbutton.button));
-			} else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-				pressed |= buttonOf(event.key.key);
-				if (event.key.key == SDLK_R) {
-					menus.start();
-				} else if (event.key.key == SDLK_M) {
-					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
-					again = true;
-				}
+			const apps::MenuCommand command = apps::menuCommand(event);
+			if (command == apps::MenuCommand::Help) {
+				helping = !helping;
+			} else if (helping) {
+				// The menus do not hear what is pressed over them.
+				helping = command != apps::MenuCommand::Quit;
+			} else if (command == apps::MenuCommand::Quit) {
+				return std::nullopt;
+			} else if (command == apps::MenuCommand::Restart) {
+				menus.start();
+			} else if (command == apps::MenuCommand::Look) {
+				settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+				again = true;
+			} else {
+				pressed |= apps::menuButtons(event);
 			}
 		}
 		if (again) {
@@ -501,7 +476,8 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		}
 		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
-		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
+		const auto cover = apps::layOut(helping ? apps::menuHelp(controls->device()) : std::vector<std::string>{});
+		if (auto done = (*window)->present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);
 		}
 		std::fflush(stdout);

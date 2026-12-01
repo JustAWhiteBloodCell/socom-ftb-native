@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <span>
 
 #include "assets/interface.h"
 #include "render/renderer.h"
@@ -17,8 +18,8 @@ public:
 	[[nodiscard]] bool show(render::Renderer &renderer, std::uint32_t texture, const assets::Screens::Texture &picture);
 	void clear() { instead_.clear(); }
 
-	// Good until the next one.
-	[[nodiscard]] render::Scene scene(const std::vector<ui::Draw> &draws);
+	// Good until the next one. The others, if there are any, are over the draws, in clip coordinates.
+	[[nodiscard]] render::Scene scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices = {}, std::span<const std::uint32_t> indices = {});
 
 private:
 	std::vector<render::Texture> textures_;

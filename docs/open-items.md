@@ -86,7 +86,8 @@
   virtual gamepad, and a window of the dummy driver whose mouse is taken. `socom_play` was not run with any of them. Sticks and the mouse's motion cannot be changed or swapped, the wheel is no key, and only the first gamepad steers. The usual
   speeds, half with binoculars, the quarter second of zoom for a click of the wheel and how far a flick goes in the team menu are ours. Target lock turns the player as on a PSP whatever the mouse does. On the pages of
   the HUD the mouse has no pointer: the wheel goes up and down, left chooses, right closes, the map is dragged, a flick chooses a side of the team menu. A binding that is put up and down twice between two steps counts once.
-- **O26** `socom_menu`: the mouse does nothing and F2 shows nothing there, so its keys are only in its usage, and they cannot be changed. The game's own pause menu has no entry for the controls.
+- **O26** `socom_menu`: F2 tells its keys, which cannot be changed (missions' can). The mouse has no pointer there, as the menus have none: the wheel goes up and down, left is cross and right circle. Tested as events; nobody has
+  used it by hand. The game's own pause menu has no entry for the controls.
 - **O27** Optimizations (`renderer`). `socom_play --bench` on one machine (Iris Pro 580, Vulkan, 300 pictures while turning at the start of three missions), ms a picture, Enhanced: 16.1, 18.9 and 12.7 before, 6.3, 4.7 and 5.1 now,
   of which the program itself takes 0.6 to 1.0 (before, 4.4 to 10.2). What is left is the card's, likely many layers of what is translucent or has holes, at four samples. Options, of which most change pictures: mipmaps, opaque batches from near to far
   (equal depths then fall out otherwise, as the PSP's 16 bits often have them), depths first. Not measured: fights, other cards, the software drivers. The viewer (`socom_assets_view`) still sends its whole model for each picture.

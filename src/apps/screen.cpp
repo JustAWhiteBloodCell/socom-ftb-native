@@ -42,7 +42,7 @@ bool Screen::show(render::Renderer &renderer, std::uint32_t texture, const asset
 	return true;
 }
 
-render::Scene Screen::scene(const std::vector<ui::Draw> &draws) {
+render::Scene Screen::scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices, std::span<const std::uint32_t> indices) {
 	vertices_.clear();
 	indices_.clear();
 	batches_.clear();
@@ -59,6 +59,17 @@ render::Scene Screen::scene(const std::vector<ui::Draw> &draws) {
 			// A movie's units are twentieths of a pixel of the PSP's screen.
 			vertices_.push_back({{v.x / 4800 - 1, v.y / 2720 - 1, 0}, draw.color, {v.u, v.v}});
 		}
+	}
+	if (!indices.empty()) {
+		render::Material material{};
+		material.blend = render::Blend::Mix;
+		material.writeDepth = false;
+		material.flat = true;
+		batches_.push_back({static_cast<std::uint32_t>(indices_.size()), static_cast<std::uint32_t>(indices.size()), material});
+		for (const std::uint32_t index : indices) {
+			indices_.push_back(static_cast<std::uint32_t>(vertices_.size()) + index);
+		}
+		vertices_.insert(vertices_.end(), vertices.begin(), vertices.end());
 	}
 	constexpr render::Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 	return {vertices_, indices_, kIdentity, {0, 0, 0, 1}, batches_, {}};

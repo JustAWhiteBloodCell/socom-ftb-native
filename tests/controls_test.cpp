@@ -8,6 +8,8 @@
 #include <string>
 
 #include "../src/apps/hud_input.h"
+#include "../src/apps/menu_input.h"
+#include "../src/apps/overlay.h"
 #include "platform/controls.h"
 #include "platform/controls_page.h"
 
@@ -427,6 +429,39 @@ void testPages() {
 	check(legacy.right == 0 && legacy.down == 1, "what is for pages does not also move the map");
 }
 
+void testMenus() {
+	using apps::MenuCommand;
+	const auto keyed = [](SDL_Keycode code) {
+		SDL_Event out{};
+		out.type = SDL_EVENT_KEY_DOWN;
+		out.key.key = code;
+		return out;
+	};
+	const std::pair<SDL_Keycode, std::uint32_t> keys[]{{SDLK_UP, ui::kUp}, {SDLK_DOWN, ui::kDown}, {SDLK_LEFT, ui::kLeft}, {SDLK_RIGHT, ui::kRight}, {SDLK_X, ui::kCross}, {SDLK_RETURN, ui::kCross}, {SDLK_Z, ui::kCircle}, {SDLK_BACKSPACE, ui::kCircle},
+		{SDLK_A, ui::kSquare}, {SDLK_S, ui::kTriangle}, {SDLK_Q, ui::kLeftShoulder}, {SDLK_W, ui::kRightShoulder}, {SDLK_SPACE, ui::kStart}, {SDLK_TAB, ui::kSelect}, {SDLK_UNKNOWN, 0}, {SDLK_K, 0}, {SDLK_M, 0}, {SDLK_R, 0}, {SDLK_F2, 0}};
+	for (const auto &[code, button] : keys) {
+		SDL_Event event = keyed(code);
+		check(apps::menuButtons(event) == button && (button == 0 || apps::menuCommand(event) == MenuCommand::None), std::string("menus: ") + SDL_GetKeyName(code));
+		event.key.repeat = true;
+		check(apps::menuButtons(event) == 0 && apps::menuCommand(event) == MenuCommand::None, "once");
+	}
+	const std::pair<SDL_GamepadButton, std::uint32_t> buttons[]{{SDL_GAMEPAD_BUTTON_DPAD_UP, ui::kUp}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, ui::kDown}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, ui::kLeft}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, ui::kRight},
+		{SDL_GAMEPAD_BUTTON_SOUTH, ui::kCross}, {SDL_GAMEPAD_BUTTON_EAST, ui::kCircle}, {SDL_GAMEPAD_BUTTON_WEST, ui::kSquare}, {SDL_GAMEPAD_BUTTON_NORTH, ui::kTriangle}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, ui::kLeftShoulder},
+		{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, ui::kRightShoulder}, {SDL_GAMEPAD_BUTTON_START, ui::kStart}, {SDL_GAMEPAD_BUTTON_BACK, ui::kSelect}, {SDL_GAMEPAD_BUTTON_GUIDE, 0}};
+	for (const auto &[code, button] : buttons) {
+		check(apps::menuButtons(padEvent(code)) == button, "menus: button " + std::to_string(code));
+	}
+	check(apps::menuButtons(clickEvent(SDL_BUTTON_LEFT, true)) == ui::kCross && apps::menuButtons(clickEvent(SDL_BUTTON_RIGHT, true)) == ui::kCircle && apps::menuButtons(clickEvent(SDL_BUTTON_MIDDLE, true)) == 0 && apps::menuButtons(clickEvent(SDL_BUTTON_LEFT, false)) == 0, "menus: clicks");
+	check(apps::menuButtons(wheelEvent(1)) == ui::kUp && apps::menuButtons(wheelEvent(-0.5f)) == ui::kDown && apps::menuButtons(wheelEvent(0)) == 0 && apps::menuButtons(motionEvent(5, 5)) == 0, "menus: the wheel");
+	check(apps::menuCommand(keyed(SDLK_F2)) == MenuCommand::Help && apps::menuCommand(padEvent(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) == MenuCommand::Help && apps::menuCommand(keyed(SDLK_ESCAPE)) == MenuCommand::Quit && apps::menuCommand(keyed(SDLK_R)) == MenuCommand::Restart &&
+			  apps::menuCommand(keyed(SDLK_M)) == MenuCommand::Look && apps::menuCommand(padEvent(SDL_GAMEPAD_BUTTON_SOUTH)) == MenuCommand::None && apps::menuCommand(clickEvent(SDL_BUTTON_LEFT, true)) == MenuCommand::None,
+		  "menus: commands");
+	for (const Device device : {Device::Keyboard, Device::Gamepad}) {
+		const auto lines = apps::menuHelp(device);
+		check(lines.size() <= 28 && std::ranges::all_of(lines, [](const std::string &line) { return line.size() <= 76 && std::ranges::all_of(line, [](char c) { return apps::signOf(c) != apps::signOf('\x01'); }); }), "menus: the help fits");
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -443,6 +478,7 @@ int main() {
 	testGamepad();
 	testPage();
 	testPages();
+	testMenus();
 	SDL_Quit();
 	std::printf(failures == 0 ? "ok\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;

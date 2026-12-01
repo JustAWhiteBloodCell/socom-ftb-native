@@ -322,6 +322,10 @@ void testScreen() {
 		check(scene.vertices[0].position == std::array{-1.f, -1.f, 0.f} && scene.vertices[1].position == std::array{1.f, -1.f, 0.f} &&
 				  scene.vertices[2].position == std::array{-1.f, 1.f, 0.f} && scene.vertices[2].color == draw.color, "where");
 	}
+	const std::vector<render::Vertex> over(4);
+	const std::vector<std::uint32_t> order{0, 1, 2, 0, 2, 3};
+	const render::Scene both = screen.scene({draw}, over, order);
+	check(both.batches.size() == 2 && both.batches[1].first == 3 && both.batches[1].count == 6 && both.vertices.size() == 7 && both.indices[3] == 3 && both.indices[8] == 6 && both.batches[1].material.flat, "and what is over it");
 }
 
 void testSounds() {
