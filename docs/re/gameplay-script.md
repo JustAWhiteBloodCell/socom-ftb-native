@@ -149,10 +149,24 @@ Scripts take a variable for themselves before and give it back after, so that on
 | With 8000 they are put, or go, somewhere near the cell rather than in it: 10 to 121 off, those with the same cell side by side on cells of their own, in the fifth and the tenth mission. One with 10000 alone was 0 off. The man of the first mission was not moved by it | one-off; how near, unknown |
 | Command 90 (which plays a clip, by its name the alarm's button; likely) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
 
-In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). What calls that is a script of each directory
-(766D9AA6) that no other calls and that counts who was killed, restrained, alerted and revived, so the program runs it when that happens (read; not watched). The engine does not yet: nobody runs to an alarm in it. In the engine people go as fast as the order says, upright,
+In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
 and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 90 takes its time and shows nothing, 8C and SIGNAL do nothing. A later order for someone
 ends the one before it (ours).
+
+## What the program tells scripts
+
+Each directory has a script 766D9AA6 that no other calls. By bits of the variable it runs for it counts in variables, and an enemy or a civilian who was alerted has it call the script that sends people to
+alarms (read, in three directories). `tools/harness/watch_gameplay_counts.py`, 6 of 6 claims in the eighth mission.
+
+| Finding | Confidence |
+|---|---|
+| Bits 1000, 2000 and 4000 of an enemy, a friend and one who is neither who was alerted, 8000 to 20000 killed, 40000 to 100000 restrained, 400000 revived. Bits 1 to 800 and 200000 are of all of a side | from what the script sets and the texts of its 7E |
+| It runs when someone is killed or alerted: an enemy adds 1 to E8F1E554 and to F5D05373, one whose side has both bits to BD0EB44E, one who notices the player to EDBE53B4 and 1579EA49 | confirmed |
+| Once for all that happens in a frame: six killed 34 ms apart are six, six at once are one | confirmed |
+| Those whom scripts kill at the start are counted: four, of five | one-off |
+| When the bits of all are set. With all 23 enemies of the line-up dead none was | one-off |
+
+In the engine alerted is who has been alarmed for the first time; the bits of all are never set, as when they are is unknown.
 
 ## Parameter 7 of characters
 

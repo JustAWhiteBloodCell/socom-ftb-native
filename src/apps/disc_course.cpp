@@ -279,10 +279,12 @@ public:
 			return step.number < story_.mission.tasks.size();
 		case Do::Restrain:
 			for (sim::Person &person : state_.people) {
-				// Whom of them this run has differs.
+				// Whom of them this run has differs. One at a time: those of one step are counted as one.
+				const bool before = person.restrained;
 				person.restrained = person.restrained || (step.number < story_.mission.objectives.size() && std::ranges::any_of(story_.mission.objectives[step.number].sets, [&](const std::vector<std::size_t> &set) {
 					return std::ranges::any_of(set, [&](std::size_t task) { return story_.mission.tasks[task].group == person.group; });
 				}));
+				wait(person.restrained != before ? 2 : 0);
 			}
 			return step.number < story_.mission.objectives.size();
 		case Do::KillOne:

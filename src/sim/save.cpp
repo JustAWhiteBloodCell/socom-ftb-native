@@ -163,6 +163,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.bidTo[1]);
 		archive(person.mind.bidSpeed);
 		archive(person.mind.bidBy);
+		archive(person.noted);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

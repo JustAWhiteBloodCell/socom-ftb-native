@@ -426,7 +426,7 @@ void testObjectives() {
 	state.people[2].restrained = true;
 	go(3);
 	stands(2, Active, "with the first, one is to find all");
-	check(sim::value(state, 0xFFAF352A) == 1 && sim::value(state, 600) == 2, "counted, and its script called");
+	check(sim::value(state, 600) == 2, "its script called");
 	state.people[3].restrained = true;
 	state.player.position = {500, 0, 500};
 	go(2);
@@ -840,6 +840,57 @@ void testSays() {
 	check(run(cut).heard.empty() && run(made(Op::Say, {0, 0x20220})).heard.empty() && run(made(Op::Say)).heard.empty(), "odd operands");
 }
 
+void testCounts() {
+	constexpr std::uint32_t kCounts = 0x766D9AA6, kShares = 8;
+	sim::Story story = storyOf();
+	Script &script = story.program.scripts[0];
+	script.name = kCounts;
+	script.starts = false;
+	// Of each kind of thing that happens, how often: a variable of the bit's number.
+	script.blocks = {{10, true, {}}};
+	for (std::uint32_t i = 0; i < 12; ++i) {
+		script.symbols.push_back(500 + i);
+		Code &code = script.blocks[0].commands;
+		const Code one = when(made(Op::Valve, {0, 1u << (12 + i), kOwn | kShares}), made(Op::Valve, {20 + i, 1, kNumber | 0xC}), static_cast<std::uint32_t>(code.size()));
+		code.insert(code.end(), one.begin(), one.end());
+	}
+	sim::State state;
+	state.people = {someone("enemy"), someone("second"), someone("friend"), someone("neither")};
+	state.people[2].side = sim::kFriend;
+	state.people[3].side = sim::kFriend | sim::kEnemy;
+	sim::begin(story, state);
+	sim::Skipped skipped;
+	const auto counts = [&] {
+		sim::step(story, state, skipped);
+		sim::step(story, state, skipped);
+		Words out;
+		for (std::uint32_t i = 0; i < 12; ++i) {
+			out.push_back(sim::value(state, 500 + i));
+		}
+		return out;
+	};
+	check(counts() == Words(12), "nothing");
+	for (sim::Person &person : state.people) {
+		person.mind.alarmed = true;
+	}
+	check(counts() == Words{1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "noticed the player, all in one step");
+	for (std::size_t i = 0; i < 4; ++i) {
+		state.people[i].restrained = true;
+		(void)counts();
+	}
+	check(counts() == Words{1, 1, 1, 0, 0, 0, 2, 1, 1, 0, 0, 0}, "restrained, one after the other");
+	for (std::size_t i = 0; i < 4; ++i) {
+		state.people[i].health = 0;
+		(void)counts();
+	}
+	check(counts() == Words{1, 1, 1, 2, 1, 1, 2, 1, 1, 0, 0, 0}, "killed");
+	state.people[2].health = 1;
+	(void)counts();
+	check(counts() == Words{1, 1, 1, 2, 1, 1, 2, 1, 1, 0, 1, 0}, "and helped up");
+	state.people[2].health = 0;
+	check(counts() == Words{1, 1, 1, 2, 2, 1, 2, 1, 1, 0, 1, 0} && sim::load(sim::save(state, {}), {}) == state, "and killed again");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -949,6 +1000,7 @@ int main() {
 	testEarning();
 	testCharacters();
 	testSays();
+	testCounts();
 	testGoTo();
 	testTold();
 	testObjectives();

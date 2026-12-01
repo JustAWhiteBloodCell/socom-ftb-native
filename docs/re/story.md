@@ -46,7 +46,7 @@ It is the one of the task or objective that the script was started for (likely):
 - A place (12) counts only when its objective is active and can be done, and then is enough for its whole set (confirmed in missions 4, 6 and 11).
 - CE55F006 counts the healed (confirmed: 0 to 3, one by one, and not with one restrained).
 - 17C97491, 3925310E and 94FB1CED are 1 in every mission, though no VALV entry says so (confirmed for four). FFAF352A counts the civilians that are restrained,
-  25509E5F the enemies (likely: their only users say so in the text of 7E).
+  25509E5F the enemies: [gameplay-script.md](gameplay-script.md), *What the program tells scripts*.
 - 2FE5852A is 1 in VALV entries and 0 in all four missions: unknown.
 - Variables with tag 0A stay for the campaign: those of missions 2 to 4 that the engine lacks are such ones (likely).
 

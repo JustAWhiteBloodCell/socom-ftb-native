@@ -176,6 +176,7 @@ struct Person {
 	std::uint8_t blows = 0;    // that have struck them down
 	Vector blown{};            // dead, and through the air, by what went off: how fast
 	Mind mind{};
+	std::uint8_t noted = 0;    // what of them scripts have been told of: that they are dead, restrained, alarmed
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;

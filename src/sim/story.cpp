@@ -847,6 +847,27 @@ std::optional<std::uint32_t> earned(const State &state) {
 	return found == state.scripts.variables.end() ? std::nullopt : std::optional(found->second);
 }
 
+// Has a script of the directory count what has become of people since the step before, docs/re/gameplay-script.md.
+void note(State &state, const script::Runner &runner) {
+	constexpr std::uint32_t kCounts = 0x766D9AA6;  // the script, and the variable that says what happened
+	constexpr std::uint8_t kDead = 1, kBound = 2, kRoused = 4;
+	constexpr std::uint32_t kKilled = 1u << 15, kRestrained = 1u << 18, kAlerted = 1u << 12, kRevived = 1u << 22;  // of an enemy, and the next two of a friend, or one who is neither
+	std::uint32_t happened = 0;
+	for (Person &person : state.people) {
+		const std::uint32_t sides = person.side & (kFriend | kEnemy);
+		const std::uint32_t which = sides == kEnemy ? 0 : sides == kFriend ? 1 : 2;
+		const auto now = static_cast<std::uint8_t>((person.health <= 0 ? kDead : 0) | (person.restrained ? kBound : 0) | (person.mind.roused ? kRoused : 0));
+		const std::uint32_t fresh = now & ~std::uint32_t{person.noted};
+		happened |= ((fresh & kDead) != 0 ? kKilled << which : 0) | ((fresh & kBound) != 0 ? kRestrained << which : 0) | ((fresh & kRoused) != 0 ? kAlerted << which : 0);
+		happened |= (person.noted & kDead) != 0 && person.health > 0 ? kRevived : 0;
+		person.noted = now;
+	}
+	if (happened != 0) {
+		state.scripts.set(kCounts, happened);
+		(void)runner.start(state.scripts, kCounts, kCounts);
+	}
+}
+
 void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded) {
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground, sounded);
@@ -857,19 +878,8 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 		person.mind.roused = person.mind.roused || person.mind.alarmed;
 	}
 	state.told.clear();
+	note(state, runner);
 	runner.step(state.scripts, machine);
-	// How many are restrained: those one is to find, and those one is to take.
-	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;
-	for (const auto &[kind, name] : {std::pair{kRestrain, kFound}, std::pair{kTake, kTaken}}) {
-		std::uint32_t count = 0;
-		for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
-			const Mission::Task &task = story.mission.tasks[i];
-			count += task.kind == kind && state.scripts.variables.contains(task.variable) && doneNow(story, state, i) ? 1u : 0u;
-		}
-		if (count != 0) {
-			state.scripts.set(name, count);
-		}
-	}
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		judge(story, state, runner, objective);
 	}

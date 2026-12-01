@@ -45,6 +45,7 @@ private:
 };
 
 // Of the slot that people are made as.
+constexpr std::uint32_t kRestrained = 3;  // a kind of task
 constexpr std::array<std::uint32_t, 3> kSides{kEnemy, 0xD4000000, kFriend | 0x04000000};
 constexpr std::uint32_t kWithFriends = 0x04000000;
 
@@ -343,7 +344,9 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 	for (const std::vector<Mission::Single> &set : mission.singles) {
 		for (const Mission::Single &single : set) {
 			if (single.task >= dealt.size() || dealt[single.task]) {
-				crowd.put(single.group, {single.kind}, kEnemy);  // those with nothing in their hands are none all the same
+				// Who is to be restrained is a civilian, as far as was seen, and who is to be taken an enemy.
+				const bool civilian = single.task < mission.tasks.size() && mission.tasks[single.task].kind == kRestrained;
+				crowd.put(single.group, {single.kind}, civilian ? kSides[1] : kSides[0]);
 			}
 		}
 	}
