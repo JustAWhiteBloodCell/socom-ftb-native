@@ -115,7 +115,10 @@ In the engine the simulation chooses the fall, moves them by the disc's track, a
 | They move less than 1.2 by it | one-off |
 | What the body looks like in those 0.5 s, and whether they shoot in either time | not looked at |
 
-In the engine they stand still and do not shoot meanwhile (ours), and the teammate and the player do not flinch.
+The player has stance 25 for about 0.5 s after a hit or a blow too, and goes on with what they do: with the stick held forward 31 a second in 81 samples of it against 33 in 399 before and after, some of them against a wall; with
+presses to fire it fired on, 0.39 rounds a sample in 105 samples against 0.25 in 255 (one-off, eighth mission, every 0.033 s, the rounds of all who hold such a rifle, script not kept). Their look was not compared.
+
+In the engine others stand still and do not shoot meanwhile (ours), and the teammate and the player do not flinch, which for the player is as measured.
 
 ## Target lock
 
