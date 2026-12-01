@@ -1057,6 +1057,34 @@ void testPlaced() {
 	check(sim::switchable({}, [&] { script.blocks = {{10, true, goes + put(Op::Place, 3, 0, 0, 0)}}; return story.program; }()) == std::set<std::uint32_t>{500, 503}, "they are kept apart");
 }
 
+void testFades() {
+	sim::Story story = storyOf();
+	Script &script = story.program.scripts[0];
+	script.starts = true;
+	const auto fade = [](float goes, float comes, std::uint32_t flags) { return made(Op::Fade, {0xFF102030, 0, bits(goes), bits(comes), bits(9), flags}); };
+	const auto run = [&](const Code &code, int steps) {
+		script.blocks = {{10, true, code + set(3, 1)}};
+		sim::State state;
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		for (int i = 0; i < steps; ++i) {
+			sim::step(story, state, skipped);
+		}
+		return state;
+	};
+	const auto share = [&](const Code &code, int steps) { return sim::shareOf(run(code, steps).fade); };
+	const auto near = [](float a, float b) { return std::abs(a - b) < 0.05f; };
+	check(near(share(fade(0, 1, 1), 30), 0.5f) && share(fade(0, 1, 1), 70) == 1 && share(fade(0, 1, 1), 700) == 1, "comes, and stays");
+	check(near(share(fade(0, 1, 5), 30), 0.5f) && share(fade(0, 1, 5), 70) == 0, "or is gone then");
+	check(near(share(fade(1, 0, 2), 15), 0.75f) && share(fade(1, 0, 2), 70) == 0 && near(share(fade(1, 1, 3), 15), 0.25f), "goes");
+	check(share(fade(0, 0, 1), 2) == 1 && share(fade(0, 0, 5), 2) == 0, "at once");
+	check(sim::value(run(fade(0, 1, 1), 50), 103) == 0 && sim::value(run(fade(0, 1, 1), 70), 103) == 1 && sim::value(run(fade(0, 0, 1), 3), 103) == 1, "the script waits for that");
+	for (const Code &odd : {fade(0, 1, 0), fade(0, 1, 4), fade(0, -1, 1), fade(0, std::numeric_limits<float>::quiet_NaN(), 1), fade(0, 1e9f, 1), made(Op::Fade, {1, 2}), made(Op::Fade)}) {
+		const sim::State state = run(odd, 3);
+		check(state.fade == sim::Fade{} && sim::value(state, 103) == 1, "odd operands of a fade");
+	}
+}
+
 void testMacros() {
 	sim::Story story = storyOf();
 	Script macro = story.program.scripts[0];
@@ -1326,6 +1354,7 @@ int main() {
 	testStrikes();
 	testScenes();
 	testPlaced();
+	testFades();
 	testMacros();
 	testCounts();
 	testGoTo();

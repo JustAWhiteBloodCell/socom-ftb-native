@@ -281,6 +281,11 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 	}
+	archive(state.fade.color);
+	archive(state.fade.left);
+	archive(state.fade.whole);
+	archive(state.fade.comes);
+	archive(state.fade.clears);
 	archive.length(state.switched, kMostSwitched);
 	for (auto &one : state.switched) {
 		archive(one.node);

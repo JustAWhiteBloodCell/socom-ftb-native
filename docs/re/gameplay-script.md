@@ -174,6 +174,21 @@ ends the one before it (ours).
 In the engine everyone plays them, whatever kind they are, where they stand, and with their body alone; one that repeats ends when they are alarmed, hit, or go somewhere (ours). In VILLAGE_SP1 and VILLAGE_SP2 one person
 each plays 322 from the start; a picture shows one kneeling (one-off).
 
+## Fades (4E)
+
+FADE_SCREEN: a colour, 0, three floats, flags. `tools/harness/watch_gameplay_fade.py`, 7 of 7 claims, on the word of the colour over the picture (08D3061C, its alpha is the high byte). 97 uses on the disc, all black.
+
+| Finding | Confidence |
+|---|---|
+| Bit 0: to the colour, evenly, in the seconds of the second float | confirmed |
+| Bit 1 without bit 0: from the colour, in the seconds of the first | confirmed |
+| Bit 2: it is gone when bit 0's is done. Without, the colour stays | confirmed |
+| As much of the colour as its own alpha | confirmed |
+| The script goes on when the fade is done. The third float does nothing to either | confirmed |
+| Which of the other bytes is red | unknown |
+
+In the engine the colour is in the state, over the picture and below the HUD, and gone when a scene is skipped (ours). Nothing stays dark in the missions of `disc_story course` but the ends of three, in their last second (one-off).
+
 ## What the program tells scripts
 
 Each directory has a script 766D9AA6 that no other calls. By bits of the variable it runs for it counts in variables, and an enemy or a civilian who was alerted has it call the script that sends people to

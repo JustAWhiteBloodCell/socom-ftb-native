@@ -46,7 +46,7 @@ skips it (read; not watched).
 A scene runs as its scripts do: 13 of the 14 missions begin with one, of 11 to 23 s, at whose end the player and the teammate are where the mission starts (the engine; POPPY_FIELD_SP has none that starts). While one
 is on nobody else does anything. Cross ends it, with what comes at its end (which button does in the game was not watched). The camera looks along its own -z: of the six axes, both ways, the one that has an
 actor nearest the middle of the picture, 24.6 degrees off at the median of 160 moments (the next 63.6); how it leans is left out, and the picture is as wide as usual (ours). Who acts is posed by the
-tracks of the bones' names, and others stand where they are. FADE_SCREEN, letterbox, lights and titles are not shown. Nodes of the level go along tracks, or are put by PLACE and ROTATE, with all that is below them and with what can be walked into, and
+tracks of the bones' names, and others stand where they are. Letterbox, lights and titles are not shown. Nodes of the level go along tracks, or are put by PLACE and ROTATE, with all that is below them and with what can be walked into, and
 stay where they end; of those whose name there is twice, only parts of a thing that is moved can be told apart, and the others stay (ours). Things that are no nodes (boats, aircraft of strikes) are not there.
 A helicopter's landing at the end of BORDER_TOWN_SP was looked at (one-off).
 Pictures of three missions were looked at (one-off), none beside the game's.

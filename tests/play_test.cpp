@@ -479,6 +479,8 @@ void testOverlay() {
 	check(apps::signOf('q') == apps::signOf('Q'), "small letters");
 
 	check(apps::darken(0).indices.empty() && apps::darken(2.5f).indices.empty(), "not dark at first");
+	const auto tinted = apps::tint(0x80112233, 0.5f);
+	check(tinted.indices.size() == 6 && tinted.vertices[0].color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x40} && apps::tint(0x80112233, 0).indices.empty() && apps::tint(0, 1).indices.empty(), "a colour");
 	check(apps::darken(4).indices.size() == 6 && apps::darken(4).vertices[0].color[3] == 128 && apps::darken(7).vertices[2].color[3] == 255, "then all of it");
 	check(apps::layOut({}).indices.empty(), "no lines");
 	const apps::Flat flat = apps::layOut({"-"});

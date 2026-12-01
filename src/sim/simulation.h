@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <optional>
 
@@ -303,6 +304,20 @@ struct Scene {
 	bool operator==(const Scene &) const = default;
 };
 
+// A colour over the picture, which scripts have come or go. docs/re/gameplay-script.md
+struct Fade {
+	std::uint32_t color = 0;     // alpha, red, green, blue; 0: none
+	float left = 0, whole = 0;   // seconds
+	bool comes = false;          // rather than goes
+	bool clears = false;         // is gone when it has come
+	bool operator==(const Fade &) const = default;
+};
+// How much of it there is, from 0 to 1.
+[[nodiscard]] inline float shareOf(const Fade &fade) {
+	const float left = fade.whole > 0 ? std::clamp(fade.left / fade.whole, 0.0f, 1.0f) : 0;
+	return fade.color == 0 ? 0 : fade.comes ? 1 - left : left;
+}
+
 // What scripts fire, in the step after.
 struct Fired {
 	std::uint32_t weapon = 0;  // by its name
@@ -331,6 +346,7 @@ struct State {
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
 	std::vector<Placed> placed;                        // by node
+	Fade fade;
 	std::vector<Switched> switched;                    // by node
 	Called called;
 	Timer timer;

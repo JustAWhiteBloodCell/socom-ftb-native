@@ -649,6 +649,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}
+		if (state.fade.color != 0) {
+			scenery->cover(apps::tint(state.fade.color, sim::shareOf(state.fade)));
+		}
 		if (hud && showHud && state.scene.script == 0) {
 			hud->see(seen);
 			scenery->cover(*hud);
@@ -951,6 +954,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		render::lap(measured, "effects");
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
+		}
+		if (state.fade.color != 0) {
+			scenery->cover(apps::tint(state.fade.color, sim::shareOf(state.fade)));
 		}
 		if (hud && showHud && state.scene.script == 0) {
 			hud->see(seen);

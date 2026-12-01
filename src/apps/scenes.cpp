@@ -31,6 +31,18 @@ sim::Vector turned(const formats::Motion::Quaternion &q, const sim::Vector &v) {
 
 }  // namespace
 
+Flat tint(std::uint32_t color, float share) {
+	const auto part = [color](int shift) { return static_cast<std::uint8_t>(color >> shift & 0xFF); };
+	const auto alpha = static_cast<std::uint8_t>(std::lround(share * static_cast<float>(color >> 24)));
+	Flat out;
+	if (alpha > 0) {
+		const std::array<std::uint8_t, 4> all{part(16), part(8), part(0), alpha};
+		out.vertices = {{{-1, -1, 0}, all}, {{1, -1, 0}, all}, {{1, 1, 0}, all}, {{-1, 1, 0}, all}};
+		out.indices = {0, 1, 2, 0, 2, 3};
+	}
+	return out;
+}
+
 std::optional<Chase> sceneCamera(const sim::Story &story, const sim::State &state) {
 	const auto found = std::ranges::find(state.moving, kCamera, &sim::Moving::object);
 	if (state.scene.script == 0 || found == state.moving.end()) {

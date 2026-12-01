@@ -225,6 +225,10 @@ public:
 			}
 			return Done::Yes;
 		}
+		if (command.is(Op::Fade)) {
+			fade(command);
+			return Done::Yes;
+		}
 		if (command.is(Op::Motion)) {
 			return move(script, command);
 		}
@@ -358,7 +362,7 @@ public:
 private:
 	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr float kLongestPlay = 60;  // seconds
-	static constexpr float kLongestTimer = 3600, kFarthestPut = 1e5f;
+	static constexpr float kLongestFade = 60, kLongestTimer = 3600, kFarthestPut = 1e5f;
 	static constexpr float kFarthestFired = 1000, kAbove = 100;
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
@@ -537,6 +541,20 @@ private:
 		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirstPart) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirstPart) >> 16)) : 0;
 		const auto mine = std::ranges::find_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.motion == first; });
 		return mine != state_->moving.end() && static_cast<float>(mine->steps) * rules::kStep < longest ? Done::NotYet : Done::Yes;
+	}
+
+	// The script goes on when it is done.
+	void fade(const Command &command) {
+		constexpr std::uint32_t kComes = 1, kGoes = 2, kClears = 4;
+		const std::uint32_t flags = operand(command, 5);
+		const bool comes = (flags & kComes) != 0;
+		const float seconds = std::bit_cast<float>(operand(command, comes ? 3 : 2));
+		if ((flags & (kComes | kGoes)) == 0 || command.operands.size() < 6 || !(seconds >= 0 && seconds < kLongestFade)) {
+			++(*skipped_)[command.number];
+			return;
+		}
+		state_->fade = {operand(command, 0), seconds, seconds, comes, (flags & kClears) != 0};
+		pause = static_cast<std::uint32_t>(std::ceil(seconds / rules::kStep));
 	}
 
 	// One of several actions, by chance. It is for people; what the player does is up to them.
@@ -1190,6 +1208,7 @@ void skipScene(const Story &story, State &state) {
 		}
 	}
 	state.scene.ends = true;
+	state.fade = {};  // ours
 	(void)script::Runner(story.program).finish(state.scripts, end, state.scene.script);
 }
 
@@ -1281,6 +1300,10 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground, sounded);
 	state.timer.left = std::max(0.0f, state.timer.left - rules::kStep);
+	state.fade.left = std::max(0.0f, state.fade.left - rules::kStep);
+	if (state.fade.left <= 0 && (!state.fade.comes || state.fade.clears)) {
+		state.fade = {};
+	}
 	for (Turned &one : state.turned) {
 		one.left = std::max(0.0f, one.left - rules::kStep);
 	}

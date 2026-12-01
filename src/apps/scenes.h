@@ -1,5 +1,6 @@
 #pragma once
 
+#include "overlay.h"
 #include "character.h"
 #include "chase.h"
 #include "sim/story.h"
@@ -13,5 +14,8 @@ namespace socom::apps {
 [[nodiscard]] std::optional<Character::Posed> scenePose(const assets::Asset &asset, const sim::Story &story, const sim::State &state, std::uint32_t name);
 // The same of the player.
 inline constexpr std::uint32_t kScenePlayer = 0x98197A65;
+
+// A colour (alpha, red, green, blue) over all of the picture, so much of it.
+[[nodiscard]] Flat tint(std::uint32_t color, float share);
 
 }  // namespace socom::apps
