@@ -129,6 +129,53 @@ void testScripts() {
 	program.step(session, state);
 	check(countOpen(state, kMovieA) == 1 && program.undone().contains("script call SwitchMenu to a world that is not here"), "a world that is not here");
 
+	// A film: its path is in the command, from the third byte of the sixteenth operand on.
+	const auto filmOf = [](std::string_view path) {
+		std::vector<std::uint32_t> operands(16 + path.size() / 4 + 2);
+		operands[0] = 2;
+		for (std::size_t i = 0; i < path.size(); ++i) {
+			const std::size_t at = 62 + i;
+			operands[at / 4] |= static_cast<std::uint32_t>(static_cast<unsigned char>(path[i])) << (8 * (at % 4));
+		}
+		return command(Op::Program, operands);
+	};
+	formats::Program world;
+	world.scripts.push_back(makeScript("Two", {filmOf("run/a.pmf"), filmOf("run/B_2.pmf"), command(Op::FlashPlay, {kMovieA})}, {"PlayMPEG"}));
+	std::vector<std::uint32_t> endless(40, 0x61616161);
+	endless[0] = 2;
+	world.scripts.push_back(makeScript("Bad", {filmOf("run/../a.pmf"), filmOf("run a"), filmOf(""), command(Op::Program, {2}), command(Op::Program, endless), command(Op::FlashPlay, {kMovieB})}, {"PlayMPEG"}));
+	for (const bool shows : {false, true}) {
+		MenuProgram one({&world, nullptr});
+		if (shows) {
+			one.showFilms();
+		}
+		ui::SessionState open;
+		one.enter(&world, open);
+		one.endFilm();
+		one.call("zanim_Play", "Two");
+		one.step(session, open);
+		if (!shows) {
+			check(!one.film() && countOpen(open, kMovieA) == 1 && one.undone().at("script call PlayMPEG") == 2, "films are left out where nobody shows them");
+			continue;
+		}
+		check(one.film() == "run/a.pmf" && open.open.empty(), "a film is asked for");
+		one.step(session, open);
+		check(one.film() == "run/a.pmf", "and waited for");
+		one.endFilm();
+		one.step(session, open);
+		check(one.film() == "run/B_2.pmf" && open.open.empty(), "then the next");
+		one.endFilm();
+		one.step(session, open);
+		check(!one.film() && countOpen(open, kMovieA) == 1, "and what follows");
+		one.call("zanim_Play", "Bad");
+		one.step(session, open);
+		check(!one.film() && countOpen(open, kMovieB) == 1 && one.undone().at("script call PlayMPEG") == 5, "no path that could be one");
+		one.call("zanim_Play", "Two");
+		one.step(session, open);
+		one.enter(&world, open);
+		check(!one.film(), "not into another world");
+	}
+
 	// Variables have 24 bits, whatever a movie sets.
 	program.set("valve_x", std::string("200"));
 	check(program.scripts().variable(formats::nameHash("x")) == 200, "from a text");

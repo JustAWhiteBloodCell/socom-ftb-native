@@ -16,6 +16,7 @@ namespace {
 constexpr std::array<const char *, 2> kArchives{"PSP_GAME/USRDIR/RUN/SOUNDS/VAGSTORE.ZAR", "PSP_GAME/USRDIR/RUN/SOUNDS/VAGS_ENG.ZAR"};
 constexpr int kDeepest = 4;  // of choices of choices
 constexpr std::size_t kMostMissed = 64, kMostPlaced = 64;
+constexpr std::uint32_t kFilm = 0xFFFFFFFF;  // what its stream is called
 
 // How loud an option is: as volumes of banks, docs/re/sound-banks.md.
 float loudness(float option) {
@@ -50,6 +51,23 @@ std::expected<formats::BankSounds, formats::Error> soundsOfBanks(vfs::Tree &tree
 	const auto bytes = zdb->load(*entry);
 	return bytes ? formats::parseBankSounds(*bytes) : std::unexpected(bytes.error());
 }
+
+// Frames of a film's sound, in memory.
+class FilmSource final : public formats::Source {
+public:
+	explicit FilmSource(std::shared_ptr<const formats::Film> film) : film_(std::move(film)) {}
+	std::uint64_t size() const override { return film_->sound.size(); }
+	std::expected<void, formats::Error> read(std::uint64_t offset, std::span<std::byte> out) override {
+		if (offset > size() || out.size() > size() - offset) {
+			return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, "the sound of a film"});
+		}
+		std::ranges::copy(std::span(film_->sound).subspan(static_cast<std::size_t>(offset), out.size()), out.begin());
+		return {};
+	}
+
+private:
+	std::shared_ptr<const formats::Film> film_;
+};
 
 }  // namespace
 
@@ -232,6 +250,23 @@ void Sounds::end(std::uint32_t name) {
 	}
 }
 
+void Sounds::film(std::shared_ptr<const formats::Film> film) {
+	endFilm();
+	if (!output_ || film->stream.frames == 0) {
+		return;
+	}
+	const formats::SoundStream stream = film->stream;
+	film_ = std::make_unique<FilmSource>(std::move(film));
+	if (const auto done = streams_.play(*film_, stream, static_cast<std::size_t>(formats::ListedSound::Part::Effects), nullptr, kFilm); !done) {
+		++missed_[done.error().message];
+	}
+}
+
+void Sounds::endFilm() {
+	streams_.stop(kFilm);
+	film_.reset();
+}
+
 void Sounds::fade() {
 	std::erase_if(kept_, [](const Kept &one) { return one.tag == 0; });
 	streams_.fade(audio::kRate);
@@ -240,6 +275,7 @@ void Sounds::fade() {
 void Sounds::stop() {
 	kept_.clear();
 	streams_.stop();
+	film_.reset();
 	leave();
 }
 

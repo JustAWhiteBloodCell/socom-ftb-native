@@ -20,6 +20,8 @@ public:
 	// Only those with a tag.
 	void fade(std::size_t samples, std::uint32_t tag);
 	void stop() { playing_.clear(); }
+	// Only those with a tag, at once.
+	void stop(std::uint32_t tag) { std::erase_if(playing_, [&](const Playing &one) { return one.tag == tag; }); }
 	// Adds to frames of two samples, left and right.
 	void mix(std::span<float> out);
 

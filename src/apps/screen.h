@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <map>
+#include <optional>
 #include <span>
 
 #include "assets/interface.h"
@@ -18,6 +20,10 @@ public:
 	[[nodiscard]] bool show(render::Renderer &renderer, std::uint32_t texture, const assets::Screens::Texture &picture);
 	void clear() { instead_.clear(); }
 
+	// A film's picture over all of it, until ended. No more than one between two pictures of the screen.
+	[[nodiscard]] std::expected<void, render::Error> film(render::Renderer &renderer, const render::Picture &picture);
+	void endFilm() { filming_ = false; }
+
 	// Good until the next one. The others, if there are any, are over the draws, in clip coordinates.
 	[[nodiscard]] render::Scene scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices = {}, std::span<const std::uint32_t> indices = {});
 
@@ -26,6 +32,9 @@ private:
 	std::vector<std::uint32_t> hashes_;                           // of those
 	std::map<std::uint32_t, render::Texture> pictures_;           // by their own hashes
 	std::map<std::size_t, const render::Texture *> instead_;      // by places in textures_
+	std::array<std::optional<render::Texture>, 4> films_;         // pictures that the device may still draw, in turn
+	std::size_t film_ = 0;
+	bool filming_ = false;
 	std::vector<render::Vertex> vertices_;
 	std::vector<std::uint32_t> indices_;
 	std::vector<render::Batch> batches_;

@@ -20,6 +20,7 @@ public:
 	// Units that could not be decoded.
 	[[nodiscard]] std::uint32_t problems() const { return problems_; }
 	[[nodiscard]] const formats::Film &film() const { return *film_; }
+	[[nodiscard]] const std::shared_ptr<const formats::Film> &shared() const { return film_; }
 
 private:
 	Player(std::shared_ptr<const formats::Film> film, std::unique_ptr<PictureDecoder> decoder) : film_(std::move(film)), decoder_(std::move(decoder)) {}

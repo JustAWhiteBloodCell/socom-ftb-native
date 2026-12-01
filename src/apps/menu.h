@@ -26,7 +26,7 @@ struct Worlds {
 	const std::vector<assets::Variable> *variables = nullptr;
 };
 
-// What menus get from the program: variables, time and scripts. There are no missions, profiles, films or network behind it yet, so
+// What menus get from the program: variables, time and scripts. There are no profiles or network behind it yet, so
 // what cannot be done is counted, so that it can be told, and goes on as if it were done.
 class MenuProgram final : public ui::Outside {
 public:
@@ -52,6 +52,11 @@ public:
 		std::uint32_t name = 0;  // of a sound, as a hash
 		bool operator==(const Heard &) const = default;
 	};
+	// Who can show films says so; otherwise they are counted and left out.
+	void showFilms() { shows_ = true; }
+	// The film that is to be shown now, as a path below the game's own directory. Scripts wait until it is told to be over.
+	const std::optional<std::string> &film() const { return film_; }
+	void endFilm() { filmOver_ = film_.has_value(); }
 	// What starts the music where the scripts that do are not run.
 	void startMusic();
 	std::vector<Heard> takeSounds() { return std::exchange(sounds_, {}); }
@@ -122,6 +127,8 @@ private:
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
 	std::vector<Heard> sounds_;
+	bool shows_ = false, filmOver_ = false;
+	std::optional<std::string> film_;
 };
 
 // The condition of a button by its name, as "cross". None if there is no such.

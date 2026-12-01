@@ -58,7 +58,7 @@ public:
 		} else if (command.is(Op::Region)) {
 			region(script, command);
 		} else if (command.is(Op::Program)) {
-			ask(script, command);
+			return ask(script, command);
 		} else if (command.number == kSound && (first & kBegins) != 0) {
 			program_.hear(MenuProgram::Heard::What::Play, nameOf(script, command, 1));
 		} else if (command.number != kText) {
@@ -109,9 +109,40 @@ private:
 		}
 	}
 
-	void ask(const formats::Script &script, const formats::Command &command) {
+	// A path that a command has in its operands, or nothing that could be one.
+	static std::string pathIn(const formats::Command &command) {
+		constexpr std::size_t kAt = 4 * 15 + 2, kMost = 64;
+		std::string out;
+		for (std::size_t at = kAt; at / 4 < command.operands.size() && out.size() < kMost; ++at) {
+			const char c = static_cast<char>(command.operands[at / 4] >> (8 * (at % 4)) & 0xFF);
+			if (c == 0) {
+				return out.contains("..") ? std::string{} : out;
+			}
+			if ((c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '/' && c != '.') {
+				break;
+			}
+			out.push_back(c);
+		}
+		return {};
+	}
+
+	Done ask(const formats::Script &script, const formats::Command &command) {
 		const std::uint32_t name = nameOf(script, command, 0);
-		if (name == formats::nameHash("SetMission")) {
+		if (name == formats::nameHash("PlayMPEG") && program_.shows_) {
+			if (program_.film_) {
+				if (!program_.filmOver_) {
+					return Done::NotYet;
+				}
+				program_.film_.reset();
+				program_.filmOver_ = false;
+				return Done::Yes;
+			}
+			if (std::string path = pathIn(command); !path.empty()) {
+				program_.film_ = std::move(path);
+				return Done::NotYet;
+			}
+			program_.call("script call PlayMPEG", "");
+		} else if (name == formats::nameHash("SetMission")) {
 			program_.mission_ = nameOf(script, command, 1);
 		} else if (name == formats::nameHash("SwitchMenu")) {
 			entered = program_.mission_;
@@ -125,6 +156,7 @@ private:
 			const auto known = std::ranges::find(kCalls, name, [](std::string_view one) { return formats::nameHash(one); });
 			program_.call(known == kCalls.end() ? "script call " + hex(name) : "script call " + std::string(*known), "");
 		}
+		return Done::Yes;
 	}
 
 	MenuProgram &program_;
@@ -149,6 +181,8 @@ MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) 
 
 void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) {
 	menus = {};
+	film_.reset();
+	filmOver_ = false;
 	scripts_.threads.clear();
 	world_ = world;
 	if (world_ != nullptr) {

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "film/player.h"
 #include "menu.h"
 #include "menu_input.h"
 #include "overlay.h"
@@ -23,12 +24,13 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  F2 shows all of them, for the device in use. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
+	"  Start or cross ends a film. --films shows them with --picture too, as many steps as they take.\n"
 	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
@@ -50,6 +52,7 @@ struct Options {
 	bool fullscreen = false;
 	bool help = false;
 	bool sound = true;
+	bool films = false;  // with --picture, where they are left out otherwise
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
@@ -106,6 +109,8 @@ std::optional<Options> parse(int argc, char **argv) {
 			out.help = true;
 		} else if (arg == "--no-sound") {
 			out.sound = false;
+		} else if (arg == "--films") {
+			out.films = true;
 		} else if (arg == "--list") {
 			out.list = true;
 		} else if (overrides::take(out.overrides, argc, argv, i)) {
@@ -209,8 +214,8 @@ struct Menus {
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
-		// Between worlds there is none for some steps.
-		empty = state.open.empty() ? empty + 1 : 0;
+		// Between worlds there is none for some steps, and none while a film is shown.
+		empty = state.open.empty() && !program.film() ? empty + 1 : 0;
 		if (empty > kLongestEmpty) {
 			std::printf("step %u: no menu is open, as what follows is not done yet; back to the start\n", step);
 			empty = 0;
@@ -255,6 +260,75 @@ struct Menus {
 		for (const ui::OpenMovie &one : state.open) {
 			if (one.state.problems > 0) {
 				std::printf("movie %08X: its code did what cannot be done, %u times\n", one.hash, one.state.problems);
+			}
+		}
+	}
+};
+
+// The film that menus have asked for, if they have. Without what is needed it is over at once, and is told.
+struct Cinema {
+	vfs::Tree &tree;
+	std::optional<film::Player> player{};
+	bool fresh = false;  // its picture is not on the screen yet
+
+	[[nodiscard]] std::expected<film::Player, std::string> open(const std::string &path) const {
+		constexpr std::uint64_t kMost = 256 << 20;
+		const vfs::Entry *file = tree.find("PSP_GAME/USRDIR/" + path);
+		if (file == nullptr || file->size > kMost) {
+			return std::unexpected("no film " + path);
+		}
+		std::vector<std::byte> bytes(static_cast<std::size_t>(file->size));
+		if (const auto read = tree.read(*file, 0, bytes); !read) {
+			return std::unexpected(read.error().message);
+		}
+		auto parsed = formats::parseFilm(bytes);
+		if (!parsed) {
+			return std::unexpected(path + ": " + parsed.error().message);
+		}
+		auto made = film::Player::create(std::make_shared<const formats::Film>(std::move(*parsed)));
+		return made ? std::expected<film::Player, std::string>(std::move(*made)) : std::unexpected(path + ": " + made.error().message);
+	}
+
+	// A step of 1/60 s. skips: the player has seen enough.
+	void step(apps::MenuProgram &program, apps::Sounds *sounds, bool skips) {
+		if (!program.film()) {
+			end(sounds);
+			return;
+		}
+		if (!player) {
+			auto opened = open(*program.film());
+			if (!opened) {
+				std::fprintf(stderr, "%s\n", opened.error().c_str());
+				program.endFilm();
+				return;
+			}
+			player.emplace(std::move(*opened));
+			if (sounds != nullptr) {
+				sounds->film(player->shared());
+			}
+		}
+		fresh |= player->step(1 / 60.0);
+		if (skips || player->done()) {
+			program.endFilm();
+			end(sounds);
+		}
+	}
+
+	void end(apps::Sounds *sounds) {
+		if (player && sounds != nullptr) {
+			sounds->endFilm();
+		}
+		player.reset();
+		fresh = false;
+	}
+
+	void show(render::Renderer &renderer, apps::Screen &screen) {
+		if (!player) {
+			screen.endFilm();
+		} else if (std::exchange(fresh, false)) {
+			const film::Picture &picture = player->picture();
+			if (const auto done = screen.film(renderer, {{picture.width, picture.height}, picture.rgba}); !done) {
+				std::fprintf(stderr, "a picture of a film: %s\n", done.error().message.c_str());
 			}
 		}
 	}
@@ -310,7 +384,21 @@ void hear(Menus &menus, apps::Sounds &sounds) {
 
 int drawOne(Menus &menus, const assets::Screens &screens, const Options &options, Pictures pictures) {
 	std::vector<ui::Draw> draws;
+	Cinema cinema{pictures.tree};
+	if (options.films) {
+		menus.program.showFilms();
+	}
+	std::string shown;
 	for (long i = 0; i < options.frames; ++i) {
+		const auto scripted = options.presses.find(menus.step);
+		const bool skips = cinema.player && scripted != options.presses.end() && (scripted->second & (ui::kStart | ui::kCross)) != 0;
+		cinema.step(menus.program, nullptr, skips);
+		if (const std::string now = menus.program.film().value_or(""); now != shown) {
+			shown = now;
+			if (options.list) {
+				std::printf("step %u: film %s\n", menus.step, shown.empty() ? "over" : shown.c_str());
+			}
+		}
 		auto drawn = menus.advance(0);
 		if (!drawn) {
 			return fail(drawn.error().message);
@@ -333,6 +421,7 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	auto screen = renderer ? apps::Screen::make(*renderer, screens) : std::unexpected(renderer.error());
 	if (screen) {
 		pictures.show(menus.program, *renderer, *screen);
+		cinema.show(*renderer, *screen);
 	}
 	const auto cover = apps::layOut(options.help ? apps::menuHelp(platform::Device::Keyboard) : std::vector<std::string>{});
 	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices)) : std::unexpected(screen.error());
@@ -426,6 +515,8 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	}
 	std::printf("drawn by %s\n", (*window)->device().name().c_str());
 	constexpr std::uint64_t kSecond = 1'000'000'000;
+	menus.program.showFilms();
+	Cinema cinema{pictures.tree};
 	std::vector<ui::Draw> draws;
 	std::uint32_t pressed = 0;
 	bool helping = false;
@@ -465,7 +556,10 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		owed += std::min(now - before, kSecond / 10);
 		before = now;
 		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
-			auto drawn = menus.advance(std::exchange(pressed, 0));
+			const std::uint32_t buttons = std::exchange(pressed, 0);
+			const bool filming = cinema.player.has_value();
+			cinema.step(menus.program, &sounds, filming && (buttons & (ui::kStart | ui::kCross)) != 0);
+			auto drawn = menus.advance(filming ? 0 : buttons);
 			if (!drawn) {
 				return std::unexpected(drawn.error().message);
 			}
@@ -476,6 +570,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		}
 		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
+		cinema.show(*renderer, *screen);
 		const auto cover = apps::layOut(helping ? apps::menuHelp(controls->device()) : std::vector<std::string>{});
 		if (auto done = (*window)->present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);

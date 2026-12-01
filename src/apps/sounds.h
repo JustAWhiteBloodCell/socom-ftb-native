@@ -7,6 +7,7 @@
 
 #include "assets/interface.h"
 #include "audio/output.h"
+#include "formats/film.h"
 #include "formats/zar.h"
 
 namespace socom::apps {
@@ -40,6 +41,9 @@ public:
 	void end(std::uint32_t name);
 	// Who hears, and what they look at, as a player's yaw.
 	void listen(const Point &ear, float yaw);
+	// The sound of a film, until it is ended or another begins.
+	void film(std::shared_ptr<const formats::Film> film);
+	void endFilm();
 	// Streams get quiet within a second.
 	void fade();
 	void stop();
@@ -70,6 +74,7 @@ private:
 	[[nodiscard]] Heard heard(const Placed &placed) const;
 
 	std::vector<Archive> archives_;
+	std::unique_ptr<formats::Source> film_;
 	formats::SoundList list_;
 	formats::BankSounds bankSounds_;
 	audio::Player player_;

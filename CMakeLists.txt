@@ -297,7 +297,7 @@ add_test(NAME campaign COMMAND campaign_test)
 add_executable(socom_ui_shot src/apps/socom_ui_shot.cpp)
 target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_executable(socom_menu src/apps/socom_menu.cpp src/apps/menu_input.cpp src/apps/overlay.cpp src/apps/sounds.cpp)
-target_link_libraries(socom_menu PRIVATE socom_audio_output socom_menu_parts socom_overrides socom_platform socom_user)
+target_link_libraries(socom_menu PRIVATE socom_audio_output socom_film socom_menu_parts socom_overrides socom_platform socom_user)
 
 add_library(socom_launcher_parts STATIC src/launcher/form.cpp src/launcher/settings.cpp)
 target_link_libraries(socom_launcher_parts PUBLIC socom_vfs)

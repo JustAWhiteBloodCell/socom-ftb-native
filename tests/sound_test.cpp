@@ -586,6 +586,13 @@ void testStreams() {
 	playing(streams, broken, 0.5F);
 	check(frames(streams, 11) == std::vector{0, 1, 1, 2, 2, 3, 3, 4, 4, 0, 5} && streams.problems() == 1, "a frame that is broken is silent");
 	streams.stop();
+	const auto quarter = formats::parseSoundStream(plain, 0, plain.size());
+	check(quarter && streams.play(plain, *quarter, 0, std::make_unique<Numbers>(), 5, 2).has_value() && streams.playing(5), "with a tag");
+	check(frames(streams, 4) == std::vector{0, 2, 4, 6}, "and a part of its volume");
+	check(quarter && streams.play(plain, *quarter, 0, std::make_unique<Numbers>(), 5).has_value() && streams.play(loops, *quarter, 0, std::make_unique<Numbers>(), 6).has_value(), "two");
+	streams.stop(5);
+	check(!streams.playing(5) && streams.playing(6), "one is stopped, the other goes on");
+	streams.stop();
 	playing(streams, loops);
 	playing(streams, loops);
 	check(streams.playing() == 1, "one that plays goes on");

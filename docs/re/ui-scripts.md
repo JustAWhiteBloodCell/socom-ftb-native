@@ -47,7 +47,8 @@ The main menu's film tests variables and starts a script of its own ([ui-menus.m
 2. In the menus the script that starts by itself opens the movie 5461F82D, which opens the campaign's lobby if `vMenuIdx` is 2. Other numbers lead to other lobbies, 101 to the main one.
 3. If the films were seen before, the film goes to the lobby itself, without a script (confirmed in "campaign", which starts after them).
 
-The engine does not play films: `PlayMPEG` is counted and told, and the rest goes on.
+`PlayMPEG` has the file's path below USRDIR from the third byte of the sixteenth operand on (static one-off: all 15 that the world of films names are there). The script goes on when the film is over (likely: the
+commands of one film after another). In the engine start and cross end a film, which is ours, and without H.264 it is told and left out.
 
 ## The campaign's map
 
