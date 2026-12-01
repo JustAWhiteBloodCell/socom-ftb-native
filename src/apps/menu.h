@@ -64,7 +64,8 @@ public:
 	const Pictures &pictures() const { return pictures_; }
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
-	void finish(Over how, ui::SessionState &menus);
+	// equity: the command equity that was earned, if that is known. It counts when the mission is won, and not when it was played again.
+	void finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity = std::nullopt);
 	// What stays, and what has stayed.
 	Campaign campaign() const;
 	void resume(const Campaign &campaign);
@@ -115,6 +116,8 @@ private:
 	std::map<std::uint32_t, std::uint32_t> regions_;  // how far the missions are: 0 locked, 1 story, 2 again. By hashes of their names
 	Map map_;
 	mutable List list_;  // reading the next or the one before chooses it, as its movie does
+	std::uint32_t equity_ = 0;
+	std::optional<std::uint32_t> earned_;  // in the last mission
 	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;

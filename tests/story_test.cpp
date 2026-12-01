@@ -515,6 +515,13 @@ void testFits() {
 	check(sim::value(state, 100) == 1 && skipped == sim::Skipped{{0x5A, 1}}, "what is not known is counted, a text is not");
 }
 
+void testEarned() {
+	sim::State state;
+	check(!sim::earned(state), "nothing is counted");
+	state.scripts.set(0xD68ACFE2, 280);
+	check(sim::earned(state) == 280, "what is earned");
+}
+
 void testSounds() {
 	sim::Story story = storyOf();
 	Script &script = story.program.scripts[0];
@@ -557,6 +564,7 @@ void testSounds() {
 
 int main() {
 	testSounds();
+	testEarned();
 	testCharacters();
 	testTold();
 	testObjectives();

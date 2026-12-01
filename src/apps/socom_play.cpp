@@ -42,7 +42,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
@@ -54,6 +54,7 @@ const char *const kUsage =
 	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  --bench draws N pictures without a window, a step and a turn of 2 degrees each after what --do says, and prints how long their parts take, in ms.\n"
 	"  --phases prints that of a window's pictures at the end.\n"
+	"  --result writes what a won mission hands back to the menus.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n"
@@ -97,7 +98,7 @@ int main(int argc, char **argv) {
 	auto page = hud::Page::Playing;
 	auto scheme = platform::Scheme::Modern;
 	std::vector<std::pair<int, sim::Input>> script;
-	std::string image, levelText, picture, personText;
+	std::string image, levelText, picture, personText, result;
 	std::size_t personMesh = 0;
 	std::optional<std::array<float, 4>> at;
 	std::optional<std::uint64_t> seed = 1;
@@ -138,6 +139,8 @@ int main(int argc, char **argv) {
 				return fail(arg + " " + text + ": not 0 to 100");
 			}
 			(arg == "--volume-effects" ? volumes.effects : arg == "--volume-music" ? volumes.music : volumes.speech) = static_cast<float>(percent) / 100;
+		} else if (arg == "--result" && i + 1 < argc) {
+			result = argv[++i];
 		} else if (arg == "--no-sound") {
 			wantSound = false;
 		} else if (arg == "--fullscreen") {
@@ -833,6 +836,11 @@ int main(int argc, char **argv) {
 		}
 		if (sim::over(state)) {
 			std::printf("mission won\n");
+			if (const auto equity = sim::earned(state); equity && !result.empty()) {
+				if (const auto done = apps::writeResult(result, {*equity}); !done) {
+					std::fprintf(stderr, "%s\n", done.error().c_str());
+				}
+			}
 			return apps::kWon;
 		}
 		if (sim::lost(state)) {

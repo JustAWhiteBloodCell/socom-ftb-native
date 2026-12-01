@@ -97,9 +97,25 @@ the 14, in the order of their places; below a name its overview; then five butto
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).
 
-What was earned (`MissionInfo_earnedCE`, `_earnedLI`, the statistics) is empty in the engine.
+What was earned in command equity is below; local influence (`MissionInfo_earnedLI`) and the statistics are empty in the engine.
 
 ## Command equity
+
+**What a mission earns** is in its variable D68ACFE2 while it goes on, and is added to the player's when it is won:
+
+| Finding | Confidence |
+|---|---|
+| When a task is done, the low half of its word 00; when an objective is, the low half of its word 80; for each person restrained (kind 3) 5 more | confirmed: `watch_ui_equity.py` reads the variable and all others at each claim of the scripts that play missions 2 (23 of 23 points in time) and 3 (14 of 14, with the next row). In missions 4, 5 and 6 each step was read by hand and fits |
+| An objective that a script sets by itself gives nothing: the hostages of mission 3 | likely, one case |
+| One that fails, and a person taken alive (kind 2), give nothing more | one-off |
+| The player's total rose by just that: 280, 265, 320 and 395 in missions 2 to 5 | confirmed for these four, between states at the starts of missions |
+| A mission that is lost keeps the total: with 135 written into the variable it stayed 270 | one-off |
+| Played again, there is none: its lobby says N/A | likely |
+
+The high halves of the same words are unknown (perhaps influence, a guess).
+
+**What the map and lobby tell of a mission:**
+
 
 `MissionInfo_totalCE` was read for 13 missions (one-off, in the recording of "missions"). The sum of the objectives' points (low half of 80) and of the tasks' (low half of 00), where of the
 tasks of one set of kind 5 or 6 one counts, is the number shown in 9 of 13. The others differ by 5 to 15 either way (P2a -15, P2c +5, P3a +10, P7d -10, shown less summed); sums of other words

@@ -650,6 +650,12 @@ void begin(const Story &story, State &state) {
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
 
+std::optional<std::uint32_t> earned(const State &state) {
+	constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
+	const auto found = state.scripts.variables.find(kEquity);
+	return found == state.scripts.variables.end() ? std::nullopt : std::optional(found->second);
+}
+
 void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded) {
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground, sounded);

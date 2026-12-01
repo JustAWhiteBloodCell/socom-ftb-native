@@ -190,10 +190,22 @@ struct Menus {
 	}
 
 	// Goes on with the campaign of a file, and keeps it there from now on.
+	// An old one that something else will take the place of stays beside it.
+	bool spare(const std::filesystem::path &of, bool whatever) {
+		const auto done = apps::setAside(of, whatever);
+		if (!done) {
+			std::fprintf(stderr, "the old campaign cannot be put aside: %s. What is played now is not kept\n", done.error().c_str());
+		}
+		return done.has_value();
+	}
+
 	void keep(const std::filesystem::path &in, const std::filesystem::path &older, const std::string &of) {
 		auto before = options.fresh ? std::optional<apps::Campaign>{} : apps::readCampaign(in, older, of);
 		if (!before) {
 			std::fprintf(stderr, "the campaign of %s: %s. What is played now is not kept\n", in.string().c_str(), before.error().c_str());
+			return;
+		}
+		if (!spare(in, options.fresh)) {
 			return;
 		}
 		file = in;
@@ -223,9 +235,9 @@ struct Menus {
 		}
 	}
 
-	void finish(apps::MenuProgram::Over how) {
+	void finish(apps::MenuProgram::Over how, std::optional<std::uint32_t> equity = std::nullopt) {
 		empty = 0;
-		program.finish(how, state);
+		program.finish(how, state, equity);
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {
@@ -371,7 +383,7 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 }
 
 // Runs the program that plays missions, which is beside this one, until it ends: how the mission did.
-std::expected<apps::MenuProgram::Over, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes) {
+std::expected<apps::MenuProgram::Over, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result) {
 	const char *base = SDL_GetBasePath();
 	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
 #ifdef _WIN32
@@ -383,6 +395,8 @@ std::expected<apps::MenuProgram::Over, std::string> runMission(const std::string
 		words.emplace_back(name);
 		words.push_back(std::to_string(std::lround(value * 100)));
 	}
+	words.emplace_back("--result");
+	words.push_back(result.string());
 	if (!options.sound) {
 		words.emplace_back("--no-sound");
 	}
@@ -563,10 +577,16 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 		const auto place = assets::findMission(tree, **started);
-		const auto over = place ? runMission(*place, settings, *options, volumes(menus)) : std::unexpected(place.error().message);
+		// What it hands back, which is of this mission only.
+		const auto result = *directory / "mission.result";
+		std::error_code ignored;
+		std::filesystem::remove(result, ignored);
+		const auto over = place ? runMission(*place, settings, *options, volumes(menus), result) : std::unexpected(place.error().message);
 		if (!over) {
 			std::fprintf(stderr, "%s\n", over.error().c_str());
 		}
-		menus.finish(over.value_or(apps::MenuProgram::Over::Left));
+		const auto back = apps::readResult(result);
+		menus.finish(over.value_or(apps::MenuProgram::Over::Left), back ? std::optional(back->equity) : std::nullopt);
+		menus.store();
 	}
 }

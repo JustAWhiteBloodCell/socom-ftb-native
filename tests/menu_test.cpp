@@ -26,7 +26,7 @@ void check(bool ok, const std::string &what) {
 void testVariables() {
 	MenuProgram program;
 	check(!program.get("loc_x") && !program.get("valve") && !program.get("Valve_x"), "the movie's own");
-	check(!program.set("loc_x", 1.0) && program.values().size() == 8, "and not kept");
+	check(!program.set("loc_x", 1.0) && program.values().size() == 7, "and not kept");
 	check(program.get("valve_x") == ui::Value{0.0} && program.get("uivar_x") == ui::Value{std::string{}}, "nothing yet");
 	check(program.set("valve_x", 3.0) && program.get("valve_x") == ui::Value{3.0}, "kept");
 	check(program.get("uivar_MUSIC_VOLUME") == ui::Value{85.0}, "an option");
@@ -225,6 +225,17 @@ void testMap() {
 	program.finish(MenuProgram::Over::Left, open);
 	check(program.get("valve_ui_mission_over") == ui::Value{4.0} && program.get("valve_gv_MissionNum") == ui::Value{23.0}, "and from one with");
 	check(program.get("valve_MissionRedeploy") == ui::Value{0.0}, "not again");
+	check(program.get("game_playerCE") == ui::Value{0.0} && info("earnedCE").empty(), "nothing earned yet");
+	program.finish(MenuProgram::Over::Lost, open, 100);
+	check(program.get("game_playerCE") == ui::Value{0.0} && info("earnedCE").empty(), "nor in one that is lost");
+	program.finish(MenuProgram::Over::Won, open, 100);
+	program.finish(MenuProgram::Over::Won, open, 30);
+	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE") == "30" && program.campaign().equity == 130, "command equity");
+	program.finish(MenuProgram::Over::Won, open);
+	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE").empty(), "not known");
+	program.finish(MenuProgram::Over::Won, open, 0xFFFFFFFF);
+	check(program.get("game_playerCE") == ui::Value{16777215.0}, "no more than so much");
+
 	program.finish(MenuProgram::Over::Lost, open);
 	check(program.get("valve_ui_mission_over") == ui::Value{2.0}, "and one that is lost");
 
@@ -240,8 +251,8 @@ void testMap() {
 	program.call("OpsMap_SetMission", "Two 1");
 	program.call("game_LaunchCurrentMission", "");
 	check(program.takeStarted() == formats::nameHash("Two"), "it is started");
-	program.finish(MenuProgram::Over::Won, open);
-	check(program.get("valve_MissionRedeploy") == ui::Value{1.0}, "again");
+	program.finish(MenuProgram::Over::Won, open, 50);
+	check(program.get("valve_MissionRedeploy") == ui::Value{1.0} && info("earnedCE").empty(), "again, for nothing");
 	apps::Campaign all = program.campaign();
 	for (const char *name : {"One", "Two", "Three"}) {
 		all.regions[formats::nameHash(name)] = 2;

@@ -138,7 +138,7 @@ MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) 
 			scripts_.set(one.name, one.value);
 		}
 	}
-	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"game_playerCE", 0.0}};
+	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}};
 	for (const auto &[name, value] : kOptions) {
 		values_.insert_or_assign(std::string(name), value);
 	}
@@ -180,7 +180,14 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	}
 }
 
-void MenuProgram::finish(Over how, ui::SessionState &menus) {
+void MenuProgram::finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity) {
+	constexpr std::uint32_t kMostEquity = 0xFFFFFF;
+	earned_.reset();
+	if (how == Over::Won && equity && !list_.open) {
+		earned_ = std::min(*equity, kMostEquity - equity_);
+		equity_ += *earned_;
+	}
+
 	const auto mission = map_.missions.find(chosen());
 	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
 	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
@@ -195,6 +202,8 @@ void MenuProgram::finish(Over how, ui::SessionState &menus) {
 Campaign MenuProgram::campaign() const {
 	Campaign out;
 	out.regions = regions_;
+	out.equity = equity_;
+	out.place = map_.now;
 	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
 		if (one.kept) {
 			out.variables[one.name] = scripts_.variable(one.name);
@@ -211,6 +220,8 @@ Campaign MenuProgram::campaign() const {
 void MenuProgram::resume(const Campaign &campaign) {
 	regions_ = campaign.regions;
 	list_ = {};
+	equity_ = campaign.equity;
+	map_.now = map_.before = campaign.place;
 	// Only what is kept by this disc and what is an option, whatever the file has.
 	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
 		if (const auto found = campaign.variables.find(one.name); one.kept && found != campaign.variables.end()) {
@@ -234,6 +245,12 @@ std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	constexpr std::string_view kList = "ListMission_";
 	if (name.starts_with(kList)) {
 		return getList(name.substr(kList.size()));
+	}
+	if (name == "game_playerCE") {
+		return static_cast<double>(equity_);
+	}
+	if (name == "MissionInfo_earnedCE" && earned_) {
+		return static_cast<double>(*earned_);
 	}
 	if (auto value = getMap(name)) {
 		return value;

@@ -70,6 +70,9 @@ enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 
 [[nodiscard]] std::uint32_t value(const State &state, std::uint32_t variable);
 
+// The command equity that was earned until now, if it is counted. docs/re/ui-missions.md
+[[nodiscard]] std::optional<std::uint32_t> earned(const State &state);
+
 // A region by its number, or nothing.
 [[nodiscard]] const formats::Regions::Region *regionOf(const Story &story, std::uint32_t number);
 [[nodiscard]] bool inRegion(const Story &story, std::uint32_t number, const Vector &position);

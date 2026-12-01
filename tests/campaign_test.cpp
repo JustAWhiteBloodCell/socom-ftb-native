@@ -1,4 +1,6 @@
 // What of the menus stays.
+#include <zlib.h>
+
 #include <cstdio>
 #include <fstream>
 #include <limits>
@@ -22,7 +24,7 @@ void check(bool ok, const std::string &what) {
 
 const std::string kDisc = "TEST-00001";
 
-Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}}; }
+Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3}; }
 
 void testBytes() {
 	const auto bytes = apps::saveCampaign(some(), kDisc);
@@ -42,6 +44,18 @@ void testBytes() {
 	auto version = bytes;
 	version[4] = std::byte{9};
 	check(apps::loadCampaign(version, kDisc).error().contains("version"), "another version");
+	// The first version had less.
+	auto first = bytes;
+	first.resize(first.size() - 12);
+	first[4] = std::byte{1};
+	const auto sum = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(first.data()), first.size()));
+	for (unsigned i = 0; i < 4; ++i) {
+		first.push_back(static_cast<std::byte>(sum >> (8 * i)));
+	}
+	Campaign less = some();
+	less.equity = less.place = 0;
+	const auto upgraded = apps::loadCampaign(first, kDisc);
+	check(upgraded && *upgraded == less, "of the first version");
 	auto longer = bytes;
 	longer.push_back(std::byte{0});
 	check(!apps::loadCampaign(longer, kDisc), "longer");
@@ -51,6 +65,9 @@ void testBytes() {
 	bad = some();
 	bad.options[std::string(65, 'x')] = 1;
 	check(!apps::loadCampaign(apps::saveCampaign(bad, kDisc), kDisc), "a long name");
+	bad = some();
+	bad.equity = 0x1000000;
+	check(!apps::loadCampaign(apps::saveCampaign(bad, kDisc), kDisc), "too much");
 	bad = some();
 	for (std::uint32_t i = 0; i < 5000; ++i) {
 		bad.regions[i] = 1;
@@ -87,6 +104,24 @@ void testFile() {
 	const auto newer = apps::readCampaign(below, directory / "older", kDisc);
 	check(newer && *newer && **newer == Campaign{} && std::filesystem::exists(directory / "older"), "and not again");
 	check(!apps::writeCampaign(file / "campaign.save", some(), kDisc), "nowhere to write");
+	// What is there is put aside, each under a name of its own.
+	const auto mine = directory / "mine.save";
+	check(apps::setAside(mine, true).has_value() && !std::filesystem::exists(directory / "mine.save.old1"), "nothing to put aside");
+	check(apps::writeCampaign(mine, some(), kDisc).has_value() && apps::setAside(mine, false).has_value() && !std::filesystem::exists(directory / "mine.save.old1"), "one of this version stays");
+	check(apps::setAside(mine, true).has_value() && apps::setAside(mine, true).has_value(), "asked for");
+	const auto second = apps::readCampaign(directory / "mine.save.old2", kDisc);
+	check(std::filesystem::exists(directory / "mine.save.old1") && second && *second && **second == some() && std::filesystem::exists(mine), "copied twice");
+	std::ofstream(mine, std::ios::binary) << "short";
+	check(apps::setAside(mine, false).has_value() && std::filesystem::exists(directory / "mine.save.old3"), "what is anything else is put aside too");
+
+	const auto result = directory / "result";
+	check(!apps::readResult(result), "no result");
+	check(apps::writeResult(result, {280}).has_value() && apps::readResult(result) == apps::MissionResult{280}, "a result");
+	for (const std::string text : {"", "equity 5\n", "socom-me mission result 1\nequity 5", "socom-me mission result 1\nequity -5\n", "socom-me mission result 1\nequity 16777216\n", "socom-me mission result 1\nequity \n",
+								   "socom-me mission result 1\nequity 5\nmore\n", "socom-me mission result 2\nequity 5\n"}) {
+		std::ofstream(result, std::ios::binary) << text;
+		check(!apps::readResult(result), "not a result: " + text);
+	}
 	std::filesystem::remove_all(directory);
 }
 

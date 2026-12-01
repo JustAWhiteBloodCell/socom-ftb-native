@@ -2,7 +2,9 @@
 
 #include <zlib.h>
 
+#include <array>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -12,7 +14,8 @@ namespace socom::apps {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2, kFirstVersion = 1;  // the first had neither equity nor place
+constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
 
 void put(std::vector<std::byte> &out, std::uint64_t value, std::size_t size) {
@@ -104,6 +107,8 @@ std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string 
 		put(out, name);
 		put(out, std::bit_cast<std::uint64_t>(value), 8);
 	}
+	put(out, campaign.equity, 4);
+	put(out, campaign.place, 4);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -116,7 +121,8 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 	// Before the checksum: one of another version is whole, only not for this program.
 	Reader in(bytes.first(bytes.size() - 4));
 	in.number(4);
-	if (const std::uint64_t version = in.number(4); version != kVersion) {
+	const std::uint64_t version = in.number(4);
+	if (version < kFirstVersion || version > kVersion) {
 		return std::unexpected("saved by version " + std::to_string(version) + ", this is " + std::to_string(kVersion));
 	}
 	if (Reader(bytes.last(4)).number(4) != checksum(bytes.first(bytes.size() - 4))) {
@@ -134,6 +140,11 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 		const double value = std::bit_cast<double>(in.number(8));
 		in.good = in.good && std::isfinite(value) && (out.options.empty() || out.options.rbegin()->first < name);
 		out.options[std::move(name)] = value;
+	}
+	if (version != kFirstVersion) {
+		out.equity = static_cast<std::uint32_t>(in.number(4));
+		out.place = static_cast<std::uint32_t>(in.number(4));
+		in.good = in.good && out.equity <= kMostEquity;
 	}
 	if (!in.good || !in.atEnd()) {
 		return std::unexpected("damaged");
@@ -167,6 +178,31 @@ std::expected<std::optional<Campaign>, std::string> readCampaign(const std::file
 	return found && !*found ? readCampaign(older, disc) : found;
 }
 
+std::expected<void, std::string> setAside(const std::filesystem::path &file, bool whatever) {
+	std::error_code error;
+	if (!std::filesystem::exists(file, error)) {
+		return {};
+	}
+	std::array<char, 8> head{};
+	std::ifstream in(file, std::ios::binary);
+	const bool whole = static_cast<bool>(in.read(head.data(), head.size()));
+	if (!whatever && whole && Reader(std::as_bytes(std::span(head)).subspan(4)).number(4) == kVersion) {
+		return {};
+	}
+	constexpr int kMostOld = 100;
+	for (int i = 1; i <= kMostOld; ++i) {
+		auto old = file;
+		old += ".old" + std::to_string(i);
+		if (std::filesystem::copy_file(file, old, std::filesystem::copy_options::skip_existing, error)) {
+			return {};
+		}
+		if (error) {
+			return std::unexpected(old.string() + ": " + error.message());
+		}
+	}
+	return std::unexpected("there are " + std::to_string(kMostOld) + " old ones beside " + file.string());
+}
+
 std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc) {
 	const std::vector<std::byte> bytes = saveCampaign(campaign, disc);
 	std::error_code error;
@@ -185,6 +221,32 @@ std::expected<void, std::string> writeCampaign(const std::filesystem::path &file
 	}
 	std::filesystem::rename(temporary, file, error);
 	return error ? std::expected<void, std::string>(std::unexpected(error.message())) : std::expected<void, std::string>{};
+}
+
+namespace {
+
+constexpr std::string_view kResult = "socom-me mission result 1\nequity ";
+
+}  // namespace
+
+std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result) {
+	std::ofstream out(file, std::ios::binary);
+	out << kResult << result.equity << '\n';
+	return out.flush() ? std::expected<void, std::string>{} : std::unexpected("cannot write " + file.string());
+}
+
+std::optional<MissionResult> readResult(const std::filesystem::path &file) {
+	std::ifstream in(file, std::ios::binary);
+	std::array<char, 64> bytes{};
+	in.read(bytes.data(), bytes.size());
+	std::string_view text(bytes.data(), static_cast<std::size_t>(in.gcount()));
+	if (!text.starts_with(kResult) || !text.ends_with('\n')) {
+		return std::nullopt;
+	}
+	text = text.substr(kResult.size(), text.size() - kResult.size() - 1);
+	MissionResult out;
+	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out.equity);
+	return error == std::errc{} && end == text.data() + text.size() && out.equity <= kMostEquity ? std::optional(out) : std::nullopt;
 }
 
 }  // namespace socom::apps

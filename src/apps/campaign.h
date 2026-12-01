@@ -22,6 +22,8 @@ struct Campaign {
 	std::map<std::uint32_t, std::uint32_t> regions;    // how far the missions are, by hashes of their names
 	std::map<std::uint32_t, std::uint32_t> variables;  // of scripts, by hashes of their names
 	std::map<std::string, double> options;             // by the names movies have for them
+	std::uint32_t equity = 0;                          // command equity
+	std::uint32_t place = 0;                           // on the map
 	bool operator==(const Campaign &) const = default;
 };
 
@@ -34,7 +36,18 @@ struct Campaign {
 [[nodiscard]] std::expected<std::optional<Campaign>, std::string> readCampaign(const std::filesystem::path &file, const std::string &disc);
 // The same, or what an older file has if there is no such file. The older one stays as it is.
 [[nodiscard]] std::expected<std::optional<Campaign>, std::string> readCampaign(const std::filesystem::path &file, const std::filesystem::path &older, const std::string &disc);
+// Copies a file that is there to a name of its own beside it, before something else takes its place. Without one, or if it is of this version and not asked for, it does nothing.
+[[nodiscard]] std::expected<void, std::string> setAside(const std::filesystem::path &file, bool whatever);
 // Replaces the file at once: it is the old one or the new one. Makes its directory.
 [[nodiscard]] std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc);
+
+// What a mission hands back to the menus when it ends, besides how.
+struct MissionResult {
+	std::uint32_t equity = 0;  // that was earned
+	bool operator==(const MissionResult &) const = default;
+};
+[[nodiscard]] std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result);
+// None if there is no such file, or it is anything else.
+[[nodiscard]] std::optional<MissionResult> readResult(const std::filesystem::path &file);
 
 }  // namespace socom::apps
