@@ -26,8 +26,10 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | | Color: green (00FF00) over 0.3, red (FF0000) under; alpha 153. The limit is between 0.2996 and 0.3008 | confirmed around 0.3; the limit one-off |
 | | After a loss it runs between red and green a few times, some 0.4 s, then settles | confirmed that it does; time one-off |
 | | `health_*` colors of `hud_options` are **not** used for these | one-off |
-| Names, icons, bar at the right | Variables of spinfobox, 1 the player and above, 2 the teammate: `name`, `health` (0 to 1), `stance1` (0 standing, 1 crouching, 2 lying), `aistate2` (1 in the state looked at), `concealment` (a fraction, 1 the faintest) | confirmed by `compare_hud.py`; lying and other states of the AI are guesses |
-| | What concealment depends on | unknown; the engine leaves the bar empty |
+| Names, icons, bar at the right | Variables of spinfobox, 1 the player and above, 2 the teammate: `name`, `health` (0 to 1), `stance1` (0 standing, 1 crouching, 2 lying), `aistate2` (0 for a teammate who stays: told to hold position or cover, or come where they were sent; 1 on the way there, following, and told to fire at will or hold fire: confirmed, `watch_ui_prompts.py`, others unknown), `concealment` (a fraction, 1 the faintest) | confirmed by `compare_hud.py`; lying and other states of the AI are guesses |
+| | Concealment, 1 unless something takes of it, fell to 0.96 running and 0.92 crawling, and back within half a second (one run, second mission); 0 beside enemies who noticed the player | one-off |
+| | It goes to the sum of eight parts, each between two numbers: by a number of the character, by light on them (a byte of their own), by the kind of the cell of the AI's map they are on (kinds 4, 5 and 8 count), by 1 less a fiftieth of their speed, by stance, by a number of the level, and by two more not understood. It is 0 while they have been noticed, and otherwise shown as at least 0.25 | read, none of it tested |
+| | The engine leaves the bar empty | |
 | Names | The callsigns of the mission's MSNv entry (below) | confirmed for the two |
 | Weapon | weaponinfobox: `ammocount`, a text `n/m`, rounds and reserve. `firemode` is 1 for single shots and 3 for bursts, the bit's number in [weapons.md](weapons.md) plus one; so 4 would be automatic (guess) | `n/m` confirmed. Mode: one-off, three changes, by the shape drawn |
 | Reticle | A dot, and four ticks at distance s up, down, left, right, at z -298 (one unit is 1.27 pixels) | confirmed |
@@ -72,7 +74,7 @@ Select opens it. The movie tacmap is the frame; what is in it is not the movie's
 **Texts** (MSNd, [gameplay-missions.md](gameplay-missions.md)): an objective has its title at 0C and a description at 18, a task at 80 and 8C. The list has the first task's where it has one, else the objective's, and adds how many
 of its parts are done if there are more than one (likely: seven of the first mission's are so).
 
-The engine goes to regions, people and areas as above, of several people to restrain to the mean of one set; not to things. That those who are dead or restrained do not count is a guess. It does not count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
+The engine goes to regions, people and areas as above, of several people to restrain to the mean of one set; to the first thing of a set that is not done yet (which of several the game goes to is not known). That those who are dead or restrained do not count is a guess. It does not count parts, and draws areas with one alpha. Stars of done ones are by their textures' names (guess).
 
 ## Pause menu
 
@@ -125,7 +127,7 @@ The engine's menu has up, down and the left list, and the one for places of satc
 
 ## What can be done here
 
-`tools/harness/watch_ui_prompts.py`, 5 of 5, in the third mission. The movie `actions` gets two texts, `hudAction_desc1` and `_desc2`, and `hudAction_actionBack1` and `2` as 1 where there is one (confirmed as
+`tools/harness/watch_ui_prompts.py`, 11 of 11, in the third mission. The movie `actions` gets two texts, `hudAction_desc1` and `_desc2`, and `hudAction_actionBack1` and `2` as 1 where there is one (confirmed as
 far as the first). The numbers of actions are those of 08D3D44C ([gameplay-missions.md](gameplay-missions.md)).
 
 | Finding | Confidence |

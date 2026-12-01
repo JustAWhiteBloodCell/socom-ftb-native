@@ -18,6 +18,9 @@ namespace socom::apps {
 // The hash of the text that says what is offered, or 0. docs/re/ui-hud.md
 [[nodiscard]] std::uint32_t offerText(const sim::Story &story, const sim::State &state, const sim::Offer &offer);
 
+// Where the map goes for an objective, by its place in the story: x and z. docs/re/ui-hud.md
+[[nodiscard]] std::optional<std::array<float, 2>> objectivePlace(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text);
+
 // The HUD of a mission over its picture. Only looks at the state.
 class HudView {
 public:

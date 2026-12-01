@@ -48,6 +48,38 @@ void testOffer() {
 	check(text(Act::Intel, 0) == 77 && text(Act::Intel, 1) == 0 && text(Act::Intel, 3) == 0, "a task's object, if it has one");
 }
 
+void testObjectivePlace() {
+	sim::Story story;
+	story.mission.tasks.resize(3);
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		story.mission.tasks[i].node = 100 + i;
+		story.mission.tasks[i].variable = 200 + i;
+		story.mission.tasks[i].kind = 7;
+	}
+	story.mission.objectives.resize(1);
+	story.mission.objectives[0].sets = {{0, 1}, {2}};
+	story.places[101] = {10, 1, 20};
+	story.places[102] = {30, 1, 40};
+	sim::State state;
+	formats::ObjectiveText text;
+	const auto place = [&] { return apps::objectivePlace(story, state, 0, text); };
+	using Place = std::array<float, 2>;
+	check(!place(), "nothing of it is in the run");
+	state.scripts.set(200, 0);
+	check(!place(), "nor in the level");
+	state.scripts.set(201, 0);
+	state.scripts.set(202, 0);
+	check(place() == Place{10, 20}, "a thing");
+	state.scripts.set(201, 1);
+	check(place() == Place{30, 40}, "then one of another set");
+	state.scripts.set(202, 1);
+	check(!place(), "all are done");
+	text.areas = {1};
+	text.at = {5, 6};
+	check(place() == Place{5, 6}, "what the record says, where it has an area");
+	check(!apps::objectivePlace(story, state, 9, {}), "one that is not there");
+}
+
 void testTumbling() {
 	sim::Thrown one;
 	one.left = sim::rules::kFuse;
@@ -407,6 +439,7 @@ void testOverlay() {
 int main() {
 	testOver();
 	testOffer();
+	testObjectivePlace();
 	testTumbling();
 	testChoose();
 	testStanding();

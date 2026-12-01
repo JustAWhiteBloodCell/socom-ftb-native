@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check what the prompt of an action says (docs/re/ui-hud.md). Takes an FTB2 ISO, its extracted files, and a state of the third mission's start.
+"""Check what the prompt of an action says, and the teammate's state (docs/re/ui-hud.md). Takes an FTB2 ISO, its extracted files, and a state of the third mission's start.
 
 The text is read where the movie `actions` gets it, and compared by the hash of what the disc's table has; no text is printed or kept here.
 """
@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 from psp import launch
-from watch_gameplay_common import Claims
+from watch_gameplay_common import Claims, u32
 from watch_gameplay_ranges import PLANT, RESTRAIN, SHOWN, Bench
 
 sys.dont_write_bytecode = True
@@ -19,6 +19,9 @@ from check_ui_text import Texts  # noqa: E402
 
 SAID = SHOWN - 0x100  # where the text is, and a word later whether there is one
 RESTRAIN_TEXT = 0x5D720EE2
+FOLLOWS = 0x08D3CD64  # what the movie `spinfobox` gets as aistate2
+ORDERS = {"fire at will": (("left", "left", "cross"), 1), "hold fire": (("left", "left", "down", "cross"), 1), "hold position": (("left", "left", "down", "down", "down", "cross"), 0),
+          "move": (("up", "cross"), 0), "cover": (("down", "cross"), 0)}
 MARK = b"{Sq} "
 
 
@@ -56,7 +59,30 @@ def main(disc, directory, state):
             claims.check(text.startswith(MARK) and text != charge and not same, f"a charge has words of its own, which no text of the table is ({len(same)})")
         else:
             claims.check(False, "no charge was found")
+        for name, (presses, want) in ORDERS.items():
+            bench.again()
+            psp.run_for(500_000)
+            before = u32(psp, FOLLOWS)
+            for button in ("circle", *presses):
+                tap(psp, button)
+            psp.run_for(2_000_000)
+            held = u32(psp, FOLLOWS)
+            if name == "move":
+                claims.check(held == 1, "on the way it is 1")
+                for _ in range(20):
+                    psp.run_for(700_000)
+                held = u32(psp, FOLLOWS)
+            for button in ("circle", "left", "left", "down", "down", "cross"):
+                tap(psp, button)
+            psp.run_for(2_000_000)
+            claims.check((before, held, u32(psp, FOLLOWS)) == (1, want, 1), f"the teammate's state is 1, after {name} {held}, after follow 1")
     return claims.done()
+
+
+def tap(psp, button):
+    for down, us in ((True, 120_000), (False, 350_000)):
+        psp.client.call("input.buttons.send", buttons={button: down})
+        psp.run_for(us)
 
 
 if __name__ == "__main__":

@@ -89,53 +89,6 @@ std::optional<Place> middle(const std::vector<Place> &places) {
 	return Place{sum[0] / count, sum[1] / count};
 }
 
-// Where the map goes for an objective, docs/re/ui-hud.md. Of things that are no people nothing is known.
-std::optional<Place> placeOf(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text) {
-	constexpr std::uint32_t kTake = 2, kRestrain = 3, kKill = 11, kBeThere = 12;
-	const auto people = [&](const std::vector<std::size_t> &groups) {
-		std::vector<Place> places;
-		for (const sim::Person &person : state.people) {
-			if (person.health > 0 && !person.restrained && std::ranges::contains(groups, person.group)) {
-				places.push_back({person.position[0], person.position[2]});
-			}
-		}
-		return middle(places);
-	};
-	const auto &objectives = story.mission.objectives;
-	for (const auto &set : number < objectives.size() ? std::span(objectives[number].sets) : std::span<const std::vector<std::size_t>>{}) {
-		std::vector<Place> places;
-		const auto add = [&](const std::optional<Place> &place) {
-			if (place) {
-				places.push_back(*place);
-			}
-		};
-		for (const std::size_t one : set) {
-			const formats::Mission::Task &task = story.mission.tasks[one];
-			if (task.kind == kTake || task.kind == kRestrain) {
-				add(people({task.group}));
-			} else if (task.kind == kKill) {
-				for (const std::size_t area : task.areas) {
-					add(people(story.mission.areas[area].groups));
-				}
-			} else if (task.kind == kBeThere) {
-				for (const std::uint32_t region : task.regions) {
-					if (const auto *found = sim::regionOf(story, region); found != nullptr && found->map < story.regions.maps.size()) {
-						const auto &low = story.regions.maps[found->map].low;
-						const auto along = [&](std::size_t k, std::size_t axis) {
-							return low[axis] + (static_cast<float>(found->first[k]) + static_cast<float>(found->across[k]) / 2) * formats::Regions::kCell;
-						};
-						places.push_back({along(0, 0), along(1, 2)});
-					}
-				}
-			}
-		}
-		if (const auto place = middle(places)) {
-			return place;
-		}
-	}
-	return text.areas.empty() ? std::nullopt : std::optional(text.at);
-}
-
 }  // namespace
 
 std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store store, assets::Library &library, const std::string &level) {
@@ -270,6 +223,61 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	return static_cast<Order>(*which);
 }
 
+std::optional<std::array<float, 2>> objectivePlace(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text) {
+	constexpr std::uint32_t kTake = 2, kRestrain = 3, kKill = 11, kBeThere = 12;
+	const auto people = [&](const std::vector<std::size_t> &groups) {
+		std::vector<Place> places;
+		for (const sim::Person &person : state.people) {
+			if (person.health > 0 && !person.restrained && std::ranges::contains(groups, person.group)) {
+				places.push_back({person.position[0], person.position[2]});
+			}
+		}
+		return middle(places);
+	};
+	const auto &objectives = story.mission.objectives;
+	for (const auto &set : number < objectives.size() ? std::span(objectives[number].sets) : std::span<const std::vector<std::size_t>>{}) {
+		std::vector<Place> places;
+		const auto add = [&](const std::optional<Place> &place) {
+			if (place) {
+				places.push_back(*place);
+			}
+		};
+		for (const std::size_t one : set) {
+			const formats::Mission::Task &task = story.mission.tasks[one];
+			if (task.kind == kTake || task.kind == kRestrain) {
+				add(people({task.group}));
+			} else if (task.kind == kKill) {
+				for (const std::size_t area : task.areas) {
+					add(people(story.mission.areas[area].groups));
+				}
+			} else if (task.kind == kBeThere) {
+				for (const std::uint32_t region : task.regions) {
+					if (const auto *found = sim::regionOf(story, region); found != nullptr && found->map < story.regions.maps.size()) {
+						const auto &low = story.regions.maps[found->map].low;
+						const auto along = [&](std::size_t k, std::size_t axis) {
+							return low[axis] + (static_cast<float>(found->first[k]) + static_cast<float>(found->across[k]) / 2) * formats::Regions::kCell;
+						};
+						places.push_back({along(0, 0), along(1, 2)});
+					}
+				}
+			}
+		}
+		// Of things, the first that still has to be done.
+		for (const std::size_t one : places.empty() ? set : std::vector<std::size_t>{}) {
+			const formats::Mission::Task &task = story.mission.tasks[one];
+			const auto node = story.places.find(task.node);
+			if (task.node != 0 && node != story.places.end() && state.scripts.variables.contains(task.variable) && sim::value(state, task.variable) == 0) {
+				places.push_back({node->second[0], node->second[2]});
+				break;
+			}
+		}
+		if (const auto place = middle(places)) {
+			return place;
+		}
+	}
+	return text.areas.empty() ? std::nullopt : std::optional(text.at);
+}
+
 std::uint32_t offerText(const sim::Story &story, const sim::State &state, const sim::Offer &offer) {
 	const auto ofObject = [&](const formats::Usable &one) -> std::uint32_t {
 		if (one.how == 0) {
@@ -352,7 +360,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		}
 		const auto text = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
 		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
-									seen.story != nullptr ? placeOf(*seen.story, state, i, objectives_[i]) : std::nullopt});
+									seen.story != nullptr ? objectivePlace(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
 	path_ = seen.path;
 	marks_.clear();
@@ -365,7 +373,9 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	facts.over = seen.over;
 	facts.yaw = state.player.yaw;
 	if (mate != nullptr) {
-		facts.mate = {name(mate->type), mate->health, static_cast<int>(mate->stance), hud::kNotKnown};
+		// Their icon is whether they go, after the player or where they were sent, rather than stay.
+		const bool away = mate->mind.stays && !mate->mind.sent && mate->mind.plants == 0;
+		facts.mate = {name(mate->type), mate->health, away ? 0 : 1, hud::kNotKnown};
 		facts.toMate = {mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
 	}
 	auto drawn = hud_->step(state_, facts, seen.buttons);

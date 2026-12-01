@@ -19,7 +19,7 @@ inline constexpr float kNotKnown = -1;
 struct Who {
 	std::string name;
 	float health = 1;   // 0 to 1
-	int posture = 0;    // the icon
+	int posture = 0;    // the icon: the player's stance, or 1 for a teammate who does not stay where they are
 	float hidden = kNotKnown;  // how well, 0 to 1
 	bool operator==(const Who &) const = default;
 };
