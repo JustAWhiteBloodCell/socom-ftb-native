@@ -412,7 +412,10 @@ void testModel() {
 	// (20, 21, 22) becomes (2*22 + 100, 2*21 + 200, -2*20 + 300).
 	check(moved.vertices[5].position == std::array{144.0f, 242.0f, 260.0f}, "placed position");
 	check(moved.vertices[5].color == std::array<std::uint8_t, 4>{1, 0, 0, 255} && moved.vertices[4].color == std::array<std::uint8_t, 4>{0, 0, 0, 255}, "placed color");
-	check(moved.batches.size() == 2 && moved.batches[1].first == 3, "placed batch");
+	check(moved.batches.size() == 2 && moved.batches[1].first == 3 && !moved.batches[1].cut, "placed batch");
+	placement.cut = true;
+	convert::append(moved, placed, *formats::parseMesh(placed), placement);
+	check(moved.batches.size() == 3 && !moved.batches[0].cut && moved.batches[2].cut, "only its own batches are cut");
 
 	// Two bones: one moves by 100, the other by 10. Weights are 128ths and need not add up.
 	Bytes jointed = makeMesh({{0x40003}, 0, true, true});

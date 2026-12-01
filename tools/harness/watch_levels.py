@@ -20,6 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
 from check_levels import PLACEMENT, cells, composed, entries, node_lists, parts, regions, tree, word, words, world  # noqa: E402
 
 BLOCK_START, VERTEX_TYPE, VIEW_INDEX, VIEW, AMBIENT, PRIM, SCREEN = 0x20, 0x12, 0x3C, 0x3D, 0x5C, 0x04, 0x800000
+ALPHA_TEST, AMBIENT_ALPHA = 0xDB, 0x5D
 
 
 def float24(argument):
@@ -112,7 +113,7 @@ def main(disc, directory, state):
         psp.run_to(ENQUEUE)
         start = psp.register("a0")
         psp.run_for(60_000)
-        found = list(draws(psp, start))
+        found = list(draws(psp, start, True))
     listed, placements, drawn = set(), collections.defaultdict(list), set()
     for region in regions(entry, at):
         own = cells(entry, region)
@@ -121,7 +122,7 @@ def main(disc, directory, state):
         for i in range(sum(c[6] for c in own)):
             where = region + placement_at + PLACEMENT * i
             matrix = struct.unpack_from("<16f", entry, where)
-            placements[word(entry, where + 0x40)].append((matrix, word(entry, where + 0x44)))
+            placements[word(entry, where + 0x40)].append((matrix, word(entry, where + 0x44), entry[where + 0x4C]))
     nodes, on_nodes = tree(entry, at), collections.defaultdict(list)
     for node in nodes:
         for mesh in words(entry, *node_lists(entry, node)[1]):
@@ -133,29 +134,39 @@ def main(disc, directory, state):
             node = nodes[node]
         return node is None
 
-    order = sorted(meshes)
+    order, tests = sorted(meshes), collections.Counter()
 
     def mesh_of(block):
         inside = 0 <= block - base < len(entry)
         return order[bisect.bisect_right(order, block - base) - 1] if inside else None
 
     # Of listed meshes only: a character has many pieces and so many draws.
-    camera = collections.Counter(view for block, view, _ in found if mesh_of(block) in listed).most_common(1)[0][0]
-    for block, view, ambient in found:
+    camera = collections.Counter(view for block, view, _, _ in found if mesh_of(block) in listed).most_common(1)[0][0]
+    for block, view, ambient, last in found:
+        # Until the first is set in the list, it is what was set before it.
+        test = last.get(ALPHA_TEST)
         mesh = mesh_of(block)
         if mesh is None:
             continue
         rows, position = without_camera(view, camera)
+        if mesh not in placements and test is not None:
+            seen["alpha tests of other meshes"] += 1
+            wrong["alpha tests of other meshes"] += test != 0xFF0006
         if mesh in listed:
             seen["listed meshes"] += 1
             wrong["listed meshes"] += view != camera
         elif mesh in placements:
             seen["placed meshes"] += 1
-            near = [(m, c) for m, c in placements[mesh] if all(abs(a - b) < 0.5 for a, b in zip(m[12:15], position))]
-            exact = [(m, c) for m, c in near if all(abs(m[4 * j + i] - rows[j][i]) < 1e-3 for j in range(3) for i in range(3))]
+            near = [(m, c, flags) for m, c, flags in placements[mesh] if all(abs(a - b) < 0.5 for a, b in zip(m[12:15], position))]
+            exact = [(m, c, flags) for m, c, flags in near if all(abs(m[4 * j + i] - rows[j][i]) < 1e-3 for j in range(3) for i in range(3))]
             wrong["placed meshes"] += not exact
             if exact:
                 color = exact[0][1]
+                # One that fades has a smaller alpha, and then not the greater test.
+                cut = exact[0][2] & 4 and last.get(AMBIENT_ALPHA) == 0xFF
+                seen["alpha tests of placed meshes"] += 1
+                wrong["alpha tests of placed meshes"] += test != (0xFFC406 if cut else 0xFF0006)
+                tests[exact[0][2] & 255, last.get(AMBIENT_ALPHA), test >> 8 & 255 if test is not None else None] += 1
                 seen["placement colors"] += 1
                 wrong["placement colors"] += ambient != ((color & 255) << 16 | color & 0xFF00 | color >> 16 & 255)
         else:
@@ -171,8 +182,10 @@ def main(disc, directory, state):
                 wrong["node colors"] += ambient not in [(c & 255) << 16 | c & 0xFF00 | c >> 16 & 255 for c in color]
                 drawn |= set(exact)
     print(f"{name}, {len(found)} draws")
-    for what in ("listed meshes", "placed meshes", "placement colors", "meshes of nodes", "nodes drawn are shown", "node colors"):
+    for what in ("listed meshes", "placed meshes", "placement colors", "alpha tests of placed meshes", "alpha tests of other meshes", "meshes of nodes", "nodes drawn are shown", "node colors"):
         print(f"  {what}: {seen[what] - wrong[what]} of {seen[what]}")
+    for (flags, alpha, least), n in sorted(tests.items(), key=str):
+        print(f"  reported: byte 4C {flags:02X}, ambient alpha {alpha:02X}, drawn above {least}: {n}")
     changed = sum(word(entry, n + 0x98) & 1 != word(ram, base - USER_RAM + n + 0x98) & 1 for n in nodes)
     print(f"  reported: {len(drawn)} different nodes drawn; the game changed the shown bit of {changed} of {len(nodes)} nodes")
     return 0 if seen["placed meshes"] and seen["listed meshes"] and not sum(wrong.values()) else 1

@@ -17,7 +17,7 @@ namespace {
 
 // The same as shaders/, for what OpenGL 3.3 takes. Its depth goes from -1 to 1. Rows go upwards in its images, and so do its clip
 // coordinates, so a picture comes out with its first row the uppermost without turning anything, only seen from behind.
-constexpr const char *kHead = "#version 330 core\n", *kDiscards = "#define DISCARD_CLEAR\n", *kBodies = "#define BODIES\n";
+constexpr const char *kHead = "#version 330 core\n", *kDiscards = "#define DISCARDS\n", *kBodies = "#define BODIES\n";
 constexpr const char *kVertexCode = R"(layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 color;
 layout(location = 2) in vec2 uv;
@@ -77,11 +77,14 @@ in vec2 passedUv;
 in float seen;
 uniform sampler2D image;
 uniform vec3 fogColor;
+#ifdef DISCARDS
+uniform float leastAlpha;
+#endif
 out vec4 outColor;
 void main() {
 	outColor = passedColor * texture(image, passedUv);
-#ifdef DISCARD_CLEAR
-	if (outColor.a < 0.5 / 255.0) {
+#ifdef DISCARDS
+	if (outColor.a < leastAlpha) {
 		discard;
 	}
 #endif
@@ -225,8 +228,8 @@ std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevic
 		return std::unexpected(done.error());
 	}
 	for (const bool bodies : {false, true}) {
-		for (const bool discards : {false, true}) {
-			if (auto done = made->makeProgram(made->programs_[bodies][discards], bodies, discards); !done) {
+		for (std::size_t discard = 0; discard < kLeastAlpha.size(); ++discard) {
+			if (auto done = made->makeProgram(made->programs_[bodies][discard], bodies, kLeastAlpha[discard]); !done) {
 				return std::unexpected(done.error());
 			}
 		}
@@ -293,11 +296,11 @@ std::expected<void, Error> GlRenderer::makeImages() {
 	return good ? noErrors(gl, "images") : failed("images that cannot be drawn into");
 }
 
-std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool bodies, bool discards) {
+std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool bodies, float leastAlpha) {
 	const GlFunctions &gl = device_->gl();
 	program.name = gl.CreateProgram();
 	const std::array<const char *, 3> vertex{kHead, bodies ? kBodies : "", kVertexCode};
-	const std::array<const char *, 3> fragment{kHead, discards ? kDiscards : "", kFragmentCode};
+	const std::array<const char *, 3> fragment{kHead, leastAlpha > 0 ? kDiscards : "", kFragmentCode};
 	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, std::span<const char *const>(vertex)}, std::pair{GL_FRAGMENT_SHADER, std::span<const char *const>(fragment)}}) {
 		const GLuint shader = gl.CreateShader(static_cast<GLenum>(kind));
 		gl.ShaderSource(shader, static_cast<GLsizei>(code.size()), code.data(), nullptr);
@@ -323,8 +326,11 @@ std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool bodies
 	program.uvShift = gl.GetUniformLocation(program.name, "uvShift");
 	program.fogColor = gl.GetUniformLocation(program.name, "fogColor");
 	program.body = gl.GetUniformLocation(program.name, "body");
+	gl.UseProgram(program.name);
+	if (leastAlpha > 0) {
+		gl.Uniform1f(gl.GetUniformLocation(program.name, "leastAlpha"), leastAlpha);
+	}
 	if (bodies) {
-		gl.UseProgram(program.name);
 		gl.Uniform1i(gl.GetUniformLocation(program.name, "rows"), 1);
 	}
 	return noErrors(gl, "program");
@@ -498,8 +504,8 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 		const Material *last = before != nullptr ? &before->material : nullptr;
 		const bool bodies = batch.geometry != nullptr && batch.geometry->rows() != 0;
 		const bool wereBodies = before != nullptr && before->geometry != nullptr && before->geometry->rows() != 0;
-		const Program &program = programs_[bodies][material.discardClear];
-		const bool otherProgram = last == nullptr || last->discardClear != material.discardClear || bodies != wereBodies;
+		const Program &program = programs_[bodies][static_cast<std::size_t>(material.discard)];
+		const bool otherProgram = last == nullptr || last->discard != material.discard || bodies != wereBodies;
 		if (before == nullptr || before->geometry != batch.geometry) {
 			gl.BindVertexArray(batch.geometry != nullptr ? static_cast<const GlGeometry &>(batch.geometry->data()).array : array_);
 		}

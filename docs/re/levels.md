@@ -79,8 +79,16 @@ The cells' ranges follow each other, so they use up both lists in order (confirm
 | 40 | Offset of a mesh of the part | confirmed |
 | 44 | Color, alpha red green blue from the high byte; becomes the ambient light | confirmed |
 | 48 | FFFFFFFF, or a small number | unknown |
-| 4C | Low byte varies; the rest is leftovers | unknown |
+| 4C | Byte: 01, 05, 0D, 15 or 1D. Bit 2: only alphas above 196 are drawn, see below. The other bits are unknown | confirmed |
+| 4D-4F | Leftovers | likely |
 | 50-5F | Unknown | unknown |
+
+**Alpha test.** Pixels of a placement with bit 2 are drawn if their alpha is greater than C4 (196) of 255; those of one without
+it, of listed meshes and of nodes if it is greater than 0 (confirmed, all 2,808 draws of placements and 3,265 of others in one frame each of four missions,
+`watch_levels.py`; where the list had not set the test yet it was left out). 4,215 of the 6,749 have the bit. Placements that the game fades, seen as an ambient alpha below FF,
+have the test of 0: 12 draws of one mesh, with byte 0D, in the frame of one of the missions (likely). On the disc the alpha of
+every placement's color is FF (confirmed); what fades which of them, and how far, is unknown. 15 was not seen drawn. It matters as textures of plants have faint pixels all over: one of a bush
+has an alpha of 6 in 3,992 of its 8,192, which would else hide what is drawn after it (one-off).
 
 There are 6,749 on the disc, 6,065 of them pure rotations, the rest scaled or sheared, none mirrored. No mesh is
 listed twice. **Every mesh of a level is exactly one of listed, placed or on a node**: 3,815, 611 and 835 (confirmed,

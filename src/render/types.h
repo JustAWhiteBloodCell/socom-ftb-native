@@ -73,6 +73,10 @@ struct Sampling {
 // How a color is combined with what is already drawn. Alpha scales the color in Mix, Add and Subtract.
 enum class Blend { None, Mix, Add, Subtract, AddPlain };
 
+// Pixels that are skipped, by their alpha: with none of it, or with no more than 196 of 255.
+enum class Discard { Nothing, Clear, Faint };
+inline constexpr std::array<float, 3> kLeastAlpha{0, 0.5f / 255, 196.5f / 255};  // that is drawn. Pictures have 8 bits of it.
+
 struct Material {
 	const Texture *texture = nullptr;  // none: plain vertex colors. Made by the renderer that draws the scene.
 	Blend blend = Blend::None;
@@ -80,7 +84,7 @@ struct Material {
 	bool writeDepth = true;
 	bool fogged = false;        // by the scene's fog
 	std::array<float, 2> uvShift{};  // added to the texture coordinates
-	bool discardClear = false;  // skip pixels whose alpha is 0
+	Discard discard = Discard::Nothing;
 	bool flat = false;  // positions are clip coordinates already: the scene's transform is not used
 	bool operator==(const Material &) const = default;
 };

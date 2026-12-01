@@ -280,14 +280,15 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
 	// A shader that can discard keeps the card from dropping what is hidden before it is shaded, so there is one that cannot.
-	const VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
-	VkBool32 discards = VK_FALSE;
-	const VkSpecializationInfo special{1, &entry, sizeof(discards), &discards};
+	const VkSpecializationMapEntry entry{0, 0, sizeof(float)};
+	float least = 0;
+	const VkSpecializationInfo special{1, &entry, sizeof(least), &least};
 	stages[1].pSpecializationInfo = &special;
 	constexpr std::size_t kBlends = 5;
-	for (std::size_t i = 0; i < kBlends * 2 * pipelines_.size(); ++i) {
-		const bool bodies = i >= 2 * kBlends;
-		discards = i / kBlends % 2 != 0 ? VK_TRUE : VK_FALSE;
+	for (std::size_t i = 0; i < kBlends * kLeastAlpha.size() * pipelines_.size(); ++i) {
+		const bool bodies = i >= kLeastAlpha.size() * kBlends;
+		const std::size_t discard = i / kBlends % kLeastAlpha.size();
+		least = kLeastAlpha[discard];
 		const auto mode = static_cast<Blend>(i % kBlends);
 		stages[0].module = bodies ? body->get() : vertex->get();
 		input.pVertexBindingDescriptions = &bindings[bodies];
@@ -306,7 +307,7 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline); r != VK_SUCCESS) {
 			return failed("vkCreateGraphicsPipelines", r);
 		}
-		pipelines_[bodies][discards][i % kBlends] = PipelineHandle(device_->get(), pipeline);
+		pipelines_[bodies][discard][i % kBlends] = PipelineHandle(device_->get(), pipeline);
 	}
 	return {};
 }
@@ -405,8 +406,8 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 		}
 		const bool bodies = batch.geometry != nullptr && batch.geometry->rows() != 0;
 		const bool wereBodies = before != nullptr && before->geometry != nullptr && before->geometry->rows() != 0;
-		if (last == nullptr || last->blend != material.blend || last->discardClear != material.discardClear || bodies != wereBodies) {
-			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[bodies][material.discardClear][static_cast<std::size_t>(material.blend)].get());
+		if (last == nullptr || last->blend != material.blend || last->discard != material.discard || bodies != wereBodies) {
+			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[bodies][static_cast<std::size_t>(material.discard)][static_cast<std::size_t>(material.blend)].get());
 		}
 		if (last == nullptr || last->texture != material.texture) {
 			const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;

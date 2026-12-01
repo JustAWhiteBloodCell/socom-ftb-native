@@ -68,7 +68,7 @@ private:
 		GLuint name = 0;
 		GLint transform = -1, fog = -1, uvShift = -1, fogColor = -1, body = -1;
 	};
-	[[nodiscard]] std::expected<void, Error> makeProgram(Program &program, bool bodies, bool discards);
+	[[nodiscard]] std::expected<void, Error> makeProgram(Program &program, bool bodies, float leastAlpha);
 	void makeArray(GLuint array, GLuint vertices, GLuint indices, bool bodies);
 
 	const GlDevice *device_;
@@ -84,7 +84,7 @@ private:
 	};
 	void store(Stored &buffer, GLenum target, std::span<const std::byte> bytes);
 
-	std::array<std::array<Program, 2>, 2> programs_;  // by whether they are for bodies, and whether they discard
+	std::array<std::array<Program, kLeastAlpha.size()>, 2> programs_;  // by whether they are for bodies, and Discard
 	GLuint array_ = 0, rows_ = 0, rowsTexture_ = 0;
 	std::size_t mostRows_ = 0;
 	Stored vertices_, indices_;

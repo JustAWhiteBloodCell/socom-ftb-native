@@ -70,7 +70,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   changes its output needs a new converter version too.
 - **D21** `prune` deletes only regular files with the store's own header, and only for the converters it is given.
 - **D22** Draw state follows the PSP in meaning, not in commands: `render` knows five blend modes, hiding clockwise
-  triangles, depth writes and dropping pixels with alpha 0. Texture filtering is linear in the disc viewer.
+  triangles, depth writes and dropping pixels by one of the two alpha tests the game's levels have. Texture filtering is linear in the disc viewer.
 - **D23** Level meshes are vertex color times texture. Of everything else, weighted lists and lists without vertex
   colors are lit per vertex, as the PSP does, by the UNIV entry of the model's directory or else the first on the
   disc. Brightness is always full. Weighted meshes are shown as

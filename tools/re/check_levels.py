@@ -160,6 +160,9 @@ def main():
                             abs(sum(m[4 * a + k] * m[4 * b + k] for k in range(3)) - (a == b)) < 1e-3 for a in range(3) for b in range(3))
                         totals["mirrored placements"] += (m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8])
                                                           + m[2] * (m[4] * m[9] - m[5] * m[8])) < 0
+                        claim(entry[at + 0x4C] in (0x01, 0x05, 0x0D, 0x15, 0x1D) and entry[at + 0x47] == 0xFF,
+                              "a placement's byte 4C is one of five, and its color's alpha is FF")
+                        totals["placements with bit 2 of byte 4C"] += entry[at + 0x4C] >> 2 & 1
                         claim(word(entry, at + 0x40) in meshes, "a placement's mesh is in the part's first table")
                         placed.add(word(entry, at + 0x40))
                         totals["placements"] += 1

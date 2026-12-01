@@ -66,7 +66,7 @@ private:
 	SetLayoutHandle setLayout_, rowsLayout_;
 	SetPoolHandle rowsPool_;
 	LayoutHandle layout_;
-	std::array<std::array<std::array<PipelineHandle, 5>, 2>, 2> pipelines_;  // by whether they are for bodies, whether they discard, and Blend
+	std::array<std::array<std::array<PipelineHandle, 5>, kLeastAlpha.size()>, 2> pipelines_;  // by whether they are for bodies, Discard and Blend
 	// What is sent for each picture.
 	struct Stream {
 		std::optional<Buffer> vertices, indices, rows;

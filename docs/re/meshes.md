@@ -67,7 +67,7 @@ offset than their floats, because their textures move.
 ## How the game draws them
 
 One frame of a mission, read from its display list (one-off, likely). Pixels with alpha 0 are dropped (alpha test
-greater than 0). Level meshes with 8888 colors: white ambient light, usually no lights, and
+greater than 0), and of many placed meshes all up to 196 ([levels.md](levels.md)). Level meshes with 8888 colors: white ambient light, usually no lights, and
 the vertex color as the material, so the result is the vertex color times the texture. The others, and all weighted ones, ignore vertex colors and are lit by two lights.
 Front faces are the hardware's setting 0 except for some instances. Fog is on.
 

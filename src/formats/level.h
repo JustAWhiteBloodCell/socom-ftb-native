@@ -15,6 +15,7 @@ struct Placement {
 	std::size_t mesh = 0;            // offset in the entry, one of the part's
 	std::array<std::uint8_t, 4> color{};  // RGBA; multiplies the vertex colors
 	std::uint32_t below = 0;              // which of the nodes that were asked for it is, or is below, by its hash; 0 is none
+	bool cut = false;                     // of its pixels those with an alpha of 196 and less are not drawn; else those with 0
 };
 
 struct Step {

@@ -177,7 +177,7 @@ void Scenery::add(const Effects::Shown &shown, const assets::Asset &asset) {
 		material.blend = blendOf(asset.textures.at(run.texture).blend);
 		material.writeDepth = false;
 		material.fogged = material.blend == render::Blend::Mix;
-		material.discardClear = true;
+		material.discard = render::Discard::Clear;
 		batches_.push_back({first + run.first, run.count, material});
 	}
 }

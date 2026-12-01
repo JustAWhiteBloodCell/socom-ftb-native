@@ -83,7 +83,7 @@ struct Drawable {
 		}
 		for (const convert::Model::Batch &batch : asset.model.batches) {
 			const auto texture = out.textures.find(batch.material.texture);
-			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .fogged = batch.material.fogged, .discardClear = true};
+			render::Material material{.hideClockwise = batch.material.culled, .writeDepth = batch.material.writesDepth, .fogged = batch.material.fogged, .discard = batch.cut ? render::Discard::Faint : render::Discard::Clear};
 			material.blend = render::Blend::Mix;
 			if (texture != out.textures.end()) {
 				material.texture = &texture->second;
@@ -94,7 +94,7 @@ struct Drawable {
 			if (colorsStay && (material.blend == render::Blend::Mix || material.blend == render::Blend::None) && (texture == out.textures.end() || solid[batch.material.texture]) &&
 				std::ranges::all_of(std::span(asset.model.indices).subspan(batch.first, batch.count), opaque)) {
 				material.blend = render::Blend::None;
-				material.discardClear = false;
+				material.discard = render::Discard::Nothing;
 			}
 			out.batches.push_back({batch.first, batch.count, material});
 		}

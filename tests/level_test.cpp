@@ -57,6 +57,8 @@ void placement(Bytes &out, std::size_t at, std::uint32_t mesh, float x) {
 	putFloat(out, at + 0x30, x);
 	put(out, at + 0x40, mesh);
 	put(out, at + 0x44, 0x80112233);
+	// The rest of the word is whatever was there.
+	put(out, at + 0x4C, mesh == 0x40 ? 0x3F800005 : 0x00000419);
 }
 
 // Region 1: two cells with meshes 0x20 and 0x30, and placements of 0x40. Region 2: only placements. Region 3: only a mesh.
@@ -153,6 +155,7 @@ void testLevel() {
 	check(o.size() == 2 && o[0].matrix[12] == 1 && o[0].matrix[14] == 2 && o[0].matrix[2] == 1 && o[0].matrix[8] == -1 && o[0].matrix[15] == 1, "parents");
 	check(o.size() == 2 && o[1].matrix[12] == 4 && o[1].matrix[14] == 0 && o[0].color == std::array<std::uint8_t, 4>{0, 0, 1, 255}, "object without a parent");
 	check(p.size() == 4 && p[0].color == std::array<std::uint8_t, 4>{0x11, 0x22, 0x33, 0x80}, "color");
+	check(p.size() == 4 && p[0].cut && p[2].cut && !p[3].cut && !o[0].cut, "which pixels are drawn");
 }
 
 // Grandchildren: two of node 1, and one of the hidden node 2 that is itself shown.

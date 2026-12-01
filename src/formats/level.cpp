@@ -237,6 +237,7 @@ std::expected<void, Error> readRegion(std::span<const std::byte> entry, std::siz
 			return std::unexpected(corrupt("placement matrix"));
 		}
 		placement.color = readColor(entry, where + 0x44);
+		placement.cut = (le32(entry, where + 0x4C) & 4) != 0;
 		level.placements.push_back(placement);
 	}
 	return {};

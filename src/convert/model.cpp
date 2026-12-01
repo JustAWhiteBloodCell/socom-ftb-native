@@ -132,8 +132,11 @@ void append(Model &model, std::span<const std::byte> object, const formats::Mesh
 }
 
 void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Placement &placement) {
-	const std::size_t first = model.vertices.size();
+	const std::size_t first = model.vertices.size(), batches = model.batches.size();
 	append(model, object, mesh);
+	for (std::size_t i = batches; i < model.batches.size(); ++i) {
+		model.batches[i].cut = placement.cut;
+	}
 	const auto &m = placement.matrix;
 	for (std::size_t i = first; i < model.vertices.size(); ++i) {
 		Model::Vertex &v = model.vertices[i];

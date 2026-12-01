@@ -24,6 +24,7 @@ struct Model {
 		std::uint32_t first = 0;  // in indices
 		std::uint32_t count = 0;
 		formats::Material material;
+		bool cut = false;     // as of a placement
 		bool listed = false;  // of a mesh that a level lists, as opposed to places
 		std::uint32_t below = 0;  // as of a placement
 	};

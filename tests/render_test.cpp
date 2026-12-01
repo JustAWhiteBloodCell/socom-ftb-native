@@ -156,16 +156,16 @@ void testMaterials(render::Renderer &renderer, const std::string &name) {
 		const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches, {}});
 		check(p && at(*p, 0, 0) == (write ? kRed : kGreen), name + " depth writes");
 	}
-	// A discarded pixel must not hide what is behind it, either. Alpha 1 stays.
+	// A discarded pixel must not hide what is behind it, either.
 	depth[0].color = depth[1].color = depth[2].color = depth[3].color = {255, 0, 0, 0};
-	for (const bool discard : {true, false}) {
-		for (const std::uint8_t alpha : {std::uint8_t{0}, std::uint8_t{1}}) {
+	for (const auto &[discard, most] : {std::pair{render::Discard::Nothing, -1}, {render::Discard::Clear, 0}, {render::Discard::Faint, 196}}) {
+		for (const std::uint8_t alpha : std::array<std::uint8_t, 6>{0, 1, 6, 196, 197, 255}) {
 			for (std::size_t i = 0; i < 4; ++i) {
 				depth[i].color[3] = alpha;
 			}
-			const std::array<render::Batch, 2> batches{{{0, 6, {.discardClear = discard}}, {6, 6, {}}}};
+			const std::array<render::Batch, 2> batches{{{0, 6, {.discard = discard}}, {6, 6, {}}}};
 			const auto p = renderer.render({depth, depthIndices, kIdentity, {0, 0, 0, 1}, batches, {}});
-			check(p && at(*p, 0, 0)[0] == (discard && alpha == 0 ? 0 : 255), name + " discard");
+			check(p && at(*p, 0, 0)[0] == (alpha <= most ? 0 : 255), name + " discard" + std::to_string(most) + " of alpha " + std::to_string(alpha));
 		}
 	}
 
@@ -360,7 +360,7 @@ void testBodies(render::Renderer &renderer, const std::string &name) {
 	std::vector<std::uint32_t> order;
 	quad(sent, order, -1, -1, 1, 1, 0.9f, kRed);
 	for (int i = 0; i < 200; ++i) {
-		many.push_back({0, 6, {.discardClear = i % 2 != 0}, &*half, body({-1.4f + 0.008f * static_cast<float>(i), -0.5f, 0}, matrices)});
+		many.push_back({0, 6, {.discard = static_cast<render::Discard>(i % 3)}, &*half, body({-1.4f + 0.008f * static_cast<float>(i), -0.5f, 0}, matrices)});
 		many.push_back({0, 6, {}});
 	}
 	const auto r = renderer.render({sent, order, kIdentity, {0, 0, 0, 1}, many, {}, rows});
