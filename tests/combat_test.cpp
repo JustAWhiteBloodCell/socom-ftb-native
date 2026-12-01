@@ -1211,6 +1211,57 @@ void testThrown() {
 	check(dead.position[2] == 300, "nor the dead");
 }
 
+void testKnocked() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.grenades[1] = arsenal.grenades[0];
+	arsenal.grenades[1].knocks = true;
+	const auto go = [&](bool known, float away, auto change) {
+		Arsenal with = arsenal;
+		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
+			if (known) {
+				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
+			}
+		}
+		State state = scene(ground, with, 300, kEnemy, 0);
+		state.people.clear();
+		state.player.position = {0, 0, 0};
+		state.player.yaw = 0;
+		change(state.player);
+		state.thrown = {{1, {0, 0.5f, away}, {}, rules::kStep / 2}};
+		struct Seen {
+			std::vector<std::uint16_t> clips;
+			float high = 0, gone = 0;
+			int down = 0;
+		} out;
+		for (int i = 0; i < 260; ++i) {
+			Input input;
+			input.stickY = 0;
+			step(ground, state, input);
+			step(ground, with, state, input);
+			check(load(save(state, {}), {}) == state, "saved");
+			out.high = std::max(out.high, state.player.position[1]);
+			if (state.player.reels > 0) {
+				++out.down;
+				out.gone = std::hypot(state.player.position[0], state.player.position[2]);
+				if (out.clips.empty() || out.clips.back() != state.player.flinch) {
+					out.clips.push_back(state.player.flinch);
+				}
+			}
+		}
+		check(state.player.health == 1 && state.player.flinch == 0 && state.player.grounded, "unhurt, and up again");
+		check(std::hypot(state.player.position[0], state.player.position[2]) > 10, "and goes on");
+		return out;
+	};
+	const auto nothing = [](Player &) {};
+	const auto near = go(true, 20, nothing);
+	check(near.high > 4 && near.high < 5 && near.gone < 2 && near.down > 140 && near.down < 165, "up and down where they are: " + std::to_string(near.down));
+	check(near.clips == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp[1]}, "backwards");
+	check(go(true, -20, nothing).clips == std::vector<std::uint16_t>{kBlown[0], kBlownDown[0], kGetsUp[0]}, "ahead");
+	check(go(true, 45, nothing).down == 0 && go(false, 20, nothing).down == 0, "not from so far, nor without clips");
+	check(go(true, 20, [](Player &player) { player.stance = player.next = Stance::Prone; }).down == 0, "nor who lies");
+}
+
 void testStinger() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1400,6 +1451,7 @@ int main() {
 	testDazzling();
 	testGas();
 	testSmoke();
+	testKnocked();
 	testStinger();
 	testThrown();
 	testPath();

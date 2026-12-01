@@ -491,7 +491,52 @@ void thrown(const Ground &ground, const Arsenal &arsenal, Person &person) {
 	}
 }
 
+// The player, who lies until they have got up.
+void getUp(Player &player) {
+	player.reels = player.health > 0 ? std::max(player.reels - rules::kStep, 0.0f) : 0;
+	player.flinched += rules::kStep;
+	const auto flies = std::ranges::find(kBlown, player.flinch), lies = std::ranges::find(kBlownDown, player.flinch);
+	if (player.reels <= 0) {
+		player.flinch = 0;
+		player.flinched = 0;
+	} else if (flies != kBlown.end()) {
+		player.reels = rules::kThrownLies + rules::kGettingUp;
+		if (player.grounded) {
+			player.flinch = kBlownDown[static_cast<std::size_t>(flies - kBlown.begin())];
+			player.flinched = 0;
+		}
+	} else if (lies != kBlownDown.end() && player.flinched >= rules::kThrownLies) {
+		player.flinch = kGetsUp[static_cast<std::size_t>(lies - kBlownDown.begin())];
+		player.flinched = 0;
+	}
+}
+
+// docs/re/weapons.md: up and down again, where they are. Those who lie are ours.
+void knockDown(const Arsenal &arsenal, Player &player, const Vector &from) {
+	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	if (player.health <= 0 || player.stance == Stance::Prone || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known)) {
+		return;
+	}
+	const float along = (player.position[0] - from[0]) * std::sin(player.yaw) + (player.position[2] - from[2]) * std::cos(player.yaw);
+	player.flinch = kBlown[along >= 0 ? 0 : 1];
+	player.flinched = 0;
+	player.reels = rules::kThrownLies + rules::kGettingUp;
+	player.velocity = {};
+	player.fall = rules::kBlownUp;
+	player.grounded = false;
+	// What they were at is over.
+	player.acting = Act::None;
+	player.throwing = player.swap = 0;
+	player.gun.reload = 0;
+	player.binoculars = false;
+	player.lockedOn = kNobody;
+	player.scope = 0;
+	player.nearer = 0;
+	player.climb = player.climbing = 0;
+}
+
 void die(const Ground &ground, const Arsenal &arsenal, State &state) {
+	getUp(state.player);
 	if (falls(arsenal, state.player, state.random) != nullptr) {
 		state.player.dying += rules::kStep;
 	}
@@ -604,6 +649,10 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 			if (person.health > 0 && there(arsenal, state.player, person) && length(minus(chest, from)) <= rules::kStings && ground.open(from, chest) >= 1) {
 				throwBack(person, one.position, rules::kStungAway);
 			}
+		}
+		const Vector own{state.player.position[0], state.player.position[1] + eyeHeight(state.player) / 2, state.player.position[2]};
+		if (length(minus(own, from)) <= rules::kStings && ground.open(from, own) >= 1) {
+			knockDown(arsenal, state.player, one.position);
 		}
 		return;
 	}

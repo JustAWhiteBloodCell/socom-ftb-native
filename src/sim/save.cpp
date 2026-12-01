@@ -80,6 +80,9 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldZoom);
 	archive(p.death);
 	archive(p.dying);
+	archive(p.flinch);
+	archive(p.flinched);
+	archive(p.reels);
 	for (auto &value : p.parts) {
 		archive(value);
 	}

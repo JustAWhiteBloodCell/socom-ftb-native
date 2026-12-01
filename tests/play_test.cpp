@@ -106,6 +106,9 @@ void testOver() {
 	player.gun.reload = 0;
 	player.threw = 1;
 	check(over(0, -30) == 143, "throwing");
+	player.flinch = 125;
+	check(over(0, -30) == 0 && Character::choose(player, {0, -30}).number == 125, "knocked down");
+	player.flinch = 0;
 	player.threw = 0;
 	player.swap = 1;
 	check(over(0, -30) == 170, "changing weapons");

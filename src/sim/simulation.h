@@ -92,6 +92,8 @@ struct Player {
 	bool heldZoom = false;       // in the step before
 	std::uint16_t death = 0;     // as of others
 	float dying = 0;
+	std::uint16_t flinch = 0;    // knocked down, as of others
+	float flinched = 0, reels = 0;
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes

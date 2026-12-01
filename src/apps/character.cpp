@@ -62,7 +62,7 @@ Character::Character(assets::Library &library, assets::Asset asset, std::optiona
 }
 
 std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<float, 2> &aim) {
-	if (player.health <= 0 || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
+	if (player.health <= 0 || player.flinch != 0 || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
 		return 0;
 	}
 	return player.gun.reload > 0 ? (player.second ? 140 : 135) : player.threw > 0 ? 143 : player.swap > 0 ? 170 : 0;
@@ -71,6 +71,9 @@ std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
 	if (player.health <= 0) {
 		return {player.death != 0 ? player.death : kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
+	}
+	if (player.flinch != 0) {
+		return {player.flinch, false, 0};
 	}
 	const auto stance = static_cast<std::size_t>(player.stance);
 	const bool prone = player.stance == sim::Stance::Prone;
