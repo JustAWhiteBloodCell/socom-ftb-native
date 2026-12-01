@@ -120,10 +120,9 @@ void Scenery::addLevel(const assets::Asset &asset, std::size_t from, std::size_t
 }
 
 void Scenery::addBody(const Character::Posed &posed, const Body &body, const render::Frustum &frustum) {
-	// More than any pose reaches, with what is held.
-	constexpr float kReach = 40;
+	const float reach = posed.reach;
 	const auto &[x, y, z] = posed.at;
-	if (!body.geometry || !frustum.sees({{x - kReach, y - kReach, z - kReach}, {x + kReach, y + kReach, z + kReach}})) {
+	if (!body.geometry || !frustum.sees({{x - reach, y - reach, z - reach}, {x + reach, y + reach, z + reach}})) {
 		return;
 	}
 	const auto first = static_cast<std::uint32_t>(rows_.size());

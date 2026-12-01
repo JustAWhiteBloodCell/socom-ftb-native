@@ -314,6 +314,10 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (armed) {
 		things.emplace(kArmedOtherwise, &armed->asset());
 	}
+	const std::vector<assets::Library::Prop> props = library.props(*levelFile);
+	for (const auto &prop : props) {
+		things.emplace(prop.thing.nodes.front().hash, &prop.asset);
+	}
 	// All that is drawn: keys of things are among the types.
 	const auto known = [&] {
 		apps::Scenery::Things all = things;
@@ -553,6 +557,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				return posed.has_value();
 			});
+			for (const auto &prop : props) {
+				if (auto posed = apps::scenePose(prop, story, state)) {
+					acting.push_back({prop.thing.nodes.front().hash, std::move(*posed)});
+				}
+			}
 		}
 		auto out = crowd.near(there, camera.eye, camera.yaw, level->fog ? level->fog->end : 2000);
 		out.insert(out.end(), std::make_move_iterator(acting.begin()), std::make_move_iterator(acting.end()));
@@ -562,7 +571,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		for (const sim::Thrown &one : state.thrown) {
 			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
 			if (thing != things.end()) {
-				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), apps::tumbled(one))), one.position}});
+				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), apps::tumbled(one))), one.position, apps::Character::Posed{}.reach}});
 			}
 		}
 		return out;

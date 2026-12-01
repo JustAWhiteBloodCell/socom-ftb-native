@@ -45,6 +45,7 @@ struct Script {
 	std::vector<std::uint32_t> symbols;  // hashes, which operands number
 	std::vector<Block> blocks;
 	std::vector<std::uint32_t> objects = {};  // hashes, which operands number too; 0 for none
+	std::size_t scenes = 0;                   // which of the files of scenes it is from, from 1; 0: from none
 	std::size_t motions = 0;                  // where in the program those begin that operands number
 };
 

@@ -105,4 +105,42 @@ std::optional<Character::Posed> scenePose(const assets::Asset &asset, const sim:
 	return Character::standing(asset, std::move(bones), stands, std::move(carried));
 }
 
+std::optional<Character::Posed> scenePose(const assets::Library::Prop &prop, const sim::Story &story, const sim::State &state) {
+	constexpr float kReach = 300;
+	const auto &nodes = prop.thing.nodes;
+	const auto first = nodes.empty() ? state.moving.end() : std::ranges::find(state.moving, nodes[0].hash, &sim::Moving::object);
+	if (state.scene.script == 0 || first == state.moving.end()) {
+		return std::nullopt;
+	}
+	std::vector<convert::Matrix> places;
+	sim::Vector at{};
+	for (std::size_t i = 0; i < nodes.size(); ++i) {
+		// Of the same script: names recur in other things.
+		const auto found = std::ranges::find_if(state.moving, [&](const sim::Moving &one) { return one.run == first->run && one.object == nodes[i].hash; });
+		const Now now = found == state.moving.end() ? Now{} : nowOf(story, *found);
+		convert::Matrix place = nodes[i].place;
+		if (const auto turn = now.motion != nullptr ? now.motion->turnAt(now.time) : std::nullopt) {
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				sim::Vector way{};
+				way[axis] = 1;
+				way = turned(*turn, way);
+				std::ranges::copy(way, place.begin() + static_cast<std::ptrdiff_t>(4 * axis));
+			}
+		}
+		if (const auto moved = now.motion != nullptr ? now.motion->placeAt(now.time) : std::nullopt) {
+			std::ranges::copy(*moved, place.begin() + 12);
+		}
+		if (i == 0) {
+			at = {place[12], place[13], place[14]};
+			place[12] = place[13] = place[14] = 0;
+		}
+		places.push_back(nodes[i].above ? formats::node::multiply(place, places[*nodes[i].above]) : place);
+	}
+	std::vector<convert::Matrix> pieces;
+	for (const std::size_t node : prop.nodes) {
+		pieces.push_back(places[node]);
+	}
+	return Character::Posed{assets::palette(prop.asset, {}, pieces), at, kReach};
+}
+
 }  // namespace socom::apps

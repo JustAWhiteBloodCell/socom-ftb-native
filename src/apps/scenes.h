@@ -15,6 +15,9 @@ namespace socom::apps {
 // The same of the player.
 inline constexpr std::uint32_t kScenePlayer = 0x98197A65;
 
+// How what a scene brings along is now, if it is there.
+[[nodiscard]] std::optional<Character::Posed> scenePose(const assets::Library::Prop &prop, const sim::Story &story, const sim::State &state);
+
 // A colour (alpha, red, green, blue) over all of the picture, so much of it.
 [[nodiscard]] Flat tint(std::uint32_t color, float share);
 

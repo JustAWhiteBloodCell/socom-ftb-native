@@ -28,6 +28,7 @@ public:
 	struct Posed {
 		std::vector<convert::Matrix> palette;
 		sim::Vector at{};
+		float reach = 40;  // more than any of it is from there: than a body in any pose, with what is held
 	};
 	// By the bones of each of its pieces, turned and moved to where the player is.
 	[[nodiscard]] static Posed standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player,

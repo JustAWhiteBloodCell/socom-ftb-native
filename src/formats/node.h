@@ -19,6 +19,7 @@ inline constexpr std::size_t kSize = 0xD4;  // as much as is read of one
 inline constexpr std::size_t kHash = 0x04;
 inline constexpr std::size_t kMatrix = 0x10;
 inline constexpr std::size_t kChildren = 0x50;
+inline constexpr std::size_t kFlags = 0x98;
 inline constexpr std::size_t kMeshes = 0x9C;
 
 using Matrix = std::array<float, 16>;

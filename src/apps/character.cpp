@@ -155,7 +155,7 @@ Character::Posed Character::standing(const assets::Asset &asset, std::vector<std
 		place = formats::node::multiply(place, turn);
 	}
 	// Not with the bones: weights do not add up to 1, so each vertex would be moved by another share of the way.
-	return {assets::palette(asset, bones, carried), player.position};
+	return {assets::palette(asset, bones, carried), player.position, Posed{}.reach};
 }
 
 std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) const {

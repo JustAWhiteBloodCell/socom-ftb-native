@@ -6,6 +6,7 @@
 #include <string>
 
 #include "formats/scenes.h"
+#include "formats/assembly.h"
 
 using namespace socom::formats;
 
@@ -136,9 +137,74 @@ void testHostile() {
 	}
 }
 
+// Three nodes of D4 bytes from 100 on, the second and third below the first, and lists at 400: their children, and meshes at 20 and 30.
+Bytes thingOf() {
+	Bytes out(0x420);
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		const std::size_t at = 0x100 + 0x100 * i;
+		put(out, at + node::kHash, 70 + i);
+		for (std::size_t k = 0; k < 4; ++k) {
+			put(out, at + node::kMatrix + 20 * k, std::bit_cast<std::uint32_t>(1.0f));
+		}
+		put(out, at + node::kMatrix + 48, std::bit_cast<std::uint32_t>(static_cast<float>(i)));
+		put(out, at + node::kFlags, i == 2 ? 0 : 1);
+		const std::uint32_t children = i == 0 ? 0x400 : 0x408;
+		put(out, at + node::kChildren, children);
+		put(out, at + node::kChildren + 4, 0x408);
+		put(out, at + node::kMeshes, i == 0 ? 0x410 : 0x404 + 4 * i);
+		put(out, at + node::kMeshes + 4, i == 0 ? 0x410 : 0x408 + 4 * i);
+	}
+	put(out, 0x400, 0x200);
+	put(out, 0x404, 0x300);
+	put(out, 0x408, 0x20);
+	put(out, 0x40C, 0x30);
+	return out;
+}
+
+void testThings() {
+	Part part;
+	part.meshes = {{0x20, 4}, {0x30, 4}};
+	part.secondary = {{0x100, 4}};
+	const Bytes good = thingOf();
+	const auto things = parseAssemblies(good, {part});
+	check(things && things->size() == 1 && things->front().nodes.size() == 3, "a thing");
+	if (things && things->size() == 1 && things->front().nodes.size() == 3) {
+		const auto &nodes = things->front().nodes;
+		const auto &second = nodes[1].hash == 71 ? nodes[1] : nodes[2], &third = nodes[1].hash == 71 ? nodes[2] : nodes[1];
+		check(nodes[0].hash == 70 && !nodes[0].above && nodes[0].meshes.empty() && nodes[0].shown, "its first part");
+		check(second.hash == 71 && second.above == 0 && second.meshes == std::vector<std::size_t>{0x20} && second.place[12] == 1 && second.shown, "one below");
+		check(third.hash == 72 && third.above == 0 && third.meshes == std::vector<std::size_t>{0x30} && !third.shown, "and another, hidden");
+	}
+	Part other = part;
+	other.secondary = {{0x300, 4}, {0x100, 4}};
+	const auto two = parseAssemblies(good, {other});
+	check(two && two->size() == 2, "two things");
+	other.secondary.clear();
+	check(parseAssemblies(good, {other}) && parseAssemblies(good, {other})->empty() && parseAssemblies(good, {})->empty(), "none");
+	Bytes bare = good;
+	put(bare, 0x200 + node::kMeshes + 4, 0x408);
+	put(bare, 0x300 + node::kMeshes + 4, 0x40C);
+	check(parseAssemblies(bare, {part}) && parseAssemblies(bare, {part})->empty(), "without a mesh");
+	for (const auto &[at, value] : std::initializer_list<std::pair<std::size_t, std::uint32_t>>{{0x400, 0x100}, {0x404, 0x200}, {0x400, 0xFFFFFFF0}, {0x400, 0x400}, {0x408, 0x24}, {0x100 + node::kChildren, 0xFFFFFFFF}, {0x100 + node::kChildren + 4, 0xFFFF0000}, {0x200 + node::kMeshes, 0x500}, {0x100 + node::kMatrix + 12, 1}}) {
+		Bytes bad = good;
+		put(bad, at, value);
+		check(!parseAssemblies(bad, {part}), "bad " + std::to_string(at));
+	}
+	for (std::size_t size = 0; size < 0x410; size += 4) {
+		check(!parseAssemblies(std::span(good).first(size), {part}), "cut off");
+	}
+	std::mt19937 random(5);
+	for (int i = 0; i < 2000; ++i) {
+		Bytes bad = good;
+		bad[0x100 + random() % (bad.size() - 0x100)] = static_cast<std::byte>(random());
+		(void)parseAssemblies(bad, {part});
+	}
+}
+
 }  // namespace
 
 int main() {
+	testThings();
 	testTracks();
 	testHostile();
 	return failures == 0 ? 0 : 1;

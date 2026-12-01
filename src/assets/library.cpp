@@ -578,6 +578,8 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			}
 			for (formats::Script &script : program->scripts) {
 				script.motions = out.program.motions.size();
+				script.scenes = static_cast<std::size_t>(std::ranges::find(scenes, file) - scenes.begin()) + 1;
+				script.scenes = script.scenes > scenes.size() ? 0 : script.scenes;
 			}
 			std::ranges::move(program->scripts, std::back_inserter(out.program.scripts));
 			std::ranges::move(program->motions, std::back_inserter(out.program.motions));
@@ -802,6 +804,40 @@ std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> Library::pla
 	return std::move((*level)->places);
 }
 
+std::vector<Library::Prop> Library::props(const std::string &level) {
+	std::vector<Prop> out;
+	std::set<std::uint32_t> known;
+	for (const std::string &file : files()) {
+		const auto infos = directoryOf(file) == directoryOf(level) && file != level ? entries(file) : std::unexpected(Error{});
+		// Those of scenes have no mission.
+		if (!infos || !std::ranges::contains(*infos, "ASST", &EntryInfo::type) || std::ranges::contains(*infos, "MISN", &EntryInfo::type)) {
+			continue;
+		}
+		for (const EntryInfo &info : *infos) {
+			const auto data = info.type == "ASST" ? read(file, info.index) : std::unexpected(Error{});
+			const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
+			auto things = parts ? formats::parseAssemblies(*data, *parts) : std::unexpected(parts.error());
+			// More than one is not known how to tell apart.
+			if (!things || things->size() != 1 || !known.insert(things->front().nodes.front().hash).second) {
+				continue;
+			}
+			auto asset = load(file, info.index);
+			if (!asset || asset->pieces.empty()) {
+				continue;
+			}
+			Prop prop{std::move(*asset), std::move(things->front()), {}};
+			for (const Piece &piece : prop.asset.pieces) {
+				const auto has = std::ranges::find_if(prop.thing.nodes, [&](const formats::Assembly::Node &one) { return std::ranges::contains(one.meshes, piece.offset); });
+				prop.nodes.push_back(static_cast<std::size_t>(has - prop.thing.nodes.begin()));
+			}
+			if (std::ranges::all_of(prop.nodes, [&](std::size_t node) { return node < prop.thing.nodes.size(); })) {
+				out.push_back(std::move(prop));
+			}
+		}
+	}
+	return out;
+}
+
 std::expected<std::map<std::uint32_t, formats::Apart>, Error> Library::apart(const std::string &file, std::size_t index, const std::set<std::uint32_t> &nodes) {
 	const auto data = read(file, index);
 	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
@@ -1014,7 +1050,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 				skeleton = std::nullopt;
 			}
 			convert::append(asset.model, object, *mesh, universe != nullptr ? &universe->second : nullptr);
-			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton, {}});
+			asset.pieces.push_back({{object.begin(), object.end()}, *mesh, *skeleton, {}, offset});
 		}
 	};
 	const auto addObjects = [&](const std::vector<formats::Placement> &objects) {

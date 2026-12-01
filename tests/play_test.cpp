@@ -529,6 +529,22 @@ void testScenes() {
 	const auto posed = apps::scenePose(asset, story, state, apps::kScenePlayer);
 	check(posed && std::abs(posed->at[0] - 10) < 1e-3f && std::abs(posed->at[2] - 80) < 1e-3f, "who acts is where they are in it");
 	check(!apps::scenePose(asset, story, state, 12345), "and nobody else");
+	// What it brings along, whose second part hangs from the first; the first turns by a quarter about y, and the second about x.
+	assets::Library::Prop prop;
+	prop.asset.pieces.resize(2);
+	convert::Matrix hangs = formats::node::kIdentity;
+	hangs[12] = 5;
+	prop.thing.nodes = {{70, std::nullopt, formats::node::kIdentity, true, {1}}, {kHips, 0, hangs, true, {2}}};
+	prop.nodes = {1, 0};
+	check(!apps::scenePose(prop, story, state), "not there");
+	state.moving.push_back({2, 8, 70, 1, 60});
+	const auto still = apps::scenePose(prop, story, state);
+	check(still && std::abs(still->at[0] - 10) < 1e-3f && std::abs(still->at[2] - 80) < 1e-3f && still->palette.size() == 3, "where it is");
+	check(still && std::abs(still->palette[1][12]) < 1e-3f && std::abs(still->palette[1][14] + 5) < 1e-3f && std::abs(still->palette[2][14]) < 1e-3f, "its parts, of which piece each is");
+	state.moving.push_back({2, 8, kHips, 2, 60});
+	const auto turns = apps::scenePose(prop, story, state);
+	check(turns && std::abs(turns->palette[1][13] - 9) < 1e-3f && std::abs(turns->palette[1][14]) < 1e-3f && std::abs(turns->palette[1][6] - 1) > 0.5f, "a part by its own track");
+	state.moving.resize(3);
 	state.moving[0].motion = state.moving[1].motion = 99;
 	check(!apps::sceneCamera(story, state) && !apps::scenePose(asset, story, state, apps::kScenePlayer), "no such track");
 }

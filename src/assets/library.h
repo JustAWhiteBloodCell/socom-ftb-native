@@ -21,6 +21,7 @@
 #include "formats/program.h"
 #include "formats/script.h"
 #include "formats/sound_list.h"
+#include "formats/assembly.h"
 #include "formats/weapon.h"
 #include "formats/zdb.h"
 
@@ -49,6 +50,7 @@ struct Piece {
 	formats::Mesh mesh;
 	std::optional<formats::Skeleton> skeleton;
 	std::optional<Carried> carried;
+	std::size_t offset = 0;  // of its mesh in its entry
 };
 
 // One ASST or ISLE entry, or a character with what they wear, ready to draw.
@@ -181,6 +183,13 @@ public:
 	[[nodiscard]] std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> places(const std::string &file, std::size_t index);
 
 	// The nodes of a level of these that are there.
+	// What the files of scenes beside a level bring along, each with how its parts hang together, and of which part each of its pieces is.
+	struct Prop {
+		Asset asset;
+		formats::Assembly thing;
+		std::vector<std::size_t> nodes;  // of the thing, for each piece
+	};
+	[[nodiscard]] std::vector<Prop> props(const std::string &level);
 	[[nodiscard]] std::expected<std::map<std::uint32_t, formats::Apart>, Error> apart(const std::string &file, std::size_t index, const std::set<std::uint32_t> &nodes);
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index, const std::set<std::uint32_t> &apart = {});

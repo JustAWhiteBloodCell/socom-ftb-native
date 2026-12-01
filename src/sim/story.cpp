@@ -1243,7 +1243,7 @@ void skipScene(const Story &story, State &state) {
 	for (std::uint32_t i = 0; own != scripts.end() && i < scripts.size(); ++i) {
 		const auto waits = [&](const formats::Block &block) { return std::ranges::any_of(block.commands, [](const Command &one) { return one.is(Op::Cinema); }); };
 		const bool moves = std::ranges::any_of(scripts[i].blocks, [](const formats::Block &block) { return std::ranges::any_of(block.commands, [](const Command &one) { return one.is(Op::Motion); }); });
-		if (scripts[i].motions == own->motions && moves && !std::ranges::any_of(scripts[i].blocks, waits)) {
+		if (scripts[i].scenes == own->scenes && moves && !std::ranges::any_of(scripts[i].blocks, waits)) {
 			end.push_back(i);
 		}
 	}

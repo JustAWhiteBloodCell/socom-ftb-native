@@ -36,7 +36,7 @@ target_link_libraries(socom_vfs PUBLIC socom_disc)
 
 add_executable(disc_files src/apps/disc_files.cpp)
 target_link_libraries(disc_files PRIVATE socom_vfs ZLIB::ZLIB)
-add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/effects.cpp src/formats/film.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/scenes.cpp src/formats/script.cpp src/formats/skeleton.cpp src/formats/sound_bank.cpp src/formats/sound_list.cpp src/formats/sound_stream.cpp
+add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp src/formats/animation.cpp src/formats/animset.cpp src/formats/characters.cpp src/formats/collision.cpp src/formats/level.cpp src/formats/mesh.cpp src/formats/mission.cpp src/formats/effects.cpp src/formats/film.cpp src/formats/hud_scene.cpp src/formats/map_lines.cpp src/formats/mission_list.cpp src/formats/movie.cpp src/formats/names.cpp src/formats/parts.cpp src/formats/pixels.cpp src/formats/program.cpp src/formats/scenes.cpp src/formats/assembly.cpp src/formats/script.cpp src/formats/skeleton.cpp src/formats/sound_bank.cpp src/formats/sound_list.cpp src/formats/sound_stream.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 

@@ -391,7 +391,9 @@ private:
 
 	std::optional<std::uint32_t> find(std::uint32_t name) const {
 		const auto &scripts = runner_.program_.scripts;
-		const auto found = std::ranges::find(scripts, name, &Script::name);
+		// Files of scenes have the same names for other things, as only one is there at a time. They mean their own.
+		const auto own = script_.scenes == 0 ? scripts.end() : std::ranges::find_if(scripts, [&](const Script &one) { return one.name == name && one.scenes == script_.scenes; });
+		const auto found = own != scripts.end() ? own : std::ranges::find(scripts, name, &Script::name);
 		return found == scripts.end() ? std::nullopt : std::optional(static_cast<std::uint32_t>(found - scripts.begin()));
 	}
 

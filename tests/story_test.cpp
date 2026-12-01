@@ -933,6 +933,12 @@ void testScenes() {
 	show.objects = {0, 77};
 	show.blocks = {{10, true, motion(0, 1) + motion(1, 1)}};
 	cinema.motions = show.motions = opens.motions = 1;
+	cinema.scenes = show.scenes = 2;
+	// Another scene has something else of that name.
+	Script other = show;
+	other.scenes = 1;
+	other.motions = 0;
+	story.program.scripts.push_back(other);
 	story.program.scripts.push_back(cinema);
 	story.program.scripts.push_back(show);
 	story.program.motions = {track(99), track(1), track(0.5f)};
