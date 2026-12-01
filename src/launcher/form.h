@@ -19,9 +19,9 @@ struct Disc {
 // Opens the image and looks whether it is of a game that can be played.
 [[nodiscard]] Disc inspect(const std::string &image);
 
-enum class Item { Browse, Image, Look, Graphics, Window, Controls, Start, Campaign, Play, Quit };
-inline constexpr std::array<Item, 10> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Controls, Item::Start, Item::Campaign, Item::Play, Item::Quit};
-enum class Asked { Nothing, Browse, Play, Quit };
+enum class Item { Browse, Image, Look, Graphics, Window, Controls, Keys, Start, Campaign, Play, Quit };
+inline constexpr std::array<Item, 11> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Controls, Item::Keys, Item::Start, Item::Campaign, Item::Play, Item::Quit};
+enum class Asked { Nothing, Browse, Keys, Play, Quit };
 
 struct Color {
 	std::uint8_t r, g, b;
@@ -42,7 +42,7 @@ struct Shape {
 // The choices on the screen, without a window: what is drawn, and what keys and pointers do.
 class Form {
 public:
-	static constexpr float kWidth = 480, kHeight = 300;
+	static constexpr float kWidth = 480, kHeight = 320;
 
 	explicit Form(Settings settings);
 
@@ -76,5 +76,17 @@ private:
 	bool newCampaign_ = false;
 	std::string message_;
 };
+
+// A page in place of the form: a list with a focus, and lines below it.
+struct Page {
+	static constexpr std::size_t kRows = 21;
+	std::string title, message;
+	std::vector<std::string> rows;  // at most so many
+	std::size_t at = 0;
+	std::vector<std::string> below;
+};
+[[nodiscard]] std::vector<Shape> draw(const Page &page);
+// The row at a place of the page.
+[[nodiscard]] std::optional<std::size_t> rowAt(float x, float y);
 
 }  // namespace socom::launcher

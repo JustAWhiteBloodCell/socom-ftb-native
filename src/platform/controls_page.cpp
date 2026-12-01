@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 namespace socom::platform {
 
@@ -58,6 +59,13 @@ Key keyOf(const SDL_Event &event) {
 	return Key::None;
 }
 
+std::vector<std::string> keysOf(Device device) {
+	if (device == Device::Keyboard) {
+		return {"Arrows or wheel. Enter or click changes, right closes.", "Backspace takes away, Delete restores, Escape closes."};
+	}
+	return {"Pad: choose. A / cross changes, X / square takes away.", "Y / triangle restores, B / circle or R stick closes."};
+}
+
 }  // namespace
 
 std::vector<ControlsPage::Item> ControlsPage::items(Device device) const {
@@ -111,6 +119,9 @@ void ControlsPage::move(int by) {
 
 void ControlsPage::change(int by) {
 	const Item item = items(device_)[at_];
+	if (item.kind != Item::Kind::Speed && listed_) {
+		return;
+	}
 	if (item.kind != Item::Kind::Speed) {
 		// To the other column.
 		const std::size_t count = items(device_).size(), rows = rowsOf(count), other = at_ < rows ? at_ + rows : at_ - rows;
@@ -190,30 +201,47 @@ ControlsPage::Result ControlsPage::handle(const SDL_Event &event) {
 	return Result::Stays;
 }
 
+std::string ControlsPage::title(Device device) const {
+	return std::format("Controls: {}, {}", layout_.scheme() == Scheme::Modern ? "modern" : "legacy, as on a PSP", device == Device::Keyboard ? "keyboard and mouse" : "gamepad");
+}
+
+std::string ControlsPage::cell(const Item &item, Device device, bool here) const {
+	return std::format("{}{:<{}} {}", here ? '+' : ' ', item.name, kName, here && waiting_ ? "press it" : valueOf(item, device));
+}
+
 std::vector<std::string> ControlsPage::lines(Device device) const {
 	const std::vector<Item> all = items(device);
-	std::vector<std::string> out{std::format("Controls: {}, {}", layout_.scheme() == Scheme::Modern ? "modern" : "legacy, as on a PSP", device == Device::Keyboard ? "keyboard and mouse" : "gamepad"), ""};
+	std::vector<std::string> out{title(device), ""};
 	const std::size_t rows = rowsOf(all.size());
-	const auto cell = [&](std::size_t at) {
-		if (at >= all.size()) {
-			return std::string();
-		}
-		const bool here = at == at_ && device == device_;
-		return std::format("{}{:<{}} {}", here ? '+' : ' ', all[at].name, kName, here && waiting_ ? "press it" : valueOf(all[at], device));
-	};
+	const auto cellAt = [&](std::size_t at) { return at >= all.size() ? std::string() : cell(all[at], device, at == at_ && device == device_); };
 	for (std::size_t i = 0; i < rows; ++i) {
-		out.push_back(std::format("{:<{}} {}", cell(i), kName + kValue + 2, cell(i + rows)));
+		out.push_back(std::format("{:<{}} {}", cellAt(i), kName + kValue + 2, cellAt(i + rows)));
 	}
 	out.push_back(message_);
 	out.emplace_back("In the wheel: fire, orders, lock, act and stance choose from it.");
-	if (device == Device::Keyboard) {
-		out.emplace_back("Arrows or wheel. Enter or click changes, right click closes.");
-		out.emplace_back("Backspace takes away, Delete restores, F2 or Escape closes.");
-	} else {
-		out.emplace_back("Pad: choose. A / cross changes, X / square takes away.");
-		out.emplace_back("Y / triangle restores, B / circle or the right stick closes.");
+	std::ranges::copy(keysOf(device), std::back_inserter(out));
+	return out;
+}
+
+ControlsPage::List ControlsPage::list(std::size_t rows) {
+	const std::vector<Item> all = items(device_);
+	listed_ = true;
+	shown_ = std::min(rows, all.size());
+	// As little as shows the focus.
+	top_ = std::min({std::max(top_, at_ + 1 >= shown_ ? at_ + 1 - shown_ : 0), at_, all.size() - shown_});
+	List out{title(device_), message_, {}, at_ - top_, keysOf(device_)};
+	for (std::size_t i = top_; i < top_ + shown_; ++i) {
+		out.rows.push_back(cell(all[i], device_, i == at_));
 	}
 	return out;
+}
+
+bool ControlsPage::point(std::size_t row) {
+	if (waiting_ || row >= shown_) {
+		return false;
+	}
+	at_ = std::min(top_ + row, items(device_).size() - 1);
+	return true;
 }
 
 }  // namespace socom::platform

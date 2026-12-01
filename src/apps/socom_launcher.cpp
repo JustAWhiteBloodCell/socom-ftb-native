@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "launcher/form.h"
+#include "platform/controls_page.h"
 #include "user/directories.h"
 
 using namespace socom;
@@ -45,10 +46,17 @@ int fail(const std::string &message) {
 	return 1;
 }
 
-void draw(SDL_Renderer *renderer, const launcher::Form &form) {
+platform::Scheme schemeOf(const launcher::Settings &settings) { return settings.controls == launcher::Controls::Legacy ? platform::Scheme::Legacy : platform::Scheme::Modern; }
+
+launcher::Page pageOf(platform::ControlsPage &page) {
+	auto list = page.list(launcher::Page::kRows);
+	return {std::move(list.title), std::move(list.message), std::move(list.rows), list.at, std::move(list.keys)};
+}
+
+void draw(SDL_Renderer *renderer, const std::vector<launcher::Shape> &shapes) {
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderClear(renderer);
-	for (const launcher::Shape &shape : form.draw()) {
+	for (const launcher::Shape &shape : shapes) {
 		SDL_SetRenderDrawColor(renderer, shape.color.r, shape.color.g, shape.color.b, 255);
 		if (shape.text.empty()) {
 			const SDL_FRect box{shape.box.x, shape.box.y, shape.box.width, shape.box.height};
@@ -132,17 +140,19 @@ std::expected<Owned<SDL_Process>, std::string> run(const launcher::Form &form, c
 
 int main(int argc, char **argv) {
 	std::string image, picture;
-	bool now = false;
+	bool now = false, keys = false;
 	for (int i = 1; i < argc; ++i) {
 		const std::string arg = argv[i];
 		if (arg == "--picture" && i + 1 < argc) {
 			picture = argv[++i];
+		} else if (arg == "--keys") {
+			keys = true;
 		} else if (arg == "--play") {
 			now = true;
 		} else if (image.empty() && !arg.starts_with("--")) {
 			image = arg;
 		} else {
-			std::fprintf(stderr, "usage: socom_launcher [IMAGE] [--play] [--picture OUT.bmp]\n  --play plays at once, as chosen before. --picture draws the window once and ends.\n");
+			std::fprintf(stderr, "usage: socom_launcher [IMAGE] [--play] [--picture OUT.bmp] [--keys]\n  --play plays at once, as chosen before. --picture draws the window once and ends, with --keys the page of keys.\n");
 			return 1;
 		}
 	}
@@ -172,7 +182,9 @@ int main(int argc, char **argv) {
 	SDL_SetRenderVSync(renderer.get(), 1);
 	SDL_SetRenderLogicalPresentation(renderer.get(), static_cast<int>(launcher::Form::kWidth), static_cast<int>(launcher::Form::kHeight), SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
 	if (!picture.empty()) {
-		draw(renderer.get(), form);
+		platform::Layout layout(schemeOf(form.settings()));
+		platform::ControlsPage page(layout);
+		draw(renderer.get(), keys ? launcher::draw(pageOf(page)) : form.draw());
 		const Owned<SDL_Surface> drawn(SDL_RenderReadPixels(renderer.get(), nullptr));
 		return drawn != nullptr && SDL_SaveBMP(drawn.get(), picture.c_str()) ? 0 : fail(std::string(picture) + ": " + SDL_GetError());
 	}
@@ -188,9 +200,25 @@ int main(int argc, char **argv) {
 			}
 		}
 	};
+	// The page of keys, while it is open.
+	std::optional<platform::Layout> layout;
+	std::optional<platform::ControlsPage> page;
+	const auto controlsFile = directory ? std::optional(*directory / "controls.conf") : std::nullopt;
+	const auto closePage = [&] {
+		if (page && page->takeChanged()) {
+			const std::string problem = controlsFile ? platform::writeLayout(*controlsFile, *layout) : "no directory for them";
+			form.say(problem.empty() ? "" : "the keys are not kept: " + problem);
+		}
+		page.reset();
+		layout.reset();
+	};
 	const auto act = [&](launcher::Asked asked) {
 		if (asked == launcher::Asked::Quit) {
 			open = false;
+		} else if (asked == launcher::Asked::Keys) {
+			const auto scheme = schemeOf(form.settings());
+			layout = controlsFile ? platform::readLayout(*controlsFile, scheme) : platform::Layout(scheme);
+			page.emplace(*layout);
 		} else if (asked == launcher::Asked::Browse && !dialog) {
 			dialog = true;
 			browse(window.get(), form.settings(), answer);
@@ -240,6 +268,20 @@ int main(int argc, char **argv) {
 				continue;
 			}
 			SDL_ConvertEventToRenderCoordinates(renderer.get(), &event);
+			if (page && event.type != SDL_EVENT_DROP_FILE && event.type != SDL_EVENT_GAMEPAD_ADDED && event.type != SDL_EVENT_GAMEPAD_REMOVED) {
+				const bool left = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT && !page->waiting();
+				if (event.type == SDL_EVENT_MOUSE_MOTION || left) {
+					const auto row = event.type == SDL_EVENT_MOUSE_MOTION ? launcher::rowAt(event.motion.x, event.motion.y) : launcher::rowAt(event.button.x, event.button.y);
+					// A click beside the list is for nothing.
+					if (!row || !page->point(*row) || !left) {
+						continue;
+					}
+				}
+				if (page->handle(event) == platform::ControlsPage::Result::Closed) {
+					closePage();
+				}
+				continue;
+			}
 			switch (event.type) {
 			case SDL_EVENT_DROP_FILE: form.use(event.drop.data); store(); break;
 			case SDL_EVENT_MOUSE_MOTION: form.point(event.motion.x, event.motion.y); break;
@@ -290,6 +332,9 @@ int main(int argc, char **argv) {
 			default: break;
 			}
 		}
+		if (!open) {
+			closePage();
+		}
 		int code = 0;
 		if (process != nullptr && SDL_WaitProcess(process.get(), false, &code)) {
 			process.reset();
@@ -309,7 +354,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		if (process == nullptr && open) {
-			draw(renderer.get(), form);
+			draw(renderer.get(), page ? launcher::draw(pageOf(*page)) : form.draw());
 			SDL_RenderPresent(renderer.get());
 		}
 	}

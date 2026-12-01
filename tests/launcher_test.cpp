@@ -1,4 +1,5 @@
 // The launcher without its window: settings, what it runs, and what keys and pointers do.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -160,6 +161,10 @@ void testForm(const std::filesystem::path &scratch) {
 		form.change(-1);
 		check(form.settings() == before, "changes back");
 	}
+	focus(form, Item::Keys);
+	const Settings unchanged = form.settings();
+	form.change(1);
+	check(form.choose() == Asked::Keys && form.settings() == unchanged, "asks for the page of keys");
 	focus(form, Item::Graphics);
 	form.change(-1);
 	check(form.settings().graphics == launcher::Graphics::OpenGl, "from the first to the last");
@@ -196,6 +201,26 @@ void testForm(const std::filesystem::path &scratch) {
 	}
 }
 
+void testPage() {
+	launcher::Page page{"title", "told", std::vector<std::string>(100, std::string(200, 'x')), 3, {"one", std::string(200, 'y')}};
+	page.rows[3] = "focused";
+	float focus = -1, text = -1;
+	std::size_t rows = 0;
+	for (const launcher::Shape &shape : launcher::draw(page)) {
+		const float width = shape.text.empty() ? shape.box.width : static_cast<float>(shape.text.size()) * 8;
+		check(shape.box.x + width <= Form::kWidth && shape.box.y + 8 <= Form::kHeight, "a page's inside: " + shape.text);
+		rows += shape.text.starts_with("xxx") || shape.text == "focused" ? 1u : 0u;
+		if (shape.text.empty() && shape.box.width < Form::kWidth) {
+			focus = shape.box.y;
+		} else if (shape.text == "focused") {
+			text = shape.box.y;
+		}
+	}
+	check(rows == launcher::Page::kRows && focus > 0 && std::abs(focus - text) < 2, "as many rows as there is room for, and the focus at its own");
+	check(launcher::rowAt(100, text + 4) == 3 && launcher::rowAt(100, focus) == 3 && !launcher::rowAt(1, text) && !launcher::rowAt(100, 1) && !launcher::rowAt(100, Form::kHeight - 1), "rows where they are drawn");
+	check(launcher::draw(launcher::Page{}).size() == 1, "nothing in it");
+}
+
 }  // namespace
 
 int main() {
@@ -205,6 +230,7 @@ int main() {
 	testArguments();
 	testDiscs(scratch);
 	testForm(scratch);
+	testPage();
 	std::filesystem::remove_all(scratch);
 	std::printf(failures == 0 ? "ok\n" : "%d failed\n", failures);
 	return failures == 0 ? 0 : 1;

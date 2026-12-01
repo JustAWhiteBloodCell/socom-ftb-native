@@ -265,12 +265,17 @@ if(TARGET OpenGL::EGL)
 	target_link_libraries(socom_render PRIVATE OpenGL::EGL)
 endif()
 
-add_library(socom_platform STATIC src/platform/bindings.cpp src/platform/controls.cpp src/platform/controls_page.cpp src/platform/letterbox.cpp src/platform/window.cpp
+# What keys and buttons do, for programs without the engine's graphics too.
+add_library(socom_bindings STATIC src/platform/bindings.cpp src/platform/controls_page.cpp)
+target_include_directories(socom_bindings PUBLIC src)
+target_link_libraries(socom_bindings PUBLIC socom_options SDL3::SDL3)
+
+add_library(socom_platform STATIC src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp
 	src/platform/window_vulkan.cpp)
 if(SOCOM_OPENGL)
 	target_sources(socom_platform PRIVATE src/platform/window_gl.cpp)
 endif()
-target_link_libraries(socom_platform PUBLIC socom_render socom_sim SDL3::SDL3)
+target_link_libraries(socom_platform PUBLIC socom_bindings socom_render socom_sim SDL3::SDL3)
 
 add_library(socom_audio_output STATIC src/audio/output.cpp)
 target_link_libraries(socom_audio_output PUBLIC socom_audio SDL3::SDL3)
@@ -306,7 +311,7 @@ target_link_libraries(launcher_test PRIVATE socom_launcher_parts socom_user)
 add_test(NAME launcher COMMAND launcher_test)
 # Without the engine's graphics, so that it starts where they do not.
 add_executable(socom_launcher WIN32 src/apps/socom_launcher.cpp)
-target_link_libraries(socom_launcher PRIVATE socom_launcher_parts socom_user SDL3::SDL3)
+target_link_libraries(socom_launcher PRIVATE socom_bindings socom_launcher_parts socom_user SDL3::SDL3)
 add_dependencies(socom_launcher socom_menu)
 
 add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/hud_view.cpp src/apps/crowd.cpp src/apps/mission_sounds.cpp src/apps/callouts.cpp src/apps/mission_music.cpp src/apps/effects.cpp src/apps/overlay.cpp src/apps/scenery.cpp)

@@ -417,6 +417,44 @@ void testPage() {
 	check(press(padEvent(SDL_GAMEPAD_BUTTON_EAST)) == ControlsPage::Result::Closed && down(SDL_SCANCODE_F2) == ControlsPage::Result::Stays && down(SDL_SCANCODE_F2) == ControlsPage::Result::Closed, "closed");
 }
 
+void testList() {
+	Layout layout(Scheme::Modern);
+	ControlsPage page(layout);
+	const std::size_t rows = 10;
+	check(!page.point(0), "nothing was shown yet");
+	auto list = page.list(rows);
+	check(list.rows.size() == rows && list.at == 0 && list.rows[0].starts_with("+Mouse speed") && list.keys.size() == 2 && !list.title.empty(), "from its beginning");
+	check(page.point(4) && page.list(rows).at == 4 && !page.point(rows), "pointed at");
+	(void)page.handle(keyEvent(SDL_SCANCODE_RIGHT, true));
+	check(page.list(rows).at == 4, "there is no other column");
+	const std::string fifth = page.list(rows).rows[4];
+	for (int i = 0; i < 5; ++i) {
+		(void)page.handle(keyEvent(SDL_SCANCODE_DOWN, true));
+	}
+	check(page.list(rows).at == 9 && page.list(rows).rows[4].substr(1) == fifth.substr(1), "to its end, without moving it");
+	(void)page.handle(keyEvent(SDL_SCANCODE_DOWN, true));
+	check(page.list(rows).at == 9 && page.list(rows).rows[3].substr(1) == fifth.substr(1), "and on, by one");
+	(void)page.handle(keyEvent(SDL_SCANCODE_UP, true));
+	check(page.list(rows).at == 8, "back, without moving it");
+	for (int i = 0; i < 10; ++i) {
+		(void)page.handle(keyEvent(SDL_SCANCODE_UP, true));
+	}
+	check(page.list(rows).rows[rows - 1].starts_with("+All as at first"), "round to the last");
+	check(page.point(0), "to another");
+	(void)page.handle(keyEvent(SDL_SCANCODE_RETURN, true));
+	check(page.waiting() && !page.point(3) && page.list(rows).rows[page.list(rows).at].contains("press it"), "while it waits, it stays");
+	(void)page.handle(keyEvent(SDL_SCANCODE_ESCAPE, true));
+	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
+		Layout other(scheme);
+		ControlsPage all(other);
+		for (const Device device : {Device::Keyboard, Device::Gamepad}) {
+			all.show(device);
+			const auto whole = all.list(1000);
+			check(whole.rows.size() > 30 && std::ranges::all_of(whole.rows, [](const std::string &row) { return row.size() <= 56; }) && std::ranges::all_of(whole.keys, [](const std::string &row) { return row.size() <= 56; }) && whole.title.size() <= 56, "fits the launcher");
+		}
+	}
+}
+
 void testPages() {
 	apps::HudInput pages;
 	const Layout layout(Scheme::Modern);
@@ -498,6 +536,7 @@ int main() {
 	testMouse();
 	testGamepad();
 	testPage();
+	testList();
 	testPages();
 	testMenus();
 	SDL_Quit();
