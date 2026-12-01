@@ -949,8 +949,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		if (sim::over(state)) {
 			std::printf("mission won\n");
-			if (const auto equity = sim::earned(state); equity && !result.empty()) {
-				if (const auto done = apps::writeResult(result, {*equity, std::min(state.called.strikes, apps::Campaign::kMostStrikes)}); !done) {
+			if (!result.empty()) {
+				const apps::MissionResult back{sim::earned(state).value_or(0), std::min(state.called.strikes, apps::Campaign::kMostStrikes), sim::influenceEarned(state)};
+				if (const auto done = apps::writeResult(result, back); !done) {
 					std::fprintf(stderr, "%s\n", done.error().c_str());
 				}
 			}

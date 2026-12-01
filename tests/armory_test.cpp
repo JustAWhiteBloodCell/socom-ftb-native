@@ -24,7 +24,7 @@ void check(bool ok, const std::string &what) {
 }
 
 constexpr std::uint32_t kPrimary = 0x2800149C, kSecondary = 0x5F916AFA, kMedkit = 0xB713A3C2, kThermal = 0x8081B02A;
-enum : std::uint32_t { kRifle = 1, kDear, kFamed, kLauncher, kPistol, kMine, kBang, kSmoke, kGas, kEmpty, kTube, kQuiet, kScope, kLaser, kHidden };
+enum : std::uint32_t { kRifle = 1, kDear, kFamed, kLauncher, kPistol, kMine, kBang, kSmoke, kGas, kEmpty, kTube, kQuiet, kScope, kLaser, kHidden, kSting };
 
 assets::Armory stock() {
 	assets::Armory out;
@@ -41,7 +41,7 @@ assets::Armory stock() {
 		out.firearms.weapons.push_back(one);
 		out.weapons.weapons.push_back({name, 0, sort, {}, one.text});
 	};
-	out.firearms.ammunition = {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0, 0, 0, 5}, {0, 0, 0, 150, 4}};
+	out.firearms.ammunition = {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0, 0, 0, 5}, {0, 0, 0, 150, 4}, {0, 0.001f, 0.001f, 110, 2.5f}};
 	add(kRifle, kPrimary, 0);
 	add(kDear, kPrimary, 0, 100);
 	add(kFamed, kPrimary, 0, 0, 200);
@@ -52,6 +52,7 @@ assets::Armory stock() {
 	add(kBang, formats::kGrenade, 1);
 	add(kSmoke, formats::kGrenade, 2);
 	add(kGas, formats::kGrenade, 3);
+	add(kSting, formats::kGrenade, 4);
 	out.firearms.attachments = {{kTube, formats::kLauncher, 0, 0, 0}, {kQuiet, formats::kBarrel, 50, 0, 0xB0}, {kScope, formats::kScope, 0, 0, 0}, {kLaser, formats::kLaser, 0, 0, 0},
 		{kThermal, formats::kScope, 0, 0, 0}, {kEmpty, 0, 0, 0, 0xB1}, {kHidden, formats::kBarrel, 0, 400, 0}};
 	for (const std::size_t on : {0u, 1u}) {
@@ -73,10 +74,10 @@ void testOffered() {
 	check(all(0, -1) == Names{}, "with less than none");
 	check(all(1) == Names{kPistol}, "secondaries");
 	check(all(2) == Names{kMedkit}, "two sorts of grenades at most");
-	check(all(3) == Names{kBang, kGas} && all(4) == Names{kSmoke, kGas}, "each thing once");
+	check(all(3) == Names{kBang, kGas, kSting} && all(4) == Names{kSmoke, kGas, kSting}, "each thing once");
 	assets::Loadout bare = given();
 	bare.items[3] = 0;
-	check(all(2, 0, bare) == Names{kMedkit, kBang, kGas}, "with one other");
+	check(all(2, 0, bare) == Names{kMedkit, kBang, kGas, kSting}, "with one other");
 	check(all(5) == Names{kEmpty, kQuiet} && all(5, 400) == Names{kEmpty, kQuiet, kHidden}, "for the first place of the primary");
 	check(all(6) == Names{kEmpty, kScope}, "for the second");
 	check(all(7) == Names{kEmpty}, "of the secondary");
@@ -123,6 +124,7 @@ void testBuying() {
 	program.call("OpsMap_SetMission", "One 0");
 	program.call("OpsMap_SetMission", "Two 1");
 	program.call("OpsMap_SetNeighbor", "0 R 1");
+	program.call("OpsMap_SetNeighbor", "1 L 0");
 	const auto armoryText = [&](const char *what) { return ui::toText(*program.get(std::string("armory_") + what)); };
 	const auto go = [&](double who, double place, double way) {
 		program.set("valve_UiCharSet", who);
@@ -196,14 +198,26 @@ void testBuying() {
 	check(call(1, 11, 1).first == 2 && call(1, 11, 1) == std::pair{3, 50.0} && ui::toText(*caller.get("armory_maTotal1")) == "3" && caller.campaign().strikes == 3, "stay");
 	ui::SessionState open;
 	for (const auto how : {MenuProgram::Over::Lost, MenuProgram::Over::Left}) {
-		caller.finish(how, open, 0, std::uint8_t{0});
+		caller.finish(how, open, apps::MissionResult{0, 0, 7});
 		check(caller.strikes() == 3, "also when it is not won");
 	}
-	caller.finish(MenuProgram::Over::Won, open, 0);
+	caller.finish(MenuProgram::Over::Won, open);
 	check(caller.strikes() == 3, "or nothing is known of it");
-	caller.finish(MenuProgram::Over::Won, open, 0, std::uint8_t{1});
+	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, 7});
 	check(caller.strikes() == 1, "won, what was not called is left");
-	caller.finish(MenuProgram::Over::Won, open, 0, std::uint8_t{9});
+	check(caller.campaign().influence == 7, "and influence is earned, only then");
+	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, -10});
+	check(caller.campaign().influence == -3, "or lost");
+	caller.call("OpsMap_SetMission", "One 0");
+	call(1, 1, 1);
+	check(caller.items().empty(), "with less than none there is nothing to choose");
+	apps::Campaign famed = caller.campaign();
+	famed.influence = 200;
+	caller.resume(famed);
+	caller.set("valve_DoNotResetArmory", 1.0);
+	call(1, 1, 0);
+	check(!caller.items().empty() && caller.items().front() == kFamed, "and more with influence");
+	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 9, 7});
 	check(caller.strikes() == 3, "no more than there can be");
 	caller.resume({});
 	check(call(1, 11, 1) == std::pair{1, 0.0}, "not without equity");

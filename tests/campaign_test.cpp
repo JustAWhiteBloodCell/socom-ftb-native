@@ -24,7 +24,7 @@ void check(bool ok, const std::string &what) {
 
 const std::string kDisc = "TEST-00001";
 
-Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3, "Name", {9, 12}, 3}; }
+Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3, "Name", {9, 12}, 3, -45}; }
 
 void testBytes() {
 	const auto bytes = apps::saveCampaign(some(), kDisc);
@@ -45,7 +45,7 @@ void testBytes() {
 	version[4] = std::byte{9};
 	check(apps::loadCampaign(version, kDisc).error().contains("version"), "another version");
 	// The first version had less.
-	constexpr std::size_t kBought = 13;  // bytes of what was bought and of strikes
+	constexpr std::size_t kBought = 17;  // bytes of what was bought, of strikes and of influence
 	auto first = bytes;
 	first.resize(first.size() - 12 - 8 - kBought);
 	first[4] = std::byte{1};
@@ -58,6 +58,7 @@ void testBytes() {
 	less.name.clear();
 	less.bought.clear();
 	less.strikes = 1;
+	less.influence = 0;
 	const auto upgraded = apps::loadCampaign(first, kDisc);
 	check(upgraded && *upgraded == less, "of the first version");
 	// And the second no name.
@@ -72,6 +73,7 @@ void testBytes() {
 	unnamed.name.clear();
 	unnamed.bought.clear();
 	unnamed.strikes = 1;
+	unnamed.influence = 0;
 	const auto named = apps::loadCampaign(second, kDisc);
 	check(named && *named == unnamed, "of the second version");
 	// And the third nothing that was bought.
@@ -85,11 +87,12 @@ void testBytes() {
 	Campaign poor = some();
 	poor.bought.clear();
 	poor.strikes = 1;
+	poor.influence = 0;
 	const auto unbought = apps::loadCampaign(third, kDisc);
 	check(unbought && *unbought == poor, "of the third version");
 	// And the fourth no strikes.
 	auto fourth = bytes;
-	fourth.resize(fourth.size() - 4 - 1);
+	fourth.resize(fourth.size() - 4 - 5);
 	fourth[4] = std::byte{4};
 	const auto sumOfFourth = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(fourth.data()), fourth.size()));
 	for (unsigned i = 0; i < 4; ++i) {
@@ -97,8 +100,26 @@ void testBytes() {
 	}
 	Campaign plain = some();
 	plain.strikes = 1;
+	plain.influence = 0;
 	const auto struck = apps::loadCampaign(fourth, kDisc);
 	check(struck && *struck == plain, "of the fourth version");
+	// And the fifth no influence.
+	auto fifth = bytes;
+	fifth.resize(fifth.size() - 4 - 4);
+	fifth[4] = std::byte{5};
+	const auto sumOfFifth = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(fifth.data()), fifth.size()));
+	for (unsigned i = 0; i < 4; ++i) {
+		fifth.push_back(static_cast<std::byte>(sumOfFifth >> (8 * i)));
+	}
+	Campaign unknown = some();
+	unknown.influence = 0;
+	const auto called = apps::loadCampaign(fifth, kDisc);
+	check(called && *called == unknown, "of the fifth version");
+	for (const int far : {-Campaign::kMostInfluence - 1, Campaign::kMostInfluence + 1}) {
+		Campaign odd = some();
+		odd.influence = far;
+		check(!apps::loadCampaign(apps::saveCampaign(odd, kDisc), kDisc), "too much influence");
+	}
 	Campaign many = some();
 	many.strikes = Campaign::kMostStrikes + 1;
 	check(!apps::loadCampaign(apps::saveCampaign(many, kDisc), kDisc), "too many strikes");
@@ -183,10 +204,11 @@ void testFile() {
 
 	const auto result = directory / "result";
 	check(!apps::readResult(result), "no result");
-	check(apps::writeResult(result, {280, 2}).has_value() && apps::readResult(result) == apps::MissionResult{280, 2}, "a result");
+	check(apps::writeResult(result, {280, 2, -15}).has_value() && apps::readResult(result) == apps::MissionResult{280, 2, -15}, "a result");
 	for (const std::string text : {"", "equity 5\n", "socom-me mission result 1\nequity 5", "socom-me mission result 1\nequity -5\n", "socom-me mission result 1\nequity 16777216\n", "socom-me mission result 1\nequity \n",
 								   "socom-me mission result 1\nequity 5\nmore\n", "socom-me mission result 2\nequity 5\n", "socom-me mission result 2\nequity 5\nstrikes 4\n", "socom-me mission result 2\nequity 5\nstrikes -1\n",
-								   "socom-me mission result 2\nequity 5\nstrikes \n", "socom-me mission result 2\nequity 16777216\nstrikes 1\n", "socom-me mission result 2\nequity 5\nstrikes 1\nmore\n"}) {
+								   "socom-me mission result 2\nequity 5\nstrikes \n", "socom-me mission result 2\nequity 16777216\nstrikes 1\n", "socom-me mission result 2\nequity 5\nstrikes 1\nmore\n", "socom-me mission result 3\nequity 5\nstrikes 1\n", "socom-me mission result 3\nequity 5\nstrikes 4\ninfluence 1\n", "socom-me mission result 3\nequity 5\nstrikes 1\ninfluence 16777216\n",
+								   "socom-me mission result 3\nequity 5\nstrikes 1\ninfluence \n", "socom-me mission result 3\nequity 16777216\nstrikes 1\ninfluence 1\n", "socom-me mission result 3\nequity 5\ninfluence 1\nstrikes 1\n"}) {
 		std::ofstream(result, std::ios::binary) << text;
 		check(!apps::readResult(result), "not a result: " + text);
 	}

@@ -245,9 +245,9 @@ struct Menus {
 		}
 	}
 
-	void finish(apps::MenuProgram::Over how, std::optional<apps::MissionResult> back = std::nullopt) {
+	void finish(apps::MenuProgram::Over how, const std::optional<apps::MissionResult> &back = std::nullopt) {
 		empty = 0;
-		program.finish(how, state, back ? std::optional(back->equity) : std::nullopt, back ? std::optional(back->strikes) : std::nullopt);
+		program.finish(how, state, back);
 	}
 
 	std::expected<std::vector<ui::Draw>, ui::Error> advance(std::uint32_t pressed) {

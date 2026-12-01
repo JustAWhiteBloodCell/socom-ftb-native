@@ -81,9 +81,8 @@ public:
 	const Pictures &pictures() const { return pictures_; }
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
-	// equity: the command equity that was earned, if that is known. It counts when the mission is won, and not when it was played again.
-	// strikes: how many of the player's were not called. One that is won leaves no others.
-	void finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity = std::nullopt, std::optional<std::uint8_t> strikes = std::nullopt);
+	// back: what it handed back, if that is known. What was earned counts when the mission is won, and not when it was played again.
+	void finish(Over how, ui::SessionState &menus, const std::optional<MissionResult> &back = std::nullopt);
 	// What stays, and what has stayed.
 	Campaign campaign() const;
 	void resume(const Campaign &campaign);
@@ -131,6 +130,9 @@ private:
 	// Of what is not bought.
 	std::uint32_t costOf(std::uint32_t name) const;
 	std::string textOf(std::uint32_t hash) const;
+	// What the player's influence is called.
+	std::string influenceText() const;
+	void setInfluence(std::int32_t influence);
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
 	std::optional<std::uint32_t> status(std::uint32_t place) const;
@@ -149,7 +151,8 @@ private:
 	std::set<std::uint32_t> bought_;
 	std::uint8_t strikes_ = Campaign{}.strikes;
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
-	std::optional<std::uint32_t> earned_;  // in the last mission
+	std::int32_t influence_ = 0;
+	std::optional<std::uint32_t> earned_;  // of equity, in the last mission
 	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;

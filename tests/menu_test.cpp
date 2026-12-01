@@ -195,7 +195,7 @@ void testMap() {
 	ui::SessionState state;
 	const std::vector<formats::MissionCard> cards{{formats::nameHash("One"), 7, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x77, {{-50, 0xA6, 0, 0}, {0, 0xA7, 0, 0}, {200, 0xA8, 0x78, 0xA9}}},
 		{formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}};
-	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0xEFD5D065, "BAD"}}));
+	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0x64A9E5B8, "BEST"}, {0xA19ADA54, "WORSE"}, {0xB2908CCA, "FINE"}, {0xC39CA2FE, "MIDDLING"}, {0xEFD5D065, "BAD"}}));
 	check(texts.has_value(), "texts");
 	assets::Team team;
 	team[1].items = {0x11, 0, 0x13, 0, 0, 0, 0x16, 0};
@@ -235,9 +235,18 @@ void testMap() {
 	check(program.pictures() == one, "a picture");
 	program.call("MissionInfo_SetIntelTexture", "b.dds");
 	check(program.pictures() == one && program.undone().contains("MissionInfo_SetIntelTexture b.dds"), "none of the intel");
-	program.set("valve_PLAYER_LI", 199.0);
+	apps::Campaign known = program.campaign();
+	for (const auto &[influence, word] : {std::pair{-1, "WORSE"}, {0, "BAD"}, {199, "BAD"}, {200, "MIDDLING"}, {400, "FINE"}, {599, "FINE"}, {600, "BEST"}}) {
+		known.influence = influence;
+		program.resume(known);
+		check(ui::toText(*program.get("game_playerLI")) == word, std::string("what an influence is called: ") + word);
+	}
+	known.influence = 199;
+	program.resume(known);
 	check(info("IntelDossier") == "LITTLE", "just not");
-	program.set("valve_PLAYER_LI", 200.0);
+	known.influence = 200;
+	program.resume(known);
+	check(program.get("valve_PLAYER_LI") == ui::Value{200.0}, "for the movie of the intel");
 	program.call("MissionInfo_SetIntelTexture", "b.dds");
 	check(info("IntelDossier") == "MORE" && info("IntelTextureCaption") == "SEEN" && program.pictures().shown.at(formats::nameHash("b.dds")) == 0x78, "more intel");
 	const auto armory = [&](const char *what) { return ui::toText(*program.get(std::string("armory_") + what)); };
@@ -280,14 +289,14 @@ void testMap() {
 	check(program.get("valve_ui_mission_over") == ui::Value{4.0} && program.get("valve_gv_MissionNum") == ui::Value{23.0}, "and from one with");
 	check(program.get("valve_MissionRedeploy") == ui::Value{0.0}, "not again");
 	check(program.get("game_playerCE") == ui::Value{0.0} && info("earnedCE").empty(), "nothing earned yet");
-	program.finish(MenuProgram::Over::Lost, open, 100);
+	program.finish(MenuProgram::Over::Lost, open, apps::MissionResult{100, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{0.0} && info("earnedCE").empty(), "nor in one that is lost");
-	program.finish(MenuProgram::Over::Won, open, 100);
-	program.finish(MenuProgram::Over::Won, open, 30);
+	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{100, 1, 0});
+	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{30, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE") == "30" && program.campaign().equity == 130, "command equity");
 	program.finish(MenuProgram::Over::Won, open);
 	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE").empty(), "not known");
-	program.finish(MenuProgram::Over::Won, open, 0xFFFFFFFF);
+	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{0xFFFFFFFF, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{16777215.0}, "no more than so much");
 
 	program.finish(MenuProgram::Over::Lost, open);
@@ -305,7 +314,7 @@ void testMap() {
 	program.call("OpsMap_SetMission", "Two 1");
 	program.call("game_LaunchCurrentMission", "");
 	check(program.takeStarted() == formats::nameHash("Two"), "it is started");
-	program.finish(MenuProgram::Over::Won, open, 50);
+	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{50, 1, 0});
 	check(program.get("valve_MissionRedeploy") == ui::Value{1.0} && info("earnedCE").empty(), "again, for nothing");
 	apps::Campaign all = program.campaign();
 	for (const char *name : {"One", "Two", "Three"}) {
@@ -335,7 +344,7 @@ void testMap() {
 	whole.call("game_LaunchCurrentMission", "");
 	check(whole.takeStarted() && whole.dynamic() && whole.dynamic() != seed, "and another the next time");
 	const auto before = ui::toNumber(*whole.get("game_playerCE"));
-	whole.finish(MenuProgram::Over::Won, open, 7);
+	whole.finish(MenuProgram::Over::Won, open, apps::MissionResult{7, 1, 0});
 	check(whole.get("valve_gv_MissionType") == ui::Value{0.0} && ui::toNumber(*whole.get("game_playerCE")) == std::min(before + 7, 16777215.0), "won");
 	whole.set("valve_MissionRedeploy", 0.0);
 	// A place that is locked has none.

@@ -27,9 +27,9 @@ constexpr std::array<std::pair<std::string_view, std::uint32_t>, 12> kButtons{{
 constexpr std::array<std::pair<std::string_view, double>, 5> kOptions{
 	{{"uivar_MUSIC_VOLUME", 85}, {"uivar_DIALOG_VOLUME", 100}, {"uivar_SOUND_VOLUME", 100}, {"uivar_STICK_SENSITIVITY", 64}, {"uivar_STICK_DEADZONE", 20}}};
 constexpr std::string_view kVariable = "valve_";  // of scripts
-// What a new profile's influence is called. The other three words and from where on they are used are unknown.
-constexpr std::uint32_t kPoor = 0xEFD5D065;
-constexpr std::string_view kInfluence = "PLAYER_LI";  // one of those
+// What an influence is called that is no more than this, and then one that is more.
+constexpr std::array<std::pair<std::int32_t, std::uint32_t>, 4> kInfluences{{{-1, 0xA19ADA54}, {199, 0xEFD5D065}, {399, 0xC39CA2FE}, {599, 0xB2908CCA}}};
+constexpr std::uint32_t kMostInfluential = 0x64A9E5B8;
 
 // Texts of the armory, and what its movie has them in.
 constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
@@ -194,9 +194,6 @@ MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) 
 	for (const auto &[name, text] : worlds_.texts != nullptr ? std::span(kArmoryTexts) : std::span<const std::pair<std::string_view, std::uint32_t>>{}) {
 		values_.insert_or_assign(std::string(name), textOf(text));
 	}
-	if (const auto poor = worlds_.texts != nullptr ? worlds_.texts->find(kPoor) : std::nullopt) {
-		values_.insert_or_assign("game_playerLI", ui::Value{std::string(*poor)});
-	}
 }
 
 void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) {
@@ -235,16 +232,18 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	}
 }
 
-void MenuProgram::finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity, std::optional<std::uint8_t> strikes) {
+void MenuProgram::finish(Over how, ui::SessionState &menus, const std::optional<MissionResult> &back) {
 	constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 	earned_.reset();
-	if (how == Over::Won && equity && !list_.open) {
-		earned_ = std::min(*equity, kMostEquity - equity_);
+	if (how == Over::Won && back && !list_.open) {
+		earned_ = std::min(back->equity, kMostEquity - equity_);
 		equity_ += *earned_;
+		setInfluence(influence_ + std::clamp(back->influence, -Campaign::kMostInfluence, Campaign::kMostInfluence));
 	}
-	if (how == Over::Won && strikes) {
-		strikes_ = std::min(*strikes, Campaign::kMostStrikes);
+	if (how == Over::Won && back) {
+		strikes_ = std::min(back->strikes, Campaign::kMostStrikes);
 	}
+
 	const auto mission = map_.missions.find(chosen());
 	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
 	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
@@ -263,6 +262,7 @@ Campaign MenuProgram::campaign() const {
 	out.equity = equity_;
 	out.bought = bought_;
 	out.strikes = strikes_;
+	out.influence = influence_;
 	out.place = map_.now;
 	if (const auto name = values_.find(kProfileName); name != values_.end()) {
 		out.name = ui::toText(name->second).substr(0, Campaign::kLongestName);
@@ -300,6 +300,7 @@ void MenuProgram::resume(const Campaign &campaign) {
 			values_.insert_or_assign(std::string(name), found->second);
 		}
 	}
+	setInfluence(campaign.influence);
 }
 
 std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
@@ -319,6 +320,9 @@ std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	}
 	if (name == "game_playerCE") {
 		return static_cast<double>(equity_);
+	}
+	if (name == "game_playerLI") {
+		return influenceText();
 	}
 	if (name == "MissionInfo_earnedCE" && earned_) {
 		return static_cast<double>(*earned_);
@@ -600,10 +604,8 @@ const formats::MissionCard *MenuProgram::card() const {
 const formats::Intel *MenuProgram::intel() const {
 	const formats::MissionCard *mission = card();
 	const formats::Intel *out = nullptr;
-	// Variables of scripts are not less than 0.
-	const auto influence = static_cast<std::int64_t>(scripts_.variable(formats::nameHash(kInfluence)));
 	for (const formats::Intel &one : mission != nullptr ? std::span(mission->intel) : std::span<const formats::Intel>{}) {
-		if (one.influence <= influence) {
+		if (one.influence <= influence_) {
 			out = &one;
 		}
 	}
@@ -641,6 +643,17 @@ std::uint32_t MenuProgram::costOf(std::uint32_t name) const {
 }
 
 std::string MenuProgram::textOf(std::uint32_t hash) const { return std::string(worlds_.texts == nullptr ? std::string_view{} : worlds_.texts->find(hash).value_or(std::string_view{})); }
+
+// The movie of the intel looks at a variable.
+void MenuProgram::setInfluence(std::int32_t influence) {
+	influence_ = std::clamp(influence, -Campaign::kMostInfluence, Campaign::kMostInfluence);
+	scripts_.set(formats::nameHash("PLAYER_LI"), static_cast<std::uint32_t>(std::max(influence_, 0)));
+}
+
+std::string MenuProgram::influenceText() const {
+	const auto found = std::ranges::find_if(kInfluences, [&](const auto &one) { return influence_ <= one.first; });
+	return textOf(found == kInfluences.end() ? kMostInfluential : found->second);
+}
 
 // Shows what one of the team has, docs/re/ui-missions.md.
 void MenuProgram::showLoadout(const assets::Loadout &has) {
@@ -712,7 +725,7 @@ bool MenuProgram::callArmory(std::string_view command, std::string_view argument
 	if (worlds_.armory == nullptr || !place || who != kPlayer || (way != Way::Next && way != Way::Before)) {
 		return false;
 	}
-	const assets::Loadout next = changed(*worlds_.armory, *has, *place, way == Way::Next, static_cast<std::int32_t>(scripts_.variable(formats::nameHash(kInfluence))));
+	const assets::Loadout next = changed(*worlds_.armory, *has, *place, way == Way::Next, influence_);
 	chosen_ = {mission->mission, next};
 	showLoadout(next);
 	return true;

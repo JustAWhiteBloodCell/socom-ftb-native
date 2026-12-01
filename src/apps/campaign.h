@@ -33,6 +33,8 @@ struct Campaign {
 	static constexpr std::size_t kMostBought = 1024;
 	static constexpr std::uint8_t kMostStrikes = 3;
 	std::uint8_t strikes = 1;                          // air strikes for a mission
+	std::int32_t influence = 0;                        // local influence
+	static constexpr std::int32_t kMostInfluence = 0xFFFFFF;  // either way
 	bool operator==(const Campaign &) const = default;
 };
 
@@ -61,6 +63,7 @@ struct Campaign {
 struct MissionResult {
 	std::uint32_t equity = 0;  // that was earned
 	std::uint8_t strikes = 0;  // that were not called
+	std::int32_t influence = 0;  // local influence that was earned, or lost
 	bool operator==(const MissionResult &) const = default;
 };
 [[nodiscard]] std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result);

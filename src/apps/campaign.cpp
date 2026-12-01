@@ -14,7 +14,7 @@ namespace socom::apps {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
-constexpr std::uint32_t kVersion = 5, kFirstVersion = 1;  // the first had neither equity nor place, the second no name, the third nothing that was bought, the fourth no strikes
+constexpr std::uint32_t kVersion = 6, kFirstVersion = 1;  // the first had neither equity nor place, the second no name, the third nothing that was bought, the fourth no strikes, the fifth no influence
 constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
 
@@ -115,6 +115,7 @@ std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string 
 		put(out, name, 4);
 	}
 	put(out, campaign.strikes, 1);
+	put(out, static_cast<std::uint32_t>(campaign.influence), 4);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -171,6 +172,11 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 	if (version >= kStrikes) {
 		out.strikes = static_cast<std::uint8_t>(in.number(1));
 		in.good = in.good && out.strikes <= Campaign::kMostStrikes;
+	}
+	constexpr std::uint64_t kInfluences = 6;
+	if (version >= kInfluences) {
+		out.influence = static_cast<std::int32_t>(static_cast<std::uint32_t>(in.number(4)));
+		in.good = in.good && out.influence >= -Campaign::kMostInfluence && out.influence <= Campaign::kMostInfluence;
 	}
 	if (!in.good || !in.atEnd()) {
 		return std::unexpected("damaged");
@@ -291,19 +297,19 @@ std::expected<void, std::string> deleteSaved(const std::filesystem::path &file) 
 
 namespace {
 
-constexpr std::string_view kResult = "socom-me mission result 2\nequity ", kResultStrikes = "\nstrikes ";
+constexpr std::string_view kResult = "socom-me mission result 3\nequity ", kResultStrikes = "\nstrikes ", kResultInfluence = "\ninfluence ";
 
 }  // namespace
 
 std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result) {
 	std::ofstream out(file, std::ios::binary);
-	out << kResult << result.equity << kResultStrikes << int{result.strikes} << '\n';
+	out << kResult << result.equity << kResultStrikes << int{result.strikes} << kResultInfluence << result.influence << '\n';
 	return out.flush() ? std::expected<void, std::string>{} : std::unexpected("cannot write " + file.string());
 }
 
 std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 	std::ifstream in(file, std::ios::binary);
-	std::array<char, 64> bytes{};
+	std::array<char, 96> bytes{};
 	in.read(bytes.data(), bytes.size());
 	std::string_view text(bytes.data(), static_cast<std::size_t>(in.gcount()));
 	if (!text.starts_with(kResult) || !text.ends_with('\n')) {
@@ -312,15 +318,16 @@ std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 	text = text.substr(kResult.size(), text.size() - kResult.size() - 1);
 	MissionResult out;
 	const std::size_t at = text.find(kResultStrikes);
-	if (at == std::string_view::npos) {
+	const std::size_t then = text.find(kResultInfluence, at == std::string_view::npos ? 0 : at);
+	if (at == std::string_view::npos || then == std::string_view::npos) {
 		return std::nullopt;
 	}
 	const auto number = [](std::string_view digits, auto &value) {
 		const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
 		return error == std::errc{} && end == digits.data() + digits.size();
 	};
-	const bool good = number(text.substr(0, at), out.equity) && number(text.substr(at + kResultStrikes.size()), out.strikes);
-	return good && out.equity <= kMostEquity && out.strikes <= Campaign::kMostStrikes ? std::optional(out) : std::nullopt;
+	const bool good = number(text.substr(0, at), out.equity) && number(text.substr(at + kResultStrikes.size(), then - at - kResultStrikes.size()), out.strikes) && number(text.substr(then + kResultInfluence.size()), out.influence);
+	return good && out.equity <= kMostEquity && out.strikes <= Campaign::kMostStrikes && out.influence >= -Campaign::kMostInfluence && out.influence <= Campaign::kMostInfluence ? std::optional(out) : std::nullopt;
 }
 
 }  // namespace socom::apps

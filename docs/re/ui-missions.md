@@ -56,7 +56,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | Pictures | `MissionInfo_SetMapTexture` and `_SetIntelTexture` name a texture: the hash of the name is that of an 8 by 8 texture in the menus' library | confirmed, static |
 | | The mission's takes its place: 28 of 28 are 256 by 128 and in the mission's own `SP.ZDB` | confirmed, static; on the screen one-off |
 | | `MissionInfo_Term` ends that | guess |
-| Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. The table has three more such words, whose limits are unknown | one-off |
+| Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. From which influence on the other words of the table are used is below, under Choosing | confirmed there |
 
 **Armory.** `armory_UpdateArmory` fills the variables `armory_*` for who `valve_UiCharSet` says, 1 the player and 2 to 4 the characters after in the mission's CHAR entry ([characters.md](characters.md)), when
 `valve_ArmorySelDir` is 2; 0 and 1 change the item (*Choosing* below).
@@ -134,7 +134,7 @@ the 14, in the order of their places; below a name its overview; then five butto
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).
 
-What was earned in command equity is below; local influence (`MissionInfo_earnedLI`) and the statistics are empty in the engine.
+What was earned is below. `MissionInfo_earnedLI` is a word in the game: one of an increase after 45 (one-off, mission 3); what others there are and where they begin is unknown. That and the statistics are empty in the engine.
 
 ## Command equity
 
@@ -142,9 +142,10 @@ What was earned in command equity is below; local influence (`MissionInfo_earned
 
 | Finding | Confidence |
 |---|---|
-| When a task is done, the low half of its word 00; when an objective is, the low half of its word 80; for each person restrained (kind 3) 5 more | confirmed: `watch_ui_equity.py` reads the variable and all others at each claim of the scripts that play missions 2 (23 of 23 points in time) and 3 (14 of 14, with the next row). In missions 4, 5 and 6 each step was read by hand and fits |
+| When a task is done, the low half of its word 00, and of its word 44 for a task of kind 2 or 3, which is what its person is worth ([gameplay-missions.md](gameplay-missions.md)); when an objective is, the low half of its word 80 | confirmed: `watch_ui_equity.py` reads the variable and all others at each claim of the scripts that play missions 2 (23 of 23 points in time), 3 (14 of 14, without the hostages that a script sets), 4 (15), 6 (23) and 7 (26), and that the player's totals rise by it. In the thirteenth the totals do (580 and 140) and 34 of 35 points in time: at one an objective is done and its 60 not counted yet (why was not looked at). **Corrected**: that each person restrained gives 5, whoever they are, which was said here as confirmed; in missions 7 and 13 it does not fit |
 | An objective that a script sets by itself gives nothing: the hostages of mission 3 | likely, one case |
-| One that fails, and a person taken alive (kind 2), give nothing more | one-off |
+| **Local influence** is earned by the high halves of the same three words, signed, and is in the variable 58A49F06 meanwhile | confirmed, the same runs |
+| One that fails gives nothing more | one-off |
 | The player's total rose by just that: 280, 265, 320 and 395 in missions 2 to 5 | confirmed for these four, between states at the starts of missions |
 | A mission that is lost keeps the total: with 135 written into the variable it stayed 270 | one-off |
 | Played again, there is none: its lobby says N/A | likely |
@@ -152,7 +153,7 @@ What was earned in command equity is below; local influence (`MissionInfo_earned
 In the engine, at the end of `disc_story course` (one run, one-off): 270, 265 and 320 in missions 1, 3 and 4, as the game; 275 in the second, where the game's run had 280, and 305 in the fifth against 395. What the courses do is not all
 that those runs did: in the fifth three objectives are not compared, two of them worth 60 and 50 and the third nothing, and 5 is one thing more that was found. So those two neither agree nor contradict (what makes up the difference was not looked at).
 
-The high halves of the same words: signed, 0 to 50 in the objectives of five missions and 0 or 5 in tasks. The first mission has four objectives with 5, 10, 5 and 5, and its run left an influence of 5, so they are likely what is earned of it (one-off).
+In the course it earns an influence of 5, 45, 40, 65 and 140 in missions 1, 3, 4, 7 and 13, the same as the game's runs did (one-off).
 
 **What the map and lobby tell of a mission:**
 
