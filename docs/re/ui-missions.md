@@ -69,7 +69,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
-**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 13 of 13, for what is confirmed; the rest one run in PPSSPP, its script not kept:
+**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 22 of 22, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |
 |---|---|
@@ -80,11 +80,15 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | With another primary both attachments are empty at first, and back with the first one they stay so | one-off |
 | The three places share one list, which begins for each with what is there | one-off |
 | **What an item costs** is word 4 of its WEAP record: 0 to 2800, 27 of 27 compared with what is shown, 12 of them not 0, and 24 of 24 with attachments in the run before | confirmed |
-| **What is offered** to a new profile's player are the items whose word 8 is 0: 12 of 12 of the class PRIMARY, 6 of 6 SECONDARY, and no others; the rest have 200, 400 or 600 there, as the steps of local influence | confirmed that in this lobby, with no influence, those with 0 are offered and the others not; that the word is the influence that is needed is likely, as no other influence was tried |
+| **What is offered** to the player are the items whose word 8 is no more than the player's local influence: 12 of the 21 of the class PRIMARY with 199, 16 with 200, 20 with 400, all with 600; 6 of 13 SECONDARY with 0 | confirmed |
 | Equipment: classes 55A51DAB and 97FACB6C, and the two of the third list that belong to it, again with 0 in word 8, in the order of the records and round, but for two charges whose word 1A8 is FE503176 and 1C02A7EE. So 11 of 11 | confirmed for the nine of the classes, with control; the other two one-off; what leaves those two out is a guess |
 | Attachments: those that the weapon has a point for ([characters.md](characters.md)), in the order of their list, with the empty one first: 8 of 8 for the player's rifle in the first place | one-off, one weapon; which are of the first and which of the second place is not read yet |
 | Right and left call `armory_UpdateArmory` with the direction 1 or 0 and change the slot at once; leaving goes on with what is there. Where `armory_status` of the slot is `armory_lockedString`, and the cost above 0, confirming asks if `game_playerCE` is enough, and yes is the event `armory_Confirm` with the slot's number; else it says that it is not enough | static, read from the movie |
-| One that costs something can only be bought; whether it stays bought, and what is locked, is unknown. Two of equipment say that they are | one-off |
+| In RAM, while the menus are there, the equity is at 08D185F4 (24 bits) and the influence at 08D185F8, signed: 270 and 5 after the first mission, 3205 and 315 nine missions on. What is said of the influence changes at 0, 200, 400 and 600 (five words) | confirmed, the numbers after missions one-off |
+| **Buying**: with enough, yes to the question takes the cost off the equity and the item is the player's: it costs nothing any more. With one less nothing is bought | confirmed for one primary |
+| What was bought stays so after leaving the mission's lobby and coming back, but the loadout is the default one again | one-off |
+| "Locked" is said of equipment that costs something and was not bought; bought, it is gone | one-off, one item |
+| Air strikes: in their place, up makes it one more, and confirming takes 200; as many as there are stay to be seen | one-off |
 | An air strike costs 200 and a supply drop 100; one of each is there | one-off |
 
 ## After a mission

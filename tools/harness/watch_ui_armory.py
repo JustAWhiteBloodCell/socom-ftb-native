@@ -20,10 +20,13 @@ from check_gameplay_zrdr import entries  # noqa: E402
 from check_ui_text import Texts  # noqa: E402
 
 BUTTONS = ("down", "up", "left", "right", "cross", "circle", "triangle", "square")
-TEXT, CLASS, SUBCLASS, COST, NEEDS, SELF = 0x198, 0x1A4, 0x1A8, 4, 8, 0x194
+TEXT, CLASS, SUBCLASS, PRICE, NEEDS, SELF = 0x198, 0x1A4, 0x1A8, 4, 8, 0x194
 PRIMARY, SECONDARY = (zlib.crc32(n) for n in (b"PRIMARY", b"SECONDARY"))
 EQUIPMENT = {zlib.crc32(b"GRENADE"), zlib.crc32(b"EQUIPMENT")}
 LEFT_OUT = {0xFE503176, 0x1C02A7EE}  # subclasses of equipment, a guess
+EQUITY, INFLUENCE = 0x08D185F4, 0x08D185F8  # the player's, while the menus are there
+WORD, CE = (7660, 5280), (5440, 5280)
+COST = re.compile(r" ?CE Cost: (\d+)")  # with a space where it is too much
 FIRST = {"primary": (260, 1440), "secondary": (3800, 1440), "equipment": (7340, 1440)}
 PATHS = {"primary": (), "secondary": ("right",), "equipment": ("right", "right")}
 
@@ -34,7 +37,7 @@ def weapons(entry, texts):
     for at in range(0x40, len(entry) - 0x1B0, 4):
         if struct.unpack_from("<I", entry, at + SELF)[0] == at:
             word = lambda offset: struct.unpack_from("<I", entry, at + offset)[0]
-            out.append((texts.get(word(TEXT)), word(CLASS), word(SUBCLASS), word(COST), word(NEEDS)))
+            out.append((texts.get(word(TEXT)), word(CLASS), word(SUBCLASS), word(PRICE), word(NEEDS)))
     return out
 
 
@@ -76,8 +79,7 @@ def main(disc, directory):
             seen = []
             for _ in range(30):
                 now = shown()
-                # The one that belongs to what is chosen is drawn with its number; those of the two below are in pieces.
-                cost = next((int(m[1]) for t in now.values() if (m := re.fullmatch(r" CE Cost: (\d+)", t))), 0)
+                cost = next((int(m[1]) for t in now.values() if (m := COST.fullmatch(t))), 0)
                 item = now.get(FIRST[slot], "").encode("latin-1", "replace"), cost
                 if seen and item[0] == seen[0][0]:
                     break
@@ -94,6 +96,53 @@ def main(disc, directory):
             total, costly = total + right, costly + sum(cost > 0 for _, cost in seen)
             claims.check(len(of[slot]) > len(offered) or slot == "equipment", f"{slot}: control, {len(of[slot]) - len(offered)} that need something are not offered")
         claims.check(total >= 24 and costly >= 8, f"{total} costs, {costly} of them not 0")
+
+        def put(equity, influence):
+            psp.load(saved)
+            psp.client.call("input.buttons.send", buttons=dict.fromkeys(BUTTONS, False))
+            psp.run_for(700_000)
+            word, = struct.unpack("<I", psp.read(EQUITY, 4))
+            psp.write(EQUITY, struct.pack("<I", word & 0xFF000000 | equity))
+            psp.write(INFLUENCE, struct.pack("<i", influence))
+            psp.run_for(600_000)
+
+        def primaries():
+            out = []
+            for _ in range(30):
+                now = shown()
+                name = now.get(FIRST["primary"], "").encode("latin-1", "replace")
+                if out and name == out[0][0]:
+                    break
+                out.append((name, next((int(m[1]) for t in now.values() if (m := COST.fullmatch(t))), 0)))
+                tap("right", wait=600_000)
+            return out
+
+        words = []
+        for influence in (-1, 0, 199, 200, 399, 400, 599, 600):
+            put(0, influence)
+            words.append(shown().get(WORD))
+        claims.check(words[1] == words[2] and words[3] == words[4] and words[5] == words[6] and len(set(words)) == 5, "what is said of the influence changes at 0, 200, 400 and 600")
+        for influence in (199, 200, 400, 600):
+            put(0, influence)
+            tap("cross", wait=900_000)
+            offered = [w[0] for w in of["primary"] if w[4] <= influence]
+            found = [name for name, _ in primaries()]
+            start = offered.index(found[0])
+            claims.check(found == offered[start:] + offered[:start], f"with an influence of {influence} the {len(offered)} primaries are offered that need no more, in order")
+        dear = next(w for w in of["primary"] if w[4] == 0 and w[3] > 1000)
+        steps = [w[0] for w in of["primary"] if w[4] == 0].index(dear[0])
+        for equity, buys in ((dear[3] - 1, False), (dear[3], True)):
+            put(equity, 0)
+            tap("cross", wait=900_000)
+            tap(*["right"] * steps)
+            tap("cross", wait=1_500_000)
+            tap("left")
+            tap("cross", wait=2_000_000)
+            now = shown()
+            claims.check(now.get(CE) == str(0 if buys else equity), f"with {equity} for what costs {dear[3]} there are {now.get(CE)} afterwards")
+        claims.check(not any(COST.fullmatch(t) for t in shown().values()), "what was bought costs nothing")
+        tap("left")
+        claims.check([c for n, c in primaries() if n == dear[0]] == [0], "also when it is looked at again")
     return claims.done()
 
 
