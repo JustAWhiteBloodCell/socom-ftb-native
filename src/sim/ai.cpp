@@ -278,7 +278,10 @@ void fight(const Ground &ground, const formats::AiGrid &grid, const Foe &foe, St
 	if (mind.placed) {
 		const bool arrived = std::hypot(mind.place[0] - person.position[0], mind.place[1] - person.position[2]) < rules::kThere;
 		if (!arrived && mind.stay > 0) {
-			go(ground, grid, state, who, {mind.place[0], person.position[1], mind.place[1]}, rules::kFightRun);
+			// As fast as that way is for who looks at their foe.
+			const std::array<float, 2> &to = mind.going ? mind.goal : mind.place;
+			const float off = apart(std::atan2(to[0] - person.position[0], to[1] - person.position[2]), person.yaw);
+			go(ground, grid, state, who, {mind.place[0], person.position[1], mind.place[1]}, off < rules::kHalfTurn / 4 ? rules::kFightAhead : rules::kFightOtherwise);
 		}
 		if (arrived || !mind.going) {
 			mind.placed = mind.going = false;
@@ -642,7 +645,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			} else {
 				mind.going = false;
 			}
-			if (sees && !mind.going) {
+			if (sees && (!mind.going || mind.placed)) {
 				turnTo(person, bearing(person.position, foe->feet));
 			}
 		}

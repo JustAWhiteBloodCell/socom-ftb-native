@@ -126,6 +126,11 @@ void testChoose() {
 	check(number(0, 0) == 4 && number(0, -60) == 12 && number(0, 30) == 44 && number(60, 0) == 42 && number(-60, 0) == 40, "standing");
 	check(number(50, -20) == 42 && number(20, -50) == 12 && number(36, 36) == 42, "both ways");
 	check(!Character::choose(player, {0, 30}).backwards, "backing is not a clip backwards");
+	player.acting = sim::Act::Strike;
+	check(number(0, 0) == 223 && number(0, -30) == 223, "a blow, whatever else");
+	player.acting = sim::Act::Stab;
+	check(number(0, 0) == 222, "and a stab");
+	player.acting = sim::Act::None;
 	player.backing = true;
 	check(number(36, 36) == 44 && number(50, 20) == 44 && number(50, -20) == 42, "backing, as the simulation says");
 	player.stance = sim::Stance::Crouching;
@@ -315,6 +320,24 @@ void testPoses() {
 	check(change.since <= apps::PoseChange::kDone, "for ever");
 }
 
+void testGoing() {
+	using apps::Pose;
+	sim::Person one;
+	one.yaw = 0;
+	one.mind.going = one.mind.alarmed = one.mind.placed = true;
+	const auto to = [&](float x, float z) {
+		one.mind.goal = {x, z};
+		return apps::poseOfGoing(one);
+	};
+	check(to(0, 50) == Pose::FightAhead && to(0, -50) == Pose::FightBack, "who fights goes ahead and back");
+	check(to(50, 0) == Pose::FightLeft && to(-50, 0) == Pose::FightRight, "and to both sides, the right being at lower x");
+	one.mind.placed = false;
+	one.mind.speed = 69;
+	check(to(0, -50) == Pose::Running, "others run as they face");
+	one.mind.speed = 9;
+	check(to(0, -50) == Pose::Walking, "or walk");
+}
+
 void testCrowd() {
 	sim::Person person;
 	person.position = {100, 0, 0};
@@ -465,6 +488,7 @@ int main() {
 	testCarried();
 	testCrowd();
 	testPoses();
+	testGoing();
 	testChase();
 	testOverlay();
 	return failures == 0 ? 0 : 1;

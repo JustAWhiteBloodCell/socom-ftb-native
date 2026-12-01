@@ -116,3 +116,16 @@ The player's object has the addresses of its 20 bones from 1140 on, in the order
 one it fades from at 10, its rotation at 20 and the one it fades from at 30 (confirmed by the script's use).
 
 Not watched: when the game changes, for other characters and other actions, and what the fields 40 to 54 say.
+
+## Beside someone armed
+
+Eighth mission, three people, the list of the clips (200 of an object) and the places every 0.03 s after Square; script not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| A stab: the player plays 222 and the other 266, 3.5 s each, from 0.2 to 0.3 s after the press on, when the two are put within 0.3 of each other, the player turned to them | one-off, 2 of 2 |
+| A blow: the player plays 223, 1.8 s, for about 1.7 s | one-off, 6 of 6 |
+| The one struck goes through the air at once, with 125, for 0.4 to 0.8 s and 28 to 53 away, at first as fast as by a blast ([weapons.md](weapons.md)), most of them turning meanwhile; then 126, and 127 to get up, with the stance 16 | one-off, 6 of 6, 4 of them repeats |
+| Enemies with whom the player is within reach play 223 too, time and again (tasks of kind 13) | one-off |
+
+In the engine the player plays 222 and 223 while the simulation has them at it, 0.25 and 0.9 s, which is too short for both; nothing else of this is done.

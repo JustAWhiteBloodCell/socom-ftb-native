@@ -402,7 +402,7 @@ void testRunning() {
 	// In sight it runs from place to place, stands at each and shoots.
 	state = scene(open, {someone(0, 150, 180)});
 	std::vector<std::array<float, 2>> places;
-	std::size_t shots = 0, stood = 0, longest = 0, ran = 0;
+	std::size_t shots = 0, stood = 0, longest = 0, ran = 0, faced = 0, aside = 0;
 	float quickest = 0;
 	for (int i = 0; i < 60 * 120; ++i) {
 		const Vector before = state.people[0].position;
@@ -412,6 +412,12 @@ void testRunning() {
 		if (speed > 1) {
 			stood = 0;
 			++ran;
+			const Person &one = state.people[0];
+			const auto off = [&](float x, float z) { return std::abs(std::remainder(std::atan2(x, z) - one.yaw, 2 * kPi)); };
+			faced += off(-one.position[0], -one.position[2]) < kPi / 6 ? 1u : 0u;
+			if (off(one.position[0] - before[0], one.position[2] - before[2]) > kPi / 2 && speed < rules::kFightOtherwise + 1) {
+				++aside;
+			}
 			check(state.shots.empty(), "does not shoot on the way");
 		} else {
 			longest = std::max(longest, ++stood);
@@ -425,7 +431,9 @@ void testRunning() {
 			places.push_back(mind.place);
 		}
 	}
-	check(places.size() > 12 && shots > 20 && quickest > 39 && quickest < 41, "from place to place, and shoots");
+	check(places.size() > 12 && shots > 20 && quickest > rules::kFightOtherwise - 1 && quickest < rules::kFightAhead + 1, "from place to place, and shoots");
+	check(aside > 300, "also aside and back, slower: " + std::to_string(aside));
+	check(faced * 10 > ran * 8, "looks at the player on the way: " + std::to_string(faced) + " of " + std::to_string(ran));
 	check(ran > 600 && longest > 140 && longest < 330, "stands now and then for longer");
 	check(away(state) < 120, "nearer in the end");
 	state = scene(open, {someone(0, 45, 180)});

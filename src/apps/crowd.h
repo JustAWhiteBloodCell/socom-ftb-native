@@ -12,7 +12,9 @@ namespace socom::apps {
 [[nodiscard]] std::vector<sim::Arsenal::Fall> falls(assets::Library &library);
 
 // How someone is shown, and how they go from one such way to another.
-enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, Dying, Flinching };
+enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, FightAhead, FightBack, FightRight, FightLeft, Dying, Flinching };
+// Of one who goes, by where that is from where they look.
+[[nodiscard]] Pose poseOfGoing(const sim::Person &person);
 struct PoseChange {
 	Pose from = Pose::Standing, to = Pose::Standing;
 	float since = kDone;
@@ -51,9 +53,7 @@ private:
 	assets::Library *library_;
 	std::string level_;
 	std::map<std::uint32_t, Character> types_;  // one poses for all of its type
-	std::map<std::uint32_t, Character> lying_;  // of types of which someone is dead
-	std::map<std::uint32_t, Character> restrained_, surrendered_;
-	std::map<std::uint32_t, Character> running_, walking_, crouching_;
+	std::map<Pose, std::map<std::uint32_t, Character>> others_;  // in other ways, of types of which someone is shown so
 	std::set<std::uint32_t> tried_;
 	[[nodiscard]] const Character *shownAs(std::uint32_t type, Pose pose) const;
 	std::vector<PoseChange> changes_;  // of each of the people

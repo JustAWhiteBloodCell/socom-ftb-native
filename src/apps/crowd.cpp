@@ -13,7 +13,33 @@ namespace {
 constexpr float kStanceTakes = 0.65f;
 // The clips of someone who was restrained and lies, and of someone who surrendered, by their names.
 constexpr std::uint32_t kRestrained = 326, kSurrendered = 202;
+// How those go who fight: docs/re/gameplay-ai.md.
+constexpr std::uint32_t kFightAhead = 35, kFightBack = 39;
 constexpr float kRuns = 30;  // faster than that they are shown running
+
+// What someone plays whatever they do.
+std::optional<std::uint32_t> onlyOf(Pose pose) {
+	switch (pose) {
+	case Pose::Restrained: return kRestrained;
+	case Pose::Surrendered: return kSurrendered;
+	case Pose::FightAhead: return kFightAhead;
+	case Pose::FightBack: return kFightBack;
+	default: return std::nullopt;
+	}
+}
+
+// As a player's, so that the feet go as fast.
+std::array<float, 2> velocityOf(Pose pose) {
+	switch (pose) {
+	case Pose::Running: return {0, -sim::rules::kSpeeds[0].forward};
+	case Pose::Walking: return {0, -sim::rules::kTheirWalk};
+	case Pose::FightAhead: return {0, -sim::rules::kFightAhead};
+	case Pose::FightBack: return {0, sim::rules::kFightOtherwise};
+	case Pose::FightRight: return {sim::rules::kFightOtherwise, 0};
+	case Pose::FightLeft: return {-sim::rules::kFightOtherwise, 0};
+	default: return {};
+	}
+}
 
 Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.health <= 0) {
@@ -30,12 +56,22 @@ Pose poseOf(const sim::Person &person, bool fall) {
 		return Pose::Flinching;
 	}
 	if (person.mind.going) {
-		return person.mind.speed > kRuns ? Pose::Running : Pose::Walking;
+		return poseOfGoing(person);
 	}
 	return person.stance == sim::Stance::Prone ? Pose::Lying : person.stance == sim::Stance::Crouching ? Pose::Crouching : Pose::Standing;
 }
 
 }  // namespace
+
+Pose poseOfGoing(const sim::Person &person) {
+	const sim::Mind &mind = person.mind;
+	if (!mind.placed || !mind.alarmed) {
+		return mind.speed > kRuns ? Pose::Running : Pose::Walking;
+	}
+	constexpr float kQuarter = sim::rules::kHalfTurn / 4;
+	const float off = std::remainder(std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]) - person.yaw, 2 * sim::rules::kHalfTurn);
+	return std::abs(off) < kQuarter ? Pose::FightAhead : std::abs(off) > 3 * kQuarter ? Pose::FightBack : off > 0 ? Pose::FightLeft : Pose::FightRight;
+}
 
 void PoseChange::step(Pose now, float seconds) {
 	since = std::min(since + seconds, kDone);
@@ -105,7 +141,11 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 }
 
 const Character *Crowd::shownAs(std::uint32_t type, Pose pose) const {
-	const auto &all = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : pose == Pose::Walking ? walking_ : types_;
+	const auto as = others_.find(pose);
+	if (pose != Pose::Standing && as == others_.end()) {
+		return nullptr;
+	}
+	const auto &all = pose == Pose::Standing ? types_ : as->second;
 	const auto found = all.find(type);
 	return found == all.end() ? nullptr : &found->second;
 }
@@ -127,34 +167,20 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 		if (pose == Pose::Standing || pose == Pose::Dying || pose == Pose::Flinching || found == types_.end()) {
 			continue;
 		}
-		auto &shown = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
+		auto &shown = others_[pose];
 		if (!shown.contains(person.type)) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
-			shown.emplace(person.type, Character(*library_, std::move(asset), pose == Pose::Restrained ? std::optional(kRestrained) : pose == Pose::Surrendered ? std::optional(kSurrendered) : std::nullopt));
+			shown.emplace(person.type, Character(*library_, std::move(asset), onlyOf(pose)));
 		}
 	}
-	sim::Player prone;
-	prone.stance = sim::Stance::Prone;
-	for (auto *all : {&lying_, &restrained_, &surrendered_}) {
-		for (auto &[type, character] : *all) {
-			character.step(prone, {}, seconds);
+	for (auto &[pose, all] : others_) {
+		sim::Player as;
+		as.stance = pose == Pose::Lying || pose == Pose::Restrained || pose == Pose::Surrendered ? sim::Stance::Prone : pose == Pose::Running || pose == Pose::Walking ? sim::Stance::Standing : sim::Stance::Crouching;
+		as.velocity = velocityOf(pose);
+		for (auto &[type, character] : all) {
+			character.step(as, as.velocity, seconds);
 		}
-	}
-	sim::Player low;
-	low.stance = sim::Stance::Crouching;
-	for (auto &[type, character] : crouching_) {
-		character.step(low, {}, seconds);
-	}
-	sim::Player ahead;
-	ahead.velocity = {0, -sim::rules::kSpeeds[0].forward};
-	for (auto &[type, character] : running_) {
-		character.step(ahead, ahead.velocity, seconds);
-	}
-	sim::Player slowly;
-	slowly.velocity = {0, -sim::rules::kTheirWalk};
-	for (auto &[type, character] : walking_) {
-		character.step(slowly, slowly.velocity, seconds);
 	}
 	for (auto &[type, character] : types_) {
 		character.step({}, {}, seconds);

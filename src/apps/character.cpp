@@ -19,6 +19,8 @@ constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
 // What is done standing still, by stance. Those of the second weapon are the shotgun's. Of changing weapons only the one crouching was seen.
 constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{137, 138, 139}, kThrows{142, 157, 158}, kSwaps{0, 191, 0};
 
+constexpr std::uint32_t kBlow = 223, kStab = 222;
+
 // Looks along -z in its own space.
 convert::Matrix turned(float yaw) {
 	const float s = std::sin(yaw), c = std::cos(yaw);
@@ -74,6 +76,10 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	const bool prone = player.stance == sim::Stance::Prone;
 	if (player.change > 0) {
 		return {kChanges[stance], prone, 0};
+	}
+	// docs/re/animations.md: beside someone armed.
+	if (player.acting == sim::Act::Strike || player.acting == sim::Act::Stab) {
+		return {player.acting == sim::Act::Strike ? kBlow : kStab, false, 0};
 	}
 	const Numbers &numbers = kNumbers[stance];
 	if (aim[0] == 0 && aim[1] == 0) {

@@ -110,7 +110,7 @@ inline constexpr float kTheirReload = 1.6f;
 inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
 inline constexpr float kTheirRun = 69;
 inline constexpr std::int32_t kFightNearest = 5, kFightFarthest = 10;  // cells
-inline constexpr float kFightRun = 40, kFightStand = 0.75f, kFightShoots = 2.5f, kFightAsks = 10, kFightStands = 0.25f;
+inline constexpr float kFightAhead = 53, kFightOtherwise = 38, kFightStand = 0.75f, kFightShoots = 2.5f, kFightAsks = 10, kFightStands = 0.25f;
 inline constexpr float kFightGivesUp = 4;  // ours: seconds on the way to a place
 // The teammate: how far from the player they follow, first and then; where to; when they are there; and how they go.
 inline constexpr float kMateBegins = 57, kMateFollows = 30, kMateBehind = 20, kMateAside = 20, kMateAhead = 0.65f, kMateThere = 18.75f, kMateWalks = 67.5f, kMateFaster = 1.2f, kMateRuns = 67;
