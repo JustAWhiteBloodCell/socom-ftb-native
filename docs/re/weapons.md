@@ -91,8 +91,8 @@ torso's points over its whole.
 | Finding | Confidence |
 |---|---|
 | A character has at 200 the place of the list of clips it plays, as the player has at 1058 ([animations.md](animations.md)) | confirmed by the use |
-| Who dies plays one clip once and stays at its last frame, one of 367, 368, 374 to 377, 383, 388, 394, 398 and 399 | confirmed, 100 of 100 |
-| By a hit on the head one of 374 to 377, 11 of 13; on the torso one of the six others than 367, 52 of 58, whichever side it came from; on a limb 367, 22 of 29 | confirmed that it is most of each |
+| Who dies plays one clip once and stays at its last frame, one of 367, 368, 374 to 377, 383, 388, 394, 398 and 399 | confirmed, 200 of 200 in two runs |
+| By a hit on the head one of 374 to 377, 26 of 30; on the torso one of the six others than 367, 97 of 115, whichever side it came from; on a limb 367, 45 of 55 | confirmed that it is most of each |
 | Why not all: another bullet of the same frame, or that it goes by something else than the parts | unknown |
 | They are moved by the track of the clip's root, as they face, as far as walls let them: 383, 375, 376 and 377 as far as the track says, 13 to 18 units, and those that go back not, with a wall behind them | one-off, 38 |
 | Killed by the script command, 383 three times, from one saved state | one-off |
