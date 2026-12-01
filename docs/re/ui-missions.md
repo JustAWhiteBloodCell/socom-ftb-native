@@ -112,6 +112,9 @@ What was earned in command equity is below; local influence (`MissionInfo_earned
 | A mission that is lost keeps the total: with 135 written into the variable it stayed 270 | one-off |
 | Played again, there is none: its lobby says N/A | likely |
 
+In the engine, at the end of `disc_story course` (one run, one-off): 270 and 320 in the first and fourth mission, as the game; 275 in the second, where the game's run had 280, and 310 in the third against 265. What each run has to find or
+restrain differs, by 5 each (the rest of the 5 and 45 is likely that); 50 of the third are the hostages' objective, which the engine's own judging settles and the game's script does.
+
 The high halves of the same words are unknown (perhaps influence, a guess).
 
 **What the map and lobby tell of a mission:**
