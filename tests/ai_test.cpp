@@ -557,6 +557,26 @@ void testPatrols() {
 	}
 }
 
+void testReeling() {
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto shots = [&](float reels) {
+		State state = scene(open, {someone(0, 40, 180)});
+		state.people[0].mind.alarmed = true;
+		state.people[0].reels = reels;
+		std::size_t out = 0;
+		for (int i = 0; i < 120; ++i) {
+			state.shots.clear();
+			state.player.health = 1;
+			think(open, all, arsenal, state);
+			out += state.shots.size();
+		}
+		return out;
+	};
+	check(shots(0) > 0 && shots(100) == 0, "who has been hit does not shoot");
+}
+
 void testMate() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground open = flat();
@@ -968,6 +988,7 @@ int main() {
 	testRunning();
 	testAwake();
 	testPatrols();
+	testReeling();
 	testMate();
 	testFriends();
 	testSight();

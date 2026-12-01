@@ -133,7 +133,7 @@ Character::Posed Character::posed(const sim::Player &player) const {
 	return standing(asset_, std::move(bones), player, motions_.empty() ? std::vector<convert::Matrix>{} : assets::carriedPlaces(asset_, motions_.front().shown));
 }
 
-Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds) const {
+Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left) const {
 	const auto clip = library_->clipOf(number);
 	if (!clip) {
 		return posed(player);
@@ -142,7 +142,10 @@ Character::Posed Character::after(const sim::Player &player, std::uint32_t numbe
 	std::vector<convert::Matrix> carried;
 	for (std::size_t i = 0; i < motions_.size(); ++i) {
 		const auto &skeleton = asset_.pieces[i].skeleton;
-		const convert::LocalPose pose = skeleton ? convert::after(library_->animations(), *skeleton, motions_[i].shown, *clip, seconds) : convert::LocalPose{};
+		convert::LocalPose pose = skeleton ? convert::after(library_->animations(), *skeleton, motions_[i].shown, *clip, seconds) : convert::LocalPose{};
+		if (skeleton && left && *left < convert::kFade) {
+			pose = convert::fade(pose, motions_[i].shown, 1 - *left / convert::kFade);
+		}
 		bones.push_back(skeleton ? convert::matrices(*skeleton, pose) : std::vector<convert::Matrix>{});
 		if (i == 0) {
 			carried = assets::carriedPlaces(asset_, pose);

@@ -887,6 +887,50 @@ void testAgain() {
 
 namespace {
 
+void testFlinches() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	for (const std::uint16_t clip : kFlinches) {
+		arsenal.falls.push_back({clip, 1.6f, {{0, 0}, {0, 0}, {0, 0}, {0, 0}}});
+	}
+	Person person;
+	person.health = 1;
+	std::uint64_t random = 3;
+	const auto after = [&](std::size_t part, auto change) {
+		Person one = person;
+		change(one);
+		flinch(arsenal, one, part, random);
+		return one;
+	};
+	const auto same = [](Person &) {};
+	check(after(kTorso, same).reels == rules::kReels && after(kTorso, same).flinch == 0, "a hit on the torso only holds them up");
+	const Person head = after(kHead, same), leg = after(4, same);
+	check(std::ranges::contains(kFlinches, head.flinch) && close(head.reels, 0.9f) && std::ranges::contains(kFlinches, leg.flinch), "others have them flinch");
+	check(after(4, [](Person &one) { one.mind.going = true; }).flinch == 0 && after(4, [](Person &one) { one.stance = Stance::Crouching; }).flinch == 0, "only who stands");
+	check(after(4, [](Person &one) { one.health = 0; }).reels == 0 && after(kTorso, [](Person &one) { one.restrained = true; }).reels == 0 && after(4, [](Person &one) { one.side = kMateSide; }).reels == 0, "nor the dead, the restrained or the teammate");
+	Person going = head;
+	going.reels = 0.3f;
+	const Person before = going;
+	flinch(arsenal, going, kTorso, random);
+	check(going == before, "one that goes on does");
+	State state = start(ground, {200, 1, 200}, 0);
+	state.people = {head};
+	for (int i = 0; i < 30; ++i) {
+		step(ground, arsenal, state, {});
+	}
+	check(close(state.people[0].flinched, 0.5f, 0.02f) && state.people[0].flinch == head.flinch, "for a while");
+	for (int i = 0; i < 30; ++i) {
+		step(ground, arsenal, state, {});
+	}
+	check(state.people[0].flinch == 0 && state.people[0].flinched == 0 && state.people[0].reels == 0, "and no longer");
+	state.people = {head};
+	state.people[0].health = 0;
+	step(ground, arsenal, state, {});
+	check(state.people[0].flinch == 0, "not who dies");
+	arsenal.falls.clear();
+	check(after(kHead, same).reels == 0, "not without the disc's");
+}
+
 void testFalls() {
 	const Ground ground(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
 															   {{{500, 0, -8}, {-500, 0, -8}, {-500, 100, -8}, {500, 100, -8}}, 12}, {{{-500, 0, -8}, {500, 0, -8}, {500, 100, -8}, {-500, 100, -8}}, 12}});
@@ -966,6 +1010,7 @@ void testFalls() {
 
 int main() {
 	testFalls();
+	testFlinches();
 	testFiring();
 	testModes();
 	testWheel();

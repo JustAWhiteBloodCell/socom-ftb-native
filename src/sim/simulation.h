@@ -151,6 +151,9 @@ struct Person {
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
 	std::uint16_t death = 0;  // which fall it is of who is dead, by its clip's number
 	float dying = 0;          // and for how long
+	std::uint16_t flinch = 0;  // what a hit has them do, by the number of a clip, or only stand still
+	float flinched = 0;        // for how long
+	float reels = 0;           // and how long they still do
 	Mind mind{};
 	bool operator==(const Person &) const = default;
 };

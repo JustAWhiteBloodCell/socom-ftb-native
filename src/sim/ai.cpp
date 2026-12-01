@@ -184,6 +184,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state, Person &p
 		} else if (const Arsenal::Body *body = bodyOf(arsenal, state.people[foe.who]); body != nullptr) {
 			// The teammate loses as much as the player.
 			hurt(*body, state.people[foe.who], part, gun.pointsAt(away) * (hostile(arsenal, state.people[foe.who]) ? 1 : rules::kToPlayer));
+			flinch(arsenal, state.people[foe.who], part, state.random);
 		}
 	} else {
 		// Past them, on one side or the other, and on to what is behind.
@@ -581,7 +582,8 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		Person &person = state.people[i];
 		Mind &mind = person.mind;
 		const bool against = acts(arsenal, person);
-		if (!against && !helps(arsenal, person)) {
+		// Who has been hit does nothing for a while.
+		if (person.reels > 0 || (!against && !helps(arsenal, person))) {
 			mind.going = false;
 			continue;
 		}

@@ -13,7 +13,7 @@ namespace {
 constexpr std::uint32_t kRestrained = 326, kSurrendered = 202;
 constexpr float kRuns = 30;  // faster than that they are shown running
 
-enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, Dying };
+enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, Dying, Flinching };
 
 Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.health <= 0) {
@@ -22,6 +22,9 @@ Pose poseOf(const sim::Person &person, bool fall) {
 	}
 	if (person.restrained || person.surrendered) {
 		return person.restrained ? Pose::Restrained : Pose::Surrendered;
+	}
+	if (person.flinch != 0) {
+		return Pose::Flinching;
 	}
 	if (person.mind.going) {
 		return person.mind.speed > kRuns ? Pose::Running : Pose::Walking;
@@ -37,6 +40,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	std::set<std::uint16_t> numbers;
 	numbers.insert(sim::kFalls.begin(), sim::kFalls.end());
 	numbers.insert(sim::kFallsOfHead.begin(), sim::kFallsOfHead.end());
+	numbers.insert(sim::kFlinches.begin(), sim::kFlinches.end());
 	numbers.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
 	for (const std::uint16_t number : numbers) {
 		const auto clip = library.clipOf(number);
@@ -77,7 +81,7 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
 		const Pose pose = poseOf(person, fall_);
-		if (pose == Pose::Standing || pose == Pose::Dying || found == types_.end()) {
+		if (pose == Pose::Standing || pose == Pose::Dying || pose == Pose::Flinching || found == types_.end()) {
 			continue;
 		}
 		auto &shown = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
@@ -139,7 +143,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 			continue;
 		}
 		const Pose pose = poseOf(person, fall_);
-		const bool other = pose != Pose::Standing && pose != Pose::Dying;
+		const bool other = pose != Pose::Standing && pose != Pose::Dying && pose != Pose::Flinching;
 		const auto &all = pose == Pose::Lying ? lying_ : pose == Pose::Restrained ? restrained_ : pose == Pose::Surrendered ? surrendered_ : pose == Pose::Crouching ? crouching_ : pose == Pose::Running ? running_ : walking_;
 		const auto lying = all.find(person.type);
 		if (other && lying == all.end()) {
@@ -148,6 +152,10 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
+		if (pose == Pose::Flinching) {
+			out.push_back({person.type, found->second.after(at, person.flinch, person.flinched, person.reels)});
+			continue;
+		}
 		out.push_back({person.type, pose == Pose::Dying ? found->second.after(at, person.death, person.dying) : (other ? lying : found)->second.posed(at)});
 	}
 	return out;

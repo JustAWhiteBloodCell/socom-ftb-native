@@ -37,7 +37,7 @@ struct Arsenal {
 		float seconds = 0;
 		std::vector<std::array<float, 2>> path;
 	};
-	std::vector<Fall> falls{};
+	std::vector<Fall> falls{};  // and what hits have people do
 	std::optional<formats::Firearm> weapon, second;  // the player's
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
@@ -56,6 +56,12 @@ struct Arsenal {
 inline constexpr std::array<std::uint16_t, 4> kFallsOfHead{374, 375, 376, 377};
 inline constexpr std::array<std::uint16_t, 1> kFallsOfLimb{367};
 inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 399};
+
+// Those that hits on heads and limbs have people do who stand.
+inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
+
+// What a hit that has not killed has someone do, but the teammate.
+void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random);
 
 // Whether someone is against the player.
 [[nodiscard]] bool hostile(const Arsenal &arsenal, const Person &person);

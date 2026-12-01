@@ -179,6 +179,7 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 		const float points = pointsAt(arsenal, player, met.part * weapon.farthest);
 		if (const Arsenal::Body *body = bodyOf(arsenal, person); body != nullptr && points >= rules::kLeastHarm) {
 			hurt(*body, person, met.where, points);
+			flinch(arsenal, person, met.where, state.random);
 		}
 	}
 	state.shots.push_back({from, hit, met.who, kThePlayer});
@@ -349,6 +350,9 @@ void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 		state.player.dying += rules::kStep;
 	}
 	for (Person &person : state.people) {
+		person.reels = person.health > 0 ? std::max(person.reels - rules::kStep, 0.0f) : 0;
+		person.flinched = person.reels > 0 ? person.flinched + rules::kStep : 0;
+		person.flinch = person.reels > 0 ? person.flinch : 0;
 		const Arsenal::Fall *fall = falls(arsenal, person, state.random);
 		if (fall == nullptr) {
 			continue;
@@ -711,5 +715,33 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 }
 
 std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Arsenal &arsenal, const State &state) { return whom(ground, arsenal, state); }
+
+void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random) {
+	// One that goes on is not begun again.
+	if (person.health <= 0 || person.restrained || person.flinch != 0 || (person.side & kMateSide) == kMateSide) {
+		return;
+	}
+	if (part == kTorso) {
+		person.reels = rules::kReels;
+		return;
+	}
+	if (person.stance != Stance::Standing || person.mind.going) {
+		return;
+	}
+	std::vector<const Arsenal::Fall *> known;
+	for (const Arsenal::Fall &fall : arsenal.falls) {
+		if (std::ranges::contains(kFlinches, fall.clip) && fall.path.size() > 1) {
+			known.push_back(&fall);
+		}
+	}
+	if (known.empty()) {
+		return;
+	}
+	const Arsenal::Fall &one = *known[std::min(static_cast<std::size_t>(chance(random) * static_cast<float>(known.size())), known.size() - 1)];
+	const float end = static_cast<float>(one.path.size() - 1) / static_cast<float>(one.path.size());
+	person.flinch = one.clip;
+	person.flinched = 0;
+	person.reels = end * end * one.seconds;
+}
 
 }  // namespace socom::sim

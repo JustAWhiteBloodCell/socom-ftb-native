@@ -100,6 +100,21 @@ torso's points over its whole.
 
 In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever and however they are.
 
+## What hits do that do not kill
+
+64 shots from all sides at one enemy who stands and cannot die, as above, scripts not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| By a hit on the torso the stance (618) is 25 from 0.02 to 0.5 or 0.6 s later, and the clip goes on, 40 of 40 | one-off |
+| By one on the head or a limb one of the clips 302, 303 and 304 is played, 14 of 14 that stood and had begun nothing else; 1.8, 1.3 and 1.1 s, as long as a clip that does not repeat is ([animations.md](animations.md)) | one-off |
+| Which: 302 and 304 of the head, all three of legs, no rule by the side seen | one-off |
+| Who is changing their stance (clip 72) then goes on with that | one-off, 10 |
+| They move less than 1.2 by it | one-off |
+| What the body looks like in those 0.5 s, and whether they shoot in either time | not looked at |
+
+In the engine they stand still and do not shoot meanwhile (ours), and the teammate and the player do not flinch.
+
 ## Target lock
 
 | Finding | Confidence |

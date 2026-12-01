@@ -108,6 +108,9 @@ void fields(Archive &archive, S &state) {
 		}
 		archive(person.death);
 		archive(person.dying);
+		archive(person.flinch);
+		archive(person.flinched);
+		archive(person.reels);
 		archive(person.mind.watched);
 		archive(person.mind.unseen);
 		archive(person.mind.wait);
