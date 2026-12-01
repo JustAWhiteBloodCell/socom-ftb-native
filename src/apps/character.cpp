@@ -97,7 +97,7 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 	}
 }
 
-convert::Model Character::standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player, std::vector<convert::Matrix> carried) {
+Character::Posed Character::standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player, std::vector<convert::Matrix> carried) {
 	// With its bones, so that it is lit as it stands in the world.
 	const convert::Matrix turn = turned(player.yaw);
 	for (std::vector<convert::Matrix> &piece : bones) {
@@ -108,14 +108,8 @@ convert::Model Character::standing(const assets::Asset &asset, std::vector<std::
 	for (convert::Matrix &place : carried) {
 		place = formats::node::multiply(place, turn);
 	}
-	convert::Model model = assets::posed(asset, bones, carried);
 	// Not with the bones: weights do not add up to 1, so each vertex would be moved by another share of the way.
-	for (convert::Model::Vertex &vertex : model.vertices) {
-		for (std::size_t axis = 0; axis < 3; ++axis) {
-			vertex.position[axis] += player.position[axis];
-		}
-	}
-	return model;
+	return {assets::palette(asset, bones, carried), player.position};
 }
 
 std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) const {
@@ -132,7 +126,7 @@ std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) co
 	return out;
 }
 
-convert::Model Character::model(const sim::Player &player) const {
+Character::Posed Character::posed(const sim::Player &player) const {
 	std::vector<std::vector<convert::Matrix>> bones;
 	for (std::size_t i = 0; i < motions_.size(); ++i) {
 		bones.push_back(asset_.pieces[i].skeleton ? convert::matrices(*asset_.pieces[i].skeleton, motions_[i].shown) : std::vector<convert::Matrix>{});

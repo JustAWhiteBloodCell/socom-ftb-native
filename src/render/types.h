@@ -38,6 +38,23 @@ struct Vertex {
 	std::array<float, 2> uv{};
 };
 
+// A vertex that the card moves by matrices of the scene's rows, as a body says, and lights.
+struct BodyVertex {
+	std::array<float, 3> position;
+	std::array<std::uint8_t, 4> color;  // RGBA, of one that is not lit
+	std::array<float, 2> uv{};
+	std::array<float, 3> normal{};
+	float lit = 0;  // or 1
+	std::array<float, 8> weights{};  // need not add up to 1
+	std::array<std::uint16_t, 8> bones{};
+};
+
+// Four numbers of what the card gets for bodies. Those of one are, in this order: where it is, in x, y and z, which is added after its
+// matrices; the ambient light; for each of two lights the way to it, not of length 1, and its color; and for each matrix three rows, which
+// times x, y, z and 1 are what x, y and z become. Light is in the PSP's numbers, as convert::LightTerms has them.
+using Row = std::array<float, 4>;
+inline constexpr std::size_t kBodyRows = 6, kMatrixRows = 3;
+
 // Column-major, to Vulkan clip space (y down, depth 0 to 1).
 using Matrix = std::array<float, 16>;
 
@@ -74,6 +91,7 @@ struct Batch {
 	std::uint32_t count = 0;
 	Material material;
 	const Geometry *geometry = nullptr;  // none: the scene's own triangles. Made by the renderer that draws the scene.
+	std::uint32_t body = 0;  // of a geometry of bodies: the first of its rows
 };
 
 struct Fog {
@@ -90,6 +108,7 @@ struct Scene {
 	std::array<float, 4> clear{0, 0, 0, 1};
 	std::span<const Batch> batches;  // drawn in order
 	Fog fog{};
+	std::span<const Row> rows{};  // of the bodies
 	Phases *phases = nullptr;  // who measures
 };
 

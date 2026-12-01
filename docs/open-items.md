@@ -85,6 +85,6 @@
 - **O25** Controls (D53): the mouse, the right stick and the triggers have not been tried by hand. Keys cannot be changed, and the speed of looking is fixed, also through binoculars.
   Target lock turns the player as on a PSP whatever the mouse does. The mouse does nothing on the pages of the HUD and in the menus. A click or key that goes down and up between two steps is lost.
 - **O26** The help of the controls (F2 in `socom_play`) covers missions only: the keys of `socom_menu` are only in its usage, and the game's own pause menu has no entry for it.
-- **O27** Optimizations (`renderer`). Measured with `socom_play --bench` on one machine (Iris Pro 580), 300 pictures while turning at the start of three missions: before, 12 to 19 ms a picture in Enhanced,
-  of which the card took 8 to 11 while the program waited, and 2 to 7 went into posing and lighting people. The level now stays on the card, what is not seen is left out, opaque parts are drawn without
-  blending, and two pictures can be under way: 7 to 10 ms, the same bytes. Left: people are posed and lit on the CPU (1.5 to 5 ms); the card's work in Enhanced (3.5 to 5.5 ms); no profile of fights or other cards.
+- **O27** Optimizations (`renderer`). `socom_play --bench` on one machine (Iris Pro 580, Vulkan, 300 pictures while turning at the start of three missions), ms a picture, Enhanced: 16.1, 18.9 and 12.7 before, 6.3, 4.7 and 5.1 now,
+  of which the program itself takes 0.6 to 1.0 (before, 4.4 to 10.2). What is left is the card's, likely many layers of what is translucent or has holes, at four samples. Options, of which most change pictures: mipmaps, opaque batches from near to far
+  (equal depths then fall out otherwise, as the PSP's 16 bits often have them), depths first. Not measured: fights, other cards, the software drivers. The viewer (`socom_assets_view`) still sends its whole model for each picture.

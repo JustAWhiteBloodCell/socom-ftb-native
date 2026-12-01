@@ -34,7 +34,7 @@ its owners and is not covered by the license below.
 | Skinning and animation clips | Works, with walking and running mixed by speed and fades from one to another. Names known for 140 of 367 clips |
 | Which clip an action plays | Read; the viewer plays actions by name. Walking picks its clips, nothing else decides on actions yet |
 | Accurate and enhanced looks, cache of converted textures | Works |
-| Vulkan and OpenGL | Both draw the same pictures, at most 0.005% of the pixels apart. The engine picks one that a graphics card runs; `SOCOM_RENDERER=vulkan` or `opengl` picks it by hand |
+| Vulkan and OpenGL | Both draw the same pictures, at most 0.005% of the pixels apart. The engine picks one that a graphics card runs; `SOCOM_RENDERER=vulkan` or `opengl` picks it by hand. The level stays on the card, which also poses and lights people; `socom_play --bench 300` says how long the parts of a picture take |
 | Walking about: stick, speeds, stances, turning, camera, collision | Works in `socom_play`. 37 walks stay within 4 units of the game's in one mission, up to 343 units long, along walls, up ramps and steps too; in wedges and on faces of 50 to 60 degrees it differs ([spec](docs/re/contact.md)) |
 | The player's outfit, gear and rifle, and where a mission starts | From the disc, for all 14 missions (the start for 13) ([spec](docs/re/characters.md)). Compared live in one |
 | Launcher | A window to choose the disc image, look, graphics, full screen, where to start and a new campaign (`socom_launcher`). Written for Linux, Windows and macOS, and so far run on Linux only |

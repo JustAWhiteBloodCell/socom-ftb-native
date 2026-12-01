@@ -41,7 +41,7 @@ public:
 
 	std::uint32_t samples() const override { return static_cast<std::uint32_t>(samples_); }
 	[[nodiscard]] std::expected<std::unique_ptr<TextureData>, Error> makeTexture(const Picture &picture, const Sampling &sampling) override;
-	[[nodiscard]] std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) override;
+	[[nodiscard]] std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const std::byte> vertices, std::span<const std::uint32_t> indices, bool bodies) override;
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene) override;
 	[[nodiscard]] std::expected<void, Error> finish(const Scene &scene) override;
 
@@ -63,12 +63,14 @@ private:
 	Image resolved_;
 	Image multisampled_;  // only with more than one sample
 	Image depth_;
-	SetLayoutHandle setLayout_;
+	SetLayoutHandle setLayout_, rowsLayout_;
+	SetPoolHandle rowsPool_;
 	LayoutHandle layout_;
-	std::array<std::array<PipelineHandle, 5>, 2> pipelines_;  // by whether they discard, and Blend
+	std::array<std::array<std::array<PipelineHandle, 5>, 2>, 2> pipelines_;  // by whether they are for bodies, whether they discard, and Blend
 	// What is sent for each picture.
 	struct Stream {
-		std::optional<Buffer> vertices, indices;
+		std::optional<Buffer> vertices, indices, rows;
+		VkDescriptorSet rowsSet = VK_NULL_HANDLE;
 	};
 	std::array<Stream, kFrames> streams_;
 	PoolHandle pool_;

@@ -1,5 +1,6 @@
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #if SOCOM_OPENGL
@@ -86,6 +87,10 @@ std::expected<void, Error> checkScene(const Scene &scene) {
 		if (batch.first > all || batch.count > all - batch.first || batch.count % 3 != 0) {
 			return std::unexpected(Error{"batch is not whole triangles of the scene"});
 		}
+		const std::size_t rows = batch.geometry != nullptr ? batch.geometry->rows() : 0;
+		if (rows != 0 && (batch.body > scene.rows.size() || rows > scene.rows.size() - batch.body)) {
+			return std::unexpected(Error{"batch without the rows of its body"});
+		}
 	}
 	return {};
 }
@@ -113,18 +118,32 @@ std::expected<Texture, Error> Renderer::makeTexture(const Picture &picture, cons
 	return Texture(std::move(*data));
 }
 
-std::expected<Geometry, Error> Renderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
-	if (auto fine = checkTriangles(vertices.size(), indices); !fine) {
+std::expected<Geometry, Error> Renderer::makeGeometry(std::span<const std::byte> vertices, std::size_t count, std::span<const std::uint32_t> indices, std::size_t rows) {
+	if (auto fine = checkTriangles(count, indices); !fine) {
 		return std::unexpected(fine.error());
 	}
 	if (indices.empty()) {
 		return std::unexpected(Error{"geometry without triangles"});
 	}
-	auto data = backend_->makeGeometry(vertices, indices);
+	auto data = backend_->makeGeometry(vertices, indices, rows != 0);
 	if (!data) {
 		return std::unexpected(data.error());
 	}
-	return Geometry(std::move(*data), indices.size());
+	return Geometry(std::move(*data), indices.size(), rows);
+}
+
+std::expected<Geometry, Error> Renderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+	return makeGeometry(std::as_bytes(vertices), vertices.size(), indices, 0);
+}
+
+std::expected<Geometry, Error> Renderer::makeGeometry(std::span<const BodyVertex> vertices, std::span<const std::uint32_t> indices) {
+	std::size_t matrices = 1;
+	for (const BodyVertex &vertex : vertices) {
+		for (const std::uint16_t bone : vertex.bones) {
+			matrices = std::max<std::size_t>(matrices, std::size_t{bone} + 1);
+		}
+	}
+	return makeGeometry(std::as_bytes(vertices), vertices.size(), indices, kBodyRows + kMatrixRows * matrices);
 }
 
 }  // namespace socom::render

@@ -146,6 +146,48 @@ convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Ma
 	return model;
 }
 
+namespace {
+
+// How many bones the lists of a piece name, if it is moved by bones.
+std::size_t bonesOf(const Piece &piece) {
+	std::size_t count = 0;
+	for (const formats::DrawList &list : piece.mesh.lists) {
+		for (const std::uint8_t bone : piece.skeleton ? std::span<const std::uint8_t>(list.bones) : std::span<const std::uint8_t>{}) {
+			count = std::max<std::size_t>(count, std::size_t{bone} + 1);
+		}
+	}
+	return count;
+}
+
+}  // namespace
+
+// A palette is a matrix that changes nothing, and for each piece its bones and its place.
+std::expected<std::vector<convert::Unposed>, Error> unposed(const Asset &asset) {
+	std::vector<convert::Unposed> out;
+	std::size_t next = 1;
+	for (const Piece &piece : asset.pieces) {
+		const std::size_t count = bonesOf(piece);
+		if (next + count > UINT16_MAX) {
+			return std::unexpected(Error{ErrorCode::Unsupported, "a model with too many bones"});
+		}
+		convert::appendUnposed(out, piece.object, piece.mesh, asset.universe.has_value(), piece.skeleton ? std::optional(static_cast<std::uint16_t>(next)) : std::nullopt, static_cast<std::uint16_t>(next + count));
+		next += count + 1;
+	}
+	return out;
+}
+
+std::vector<convert::Matrix> palette(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places) {
+	std::vector<convert::Matrix> out{formats::node::kIdentity};
+	for (std::size_t i = 0; i < asset.pieces.size(); ++i) {
+		const std::size_t count = bonesOf(asset.pieces[i]);
+		for (std::size_t k = 0; k < count; ++k) {
+			out.push_back(i < bones.size() && k < bones[i].size() ? bones[i][k] : formats::node::kIdentity);
+		}
+		out.push_back(i < places.size() ? places[i] : formats::node::kIdentity);
+	}
+	return out;
+}
+
 std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const std::string &file, std::string_view type) {
 	const vfs::Entry *found = tree_->find(file);
 	if (found == nullptr || found->directory) {

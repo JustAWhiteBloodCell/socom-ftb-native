@@ -17,8 +17,8 @@ namespace {
 
 // The same as shaders/, for what OpenGL 3.3 takes. Its depth goes from -1 to 1. Rows go upwards in its images, and so do its clip
 // coordinates, so a picture comes out with its first row the uppermost without turning anything, only seen from behind.
-constexpr const char *kVertexCode = R"(#version 330 core
-layout(location = 0) in vec3 position;
+constexpr const char *kHead = "#version 330 core\n", *kDiscards = "#define DISCARD_CLEAR\n", *kBodies = "#define BODIES\n";
+constexpr const char *kVertexCode = R"(layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 color;
 layout(location = 2) in vec2 uv;
 uniform mat4 transform;
@@ -27,15 +27,51 @@ uniform vec2 uvShift;
 out vec4 passedColor;
 out vec2 passedUv;
 out float seen;
+#ifdef BODIES
+layout(location = 3) in vec4 normalLit;
+layout(location = 4) in vec4 weightsLow;
+layout(location = 5) in vec4 weightsHigh;
+layout(location = 6) in uvec4 bonesLow;
+layout(location = 7) in uvec4 bonesHigh;
+uniform samplerBuffer rows;
+uniform int body;
+
+// As convert::light: the hardware drops the fraction of every term.
+vec3 light(vec3 normal) {
+	ivec3 sum = ivec3(texelFetch(rows, body + 1).xyz);
+	float size = length(normal);
+	for (int n = 0; n < 2; ++n) {
+		vec3 way = texelFetch(rows, body + 2 + 2 * n).xyz;
+		float product = size * length(way);
+		float facing = product > 0.0 ? max(dot(normal, way) / product, 0.0) : 0.0;
+		sum += ivec3(texelFetch(rows, body + 3 + 2 * n).xyz * facing / 1024.0);
+	}
+	return vec3(min(sum, ivec3(255))) / 255.0;
+}
+#endif
 void main() {
+#ifdef BODIES
+	vec3 moved = vec3(0.0), turned = vec3(0.0);
+	for (int i = 0; i < 8; ++i) {
+		float weight = i < 4 ? weightsLow[i] : weightsHigh[i - 4];
+		if (weight != 0.0) {
+			int at = body + 6 + 3 * int(i < 4 ? bonesLow[i] : bonesHigh[i - 4]);
+			vec4 x = texelFetch(rows, at), y = texelFetch(rows, at + 1), z = texelFetch(rows, at + 2);
+			moved += weight * vec3(dot(x, vec4(position, 1.0)), dot(y, vec4(position, 1.0)), dot(z, vec4(position, 1.0)));
+			turned += weight * vec3(dot(x.xyz, normalLit.xyz), dot(y.xyz, normalLit.xyz), dot(z.xyz, normalLit.xyz));
+		}
+	}
+	gl_Position = transform * vec4(moved + texelFetch(rows, body).xyz, 1.0);
+	passedColor = normalLit.w != 0.0 ? vec4(light(turned), 1.0) : color;
+#else
 	gl_Position = transform * vec4(position, 1.0);
 	passedColor = color;
+#endif
 	passedUv = uv + uvShift;
 	seen = clamp(fog.x - fog.y * gl_Position.w, 0.0, 1.0);
 	gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;
 }
 )";
-constexpr const char *kFragmentHead = "#version 330 core\n", *kDiscards = "#define DISCARD_CLEAR\n";
 constexpr const char *kFragmentCode = R"(in vec4 passedColor;
 in vec2 passedUv;
 in float seen;
@@ -188,16 +224,29 @@ std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevic
 	if (auto done = made->makeImages(); !done) {
 		return std::unexpected(done.error());
 	}
-	for (const bool discards : {false, true}) {
-		if (auto done = made->makeProgram(made->programs_[discards], discards); !done) {
-			return std::unexpected(done.error());
+	for (const bool bodies : {false, true}) {
+		for (const bool discards : {false, true}) {
+			if (auto done = made->makeProgram(made->programs_[bodies][discards], bodies, discards); !done) {
+				return std::unexpected(done.error());
+			}
 		}
 	}
 	const GlFunctions &gl = device.gl();
 	gl.GenVertexArrays(1, &made->array_);
 	gl.GenBuffers(1, &made->vertices_.name);
 	gl.GenBuffers(1, &made->indices_.name);
-	made->makeArray(made->array_, made->vertices_.name, made->indices_.name);
+	made->makeArray(made->array_, made->vertices_.name, made->indices_.name, false);
+	gl.GenBuffers(1, &made->rows_);
+	gl.BindBuffer(GL_TEXTURE_BUFFER, made->rows_);
+	gl.BufferData(GL_TEXTURE_BUFFER, sizeof(Row), nullptr, GL_STREAM_DRAW);
+	gl.GenTextures(1, &made->rowsTexture_);
+	gl.ActiveTexture(GL_TEXTURE1);
+	gl.BindTexture(GL_TEXTURE_BUFFER, made->rowsTexture_);
+	gl.TexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, made->rows_);
+	gl.ActiveTexture(GL_TEXTURE0);
+	GLint most = 0;
+	gl.GetIntegerv(GL_MAX_TEXTURE_BUFFER_SIZE, &most);
+	made->mostRows_ = static_cast<std::size_t>(std::max(most, 0));
 	auto white = made->makeTexture({{1, 1}, {255, 255, 255, 255}}, {});
 	if (!white) {
 		return std::unexpected(white.error());
@@ -244,11 +293,11 @@ std::expected<void, Error> GlRenderer::makeImages() {
 	return good ? noErrors(gl, "images") : failed("images that cannot be drawn into");
 }
 
-std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool discards) {
+std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool bodies, bool discards) {
 	const GlFunctions &gl = device_->gl();
 	program.name = gl.CreateProgram();
-	const std::array<const char *, 1> vertex{kVertexCode};
-	const std::array<const char *, 3> fragment{kFragmentHead, discards ? kDiscards : "", kFragmentCode};
+	const std::array<const char *, 3> vertex{kHead, bodies ? kBodies : "", kVertexCode};
+	const std::array<const char *, 3> fragment{kHead, discards ? kDiscards : "", kFragmentCode};
 	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, std::span<const char *const>(vertex)}, std::pair{GL_FRAGMENT_SHADER, std::span<const char *const>(fragment)}}) {
 		const GLuint shader = gl.CreateShader(static_cast<GLenum>(kind));
 		gl.ShaderSource(shader, static_cast<GLsizei>(code.size()), code.data(), nullptr);
@@ -273,21 +322,37 @@ std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool discar
 	program.fog = gl.GetUniformLocation(program.name, "fog");
 	program.uvShift = gl.GetUniformLocation(program.name, "uvShift");
 	program.fogColor = gl.GetUniformLocation(program.name, "fogColor");
+	program.body = gl.GetUniformLocation(program.name, "body");
+	if (bodies) {
+		gl.UseProgram(program.name);
+		gl.Uniform1i(gl.GetUniformLocation(program.name, "rows"), 1);
+	}
 	return noErrors(gl, "program");
 }
 
-void GlRenderer::makeArray(GLuint array, GLuint vertices, GLuint indices) {
+void GlRenderer::makeArray(GLuint array, GLuint vertices, GLuint indices, bool bodies) {
 	const GlFunctions &gl = device_->gl();
 	gl.BindVertexArray(array);
 	gl.BindBuffer(GL_ARRAY_BUFFER, vertices);
 	gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, indices);
+	const auto size = static_cast<GLsizei>(bodies ? sizeof(BodyVertex) : sizeof(Vertex));
 	const auto attribute = [&](GLuint place, GLint count, GLenum type, GLboolean scaled, std::size_t offset) {
 		gl.EnableVertexAttribArray(place);
-		gl.VertexAttribPointer(place, count, type, scaled, sizeof(Vertex), reinterpret_cast<const void *>(offset));
+		gl.VertexAttribPointer(place, count, type, scaled, size, reinterpret_cast<const void *>(offset));
 	};
-	attribute(0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
-	attribute(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Vertex, color));
-	attribute(2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
+	attribute(0, 3, GL_FLOAT, GL_FALSE, bodies ? offsetof(BodyVertex, position) : offsetof(Vertex, position));
+	attribute(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, bodies ? offsetof(BodyVertex, color) : offsetof(Vertex, color));
+	attribute(2, 2, GL_FLOAT, GL_FALSE, bodies ? offsetof(BodyVertex, uv) : offsetof(Vertex, uv));
+	if (bodies) {
+		static_assert(offsetof(BodyVertex, lit) == offsetof(BodyVertex, normal) + 12);
+		attribute(3, 4, GL_FLOAT, GL_FALSE, offsetof(BodyVertex, normal));
+		attribute(4, 4, GL_FLOAT, GL_FALSE, offsetof(BodyVertex, weights));
+		attribute(5, 4, GL_FLOAT, GL_FALSE, offsetof(BodyVertex, weights) + 16);
+		for (const GLuint half : {0u, 1u}) {
+			gl.EnableVertexAttribArray(6 + half);
+			gl.VertexAttribIPointer(6 + half, 4, GL_UNSIGNED_SHORT, size, reinterpret_cast<const void *>(offsetof(BodyVertex, bones) + std::size_t{8} * half));
+		}
+	}
 }
 
 GlRenderer::~GlRenderer() {
@@ -297,11 +362,14 @@ GlRenderer::~GlRenderer() {
 	}
 	// Zero is no object, and is passed over.
 	const GlFunctions &gl = device_->gl();
-	for (const Program &program : programs_) {
-		gl.DeleteProgram(program.name);
+	for (const auto &both : programs_) {
+		for (const Program &program : both) {
+			gl.DeleteProgram(program.name);
+		}
 	}
+	gl.DeleteTextures(1, &rowsTexture_);
 	gl.DeleteVertexArrays(1, &array_);
-	for (const GLuint buffer : {vertices_.name, indices_.name}) {
+	for (const GLuint buffer : {vertices_.name, indices_.name, rows_}) {
 		gl.DeleteBuffers(1, &buffer);
 	}
 	for (const GLuint frame : {frame_, resolvedFrame_}) {
@@ -333,7 +401,7 @@ std::expected<std::unique_ptr<TextureData>, Error> GlRenderer::makeTexture(const
 	return made;
 }
 
-std::expected<std::unique_ptr<GeometryData>, Error> GlRenderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+std::expected<std::unique_ptr<GeometryData>, Error> GlRenderer::makeGeometry(std::span<const std::byte> vertices, std::span<const std::uint32_t> indices, bool bodies) {
 	if (auto done = device_->use(); !done) {
 		return std::unexpected(done.error());
 	}
@@ -341,7 +409,7 @@ std::expected<std::unique_ptr<GeometryData>, Error> GlRenderer::makeGeometry(std
 	auto made = std::make_unique<GlGeometry>(*device_);
 	gl.GenVertexArrays(1, &made->array);
 	gl.GenBuffers(static_cast<GLsizei>(made->buffers.size()), made->buffers.data());
-	makeArray(made->array, made->buffers[0], made->buffers[1]);
+	makeArray(made->array, made->buffers[0], made->buffers[1], bodies);
 	gl.BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size_bytes()), vertices.data(), GL_STATIC_DRAW);
 	gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indices.size_bytes()), indices.data(), GL_STATIC_DRAW);
 	if (auto done = noErrors(gl, "geometry"); !done) {
@@ -397,13 +465,26 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 		store(vertices_, GL_ARRAY_BUFFER, std::as_bytes(scene.vertices));
 		store(indices_, GL_ELEMENT_ARRAY_BUFFER, std::as_bytes(scene.indices));
 	}
+	if (scene.rows.size() > mostRows_) {
+		return failed("more rows of bodies than the " + std::to_string(mostRows_) + " that a texture can have");
+	}
+	gl.ActiveTexture(GL_TEXTURE1);
+	gl.BindTexture(GL_TEXTURE_BUFFER, rowsTexture_);
+	gl.ActiveTexture(GL_TEXTURE0);
+	if (!scene.rows.empty()) {
+		// Into a new one, so that nothing waits for pictures that are still drawn from the old one.
+		gl.BindBuffer(GL_TEXTURE_BUFFER, rows_);
+		gl.BufferData(GL_TEXTURE_BUFFER, static_cast<GLsizeiptr>(scene.rows.size_bytes()), scene.rows.data(), GL_STREAM_DRAW);
+	}
 	lap(scene.phases, "upload");
 	// Seen from behind, so what is clockwise is the other way round.
 	gl.FrontFace(GL_CW);
 	gl.CullFace(GL_BACK);
-	for (const Program &program : programs_) {
-		gl.UseProgram(program.name);
-		gl.Uniform3fv(program.fogColor, 1, scene.fog.color.data());
+	for (const auto &both : programs_) {
+		for (const Program &program : both) {
+			gl.UseProgram(program.name);
+			gl.Uniform3fv(program.fogColor, 1, scene.fog.color.data());
+		}
 	}
 	const float range = scene.fog.end - scene.fog.start;
 	const bool foggy = range > 0;
@@ -415,8 +496,10 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 		}
 		const Material &material = batch.material;
 		const Material *last = before != nullptr ? &before->material : nullptr;
-		const Program &program = programs_[material.discardClear];
-		const bool otherProgram = last == nullptr || last->discardClear != material.discardClear;
+		const bool bodies = batch.geometry != nullptr && batch.geometry->rows() != 0;
+		const bool wereBodies = before != nullptr && before->geometry != nullptr && before->geometry->rows() != 0;
+		const Program &program = programs_[bodies][material.discardClear];
+		const bool otherProgram = last == nullptr || last->discardClear != material.discardClear || bodies != wereBodies;
 		if (before == nullptr || before->geometry != batch.geometry) {
 			gl.BindVertexArray(batch.geometry != nullptr ? static_cast<const GlGeometry &>(batch.geometry->data()).array : array_);
 		}
@@ -445,6 +528,9 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 			// Without fog all of it is seen.
 			const std::array<float, 2> fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
 			gl.Uniform2fv(program.fog, 1, fog.data());
+		}
+		if (bodies && (otherProgram || before->body != batch.body)) {
+			gl.Uniform1i(program.body, static_cast<GLint>(batch.body));
 		}
 		if (otherProgram || last->uvShift != material.uvShift) {
 			gl.Uniform2fv(program.uvShift, 1, material.uvShift.data());

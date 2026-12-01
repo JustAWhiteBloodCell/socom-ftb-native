@@ -80,7 +80,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   color, node meshes with their parents' matrices. Nodes hidden in the file, or at the start of
   a mission, are counted and not drawn. The regions and their spheres are not used to
   cull yet. A region may not reach into the next one, so hostile files cannot make many share their bytes.
-- **D27** Skinning and lighting are done on the CPU each time a model is posed. The clock of the viewer is real time;
+- **D27** Skinning and lighting are done on the CPU each time a model is posed, but for a mission's people (D55). The clock of the viewer is real time;
   the simulation will pose by its own steps. The root of a clip stays in place.
   A character is turned with its bones but moved after them, as bone weights do not add up to 1.
 - **D28** Fog is worked out for each vertex, as the PSP does, in both modes. A level is drawn in the game's order,
@@ -153,3 +153,6 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D54** Triangles that do not change are a `Geometry` that stays on the card; a scene's own are sent for each picture. `apps::Scenery` keeps the level so, draws only the batches whose box can be seen, joins
   neighbours that are drawn alike, and sends what has turned as it is now. What is opaque is drawn without blending or dropping pixels, as that is the same and faster. None of it changes a pixel. With Vulkan two pictures can
   be under way; a window waits for the one before the last, after showing, so that what is read for the next is fresh. `--bench` and `--phases` of `socom_play` measure (`render::Phases`); without them no clock is read.
+- **D55** A mission's people, what they carry and what is thrown are posed and lit by the card: their vertices stay there unposed (`assets::unposed`), and each picture sends the matrices and the light's terms as rows (`render::Row`,
+  `BodyVertex`). Both backends do it, OpenGL through a texture of a buffer. It is the PSP's formula with its dropped fractions (`convert::lightTerms`), but a card rounds floats otherwise than the CPU:
+  a test allows 1 of 255, and of 92 pictures of all missions, 56 had a pixel that was off, at most 349 of 1175040, nearly all by 1; at most six values of a picture, at edges, were off by more than 8, and the worst by 33. The viewer's models and those of the HUD are still done on the CPU.

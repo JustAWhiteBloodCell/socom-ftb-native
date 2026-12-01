@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstdio>
 #include <numbers>
 #include <string>
@@ -42,6 +43,28 @@ convert::Model::Batch &square(assets::Asset &asset, float x0, float y0, float x1
 	return model.batches.back();
 }
 
+// An asset of one piece: a triangle around 0 0 0.
+assets::Asset triangle(Color color) {
+	assets::Asset asset;
+	assets::Piece piece;
+	for (const float value : {-0.1f, -0.1f, 0.0f, 0.1f, -0.1f, 0.0f, 0.0f, 0.1f, 0.0f}) {
+		const auto bits = std::bit_cast<std::uint32_t>(value);
+		for (unsigned i = 0; i < 4; ++i) {
+			piece.object.push_back(static_cast<std::byte>(bits >> (8 * i)));
+		}
+	}
+	formats::DrawList list;
+	list.format = {.bits = 3u << 7, .stride = 12};
+	list.count = 3;
+	list.draws = {{3, 3}};
+	piece.mesh.lists = {list};
+	piece.mesh.materials.resize(1);
+	piece.mesh.materials[0].color = color;
+	convert::append(asset.model, piece.object, piece.mesh);
+	asset.pieces.push_back(std::move(piece));
+	return asset;
+}
+
 void test(const render::Device &device, const std::string &name) {
 	auto renderer = render::Renderer::create(device, render::Settings::accurate());
 	if (!renderer) {
@@ -50,15 +73,16 @@ void test(const render::Device &device, const std::string &name) {
 	}
 	// A red square on the left, a green one of node 7 in the middle, a blue one far outside on the right, and over the red one
 	// something half transparent that is drawn at the end.
-	assets::Asset level, person, thing;
+	assets::Asset level;
+	const assets::Asset person = triangle(kBlue), thing = triangle(kRed);
 	square(level, -0.9f, -0.5f, -0.5f, 0.5f, 0.5f, kRed);
 	square(level, -0.2f, -0.2f, 0.2f, 0.2f, 0.5f, kGreen).below = 7;
 	square(level, 5, -0.5f, 6, 0.5f, 0.5f, kBlue);
 	convert::Model::Batch &late = square(level, -0.9f, -0.5f, -0.7f, 0.5f, 0.4f, kHalf);
 	late.listed = true;
 	late.material.translucent = true;
-	square(person, 0.5f, -0.5f, 0.7f, 0.5f, 0.5f, kBlue);
-	square(thing, 0.8f, -0.5f, 0.9f, 0.5f, 0.5f, kRed);
+	const apps::Character::Posed here{assets::palette(person, {}), {0.6f, 0, 0.5f}};
+	const auto other = [&](std::uint32_t type, float x) { return apps::Crowd::Shown{type, {assets::palette(thing, {}), {x, 0, 0.5f}}}; };
 	const assets::Asset looks;
 	auto scenery = apps::Scenery::make(*renderer, level, person, {{3, &thing}}, looks);
 	if (!scenery) {
@@ -72,12 +96,13 @@ void test(const render::Device &device, const std::string &name) {
 		render::Matrix seen = kIdentity;
 		std::vector<apps::Crowd::Shown> others{};
 	};
-	std::size_t batches = 0, sent = 0;
+	std::size_t batches = 0, sent = 0, rows = 0;
 	const auto draw = [&](const What &what) {
-		scenery->update(level, person.model, what.others, what.gone, what.turns, what.shown, what.seen, 0);
+		scenery->update(level, here, what.others, what.gone, what.turns, what.shown, what.seen, 0);
 		const render::Scene scene = scenery->scene(what.seen, {0, 0, 0, 1}, {});
 		batches = scene.batches.size();
 		sent = scene.vertices.size();
+		rows = scene.rows.size();
 		auto drawn = renderer->render(scene);
 		check(drawn.has_value(), name + (drawn ? "" : drawn.error().message));
 		return drawn ? *drawn : Picture{{1, 1}, {0, 0, 0, 255}};
@@ -85,21 +110,24 @@ void test(const render::Device &device, const std::string &name) {
 	const Picture all = draw({});
 	check(at(all, -0.6f, 0) == kRed && at(all, 0, 0) == kGreen && at(all, 0.6f, 0) == kBlue && at(all, 0.85f, 0) == kBlack, name + "the level and the character");
 	check(at(all, -0.8f, 0)[0] == 255 && std::abs(at(all, -0.8f, 0)[1] - 128) < 2, name + "what is drawn late");
-	check(batches == 3 && sent == 4, name + "squares of one kind are drawn together, what is not seen is not, and of the level nothing is sent");
+	check(batches == 3 && sent == 0, name + "squares of one kind are drawn together, what is not seen is not, and nothing is sent");
 	check(at(draw({.gone = {7}}), 0, 0) == kBlack && at(draw({}), 0, 0) == kGreen, name + "a node that is gone, and is back");
 	check(at(draw({.shown = false}), 0.6f, 0) == kBlack, name + "without the character");
-	check(at(draw({.others = {{3, thing.model}, {4, thing.model}}}), 0.85f, 0) == kRed, name + "others of a kind that is known");
+	check(at(draw({.others = {other(3, 0.85f), other(4, 0), other(3, 500)}}), 0.85f, 0) == kRed && rows == 2 * (render::kBodyRows + 2 * render::kMatrixRows), name + "others of a kind that is known, if they can be seen");
 	// Turned by a quarter about an axis at its right edge, out of where it was.
 	const std::vector<sim::Ground::Turn> turns{{7, {0.2f, 0.2f, 0.5f}, {0, 0, 1}, std::numbers::pi_v<float> / 2}};
 	const Picture turned = draw({.turns = turns});
 	const auto &corner = sim::Ground::turned(turns[0], {0, 0, 0.5f});
 	check(at(turned, corner[0], corner[1]) == kGreen, name + "a node that turns is seen");
-	check(at(turned, -0.1f, -0.1f) == kBlack && sent == 10, name + "and is sent as it is");
-	check(at(draw({}), -0.1f, -0.1f) == kGreen && sent == 4, name + "and turns back");
+	check(at(turned, -0.1f, -0.1f) == kBlack && sent == 6, name + "and is sent as it is");
+	check(at(draw({}), -0.1f, -0.1f) == kGreen && sent == 0, name + "and turns back");
 	// What was not seen comes in.
 	render::Matrix right = kIdentity;
 	right[12] = -5.5f;
 	check(at(draw({.seen = right}), 0, 0) == kBlue, name + "elsewhere");
+	assets::Asset odd = triangle(kRed);
+	odd.model.vertices.push_back({});
+	check(!apps::Scenery::make(*renderer, level, person, {{5, &odd}}, looks), name + "a model that is not its pieces");
 	const assets::Asset nothing;
 	check(apps::Scenery::make(*renderer, nothing, nothing, {}, looks).has_value(), name + "an empty level");
 }

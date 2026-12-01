@@ -219,7 +219,7 @@ endif()
 set(shader_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${shader_dir})
 set(shader_outputs)
-foreach(shader color.vert color.frag)
+foreach(shader color.vert body.vert color.frag)
 	set(source ${CMAKE_SOURCE_DIR}/src/render/shaders/${shader})
 	add_custom_command(OUTPUT ${shader_dir}/${shader}.inc
 		COMMAND Vulkan::glslc --target-env=vulkan1.3 -O -mfmt=c ${source} -o ${shader_dir}/${shader}.inc
@@ -305,7 +305,7 @@ add_executable(socom_shots src/apps/socom_shots.cpp)
 target_link_libraries(socom_shots PRIVATE socom_render)
 
 add_executable(render_test tests/render_test.cpp)
-target_link_libraries(render_test PRIVATE socom_platform)
+target_link_libraries(render_test PRIVATE socom_platform socom_convert)
 add_test(NAME render COMMAND render_test)
 # A driver that is unloaded before the leak check makes its own lasting allocations look lost.
 set_tests_properties(render scenery PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")

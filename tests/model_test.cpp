@@ -450,6 +450,16 @@ void testModel() {
 	convert::append(worn, jointed, *formats::parseMesh(jointed), nullptr, bones, &carried);
 	check(worn.vertices[2].position == std::array{1020.0f, 21.0f, 22.0f} && worn.vertices[3].position == std::array{55.0f, 1.0f, 2.0f}, "carried");
 
+	// Not posed: as many vertices, with what poses them later.
+	std::vector<convert::Unposed> unposed;
+	convert::appendUnposed(unposed, jointed, *formats::parseMesh(jointed), true, 7, 3);
+	convert::appendUnposed(unposed, jointed, *formats::parseMesh(jointed), true, std::nullopt, 3);
+	convert::appendUnposed(unposed, rigid, *formats::parseMesh(rigid), false, 7, 3);
+	check(unposed.size() == 9 && unposed[0].position == std::array{0.0f, 1.0f, 2.0f}, "unposed");
+	check(unposed.size() == 9 && unposed[1].weights == std::array{0.5f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f} && unposed[1].bones[0] == 8 && unposed[1].bones[1] == 7, "its bones in the palette");
+	check(unposed.size() == 9 && unposed[4].weights[0] == 1 && unposed[4].weights[1] == 0 && unposed[4].bones[0] == 0, "no bones: it stays");
+	check(unposed.size() == 9 && unposed[7].weights[0] == 1 && unposed[7].bones[0] == 3 && !unposed[7].lit && unposed[7].uv == plain.vertices[1].uv && unposed[7].color == plain.vertices[1].color, "no weights: its place");
+
 	convert::Model two;
 	for (int i = 0; i < 2; ++i) {
 		const Bytes object = makeMesh({{0x40003}});

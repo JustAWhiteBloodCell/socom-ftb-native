@@ -30,13 +30,15 @@ struct GeometryData {
 // Triangles that stay on the device as they are. Must be destroyed before its renderer.
 class Geometry {
 public:
-	Geometry(std::unique_ptr<GeometryData> data, std::size_t indices) : data_(std::move(data)), indices_(indices) {}
+	Geometry(std::unique_ptr<GeometryData> data, std::size_t indices, std::size_t rows) : data_(std::move(data)), indices_(indices), rows_(rows) {}
 	const GeometryData &data() const { return *data_; }
 	std::size_t indices() const { return indices_; }
+	// How many rows a body of it has. None: it is no body.
+	std::size_t rows() const { return rows_; }
 
 private:
 	std::unique_ptr<GeometryData> data_;
-	std::size_t indices_;
+	std::size_t indices_, rows_;
 };
 
 // Draws scenes into its own image, with one graphics interface.
@@ -49,8 +51,8 @@ public:
 	virtual std::uint32_t samples() const = 0;
 	// The picture's size has been checked.
 	[[nodiscard]] virtual std::expected<std::unique_ptr<TextureData>, Error> makeTexture(const Picture &picture, const Sampling &sampling) = 0;
-	// There are some, and they have been checked.
-	[[nodiscard]] virtual std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) = 0;
+	// Of type Vertex, or BodyVertex. There are some, and they have been checked.
+	[[nodiscard]] virtual std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const std::byte> vertices, std::span<const std::uint32_t> indices, bool bodies) = 0;
 	[[nodiscard]] virtual std::expected<Picture, Error> render(const Scene &scene) = 0;
 	// Draws, and waits until it is done.
 	[[nodiscard]] virtual std::expected<void, Error> finish(const Scene &scene) = 0;

@@ -19,8 +19,13 @@ public:
 	};
 	[[nodiscard]] static Choice choose(const sim::Player &player, const std::array<float, 2> &aim);
 
-	// An asset posed by the bones of each of its pieces, turned and moved to where the player is.
-	[[nodiscard]] static convert::Model standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player,
+	// What the card poses an asset with: the matrices for its unposed vertices, and where all of it is moved to after them.
+	struct Posed {
+		std::vector<convert::Matrix> palette;
+		sim::Vector at{};
+	};
+	// By the bones of each of its pieces, turned and moved to where the player is.
+	[[nodiscard]] static Posed standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player,
 													 std::vector<convert::Matrix> carried = {});
 
 	// only: a clip that they play whatever the player does, by its number.
@@ -28,8 +33,8 @@ public:
 
 	// Goes on by a step of the simulation.
 	void step(const sim::Player &player, const std::array<float, 2> &aim, float seconds);
-	// The model where the player is.
-	[[nodiscard]] convert::Model model(const sim::Player &player) const;
+	// Where the player is.
+	[[nodiscard]] Posed posed(const sim::Player &player) const;
 	const assets::Asset &asset() const { return asset_; }
 
 	// The end of the barrel of what is held, and which way it points. Nothing without a weapon.

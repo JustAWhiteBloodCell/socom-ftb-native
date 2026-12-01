@@ -20,11 +20,11 @@ public:
 
 	struct Shown {
 		std::uint32_t type = 0;
-		convert::Model model;
+		Character::Posed posed;
 	};
 	// Whether someone can be in a picture, from a point and looking that way.
 	[[nodiscard]] static bool inSight(const sim::Person &person, const sim::Vector &eye, float yaw, float range);
-	// The models of those who can, where they are.
+	// Those who can, as they stand.
 	[[nodiscard]] std::vector<Shown> near(std::span<const sim::Person> people, const sim::Vector &eye, float yaw, float range) const;
 
 	// Of someone's weapon.

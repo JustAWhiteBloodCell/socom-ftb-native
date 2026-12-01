@@ -1,8 +1,11 @@
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
 
+#include "convert/lighting.h"
 #include "platform/window.h"
 #include "render/frustum.h"
 
@@ -274,6 +277,96 @@ void testGeometry(render::Renderer &renderer, const std::string &name) {
 	check(drawn(batches).has_value(), name + " after it has gone");
 }
 
+// Squares of one normal each are lit as the CPU would, and bodies stand where their rows say.
+void testBodies(render::Renderer &renderer, const std::string &name) {
+	const formats::Universe universe{{{{{0.3f, 0.8f, -0.2f}, {1, 0.7f, 0.31f}}, {{-2, 0.1f, 0.4f}, {0.2f, 0.4f, 0.9f}}}}, {0.2f, 0.13f, 0.4f}, {}};
+	const convert::LightTerms terms = convert::lightTerms(universe, {255, 255, 255, 255}, 1);
+	constexpr int kAcross = 12, kDown = 10;
+	std::vector<render::BodyVertex> vertices;
+	std::vector<std::uint32_t> indices;
+	std::vector<std::array<float, 3>> normals;
+	const auto square = [&](float x0, float y0, float x1, float y1, const std::array<float, 3> &normal, float lit, std::array<float, 8> weights, std::array<std::uint16_t, 8> bones) {
+		const auto base = static_cast<std::uint32_t>(vertices.size());
+		for (const auto &[x, y] : {std::pair{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}) {
+			vertices.push_back({{x, y, 0.5f}, {10, 20, 30, 255}, {}, normal, lit, weights, bones});
+		}
+		for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+			indices.push_back(base + i);
+		}
+	};
+	for (int i = 0; i < kAcross * kDown; ++i) {
+		const float x = -1 + 2 * static_cast<float>(i % kAcross) / kAcross, y = -1 + 2 * static_cast<float>(i / kAcross) / kDown;
+		const float a = static_cast<float>(i) * 0.7f, b = static_cast<float>(i) * 0.23f;
+		normals.push_back(i == 0 ? std::array{0.0f, 0.0f, 0.0f} : std::array{std::cos(a) * std::cos(b), std::sin(b) * 3, std::sin(a) * std::cos(b)});
+		square(x, y, x + 2.0f / kAcross, y + 2.0f / kDown, normals.back(), 1, {1}, {1});
+	}
+	std::vector<render::Row> rows{{9, 9, 9, 9}};  // not of it
+	const auto row = [](const auto &v, float w) { return render::Row{static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]), w}; };
+	const auto body = [&](std::array<float, 3> where, const std::vector<std::array<render::Row, 3>> &matrices) {
+		const auto first = static_cast<std::uint32_t>(rows.size());
+		rows.insert(rows.end(), {row(where, 0), row(terms.ambient, 0), row(terms.lights[0].direction, 0), row(terms.lights[0].color, 0), row(terms.lights[1].direction, 0), row(terms.lights[1].color, 0)});
+		for (const auto &matrix : matrices) {
+			rows.insert(rows.end(), matrix.begin(), matrix.end());
+		}
+		return first;
+	};
+	constexpr std::array<render::Row, 3> kStay{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}}, kGone{{{1, 0, 0, 50}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
+	const auto shape = renderer.makeGeometry(vertices, indices);
+	check(shape && shape->rows() == render::kBodyRows + 2 * render::kMatrixRows, name + " body");
+	if (!shape) {
+		return;
+	}
+	const std::uint32_t first = body({}, {kGone, kStay});
+	const auto drawn = [&](std::span<const render::Batch> batches) { return renderer.render({{}, {}, kIdentity, {0, 0, 0, 1}, batches, {}, rows}); };
+	const render::Batch all{0, static_cast<std::uint32_t>(indices.size()), {}, &*shape, first};
+	const auto p = drawn({&all, 1});
+	check(p.has_value(), name + " bodies");
+	int off = 0;
+	for (int i = 0; p && i < kAcross * kDown; ++i) {
+		const auto lit = convert::light(universe, normals[static_cast<std::size_t>(i)], {255, 255, 255, 255}, 1);
+		const Color got = at(*p, -1 + (2 * static_cast<float>(i % kAcross) + 1) / kAcross, -1 + (2 * static_cast<float>(i / kAcross) + 1) / kDown);
+		off = std::max({off, std::abs(got[0] - lit[0]), std::abs(got[1] - lit[1]), std::abs(got[2] - lit[2])});
+	}
+	check(off <= 1, name + " bodies are lit as the CPU would, but for " + std::to_string(off));
+
+	// Two bones whose weights do not add up, and where the body is, which no weight makes less. Then a second body of the same shape.
+	vertices.clear();
+	indices.clear();
+	square(-0.2f, -0.4f, 0.2f, 0.4f, {}, 0, {0.5f, 0.0f, 0.0f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f}, {0, 9, 0, 0, 1, 0, 0, 0});
+	const auto half = renderer.makeGeometry(vertices, indices);
+	check(half && half->rows() == render::kBodyRows + 10 * render::kMatrixRows, name + " as many rows as its bones need");
+	if (!half) {
+		return;
+	}
+	constexpr std::array<render::Row, 3> kAside{{{1, 0, 0, 1}, {0, 1, 0, 0}, {0, 0, 1, 0}}}, kFar{{{1, 0, 0, 0}, {0, 1, 0, 2}, {0, 0, 1, 0}}};
+	std::vector<std::array<render::Row, 3>> matrices(10, kGone);
+	matrices[0] = kAside;
+	matrices[1] = kFar;
+	const std::array<render::Batch, 2> two{{{0, 6, {}, &*half, body({-1, -0.5f, 0}, matrices)}, {0, 6, {}, &*half, body({0, -0.75f, 0.1f}, matrices)}}};
+	const auto q = drawn(two);
+	// In the middle of the first: -1 + 0.5 and -0.5 + 0.25 * 2, 0.15 wide to each side and 0.3 high.
+	const Color plain{10, 20, 30, 255};
+	check(q && at(*q, -0.5f, 0) == plain && at(*q, -0.62f, 0.28f) == plain && at(*q, -0.38f, -0.28f) == plain && at(*q, -0.68f, 0) == kBlack && at(*q, -0.5f, 0.33f) == kBlack, name + " weights");
+	check(q && at(*q, 0.5f, -0.25f) == plain && at(*q, 0.5f, 0.1f) == kBlack, name + " a second body");
+	render::Batch bad = two[1];
+	bad.body += 1;
+	check(!drawn({&bad, 1}), name + " a body without its rows");
+	bad.body = 0xFFFFFFFF;
+	check(!drawn({&bad, 1}), name + " a body far from its rows");
+	// Between what is sent and what stays, and many of them.
+	rows.clear();
+	std::vector<render::Batch> many;
+	std::vector<Vertex> sent;
+	std::vector<std::uint32_t> order;
+	quad(sent, order, -1, -1, 1, 1, 0.9f, kRed);
+	for (int i = 0; i < 200; ++i) {
+		many.push_back({0, 6, {.discardClear = i % 2 != 0}, &*half, body({-1.4f + 0.008f * static_cast<float>(i), -0.5f, 0}, matrices)});
+		many.push_back({0, 6, {}});
+	}
+	const auto r = renderer.render({sent, order, kIdentity, {0, 0, 0, 1}, many, {}, rows});
+	check(r && at(*r, 0, 0) == plain && at(*r, 0.9f, 0) == kRed && at(*r, 0, 0.9f) == kRed, name + " many bodies");
+}
+
 void testFrustum() {
 	// Seen from 0, along z, a quarter of a circle wide, from 1 to 100.
 	render::Matrix m{};
@@ -352,6 +445,7 @@ void testMode(const render::Device &device, const render::Settings &settings, co
 	testFog(*renderer, name);
 	testFlat(*renderer, name);
 	testGeometry(*renderer, name);
+	testBodies(*renderer, name);
 
 	// Far more than the small scenes before it needed: the buffers have to grow.
 	std::vector<Vertex> many;

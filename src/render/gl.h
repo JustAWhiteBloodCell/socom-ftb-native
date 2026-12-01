@@ -53,7 +53,7 @@ public:
 
 	std::uint32_t samples() const override { return samples_; }
 	[[nodiscard]] std::expected<std::unique_ptr<TextureData>, Error> makeTexture(const Picture &picture, const Sampling &sampling) override;
-	[[nodiscard]] std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) override;
+	[[nodiscard]] std::expected<std::unique_ptr<GeometryData>, Error> makeGeometry(std::span<const std::byte> vertices, std::span<const std::uint32_t> indices, bool bodies) override;
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene) override;
 	[[nodiscard]] std::expected<void, Error> finish(const Scene &scene) override;
 
@@ -66,10 +66,10 @@ private:
 	[[nodiscard]] std::expected<void, Error> makeImages();
 	struct Program {
 		GLuint name = 0;
-		GLint transform = -1, fog = -1, uvShift = -1, fogColor = -1;
+		GLint transform = -1, fog = -1, uvShift = -1, fogColor = -1, body = -1;
 	};
-	[[nodiscard]] std::expected<void, Error> makeProgram(Program &program, bool discards);
-	void makeArray(GLuint array, GLuint vertices, GLuint indices);
+	[[nodiscard]] std::expected<void, Error> makeProgram(Program &program, bool bodies, bool discards);
+	void makeArray(GLuint array, GLuint vertices, GLuint indices, bool bodies);
 
 	const GlDevice *device_;
 	Settings settings_;
@@ -84,8 +84,9 @@ private:
 	};
 	void store(Stored &buffer, GLenum target, std::span<const std::byte> bytes);
 
-	std::array<Program, 2> programs_;  // by whether they discard
-	GLuint array_ = 0;
+	std::array<std::array<Program, 2>, 2> programs_;  // by whether they are for bodies, and whether they discard
+	GLuint array_ = 0, rows_ = 0, rowsTexture_ = 0;
+	std::size_t mostRows_ = 0;
 	Stored vertices_, indices_;
 	std::unique_ptr<TextureData> white_;
 };

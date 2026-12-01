@@ -54,7 +54,7 @@ struct Drawable {
 			const auto &speed = asset.model.batches[source[i]].material.scroll;
 			for (std::size_t axis = 0; axis < 2; ++axis) {
 				// Kept small: far from 0 a float is too coarse for coordinates.
-				batches[i].material.uvShift[axis] = std::fmod(speed[axis] * seconds, 1.0f);
+				batches[i].material.uvShift[axis] = speed[axis] == 0 ? 0 : std::fmod(speed[axis] * seconds, 1.0f);
 			}
 		}
 	}

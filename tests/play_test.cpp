@@ -100,6 +100,37 @@ assets::Asset makeWeighted() {
 	return asset;
 }
 
+// What the card makes of a palette.
+std::vector<sim::Vector> placed(const assets::Asset &asset, const Character::Posed &model) {
+	const auto vertices = assets::unposed(asset);
+	check(vertices.has_value(), "put together on the card");
+	std::vector<sim::Vector> out;
+	for (const convert::Unposed &v : vertices ? *vertices : std::vector<convert::Unposed>{}) {
+		sim::Vector sum = model.at;
+		for (std::size_t k = 0; k < v.weights.size(); ++k) {
+			check(v.bones[k] < model.palette.size(), "a matrix of the palette");
+			const convert::Matrix &m = v.bones[k] < model.palette.size() ? model.palette[v.bones[k]] : formats::node::kIdentity;
+			for (std::size_t axis = 0; axis < 3; ++axis) {
+				sum[axis] += v.weights[k] * (v.position[0] * m[axis] + v.position[1] * m[4 + axis] + v.position[2] * m[8 + axis] + m[12 + axis]);
+			}
+		}
+		out.push_back(sum);
+	}
+	return out;
+}
+
+// The same as a model that is posed at once.
+void testPalette(const assets::Asset &asset, const std::vector<std::vector<convert::Matrix>> &bones, const std::vector<convert::Matrix> &places) {
+	const convert::Model posed = assets::posed(asset, bones, places);
+	const auto vertices = placed(asset, {assets::palette(asset, bones, places), {}});
+	check(vertices.size() == posed.vertices.size(), "as many vertices");
+	for (std::size_t i = 0; i < std::min(vertices.size(), posed.vertices.size()); ++i) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			check(close(vertices[i][axis], posed.vertices[i].position[axis], 1e-4f), "the same place");
+		}
+	}
+}
+
 void testStanding() {
 	const assets::Asset asset = makeWeighted();
 	const std::vector<std::vector<convert::Matrix>> bones{{formats::node::kIdentity, formats::node::kIdentity}};
@@ -107,25 +138,30 @@ void testStanding() {
 	for (const float yaw : {0.0f, 0.8f, 1.5707963f, 3.0f, 4.7f}) {
 		sim::Player player;
 		player.yaw = yaw;
-		const convert::Model here = Character::standing(asset, bones, player);
+		const auto here = placed(asset, Character::standing(asset, bones, player));
 		player.position = far;
-		const convert::Model there = Character::standing(asset, bones, player);
-		check(here.vertices.size() == 3 && there.vertices.size() == 3, "all vertices");
-		for (std::size_t v = 0; v < 3 && v < there.vertices.size(); ++v) {
+		const auto there = placed(asset, Character::standing(asset, bones, player));
+		check(here.size() == 3 && there.size() == 3, "all vertices");
+		for (std::size_t v = 0; v < 3 && v < there.size(); ++v) {
 			for (std::size_t axis = 0; axis < 3; ++axis) {
-				check(close(there.vertices[v].position[axis], here.vertices[v].position[axis] + far[axis]), "keeps its shape wherever it is");
+				check(close(there[v][axis], here[v][axis] + far[axis]), "keeps its shape wherever it is");
 			}
 		}
 	}
 	// It looks along -z in its own space, so a player who looks along +z has it turned about, and one along +x a quarter.
 	sim::Player player;
-	const convert::Model turned = Character::standing(asset, bones, player);
+	const auto turned = placed(asset, Character::standing(asset, bones, player));
 	const float share = 127.0f / 128;
-	const auto &at = turned.vertices[1].position;
+	const auto &at = turned[1];
 	check(close(at[0], -share) && close(at[1], 12 * share) && close(at[2], 2 * share), "along +z");
 	player.yaw = 1.5707963f;
-	const auto aside = Character::standing(asset, bones, player).vertices[1].position;
+	const auto aside = placed(asset, Character::standing(asset, bones, player))[1];
 	check(close(aside[0], 2 * share) && close(aside[1], 12 * share) && close(aside[2], share), "along +x");
+	convert::Matrix shifted = formats::node::kIdentity, flipped = formats::node::kIdentity;
+	shifted[12] = 5;
+	flipped[0] = -1;
+	testPalette(asset, {{shifted, flipped}}, {});
+	testPalette(asset, {{shifted}}, {});
 }
 
 // A skeleton of two nodes and a bone, and pieces on the bone: one worn, one held.
@@ -155,10 +191,11 @@ void testCarried() {
 	const std::vector<std::vector<convert::Matrix>> bones{{formats::node::kIdentity, formats::node::kIdentity}, {}, {}};
 	sim::Player player;
 	player.position = {100, 0, 50};
-	const convert::Model model = Character::standing(asset, bones, player, places);
+	testPalette(asset, bones, places);
+	const auto model = placed(asset, Character::standing(asset, bones, player, places));
 	// The first vertex of the worn one is at 0 10 0 in itself. A player who looks along +z is turned about.
-	check(model.vertices.size() == 9 && close(model.vertices[3].position[0], 99) && close(model.vertices[3].position[1], 21) && close(model.vertices[3].position[2], 50), "drawn there");
-	check(close(model.vertices[6].position[0], 110) && close(model.vertices[6].position[1], 12) && close(model.vertices[6].position[2], 46), "and the held one");
+	check(model.size() == 9 && close(model[3][0], 99) && close(model[3][1], 21) && close(model[3][2], 50), "drawn there");
+	check(close(model[6][0], 110) && close(model[6][1], 12) && close(model[6][2], 46), "and the held one");
 	assets::Asset lost = asset;
 	lost.pieces[1].carried->node = 1u << 28;
 	check(assets::carriedPlaces(lost, pose)[1] == formats::node::kIdentity, "a node that is not there");

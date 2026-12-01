@@ -19,6 +19,8 @@ public:
 
 	// The same for triangles.
 	[[nodiscard]] std::expected<Geometry, Error> makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices);
+	// Of bodies, which each batch places.
+	[[nodiscard]] std::expected<Geometry, Error> makeGeometry(std::span<const BodyVertex> vertices, std::span<const std::uint32_t> indices);
 
 	// Draws and reads the picture back. Waits for the device.
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene) { return backend_->render(scene); }
@@ -30,6 +32,7 @@ public:
 	Backend &backend() { return *backend_; }
 
 private:
+	[[nodiscard]] std::expected<Geometry, Error> makeGeometry(std::span<const std::byte> vertices, std::size_t count, std::span<const std::uint32_t> indices, std::size_t rows);
 	Renderer(const Settings &settings, std::unique_ptr<Backend> backend) : settings_(settings), backend_(std::move(backend)) {}
 
 	Settings settings_;

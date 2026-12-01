@@ -7,8 +7,6 @@ namespace socom::convert {
 namespace {
 
 // The PSP's numbers.
-constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};
-
 constexpr unsigned kTriangles = 3, kStrip = 4, kFan = 5;
 
 // Moves a vertex by its bones, as the PSP does: the weights are not made to add up to 1.
@@ -61,7 +59,36 @@ void appendDraw(std::vector<std::uint32_t> &indices, const formats::Draw &draw, 
 	}
 }
 
+bool isLit(const formats::DrawList &list, const formats::MeshVertex &v) { return v.normal && (list.format.weights != 0 || !v.color); }
+
+std::array<float, 2> uvOf(const formats::MeshVertex &v, const formats::Material &material) {
+	return {v.uv[0] * material.uvScale[0] + material.uvOffset[0], v.uv[1] * material.uvScale[1] + material.uvOffset[1]};
+}
+
 }  // namespace
+
+void appendUnposed(std::vector<Unposed> &vertices, std::span<const std::byte> object, const formats::Mesh &mesh, bool lit, std::optional<std::uint16_t> bones, std::uint16_t place) {
+	for (std::size_t i = 0; i < mesh.lists.size(); ++i) {
+		const formats::DrawList &list = mesh.lists[i];
+		const formats::Material &material = mesh.materials[i];
+		for (std::size_t v = 0; v < list.count; ++v) {
+			const formats::MeshVertex in = vertex(object, list, v);
+			Unposed out{in.position, in.color.value_or(material.color), uvOf(in, material), in.normal.value_or(std::array<float, 3>{}), lit && isLit(list, in), {}, {}};
+			if (list.bones.empty()) {
+				out.weights[0] = 1;
+				out.bones[0] = place;
+			} else if (!bones) {
+				out.weights[0] = 1;
+			} else {
+				for (std::size_t k = 0; k < list.bones.size(); ++k) {
+					out.weights[k] = in.weights[k];
+					out.bones[k] = static_cast<std::uint16_t>(*bones + list.bones[k]);
+				}
+			}
+			vertices.push_back(out);
+		}
+	}
+}
 
 void append(Model &model, std::span<const std::byte> object, const formats::Mesh &mesh, const formats::Universe *universe,
 			std::span<const Matrix> bones, const Matrix *place) {
@@ -79,15 +106,13 @@ void append(Model &model, std::span<const std::byte> object, const formats::Mesh
 				move(in, *place);
 			}
 			Model::Vertex out{in.position, material.color, {}};
-			if (universe != nullptr && in.normal && (list.format.weights != 0 || !in.color)) {
-				const auto lit = light(*universe, *in.normal, kWhite, 1);
+			if (universe != nullptr && isLit(list, in)) {
+				const auto lit = light(*universe, *in.normal, kLitMaterial, 1);
 				out.color = {lit[0], lit[1], lit[2], 255};
 			} else if (in.color) {
 				out.color = *in.color;
 			}
-			for (std::size_t axis = 0; axis < 2; ++axis) {
-				out.uv[axis] = in.uv[axis] * material.uvScale[axis] + material.uvOffset[axis];
-			}
+			out.uv = uvOf(in, material);
 			model.vertices.push_back(out);
 		}
 		std::uint32_t at = base;

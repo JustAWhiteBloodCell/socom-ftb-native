@@ -437,18 +437,12 @@ int main(int argc, char **argv) {
 	const auto others = [&](const apps::Chase &camera) {
 		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
 		if (otherwise()) {
-			out.push_back({kArmedOtherwise, armed->model(state.player)});
+			out.push_back({kArmedOtherwise, armed->posed(state.player)});
 		}
 		for (const sim::Thrown &one : state.thrown) {
 			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
 			if (thing != things.end()) {
-				apps::Crowd::Shown shown{thing->first, thing->second->model};
-				for (convert::Model::Vertex &vertex : shown.model.vertices) {
-					for (std::size_t axis = 0; axis < 3; ++axis) {
-						vertex.position[axis] += one.position[axis];
-					}
-				}
-				out.push_back(std::move(shown));
+				out.push_back({thing->first, {assets::palette(*thing->second, {}), one.position}});
 			}
 		}
 		return out;
@@ -501,10 +495,10 @@ int main(int argc, char **argv) {
 			phases.lap("step");
 			const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 			const render::Matrix seen = camera.matrix();
-			const auto model = character.model(state.player);
+			const auto own = character.posed(state.player);
 			const auto shown = others(camera);
 			phases.lap("people");
-			scenery->update(*level, model, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 			phases.lap("gather");
 			if (effects) {
 				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
@@ -528,7 +522,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.model(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, 0);
+		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
@@ -757,10 +751,10 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		const auto model = character.model(state.player);
+		const auto own = character.posed(state.player);
 		const auto shown = others(camera);
 		render::lap(measured, "people");
-		scenery->update(*level, model, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		render::lap(measured, "gather");
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);

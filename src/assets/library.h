@@ -80,6 +80,11 @@ struct Asset {
 // piece without bones is moved to its place, if it has one.
 [[nodiscard]] convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places = {});
 
+// The vertices of an asset that is not a level, in the order of its model, to be moved by a palette.
+[[nodiscard]] std::expected<std::vector<convert::Unposed>, Error> unposed(const Asset &asset);
+// The palette for a pose. The same of what posed does, but for what is done on the card.
+[[nodiscard]] std::vector<convert::Matrix> palette(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places = {});
+
 struct EntryInfo {
 	std::size_t index = 0;  // in its file
 	std::string name;

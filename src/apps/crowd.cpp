@@ -121,7 +121,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
-		out.push_back({person.type, (other ? lying : found)->second.model(at)});
+		out.push_back({person.type, (other ? lying : found)->second.posed(at)});
 	}
 	return out;
 }

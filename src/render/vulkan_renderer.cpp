@@ -24,6 +24,9 @@ VkFormat depthFormat(const VulkanDevice &device, const Settings &settings) {
 constexpr std::uint32_t kVertexCode[] =
 #include "color.vert.inc"
 	;
+constexpr std::uint32_t kBodyCode[] =
+#include "body.vert.inc"
+	;
 constexpr std::uint32_t kFragmentCode[] =
 #include "color.frag.inc"
 	;
@@ -35,12 +38,14 @@ struct VertexPush {
 	Matrix transform;
 	std::array<float, 2> fog;
 	std::array<float, 2> uvShift;
+	std::uint32_t body;
+	std::array<std::uint32_t, 3> unused;
 };
 struct FragmentPush {
 	std::array<float, 3> fogColor;
 	float unused;
 };
-constexpr std::uint32_t kFragmentPush = 80;
+constexpr std::uint32_t kFragmentPush = 96;
 static_assert(sizeof(VertexPush) == kFragmentPush && sizeof(FragmentPush) == 16);
 
 std::expected<ShaderHandle, Error> makeShader(const VulkanDevice &device, std::span<const std::uint32_t> code) {
@@ -55,10 +60,11 @@ std::expected<ShaderHandle, Error> makeShader(const VulkanDevice &device, std::s
 	return ShaderHandle(device.get(), shader);
 }
 
-// Replaces the buffer if it is too small, and copies data in.
-std::expected<void, Error> upload(const VulkanDevice &device, std::optional<Buffer> &buffer, std::span<const std::byte> data,
+// Replaces the buffer if it is too small, and copies data in. Says whether it did.
+std::expected<bool, Error> upload(const VulkanDevice &device, std::optional<Buffer> &buffer, std::span<const std::byte> data,
 								  VkBufferUsageFlags usage) {
-	if (!buffer || buffer->size < data.size()) {
+	const bool other = !buffer || buffer->size < data.size();
+	if (other) {
 		// With room, as the next picture may need a little more.
 		auto made = makeHostBuffer(device, std::max<VkDeviceSize>(data.size() + data.size() / 2, 64 * 1024), usage);
 		if (!made) {
@@ -67,7 +73,7 @@ std::expected<void, Error> upload(const VulkanDevice &device, std::optional<Buff
 		buffer = std::move(*made);
 	}
 	std::memcpy(buffer->mapped, data.data(), data.size());
-	return {};
+	return other;
 }
 
 }  // namespace
@@ -126,9 +132,10 @@ std::expected<std::unique_ptr<VulkanRenderer>, Error> VulkanRenderer::make(const
 
 std::expected<void, Error> VulkanRenderer::makePipeline() {
 	auto vertex = makeShader(*device_, kVertexCode);
+	auto body = makeShader(*device_, kBodyCode);
 	auto fragment = makeShader(*device_, kFragmentCode);
-	if (!vertex || !fragment) {
-		return std::unexpected(!vertex ? vertex.error() : fragment.error());
+	if (!vertex || !body || !fragment) {
+		return std::unexpected(!vertex ? vertex.error() : !body ? body.error() : fragment.error());
 	}
 	VkDescriptorSetLayoutBinding slot{};
 	slot.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -143,14 +150,43 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 		return failed("vkCreateDescriptorSetLayout", r);
 	}
 	setLayout_ = SetLayoutHandle(device_->get(), setLayout);
+	slot.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+	slot.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+	VkDescriptorSetLayout rowsLayout = VK_NULL_HANDLE;
+	if (const VkResult r = vkCreateDescriptorSetLayout(device_->get(), &setInfo, nullptr, &rowsLayout); r != VK_SUCCESS) {
+		return failed("vkCreateDescriptorSetLayout", r);
+	}
+	rowsLayout_ = SetLayoutHandle(device_->get(), rowsLayout);
+	const VkDescriptorPoolSize rowsSize{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kFrames};
+	VkDescriptorPoolCreateInfo rowsInfo{};
+	rowsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+	rowsInfo.maxSets = kFrames;
+	rowsInfo.poolSizeCount = 1;
+	rowsInfo.pPoolSizes = &rowsSize;
+	VkDescriptorPool rowsPool = VK_NULL_HANDLE;
+	if (const VkResult r = vkCreateDescriptorPool(device_->get(), &rowsInfo, nullptr, &rowsPool); r != VK_SUCCESS) {
+		return failed("vkCreateDescriptorPool", r);
+	}
+	rowsPool_ = SetPoolHandle(device_->get(), rowsPool);
+	for (Stream &stream : streams_) {
+		VkDescriptorSetAllocateInfo allocate{};
+		allocate.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+		allocate.descriptorPool = rowsPool;
+		allocate.descriptorSetCount = 1;
+		allocate.pSetLayouts = &rowsLayout;
+		if (const VkResult r = vkAllocateDescriptorSets(device_->get(), &allocate, &stream.rowsSet); r != VK_SUCCESS) {
+			return failed("vkAllocateDescriptorSets", r);
+		}
+	}
+	const std::array<VkDescriptorSetLayout, 2> setLayouts{setLayout, rowsLayout};
 	const std::array<VkPushConstantRange, 2> push{{
 		{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VertexPush)},
 		{VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(FragmentPush)},
 	}};
 	VkPipelineLayoutCreateInfo layoutInfo{};
 	layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-	layoutInfo.setLayoutCount = 1;
-	layoutInfo.pSetLayouts = &setLayout;
+	layoutInfo.setLayoutCount = static_cast<std::uint32_t>(setLayouts.size());
+	layoutInfo.pSetLayouts = setLayouts.data();
 	layoutInfo.pushConstantRangeCount = static_cast<std::uint32_t>(push.size());
 	layoutInfo.pPushConstantRanges = push.data();
 	VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -165,22 +201,29 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 		stage.pName = "main";
 	}
 	stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-	stages[0].module = vertex->get();
 	stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
 	stages[1].module = fragment->get();
 
-	const VkVertexInputBindingDescription binding{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX};
+	const std::array<VkVertexInputBindingDescription, 2> bindings{{{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX}, {0, sizeof(BodyVertex), VK_VERTEX_INPUT_RATE_VERTEX}}};
 	const std::array<VkVertexInputAttributeDescription, 3> attributes{{
 		{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, position)},
 		{1, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Vertex, color)},
 		{2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, uv)},
 	}};
+	const std::array<VkVertexInputAttributeDescription, 8> bodyAttributes{{
+		{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(BodyVertex, position)},
+		{1, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(BodyVertex, color)},
+		{2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(BodyVertex, uv)},
+		{3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(BodyVertex, normal)},
+		{4, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(BodyVertex, weights)},
+		{5, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(BodyVertex, weights) + 16},
+		{6, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(BodyVertex, bones)},
+		{7, 0, VK_FORMAT_R16G16B16A16_UINT, offsetof(BodyVertex, bones) + 8},
+	}};
+	static_assert(offsetof(BodyVertex, lit) == offsetof(BodyVertex, normal) + 12);
 	VkPipelineVertexInputStateCreateInfo input{};
 	input.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
 	input.vertexBindingDescriptionCount = 1;
-	input.pVertexBindingDescriptions = &binding;
-	input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attributes.size());
-	input.pVertexAttributeDescriptions = attributes.data();
 	VkPipelineInputAssemblyStateCreateInfo assembly{};
 	assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
 	assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -241,9 +284,15 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 	VkBool32 discards = VK_FALSE;
 	const VkSpecializationInfo special{1, &entry, sizeof(discards), &discards};
 	stages[1].pSpecializationInfo = &special;
-	for (std::size_t i = 0; i < pipelines_[0].size() * pipelines_.size(); ++i) {
-		discards = i >= pipelines_[0].size() ? VK_TRUE : VK_FALSE;
-		const auto mode = static_cast<Blend>(i % pipelines_[0].size());
+	constexpr std::size_t kBlends = 5;
+	for (std::size_t i = 0; i < kBlends * 2 * pipelines_.size(); ++i) {
+		const bool bodies = i >= 2 * kBlends;
+		discards = i / kBlends % 2 != 0 ? VK_TRUE : VK_FALSE;
+		const auto mode = static_cast<Blend>(i % kBlends);
+		stages[0].module = bodies ? body->get() : vertex->get();
+		input.pVertexBindingDescriptions = &bindings[bodies];
+		input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(bodies ? bodyAttributes.size() : attributes.size());
+		input.pVertexAttributeDescriptions = bodies ? bodyAttributes.data() : attributes.data();
 		const bool scaled = mode == Blend::Mix || mode == Blend::Add || mode == Blend::Subtract;
 		attachment.blendEnable = mode == Blend::None ? VK_FALSE : VK_TRUE;
 		attachment.srcColorBlendFactor = scaled ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
@@ -257,7 +306,7 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 		if (const VkResult r = vkCreateGraphicsPipelines(device_->get(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline); r != VK_SUCCESS) {
 			return failed("vkCreateGraphicsPipelines", r);
 		}
-		pipelines_[discards][i % pipelines_[0].size()] = PipelineHandle(device_->get(), pipeline);
+		pipelines_[bodies][discards][i % kBlends] = PipelineHandle(device_->get(), pipeline);
 	}
 	return {};
 }
@@ -271,11 +320,27 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 	if (!scene.indices.empty()) {
 		auto vertices = upload(*device_, stream.vertices, std::as_bytes(scene.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 		if (!vertices) {
-			return vertices;
+			return std::unexpected(vertices.error());
 		}
 		auto indices = upload(*device_, stream.indices, std::as_bytes(scene.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 		if (!indices) {
-			return indices;
+			return std::unexpected(indices.error());
+		}
+	}
+	if (!scene.rows.empty()) {
+		const auto rows = upload(*device_, stream.rows, std::as_bytes(scene.rows), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+		if (!rows) {
+			return std::unexpected(rows.error());
+		}
+		if (*rows) {
+			const VkDescriptorBufferInfo bound{stream.rows->handle.get(), 0, VK_WHOLE_SIZE};
+			VkWriteDescriptorSet write{};
+			write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			write.dstSet = stream.rowsSet;
+			write.descriptorCount = 1;
+			write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			write.pBufferInfo = &bound;
+			vkUpdateDescriptorSets(device_->get(), 1, &write, 0, nullptr);
 		}
 	}
 
@@ -317,9 +382,12 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 	vkCmdBeginRendering(commands, &info);
 	const float range = scene.fog.end - scene.fog.start;
 	const bool foggy = range > 0;
-	VertexPush vertexPush{scene.transform, {}, {}};
+	VertexPush vertexPush{scene.transform, {}, {}, 0, {}};
 	const FragmentPush fragmentPush{scene.fog.color, 0};
 	vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentPush, sizeof(fragmentPush), &fragmentPush);
+	if (!scene.rows.empty()) {
+		vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_.get(), 1, 1, &stream.rowsSet, 0, nullptr);
+	}
 	// Only what is not as in the batch before.
 	const Batch *before = nullptr;
 	for (const Batch &batch : scene.batches) {
@@ -335,8 +403,10 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 			vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
 			vkCmdBindIndexBuffer(commands, still != nullptr ? still->indices.handle.get() : stream.indices->handle.get(), 0, VK_INDEX_TYPE_UINT32);
 		}
-		if (last == nullptr || last->blend != material.blend || last->discardClear != material.discardClear) {
-			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[material.discardClear ? 1 : 0][static_cast<std::size_t>(material.blend)].get());
+		const bool bodies = batch.geometry != nullptr && batch.geometry->rows() != 0;
+		const bool wereBodies = before != nullptr && before->geometry != nullptr && before->geometry->rows() != 0;
+		if (last == nullptr || last->blend != material.blend || last->discardClear != material.discardClear || bodies != wereBodies) {
+			vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_[bodies][material.discardClear][static_cast<std::size_t>(material.blend)].get());
 		}
 		if (last == nullptr || last->texture != material.texture) {
 			const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
@@ -349,11 +419,12 @@ std::expected<void, Error> VulkanRenderer::record(VkCommandBuffer commands, cons
 		if (last == nullptr || last->writeDepth != material.writeDepth) {
 			vkCmdSetDepthWriteEnable(commands, material.writeDepth ? VK_TRUE : VK_FALSE);
 		}
-		if (last == nullptr || last->fogged != material.fogged || last->flat != material.flat || last->uvShift != material.uvShift) {
+		if (last == nullptr || last->fogged != material.fogged || last->flat != material.flat || last->uvShift != material.uvShift || before->body != batch.body) {
 			// Without fog all of it is seen.
 			vertexPush.fog = foggy && material.fogged ? std::array{scene.fog.end / range, 1 / range} : std::array{1.0f, 0.0f};
 			vertexPush.transform = material.flat ? kIdentity : scene.transform;
 			vertexPush.uvShift = material.uvShift;
+			vertexPush.body = batch.body;
 			vkCmdPushConstants(commands, layout_.get(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(vertexPush), &vertexPush);
 		}
 		vkCmdDrawIndexed(commands, batch.count, 1, batch.first, 0, 0);
@@ -477,8 +548,8 @@ std::expected<std::unique_ptr<TextureData>, Error> VulkanRenderer::makeTexture(c
 	return made;
 }
 
-std::expected<std::unique_ptr<GeometryData>, Error> VulkanRenderer::makeGeometry(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
-	const auto first = std::as_bytes(vertices), second = std::as_bytes(indices);
+std::expected<std::unique_ptr<GeometryData>, Error> VulkanRenderer::makeGeometry(std::span<const std::byte> first, std::span<const std::uint32_t> indices, bool) {
+	const auto second = std::as_bytes(indices);
 	auto staging = makeHostBuffer(*device_, first.size() + second.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
 	auto there = makeDeviceBuffer(*device_, first.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 	auto order = makeDeviceBuffer(*device_, second.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
