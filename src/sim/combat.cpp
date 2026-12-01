@@ -304,7 +304,10 @@ void hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Ar
 }
 
 // What killed someone shows in the parts: all limbs go with the torso, and only one if it was that.
-std::span<const std::uint16_t> fallsOf(const std::array<float, kParts> &parts, std::uint64_t &random) {
+std::span<const std::uint16_t> fallsOf(Stance stance, const std::array<float, kParts> &parts, std::uint64_t &random) {
+	if (stance == Stance::Crouching) {
+		return kFallsCrouching;
+	}
 	const auto left = [&](std::size_t limb) { return parts[limb] > 0; };
 	const bool limbs = std::ranges::any_of(kLimbs, left), limb = limbs && !std::ranges::all_of(kLimbs, left);
 	if (!limbs || chance(random) >= rules::kOwnFall) {
@@ -333,7 +336,11 @@ const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &
 		return nullptr;
 	}
 	if (one.death == 0) {
-		const auto of = fallsOf(one.parts, random);
+		// Who lies stays so: it was not seen.
+		if (one.stance == Stance::Prone) {
+			return nullptr;
+		}
+		const auto of = fallsOf(one.stance, one.parts, random);
 		std::vector<std::uint16_t> known;
 		std::ranges::copy_if(of, std::back_inserter(known), [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); });
 		if (known.empty()) {

@@ -18,7 +18,10 @@ enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, 
 Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.health <= 0) {
 		// Until the next step, which is when it is known how they fall, they stand as they did.
-		return person.death != 0 ? Pose::Dying : fall ? Pose::Standing : Pose::Lying;
+		if (person.death != 0) {
+			return Pose::Dying;
+		}
+		return !fall || person.stance == sim::Stance::Prone ? Pose::Lying : person.stance == sim::Stance::Crouching ? Pose::Crouching : Pose::Standing;
 	}
 	if (person.restrained || person.surrendered) {
 		return person.restrained ? Pose::Restrained : Pose::Surrendered;
@@ -40,6 +43,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	std::set<std::uint16_t> numbers;
 	numbers.insert(sim::kFalls.begin(), sim::kFalls.end());
 	numbers.insert(sim::kFallsOfHead.begin(), sim::kFallsOfHead.end());
+	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
 	numbers.insert(sim::kFlinches.begin(), sim::kFlinches.end());
 	numbers.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
 	for (const std::uint16_t number : numbers) {
@@ -156,7 +160,9 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 			out.push_back({person.type, found->second.after(at, person.flinch, person.flinched, person.reels)});
 			continue;
 		}
-		out.push_back({person.type, pose == Pose::Dying ? found->second.after(at, person.death, person.dying) : (other ? lying : found)->second.posed(at)});
+		const auto low = crouching_.find(person.type);
+		const Character &from = person.stance == sim::Stance::Crouching && low != crouching_.end() ? low->second : found->second;
+		out.push_back({person.type, pose == Pose::Dying ? from.after(at, person.death, person.dying) : (other ? lying : found)->second.posed(at)});
 	}
 	return out;
 }

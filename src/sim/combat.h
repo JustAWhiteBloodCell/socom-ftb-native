@@ -55,6 +55,8 @@ struct Arsenal {
 // The clips that people fall down dead with, by what killed them.
 inline constexpr std::array<std::uint16_t, 4> kFallsOfHead{374, 375, 376, 377};
 inline constexpr std::array<std::uint16_t, 1> kFallsOfLimb{367};
+// Of those who crouch, whatever killed them.
+inline constexpr std::array<std::uint16_t, 4> kFallsCrouching{370, 371, 372, 384};
 inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 399};
 
 // Those that hits on heads and limbs have people do who stand.

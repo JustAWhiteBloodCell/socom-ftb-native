@@ -95,10 +95,11 @@ torso's points over its whole.
 | By a hit on the head one of 374 to 377, 26 of 30; on the torso one of the six others than 367, 97 of 115, whichever side it came from; on a limb 367, 45 of 55 | confirmed that it is most of each |
 | Why not all: another bullet of the same frame, or that it goes by something else than the parts | unknown |
 | They are moved by the track of the clip's root, as they face, as far as walls let them: 383, 375, 376 and 377 as far as the track says, 13 to 18 units, and those that go back not, with a wall behind them | one-off, 38 |
-| Killed by the script command, 383 three times, from one saved state | one-off |
-| Who lies, crouches, is in water or killed by something that goes off, and what becomes of the weapon | not looked at |
+| Killed by the script command, standing and not hit before: 367 20 times, 399 18, 398 12, 394 10, 383 and 368 5 each, 388 never, so they are not as likely as each other then | one-off, 70 |
+| Crouching, hit before and then killed by that command: one of 370 (11), 371 (10), 372 (24) and 384 (15) | one-off, 60 of 60 |
+| Who lies, is in water or killed by something that goes off, and what becomes of the weapon | not looked at |
 
-In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever and however they are.
+In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever they are. Who crouches has one of their four, as likely as each other, and who lies stays so.
 
 ## What hits do that do not kill
 

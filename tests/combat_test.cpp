@@ -940,6 +940,7 @@ void testFalls() {
 		arsenal.falls.push_back({clip, 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
 	}
 	arsenal.falls.push_back({kFallsOfLimb[0], 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
+	arsenal.falls.push_back({kFallsCrouching[1], 1.6f, {{0, 0}, {0, 0}}});
 	arsenal.falls.push_back({kFallsOfHead[0], 1.6f, {{0, 0}, {3, 0}, {3, 0}, {3, 0}}});
 	const auto dead = [&](std::array<float, kParts> parts, const Vector &at, float yaw, int steps) {
 		State state = start(ground, {200, 1, 200}, 0);
@@ -978,6 +979,16 @@ void testFalls() {
 		check(std::abs(of.people[0].position[0] - (mine ? -3.0f : 0.0f)) < 0.6f, "goes as its fall does");
 	}
 	check(own, "of a head, those that are known");
+	const auto lower = [&](Stance stance) {
+		State of = dead({}, {0, 0, 100}, 0, 0);
+		of.people[0].stance = stance;
+		for (int i = 0; i < 30; ++i) {
+			step(ground, arsenal, of, {});
+		}
+		return of.people[0];
+	};
+	check(lower(Stance::Crouching).death == kFallsCrouching[1], "who crouches, another");
+	check(lower(Stance::Prone).death == 0 && lower(Stance::Prone).position[2] == 100, "who lies stays so");
 	state = dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 1);
 	int legs = 0;
 	for (std::uint64_t random = 1; random <= 40; ++random) {
