@@ -18,7 +18,7 @@ constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
-constexpr int kUpOrder = 1, kDownOrder = 2, kFirstOrder = 5;
+constexpr int kUpOrder = 1, kDownOrder = 2, kRightOrder = 4, kFirstOrder = 5;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
 
 class Host final : public ui::Host {
@@ -119,7 +119,7 @@ public:
 			// Numbers of its left list come after its middle and its four sides.
 			const int number = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)), which = number - kFirstOrder, all = static_cast<int>(state_.facts.orders.size());
 			const bool side = number == kUpOrder || number == kDownOrder;
-			state_.ordered = side ? all + number - kUpOrder : which >= 0 && which < all ? which : -1;
+			state_.ordered = side ? all + number - kUpOrder : number == kRightOrder && state_.facts.plants ? all + 2 : which >= 0 && which < all ? which : -1;
 		}
 		if (command == "hudTcm_TcmClosed") {
 			state_.closed = true;
@@ -143,19 +143,23 @@ private:
 		}
 		for (std::size_t i = 0; i < 4; ++i) {
 			if (what == "leftSub" + std::to_string(i + 1) + "String") {
-				return i < f.orders.size() ? f.orders[i] : std::string{};
+				return i < f.orders.size() && !f.plants ? f.orders[i] : std::string{};
 			}
 		}
 		if (what == "LeftMenuCount") {
-			return static_cast<double>(f.orders.size());
+			return f.plants ? 0.0 : static_cast<double>(f.orders.size());
 		}
 		if (what.ends_with("String") || what.ends_with("StringMP")) {
 			return std::string{};
 		}
 		if (what == "enableSubmenu") {
-			return 1.0;
+			return f.plants ? 0.0 : 1.0;
 		}
-		// Its middle, which leaves it, up, down, and the side with the orders. The other is not known.
+		// Its middle, which leaves it, and the right.
+		if (f.plants) {
+			return what == "0Enabled" || what == "4Enabled" ? 1.0 : 0.0;
+		}
+		// Its middle, up, down, and the side with the orders. The other is not known.
 		return what == "0Enabled" || what == "1Enabled" || what == "2Enabled" || what == "3Enabled" ? 1.0 : 0.0;
 	}
 

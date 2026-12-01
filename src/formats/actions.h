@@ -23,6 +23,7 @@ struct Usable {
 	std::uint32_t how = 0;                 // a number; which are known is there
 	float radius = 0, height = -1;         // how near one has to be, along the ground and up; -1: as may be
 	std::uint32_t script = 0;  // that using it starts
+	bool satchel = false;      // whether that takes one
 	bool operator==(const Usable &) const = default;
 };
 // Those of an ACTN entry that have a node and a variable.

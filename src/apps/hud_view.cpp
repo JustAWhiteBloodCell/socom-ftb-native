@@ -23,7 +23,7 @@ constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94
 // That the mission has failed; that a teammate is struck down, and that someone has to be taken out, for each who can be: by the hashes of their key names.
 constexpr std::uint32_t kFailed = 0x7C03F1A4, kObjectiveDone = 0x14CA16F4, kObjectiveFailed = 0x894FC493;
 // Of the team menu: its sides, and the orders in the order of Order.
-constexpr std::array<std::uint32_t, 4> kSides{0x42E823E4, 0x7B46DC1C, 0xEC661835, 0x23A60958}, kOrders{0x2F708A17, 0x2B26FC41, 0x301D1885, 0x3CACEB09};
+constexpr std::array<std::uint32_t, 4> kSides{0x42E823E4, 0x7B46DC1C, 0xEC661835, 0x23A60958}, kPlaceSides{0x5D720EE2, 0xD51C07DD, 0x5C89E2A5, 0x1EBBBE6F}, kOrders{0x2F708A17, 0x2B26FC41, 0x301D1885, 0x3CACEB09};
 constexpr float kTold = 3, kToldLeft = 85, kToldTop = 47;  // the time is ours
 constexpr std::array<std::uint32_t, 4> kStruckDown{0x1B6027C3, 0x833E636D, 0xC3650A25, 0xF9BD596F}, kTakenOut{0x30296088, 0x501E9073, 0x552DD841, 0x5B10C481};
 enum Word { kResume, kRestart, kAbort, kInvert, kOn, kOff };
@@ -192,6 +192,7 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store 
 		if (out->sides_[i].ends_with(':')) {
 			out->sides_[i].pop_back();  // the only text there is of it
 		}
+		out->placeSides_[i] = std::string(out->texts_->find(kPlaceSides[i]).value_or(std::string_view{}));
 		out->orders_[i] = std::string(out->texts_->find(kOrders[i]).value_or(std::string_view{}));
 	}
 	const auto entry = entryOf(tree, std::string(kModels), "ASST");
@@ -259,7 +260,7 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	}
 	// After those of the list come the sides up and down.
 	const auto place = static_cast<std::size_t>(*which);
-	told_ = place < orders_.size() ? orders_[place] : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
+	told_ = place < orders_.size() ? orders_[place] : static_cast<Order>(*which) == Order::Plant ? placeSides_.back() : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
 	toldFor_ = kTold;
 	return static_cast<Order>(*which);
 }
@@ -281,7 +282,9 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	}
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;
-	facts.sides = sides_;
+	// What it is about stays while it is open.
+	facts.plants = state_.page == hud::Page::Team ? state_.facts.plants : seen.plants;
+	facts.sides = facts.plants ? placeSides_ : sides_;
 	facts.orders.assign(orders_.begin(), orders_.end());
 	// In the order of Choice.
 	facts.choices = {words_[kResume], words_[kRestart], words_[kAbort], words_[kInvert] + ": " + words_[seen.inverted ? kOn : kOff]};
@@ -321,7 +324,11 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		if (down && !wasDown_) {
 			say(down_, facts.mate.name);
 		}
-		if (failed && !hadFailed_) {
+		for (const std::uint32_t hash : state.told) {
+			said.emplace_back(texts_->find(hash).value_or(std::string_view{}));
+		}
+		// That of an objective is told by a script, with why.
+		if (failed && !hadFailed_ && state.failure != sim::Failure::Objective) {
 			said.push_back(failed_);
 			if (state.failure == sim::Failure::Player) {
 				say(lost_, facts.player.name);

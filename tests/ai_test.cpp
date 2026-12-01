@@ -675,6 +675,47 @@ void testMate() {
 	tell(open, state, kName, Order::HoldPosition);
 	run(state, 60);
 	check(state.people[0].position == stays, "or stops on the way");
+	// To plant a satchel: at a wall that is a node's.
+	constexpr std::uint32_t kPlace = 55;
+	const std::vector<formats::CollisionPolygon> walled{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}, {{{500, 0, 100}, {-500, 0, 100}, {-500, 200, 100}, {500, 200, 100}}, 12, kPlace}};
+	const Ground place(walled);
+	state = begin();
+	state.player.pitch = -0.2f;
+	const State asBefore = state;
+	tell(open, state, kName, Order::Plant);
+	check(state == asBefore, "no place for a satchel");
+	state.player.pitch = 0;
+	tell(place, state, kName, Order::Plant);
+	check(state.people[0].mind.sent && state.people[0].mind.plants == kPlace && !state.people[0].mind.stays, "goes to plant");
+	const auto planting = [&](State &s, const formats::AiGrid &grid) {
+		for (int i = 0; i < 900 && s.satchels.empty(); ++i) {
+			think(place, grid, arsenal, s, {}, kName);
+			if (!s.people[0].mind.sent && s.people[0].mind.plants == 0) {
+				return i;
+			}
+		}
+		return s.satchels.empty() ? 900 : 0;
+	};
+	State planted = state;
+	planting(planted, all);
+	check(planted.satchels.size() == 1 && planted.satchels[0].node == kPlace && planted.satchels[0].left == rules::kSatchel && std::abs(planted.satchels[0].at[2] - 97) < 4, "has planted");
+	State told = planted;
+	tell(place, told, kName, Order::Plant);
+	check(told.people[0].mind.plants == 0, "not a second one there");
+	for (int i = 0; i < 600; ++i) {
+		think(place, all, arsenal, planted, {}, kName);
+	}
+	const auto &at = planted.satchels[0].at;
+	check(std::hypot(planted.people[0].position[0] - at[0], planted.people[0].position[2] - at[2]) > rules::kFlees - 2 * rules::kSentNear && planted.people[0].mind.fled, "and has run off");
+	planted.satchels.clear();
+	think(place, all, arsenal, planted, {}, kName);
+	check(!planted.people[0].mind.fled && !planted.people[0].mind.stays, "until it has gone off");
+	State follows = state;
+	tell(place, follows, kName, Order::Follow);
+	check(!follows.people[0].mind.sent && follows.people[0].mind.plants == 0, "called back");
+	const formats::AiGrid nowhere = gridOf([](std::uint32_t, std::uint32_t) { return false; });
+	planting(state, nowhere);
+	check(state.satchels.empty() && state.people[0].mind.plants == 0, "cannot get there");
 	// Nobody gets there.
 	state = begin();
 	state.player.pitch = -0.2f;

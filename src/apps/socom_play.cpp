@@ -356,7 +356,7 @@ int main(int argc, char **argv) {
 		}
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}

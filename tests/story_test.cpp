@@ -237,6 +237,74 @@ sim::Story tasks() {
 	return out;
 }
 
+// A text that a script names, as words.
+Words keyOf(const std::string &key) {
+	Words out(key.size() / 4 + 1);
+	for (std::size_t i = 0; i < key.size(); ++i) {
+		out[i / 4] |= static_cast<std::uint32_t>(static_cast<unsigned char>(key[i])) << 8 * (i % 4);
+	}
+	return out;
+}
+
+void testTold() {
+	sim::Story story = plot();
+	const Words plain{1, 0, 0, 0, bits(5), 0, 0, 0, 0, 0}, numbers{1, 0, 0x200, 0, bits(5), 0x4C, 0x5C, 0, 0, 0};
+	const auto told = [&](const Code &code) {
+		story.program.scripts[0].blocks = {{10, true, code}};
+		sim::State state;
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		sim::step(story, state, skipped);
+		return std::pair(state.told, skipped.size());
+	};
+	const std::uint32_t one = formats::nameHash("_1_One_MSG"), two = formats::nameHash("_2_Four");
+	check(told(made(Op::Message, plain + keyOf("_1_One_MSG")) + made(Op::Message, plain + keyOf("_2_Four"))) == std::pair(Words{one, two}, std::size_t{0}), "what scripts tell");
+	check(told(made(Op::Message, numbers + keyOf("_1_One_MSG"))) == std::pair(Words{}, std::size_t{1}), "not yet with numbers in it");
+	check(told(made(Op::Message, plain)) == std::pair(Words{}, std::size_t{1}) && told(made(Op::Message, {1})).first.empty(), "nor nothing");
+	Words endless = plain;
+	endless.resize(200, 0x41414141);
+	check(told(made(Op::Message, endless)).first.size() == 1, "a text without an end");
+	Code many;
+	for (int i = 0; i < 40; ++i) {
+		many = many + made(Op::Message, plain + keyOf("_2_Four"));
+	}
+	check(told(many).first.size() == sim::kMostTold, "not more than that");
+	// Only for a step.
+	story.program.scripts[0].blocks = {{10, true, made(Op::Message, plain + keyOf("_2_Four"))}};
+	sim::State state;
+	sim::begin(story, state);
+	sim::Skipped skipped;
+	sim::step(story, state, skipped);
+	check(state.told.size() == 1, "told");
+	sim::step(story, state, skipped);
+	check(state.told.empty(), "once");
+
+	// The result that scripts set ends a mission soon, and one that fails by an objective has a script say why.
+	constexpr std::uint32_t kResult = 0x9DBE0F56, kTellsWhy = 0x9DDAC750;
+	story = plot();
+	story.program.scripts[0].symbols[0] = kResult;
+	story.program.scripts[0].blocks = {{10, true, set(0, 2)}};
+	story.program.scripts.push_back({kTellsWhy, false, {}, {{11, true, made(Op::Message, plain + keyOf("_2_Four"))}}});
+	const auto run = [&](int steps) {
+		sim::State out;
+		sim::begin(story, out);
+		Words all;
+		for (int i = 0; i < steps; ++i) {
+			sim::step(story, out, skipped);
+			all = all + out.told;
+		}
+		return std::pair(out, all);
+	};
+	check(run(80).first.failure == sim::Failure::Objective && !sim::lost(run(80).first) && sim::lost(run(100).first) && run(100).second.empty(), "a result");
+	story.program.scripts[0].blocks = {{10, true, set(1, 1) + set(2, 2)}};
+	formats::Mission::Objective objective;
+	objective.primary = true;
+	objective.active = 101;
+	objective.variable = 102;
+	story.mission.objectives = {objective};
+	check(run(340).second.empty() && run(380).second == Words{two}, "and a reason, when it has failed");
+}
+
 void testObjectives() {
 	const sim::Story story = tasks();
 	sim::State state;
@@ -367,7 +435,13 @@ void testObjectives() {
 	dead = begun(losing);
 	dead.scripts.set(losing.mission.objectives[2].variable, 2);
 	dead.scripts.set(losing.mission.objectives[2].active, 0);
+	check(near(times(losing, dead, 1000), 361, 817), "also of one that is not active yet");
+	dead = begun(losing);
+	losing.mission.objectives[2].primary = false;
+	dead.scripts.set(losing.mission.objectives[2].active, 1);
+	dead.scripts.set(losing.mission.objectives[2].variable, 2);
 	check(times(losing, dead, 1000) == std::pair(-1, -1), "not of one that does not count");
+	losing.mission.objectives[2].primary = true;
 	losing.mission.objectives[2].primary = false;
 	dead = begun(losing);
 	dead.scripts.set(losing.mission.objectives[2].active, 1);
@@ -445,6 +519,7 @@ void testFits() {
 
 int main() {
 	testCharacters();
+	testTold();
 	testObjectives();
 	testFits();
 	return failures == 0 ? 0 : 1;

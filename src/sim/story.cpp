@@ -69,6 +69,9 @@ public:
 		if (command.is(Op::FromTo) && turn(command)) {
 			return Done::Yes;
 		}
+		if (command.is(Op::Message) && tell(command)) {
+			return Done::Yes;
+		}
 		if (command.is(Op::Mark)) {
 			mark(command);
 			return Done::Yes;
@@ -102,6 +105,28 @@ public:
 			state_->people[*who - 1].asleep = operand(command, 2) != 0;
 		}
 		return Done::Yes;
+	}
+
+	bool tell(const Command &command) {
+		// Some put numbers into the text.
+		constexpr std::uint32_t kNumbers = 0xFF00;
+		constexpr std::size_t kKey = 10, kMostWords = 32;
+		std::string key;
+		for (std::size_t i = kKey; i < std::min(command.operands.size(), kKey + kMostWords); ++i) {
+			for (int k = 0; k < 4; ++k) {
+				if (const char c = static_cast<char>(command.operands[i] >> 8 * k & 0xFF); c != 0) {
+					key += c;
+				} else {
+					i = command.operands.size();
+					break;
+				}
+			}
+		}
+		if (key.empty() || (operand(command, 2) & kNumbers) != 0 || state_->told.size() >= kMostTold) {
+			return false;
+		}
+		state_->told.push_back(formats::nameHash(key));
+		return true;
 	}
 
 	bool test(script::State &, const Script &script, const Command &command) override {
@@ -310,6 +335,14 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 	}
 }
 
+// What scripts say of how the mission ends, and the script that tells why it fails. docs/re/story.md
+constexpr std::uint32_t kResult = 0x9DBE0F56, kBad = 2, kTellsWhy = 0x9DDAC750;
+
+// Also one that is not active yet.
+bool primaryFailed(const Story &story, const State &state) {
+	return std::ranges::any_of(story.mission.objectives, [&](const Mission::Objective &objective) { return objective.primary && value(state, objective.variable) == 2; });
+}
+
 // What ends the mission badly. One that has ended well stays so.
 void fail(const Story &story, State &state) {
 	if (state.done > 0) {
@@ -333,10 +366,11 @@ void fail(const Story &story, State &state) {
 	if (state.mateDown >= rules::kMateDown) {
 		because(Failure::Teammate, rules::kLost);
 	}
-	for (const Mission::Objective &objective : story.mission.objectives) {
-		if (objective.primary && value(state, objective.active) != 0 && value(state, objective.variable) == 2) {
-			because(Failure::Objective, rules::kObjectiveLost + rules::kLost);
-		}
+	if (value(state, kResult) == kBad) {
+		because(Failure::Objective, rules::kResultLost);
+	}
+	if (primaryFailed(story, state)) {
+		because(Failure::Objective, rules::kObjectiveLost + rules::kLost);
 	}
 	if (going) {
 		state.lost = std::max(state.lost - rules::kStep, 0.0f);
@@ -568,6 +602,7 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	for (Turned &one : state.turned) {
 		one.left = std::max(0.0f, one.left - rules::kStep);
 	}
+	state.told.clear();
 	runner.step(state.scripts, machine);
 	// How many are restrained: those one is to find, and those one is to take.
 	constexpr std::uint32_t kFound = 0xFFAF352A, kTaken = 0x25509E5F;
@@ -599,7 +634,11 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 			state.scripts.set(objective.active, 1);
 		}
 	}
+	const bool knew = failed(state).has_value();
 	fail(story, state);
+	if (!knew && failed(state) && state.failure == Failure::Objective && primaryFailed(story, state)) {
+		(void)runner.start(state.scripts, kTellsWhy);
+	}
 	state.done = some && all && state.failure == Failure::None ? std::min(state.done + rules::kStep, rules::kEnding) : 0;
 }
 

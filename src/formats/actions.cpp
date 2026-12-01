@@ -61,6 +61,8 @@ std::expected<std::set<std::uint32_t>, Error> parseHiddenAtStart(std::span<const
 	return hidden;
 }
 
+constexpr std::uint32_t kSatchel = 0x40000;
+
 std::expected<std::vector<Usable>, Error> parseUsables(std::span<const std::byte> entry) {
 	const auto all = records(entry);
 	if (!all) {
@@ -68,7 +70,7 @@ std::expected<std::vector<Usable>, Error> parseUsables(std::span<const std::byte
 	}
 	std::vector<Usable> out;
 	for (const std::size_t record : *all) {
-		const Usable one{le32(entry, record + 8), le32(entry, record + 0x14), le32(entry, record + 0x3C) & 15, std::bit_cast<float>(le32(entry, record + 0x44)), std::bit_cast<float>(le32(entry, record + 0x48)), le32(entry, record + 0x24)};
+		const Usable one{le32(entry, record + 8), le32(entry, record + 0x14), le32(entry, record + 0x3C) & 15, std::bit_cast<float>(le32(entry, record + 0x44)), std::bit_cast<float>(le32(entry, record + 0x48)), le32(entry, record + 0x24), (le32(entry, record + 0x3C) & kSatchel) != 0};
 		if (one.node == 0 || one.variable == 0) {
 			continue;
 		}

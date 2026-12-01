@@ -19,8 +19,8 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 void settle(const Arsenal &arsenal, State &state);
 
 // What the teammate can be told.
-enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover };
-// The last two are about what the crosshair is on; where that is nothing, nothing is told.
+enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
+// The last three are about what the crosshair is on; where that is nothing, nothing is told. To plant, it has to be where a satchel can go (plantable in action.h).
 void tell(const Ground &ground, State &state, std::uint32_t mate, Order order);
 
 // Seconds that the player has to be in view until they are noticed, and then until the first shot.

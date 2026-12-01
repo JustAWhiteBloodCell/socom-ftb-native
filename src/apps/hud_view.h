@@ -25,6 +25,7 @@ public:
 		const sim::Arsenal *arsenal = nullptr;  // of the mission, if it has one
 		const sim::Story *story = nullptr;
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
+		bool plants = false;  // whether the crosshair is where the teammate can plant a satchel
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change
@@ -40,7 +41,7 @@ public:
 	[[nodiscard]] std::optional<Choice> takeChoice();
 
 	// Of the team menu, once: whether it is over, and what was chosen in it.
-	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover };
+	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();
 
@@ -75,7 +76,7 @@ private:
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
-	std::array<std::string, 4> sides_, orders_;  // of the team menu
+	std::array<std::string, 4> sides_, placeSides_, orders_;  // of the team menu
 	std::string told_;  // the last order, and for how long it is still shown
 	float toldFor_ = 0;
 	sim::Vector from_{};  // the player

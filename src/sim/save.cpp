@@ -74,6 +74,7 @@ void fields(Archive &archive, S &state) {
 	archive(p.tapHeld);
 	archive(p.heldCircle);
 	archive(p.binoculars);
+	archive(p.satchel);
 	for (auto &value : p.parts) {
 		archive(value);
 	}
@@ -131,6 +132,9 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.freely);
 		archive(person.mind.sent);
 		archive(person.mind.up);
+		archive(person.mind.plants);
+		archive(person.mind.planting);
+		archive(person.mind.fled);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
@@ -174,6 +178,18 @@ void fields(Archive &archive, S &state) {
 	for (auto &charge : state.charges) {
 		archive(charge.task);
 		archive(charge.left);
+	}
+	archive.length(state.satchels, kMostSatchels);
+	for (auto &satchel : state.satchels) {
+		archive(satchel.node);
+		for (auto &value : satchel.at) {
+			archive(value);
+		}
+		archive(satchel.left);
+	}
+	archive.length(state.told, kMostTold);
+	for (auto &text : state.told) {
+		archive(text);
 	}
 	archive.length(state.turned, kMostTurned);
 	for (auto &one : state.turned) {

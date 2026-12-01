@@ -75,7 +75,7 @@ MovieDef pause() {
 
 // Cross chooses the third order, circle leaves.
 MovieDef team() {
-	MovieDef m = film("tcm", {"hudTcm_topString", "hudTcm_rightString", "hudTcm_leftSub3String", "hudTcm_leftSub4String", "hudTcm_LeftMenuCount", "hudTcm_RightMenuCount", "hudTcm_0Enabled", "hudTcm_3Enabled", "hudTcm_4Enabled", "hudTcm_rightSub1String"});
+	MovieDef m = film("tcm", {"hudTcm_topString", "hudTcm_rightString", "hudTcm_leftSub1String", "hudTcm_leftSub3String", "hudTcm_leftSub4String", "hudTcm_LeftMenuCount", "hudTcm_RightMenuCount", "hudTcm_0Enabled", "hudTcm_1Enabled", "hudTcm_enableSubmenu", "hudTcm_3Enabled", "hudTcm_4Enabled", "hudTcm_rightSub1String"});
 	Code go(m.strings), other(m.strings), unknown(m.strings), leave(m.strings);
 	go.url("FSCommand:hudTcm_TcmCommandSelected", "7").end();
 	other.url("FSCommand:hudTcm_TcmCommandSelected", "1").end();
@@ -259,6 +259,14 @@ void testPages() {
 	go({.pressed = ui::kCircle});
 	go({});
 	check(state.closed, "left");
+	facts.plants = true;
+	Hud::show(state, hud::Page::Team, facts);
+	go({});
+	check(ofTeam("LeftMenuCount") == "0" && ofTeam("leftSub1String").empty() && ofTeam("0Enabled") == "1" && ofTeam("1Enabled") == "0" && ofTeam("3Enabled") == "0" && ofTeam("4Enabled") == "1" && ofTeam("enableSubmenu") == "0", "only the right, where a satchel can go");
+	state.ordered.reset();
+	go({.pressed = ui::kDown});
+	check(state.ordered == 5, "which tells the teammate to plant it");
+	facts.plants = false;
 	Hud::show(state, hud::Page::Pause, facts);
 	go({});
 	check(variable("kept_PauseMenu_Count") == "3" && variable("kept_PauseMenu_Item_2") == "STAY" && variable("kept_PauseMenu_Item_9").empty() && Hud::pieces(state).empty(), "the pause menu");

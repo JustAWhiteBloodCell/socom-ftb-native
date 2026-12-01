@@ -332,6 +332,33 @@ void turn(Person &person) {
 	}
 }
 
+// From a satchel that will go off, to where it can be got to.
+void flee(const Ground &ground, const formats::AiGrid &grid, State &state, std::size_t who) {
+	constexpr int kWays = 16;
+	Person &person = state.people[who];
+	const auto far = [&](const Satchel &one) { return std::hypot(person.position[0] - one.at[0], person.position[2] - one.at[2]); };
+	const auto satchel = std::ranges::min_element(state.satchels, {}, far);
+	if (satchel == state.satchels.end() || far(*satchel) >= rules::kFlees) {
+		return;
+	}
+	Mind &mind = person.mind;
+	mind.fled = true;
+	mind.plants = 0;
+	mind.sent = false;
+	const float away = std::atan2(person.position[0] - satchel->at[0], person.position[2] - satchel->at[2]);
+	for (int i = 0; i < kWays && !mind.sent; ++i) {
+		const float yaw = away + 2 * rules::kHalfTurn / kWays * static_cast<float>(i % 2 == 0 ? i / 2 : -(i + 1) / 2);
+		const Vector to{satchel->at[0] + rules::kFlees * std::sin(yaw), person.position[1], satchel->at[2] + rules::kFlees * std::cos(yaw)};
+		const auto support = ground.support(to[0], to[2], to[1] + rules::kClimb);
+		if (support && wayTo(grid, ground, person.position, {to[0], support->feet, to[2]})) {
+			mind.sent = mind.counted = true;
+			mind.place = {to[0], to[2]};
+			mind.up = support->feet;
+			mind.plan = 0;
+		}
+	}
+}
+
 bool aims(const Person &person, const Foe &foe) { return apart(bearing(person.position, foe.feet), person.yaw) <= rules::kAims; }
 
 // The teammate: stays near the player, and shoots at those who fight once one of them has hit either. In their mind placed is whether they
@@ -380,7 +407,12 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw), speed = std::hypot(player.velocity[0], player.velocity[1]);
 	const bool goes = speed > rules::kLoudSpeed;
 	const float away = std::hypot(player.position[0] - mate.position[0], player.position[2] - mate.position[2]);
-	if (goes && !mind.sent) {
+	if (state.satchels.empty()) {
+		mind.fled = false;
+	} else if (!mind.fled) {
+		flee(ground, grid, state, who);
+	}
+	if (goes && !mind.sent && mind.plants == 0 && !mind.fled) {
 		// Behind them and to their right, and ahead by how they go.
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
@@ -404,6 +436,21 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 			const bool end = std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentNear && std::hypot(mind.goal[0] - mate.position[0], mind.goal[1] - mate.position[2]) < rules::kThere;
 			mind.sent = !end && (mind.going || mind.plan < rules::kPlans);
 		}
+	} else if (mind.plants != 0) {
+		mind.going = false;
+		const Vector at{mind.place[0], mind.up, mind.place[1]};
+		turnTo(mate, bearing(mate.position, at));
+		mind.planting -= rules::kStep;
+		if (std::hypot(at[0] - mate.position[0], at[2] - mate.position[2]) > rules::kMatePlantsFrom) {
+			mind.plants = 0;  // nobody gets there
+		} else if (mind.planting <= 0) {
+			if (state.satchels.size() < kMostSatchels) {
+				state.satchels.push_back({mind.plants, at, rules::kSatchel});
+			}
+			mind.plants = 0;
+		}
+	} else if (mind.fled) {
+		mind.going = false;
 	} else if (mind.placed) {
 		const float left = std::hypot(mind.place[0] - mate.position[0], mind.place[1] - mate.position[2]);
 		if (left < rules::kMateThere) {
@@ -471,6 +518,7 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 	case Order::Follow:
 		// Comes back at once, however near.
 		mind.stays = mind.sent = false;
+		mind.plants = 0;
 		mind.counted = mind.placed = true;
 		mind.place = {state.player.position[0], state.player.position[2]};
 		mind.plan = 0;
@@ -478,15 +526,22 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 	case Order::HoldPosition:
 		mind.stays = true;
 		mind.sent = false;
+		mind.plants = 0;
 		break;
 	case Order::MoveTo:
+	case Order::Plant:
 	case Order::Cover: {
 		const auto aimed = aimedAt(ground, state.player, rules::kSentFarthest);
 		if (!aimed) {
 			return;
 		}
-		mind.stays = true;
+		if (order == Order::Plant && (aimed->node == 0 || std::ranges::contains(state.satchels, aimed->node, &Satchel::node))) {
+			return;
+		}
+		// Goes on following after planting, if that was so.
+		mind.stays = mind.stays || order != Order::Plant;
 		mind.sent = false;
+		mind.plants = 0;
 		if (order == Order::Cover) {
 			turnTo(*who, bearing(who->position, aimed->at));
 			return;
@@ -501,6 +556,8 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order) {
 			mind.place = {at[0], at[2]};
 			mind.up = support->feet;
 			mind.plan = 0;
+			mind.plants = order == Order::Plant ? aimed->node : 0;
+			mind.planting = rules::kMatePlants;
 		}
 		break;
 	}

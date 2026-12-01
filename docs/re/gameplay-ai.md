@@ -266,7 +266,23 @@ Circle opens the menu. Left twice leads into the left list, down along it, cross
 | That point is three floats at 46C of the player | confirmed as far as it went there |
 | Cover target (Down): it stays and turns to that point, off by 3 to 7 degrees; a task of kind 2 | confirmed, six points |
 | Deploy (Right twice): a list of what it carries, here a flashbang, a stinger and an M7-A3. It throws at once, for the second one it came a few steps forward first (a task of kind 26), then it follows again | one-off, pictures |
-| Where it throws, and what an object offers in that list | not measured |
+| Where it throws, and what an object offers in that list; for places of satchels see Planting | not measured |
+
+### Planting
+
+Seventh mission, the bridge (BB3C5285), [gameplay-missions.md](gameplay-missions.md). Pictures and samples of nine orders, scripts not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| With the crosshair on a place for a satchel, 15 to 106 away along the ground, Circle opens another menu: up to restrain (5D720EE2 of the texts), down to defuse (D51C07DD), left to operate (5C89E2A5), right to plant a satchel (1EBBBE6F), here the only one that is not grey; no lists. With it 11 away it was the usual menu | one-off, 13 pictures; a charge of the third mission had the usual one, 9 |
+| The player is offered it (action 1000) with that point 14 to 36 away, not with 46 or more, nor 11 | one-off |
+| Told to, it goes there (a task of kind 10, states 4 and 7), up to 72 from the node, where it is for 1.7 s; from 400 away too | one-off, 6 of 6 |
+| Then a task of kind 26: it runs, to about 166 from the node, always the same place, and stays there | one-off, 6 of 6 |
+| The countdown on screen begins at 0:09; the objective is done 10.5 s after it has planted | one-off, 3 of 3 |
+| The player, in the same mission with the satchel not yet used: the objective is done 12.2 s after the press, which is 1.7 and 10.5 | one-off |
+| Bit 18 of word 3C of the object's record is set for these places (the plane, the convoy, the bridge) and no other of way 0 or 2 that was looked at; with bits 16 and 17 too in some | one-off, static; likely |
+
+In the engine the teammate does so in the simulation, goes on following afterwards (ours: the mission was over in all runs), and runs 165 off in the direction that is nearest to straight away.
 
 ## Friends
 

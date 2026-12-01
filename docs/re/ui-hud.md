@@ -90,7 +90,8 @@ What a mission tells is text that no movie has. Draws of frames, second mission,
 | The player's death: 0.8 to 1 s later that the mission has failed, and that they have to be taken out. The teammate's: at once that they are struck down; 19.2 s later that the mission has failed and that they have to be taken out. A hostage's: at once that the primary objective has failed, with its title on a second line; 5.9 s later that the mission has failed, and why | one-off |
 | Those of people are four texts each of the table, one for each callsign, by these hashes: 1B6027C3, 833E636D, C3650A25, F9BD596F struck down; 30296088, 501E9073, 552DD841, 5B10C481 to be taken out; 7C03F1A4 that the mission has failed | one-off |
 
-The first line for an objective was found in no table. The engine has texts of the table that say nearly that (14CA16F4 done, 894FC493 failed), also for objectives that are done, which was not seen; it does not tell why a mission has failed by an objective. At most six lines are ours.
+The first line for an objective was found in no table. The engine has texts of the table that say nearly that (14CA16F4 done, 894FC493 failed), also for objectives that are done, which was not seen. At most six lines are ours.
+Why a mission fails by an objective is told by [scripts](story.md#messages-and-how-a-mission-is-lost), which the engine runs.
 
 ## Marks
 
@@ -119,7 +120,7 @@ Circle opens it, over the picture. Pictures of one run, and the movie run by the
 | The left list: 2F708A17, 2B26FC41, 301D1885, 3CACEB09 of the texts. Up 42E823E4, down 7B46DC1C, right 23A60958, left nearly EC661835, which has a colon | one-off |
 | What was ordered is then shown at 85, 47, in font 0, FEFE7F, alpha 249 | one-off; how long is unknown, the engine's 3 s are ours |
 
-The engine's menu has up, down and the left list. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
+The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which nothing opens yet. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
 
 ## How movies are told
 

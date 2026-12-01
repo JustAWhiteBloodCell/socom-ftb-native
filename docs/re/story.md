@@ -63,3 +63,20 @@ below it, and what is collided with. What an animation does with itself (F9, FA)
 - `END_WHILE` was made to go on at once. A snapshot of the game had 14 blocks standing at their `WHILE`.
 - A script that is called while it runs was started a second time by one of the two runners there were, and the call was ignored by the other. Both were guesses.
 - Ten seconds without an active objective were taken to end every mission. The third would end before its hostages are found.
+
+## Messages, and how a mission is lost
+
+| Finding | Confidence |
+|---|---|
+| Command 3C (MESSAGE, 785 in the missions for one player) names a text: its key begins at the operand 10, counted from 0, and ends with 0; CRC-32 of it is the text's hash. All 785 are in the table | confirmed for the table, static, by a listing that was not kept: one-off |
+| Operand 4 is 5 in nearly all, seconds that it is seen (6 were counted, with the fading) | likely |
+| Operand 2 with 200 or 400 (65 of them): numbers are put into the text. The engine leaves these out | from the texts |
+| A script of every level (9DDAC750) tells that the mission has failed and, by variables, why: hostages (5A4BFBF6, text 6B8A5060), VIPs (FE0DA1DF, text 0555932B), others who are not to be shot, or it does not say. It first waits for the variable 694CB448 to be 0, which is 1 while someone speaks | read |
+| A hostage's death in the second mission: 694CB448 is 1 at once, "failed" and the reason 6.5 s later, both lines in one picture; 9DBE0F56 becomes 2 at 12.0, the level leaves memory at 13.5 | one-off |
+| The player's, 694CB448 at 1.5 and 9DBE0F56 at 7.5, gone at 8.0. The teammate's: 17C97491 becomes 0 at 17.5, 9DBE0F56 is 2 at 23.5, gone at 25.0 | one-off |
+| The wife's in the seventh mission, where she is no objective yet, fails it: the objective's variable is 2, "failed" without a reason within 1.5 s, 9DBE0F56 2 at 6.5, gone at 10.5 | one-off |
+| 9DBE0F56 is the result: only one script of a level sets it to 2 (400EF1F4) | read; that it is 2 before the level goes, 4 of 4 one-off |
+| Somebody in a house, and a civilian, killed in that mission: it goes on | one-off |
+
+In the engine a primary objective that has failed, active or not, fails the mission 6 s later, when 9DDAC750 starts; a result of 2 ends it in 1.5 s. The 6 s stand for what is said, which the engine does not
+have: the wife's death is told that late too. `disc_story`'s way of playing, with the people of tasks killed (one-off): the hostages of two missions, told as in the game; others, only that it failed.

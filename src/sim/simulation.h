@@ -84,6 +84,7 @@ struct Player {
 	float tapHeld = 0;           // how long the button for it has been down
 	bool heldCircle = false;     // in the step before
 	bool binoculars = false;
+	bool satchel = true;         // has one to plant
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
@@ -122,6 +123,9 @@ struct Mind {
 	bool freely = false;            // and to fire at will
 	bool sent = false;              // and to go to a place, which is on its way there
 	float up = 0;                   // how high that is
+	std::uint32_t plants = 0;       // and to plant a satchel there, at the node of this hash
+	float planting = 0;             // how long until it is, once there
+	bool fled = false;              // has run from one
 	bool operator==(const Mind &) const = default;
 };
 
@@ -156,6 +160,14 @@ struct Charge {
 	float left = 0;
 	bool operator==(const Charge &) const = default;
 };
+// A satchel that will go off, at a node by its hash.
+struct Satchel {
+	std::uint32_t node = 0;
+	Vector at{};
+	float left = 0;
+	bool operator==(const Satchel &) const = default;
+};
+inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16;
 inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024, kMostTurned = 256;
 
 // A grenade on its way.
@@ -211,6 +223,8 @@ struct State {
 	std::vector<Thrown> thrown;
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
+	std::vector<Satchel> satchels;
+	std::vector<std::uint32_t> told;                   // texts that scripts told in the last step, by their hashes
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
 	std::vector<Switched> switched;                    // by node

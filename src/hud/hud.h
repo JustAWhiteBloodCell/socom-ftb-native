@@ -57,6 +57,7 @@ struct Facts {
 	std::vector<Objective> objectives;  // that are told
 	std::vector<std::string> choices;   // of the pause menu
 	std::array<std::string, 4> sides;   // of the team menu: up, down, left, right
+	bool plants = false;                // whether it is the menu for a place where a satchel can go, of which only the right can be chosen
 	std::vector<std::string> orders;    // of its left list
 	std::optional<std::array<float, 2>> toMate;  // x and z from the player
 	bool operator==(const Facts &) const = default;
