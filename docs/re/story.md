@@ -23,7 +23,7 @@ began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has 
 - 7E prints a text and nothing else (likely: its operands are text).
 - A call of a script that runs does nothing, whether its flag is 0 or 200, and with 200 the caller does not wait (confirmed, `tools/harness/watch_story_calls.py`, 5 of 5; that it
   goes on at once was reported, within 6 ms). Stopped and called again it starts anew (confirmed). That a block that runs is not called again either is a guess.
-- `INSTATE` other than 16, and `INVIEW`, are not in the engine.
+- `INSTATE` other than 16 and 6 is not in the engine; the disc uses no other in the 14 missions.
 
 **The variable a script is for.** A `VALVE` with 3 in the second byte of its kind means a variable that the script does not name: symbol 0 in all 1,494 uses (confirmed).
 It is the one of the task or objective that the script was started for (likely): scripts of tasks set it to 1 at their end, and those that are called when a task is done ask whether it is 1 or 2.

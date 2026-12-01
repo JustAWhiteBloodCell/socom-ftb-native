@@ -115,6 +115,22 @@ records, so the starting values (32 entries, 395 records, tags 09, 0B and 8B; co
 | The scripts of a mission run all the time: the code of the mission and level entries is read every frame | confirmed, in PPSSPP |
 | Blocks of one animation run side by side | one-off, trace |
 
+## Parameter 7 of characters
+
+`PARAM` asks for it 39 times on the disc and sets it 46 times. `tools/harness/watch_gameplay_mission_alert.py`, 3 of 3 claims in the eighth mission.
+
+| Finding | Confidence |
+|---|---|
+| How alarmed someone is: 2 for the teammate; 0 for all 37 enemies at the start | confirmed |
+| Beside the player it rises to 4, in one by way of 2 for some seconds, in another at once; a third never noticed and stayed at 0 | confirmed for two |
+| 60 s after the player has gone it is still 4 | confirmed for two |
+| Setting it to 0 does not lower a 4: half a second later it is 4 again | confirmed for two |
+| Set to 2 to 6 on one asleep or just woken, unaware, it is 0 again when next asked and nobody moves; 1 stays | one-off, one man |
+| Of the player, whatever is asked is true | one-off |
+| What 2 stands for, and what setting it is for: scripts set 2 (20 times), 0, 3, 4 and 1 | unknown |
+
+In the engine it is 4 for who has ever been alarmed, 2 for who was startled or is turning to look, and 0 otherwise: the 2 is a guess. Setting it does nothing.
+
 ## ACTN
 
 See [actions.md](actions.md). The checker here tests only the list and the 100-byte records.

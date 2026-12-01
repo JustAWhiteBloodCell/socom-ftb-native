@@ -127,10 +127,10 @@ void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from
 
 int main(int argc, char **argv) {
 	const bool hands = argc == 3 && std::string_view(argv[2]) == "hands";
-	const bool dynamic = argc == 3 && std::string_view(argv[2]) == "dynamic";
+	const bool dynamic = (argc == 3 || argc == 4) && std::string_view(argv[2]) == "dynamic";
 	const bool course = argc == 3 && std::string_view(argv[2]) == "course";
 	if (argc != 2 && argc != 4 && !hands && !course && !dynamic) {
-		std::fprintf(stderr, "usage: disc_story IMAGE [hands | course | dynamic | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
+		std::fprintf(stderr, "usage: disc_story IMAGE [hands | course | dynamic [LEVEL] | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
 		return 2;
 	}
 	const auto directory = cache::userCacheDirectory();
@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
 	int bad = 0, missions = 0, otherwise = 0;
 	for (const std::string &file : (*library)->files()) {
 		const auto entries = (*library)->entries(file);
-		if (!entries || entries->empty() || entries->front().type != "ISLE" || (course && !hasCourse(file)) || (argc == 4 && !file.contains(argv[2]))) {
+		if (!entries || entries->empty() || entries->front().type != "ISLE" || (course && !hasCourse(file)) || (argc == 4 && !file.contains(argv[dynamic ? 3 : 2]))) {
 			continue;
 		}
 		auto population = (*library)->mission(file);

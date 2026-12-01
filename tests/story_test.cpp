@@ -115,7 +115,24 @@ void testCharacters() {
 	enum : std::uint32_t { kHealth = 2, kAsleep = 5 };
 	const auto parameter = [](std::uint32_t operation, std::uint32_t which, std::uint32_t value, const Words &who) { return made(Op::Parameter, Words{0, operation << 16 | which, value} + who); };
 	check(truth(parameter(3, kHealth, bits(0.9f), guard)) && !truth(parameter(2, kHealth, bits(0), guard)) && truth(parameter(2, kHealth, bits(1), player)) && truth(parameter(2, kHealth, bits(0), nobody)) && truth(parameter(2, kHealth, bits(1), nobody)), "health; of who is not there all is true");
-	check(truth(parameter(2, kAsleep, 1, guard)) && truth(parameter(3, kHealth, bits(0), {99u << 16 | 1, 0xFFFFFFFF})) && truth(parameter(2, kAsleep, 1, player)) && truth(parameter(2, kAsleep, 0, player)) && truth(parameter(2, kAsleep, 0, nobody)) && !truth(parameter(2, 7, 2, guard)), "asleep");
+	check(truth(parameter(2, kAsleep, 1, guard)) && truth(parameter(3, kHealth, bits(0), {99u << 16 | 1, 0xFFFFFFFF})) && truth(parameter(2, kAsleep, 1, player)) && truth(parameter(2, kAsleep, 0, player)) && truth(parameter(2, kAsleep, 0, nobody)) && !truth(parameter(2, 99, 2, guard)), "asleep");
+	enum : std::uint32_t { kAlert = 7 };
+	const auto changed = [&](const Code &code, std::function<void(sim::State &)> how) {
+		std::swap(change, how);
+		const sim::State out = run(code);
+		std::swap(change, how);
+		return out;
+	};
+	const auto alert = [&](std::uint32_t operation, std::uint32_t level, const std::function<void(sim::State &)> &how) {
+		return sim::value(changed(when(parameter(operation, kAlert, level, guard), set(3, 1)), how), 103) == 1;
+	};
+	const auto roused = [](sim::State &of) { of.people[0].mind.alarmed = true; };
+	const auto forgot = [](sim::State &of) { of.people[0].mind.roused = true; };
+	const auto startled = [](sim::State &of) { of.people[0].mind.startled = 0.5f; };
+	const auto mate = [](sim::State &of) { of.people[0].side = sim::kMateSide; };
+	check(alert(2, 0, change) && !alert(5, 2, change) && alert(2, 4, roused) && alert(2, 4, forgot) && alert(2, 2, startled) && alert(2, 2, mate), "how alert");
+	check(changed({}, roused).people[0].mind.roused, "which stays");
+	check(truth(parameter(2, kAlert, 4, player)) && truth(parameter(2, kAlert, 4, nobody)), "of the player and of who is not there all is true");
 	const sim::State after = run(parameter(kSet, kHealth, bits(0), guard) + parameter(kSet, kHealth, bits(0.5f), player) + parameter(kSet, kAsleep, 0, {2, 1}) + parameter(kSet, kHealth, bits(-3), {2, 2}));
 	check(after.people[0].health == 0 && after.player.health == 0.5f && !after.people[0].asleep && after.people[1].health == 0 && after.people[1].asleep, "set");
 	const sim::State odd = run(parameter(kSet, kHealth, bits(std::numeric_limits<float>::infinity()), guard) + parameter(kSet, kAsleep, 1, player) + parameter(kSet, kHealth, 0, nobody));

@@ -25,7 +25,7 @@ using formats::Script;
 constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
 constexpr std::uint32_t kScriptTask = 0, kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
 // Parameters of characters that are known.
-constexpr std::uint32_t kHealth = 2, kAsleep = 5;
+constexpr std::uint32_t kHealth = 2, kAsleep = 5, kAlert = 7;
 
 template <typename T>
 std::optional<bool> compared(std::uint32_t operation, T a, T b) {
@@ -187,14 +187,16 @@ public:
 		if (command.is(Op::Parameter)) {
 			const auto who = target(script, operand(command, 3), operand(command, 4));
 			const std::uint32_t operation = operand(command, 1) >> 16, parameter = operand(command, 1) & 0xFFFF;
-			if ((parameter == kHealth || parameter == kAsleep) && (!who || (*who == 0 && parameter == kAsleep))) {
-				return true;  // of who is not there, whatever is asked; nor does the player sleep or not
+			if ((parameter == kHealth || parameter == kAsleep || parameter == kAlert) && (!who || (*who == 0 && parameter != kHealth))) {
+				return true;  // of who is not there, whatever is asked; nor does the player sleep or not, or is alert
 			}
 			std::optional<bool> known;
 			if (parameter == kHealth) {
 				known = compared(operation, health(*who), std::bit_cast<float>(operand(command, 2)));
 			} else if (parameter == kAsleep) {
 				known = compared(operation, asleep(*who) ? 1u : 0u, operand(command, 2));
+			} else if (parameter == kAlert) {
+				known = compared(operation, alert(state_->people[*who - 1]), operand(command, 2));
 			}
 			if (known) {
 				return *known;
@@ -328,6 +330,17 @@ private:
 	}
 
 	float health(std::size_t who) const { return who == 0 ? state_->player.health : state_->people[who - 1].health; }
+	// docs/re/gameplay-script.md: how alert someone is.
+	static std::uint32_t alert(const Person &person) {
+		constexpr std::uint32_t kUnaware = 0, kWary = 2, kAlarmed = 4;
+		if (person.side == kMateSide) {
+			return kWary;
+		}
+		if (person.mind.roused || person.mind.alarmed) {
+			return kAlarmed;
+		}
+		return person.mind.startled > 0 || person.mind.turning ? kWary : kUnaware;
+	}
 	bool asleep(std::size_t who) const { return who != 0 && state_->people[who - 1].asleep; }
 	const Vector &position(std::size_t who) const { return who == 0 ? state_->player.position : state_->people[who - 1].position; }
 
@@ -699,6 +712,9 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	MissionMachine machine(story, state, skipped, ground, sounded);
 	for (Turned &one : state.turned) {
 		one.left = std::max(0.0f, one.left - rules::kStep);
+	}
+	for (Person &person : state.people) {
+		person.mind.roused = person.mind.roused || person.mind.alarmed;
 	}
 	state.told.clear();
 	runner.step(state.scripts, machine);

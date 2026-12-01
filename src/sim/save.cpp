@@ -157,6 +157,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.fired);
 		archive(person.mind.opens);
 		archive(person.mind.opening);
+		archive(person.mind.roused);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
