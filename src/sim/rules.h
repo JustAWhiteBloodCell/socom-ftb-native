@@ -167,6 +167,11 @@ inline constexpr float kTap = 0.17f;   // a longer press is none
 // Of the binoculars: how much wider things look than a screen, across, at 1, 4, 6 and 8 times, and upright; and where one looks from, over the feet by stance.
 inline constexpr std::array<std::array<float, 2>, 4> kZooms{{{1.5881f, 2.8025f}, {6.5314f, 11.5259f}, {9.8105f, 17.3125f}, {13.0872f, 23.0947f}}};
 inline constexpr std::array<float, 3> kLookedFrom{15.6f, 8.95f, 6};
+// Of scopes: how much nearer all weapons bring things by their first step, half of the usual view's height, and from where one looks, over the feet by stance.
+inline constexpr float kFirstStep = 1.01f, kHalfView = 0.34617f;
+inline constexpr std::array<float, 3> kScopeFrom{15.4f, 9.36f, 6.43f};
+// With a stick: how much slower than usual one turns, besides by the times; how fast one looks up; with the button to aim steadily; and from how much of the stick on it opens the cone.
+inline constexpr float kScopeTurn = 0.434f, kScopePitch = 27.1f * 0.0174533f, kSteadyAim = 0.2f, kScopeSteady = 0.5f;
 inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours
 
 // Grenades.

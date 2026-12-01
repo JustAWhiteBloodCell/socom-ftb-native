@@ -18,6 +18,8 @@ struct Firearm {
 		float base = 0, most = 0;
 		float recovery = 0;  // per second
 		float kick = 0;      // of a shot, before it is squared
+		// What a shot does to the view through a scope, in degrees, and how fast that comes and goes, by the second.
+		float climb = 0, climbMore = 0, falls = 0, rises = 0;
 		bool operator==(const Cone &) const = default;
 	};
 	std::uint32_t name = 0;
@@ -43,9 +45,16 @@ struct Ammunition {
 	bool dazzles = false;         // whoever is near
 };
 
+// An attachment that is looked through.
+struct Scope {
+	std::uint32_t name = 0;
+	std::vector<float> times{};  // that things look nearer, by its steps
+};
+
 struct Firearms {
 	std::vector<Firearm> weapons;
 	std::vector<Ammunition> ammunition;
+	std::vector<Scope> scopes{};
 };
 
 // Parses a WEAP entry. Grenades and the like are in it too; what their numbers mean is not known.

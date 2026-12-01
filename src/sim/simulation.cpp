@@ -221,7 +221,12 @@ float eyeHeight(Stance stance) { return rules::kEyeHeights[of(stance)]; }
 
 float eyeHeight(const Player &player) { return eyeHeight(player.change > 0 ? player.next : player.stance); }
 
+float eyeBack(const Player &player) { return player.scope > 0 ? 0 : rules::kEyeBack; }
+
 Vector eyeOf(const Player &player, float height) {
+	if (player.scope > 0) {
+		return {player.position[0], player.position[1] + rules::kScopeFrom[of(player.change > 0 ? player.next : player.stance)], player.position[2]};
+	}
 	constexpr auto &kPoints = rules::kEyePoints;
 	std::size_t i = 1;
 	while (i + 1 < kPoints.size() && player.pitch > kPoints[i].pitch) {
@@ -235,11 +240,12 @@ Vector eyeOf(const Player &player, float height) {
 }
 
 std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest) {
-	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
+	const float up = pitchOf(player);
+	const Vector facing{std::sin(player.yaw) * std::cos(up), std::sin(up), std::cos(player.yaw) * std::cos(up)};
 	const Vector eye = eyeOf(player, eyeHeight(player));
 	const auto along = [&](float far) { return Vector{eye[0] + facing[0] * far, eye[1] + facing[1] * far, eye[2] + facing[2] * far}; };
-	const auto struck = ground.struck(along(rules::kEyeBack), along(rules::kEyeBack + farthest));
-	return struck ? std::optional(Aimed{along(rules::kEyeBack + struck->part * farthest), struck->node}) : std::nullopt;
+	const auto struck = ground.struck(along(eyeBack(player)), along(eyeBack(player) + farthest));
+	return struck ? std::optional(Aimed{along(eyeBack(player) + struck->part * farthest), struck->node}) : std::nullopt;
 }
 
 State start(const Ground &ground, const Vector &position, float yaw, Stance stance) {
@@ -261,7 +267,7 @@ bool sideways(const Input &input) { return input.strafe || input.twoSticks; }
 float lookOf(std::int16_t value) { return static_cast<float>(value) * 0.01f / kDegrees; }
 
 Input going(const Player &player, Input input) {
-	if (input.twoSticks && player.binoculars) {
+	if (zoomed(player) || (input.twoSticks && player.binoculars)) {
 		input.stickX = input.stickY = 128;
 	} else if (!input.twoSticks && player.freeLook) {
 		input.stickY = 128;
@@ -314,13 +320,20 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	player.heldStance = input.stance;
 	player.heldFreeLook = input.freeLook;
 
-	if (player.freeLook) {
-		const float up = input.twoSticks ? lookOf(input.lookY) : -deflection(input.stickY) * rules::kPitchRate * rules::kStep;
+	if (zoomed(player) && !input.twoSticks) {
+		// As far aside as one turns usually, but slower.
+		const float steady = input.lock ? rules::kSteadyAim : 1, up = -deflection(input.stickY);
+		player.pitch = std::clamp(player.pitch + std::copysign(turnRate(Stance::Crouching, up, 0) / turnRate(Stance::Crouching, 1, 0), up) * rules::kScopePitch * steady / player.nearer * rules::kStep, rules::kPitchLow, rules::kPitchHigh);
+	} else if (player.freeLook) {
+		const float up = input.twoSticks ? lookOf(input.lookY) * (zoomed(player) && input.lock ? rules::kSteadyAim : 1) : -deflection(input.stickY) * rules::kPitchRate * rules::kStep;
 		player.pitch = std::clamp(player.pitch + up, rules::kPitchLow, rules::kPitchHigh);
 	}
 	const Input moving = going(player, input);
 	if (input.twoSticks) {
-		player.yaw -= lookOf(input.lookX);
+		player.yaw -= lookOf(input.lookX) * (zoomed(player) && input.lock ? rules::kSteadyAim : 1);
+		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
+	} else if (zoomed(player)) {
+		player.yaw += turnRate(player.stance, deflection(input.stickX), 0) * rules::kScopeTurn * (input.lock ? rules::kSteadyAim : 1) / player.nearer * rules::kStep;
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	} else if (!input.strafe) {
 		player.yaw += turnRate(player.stance, deflection(input.stickX), -deflection(moving.stickY)) * rules::kStep;

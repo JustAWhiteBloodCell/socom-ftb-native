@@ -88,6 +88,11 @@ void fields(Archive &archive, S &state) {
 	}
 	archive(p.lockedOn);
 	archive(p.lockTurn);
+	archive(p.scope);
+	archive(p.heldScope);
+	archive(p.nearer);
+	archive(p.climb);
+	archive(p.climbing);
 	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
@@ -409,7 +414,9 @@ std::expected<State, std::string> load(std::span<const std::byte> bytes, const O
 	}
 	State state;
 	fields(in, state);
-	if (!in.good || !in.atEnd()) {
+	const Player &player = state.player;
+	const bool seen = player.scope <= kMostScope && (player.scope == 0 ? player.nearer == 0 : player.nearer >= 1) && player.climb >= 0 && player.climbing >= 0;
+	if (!in.good || !in.atEnd() || !seen) {
 		return std::unexpected("damaged");
 	}
 	return state;

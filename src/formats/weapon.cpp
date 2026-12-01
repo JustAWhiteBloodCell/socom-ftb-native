@@ -1,6 +1,7 @@
 #include "formats/weapon.h"
 
 #include <bit>
+#include <map>
 #include <string>
 
 namespace socom::formats {
@@ -10,6 +11,8 @@ namespace {
 constexpr std::size_t kName = 0x190, kOwn = 0x194;
 constexpr std::size_t kWeapon = 0x1DC, kAmmunition = 0x1D8, kParameters = 0xF0;  // as much of each as is read
 constexpr std::size_t kCones = 0x78, kConeSize = 0x28;
+constexpr std::size_t kAttachment = 0x1D0, kMostSteps = 16;  // the last is ours
+constexpr std::uint32_t kScope = 0xF7FB9763;                  // a class of attachments
 constexpr float kThousandth = 0.001f, kMost = 100'000;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "weapons: " + what}; }
@@ -32,6 +35,50 @@ std::expected<std::vector<std::size_t>, Error> readRecords(std::span<const std::
 		}
 	}
 	return records;
+}
+
+std::expected<std::vector<Scope>, Error> readScopes(std::span<const std::byte> entry) {
+	if (!node::fits(entry, 0x54, 8) || !node::fits(entry, 0x94, 8)) {
+		return std::unexpected(corrupt("list outside the entry"));
+	}
+	const auto magnifications = node::readList(entry, 0x54), attachments = node::readList(entry, 0x94);
+	if (!magnifications || !attachments) {
+		return std::unexpected(!magnifications ? magnifications.error() : attachments.error());
+	}
+	std::map<std::uint32_t, float> named;
+	for (const std::size_t at : *magnifications) {
+		if (!node::fits(entry, at, 12) || le32(entry, at) != at) {
+			return std::unexpected(corrupt("magnification"));
+		}
+		const float times = std::bit_cast<float>(le32(entry, at + 8));
+		if (!(times >= 1 && times <= 100)) {
+			return std::unexpected(corrupt("how many times nearer"));
+		}
+		named[le32(entry, at + 4)] = times;
+	}
+	std::vector<Scope> out;
+	for (const std::size_t at : *attachments) {
+		if (!node::fits(entry, at, kAttachment)) {
+			return std::unexpected(corrupt("attachment"));
+		}
+		if (le32(entry, at + 0x1A0) != kScope) {
+			continue;
+		}
+		const auto steps = node::readList(entry, at + 0x1C4);
+		if (!steps || steps->size() > kMostSteps) {
+			return std::unexpected(corrupt("steps of a scope"));
+		}
+		Scope scope{le32(entry, at + kName)};
+		for (const std::size_t name : *steps) {
+			const auto found = named.find(static_cast<std::uint32_t>(name));
+			if (found == named.end()) {
+				return std::unexpected(corrupt("a magnification that is not there"));
+			}
+			scope.times.push_back(found->second);
+		}
+		out.push_back(std::move(scope));
+	}
+	return out;
 }
 
 }  // namespace
@@ -78,10 +125,21 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 			const std::size_t from = p + kCones + kConeSize * i;
 			const std::uint32_t word = le32(entry, from);
 			const auto byte = [&](int n) { return static_cast<float>(word >> (8 * n) & 0xFF); };
-			weapon.cones[i] = {byte(1), byte(2), byte(3), static_cast<float>(le32(entry, from + 4) >> 16) * kThousandth};
+			const std::uint32_t climbs = le32(entry, from + 8);
+			weapon.cones[i] = {byte(1), byte(2), byte(3), static_cast<float>(le32(entry, from + 4) >> 16) * kThousandth, static_cast<float>(climbs & 0xFF), static_cast<float>(climbs >> 8 & 0xFF), number(from + 12), number(from + 16)};
+			for (const float rate : {weapon.cones[i].falls, weapon.cones[i].rises}) {
+				if (!(rate >= 0 && rate <= 1000)) {
+					return std::unexpected(corrupt("how the view comes back"));
+				}
+			}
 		}
 		out.weapons.push_back(weapon);
 	}
+	auto scopes = readScopes(entry);
+	if (!scopes) {
+		return std::unexpected(scopes.error());
+	}
+	out.scopes = std::move(*scopes);
 	return out;
 }
 

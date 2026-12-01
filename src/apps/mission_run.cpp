@@ -501,7 +501,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) {
 		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
-		if (otherwise() && !state.player.binoculars) {
+		if (otherwise() && !state.player.binoculars && state.player.scope == 0) {
 			out.push_back({kArmedOtherwise, armed->posed(state.player)});
 		}
 		for (const sim::Thrown &one : state.thrown) {
@@ -563,7 +563,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			const auto own = character.posed(state.player);
 			const auto shown = others(camera);
 			phases.lap("people");
-			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, static_cast<float>(state.tick) * sim::rules::kStep);
+			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, static_cast<float>(state.tick) * sim::rules::kStep);
 			phases.lap("gather");
 			if (effects) {
 				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
@@ -587,7 +587,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, 0);
+		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
@@ -888,7 +888,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const auto own = character.posed(state.player);
 		const auto shown = others(camera);
 		render::lap(measured, "people");
-		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		render::lap(measured, "gather");
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);

@@ -172,6 +172,30 @@ Second mission, draws of frames and pictures, scripts not kept (one-off).
 
 The engine has the view and the steps, not the frame and the rest.
 
+## Scopes
+
+`tools/harness/watch_combat_scopes.py`, in the second mission, crouching, with the rifle and its scope of 1.5 and 3 times; static, `tools/re/check_weapons.py`. Pictures of it were looked at.
+
+| Finding | Confidence |
+|---|---|
+| The WEAP entry has at 54 a list of 15 magnifications of 12 bytes: own offset, name, times (1.01 to 16) | confirmed, static; that they are used confirmed by changing one |
+| An attachment whose class, at 1A0, is F7FB9763 is a scope, and has at 1C4 the names of its magnifications, 1 to 3, from less to more. There are five: 1.5 and 3; 8; 4, 6 and 8; 1.5; 4 | confirmed, static |
+| Every weapon has 1.01 before that, and the second weapon of the mission, which has no scope, only it | confirmed |
+| Up on the pad goes a step on and down one back, to the usual view at last, when it is let go of, however long it was held | confirmed |
+| The view is 1 / tan(h / times) upright, where h is half of the usual view's height, 19.83 degrees, and 17 to 30 of that across | confirmed for 1.01, 1.5 and 3; the binoculars' 1.01, 4, 6 and 8 fit it too |
+| One looks from 9.36 over the feet crouching, 6.43 lying and 15.1 to 15.7 standing, up to 1.6 aside, and the player is not seen | confirmed |
+| At 1.01 one goes and turns as usual. Nearer, the stick does not go: it looks, 70.4 degrees a second aside and 26 up over the times, at half and three quarters of the way 0.09 and 0.28 of that | confirmed; the last one-off |
+| R held makes that 0.2 as fast ("steady aim" on the screen) and is no target lock | confirmed for the first; likely |
+| Turning all the way opens the cone by 3.5 a second at 1.5 and not at 3, where it is 10 without | one-off; confirmed that it does and does not |
+| A shot turns the view up, nearer than 1.01 only: by the degrees in the low byte of the word 8 after the cone's, 2, and up to those in the next byte, 1, more; it comes back by the float after it, 5 degrees a second, and goes up by the next, 30 a second | confirmed by changing each for crouching; that the second byte is a chance a guess |
+| The numbers of all 33 weapons that shoot: a kick of 2 and 1 with 5 a second, or 3 and 2 with 3, and always 30; three have none of it | confirmed, static |
+| The second weapon ends it, but not 1.01; a change of stance, of the mode, filling the magazine and shots do not | confirmed |
+| What being hit does, grenades in the hands, whether shots follow the view that is turned up, steps beside it in water | unknown |
+| On screen: a ring, the times, a distance, rounds, a scale at the left | seen |
+
+In the engine shots go where the view looks, from the eye; binoculars, dying and what is done by hand end it; a grenade in the hands leaves only the first step (ours).
+With two sticks one looks as far as the mouse or stick says, over the times. The scope's frame is the HUD's and not drawn yet.
+
 ## What is ours
 
 That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Of grenades those that go off with fragments, dazzle or leave gas are carried; gas works to the 150 of its record, for 12 s, where nothing is between; half of the enemies in a fight that it dazzles give up (ours). Others, which do not go off with

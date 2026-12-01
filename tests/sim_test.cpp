@@ -428,6 +428,34 @@ void testTwoSticks() {
 		check(away.player.zoom == 0, "and not when they are away");
 	}
 
+	// Through a scope.
+	for (const auto &[times, lock] : {std::pair{1.5f, false}, {3.0f, false}, {3.0f, true}}) {
+		State scoped = start(ground, {0, 0, 0}, 0, Stance::Crouching);
+		scoped.player.scope = 2;
+		scoped.player.nearer = times;
+		const Player first = scoped.player;
+		for (int i = 0; i < 60; ++i) {
+			step(ground, scoped, {.stickX = 255, .lock = lock});
+		}
+		check(close(std::remainder(scoped.player.yaw - first.yaw, 6.2831853f), -70.4f * kDegree / times * (lock ? 0.2f : 1), 0.012f) && scoped.player.position[0] == first.position[0] && scoped.player.position[2] == first.position[2], "turns slower the nearer it is, and goes nowhere: " + std::to_string(std::remainder(scoped.player.yaw - first.yaw, 6.2831853f) / kDegree) + " " + std::to_string(scoped.player.position[0]) + " " + std::to_string(scoped.player.position[2]));
+		for (int i = 0; i < 60; ++i) {
+			step(ground, scoped, {.stickY = 0, .lock = lock});
+		}
+		check(close(scoped.player.pitch - first.pitch, 26 * kDegree / times * (lock ? 0.2f : 1), 0.005f), "looks up slower too: " + std::to_string((scoped.player.pitch - first.pitch) / kDegree));
+		const Player prior = scoped.player;
+		step(ground, scoped, {.stickX = 0, .stickY = 0, .lock = lock, .twoSticks = true, .lookX = 500, .lookY = 500});
+		check(close(std::remainder(scoped.player.yaw - prior.yaw, 6.2831853f), -5 * kDegree * (lock ? 0.2f : 1)) && close(scoped.player.pitch - prior.pitch, 5 * kDegree * (lock ? 0.2f : 1)) && scoped.player.position[0] == prior.position[0], "and by the other stick as it says");
+	}
+	{
+		State first = start(ground, {0, 0, 0}, 0);
+		first.player.scope = 1;
+		first.player.nearer = rules::kFirstStep;
+		for (int i = 0; i < 30; ++i) {
+			step(ground, first, {.stickY = 0});
+		}
+		check(first.player.position[2] > 5, "by the first step one goes as usual");
+	}
+
 	// With one stick, what is new counts for nothing.
 	State plain = start(ground, {0, 0, 0}, 0), same = plain;
 	steps(ground, plain, {.stickX = 220, .stickY = 10}, 30);
@@ -883,7 +911,7 @@ void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB", {1, 2, 3}, "mine"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
-	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, true, 3, 2, true, 20, 21, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
+	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, true, 3, 2, true, 20, 21, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11, 2, 1, 1.5f, 22, 23};
 	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, false, 12, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 13, 14, 15, 16, 17, 2, {1, 2, 3}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, 13, Stance::Standing, {}, {}, 0, 0, 0, 0, 0, 0, {}, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
@@ -929,7 +957,7 @@ void testSave() {
 		[](State &s) { ++s.player.grenades[0]; }, [](State &s) { ++s.player.grenades[1]; }, [](State &s) { ++s.player.medkits; }, [](State &s) { ++s.player.parts[5]; }, [](State &s) { ++s.player.armour[0]; },
 		[](State &s) { s.thrown.clear(); }, [](State &s) { s.thrown.push_back({}); }, [](State &s) { ++s.thrown[0].sort; }, [](State &s) { ++s.thrown[0].position[1]; }, [](State &s) { ++s.thrown[0].velocity[2]; },
 		[](State &s) { ++s.thrown[0].left; }, [](State &s) { s.blasts.clear(); }, [](State &s) { ++s.blasts[0][2]; }, [](State &s) { s.player.acting = Act::Photo; }, [](State &s) { ++s.player.actingOn; }, [](State &s) { ++s.player.actingLeft; }, [](State &s) { ++s.player.tapHeld; }, [](State &s) { s.player.heldCircle = false; }, [](State &s) { s.player.binoculars = false; },
-		[](State &s) { ++s.people[0].blows; }, [](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { s.player.satchel = false; }, [](State &s) { ++s.player.dazzle; }, [](State &s) { ++s.player.zoom; }, [](State &s) { s.player.heldZoom = false; }, [](State &s) { ++s.player.death; }, [](State &s) { ++s.player.dying; }, [](State &s) { ++s.people[0].death; }, [](State &s) { ++s.people[1].dying; }, [](State &s) { ++s.people[0].flinch; }, [](State &s) { ++s.people[0].flinched; }, [](State &s) { ++s.people[0].reels; }, [](State &s) { ++s.people[0].blown[0]; }, [](State &s) { ++s.people[0].blown[1]; }, [](State &s) { ++s.people[1].blown[2]; }, [](State &s) { s.satchels.clear(); }, [](State &s) { s.told.clear(); }, [](State &s) { s.clouds.clear(); }, [](State &s) { ++s.clouds[0].at[0]; }, [](State &s) { ++s.clouds[0].at[1]; }, [](State &s) { ++s.clouds[0].at[2]; }, [](State &s) { ++s.clouds[0].radius; }, [](State &s) { ++s.clouds[0].since; }, [](State &s) { ++s.clouds[0].left; }, [](State &s) { ++s.told[0].text; }, [](State &s) { ++s.told[0].numbers[3]; }, [](State &s) { ++s.satchels[0].node; }, [](State &s) { ++s.satchels[0].at[0]; }, [](State &s) { ++s.satchels[0].at[1]; }, [](State &s) { ++s.satchels[0].at[2]; }, [](State &s) { ++s.satchels[0].left; }, [](State &s) { ++s.people[0].mind.plants; }, [](State &s) { ++s.people[0].mind.planting; }, [](State &s) { s.people[0].mind.fled = !s.people[0].mind.fled; }, [](State &s) { ++s.people[0].mind.fired; }, [](State &s) { ++s.people[0].mind.opens; }, [](State &s) { ++s.people[1].mind.opening; }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { s.turned.clear(); }, [](State &s) { ++s.turned[0].node; }, [](State &s) { ++s.turned[0].angle; }, [](State &s) { ++s.turned[0].by; }, [](State &s) { ++s.turned[0].time; }, [](State &s) { ++s.turned[0].left; }, [](State &s) { s.switched.clear(); }, [](State &s) { ++s.switched[0].node; }, [](State &s) { s.switched[0].shown = true; }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
+		[](State &s) { ++s.people[0].blows; }, [](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { s.player.satchel = false; }, [](State &s) { ++s.player.dazzle; }, [](State &s) { ++s.player.zoom; }, [](State &s) { s.player.heldZoom = false; }, [](State &s) { ++s.player.death; }, [](State &s) { ++s.player.dying; }, [](State &s) { ++s.people[0].death; }, [](State &s) { ++s.people[1].dying; }, [](State &s) { ++s.people[0].flinch; }, [](State &s) { ++s.people[0].flinched; }, [](State &s) { ++s.people[0].reels; }, [](State &s) { ++s.people[0].blown[0]; }, [](State &s) { ++s.people[0].blown[1]; }, [](State &s) { ++s.people[1].blown[2]; }, [](State &s) { s.satchels.clear(); }, [](State &s) { s.told.clear(); }, [](State &s) { s.clouds.clear(); }, [](State &s) { ++s.clouds[0].at[0]; }, [](State &s) { ++s.clouds[0].at[1]; }, [](State &s) { ++s.clouds[0].at[2]; }, [](State &s) { ++s.clouds[0].radius; }, [](State &s) { ++s.clouds[0].since; }, [](State &s) { ++s.clouds[0].left; }, [](State &s) { ++s.told[0].text; }, [](State &s) { ++s.told[0].numbers[3]; }, [](State &s) { ++s.satchels[0].node; }, [](State &s) { ++s.satchels[0].at[0]; }, [](State &s) { ++s.satchels[0].at[1]; }, [](State &s) { ++s.satchels[0].at[2]; }, [](State &s) { ++s.satchels[0].left; }, [](State &s) { ++s.people[0].mind.plants; }, [](State &s) { ++s.people[0].mind.planting; }, [](State &s) { s.people[0].mind.fled = !s.people[0].mind.fled; }, [](State &s) { ++s.people[0].mind.fired; }, [](State &s) { ++s.people[0].mind.opens; }, [](State &s) { ++s.people[1].mind.opening; }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { s.turned.clear(); }, [](State &s) { ++s.turned[0].node; }, [](State &s) { ++s.turned[0].angle; }, [](State &s) { ++s.turned[0].by; }, [](State &s) { ++s.turned[0].time; }, [](State &s) { ++s.turned[0].left; }, [](State &s) { s.switched.clear(); }, [](State &s) { ++s.switched[0].node; }, [](State &s) { s.switched[0].shown = true; }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; }, [](State &s) { ++s.player.scope; }, [](State &s) { ++s.player.heldScope; }, [](State &s) { ++s.player.nearer; }, [](State &s) { ++s.player.climb; }, [](State &s) { ++s.player.climbing; },
 		[](State &s) { ++s.people[0].parts[0]; }, [](State &s) { ++s.people[0].parts[5]; }, [](State &s) { ++s.people[1].armour[0]; }, [](State &s) { ++s.people[0].armour[5]; },
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
@@ -986,6 +1014,10 @@ void testSave() {
 	insane([](State &s) { s.people[1].position[2] = 2e6f; }, "someone too far");
 	insane([](State &s) { s.people.resize(kMostPeople + 1); }, "too many people");
 	insane([](State &s) { s.scripts.random = 0; }, "scripts that cannot be");
+	insane([](State &s) { s.player.nearer = 0; }, "a scope that brings nothing nearer");
+	insane([](State &s) { s.player.scope = 0; }, "nearer without a scope");
+	insane([](State &s) { s.player.scope = 200; }, "a step that no scope has");
+	insane([](State &s) { s.player.climb = -1; }, "a view turned down by shots");
 	State crowded = state;
 	crowded.people.resize(kMostPeople);
 	check(load(save(crowded, origin), origin) == crowded, "as many as there can be");
@@ -1007,7 +1039,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 28 + 48 + 8 + 4 + 2 * (40 + 48 + 16 + 111) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 24 + 4 + 20 + 4 + 20 + 4 + 5 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 28 + 48 + 8 + 14 + 4 + 2 * (40 + 48 + 16 + 111) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 24 + 4 + 20 + 4 + 20 + 4 + 5 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

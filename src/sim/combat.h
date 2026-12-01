@@ -49,6 +49,7 @@ struct Arsenal {
 	std::uint8_t medkits = 0;
 	std::uint32_t medkitText = 0;
 	Body player;
+	std::vector<float> scope{}, secondScope{};       // what their scopes bring things nearer by, step by step
 	std::map<std::uint32_t, Body> bodies;    // by type of character
 };
 

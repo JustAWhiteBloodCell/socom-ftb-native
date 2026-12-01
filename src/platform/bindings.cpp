@@ -415,8 +415,8 @@ std::string_view nameOf(Action action, Scheme scheme) {
 	case Action::Circle: return "Orders, photo";
 	case Action::Mode: return "Mode, hold: wheel";
 	case Action::Aside: return modern ? "Wheel: rifle" : "Step aside";
-	case Action::Nearer: return "Binoculars: in";
-	case Action::Farther: return "Binoculars: out";
+	case Action::Nearer: return "Zoom in";
+	case Action::Farther: return "Zoom out";
 	case Action::Map: return "Map";
 	case Action::Pause: return "Pause";
 	case Action::Help: return "These controls";

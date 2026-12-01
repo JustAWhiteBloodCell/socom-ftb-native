@@ -366,6 +366,17 @@ void testChase() {
 	looking.zoom = 3;
 	const Chase through = Chase::behind(open, looking, 19.7f);
 	check(through.eye[0] == looking.position[0] && through.eye[2] == looking.position[2] && through.eye[1] > looking.position[1] && through.scale[0] > 13 && behind.scale[0] < 1.6f, "through binoculars, from the head");
+	sim::Player scoped = player;
+	scoped.scope = 2;
+	scoped.nearer = 3;
+	scoped.climb = 0.1f;
+	const Chase near = Chase::behind(open, scoped, 19.7f);
+	check(near.eye[0] == scoped.position[0] && close(near.eye[1], scoped.position[1] + 15.4f) && close(near.pitch, scoped.pitch + 0.1f) && std::abs(near.scale[1] - 8.6274f) < 0.01f && std::abs(near.scale[0] - 4.8889f) < 0.01f, "through a scope, and turned up by shots");
+	scoped.scope = 1;
+	scoped.nearer = sim::rules::kFirstStep;
+	check(std::abs(Chase::behind(open, scoped, 19.7f).scale[1] - 2.8025f) < 0.01f, "by its first step");
+	scoped.health = 0;
+	check(Chase::behind(open, scoped, 19.7f).eye[1] > player.position[1] + 40, "not the dead");
 	const Chase over = Chase::behind(open, dead, 13.25f);
 	check(over.pitch < -1.4f && over.eye[1] > player.position[1] + 40 && std::abs(over.eye[0] - player.position[0]) < 0.1f && std::abs(over.eye[2] - player.position[2]) < 0.1f, "over the dead");
 	const Chase turned = Chase::behind(open, player, 13.25f);

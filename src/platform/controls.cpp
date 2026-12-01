@@ -149,7 +149,7 @@ sim::Input Controls::read() {
 void Controls::steady(const sim::Player &player) {
 	using sim::rules::kZooms;
 	const auto &here = kZooms[std::min<std::size_t>(player.zoom, kZooms.size() - 1)];
-	slower_ = player.binoculars ? static_cast<float>(layout_.speeds.binoculars) / 10 * kZooms[0][1] / here[1] : 1;
+	slower_ = player.binoculars ? static_cast<float>(layout_.speeds.binoculars) / 10 * kZooms[0][1] / here[1] : sim::zoomed(player) ? 1 / player.nearer : 1;
 }
 
 void Controls::forget() {

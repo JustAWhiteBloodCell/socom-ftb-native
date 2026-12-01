@@ -15,6 +15,7 @@ from check_characters import CHARACTER, every_entry, vector, word  # noqa: E402
 
 NAMES = {"pools": 0x40C, "armour": 0x424, "pools again": 0x43C, "armour again": 0x454}
 RIFLE = 0x2F8542C7
+SCOPE = 0xF7FB9763  # a class of attachments
 
 
 def words(e, at):
@@ -62,6 +63,25 @@ def main():
                             claim(parts[0][0] >= parts[1][0] >= parts[2][0], "the base of a cone does not get larger from standing to crouching to prone")
                             totals["bases over the most"] += sum(a > b for a, b, _ in parts)
                             wrong["the bytes of a cone the other way: base"] += not parts[0][2] >= parts[0][0]
+                magnified = {}
+                for at in words(e, 0x54):
+                    claim(word(e, at) == at and 1 < number(e, at + 8) <= 16, "a magnification is its own offset, a name, and 1.01 to 16 times")
+                    magnified[word(e, at + 4)] = number(e, at + 8)
+                totals["magnifications"] += len(magnified)
+                for at in words(e, 0x94):
+                    steps = words(e, at + 0x1C4) if word(e, at + 0x1A0) == SCOPE else ()
+                    if word(e, at + 0x1A0) == SCOPE:
+                        totals[f"scopes of {', '.join(f'{magnified.get(n, 0):g}' for n in steps)}"] += 1
+                        claim(0 < len(steps) <= 3 and all(n in magnified for n in steps), "an attachment of the class of scopes has the names of one to three magnifications at 1C4")
+                        claim(all(magnified[a] < magnified[b] for a, b in zip(steps, steps[1:])), "from less to more")
+                    wrong["the list of scopes in other attachments"] += word(e, at + 0x1A0) != SCOPE and not all(n in magnified for n in words(e, at + 0x1C4) or (0,))
+                for r in weapons:
+                    p = word(e, r + 0x19C)
+                    if word(e, p + 0x10) >> 15 > 1 and number(e, p + 0x28) > 0 and word(e, p + 0x18) & 0xFFFF:
+                        for at in (0x80, 0xA8, 0xD0):
+                            least, more = word(e, p + at) & 0xFF, word(e, p + at) >> 8 & 0xFF
+                            claim(0 < more < least <= 3 and number(e, p + at + 4) in (3, 5) and number(e, p + at + 8) == 30 or not any((least, more, number(e, p + at + 4), number(e, p + at + 8))),
+                                  "two kicks at 80, A8 and D0, then two rates, 3 or 5 and 30, or no kick and no rates")
                 if RIFLE in [word(e, r + 0x190) for r in weapons]:
                     r = next(r for r in weapons if word(e, r + 0x190) == RIFLE)
                     p = word(e, r + 0x19C)

@@ -27,7 +27,7 @@ public:
 	[[nodiscard]] sim::Input read();
 	// What went down until now, as on a page, is not for the player: buttons have to go up before they count again.
 	void forget();
-	// Binoculars have a speed of their own, and the nearer they bring things the slower.
+	// Binoculars have a speed of their own, and the nearer they or a scope bring things the slower.
 	void steady(const sim::Player &player);
 	// Whether the mouse's motion turns the player.
 	void aim(bool with) { aims_ = with; }

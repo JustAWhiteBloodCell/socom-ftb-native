@@ -84,10 +84,15 @@ Met firstOn(const Ground &ground, const Arsenal &arsenal, const State &state, co
 	return out;
 }
 
+Vector facingOf(const Player &player) {
+	const float up = pitchOf(player);
+	return {std::sin(player.yaw) * std::cos(up), std::sin(up), std::cos(player.yaw) * std::cos(up)};
+}
+
 std::optional<std::uint32_t> whom(const Ground &ground, const Arsenal &arsenal, const State &state) {
 	const Player &player = state.player;
-	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
-	const Vector from = plus(eyeOf(player, eyeHeight(player)), facing, rules::kEyeBack);
+	const Vector facing = facingOf(player);
+	const Vector from = plus(eyeOf(player, eyeHeight(player)), facing, eyeBack(player));
 	const Met met = firstOn(ground, arsenal, state, from, plus(from, facing, rules::kSentFarthest));
 	return met.who == kNobody ? std::nullopt : std::optional(met.who);
 }
@@ -119,7 +124,8 @@ bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &pla
 
 void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input) {
 	Player &player = state.player;
-	if (!input.lock) {
+	// Through a scope the same button aims steadily.
+	if (!input.lock || zoomed(player)) {
 		player.lockedOn = kNobody;
 		return;
 	}
@@ -155,9 +161,9 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	const Vector eye = eyeOf(player, eyeHeight(player));
-	const Vector facing{std::sin(player.yaw) * std::cos(player.pitch), std::sin(player.pitch), std::cos(player.yaw) * std::cos(player.pitch)};
-	// From beside the player's head, along what the reticle is on.
-	const Vector from = plus(eye, facing, rules::kEyeBack);
+	const Vector facing = facingOf(player);
+	// From beside the player's head, along what the reticle is on; through a scope from the eye.
+	const Vector from = plus(eye, facing, eyeBack(player));
 	Vector way = facing;
 	if (player.lockedOn < state.people.size()) {
 		const Vector to = minus(chestOf(state.people[player.lockedOn]), from);
@@ -188,6 +194,46 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
 	player.gun.cone = std::max(player.gun.cone, std::min(player.gun.cone + cone.kick * cone.kick, cone.most));
 	player.gun.settle = weapon.settle;
+	if (zoomed(player)) {
+		player.climbing += (cone.climb + cone.climbMore * chance(state.random)) * kDegree;
+	}
+}
+
+// What one looks through, and what shots have done to the view.
+void look(const Arsenal &arsenal, Player &player, const Input &raw, bool open) {
+	const std::uint8_t held = static_cast<std::uint8_t>((raw.zoomIn ? 1 : 0) | (raw.zoomOut ? 2 : 0));
+	const auto left = static_cast<std::uint8_t>(player.heldScope & ~held);
+	player.heldScope = held;
+	const bool gun = player.hands == Hands::First || player.hands == Hands::Second;
+	const std::vector<float> &times = player.second ? arsenal.secondScope : arsenal.scope;
+	const std::size_t most = gun ? std::min<std::size_t>(times.size(), kMostScope - 1) + 1 : 1;
+	const bool before = zoomed(player);
+	// As often as it is let go of.
+	if (!open && (left & 1) != 0 && player.scope < most) {
+		++player.scope;
+	}
+	if (!open && (left & 2) != 0 && player.scope > 0) {
+		--player.scope;
+	}
+	if (player.binoculars || player.health <= 0 || player.acting != Act::None || player.scope > most || (zoomed(player) && player.swap > 0)) {
+		player.scope = 0;
+	}
+	player.nearer = player.scope == 0 ? 0 : player.scope == 1 ? rules::kFirstStep : times[player.scope - 2u];
+	if (!zoomed(player)) {
+		player.climb = player.climbing = 0;
+		if (before && !raw.twoSticks) {
+			player.pitch = rules::kPitchRest;
+		}
+		return;
+	}
+	const formats::Firearm::Cone &cone = weaponOf(arsenal, player)->cones[of(player.stance)];
+	const float up = std::min(player.climbing, cone.rises * kDegree * rules::kStep);
+	player.climb += up;
+	player.climbing -= up;
+	if (up <= 0) {
+		player.climb = std::max(player.climb - cone.falls * kDegree * rules::kStep, 0.0f);
+		player.climbing = 0;
+	}
 }
 
 void load(Player &player, const formats::Firearm &weapon) {
@@ -236,6 +282,12 @@ float unsteadiness(const Player &player, const Input &input) {
 	const float x = deflection(moving.stickX), y = deflection(moving.stickY);
 	const float speed = std::min(std::hypot(sideways(input) ? x : 0, y), 1.0f) * (input.lock ? rules::kLocked : 1);
 	const float turn = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) / rules::kStep) : input.strafe ? 0 : std::abs(x);
+	if (zoomed(player)) {
+		// The nearer things are brought, the less.
+		const float still = input.lock ? rules::kSteadyAim : 1;
+		const float aside = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) * player.nearer / rules::kScopeTurn / rules::kStep) : std::abs(deflection(input.stickX));
+		return (aside * still / player.nearer - rules::kScopeSteady) / (1 - rules::kScopeSteady);
+	}
 	const float turning = player.lockedOn != kNobody ? 0 : (turn - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
 	return std::max(speed, turning);
 }
@@ -680,6 +732,14 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			++weapons;
 		}
 	}
+	// After five things the attachments: two of the first weapon, one of the second.
+	constexpr std::size_t kThings = 5, kOfFirst = 2, kOfSecond = 1;
+	for (std::size_t i = kThings; i < std::min(player.items.size(), kThings + kOfFirst + kOfSecond); ++i) {
+		const auto found = std::ranges::find(firearms.scopes, player.items[i], &formats::Scope::name);
+		if (found != firearms.scopes.end()) {
+			(i < kThings + kOfFirst ? out.scope : out.secondScope) = found->times;
+		}
+	}
 	return out;
 }
 
@@ -777,6 +837,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		player.pitch = rules::kPitchRest;
 		player.heldStance = true;
 	}
+	look(arsenal, player, raw, open);
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	lock(ground, arsenal, state, input);
 

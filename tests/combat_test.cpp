@@ -642,6 +642,100 @@ void testHitting() {
 	check(shootAt(ground, state).who == kNobody, "beyond the farthest");
 }
 
+void testScopes() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.weapon->cones[1].climb = 2;
+	arsenal.weapon->cones[1].climbMore = 1;
+	arsenal.weapon->cones[1].falls = 5;
+	arsenal.weapon->cones[1].rises = 30;
+	arsenal.scope = {1.5f, 3};
+	arsenal.second = rifle();
+	arsenal.second->name = 2;
+	State state = scene(ground, arsenal, 100, kEnemy, 0);
+	Input in, out;
+	in.zoomIn = out.zoomOut = true;
+	const auto toggle = [&](State &s, const Input &what, int times = 1) {
+		for (int i = 0; i < times; ++i) {
+			run(ground, arsenal, s, what, 20);
+			run(ground, arsenal, s, {}, 1);
+		}
+		return s.player.nearer;
+	};
+	run(ground, arsenal, state, in, 60);
+	check(state.player.scope == 0, "not while it is held");
+	run(ground, arsenal, state, {}, 1);
+	check(state.player.scope == 1 && close(state.player.nearer, 1.01f), "but when it is let go of");
+	check(toggle(state, in) == 1.5f && toggle(state, in) == 3 && toggle(state, in) == 3, "to the last step");
+	check(toggle(state, out) == 1.5f && close(toggle(state, out), 1.01f) && toggle(state, out) == 0 && toggle(state, out) == 0, "and back");
+
+	// The view is where a shot goes, and shots turn it up for a while.
+	raise(ground, arsenal, state);
+	run(ground, arsenal, state, {}, 30);
+	toggle(state, in, 2);
+	const float rest = pitchOf(state.player);
+	check(run(ground, arsenal, state, press(), 1).size() == 1 && state.shots[0].from[0] == state.player.position[0] && close(state.shots[0].from[1], state.player.position[1] + rules::kScopeFrom[1]), "a shot from the eye");
+	run(ground, arsenal, state, {}, 12);
+	const float top = pitchOf(state.player) - rest;
+	check(top > 1.4f * 0.01745f && top < 3.1f * 0.01745f, "up by two to three degrees");
+	run(ground, arsenal, state, {}, 12);
+	check(close(top - (pitchOf(state.player) - rest), 0.2f * 5 * 0.01745f, 2e-3f), "and back by 5 a second");
+	run(ground, arsenal, state, {}, 60);
+	check(close(pitchOf(state.player), rest, 1e-5f) && state.player.climb == 0, "all the way");
+	State usual = state;
+	toggle(usual, out);
+	run(ground, arsenal, usual, {}, 10);
+	run(ground, arsenal, usual, press(), 1);
+	run(ground, arsenal, usual, {}, 5);
+	check(usual.player.climb == 0 && usual.player.climbing == 0, "not by the first step");
+
+	// Aiming steadily is no target lock.
+	State steadily = state;
+	Input lock;
+	lock.lock = true;
+	run(ground, arsenal, steadily, lock, 5);
+	check(steadily.player.lockedOn == kNobody && steadily.player.scope == 2, "nobody is locked on");
+	// Turning opens the cone less the nearer it is.
+	const auto opened = [&](int steps) {
+		State s = scene(ground, arsenal, 100, kEnemy, 0);
+		run(ground, arsenal, s, {}, 10);
+		for (int i = 0; i < steps; ++i) {
+			toggle(s, in);
+		}
+		run(ground, arsenal, s, {.stickX = 255}, 60);
+		return s.player.gun.cone;
+	};
+	check(opened(0) > opened(2) && opened(2) > 6 && close(opened(3), 4.4f), "turning through it");
+
+	// What ends it.
+	const auto after = [&](const std::function<void(State &)> &what, int steps = 2) {
+		State s = scene(ground, arsenal, 100, kEnemy, 0);
+		for (int i = 0; i < steps; ++i) {
+			toggle(s, in);
+		}
+		what(s);
+		run(ground, arsenal, s, {}, 2);
+		return s.player.scope;
+	};
+	const auto change = [&](State &s) {
+		Input wheel;
+		wheel.mode = true;
+		run(ground, arsenal, s, wheel, 30);
+		wheel.lock = true;
+		run(ground, arsenal, s, wheel, 2);
+	};
+	check(after(change) == 0 && after(change, 1) == 1, "another weapon, but for the first step");
+	check(after([&](State &s) { change(s); run(ground, arsenal, s, {}, 120); toggle(s, in, 4); }) == 1, "which the second has alone");
+	check(after([](State &s) { s.player.binoculars = true; }) == 0 && after([](State &s) { s.player.health = 0; s.player.scope = 0; s.player.nearer = 0; }) == 0 && after([](State &s) { s.player.acting = Act::Use; s.player.actingLeft = 5; }) == 0, "binoculars, and what is done by hand");
+	check(after([&](State &s) { run(ground, arsenal, s, press(), 3); }) == 2 && after([&](State &s) { Input load; load.reload = true; run(ground, arsenal, s, load, 40); }) == 2, "not shots, nor filling the magazine");
+	check(after([](State &s) { s.player.scope = 17; s.player.nearer = 9; }) == 0, "a step that this weapon has not");
+	State one = scene(ground, arsenal, 100, kEnemy, 0);
+	toggle(one, in, 2);
+	one.player.pitch = 0.5f;
+	toggle(one, out);
+	check(one.player.pitch == rules::kPitchRest, "the pitch is at rest again");
+}
+
 void testCone() {
 	const Ground ground = flat();
 	const Arsenal arsenal = makeArsenal();
@@ -878,13 +972,16 @@ void testArsenal() {
 	pistol.name = 2;
 	pistol.ammunition = 2;
 	formats::Firearms more{{rifle(), pistol, grenade, smoke, kit}, {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0.2f, 0, 0}}};
-	characters.types[0].items = {1, 2, 22, 20, 21};
+	characters.types[0].items = {1, 2, 22, 20, 21, 30, 31, 32};
+	more.scopes = {{31, {1.5f, 3}}, {32, {8}}, {33, {9}}};
 	made = arsenal(characters, more);
 	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
+	check(made.scope == std::vector{1.5f, 3.0f} && made.secondScope == std::vector{8.0f}, "scopes, each on its weapon");
 	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[0].name == 20 && made.grenades[1].count == 0, "grenades that go off");
 	characters.types[0].items = {1, 2, 20, 20, 20, 20};
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 3 && made.grenades[1].count == 3, "two kinds at most");
+	check(made.scope.empty() && made.secondScope.empty(), "no attachments");
 	characters.types[0].items = {1, 2, 22, 21, 20};
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 0 && made.grenades[1].count == 3, "each has its place");
@@ -1187,6 +1284,7 @@ int main() {
 	testReloading();
 	testHurting();
 	testHitting();
+	testScopes();
 	testCone();
 	testLock();
 	testArsenal();

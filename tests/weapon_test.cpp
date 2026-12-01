@@ -31,7 +31,7 @@ void put(Bytes &bytes, std::size_t at, std::uint32_t value) {
 
 void put(Bytes &bytes, std::size_t at, float value) { put(bytes, at, std::bit_cast<std::uint32_t>(value)); }
 
-constexpr std::uint32_t kWeapon = 0x200, kParameters = 0x400, kAmmunition = 0x600, kEnd = kAmmunition + 2 * 0x1D8;
+constexpr std::uint32_t kWeapon = 0x200, kParameters = 0x400, kAmmunition = 0x600, kMagnifications = kAmmunition + 2 * 0x1D8, kAttachments = kMagnifications + 2 * 12, kEnd = kAttachments + 0x1E0 + 0x1D8;
 
 // One weapon and two kinds of ammunition.
 Bytes make() {
@@ -55,6 +55,18 @@ Bytes make() {
 		put(out, at + 0x19C, (110 + i) << 16 | 700);
 		put(out, at + 0x1B0, 0x27100000u | 2500);
 	}
+	// Two magnifications, a scope that has both, and something else.
+	list(0x54, 0x120, {kMagnifications, kMagnifications + 12});
+	list(0x94, 0x130, {kAttachments, kAttachments + 0x1E0});
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		put(out, kMagnifications + 12 * i, kMagnifications + 12 * i);
+		put(out, kMagnifications + 12 * i + 4, 0xD0 + i);
+		put(out, kMagnifications + 12 * i + 8, 1.5f + 1.5f * static_cast<float>(i));
+		put(out, kAttachments + 0x1E0 * i + 0x190, 0xE0 + i);
+		put(out, kAttachments + 0x1E0 * i + 0x1C4, 0xFFFFFFF0u);
+	}
+	put(out, kAttachments + 0x1E0 + 0x1A0, 0xF7FB9763u);
+	list(kAttachments + 0x1E0 + 0x1C4, kAttachments + 0x1E0 + 0x1D0, {0xD0u, 0xD1u});
 	put(out, kWeapon + 0x190, 0xAAu);
 	put(out, kWeapon + 0x194, kWeapon);
 	put(out, kWeapon + 0x1A4, 0xCCu);
@@ -73,6 +85,9 @@ Bytes make() {
 	for (std::uint32_t i = 0; i < 3; ++i) {
 		put(out, kParameters + 0x78 + 0x28 * i, 0x0A000000 | (14 - i) << 16 | (6 - i) << 8 | 0x7F);
 		put(out, kParameters + 0x7C + 0x28 * i, (600 + i) << 16 | 0x7200);
+		put(out, kParameters + 0x80 + 0x28 * i, 0x00050100u | (2 + i));
+		put(out, kParameters + 0x84 + 0x28 * i, 5.0f);
+		put(out, kParameters + 0x88 + 0x28 * i, 30.0f);
 	}
 	return out;
 }
@@ -91,6 +106,8 @@ void testGood() {
 	check(close(w.farthest, 800) && close(w.effective, 450) && close(w.lock, 400) && close(w.settle, 0.25f), "how far");
 	check(close(w.cones[0].base, 6) && close(w.cones[0].most, 14) && close(w.cones[0].recovery, 10) && close(w.cones[0].kick, 0.6f), "standing");
 	check(close(w.cones[2].base, 4) && close(w.cones[2].most, 12) && close(w.cones[2].kick, 0.602f), "prone");
+	check(close(w.cones[0].climb, 2) && close(w.cones[2].climb, 4) && close(w.cones[1].climbMore, 1) && close(w.cones[1].falls, 5) && close(w.cones[1].rises, 30), "what it does to the view");
+	check(read->scopes.size() == 1 && read->scopes[0].name == 0xE1 && read->scopes[0].times == std::vector{1.5f, 3.0f}, "a scope");
 }
 
 void testBad() {
@@ -108,6 +125,16 @@ void testBad() {
 	refused(kWeapon + 0x19C, kParameters + 4, "parameters that are not where they say");
 	refused(kParameters, 0, "parameters that say another place");
 	refused(kParameters + 4, 2, "ammunition that is not there");
+	refused(0x54, 0xFFFFFFF0, "magnifications outside");
+	refused(0x94, 0xFFFFFFF0, "attachments outside");
+	refused(0x120, kEnd - 8, "a magnification outside");
+	refused(kMagnifications, 0, "a magnification that is not where it says");
+	refused(kMagnifications + 8, 0x7FC00000, "a magnification that is no number");
+	refused(kMagnifications + 8, 0, "a magnification of nothing");
+	refused(0x130, kEnd - 0x100, "an attachment outside");
+	refused(kAttachments + 0x1E0 + 0x1C4, kEnd + 4, "steps of a scope outside");
+	refused(kAttachments + 0x1E0 + 0x1D0, 0xD7, "a step that is not there");
+	refused(kParameters + 0x84, 0x7FC00000, "a rate that is no number");
 	refused(kAmmunition + 0x194, 1, "ammunition that is not where it says");
 	const float bad = std::numeric_limits<float>::quiet_NaN();
 	for (const std::size_t at : {kParameters + 0x28, kParameters + 0x2C, kParameters + 0x30, kWeapon + 0x1D8}) {

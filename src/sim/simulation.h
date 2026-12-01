@@ -24,7 +24,7 @@ struct Input {
 	// Not of the PSP's: the stick's x always steps aside, and where the player looks is turned by look. docs/architecture.md, D53
 	bool twoSticks = false;
 	std::int16_t lookX = 0, lookY = 0;  // to the right and up in this step, in hundredths of a degree
-	bool zoomIn = false, zoomOut = false;  // of the binoculars: up and down on the pad
+	bool zoomIn = false, zoomOut = false;  // of the binoculars and scopes: up and down on the pad
 	bool operator==(const Input &) const = default;
 };
 
@@ -94,6 +94,10 @@ struct Player {
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
+	std::uint8_t scope = 0;            // a step of what the weapon is looked through, from 1 on. The first is only the view from the head
+	std::uint8_t heldScope = 0;        // in the step before: a bit for in and one for out
+	float nearer = 0;                  // how many times the step brings things nearer
+	float climb = 0, climbing = 0;     // how far shots have turned the view up, and what is still to come
 	bool operator==(const Player &) const = default;
 };
 
@@ -291,6 +295,13 @@ void step(const Ground &ground, State &state, const Input &input);
 [[nodiscard]] float eyeHeight(const Player &player);
 // Where it wants to be, with that height. docs/re/gameplay-camera.md
 [[nodiscard]] Vector eyeOf(const Player &player, float height);
+// Through a scope that brings things nearer one only looks.
+inline constexpr std::size_t kMostScope = 17;  // steps
+[[nodiscard]] inline bool zoomed(const Player &player) { return player.scope > 1; }
+// Where the view looks, up.
+[[nodiscard]] inline float pitchOf(const Player &player) { return player.pitch + player.climb; }
+// How far ahead of the eye the player is, along the view.
+[[nodiscard]] float eyeBack(const Player &player);
 
 // What is first along the crosshair, up to so far from beside the player's head.
 struct Aimed {

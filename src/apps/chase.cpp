@@ -22,6 +22,10 @@ Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float 
 		const auto from = sim::rules::kLookedFrom[static_cast<std::size_t>(player.stance)];
 		return {{player.position[0], player.position[1] + from, player.position[2]}, player.yaw, player.pitch, sim::rules::kZooms[std::min<std::size_t>(player.zoom, sim::rules::kZooms.size() - 1)]};
 	}
+	if (player.scope > 0 && player.health > 0) {
+		const float upright = 1 / std::tan(sim::rules::kHalfView / std::max(player.nearer, 1.0f));
+		return {sim::eyeOf(player, height), player.yaw, sim::pitchOf(player), {upright * 17 / 30, upright}};
+	}
 	// Over the dead, looking down on them.
 	const bool dead = player.health <= 0;
 	const sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::eyeOf(player, height);
