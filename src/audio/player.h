@@ -41,6 +41,8 @@ public:
 	void add(std::shared_ptr<const formats::SoundBank> bank);
 	// Plays a sound, at a part of its volume and turned by degrees. False if no bank has it, or too many are playing.
 	bool play(std::string_view name, float volume = 1, int pan = 0);
+	// The same by the hash of its name.
+	bool play(std::uint32_t name, float volume = 1, int pan = 0);
 	void stop();
 	// Writes frames of two samples, left and right, from -1 to 1.
 	void mix(std::span<float> out);

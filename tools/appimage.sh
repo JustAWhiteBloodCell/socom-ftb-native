@@ -16,7 +16,7 @@ done
 for program in socom_launcher socom_menu socom_play; do
 	ldd "$build/$program" | while read -r name _ path _; do
 		case $name in
-		libSDL3.so.0 | libvulkan.so.1) cp -L "$path" "$folder/usr/lib/$name" ;;
+		libSDL3.so.0 | libvulkan.so.1 | libavcodec.so.* | libavutil.so.*) cp -L "$path" "$folder/usr/lib/$name" ;;
 		linux-vdso.so.1 | /lib*/ld-linux-* | libc.so.6 | libm.so.6 | libz.so.1 | libEGL.so.1 | libGLdispatch.so.0 | libOpenGL.so.0) ;;
 		*) echo "$program needs $name, which is neither brought along nor everywhere" >&2; exit 1 ;;
 		esac
@@ -26,7 +26,7 @@ done
 for library in "$folder"/usr/lib/*; do
 	ldd "$library" | while read -r name _; do
 		case $name in
-		linux-vdso.so.1 | /lib*/ld-linux-* | libc.so.6 | libm.so.6) ;;
+		linux-vdso.so.1 | /lib*/ld-linux-* | libc.so.6 | libm.so.6 | libavutil.so.*) ;;
 		*) echo "$library needs $name, which is not everywhere" >&2; exit 1 ;;
 		esac
 	done

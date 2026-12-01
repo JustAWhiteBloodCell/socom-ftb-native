@@ -39,10 +39,11 @@ std::expected<Output, std::string> Output::create() {
 	return out;
 }
 
-void Output::fill(Player &player) {
+void Output::fill(Player &player, Streams &streams) {
 	std::array<float, 2 * kPieceFrames> piece;
 	for (int queued = SDL_GetAudioStreamQueued(stream_.get()); queued >= 0 && queued < kQueuedFrames * kFrameBytes;) {
 		player.mix(piece);
+		streams.mix(piece);
 		if (!SDL_PutAudioStreamData(stream_.get(), piece.data(), static_cast<int>(sizeof(piece)))) {
 			return;
 		}

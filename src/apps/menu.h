@@ -45,8 +45,16 @@ public:
 	const script::State &scripts() const { return scripts_; }
 	// The mission that menus have started, once.
 	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
-	// The sounds that menus have asked for since, by their names, for who plays them. No more than so many a step.
-	std::vector<std::string> takeSounds() { return std::exchange(sounds_, {}); }
+	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
+	struct Heard {
+		enum class What : std::uint8_t { Play, FadeAll, StopAll };
+		What what = What::Play;
+		std::uint32_t name = 0;  // of a sound, as a hash
+		bool operator==(const Heard &) const = default;
+	};
+	// What starts the music where the scripts that do are not run.
+	void startMusic();
+	std::vector<Heard> takeSounds() { return std::exchange(sounds_, {}); }
 	// Pictures of a mission in place of textures of the library, both as hashes.
 	struct Pictures {
 		std::uint32_t mission = 0;
@@ -80,6 +88,7 @@ private:
 	const formats::MissionCard *card() const;
 	// The most that the player's influence has of its intel.
 	const formats::Intel *intel() const;
+	void hear(Heard::What what, std::uint32_t name = 0);
 	bool callArmory(std::string_view command);
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
@@ -96,7 +105,7 @@ private:
 	Map map_;
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
-	std::vector<std::string> sounds_;
+	std::vector<Heard> sounds_;
 };
 
 // The condition of a button by its name, as "cross". None if there is no such.

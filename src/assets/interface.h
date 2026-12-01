@@ -11,6 +11,7 @@
 #include "formats/movie.h"
 #include "formats/program.h"
 #include "formats/sound_bank.h"
+#include "formats/sound_list.h"
 #include "formats/texts.h"
 #include "formats/zdb.h"
 
@@ -76,6 +77,9 @@ struct Variable {
 
 // The disc's first table of texts.
 [[nodiscard]] std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree);
+
+// All sounds by their names, and the files of streams.
+[[nodiscard]] std::expected<formats::SoundList, Error> loadSoundList(vfs::Tree &tree);
 
 // A bank of sounds by its name, as UI.
 [[nodiscard]] std::expected<formats::SoundBank, Error> loadSoundBank(vfs::Tree &tree, std::string_view name);

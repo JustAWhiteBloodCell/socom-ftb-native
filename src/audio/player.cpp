@@ -4,6 +4,8 @@
 #include <cmath>
 #include <numbers>
 
+#include "formats/names.h"
+
 namespace socom::audio {
 
 namespace {
@@ -108,6 +110,17 @@ bool Player::play(std::string_view name, float volume, int pan) {
 		return false;
 	}
 	return start(place, volume, pan, 0);
+}
+
+bool Player::play(std::uint32_t name, float volume, int pan) {
+	for (const auto &bank : banks_) {
+		const auto found = std::ranges::find_if(bank->sounds, [&](const formats::BankSound &sound) { return !sound.name.empty() && formats::nameHash(sound.name) == name; });
+		if (found != bank->sounds.end()) {
+			return start({bank.get(), &*found}, volume, pan, 0);
+		}
+	}
+	undo("a sound that is in no bank that is loaded");
+	return false;
 }
 
 bool Player::start(Place place, float volume, int pan, int depth) {

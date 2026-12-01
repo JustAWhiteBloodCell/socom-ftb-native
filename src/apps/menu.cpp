@@ -31,7 +31,7 @@ constexpr std::uint32_t kPoor = 0xEFD5D065;
 constexpr std::string_view kInfluence = "PLAYER_LI";  // one of those
 
 // Names of what scripts call, to tell what is not done.
-constexpr std::array<std::string_view, 11> kCalls{"FadeAllSounds", "StopAllSounds", "PlayMPEG", "ForceKillLoadScreen", "StartLoadScreen", "WaitForLoadScreen", "ProfileHandler",
+constexpr std::array<std::string_view, 9> kCalls{"PlayMPEG", "ForceKillLoadScreen", "StartLoadScreen", "WaitForLoadScreen", "ProfileHandler",
 	"MemcardHandler", "StoreOptions", "FlashPopup", "KillPopUp"};
 
 bool ours(std::string_view name) {
@@ -59,6 +59,8 @@ public:
 			region(script, command);
 		} else if (command.is(Op::Program)) {
 			ask(script, command);
+		} else if (command.number == kSound) {
+			program_.hear(MenuProgram::Heard::What::Play, nameOf(script, command, 1));
 		} else if (command.number != kText) {
 			program_.call("script command " + hex(command.number), "");
 		}
@@ -73,6 +75,7 @@ public:
 	std::optional<std::uint32_t> entered;
 
 private:
+	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr std::uint16_t kText = 0x7E;  // only has a text in it, which nothing on the screen shows
 
 	static std::string hex(std::uint32_t value) {
@@ -113,6 +116,10 @@ private:
 			entered = program_.mission_;
 		} else if (name == formats::nameHash("ClearUIVar") || name == formats::nameHash("CopyUIVar")) {
 			program_.call("script call " + hex(name), hex(nameOf(script, command, 1)));
+		} else if (name == formats::nameHash("FadeAllSounds")) {
+			program_.hear(MenuProgram::Heard::What::FadeAll);
+		} else if (name == formats::nameHash("StopAllSounds")) {
+			program_.hear(MenuProgram::Heard::What::StopAll);
 		} else {
 			const auto known = std::ranges::find(kCalls, name, [](std::string_view one) { return formats::nameHash(one); });
 			program_.call(known == kCalls.end() ? "script call " + hex(name) : "script call " + std::string(*known), "");
@@ -240,14 +247,25 @@ bool MenuProgram::set(std::string_view name, const ui::Value &value) {
 	return true;
 }
 
+void MenuProgram::hear(Heard::What what, std::uint32_t name) {
+	if (sounds_.size() < kMostSounds) {
+		sounds_.push_back({what, name});
+	}
+}
+
+void MenuProgram::startMusic() {
+	constexpr std::uint32_t kScript = 0x028785FD;  // of the menus, docs/re/ui-scripts.md
+	if (worlds_.menus != nullptr) {
+		(void)script::Runner(*worlds_.menus).start(scripts_, kScript);
+	}
+}
+
 void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
 	}
 	if (command == "sound_Play") {
-		if (sounds_.size() < kMostSounds) {
-			sounds_.emplace_back(argument);
-		}
+		hear(Heard::What::Play, formats::nameHash(argument));
 		return;
 	}
 	if (callMap(command, argument) || callInfo(command, argument) || callArmory(command)) {

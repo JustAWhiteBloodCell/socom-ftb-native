@@ -275,7 +275,7 @@ void testSounds() {
 	MenuProgram program;
 	program.call("sound_Play", ".SLIDE");
 	program.call("sound_Play", ".NEG");
-	check(program.takeSounds() == std::vector<std::string>{".SLIDE", ".NEG"} && program.takeSounds().empty() && program.undone().empty(), "sounds are handed over once");
+	check(program.takeSounds() == std::vector<MenuProgram::Heard>{{MenuProgram::Heard::What::Play, formats::nameHash(".SLIDE")}, {MenuProgram::Heard::What::Play, formats::nameHash(".NEG")}} && program.takeSounds().empty() && program.undone().empty(), "sounds are handed over once");
 	for (int i = 0; i < 1000; ++i) {
 		program.call("sound_Play", ".SLIDE");
 	}

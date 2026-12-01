@@ -25,7 +25,7 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates curl file git desktop-file-utils g++ cmake ninja-build glslc \
             zlib1g-dev libvulkan-dev libegl-dev libgl-dev libopengl-dev mesa-vulkan-drivers libegl1 libgl1-mesa-dri \
             libwayland-dev wayland-protocols libwayland-bin libxkbcommon-dev libdecor-0-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
-            libxfixes-dev libxss-dev libxtst-dev libgles-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev pkg-config
+            libxfixes-dev libxss-dev libxtst-dev libgles-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev pkg-config dpkg-dev make
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -38,7 +38,19 @@ jobs:
           cmake -S /tmp/sdl -B /tmp/sdl/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/opt/sdl 2>&1 | tee log.txt
           cmake --build /tmp/sdl/build --target install 2>&1 | tail -3
           cp /tmp/sdl/LICENSE.txt /opt/sdl/LICENSE.txt
-      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/sdl -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc'
+      # Debian's needs dozens of libraries. This one has the one decoder that is used, and is of Debian's sources, which apt checks.
+      - run: |
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+          apt-get update
+          mkdir /tmp/av
+          cd /tmp/av
+          apt-get source ffmpeg
+          cd ffmpeg-*/
+          ./configure --prefix=/opt/av --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-network --disable-x86asm \
+            --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample --disable-static --enable-shared --enable-decoder=atrac3p 2>&1 | tail -20
+          make -j"$(nproc)" install 2>&1 | tail -3
+          cp COPYING.LGPLv2.1 /opt/av/
+      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH='/opt/sdl;/opt/av' -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc'
       - run: cmake --build build/release -- -k 0 2>&1 | tee -a log.txt
       - run: ctest --test-dir build/release --output-on-failure 2>&1 | tee -a log.txt
       # Both are of one release, and refused if they are not what they were.
@@ -50,7 +62,7 @@ jobs:
           2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime
           END
           chmod +x appimagetool
-          SOCOM_LICENSES=/opt/sdl/LICENSE.txt tools/appimage.sh build/release AppDir socom-me-x86_64.AppImage ./appimagetool runtime 2>&1 | tee -a log.txt
+          SOCOM_LICENSES='/opt/sdl/LICENSE.txt /opt/av/COPYING.LGPLv2.1' tools/appimage.sh build/release AppDir socom-me-x86_64.AppImage ./appimagetool runtime 2>&1 | tee -a log.txt
       # It opens and draws once, from inside.
       - run: |
           SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./socom-me-x86_64.AppImage --appimage-extract-and-run --picture drawn.bmp 2>&1 | tee -a log.txt
@@ -76,7 +88,7 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p
+          pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p ffmpeg:p pkgconf:p
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
       # All that does not compile is told, not only the first.
       - run: set -o pipefail; cmake --build build/release -- -k 0 2>&1 | tee log.txt
@@ -93,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc
+      - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc ffmpeg pkgconf
       # GCC, as everywhere else: Apple's library lacks parts of C++23.
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)"
       - run: cmake --build build/release -- -k 0 2>&1 | tee log.txt

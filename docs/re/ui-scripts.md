@@ -27,7 +27,8 @@ Nearly all are VALVE, IF and ELSE, calls, WAIT and WHILE. Others:
 | 55, 56 FLASH_PLAY, FLASH_STOP | Opens and closes the movie with that hash: all 61 are movies of the menus | confirmed, static; that they open and close is likely |
 | 5A REGION_CMD | First operand: the hash of a mission's name, as the map has it (all 63). FFFFFFFF and a value: sets how far it is. Else a symbol and FF: reads it into that variable | names confirmed, static; setting confirmed in "campaign" and, for all 14 missions, in "missions" ([ui-missions.md](ui-missions.md)), reading is a guess |
 | 7E | A text, for whoever made the game. Nothing was seen to come of it | likely |
-| 59 PROFILE_CMD, 21 SOUND and others | Not looked into | unknown |
+| 21 SOUND | Plays the sound whose name is the symbol of the second operand ([sound-list.md](sound-list.md)) | likely |
+| 59 PROFILE_CMD and others | Not looked into | unknown |
 
 Asked by name with 44: `SetMission` with the name of a world, then `SwitchMenu` goes there (likely: the order of the names and the film's way); `PlayMPEG` with a file of the disc
 (likely); `FlashPopup`, `ProfileHandler`, `MemcardHandler` and 66 more (names only).

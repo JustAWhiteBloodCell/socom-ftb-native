@@ -6,12 +6,12 @@
 #include <filesystem>
 #include <fstream>
 
-#include "audio/output.h"
 #include "menu.h"
 #include "overrides/open.h"
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "screen.h"
+#include "sounds.h"
 #include "user/directories.h"
 
 using namespace socom;
@@ -171,6 +171,7 @@ struct Menus {
 			// As for a new profile.
 			program.call("zanim_Play", "ResetCampaignData");
 		}
+		program.startMusic();
 		return session.open(state, options.movie);
 	}
 
@@ -289,56 +290,22 @@ struct Pictures {
 	}
 };
 
-// What is heard of the menus, if there is a device. Without one they go on quietly.
-struct Sounds {
-	audio::Player player;
-	std::optional<audio::Output> output;
-
-	Sounds(vfs::Tree &tree, bool wanted) {
-		if (!wanted) {
-			return;
-		}
-		for (const char *name : {"UI", "ECHO"}) {
-			if (auto bank = assets::loadSoundBank(tree, name)) {
-				player.add(std::make_shared<const formats::SoundBank>(std::move(*bank)));
-			} else {
-				std::fprintf(stderr, "%s\n", bank.error().message.c_str());
-			}
-		}
-		auto made = audio::Output::create();
-		if (!made) {
-			std::fprintf(stderr, "no sound: %s\n", made.error().c_str());
-			return;
-		}
-		output.emplace(std::move(*made));
-	}
-
-	void step(apps::MenuProgram &program) {
-		const auto asked = program.takeSounds();
-		if (!output) {
-			return;
-		}
-		const auto volume = program.get("uivar_SOUND_VOLUME");
-		const float part = volume ? static_cast<float>(std::clamp(ui::toNumber(*volume), 0.0, 100.0) / 100) : 1.0F;
-		for (const std::string &name : asked) {
-			player.play(name, part);
-		}
-		output->fill(player);
-	}
-
-	void stop() {
-		player.stop();
-		if (output) {
-			output->drop();
+// Plays what the menus have asked for, as loud as their options say.
+void hear(Menus &menus, apps::Sounds &sounds) {
+	const auto volume = [&](std::string_view name) {
+		const auto value = menus.program.get(name);
+		return value ? static_cast<float>(ui::toNumber(*value) / 100) : 1.0F;
+	};
+	sounds.setVolumes({volume("uivar_SOUND_VOLUME"), volume("uivar_MUSIC_VOLUME"), volume("uivar_DIALOG_VOLUME")});
+	for (const auto &[what, name] : menus.program.takeSounds()) {
+		switch (what) {
+		case apps::MenuProgram::Heard::What::Play: sounds.play(name); break;
+		case apps::MenuProgram::Heard::What::FadeAll: sounds.fade(); break;
+		case apps::MenuProgram::Heard::What::StopAll: sounds.stop(); break;
 		}
 	}
-
-	void tell() const {
-		for (const auto &[what, times] : player.undone()) {
-			std::printf("not heard: %s (%u)\n", what.c_str(), times);
-		}
-	}
-};
+	sounds.step();
+}
 
 int drawOne(Menus &menus, const assets::Screens &screens, const Options &options, Pictures pictures) {
 	std::vector<ui::Draw> draws;
@@ -348,6 +315,11 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 			return fail(drawn.error().message);
 		}
 		draws = std::move(*drawn);
+		for (const auto &[what, name] : menus.program.takeSounds()) {
+			if (options.list) {
+				std::printf("step %u: sound %08X%s\n", menus.step, name, what == apps::MenuProgram::Heard::What::Play ? "" : " (the end of all)");
+			}
+		}
 	}
 	const auto device = render::Device::create({});
 	if (!device) {
@@ -410,7 +382,7 @@ std::expected<bool, std::string> runMission(const std::string &directory, const 
 }
 
 // Until the player quits, which is nothing, or starts a mission.
-std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, Sounds &sounds) {
+std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, apps::Sounds &sounds) {
 	const Options &options = menus.options;
 	auto window = platform::Window::create("socom-me", {1440, 816}, options.fullscreen);
 	if (!window) {
@@ -484,7 +456,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				return started;
 			}
 		}
-		sounds.step(menus.program);
+		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
 		if (auto done = (*window)->present(*renderer, screen->scene(draws)); !done) {
 			return std::unexpected(done.error().message);
@@ -548,10 +520,10 @@ int main(int argc, char **argv) {
 		}
 	}
 	render::Settings settings = options->settings;
-	Sounds sounds(tree, options->sound);
+	apps::Sounds sounds(tree, options->sound, {"UI", "ECHO"});
 	for (;;) {
 		const auto started = play(menus, *screens, settings, {tree, *store}, sounds);
-		sounds.stop();
+		sounds.leave();
 		if (!started) {
 			return fail(started.error());
 		}

@@ -8,6 +8,7 @@
 #include <random>
 
 #include "audio/output.h"
+#include "formats/sound_list.h"
 
 using namespace socom;
 using Bytes = std::vector<std::byte>;
@@ -418,6 +419,226 @@ void testLimits() {
 	check(voices.tones() == 64, "nor tones");
 }
 
+class MemorySource final : public formats::Source {
+public:
+	explicit MemorySource(Bytes data) : data_(std::move(data)) {}
+	std::uint64_t size() const override { return data_.size(); }
+	std::expected<void, formats::Error> read(std::uint64_t offset, std::span<std::byte> out) override {
+		if (offset > data_.size() || out.size() > data_.size() - offset) {
+			return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, "outside"});
+		}
+		std::copy_n(data_.begin() + static_cast<std::ptrdiff_t>(offset), out.size(), out.begin());
+		return {};
+	}
+
+private:
+	Bytes data_;
+};
+
+void chunk(Bytes &out, const char *name, const Bytes &body) {
+	for (int i = 0; i < 4; ++i) {
+		out.push_back(static_cast<std::byte>(name[i]));
+	}
+	put32(out, static_cast<std::uint32_t>(body.size()));
+	out.insert(out.end(), body.begin(), body.end());
+}
+
+// A stream of frames, each of which is its own number all through.
+Bytes streamOf(std::uint32_t frames, std::uint32_t channels, std::uint32_t frameSize, std::optional<std::pair<std::uint32_t, std::uint32_t>> loop = {}, std::uint32_t skipped = 0) {
+	Bytes format, fact, sampler, data, body, out;
+	put32(format, channels << 16 | 0xFFFE);
+	put32(format, 44'100);
+	put32(format, 8000);
+	put32(format, frameSize);
+	put32(format, 0x08000022);
+	put32(format, 3);
+	for (const std::uint32_t word : {0xE923AABFu, 0x4471CB58u, 0xFAFF19A1u, 0x62CEE401u, 0x2E280001u, 0u, 0u}) {
+		put32(format, word);
+	}
+	put32(fact, frames * 2048);
+	put32(fact, skipped);
+	if (loop) {
+		for (const std::uint32_t word : {0u, 0u, 22676u, 60u, 0u, 0u, 0u, 1u, 24u, 0u, 0u, loop->first, loop->second, 0u, 0u}) {
+			put32(sampler, word);
+		}
+	}
+	for (std::uint32_t i = 0; i < frames; ++i) {
+		data.insert(data.end(), frameSize, static_cast<std::byte>(i));
+	}
+	for (const char c : {'W', 'A', 'V', 'E'}) {
+		body.push_back(static_cast<std::byte>(c));
+	}
+	chunk(body, "fmt ", format);
+	chunk(body, "fact", fact);
+	if (loop) {
+		chunk(body, "smpl", sampler);
+	}
+	chunk(body, "data", data);
+	chunk(out, "RIFF", body);
+	return out;
+}
+
+void testStreamFile() {
+	const Bytes good = streamOf(5, 2, 376, std::pair{2048u, 8191u}, 2048);
+	MemorySource source(good);
+	const auto stream = formats::parseSoundStream(source, 0, good.size());
+	check(stream && stream->channels == 2 && stream->frameSize == 376 && stream->frames == 5 && stream->skipped == 2048 && stream->dataAt == good.size() - 5 * 376, "a stream");
+	check(stream && stream->loop && stream->loop->begin == 1 && stream->loop->end == 4, "its loop, in frames");
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!formats::parseSoundStream(source, 0, size), "cut off");
+	}
+	check(!formats::parseSoundStream(source, 1, good.size()), "outside its source");
+	MemorySource none(streamOf(0, 2, 376)), three(streamOf(2, 3, 376)), large(streamOf(1, 1, 9000));
+	check(!formats::parseSoundStream(none, 0, none.size()) && !formats::parseSoundStream(three, 0, three.size()) && !formats::parseSoundStream(large, 0, large.size()), "refused");
+	std::mt19937 random(5);
+	for (int i = 0; i < 4000; ++i) {
+		Bytes changed = good;
+		for (int k = 0; k < 2; ++k) {
+			changed[random() % 190] = static_cast<std::byte>(random());
+		}
+		MemorySource odd(changed);
+		if (const auto out = formats::parseSoundStream(odd, 0, odd.size())) {
+			check(out->frames > 0 && out->dataAt + out->frames * out->frameSize <= odd.size() && (!out->loop || out->loop->end <= out->frames), "inside");
+		}
+	}
+}
+
+// Makes a frame's number, over 100, of it.
+class Numbers final : public audio::StreamDecoder {
+public:
+	std::expected<void, formats::Error> decode(std::span<const std::byte> frame, std::vector<float> &out) override {
+		if (frame[0] == std::byte{9}) {
+			return std::unexpected(formats::Error{formats::ErrorCode::Corrupt, "nine"});
+		}
+		out.resize(2 * formats::SoundStream::kFrameSamples, static_cast<float>(std::to_integer<int>(frame[0])) / 100);
+		return {};
+	}
+};
+
+void testStreams() {
+	const auto playing = [](audio::Streams &streams, MemorySource &source, float volume = 1) {
+		const auto stream = formats::parseSoundStream(source, 0, source.size());
+		streams.setVolume(1, volume);
+		check(stream && streams.play(source, *stream, 1, std::make_unique<Numbers>()), "plays");
+	};
+	const auto frames = [](audio::Streams &streams, std::size_t count) {
+		std::vector<int> out;
+		for (std::size_t i = 0; i < count; ++i) {
+			std::vector<float> buffer(2 * 2048);
+			streams.mix(buffer);
+			out.push_back(static_cast<int>(std::lround(buffer[2000] * 100)));
+		}
+		return out;
+	};
+	MemorySource plain(streamOf(4, 1, 100)), loops(streamOf(6, 2, 100, std::pair{2 * 2048u, 5 * 2048u - 1})), late(streamOf(5, 1, 100, {}, 2048)), broken(streamOf(12, 1, 100));
+	audio::Streams streams;
+	playing(streams, plain);
+	check(frames(streams, 5) == std::vector{0, 1, 2, 3, 0} && streams.playing() == 0, "to its end");
+	playing(streams, loops);
+	check(frames(streams, 10) == std::vector{0, 1, 2, 3, 4, 2, 3, 4, 2, 3} && streams.playing() == 1, "its loop, again and again");
+	streams.stop();
+	playing(streams, late);
+	check(frames(streams, 4) == std::vector{1, 2, 3, 4}, "without its start");
+	streams.stop();
+	playing(streams, broken, 0.5F);
+	check(frames(streams, 11) == std::vector{0, 1, 1, 2, 2, 3, 3, 4, 4, 0, 5} && streams.problems() == 1, "a frame that is broken is silent");
+	streams.stop();
+	playing(streams, loops);
+	playing(streams, loops);
+	check(streams.playing() == 1, "one that plays goes on");
+	MemorySource other(streamOf(6, 2, 100, std::pair{2 * 2048u, 5 * 2048u - 1}));
+	playing(streams, other);
+	check(frames(streams, 3)[2] == 4, "over each other");
+	streams.fade(4096);
+	const auto fading = frames(streams, 3);
+	check(fading[0] < 6 && fading[0] > 0 && fading[2] == 0 && streams.playing() == 0, "fades");
+	std::vector<std::unique_ptr<MemorySource>> many;
+	for (int i = 0; i < 20; ++i) {
+		many.push_back(std::make_unique<MemorySource>(streamOf(6, 2, 100)));
+		const auto stream = formats::parseSoundStream(*many.back(), 0, many.back()->size());
+		const auto done = streams.play(*many.back(), *stream, 0, std::make_unique<Numbers>());
+		check(done.has_value() == (i < 8), "no more than so many");
+	}
+}
+
+// Whatever the bytes are, the decoder that is built in is an error or makes sound.
+void testDecoder() {
+	MemorySource source(streamOf(3, 2, 376));
+	const auto stream = formats::parseSoundStream(source, 0, source.size());
+	if (!stream) {
+		check(false, "a stream");
+		return;
+	}
+	auto decoder = audio::StreamDecoder::create(*stream);
+	check(decoder.has_value() == (SOCOM_LIBAVCODEC != 0), "there is one if it is built in");
+	if (!decoder) {
+		audio::Streams streams;
+		check(!streams.play(source, *stream, 0) && streams.playing() == 0, "nothing plays without one");
+		return;
+	}
+	std::mt19937 random(3);
+	for (int i = 0; i < 300; ++i) {
+		std::vector<std::byte> frame(376);
+		std::ranges::generate(frame, [&] { return static_cast<std::byte>(random()); });
+		std::vector<float> out;
+		if ((*decoder)->decode(frame, out)) {
+			check(out.size() <= 2 * formats::SoundStream::kFrameSamples, "no more than a frame");
+		}
+	}
+	std::vector<float> out;
+	check(!(*decoder)->decode(std::vector<std::byte>(100), out), "a frame of another size");
+}
+
+Bytes listOf() {
+	Bytes out(0x60);
+	const auto word = [&](std::size_t at, std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	out.resize(0x60 + 40 + 16 + 3 * 32 + 64);
+	word(0x00, 4);
+	word(0x44, 0x60);
+	word(0x48, 2);
+	word(0x4C, 0x88);
+	out[0x60 + 9] = std::byte{0x20};
+	out[0x74 + 9] = std::byte{0x32};
+	const std::array<std::array<std::uint32_t, 5>, 4> rows{{{0x912A28, 1, 0, 0, 0x60}, {0x913148, 2, 77, 0, 0x60}, {0x913148, 3, 78, 0, 0x74}, {0x913840, 4, 0, 0, 0x74}}};
+	for (std::size_t i = 0; i < rows.size(); ++i) {
+		const std::size_t at = 0x98 + 32 * i;
+		word(0x88 + 4 * i, static_cast<std::uint32_t>(at));
+		for (std::size_t k = 0; k < 5; ++k) {
+			word(at + 4 * k, rows[i][k]);
+		}
+	}
+	const std::size_t choice = 0x98 + 96;
+	word(choice + 0x24, static_cast<std::uint32_t>(choice + 0x38));
+	word(choice + 0x28, static_cast<std::uint32_t>(choice + 0x40));
+	word(choice + 0x38, 0x98);
+	word(choice + 0x3C, 0xB8);
+	out.resize(choice + 0x44);
+	return out;
+}
+
+void testList() {
+	using Kind = formats::ListedSound::Kind;
+	using Part = formats::ListedSound::Part;
+	const Bytes good = listOf();
+	const auto list = formats::parseSoundList(good);
+	check(list && list->size() == 4 && list->at(1).kind == Kind::Bank && list->at(2).kind == Kind::Stream && list->at(2).file == 77 && list->at(2).part == Part::Music &&
+			  list->at(3).part == Part::Speech && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2},
+		  "a list of sounds" + (list ? std::string() : ": " + list.error().message));
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!formats::parseSoundList(std::span(good).first(size)), "cut off at " + std::to_string(size));
+	}
+	std::mt19937 random(9);
+	for (int i = 0; i < 4000; ++i) {
+		Bytes changed = good;
+		changed[random() % changed.size()] = static_cast<std::byte>(random());
+		(void)formats::parseSoundList(changed);
+	}
+}
+
 // Without a device of the system's.
 void testOutput() {
 	SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
@@ -427,11 +648,12 @@ void testOutput() {
 			check(false, "a device: " + output.error());
 			return;
 		}
+		audio::Streams streams;
 		audio::Player player;
 		player.add(parsed(bankOf({{".A", {{1, 0}}}}, {Tone{.lines = 2}})));
 		player.play(".A");
 		for (int i = 0; i < 50 && player.sounds() > 0; ++i) {
-			output->fill(player);
+			output->fill(player, streams);
 			SDL_Delay(5);
 		}
 		check(player.sounds() == 0 || player.tones() == 0, "what is queued is played");
@@ -452,6 +674,10 @@ int main() {
 	testTime();
 	testEnvelope();
 	testLimits();
+	testStreamFile();
+	testStreams();
+	testDecoder();
+	testList();
 	testOutput();
 	if (failures == 0) {
 		std::puts("sound: ok");

@@ -198,6 +198,11 @@ std::expected<formats::Texts, Error> loadTexts(vfs::Tree &tree) {
 	return std::unexpected(Error{ErrorCode::OutOfRange, "no table of texts on the disc"});
 }
 
+std::expected<formats::SoundList, Error> loadSoundList(vfs::Tree &tree) {
+	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "ZSND");
+	return entry ? formats::parseSoundList(*entry) : std::unexpected(entry.error());
+}
+
 std::expected<formats::SoundBank, Error> loadSoundBank(vfs::Tree &tree, std::string_view name) {
 	const std::string path = "PSP_GAME/USRDIR/RUN/SOUNDS/" + std::string(name) + ".BNK";
 	const auto file = tree.find(path);

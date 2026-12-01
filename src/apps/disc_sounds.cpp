@@ -5,6 +5,8 @@
 
 #include "assets/interface.h"
 #include "audio/player.h"
+#include "audio/stream_decoder.h"
+#include "formats/zar.h"
 
 using namespace socom;
 
@@ -20,6 +22,69 @@ float loudest(audio::Player &player, std::vector<float> &buffer) {
 		out = std::max(out, std::isfinite(value) ? std::abs(value) : 1000.0F);
 	}
 	return out;
+}
+
+// Reads the headers of all streams, and decodes the first frames of each if that is built in.
+std::uint32_t streams(vfs::Tree &tree) {
+	constexpr std::uint64_t kFrames = 12;
+	std::uint32_t files = 0, refused = 0, loops = 0, frames = 0, undecoded = 0, silent = 0, bad = 0;
+	const auto list = assets::loadSoundList(tree);
+	std::size_t listed = 0;
+	for (const char *path : {"PSP_GAME/USRDIR/RUN/SOUNDS/VAGSTORE.ZAR", "PSP_GAME/USRDIR/RUN/SOUNDS/VAGS_ENG.ZAR"}) {
+		const vfs::Entry *file = tree.find(path);
+		if (file == nullptr) {
+			continue;
+		}
+		formats::FileSource source(tree, *file);
+		const auto zar = formats::Zar::open(source);
+		if (!zar) {
+			std::printf("%s: %s\n", path, zar.error().message.c_str());
+			++refused;
+			continue;
+		}
+		for (const formats::ZarEntry &entry : zar->entries()) {
+			if (entry.name == "padding") {
+				continue;
+			}
+			++files;
+			const auto stream = formats::parseSoundStream(source, entry.offset, entry.size);
+			if (!stream) {
+				std::printf("%s: %s\n", entry.name.c_str(), stream.error().message.c_str());
+				++refused;
+				continue;
+			}
+			loops += stream->loop ? 1U : 0U;
+			const auto decoder = audio::StreamDecoder::create(*stream);
+			if (!decoder) {
+				continue;
+			}
+			std::vector<std::byte> frame(stream->frameSize);
+			std::vector<float> out;
+			std::uint32_t lost = 0;
+			for (std::uint64_t i = 0; i < std::min(stream->frames, kFrames); ++i) {
+				++frames;
+				lost += !source.read(stream->dataAt + i * stream->frameSize, frame) || !(*decoder)->decode(frame, out) ? 1U : 0U;
+			}
+			if (lost > 0) {
+				std::printf("%s: %u of its first frames are not decoded\n", entry.name.c_str(), lost);
+			}
+			undecoded += lost;
+			float loud = 0;
+			for (const float value : out) {
+				bad += std::isfinite(value) ? 0U : 1U;
+				loud = std::max(loud, std::abs(value));
+			}
+			silent += loud < 0.0001F ? 1U : 0U;
+		}
+	}
+	for (const auto &[name, sound] : list.value_or(formats::SoundList{})) {
+		listed += sound.kind == formats::ListedSound::Kind::Stream ? 1U : 0U;
+	}
+	std::printf("%u streams, %u refused, %u loop, %zu in the list; %u frames, %u not decoded; %u streams silent, %u samples not finite\n", files, refused, loops, listed, frames, undecoded,
+				silent, bad);
+	// Three files are damaged on the disc itself, docs/re/sound-list.md.
+	const bool many = refused > files / 100 || undecoded > frames / 100;
+	return bad + (many ? 1U : 0U) + (list ? 0U : 1U);
 }
 
 }  // namespace
@@ -83,5 +148,6 @@ int main(int argc, char **argv) {
 	for (const auto &[what, times] : undone) {
 		std::printf("  not done: %s (%u)\n", what.c_str(), times);
 	}
-	return banks == 0 || refused > 0 || bad > 0 ? 1 : 0;
+	const std::uint32_t wrong = argc == 2 ? streams(*tree) : 0;
+	return wrong > 0 || banks == 0 || refused > 0 || bad > 0 ? 1 : 0;
 }
