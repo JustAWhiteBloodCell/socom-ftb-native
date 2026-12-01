@@ -62,6 +62,13 @@ public:
 				return number(static_cast<double>(who->hidden));
 			}
 		}
+		if (name == "armory_maTotal1") {
+			return number(f.allStrikes);
+		}
+		// Its code sets it when the bar is full, which is never seen, as one is called then.
+		if (name == "valve_asCooldown") {
+			return number(f.calling < 0 ? 1 : 0);
+		}
 		if (name == "hudTacmap_titleText") {
 			return text(f.mission);
 		}
@@ -187,6 +194,12 @@ private:
 		if (what == "zoomtext") {
 			return std::format("x{:.1f}", f.zoom);
 		}
+		if (what == "asCurrentAmmo") {
+			return static_cast<double>(f.strikes);
+		}
+		if (what == "binocgauge") {
+			return static_cast<double>(std::clamp(f.calling, 0.0f, 1.0f));
+		}
 		const bool sight = f.view == View::Sight;
 		if (what == "zoomtype") {
 			return sight ? static_cast<double>(gaugeOf(f.zoom)) : 0.0;
@@ -243,7 +256,7 @@ std::vector<int> changes(const Facts &a, const Facts &b) {
 	if (either(&Who::posture)) {
 		out.push_back(kPosture);
 	}
-	if (a.zoom != b.zoom) {
+	if (a.zoom != b.zoom || a.strikes != b.strikes || a.calling != b.calling) {
 		out.push_back(kSight);
 	}
 	if (a.ammunition != b.ammunition) {

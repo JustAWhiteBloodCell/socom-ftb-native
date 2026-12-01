@@ -69,7 +69,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
-**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 37 of 37, for what is confirmed; the rest one run in PPSSPP, its script not kept:
+**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 41 of 41, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |
 |---|---|
@@ -95,12 +95,16 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | What was bought stays so after leaving the mission's lobby and coming back, but the loadout is the default one again | one-off |
 | "Locked" is said of equipment that costs something and was not bought; bought, it is gone | one-off, one item |
 | Whether what was bought is kept with the profile and after a mission | not measured; a text of the disc speaks of all such weapons as unlocked for good, so likely |
-| Air strikes: in their place, up makes it one more, and confirming takes 200; as many as there are stay to be seen | one-off |
-| An air strike costs 200 and a supply drop 100; one of each is there | one-off |
+| **Air strikes**: in their place, after Cross, up makes it one more and down one less, from 0 to 3, and at once takes or gives back 200, also for the one that was there; nothing is asked. With less than 200 there is no more. Supply drops the same, from 0 to 1, for 100. Select leaves them | confirmed |
+| They stay after leaving the lobby and coming back | one-off, with 0 and with 3 |
+| The numbers are in RAM at 08D187BC (strikes) and 08D187C4 (drops), in missions too | the first by its values 0 to 3, the second by its value 1: one-off |
+| A mission begins with the number that was bought: 3 of 3 through the binoculars | one-off |
+| **After a mission**: lost, or left by the pause menu, the number is what it was, also when one was called; won, it is what was not called | lost and left one-off, each with and without a call; won one-off: 3 written into the word, one of the one in the mission called, 0 afterwards. Without a call none was run |
+| What the texts of an air strike and a supply drop say they cost is word 4 of their records (E1856357, D5C21B52) | static, as shown |
 
 **In the engine** the player chooses by these rules, and buys (seen in the real movies; `tests/armory_test.cpp`). Left out, as a mission here does nothing with it: what launches and is laid, the class of the laser, the thermal scope, the two of the third
-list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes, and air strikes and supply
-drops, cannot be chosen. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
+list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes and supply drops cannot be
+chosen. Air strikes are bought and spent as above; after a mission that is played again or made up, which were not measured, as after another. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
 
 ## After a mission
 

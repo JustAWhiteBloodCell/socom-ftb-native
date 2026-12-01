@@ -14,7 +14,7 @@ namespace socom::apps {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
-constexpr std::uint32_t kVersion = 4, kFirstVersion = 1;  // the first had neither equity nor place, the second no name, the third nothing that was bought
+constexpr std::uint32_t kVersion = 5, kFirstVersion = 1;  // the first had neither equity nor place, the second no name, the third nothing that was bought, the fourth no strikes
 constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
 
@@ -114,6 +114,7 @@ std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string 
 	for (const std::uint32_t name : campaign.bought) {
 		put(out, name, 4);
 	}
+	put(out, campaign.strikes, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -165,6 +166,11 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 			in.good = in.good && (out.bought.empty() || *out.bought.rbegin() < name);
 			out.bought.insert(name);
 		}
+	}
+	constexpr std::uint64_t kStrikes = 5;
+	if (version >= kStrikes) {
+		out.strikes = static_cast<std::uint8_t>(in.number(1));
+		in.good = in.good && out.strikes <= Campaign::kMostStrikes;
 	}
 	if (!in.good || !in.atEnd()) {
 		return std::unexpected("damaged");
@@ -285,13 +291,13 @@ std::expected<void, std::string> deleteSaved(const std::filesystem::path &file) 
 
 namespace {
 
-constexpr std::string_view kResult = "socom-me mission result 1\nequity ";
+constexpr std::string_view kResult = "socom-me mission result 2\nequity ", kResultStrikes = "\nstrikes ";
 
 }  // namespace
 
 std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result) {
 	std::ofstream out(file, std::ios::binary);
-	out << kResult << result.equity << '\n';
+	out << kResult << result.equity << kResultStrikes << int{result.strikes} << '\n';
 	return out.flush() ? std::expected<void, std::string>{} : std::unexpected("cannot write " + file.string());
 }
 
@@ -305,8 +311,16 @@ std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 	}
 	text = text.substr(kResult.size(), text.size() - kResult.size() - 1);
 	MissionResult out;
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out.equity);
-	return error == std::errc{} && end == text.data() + text.size() && out.equity <= kMostEquity ? std::optional(out) : std::nullopt;
+	const std::size_t at = text.find(kResultStrikes);
+	if (at == std::string_view::npos) {
+		return std::nullopt;
+	}
+	const auto number = [](std::string_view digits, auto &value) {
+		const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+		return error == std::errc{} && end == digits.data() + digits.size();
+	};
+	const bool good = number(text.substr(0, at), out.equity) && number(text.substr(at + kResultStrikes.size()), out.strikes);
+	return good && out.equity <= kMostEquity && out.strikes <= Campaign::kMostStrikes ? std::optional(out) : std::nullopt;
 }
 
 }  // namespace socom::apps

@@ -91,7 +91,7 @@ MovieDef team() {
 formats::MovieLibrary library() {
 	auto parsed = formats::parseMovies(built::library({film("spinfobox", kBox), film("actions", {"hudAction_desc1", "hudAction_actionBack1", "hudAction_actionBack2"}),
 													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("weaponselection", {"hudWeaponSel_primaryWeaponName", "hudWeaponSel_secAmmoCount", "hudWeaponSel_equip1Name", "hudWeaponSel_e2AmmoCount", "hudWeaponSel_e3Enabled", "hudWeaponSel_current", "hudWeaponSel_primMode", "hudWeaponSel_mp"}),
-													   film("scopes", {"hudScopes_zoomtext", "hudScopes_rangetext", "hudScopes_type", "hudScopes_digicam", "hudScopes_zoomtype"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
+													   film("scopes", {"hudScopes_zoomtext", "hudScopes_rangetext", "hudScopes_type", "hudScopes_digicam", "hudScopes_zoomtype", "hudScopes_asCurrentAmmo", "hudScopes_binocgauge", "armory_maTotal1", "valve_asCooldown"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
 	check(parsed.has_value(), "movies");
 	return parsed ? std::move(*parsed) : formats::MovieLibrary{};
 }
@@ -196,6 +196,15 @@ void testViews() {
 	facts.photo = true;
 	(void)made->step(state, facts);
 	check(state.movies.size() == 1 && variable("hudScopes_zoomtext") == "x6.0" && variable("hudScopes_rangetext") == "12.5m" && variable("hudScopes_type") == "1" && variable("hudScopes_digicam") == "1", "through the binoculars");
+	check(variable("hudScopes_asCurrentAmmo") == "0" && variable("armory_maTotal1") == "0", "nothing to call");
+	for (const auto &[left, calling, gauge, cooling] : {std::tuple{3, 0.0f, "0", "0"}, {3, 0.5f, "0.5", "0"}, {2, -5.0f, "0", "1"}, {2, 7.0f, "1", "0"}}) {
+		facts.strikes = left;
+		facts.allStrikes = 3;
+		facts.calling = calling;
+		Hud::show(state, hud::Page::Playing, facts);
+		(void)made->step(state, facts);
+		check(variable("hudScopes_asCurrentAmmo") == std::to_string(left) && variable("armory_maTotal1") == "3" && variable("hudScopes_binocgauge") == gauge && variable("valve_asCooldown") == cooling, "what is called");
+	}
 	facts.view = hud::View::Usual;
 	(void)made->step(state, facts);
 	check(state.movies.size() == 3, "and back");

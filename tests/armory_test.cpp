@@ -171,6 +171,42 @@ void testBuying() {
 	check(armoryText("primaryWeaponName") == "DEAR" && armoryText("primCost").empty(), "what was bought costs nothing");
 	program.resume(kept);
 	check(program.items().empty() && program.campaign().bought == kept.bought, "the next time");
+	// Strikes, which cost and give back at once.
+	constexpr std::uint32_t kStrike = 0xE1856357;
+	assets::Armory struck = armory;
+	struck.firearms.weapons.emplace_back();
+	struck.firearms.weapons.back().name = kStrike;
+	struck.firearms.weapons.back().cost = 200;
+	MenuProgram caller({&scripts, nullptr, &cards, &*texts, &teams, nullptr, &struck});
+	apps::Campaign rich = kept;
+	rich.equity = 450;
+	caller.resume(rich);
+	caller.call("OpsMap_SetMission", "One 0");
+	const auto call = [&](double who, double place, double way) {
+		caller.set("valve_UiCharSet", who);
+		caller.set("valve_ArmorySelIdx", place);
+		caller.set("valve_ArmorySelDir", way);
+		caller.call("armory_UpdateArmory", "");
+		return std::pair{int{caller.strikes()}, ui::toNumber(*caller.get("game_playerCE"))};
+	};
+	check(call(1, 11, 2) == std::pair{1, 450.0} && ui::toText(*caller.get("armory_maTotal1")) == "1" && ui::toText(*caller.get("armory_maCost1")) == "200", "one is there");
+	check(call(1, 11, 1) == std::pair{2, 250.0} && call(1, 11, 1) == std::pair{3, 50.0} && call(1, 11, 1) == std::pair{3, 50.0}, "no more than three");
+	check(call(1, 11, 0) == std::pair{2, 250.0} && call(1, 11, 0) == std::pair{1, 450.0} && call(1, 11, 0) == std::pair{0, 650.0} && call(1, 11, 0) == std::pair{0, 650.0}, "given back, also the one that was there");
+	check(call(1, 11, 1) == std::pair{1, 450.0} && call(2, 11, 1).first == 1 && call(1, 12, 1).first == 1 && call(1, 11, 2).first == 1, "only so");
+	check(call(1, 11, 1).first == 2 && call(1, 11, 1) == std::pair{3, 50.0} && ui::toText(*caller.get("armory_maTotal1")) == "3" && caller.campaign().strikes == 3, "stay");
+	ui::SessionState open;
+	for (const auto how : {MenuProgram::Over::Lost, MenuProgram::Over::Left}) {
+		caller.finish(how, open, 0, std::uint8_t{0});
+		check(caller.strikes() == 3, "also when it is not won");
+	}
+	caller.finish(MenuProgram::Over::Won, open, 0);
+	check(caller.strikes() == 3, "or nothing is known of it");
+	caller.finish(MenuProgram::Over::Won, open, 0, std::uint8_t{1});
+	check(caller.strikes() == 1, "won, what was not called is left");
+	caller.finish(MenuProgram::Over::Won, open, 0, std::uint8_t{9});
+	check(caller.strikes() == 3, "no more than there can be");
+	caller.resume({});
+	check(call(1, 11, 1) == std::pair{1, 0.0}, "not without equity");
 	MenuProgram none({&scripts, nullptr, &cards, &*texts, &teams, nullptr});
 	none.resume(kept);
 	none.call("OpsMap_SetMission", "One 0");

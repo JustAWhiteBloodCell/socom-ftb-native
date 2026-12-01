@@ -174,6 +174,26 @@ def main(disc, directory):
         claims.check(all(before[FIRST[k]] != other[FIRST[k]] for k in ("primary", 0, 1)) and other[FIRST[0]] == other[FIRST[1]], "with another primary both its attachments are empty")
         claims.check(all(before[FIRST[k]] == after[FIRST[k]] for k in FIRST), "Select puts back what was there at first")
 
+        for equity, name, where, way, most, price in ((1000, "strikes", (480, 4180), ("up",), 3, 200), (150, "strikes", (480, 4180), ("up",), 1, 200), (1000, "drops", (4020, 4180), ("up", "right"), 1, 100)):
+            put(equity, 0)
+            tap(*way, wait=900_000)
+            tap("cross", wait=900_000)
+            seen = [(int(shown()[where]), int(shown()[CE]))]
+            for button in ["up"] * 4 + ["down"] * 5:
+                tap(button)
+                now = shown()
+                seen.append((int(now[where]), int(now[CE])))
+            numbers = list(range(1, most + 1)) + [most] * (5 - most) + list(range(most - 1, -1, -1))
+            numbers += [0] * (10 - len(numbers))
+            claims.check(seen == [(n, equity - price * (n - 1)) for n in numbers], f"{name} with {equity}: up and down change them from 0 to {most}, each takes or gives {price}: {seen}")
+        put(1000, 0)
+        tap("up", wait=900_000)
+        tap("cross", wait=900_000)
+        tap("up")
+        bought = shown()[(480, 4180)]
+        tap("select", wait=1_500_000)
+        claims.check(bought == "2" and shown()[(480, 4180)] == "2", "Select does not change how many strikes there are")
+
         def teammate(slot):
             psp.load(saved.with_name("team.ppst"))
             psp.client.call("input.buttons.send", buttons=dict.fromkeys(BUTTONS, False))

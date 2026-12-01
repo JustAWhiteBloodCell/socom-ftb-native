@@ -31,6 +31,8 @@ struct Campaign {
 	std::string name;                                  // of the profile
 	std::set<std::uint32_t> bought;                    // with command equity: names of weapons and attachments
 	static constexpr std::size_t kMostBought = 1024;
+	static constexpr std::uint8_t kMostStrikes = 3;
+	std::uint8_t strikes = 1;                          // air strikes for a mission
 	bool operator==(const Campaign &) const = default;
 };
 
@@ -58,6 +60,7 @@ struct Campaign {
 // What a mission hands back to the menus when it ends, besides how.
 struct MissionResult {
 	std::uint32_t equity = 0;  // that was earned
+	std::uint8_t strikes = 0;  // that were not called
 	bool operator==(const MissionResult &) const = default;
 };
 [[nodiscard]] std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result);

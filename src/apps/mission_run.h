@@ -39,6 +39,7 @@ struct MissionOptions {
 	std::optional<std::array<float, 4>> at;
 	std::optional<std::uint64_t> seed = 1;
 	std::vector<std::uint32_t> items;  // that the player takes, by names; none: what the mission gives
+	std::uint8_t strikes = 1;  // that can be called at most
 	bool dynamic = false;  // one that is made up by the seed, in place of the story's
 	render::Settings settings = render::Settings::enhanced();
 	overrides::Choice files;

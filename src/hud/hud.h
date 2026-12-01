@@ -75,6 +75,8 @@ struct Facts {
 	float zoom = 1;      // how many times, of the binoculars or a scope
 	std::string range;   // to what is in the middle of them
 	bool photo = false;  // whether one can be taken
+	int strikes = 0, allStrikes = 0;  // that can be called, and could at first
+	float calling = 0;   // how far the button for one has been held, of 1; below 0 until it can be again
 	float yaw = 0;       // of the player, from +z to +x
 	std::array<float, 2> at{};  // x and z of the player
 	std::string mission;

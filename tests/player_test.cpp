@@ -110,7 +110,9 @@ void testOpcodes() {
 	text("divide", "0.4", [](Code &c) { c.push("2").push("5").op(0x0D); });
 	text("divide by 0", "0", [](Code &c) { c.push("2").push(0).op(0x0D); });
 	text("equal numbers", "1", [](Code &c) { c.push("2.0").push(2).op(0x0E); });
-	text("text is 0", "1", [](Code &c) { c.push("abc").push(0).op(0x0E); });
+	text("text is not 0", "0", [](Code &c) { c.push("abc").push(0).op(0x0E); });
+	text("nor 0 text", "0", [](Code &c) { c.push(0).push("abc").op(0x0E); });
+	text("nothing is 0", "1", [](Code &c) { c.push("").push(0).op(0x0E); });
 	text("less", "1", [](Code &c) { c.push(2).push("10").op(0x0F); });
 	text("not less", "0", [](Code &c) { c.push(2).push(2).op(0x0F); });
 	text("and", "0", [](Code &c) { c.push(2).push(0).op(0x10); });

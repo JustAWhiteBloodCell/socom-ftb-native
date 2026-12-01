@@ -41,6 +41,7 @@ public:
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change
 		sim::Offer offer;       // what can be done here by hand
+		int strikes = 0;        // that could be called at first
 		std::uint32_t placeText = 0;  // what else the teammate can do there than plant, by the hash of its words
 	};
 	// One step of 1/60 s.

@@ -235,14 +235,16 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	}
 }
 
-void MenuProgram::finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity) {
+void MenuProgram::finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity, std::optional<std::uint8_t> strikes) {
 	constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 	earned_.reset();
 	if (how == Over::Won && equity && !list_.open) {
 		earned_ = std::min(*equity, kMostEquity - equity_);
 		equity_ += *earned_;
 	}
-
+	if (how == Over::Won && strikes) {
+		strikes_ = std::min(*strikes, Campaign::kMostStrikes);
+	}
 	const auto mission = map_.missions.find(chosen());
 	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
 	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
@@ -260,6 +262,7 @@ Campaign MenuProgram::campaign() const {
 	out.regions = regions_;
 	out.equity = equity_;
 	out.bought = bought_;
+	out.strikes = strikes_;
 	out.place = map_.now;
 	if (const auto name = values_.find(kProfileName); name != values_.end()) {
 		out.name = ui::toText(name->second).substr(0, Campaign::kLongestName);
@@ -282,6 +285,7 @@ void MenuProgram::resume(const Campaign &campaign) {
 	list_ = {};
 	equity_ = campaign.equity;
 	bought_ = campaign.bought;
+	strikes_ = campaign.strikes;
 	chosen_.reset();
 	map_.now = map_.before = campaign.place;
 	values_.insert_or_assign(std::string(kProfileName), campaign.name);
@@ -672,6 +676,9 @@ bool MenuProgram::callArmory(std::string_view command, std::string_view argument
 	constexpr std::uint32_t kPlayer = 1;
 	const formats::MissionCard *mission = card();
 	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
+	if (command == "armory_UpdateArmory" && changeStrikes(who)) {
+		return true;
+	}
 	const assets::Loadout *has = loadout(who);
 	if (has == nullptr || worlds_.texts == nullptr) {
 		return false;
@@ -709,6 +716,27 @@ bool MenuProgram::callArmory(std::string_view command, std::string_view argument
 	chosen_ = {mission->mission, next};
 	showLoadout(next);
 	return true;
+}
+
+bool MenuProgram::changeStrikes(std::uint32_t who) {
+	constexpr std::uint32_t kPlayer = 1, kStrikes = 11, kLess = 0, kMore = 1, kMostEquity = 0xFFFFFF;
+	const auto strike = worlds_.armory != nullptr ? choiceOf(*worlds_.armory, formats::nameHash("AIRSTRIKE")) : std::nullopt;
+	if (!strike) {
+		return false;
+	}
+	const std::uint32_t way = scripts_.variable(formats::nameHash("ArmorySelDir"));
+	const bool there = who == kPlayer && scripts_.variable(formats::nameHash("ArmorySelIdx")) == kStrikes;
+	if (there && way == kMore && strikes_ < Campaign::kMostStrikes && strike->cost <= equity_) {
+		equity_ -= strike->cost;
+		++strikes_;
+	} else if (there && way == kLess && strikes_ > 0 && strike->cost <= kMostEquity - equity_) {
+		equity_ += strike->cost;
+		--strikes_;
+	}
+	values_.insert_or_assign("armory_maTotal1", std::to_string(strikes_));
+	values_.insert_or_assign("armory_maCost1", std::to_string(strike->cost));
+	// What else is shown is for who comes after.
+	return there && (way == kMore || way == kLess);
 }
 
 std::vector<std::uint32_t> MenuProgram::items() const {

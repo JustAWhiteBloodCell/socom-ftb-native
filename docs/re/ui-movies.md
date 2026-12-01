@@ -88,7 +88,7 @@ The others on the disc: 6, 7, 0A to 0F, 10 to 15, 17, 18, 1C, 1D, 20 to 23, 26, 
 its meanings (play, stop, arithmetic, compare, get and set variable, properties) gives sensible programs. The engine runs them so, and seven movies
 play as in PPSSPP ([ui-menus.md](ui-menus.md)), which confirms those that these use; not each was tested alone.
 
-Not as in SWF 4, **a text that is no number is true if it has letters**, and 0E compares two such texts as texts (likely: the armory's movie asks `selectionSuffix` for being there and for being one of its words, and with SWF 4's numbers every two words are the same and none is there, so no item could be changed; in the game it can).
+Not as in SWF 4, **a text that is no number is true if it has letters**, and 0E takes one that has letters as equal to the same text only, and to no number, while nothing is 0 (likely: the armory's movie asks `selectionSuffix` for being there and for being one of its words, and with SWF 4's numbers every two words are the same and none is there, so no item could be changed; and with 0 for a slot that has no such word it asks whether that is one of the words, and where it is, strikes could not be changed. In the game both can).
 
 ## Meshes
 

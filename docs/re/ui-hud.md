@@ -161,7 +161,7 @@ The engine says 3589549D for a charge, which is ours.
 | At 1.01 times all is as usual | one-off, a picture |
 | The pictures in the boxes, and that of what was chosen over the ammunition, are no movie's | not looked for; the engine has neither |
 | While Cross is held with a grenade, squares along where it will go, from orange and hollow to one full and red at its end; `n` times and the name in place of the ammunition | one-off, pictures; the engine's squares are like them by eye, along the way that the simulation would have it fly |
-| Airstrikes and supply drops: `_asCurrentAmmo`, `_sdCurrentAmmo`, `valve_asCooldown`, `valve_sdCooldown` | from the movie; the engine has none of them |
+| Airstrikes and supply drops: `_asCurrentAmmo` and `armory_maTotal1` are how many are left and were, `_binocgauge` how far Cross has been held, 0 to 1; `_sdCurrentAmmo`, `armory_maTotal2`, `_SDgauge` the same of drops. With none left its line is dark. `valve_asCooldown` at 1 plays the bar of waiting; the movie sets it itself when the bar is full | the numbers and bar by the engine's pictures, as the game's by eye with 1 and 0 of 1 and half a bar; waiting with more left from the movie only. The engine sets `valve_asCooldown` while one cannot be called, and has no drops |
 
 ## How movies are told
 

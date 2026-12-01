@@ -52,6 +52,8 @@ public:
 	std::optional<std::uint64_t> dynamic() const { return dynamic_; }
 	// What the player takes into it, as names, if that is not what it gives.
 	std::vector<std::uint32_t> items() const;
+	// And how many air strikes.
+	std::uint8_t strikes() const { return strikes_; }
 	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
 	struct Heard {
 		enum class What : std::uint8_t { Play, FadeAll, StopAll };
@@ -80,7 +82,8 @@ public:
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
 	// equity: the command equity that was earned, if that is known. It counts when the mission is won, and not when it was played again.
-	void finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity = std::nullopt);
+	// strikes: how many of the player's were not called. One that is won leaves no others.
+	void finish(Over how, ui::SessionState &menus, std::optional<std::uint32_t> equity = std::nullopt, std::optional<std::uint8_t> strikes = std::nullopt);
 	// What stays, and what has stayed.
 	Campaign campaign() const;
 	void resume(const Campaign &campaign);
@@ -120,6 +123,8 @@ private:
 	std::optional<ui::Value> getEntry(std::string_view what) const;
 	bool callEntry(std::string_view command, std::string_view argument);
 	bool callArmory(std::string_view command, std::string_view argument);
+	// One more or less, if that is what was asked, and how many there are.
+	bool changeStrikes(std::uint32_t who);
 	void showLoadout(const assets::Loadout &has);
 	// Of one of the team in the mission that is chosen, from 1.
 	const assets::Loadout *loadout(std::uint32_t who) const;
@@ -142,6 +147,7 @@ private:
 	mutable List list_;  // reading the next or the one before chooses it, as its movie does
 	std::uint32_t equity_ = 0;
 	std::set<std::uint32_t> bought_;
+	std::uint8_t strikes_ = Campaign{}.strikes;
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::optional<std::uint32_t> earned_;  // in the last mission
 	bool refused_ = false;  // a mission that is not there was started

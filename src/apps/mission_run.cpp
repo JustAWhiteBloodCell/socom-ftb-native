@@ -271,6 +271,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			std::fprintf(stderr, "no sounds: %s\n", (!has ? has.error() : shown.error()).message.c_str());
 		}
 	}
+	state.called.strikes = options.strikes;
 	const sim::State beginning = state;
 	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);
@@ -348,7 +349,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const std::uint32_t place = mate == state.people.end() ? 0 : sim::plantable(ground, story, state);
 		const auto usable = std::ranges::find(story.usables, place, &formats::Usable::node);
 		const std::uint32_t placeText = place != 0 && usable != story.usables.end() ? usable->text : 0;
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, place != 0, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer, placeText}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, place != 0, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer, options.strikes, placeText}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}
@@ -911,7 +912,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (sim::over(state)) {
 			std::printf("mission won\n");
 			if (const auto equity = sim::earned(state); equity && !result.empty()) {
-				if (const auto done = apps::writeResult(result, {*equity}); !done) {
+				if (const auto done = apps::writeResult(result, {*equity, std::min(state.called.strikes, apps::Campaign::kMostStrikes)}); !done) {
 					std::fprintf(stderr, "%s\n", done.error().c_str());
 				}
 			}

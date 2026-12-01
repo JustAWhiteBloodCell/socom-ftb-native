@@ -196,7 +196,9 @@ private:
 
 	bool binary(std::uint8_t op) {
 		const Value second = pop(), first = pop();
-		if (op == kEquals && isWord(first) && isWord(second)) {
+		// A word is no number, but nothing is 0.
+		const auto letters = [](const Value &value) { return isWord(value) && !std::get<std::string>(value).empty(); };
+		if (op == kEquals && (letters(first) || letters(second))) {
 			return push(truth(toText(first) == toText(second)));
 		}
 		const double b = toNumber(second), a = toNumber(first);
