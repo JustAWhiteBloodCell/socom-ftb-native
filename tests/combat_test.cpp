@@ -923,6 +923,47 @@ void testPath() {
 	check(throwPath(ground, player).empty(), "not the dead");
 }
 
+void testDazzling() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.grenades[1] = {9, 0, 150, 3, 0, 2, true};
+	arsenal.falls.push_back({kCowers, 5.2f, {{0, 0}, {0, 0}}});
+	const auto after = [&](float away, float yaw, auto change) {
+		State state = scene(ground, arsenal, 130, kEnemy, 0);
+		state.people[0].position = {state.player.position[0], 0, state.player.position[2] + 40};
+		state.player.yaw = yaw;
+		change(state);
+		state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + away}, {}, rules::kStep / 2}};
+		step(ground, arsenal, state, {});
+		return state;
+	};
+	const auto same = [](State &) {};
+	const State near = after(20, 0, same), far = after(120, 0, same), behind = after(20, rules::kHalfTurn, same);
+	check(near.player.dazzle > far.player.dazzle && far.player.dazzle > 0.5f && behind.player.dazzle < near.player.dazzle * 0.6f, "the player, less when far or looking away");
+	check(after(160, 0, same).player.dazzle == 0 && near.player.health == 1 && near.blasts.empty(), "not beyond, and it hurts nobody");
+	check(near.people[0].flinch == kCowers && close(near.people[0].reels, rules::kCowering, 0.05f) && near.people[0].health == 1, "an enemy cowers");
+	check(after(20, 0, [](State &s) { s.people[0].asleep = true; }).people[0].reels == 0 && after(20, 0, [](State &s) { s.people[0].surrendered = true; }).people[0].reels == 0, "not who sleeps or gave up");
+	int given = 0;
+	for (std::uint64_t i = 1; i <= 40; ++i) {
+		given += after(20, 0, [&](State &s) { s.people[0].mind.alarmed = true; s.random = i * 0x9E3779B97F4A7C15; }).people[0].surrendered ? 1 : 0;
+	}
+	check(given > 8 && given < 32, "some who fight give up");
+	State state = near;
+	for (int i = 0; i < 400; ++i) {
+		step(ground, arsenal, state, {});
+	}
+	check(state.player.dazzle == 0 && state.people[0].flinch == 0, "and it passes");
+	// How long until it goes off is its own.
+	State thrown = scene(ground, arsenal, 130, kEnemy, 0);
+	thrown.player.hands = Hands::OtherGrenade;
+	thrown.player.grenades = {3, 3};
+	Input hold;
+	hold.fire = true;
+	run(ground, arsenal, thrown, hold, 10);
+	run(ground, arsenal, thrown, {}, 3);
+	check(thrown.thrown.size() == 1 && thrown.thrown[0].left < 2 && thrown.thrown[0].left > 1.8f, "its fuse");
+}
+
 void testFlinches() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1058,6 +1099,7 @@ void testFalls() {
 int main() {
 	testFalls();
 	testFlinches();
+	testDazzling();
 	testPath();
 	testFiring();
 	testModes();

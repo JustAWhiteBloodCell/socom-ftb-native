@@ -31,6 +31,8 @@ struct Arsenal {
 		float radius = 0;
 		std::uint8_t count = 0;
 		std::uint32_t text = 0;  // what it is called
+		float fuse = 0;          // how long until it goes off
+		bool dazzles = false;    // instead
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -63,6 +65,8 @@ inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 39
 
 // Those that hits on heads and limbs have people do who stand.
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
+// Of whom a grenade dazzles.
+inline constexpr std::uint16_t kCowers = 292;
 
 // What a hit that has not killed has someone do, but the teammate.
 void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random);

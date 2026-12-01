@@ -44,6 +44,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	numbers.insert(sim::kFalls.begin(), sim::kFalls.end());
 	numbers.insert(sim::kFallsOfHead.begin(), sim::kFallsOfHead.end());
 	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
+	numbers.insert(sim::kCowers);
 	numbers.insert(sim::kFlinches.begin(), sim::kFlinches.end());
 	numbers.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
 	for (const std::uint16_t number : numbers) {

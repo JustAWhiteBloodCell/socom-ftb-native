@@ -51,7 +51,9 @@ Bytes make() {
 		put(out, at + 0x190, 0xB0 + i);
 		put(out, at + 0x194, at);
 		put(out, at + 0x1A8, 0x00C80000 | (400 + 100 * i));
-		put(out, at + 0x198, (110 + i) << 16 | 700);
+		put(out, at + 0x198, 0xF689FFABu);
+		put(out, at + 0x19C, (110 + i) << 16 | 700);
+		put(out, at + 0x1B0, 0x27100000u | 2500);
 	}
 	put(out, kWeapon + 0x190, 0xAAu);
 	put(out, kWeapon + 0x194, kWeapon);
@@ -81,7 +83,7 @@ void testGood() {
 	if (!read) {
 		return;
 	}
-	check(read->ammunition.size() == 2 && read->ammunition[1].name == 0xB1 && close(read->ammunition[0].damage, 0.4f) && close(read->ammunition[1].damage, 0.5f) && close(read->ammunition[0].blast, 0.7f) && close(read->ammunition[1].radius, 111), "ammunition");
+	check(read->ammunition.size() == 2 && read->ammunition[1].name == 0xB1 && close(read->ammunition[0].damage, 0.4f) && close(read->ammunition[1].damage, 0.5f) && close(read->ammunition[0].blast, 0.7f) && close(read->ammunition[1].radius, 111) && close(read->ammunition[0].fuse, 2.5f), "ammunition");
 	check(read->weapons.size() == 1, "one weapon");
 	const formats::Firearm &w = read->weapons.front();
 	check(w.name == 0xAA && w.sort == 0xCC && w.ammunition == 1 && close(w.damage, 2.5f) && w.magazines == 10 && w.rounds == 31 && w.text == 0xEE, "what it takes");

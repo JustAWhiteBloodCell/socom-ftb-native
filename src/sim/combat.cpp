@@ -378,8 +378,37 @@ void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 	}
 }
 
+// Whoever sees it go off: the player for a while, others cower, and some of those who fight give up.
+void dazzle(const Ground &ground, const Arsenal &arsenal, State &state, const Arsenal::Grenade &grenade, const Vector &at) {
+	const Vector from{at[0], at[1] + 1, at[2]};
+	const auto reached = [&](const Vector &head) { return length(minus(head, from)) <= grenade.radius && ground.open(from, head) >= 1; };
+	Player &player = state.player;
+	const Vector head{player.position[0], player.position[1] + eyeHeight(player), player.position[2]};
+	if (player.health > 0 && reached(head)) {
+		const float off = std::abs(std::remainder(std::atan2(at[0] - head[0], at[2] - head[2]) - player.yaw, 2 * rules::kHalfTurn));
+		const float white = rules::kDazzle - rules::kDazzleLess * length(minus(head, from));
+		player.dazzle = std::clamp(std::max(player.dazzle, off < rules::kHalfTurn / 2 ? white : white * rules::kDazzleAway), 0.0f, rules::kMostDazzle);
+	}
+	for (Person &person : state.people) {
+		if (!hostile(arsenal, person) || person.restrained || person.surrendered || !there(arsenal, player, person) || !reached(chestOf(person))) {
+			continue;
+		}
+		if (person.mind.alarmed && chance(state.random) < rules::kGivesUp) {
+			person.surrendered = true;
+			continue;
+		}
+		person.reels = rules::kCowering;
+		person.flinched = 0;
+		person.flinch = std::ranges::contains(arsenal.falls, kCowers, &Arsenal::Fall::clip) ? kCowers : std::uint16_t{0};
+	}
+}
+
 void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
 	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
+	if (grenade.dazzles) {
+		dazzle(ground, arsenal, state, grenade, one.position);
+		return;
+	}
 	state.blasts.push_back(one.position);
 	for (Person &person : state.people) {
 		const Arsenal::Body *body = bodyOf(arsenal, person);
@@ -452,14 +481,15 @@ Thrown leaving(const Player &player, std::uint8_t sort) {
 	return one;
 }
 
-void throwOne(State &state) {
+void throwOne(const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const std::uint8_t sort = player.hands == Hands::Grenade ? 0 : 1;
 	if (player.grenades[sort] == 0 || state.thrown.size() >= kMostThrown) {
 		return;
 	}
 	--player.grenades[sort];
-	const Thrown one = leaving(player, sort);
+	Thrown one = leaving(player, sort);
+	one.left = arsenal.grenades[sort].fuse > 0 ? arsenal.grenades[sort].fuse : rules::kFuse;
 	player.threw = rules::kThrowing[of(player.stance)];
 	state.thrown.push_back(one);
 	if (player.grenades[sort] == 0) {
@@ -552,8 +582,9 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		const int all = found->magazines * found->rounds;
 		if (found->sort == formats::kGrenade) {
 			// A place on the wheel each, whether it goes off with fragments or not.
-			if (grenades < out.grenades.size() && ammunition.blast > 0) {
-				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text};
+			const bool works = ammunition.blast > rules::kLeastBlast || ammunition.dazzles;
+			if (grenades < out.grenades.size() && works) {
+				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles};
 			}
 			++grenades;
 		} else if (found->sort == formats::kEquipment) {
@@ -639,6 +670,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	state.shots.clear();
 	state.blasts.clear();
 	die(ground, arsenal, state);
+	state.player.dazzle = std::max(state.player.dazzle - rules::kDazzleGoes * rules::kStep, 0.0f);
 	fly(ground, arsenal, state);
 	Player &player = state.player;
 	Gun &gun = player.gun;
@@ -695,7 +727,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		} else if (input.fire && (pressed || player.throwing > 0)) {
 			player.throwing = std::min(player.throwing + rules::kStep, rules::kThrows.back().held);
 		} else if (released && player.throwing > 0) {
-			throwOne(state);
+			throwOne(arsenal, state);
 			player.throwing = 0;
 		}
 		return;

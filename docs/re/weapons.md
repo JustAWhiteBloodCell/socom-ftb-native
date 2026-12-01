@@ -148,9 +148,14 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | On the ground it goes on at a quarter of its speed, and lies soon | confirmed |
 | It goes off 2.55 s after it was let go of | confirmed |
 | Within 110 someone is hit by fragments of **98** points each, in various parts: 12 or 13 up to 25 away, 4 at 32, 3 at 35, 2 at 45, 1 from 60 on. Beyond 110 none | confirmed, the numbers for one throw each |
-| The ammunition's 198 has 110 in its upper half and 700 in its lower: the radius, and 98 is 35 x 0.7 x 4 | likely |
+| The ammunition's 19C has 110 in its upper half and 700 in its lower: the radius, and 98 is 35 x 0.7 x 4. Its 198 is the hash of a text, and the engine had read that | likely |
+| Its 1B0 has 2500 in its lower half, thousandths of a second until it goes off; 2000 for Mark 141, 4000 for M7-A3, 5000 for AN-M8 and HE, 2500 for the stinger | likely, from the M67's time |
 | The player loses **0.55** of what others do: 53.9. With that, hits of 0.11, 0.074 and 0.037 of 210 are 35 x 1.2, 35 x 0.8 and 35 x 0.4, which would be weapons of 3000, 2000 and 1000. The disc has enemies with first weapons of just those points: of 557 people in 14 missions (`disc_people IMAGE list`) 255 have 42, 37 have 28 and 88 have 14, with ranges of 450 to 1000 for the first and of 180 for the other two. What the enemies that were measured carry was not read | confirmed for the first; likely for the enemies |
-| What Mark 141, smoke and gas do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+| Mark 141 (no blast, radius 150 and 2 s in its record): no points are lost. The player's picture is all white when it goes off 10 to 90 away before them, for 2.6, 1.9, 1.6 and 1.2 s at 10, 30, 60 and 90; at 120 for 0.3 s; it fades until about 4.4 s; at 160 nothing. Looking away less than half of it | one-off, 12 throws |
+| Enemies: two in cover 60 away, at a guess 30 from it, went through stance 43 and clip 201 and stood in 202, as who gives up, for good; of those put 8 to 50 beside it, all six played 292 (cowering) after 72, lying low for 4 s and more; another gave up | one-off; a second run put most of them where nothing happened, and was not used |
+| Word 1B8 of its ammunition is not 0, of the other grenades 0 but for the stinger's | one-off, static |
+| A death by an M67 plays 125 and then 126, falling and landing backwards | one-off |
+| What smoke, gas and the stinger do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 
 ## Binoculars
 
@@ -166,7 +171,7 @@ The engine has the view and the steps, not the frame and the rest.
 
 ## What is ours
 
-That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Grenades that do not go off with
+That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Of grenades those that go off with fragments or dazzle are carried; half of the enemies in a fight that it dazzles give up (ours). Others, which do not go off with
 fragments are not carried.
 
 Where shots begin (beside the player, on the reticle's line), the shapes of a body, the shapes of who crouches or lies, that only those in sight are locked on

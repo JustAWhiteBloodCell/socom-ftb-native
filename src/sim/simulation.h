@@ -86,6 +86,7 @@ struct Player {
 	bool heldCircle = false;     // in the step before
 	bool binoculars = false;
 	bool satchel = true;         // has one to plant
+	float dazzle = 0;            // how white it is before their eyes, from 1 on all of it
 	std::uint8_t zoom = 0;       // of the binoculars, a place among the steps
 	bool heldZoom = false;       // in the step before
 	std::uint16_t death = 0;     // as of others

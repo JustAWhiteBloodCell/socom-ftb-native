@@ -39,6 +39,8 @@ struct Ammunition {
 	std::uint32_t name = 0;
 	float damage = 0;
 	float blast = 0, radius = 0;  // of what goes off
+	float fuse = 0;               // and after how long
+	bool dazzles = false;         // whoever is near
 };
 
 struct Firearms {
