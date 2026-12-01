@@ -98,7 +98,7 @@ def main(disc, directory, state, next_state=None):
         claims.check(play.wait(20, lambda: play.value(CHURCH) == 1), "with the third it is")
         claims.check(play.wait(40, lambda: play.active(RAID) == 1), "and the raid becomes an objective")
         psp.save(state.with_name("mission10-church.ppst"))
-        claims.check(play.enter(regions["CHURCHMAIN"], lambda: False, 5) is False, "the player is in the church")
+        claims.check(play.enter(regions["CHURCHMAIN"]), "the player is in the church")
         began, dead = psp.status()["us"], set()
         while play.value(RAID) == 0 and psp.status()["us"] - began < 500e6:
             play.wait(4)

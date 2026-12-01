@@ -131,7 +131,7 @@ def loaded_level(psp, directory):
                             base = USER_RAM + found - corners_at
                             probe = len(entry) // 2 & ~15
                             same = sum(ram[base - USER_RAM + probe + k] == entry[probe + k] for k in range(0x4000))
-                            if same > 0x3000:
+                            if same > 0x2400:  # 0x2969 in FORT_SP, where much of it is pointers
                                 return path.parent.name, entry, base
                         break
     return None

@@ -96,8 +96,8 @@ class Play:
     def inside(self, number):
         return ask(self.mission, command(IN_REGION, 2, 0, 0, 0, number, 0, BY_INDEX, 0, 0x100)) & 1
 
-    def enter(self, number, until=lambda: True, seconds=3):
-        """Tries the floors of a region until the game says that the player is in it, and then waits there."""
+    def enter(self, number, until=None, seconds=3):
+        """Tries the floors of a region until the game says that the player is in it, or what is waited for is so, and then waits there."""
         wide, deep = self.mission.regions[number]
         left, _, top = self.mission.maps[number & 63]
         x0, z0 = (number & 0x7FFFF) >> 6, number >> 19
@@ -106,8 +106,8 @@ class Play:
             for floor in sorted({round(f[0], 1) for f in self.mission.world.under(x, z) if f[1] > 0.85}):
                 self.mission.go(x, z, floor, 500_000)
                 unhurt(self.mission)
-                if self.inside(number):
-                    return self.wait(seconds, until)
+                if until and until() or self.inside(number):
+                    return self.wait(seconds, until) if until else True
         return False
 
     def ended(self, seconds):

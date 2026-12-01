@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -202,7 +202,7 @@ intel's 1: it is not how many tasks are needed, as the first two need one (confi
 The word D8 of those people is 84000000 for the rebels that were looked at (four) and 40000000 for their enemies (five): one-off. The other mission in this village is another file
 (the tenth). The other four objectives, all bonus, stayed at 0.
 
-So **one satchel per mission can be placed by the player, further ones by the teammate** (likely: one mission; in the sixth the only one). Charges are another thing: five in the eighth.
+So **one satchel per mission can be placed by the player, further ones by the teammate** (confirmed in two missions, this and the eleventh; in the sixth the only one). Charges are another thing: five in the eighth.
 
 ## The eighth mission, as played (OLYMPIC_CAMP_SP)
 
@@ -254,6 +254,21 @@ What the script at 7C of an objective ([story.md](story.md)) does was seen after
 
 Also wounded, but without the bit, and lying with the guards, is one that the first run went to: the mission was lost.
 Of the raid, two regions have a warning and two fail it when the player leaves by them (read).
+
+## The eleventh mission, as played (FORT_SP)
+
+Five primary objectives are active from the start, in any order; the extraction is not and cannot be done.
+
+| Step | Checked before and after |
+|---|---|
+| Getting in: one set of two regions. Being in one is enough | confirmed |
+| Control room: its three people dead, not before the third | confirmed |
+| Four generators, a charge each, done with the fourth | confirmed |
+| Tanks: a satchel with Square (action 1000). It goes off, done | confirmed |
+| Radar: the same prompt, but **after the first satchel Square does nothing**: on screen the player is out of charges and the teammate has to place this one. Told to (Circle, Right, Cross with them beside) they plant it, it counts 5 s down, and it is done | confirmed, as in the seventh mission; the text and the count from pictures |
+| It may take two orders: the teammate does not always get to the place | two runs of three |
+| Three intel objectives: one of three places each is in use, the others' variables are 2. Taken with Square, and a photo (all bonus) | confirmed |
+| With those five done the extraction can be done; being in its region does it, the player is walked off and the level leaves memory | confirmed |
 
 ## What the progress of missions 1 to 4 hangs on
 
