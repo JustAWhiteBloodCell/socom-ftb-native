@@ -87,9 +87,21 @@ The formula for the moving curves is unknown.
 
 Triangle, tapped: crouch, prone, stand, crouch (confirmed by `watch_gameplay_state.py ISO stances`). Prone is reached
 about 0.8 s after the press (one-off). Holding it does nothing more. No jump was found: each button was held for 1 s,
-standing and running, and none raised the player (one-off). Climbing was not found.
+standing and running, and none raised the player (one-off). Climbing is below.
 Right on the pad toggles free look ([gameplay-camera.md](gameplay-camera.md)). What the other buttons do is in
 [gameplay-zrdr.md](gameplay-zrdr.md). The turn law above, in the game's own values, is there too.
+
+## Climbing: none
+
+| Finding | Confidence |
+|---|---|
+| A ledge of 8 to 60 is not climbed, walking at it with Square, Cross, Triangle or Circle pressed, and nothing is offered there. A step of 5 is walked up | confirmed, `tools/harness/watch_gameplay_climb.py`, 3 of 3 claims in the first mission |
+| AUX_ZRDR has heights for climbing, 1.3, 2.15 and 2.65, which are in memory times ten. Nothing read them beside five such ledges, with nine buttons | one-off |
+| No text of the disc names a ladder but those of clans, no name of a node that is written out has one, and no record of ACTN ([actions.md](actions.md)) is one: the ways there are 0, 2, 4, 9, 10, 11 and 13, of which 4 and 9 are only in multiplayer | one-off, static |
+| The kinds of cells ([gameplay-ai.md](gameplay-ai.md)) on the disc are 0 to 7 and 9 to 12. At 145 places of the first mission on kinds 1, 2, 4, 5, 6, 9 and 12, four ways each, nothing was offered | one-off |
+
+The program has words for climbing and for sliding down a ladder, and the paths a name for each. That they are left from an earlier game is a guess, and so is
+that FTB2 has no ladders at all: that it has none was looked for and not seen.
 
 ## Falling
 
