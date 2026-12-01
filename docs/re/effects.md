@@ -24,7 +24,7 @@ WEAP has a list of 297 effects, begin and end at B4. One:
 | 18 | Flash at the barrel | likely, from its light and particles |
 | 14 | Smoke from it | likely |
 | 80 | What is shown where a shot strikes that material | confirmed |
-| C0 | When something goes off | likely |
+| C0 | When something goes off | likely; the cloud of M7-A3 begun so looks like the game's in a picture (one-off) |
 | others | 0, 10, 20 (with moving objects, perhaps shells), 40, 140, 149, 14A, 144 and 200 | unknown |
 
 A weapon's parameters ([weapons.md](weapons.md)) have at 40 begin and end of a list of numbers of effects (confirmed, all 53 weapons). Rifles have

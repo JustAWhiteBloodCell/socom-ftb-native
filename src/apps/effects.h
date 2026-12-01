@@ -7,8 +7,12 @@
 #include "assets/library.h"
 #include "render/types.h"
 #include "sim/ground.h"
+#include "sim/simulation.h"
 
 namespace socom::apps {
+
+// Those of what was thrown before a step that go off in it.
+[[nodiscard]] std::vector<sim::Thrown> wentOff(std::span<const sim::Thrown> before);
 
 // Shows what the disc's scripts set loose when a weapon is used. Nothing in the simulation depends on it, so its randomness is its own.
 class Effects {

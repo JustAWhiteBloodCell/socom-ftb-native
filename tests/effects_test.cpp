@@ -8,6 +8,7 @@
 #include "apps/effects.h"
 #include "formats/effects.h"
 #include "sim/ground.h"
+#include "sim/rules.h"
 
 using namespace socom;
 using Bytes = std::vector<std::byte>;
@@ -311,7 +312,15 @@ void testStruck() {
 
 }  // namespace
 
+void testWentOff() {
+	const std::vector<sim::Thrown> all{{0, {1, 2, 3}, {}, 2}, {1, {4, 5, 6}, {}, sim::rules::kStep / 2}};
+	const auto out = apps::wentOff(all);
+	check(out.size() == 1 && out[0] == all[1], "what has no time left goes off");
+	check(apps::wentOff({}).empty(), "nothing does when nothing flies");
+}
+
 int main() {
+	testWentOff();
 	testParsing();
 	testEmitter();
 	testShowing();

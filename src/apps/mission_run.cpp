@@ -341,7 +341,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 			hud.reset();
 		}
 	};
-	// What the step's shots and blasts look like.
+	// What the step's shots and blasts look like, and what else goes off, as it was before the step.
+	std::vector<sim::Thrown> flying;
 	const auto show = [&] {
 		const sim::Vector eye = sim::eyeOf(state.player, height);
 		for (const sim::Shot &shot : state.shots) {
@@ -377,6 +378,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 		for (const sim::Vector &where : state.blasts) {
 			effects->blast(arsenal.grenades.front().name, where, eye);
 		}
+		for (const sim::Thrown &one : apps::wentOff(flying)) {
+			if (one.sort < arsenal.grenades.size() && (arsenal.grenades[one.sort].dazzles || arsenal.grenades[one.sort].gas)) {
+				effects->blast(arsenal.grenades[one.sort].name, one.position, eye);
+			}
+		}
+		flying = state.thrown;
 		effects->step(sim::rules::kStep);
 	};
 	// What is heard of the step.
@@ -738,6 +745,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 						}
 						if (effects) {
 							effects->clear();
+							flying.clear();
 						}
 						gather();
 						again = true;
@@ -829,6 +837,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 					quiet();
 					if (effects) {
 						effects->clear();
+						flying.clear();
 					}
 					gather();
 					again = true;

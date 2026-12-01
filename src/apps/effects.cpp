@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <iterator>
 #include <limits>
+
+#include "sim/rules.h"
 
 namespace socom::apps {
 
@@ -109,6 +112,12 @@ void Effects::read(const formats::Program &program, std::uint32_t script, int de
 	for (const std::uint32_t call : calls) {
 		read(program, call, depth + 1);
 	}
+}
+
+std::vector<sim::Thrown> wentOff(std::span<const sim::Thrown> before) {
+	std::vector<sim::Thrown> out;
+	std::ranges::copy_if(before, std::back_inserter(out), [](const sim::Thrown &one) { return one.left <= sim::rules::kStep; });
+	return out;
 }
 
 float Effects::between(const formats::Emitter::Range &range) { return range[0] + (range[1] - range[0]) * (static_cast<float>(random_() - 1) / static_cast<float>(std::minstd_rand::max() - 1)); }

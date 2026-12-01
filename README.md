@@ -24,8 +24,8 @@ Last updated 2026-11-30.
 | ✅ | Disc, models, textures, levels, animation | Read from the ISO or CSO |
 | ✅ | Graphics | Vulkan and OpenGL, accurate or enhanced |
 | ✅ | Movement, camera, collision | Close to the game's, odd on the steepest slopes |
-| 🟡 | Shooting | The weapon wheel, frag grenades and medkits; no scopes, smoke or stun |
-| 🟡 | Enemies and teammate | See, hear, chase, shoot and patrol; the teammate takes six orders |
+| 🟡 | Shooting | The weapon wheel, frag, stun and gas grenades, medkits; no scopes or smoke |
+| 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes six orders |
 | 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again; films play; no profiles |
 | 🟡 | Sound | Menus and missions, with music; callouts in part |
