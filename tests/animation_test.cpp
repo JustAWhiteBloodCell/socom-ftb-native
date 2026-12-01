@@ -612,6 +612,16 @@ void testMotion() {
 	convert::step(all, s, m, {}, 1);
 	check(m.place == 0 && m.ended, "motion: one frame, later");
 
+	// All of that at once: so long after it began, from a pose.
+	const convert::LocalPose standing = m.shown;
+	const auto later = [&](std::size_t which, float seconds) {
+		convert::Motion out;
+		out.shown = convert::after(all, s, standing, which, seconds);
+		return height(out);
+	};
+	check(close(later(2, 0), 500) && close(later(2, 0.4f), 0.08f * 500 + 0.92f * 225) && close(later(2, 0.6f), 237.5f) && close(later(2, 5), 240), "motion: after a time");
+	check(close(later(5, 0), 500) && close(later(5, 3), 500), "motion: one frame, after a time");
+
 	// Into a blend: even, in the time given. What is aimed at is mixed, how fast it goes is how fast it is.
 	convert::play(all, m, stand);
 	convert::step(all, s, m, {}, 1);

@@ -75,6 +75,8 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldCircle);
 	archive(p.binoculars);
 	archive(p.satchel);
+	archive(p.death);
+	archive(p.dying);
 	for (auto &value : p.parts) {
 		archive(value);
 	}
@@ -104,6 +106,8 @@ void fields(Archive &archive, S &state) {
 		for (auto &value : person.armour) {
 			archive(value);
 		}
+		archive(person.death);
+		archive(person.dying);
 		archive(person.mind.watched);
 		archive(person.mind.unseen);
 		archive(person.mind.wait);

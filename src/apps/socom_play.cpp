@@ -273,6 +273,7 @@ int main(int argc, char **argv) {
 	sim::Arsenal arsenal;
 	if (const auto arms = library.arms(*levelFile)) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms);
+		arsenal.falls = apps::falls(library);
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
 	}
@@ -401,12 +402,13 @@ int main(int argc, char **argv) {
 				effects->flash(asset.weapon, muzzle->at, muzzle->way, eye);
 				effects->smoke(asset.weapon, muzzle->at, muzzle->way, eye);
 			}
+			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
+			const float length = std::hypot(way[0], way[1], way[2]);
 			if (shot.who != sim::kNobody) {
+				effects->hit(asset.weapon, shot.to, {-way[0], -way[1], -way[2]}, eye);
 				continue;
 			}
 			// A little further than it went, to meet what stopped it.
-			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
-			const float length = std::hypot(way[0], way[1], way[2]);
 			const float more = length > 1e-3f ? 1 + 1 / length : 1;
 			const auto struck = ground.struck(shot.from, {shot.from[0] + way[0] * more, shot.from[1] + way[1] * more, shot.from[2] + way[2] * more});
 			if (struck) {

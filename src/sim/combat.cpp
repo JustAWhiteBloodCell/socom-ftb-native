@@ -294,6 +294,70 @@ void hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Ar
 	}
 }
 
+// What killed someone shows in the parts: all limbs go with the torso, and only one if it was that.
+std::span<const std::uint16_t> fallsOf(const std::array<float, kParts> &parts, std::uint64_t &random) {
+	const auto left = [&](std::size_t limb) { return parts[limb] > 0; };
+	const bool limbs = std::ranges::any_of(kLimbs, left), limb = limbs && !std::ranges::all_of(kLimbs, left);
+	if (!limbs || chance(random) >= rules::kOwnFall) {
+		return kFalls;
+	}
+	return parts[kHead] <= 0 ? std::span<const std::uint16_t>(kFallsOfHead) : limb ? std::span<const std::uint16_t>(kFallsOfLimb) : kFalls;
+}
+
+// Where a fall has taken someone after a time.
+std::array<float, 2> along(const Arsenal::Fall &fall, float seconds) {
+	const auto last = static_cast<float>(fall.path.size() - 1);
+	// docs/re/animations.md: one that does not repeat is faster by its last frame, and stays there.
+	const float end = last / static_cast<float>(fall.path.size());
+	const float frame = fall.seconds > 0 && end > 0 ? std::min(seconds / (end * fall.seconds) * static_cast<float>(fall.path.size()), last) : last;
+	const auto before = static_cast<std::size_t>(frame), after = std::min(before + 1, fall.path.size() - 1);
+	const float part = frame - static_cast<float>(before);
+	return {std::lerp(fall.path[before][0], fall.path[after][0], part), std::lerp(fall.path[before][1], fall.path[after][1], part)};
+}
+
+// Begins and goes on with the fall of who is dead. Nothing where the disc's falls are not known.
+template <typename Someone>
+const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &random) {
+	if (one.health > 0) {
+		one.death = 0;
+		one.dying = 0;
+		return nullptr;
+	}
+	if (one.death == 0) {
+		const auto of = fallsOf(one.parts, random);
+		std::vector<std::uint16_t> known;
+		std::ranges::copy_if(of, std::back_inserter(known), [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); });
+		if (known.empty()) {
+			return nullptr;
+		}
+		one.death = known[std::min(static_cast<std::size_t>(chance(random) * static_cast<float>(known.size())), known.size() - 1)];
+	}
+	const auto fall = std::ranges::find(arsenal.falls, one.death, &Arsenal::Fall::clip);
+	return fall == arsenal.falls.end() || fall->path.empty() || one.dying >= fall->seconds ? nullptr : &*fall;
+}
+
+void die(const Ground &ground, const Arsenal &arsenal, State &state) {
+	if (falls(arsenal, state.player, state.random) != nullptr) {
+		state.player.dying += rules::kStep;
+	}
+	for (Person &person : state.people) {
+		const Arsenal::Fall *fall = falls(arsenal, person, state.random);
+		if (fall == nullptr) {
+			continue;
+		}
+		const auto from = along(*fall, person.dying), to = along(*fall, person.dying + rules::kStep);
+		person.dying += rules::kStep;
+		const float right = to[0] - from[0], back = to[1] - from[1], s = std::sin(person.yaw), c = std::cos(person.yaw);
+		Vector at{person.position[0] - right * c - back * s, person.position[1], person.position[2] + right * s - back * c};
+		const auto clear = ground.clear(at);
+		at[0] += clear[0];
+		at[2] += clear[1];
+		if (const auto support = ground.support(at[0], at[2], at[1] + rules::kClimb); support && person.position[1] - support->feet <= rules::kClimb) {
+			person.position = {at[0], support->feet, at[2]};
+		}
+	}
+}
+
 void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
 	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
 	state.blasts.push_back(one.position);
@@ -547,6 +611,7 @@ float throwSpeed(float held) {
 void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &raw) {
 	state.shots.clear();
 	state.blasts.clear();
+	die(ground, arsenal, state);
 	fly(ground, arsenal, state);
 	Player &player = state.player;
 	Gun &gun = player.gun;

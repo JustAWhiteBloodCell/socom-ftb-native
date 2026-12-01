@@ -84,6 +84,22 @@ torso's points over its whole.
 | Those who sleep ([gameplay-ai.md](gameplay-ai.md)) are not there for shots | one-off |
 | What enemies' hits take off the player is less than this, and depends on the enemy: 0.11 and 0.074 of 210 points most often by one, 0.037 and 0.073 by another | one-off, from gameplay-ai.md; below |
 
+## How the dead fall
+
+`tools/harness/watch_combat_falls.py`, in the second mission, on one enemy who stands, made to die of one hit. The rifle fires bursts, so the parts are read within 5 ms of the death.
+
+| Finding | Confidence |
+|---|---|
+| A character has at 200 the place of the list of clips it plays, as the player has at 1058 ([animations.md](animations.md)) | confirmed by the use |
+| Who dies plays one clip once and stays at its last frame, one of 367, 368, 374 to 377, 383, 388, 394, 398 and 399 | confirmed, 100 of 100 |
+| By a hit on the head one of 374 to 377, 11 of 13; on the torso one of the six others than 367, 52 of 58, whichever side it came from; on a limb 367, 22 of 29 | confirmed that it is most of each |
+| Why not all: another bullet of the same frame, or that it goes by something else than the parts | unknown |
+| They are moved by the track of the clip's root, as they face, as far as walls let them: 383, 375, 376 and 377 as far as the track says, 13 to 18 units, and those that go back not, with a wall behind them | one-off, 38 |
+| Killed by the script command, 383 three times, from one saved state | one-off |
+| Who lies, crouches, is in water or killed by something that goes off, and what becomes of the weapon | not looked at |
+
+In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever and however they are.
+
 ## Target lock
 
 | Finding | Confidence |

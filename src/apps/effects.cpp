@@ -119,6 +119,14 @@ void Effects::strike(std::uint32_t weapon, std::uint32_t material, const Vector 
 	}
 }
 
+void Effects::hit(std::uint32_t weapon, const Vector &at, const Vector &way, const Vector &eye) {
+	// docs/re/effects.md: the material of people, and two of it were seen at each hit.
+	constexpr std::uint32_t kPeople = 17;
+	for (int i = 0; i < 2; ++i) {
+		strike(weapon, kPeople, at, way, eye);
+	}
+}
+
 void Effects::show(std::uint32_t weapon, std::uint32_t sort, std::uint32_t material, const Vector &at, const Vector &way, const Vector &eye) {
 	const auto found = std::ranges::find(about_.weapons.weapons, weapon, &formats::WeaponEffects::Weapon::name);
 	if (found == about_.weapons.weapons.end()) {

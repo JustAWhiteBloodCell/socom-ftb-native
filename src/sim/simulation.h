@@ -85,6 +85,8 @@ struct Player {
 	bool heldCircle = false;     // in the step before
 	bool binoculars = false;
 	bool satchel = true;         // has one to plant
+	std::uint16_t death = 0;     // as of others
+	float dying = 0;
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
@@ -147,6 +149,8 @@ struct Person {
 	std::uint32_t side = kEnemy;
 	Stance stance = Stance::Standing;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
+	std::uint16_t death = 0;  // which fall it is of who is dead, by its clip's number
+	float dying = 0;          // and for how long
 	Mind mind{};
 	bool operator==(const Person &) const = default;
 };

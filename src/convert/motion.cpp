@@ -48,6 +48,14 @@ void play(const formats::Animations &animations, Motion &motion, const Animation
 	motion.ended = false;
 }
 
+LocalPose after(const formats::Animations &animations, const formats::Skeleton &skeleton, const LocalPose &from, std::size_t clip, float seconds) {
+	const formats::Clip &one = animations.clips[clip];
+	const std::array<Share, 1> shares{{{&one, 1}}};
+	const float end = one.frames > 0 ? endOf(one) : 0;
+	const float place = one.frames > 1 && one.seconds > 0 ? std::min(seconds / (end * one.seconds), end) : end;
+	return fade(from, localPose(skeleton, shares, place), one.fade > 0 ? ease(std::min(seconds / one.fade, 1.0f)) : 1);
+}
+
 void step(const formats::Animations &animations, const formats::Skeleton &skeleton, Motion &motion, const Speed &speed, float seconds) {
 	if (!motion.playing) {
 		return;

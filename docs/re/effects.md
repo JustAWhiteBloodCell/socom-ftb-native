@@ -73,11 +73,22 @@ Command 1E, PARTICLE_SOURCE. Operands by their number, in words from 0. Floats i
 Between two keys values are in proportion: the edges and alphas of one at a wall were those of its script in all 24 pictures of it, the edges to 1.5%
 (one-off). 1 is 255, and what is more is cut off. How it is blended is of its texture.
 
+## Hits on people
+
+Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, torso and legs in the second mission, three shots, scripts not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| Two squares of texture 6AB5FC4 begin where they were hit: half edges 0.67 to 0.84 at first and 3 to 3.5 a tenth of a second later, 7F7F7F, alpha 201 and fading. That is the script FF5555C6 of material 17, the one of the mission's scripts with that texture and these colors, and no other texture was drawn there | one-off; likely |
+| They are gray, and **there was no blood**, at once or within half a second | one-off |
+| Why there are two: entering and leaving, perhaps | guess |
+| A shot that goes on strikes the wall behind them too | one-off |
+| The ticks of the reticle are dark red while it is on an enemy, whether or not anybody shoots, and nothing else on screen marks a hit | one-off, 6 views |
+
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
-conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made, nor what hits on
-people look like. Shape 21 is not shown.
+conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made. Shape 21 is not shown.
 
 ## Wrong turns
 

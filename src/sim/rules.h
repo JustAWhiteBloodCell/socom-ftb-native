@@ -13,6 +13,7 @@ inline constexpr float kHalfTurn = 3.14159265f;
 inline constexpr float kEnding = 10;    // seconds after the last objective that a mission ends
 inline constexpr float kLost = 7.6f;       // after it has failed
 inline constexpr float kObjectiveLost = 6;  // from the failure of an objective that counts to that of the mission
+inline constexpr float kOwnFall = 0.8f;      // ours, within what was seen: how often who is shot in the head or a limb has a fall of that
 inline constexpr float kResultLost = 1.5f;   // from when scripts say so to its end
 inline constexpr float kMateDown = 19;      // for which someone struck down can wait
 inline constexpr float kMapEdge = 10;   // ours: how far above or below a map's box still counts

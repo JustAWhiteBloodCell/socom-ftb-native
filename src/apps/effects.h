@@ -21,6 +21,8 @@ public:
 	void smoke(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye) { show(weapon, formats::kEffectSmoke, 0, at, way, eye); }
 	// material: its number. normal: away from what is struck.
 	void strike(std::uint32_t weapon, std::uint32_t material, const sim::Vector &at, const sim::Vector &normal, const sim::Vector &eye);
+	// At someone, towards who shot.
+	void hit(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye);
 	void blast(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &eye) { show(weapon, formats::kEffectBlast, 0, at, {0, 1, 0}, eye); }
 
 	void step(float seconds);

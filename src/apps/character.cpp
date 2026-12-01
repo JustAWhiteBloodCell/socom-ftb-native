@@ -48,8 +48,7 @@ Character::Character(assets::Library &library, assets::Asset asset, std::optiona
 
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
 	if (player.health <= 0) {
-		// As others who are dead, until it is known which clips the game has for it.
-		return {kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
+		return {player.death != 0 ? player.death : kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
 	}
 	const auto stance = static_cast<std::size_t>(player.stance);
 	const bool prone = player.stance == sim::Stance::Prone;
@@ -132,6 +131,24 @@ Character::Posed Character::posed(const sim::Player &player) const {
 		bones.push_back(asset_.pieces[i].skeleton ? convert::matrices(*asset_.pieces[i].skeleton, motions_[i].shown) : std::vector<convert::Matrix>{});
 	}
 	return standing(asset_, std::move(bones), player, motions_.empty() ? std::vector<convert::Matrix>{} : assets::carriedPlaces(asset_, motions_.front().shown));
+}
+
+Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds) const {
+	const auto clip = library_->clipOf(number);
+	if (!clip) {
+		return posed(player);
+	}
+	std::vector<std::vector<convert::Matrix>> bones;
+	std::vector<convert::Matrix> carried;
+	for (std::size_t i = 0; i < motions_.size(); ++i) {
+		const auto &skeleton = asset_.pieces[i].skeleton;
+		const convert::LocalPose pose = skeleton ? convert::after(library_->animations(), *skeleton, motions_[i].shown, *clip, seconds) : convert::LocalPose{};
+		bones.push_back(skeleton ? convert::matrices(*skeleton, pose) : std::vector<convert::Matrix>{});
+		if (i == 0) {
+			carried = assets::carriedPlaces(asset_, pose);
+		}
+	}
+	return standing(asset_, std::move(bones), player, std::move(carried));
 }
 
 }  // namespace socom::apps

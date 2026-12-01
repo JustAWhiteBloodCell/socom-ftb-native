@@ -49,6 +49,9 @@ struct Speed {
 // fade: of a blend. The animation is one of animations.
 void play(const formats::Animations &animations, Motion &motion, const Animation &animation, float fade = kFade);
 
+// What a clip that does not repeat shows, so long after it began, faded from a pose. clip: a place in the animations.
+[[nodiscard]] LocalPose after(const formats::Animations &animations, const formats::Skeleton &skeleton, const LocalPose &from, std::size_t clip, float seconds);
+
 // Goes on by a time and makes what is shown.
 void step(const formats::Animations &animations, const formats::Skeleton &skeleton, Motion &motion, const Speed &speed, float seconds);
 

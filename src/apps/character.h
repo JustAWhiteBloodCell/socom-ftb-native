@@ -35,6 +35,8 @@ public:
 	void step(const sim::Player &player, const std::array<float, 2> &aim, float seconds);
 	// Where the player is.
 	[[nodiscard]] Posed posed(const sim::Player &player) const;
+	// With a clip by its number, so long after it began, from how they stand now.
+	[[nodiscard]] Posed after(const sim::Player &player, std::uint32_t number, float seconds) const;
 	const assets::Asset &asset() const { return asset_; }
 
 	// The end of the barrel of what is held, and which way it points. Nothing without a weapon.

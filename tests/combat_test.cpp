@@ -867,7 +867,87 @@ void testAgain() {
 
 }  // namespace
 
+namespace {
+
+void testFalls() {
+	const Ground ground(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+															   {{{500, 0, -8}, {-500, 0, -8}, {-500, 100, -8}, {500, 100, -8}}, 12}, {{{-500, 0, -8}, {500, 0, -8}, {500, 100, -8}, {-500, 100, -8}}, 12}});
+	Arsenal arsenal;
+	// Back by 12 in the first quarter, then there.
+	for (const std::uint16_t clip : kFalls) {
+		arsenal.falls.push_back({clip, 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
+	}
+	arsenal.falls.push_back({kFallsOfLimb[0], 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
+	arsenal.falls.push_back({kFallsOfHead[0], 1.6f, {{0, 0}, {3, 0}, {3, 0}, {3, 0}}});
+	const auto dead = [&](std::array<float, kParts> parts, const Vector &at, float yaw, int steps) {
+		State state = start(ground, {200, 1, 200}, 0);
+		Person person;
+		person.position = at;
+		person.yaw = yaw;
+		person.health = 0;
+		person.parts = parts;
+		state.people = {person};
+		state.random = 5;
+		for (int i = 0; i < steps; ++i) {
+			step(ground, arsenal, state, {});
+		}
+		return state;
+	};
+	const auto near = [](float a, float b) { return std::abs(a - b) < 0.6f; };
+	std::set<std::uint16_t> seen;
+	State state = dead({}, {0, 0, 100}, 0, 1);
+	check(std::ranges::contains(kFalls, state.people[0].death) && state.people[0].dying > 0, "begins to fall");
+	state = dead({}, {0, 0, 100}, 0, 200);
+	check(near(state.people[0].position[2], 88) && near(state.people[0].position[0], 0) && near(state.people[0].dying, 1.6f), "backwards, and stays");
+	state = dead({}, {0, 0, 100}, rules::kHalfTurn / 2, 200);
+	check(near(state.people[0].position[0], -12) && near(state.people[0].position[2], 100), "as they face");
+	state = dead({}, {0, 0, 8}, 0, 200);
+	check(state.people[0].position[2] > -8 + 2, "not through a wall");
+	state = dead({0, 7, 7, 0, 7, 7}, {0, 0, 100}, 0, 200);
+	bool own = false;
+	for (std::uint64_t random = 1; random <= 40; ++random) {
+		State of = dead({0, 7, 7, 0, 7, 7}, {0, 0, 100}, 0, 0);
+		of.random = random * 0x9E3779B97F4A7C15;
+		for (int i = 0; i < 200; ++i) {
+			step(ground, arsenal, of, {});
+		}
+		const bool mine = of.people[0].death == kFallsOfHead[0];
+		own = own || mine;
+		check(std::abs(of.people[0].position[0] - (mine ? -3.0f : 0.0f)) < 0.6f, "goes as its fall does");
+	}
+	check(own, "of a head, those that are known");
+	state = dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 1);
+	int legs = 0;
+	for (std::uint64_t random = 1; random <= 40; ++random) {
+		state.people[0].death = 0;
+		state.random = random * 0x9E3779B97F4A7C15;
+		step(ground, arsenal, state, {});
+		legs += state.people[0].death == kFallsOfLimb[0] ? 1 : 0;
+	}
+	check(legs > 22 && legs < 40, "of a leg, mostly one");
+	check(dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200) == dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200), "the same again");
+	state = dead({}, {0, 0, 100}, 0, 30);
+	state.people[0].health = 1;
+	step(ground, arsenal, state, {});
+	check(state.people[0].death == 0 && state.people[0].dying == 0, "up again");
+	state.player.health = 0;
+	state.player.parts = {};
+	const Vector there = state.player.position;
+	step(ground, arsenal, state, {});
+	check(std::ranges::contains(kFalls, state.player.death) && state.player.position == there, "the player too, where they are");
+	state = dead({}, {0, 0, 100}, 0, 1);
+	arsenal.falls.clear();
+	const State without = dead({}, {0, 0, 100}, 0, 100);
+	check(without.people[0].death == 0 && without.people[0].position[2] == 100, "not without the disc's");
+	state.people[0].death = 9999;
+	step(ground, arsenal, state, {});
+	check(state.people[0].position[2] > 80, "one that there is not");
+}
+
+}  // namespace
+
 int main() {
+	testFalls();
 	testFiring();
 	testModes();
 	testWheel();

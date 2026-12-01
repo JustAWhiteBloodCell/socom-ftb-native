@@ -4,13 +4,17 @@
 #include <set>
 
 #include "character.h"
+#include "sim/combat.h"
 
 namespace socom::apps {
 
-// Shows the other people of a mission, standing. How the game has people die is not known: the dead lie as someone does who is prone. Nothing in the simulation depends on it.
+// What the simulation has to know of how people fall down dead, from the disc.
+[[nodiscard]] std::vector<sim::Arsenal::Fall> falls(assets::Library &library);
+
+// Shows the other people of a mission, standing. Nothing in the simulation depends on it.
 class Crowd {
 public:
-	Crowd(assets::Library &library, std::string level) : library_(&library), level_(std::move(level)) {}
+	Crowd(assets::Library &library, std::string level);
 
 	// Makes sure that these can be shown. Says what could not be loaded, once for each type.
 	[[nodiscard]] std::vector<std::string> gather(std::span<const sim::Person> people);
@@ -40,6 +44,7 @@ private:
 	std::map<std::uint32_t, Character> restrained_, surrendered_;
 	std::map<std::uint32_t, Character> running_, walking_, crouching_;
 	std::set<std::uint32_t> tried_;
+	bool fall_ = false;  // whether the disc has how people fall
 };
 
 }  // namespace socom::apps
