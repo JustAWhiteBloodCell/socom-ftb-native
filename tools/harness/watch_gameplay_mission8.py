@@ -10,7 +10,8 @@ import zlib
 
 from psp import HarnessError, launch
 from watch_gameplay_common import Claims, position, stick, u32
-from watch_gameplay_mission import Mission, deploy_next, objectives, tasks
+from watch_gameplay_gates import ask
+from watch_gameplay_mission import BY_INDEX, Mission, command, deploy_next, objectives, tasks
 from watch_gameplay_mission2 import named_node
 from watch_gameplay_mission5 import ACTION, DONE, LOCKED, NODE, READY, SHOWN, Objects, beside, unhurt
 from watch_gameplay_sight import HEALTH_AT
@@ -18,6 +19,7 @@ from watch_gameplay_sight import HEALTH_AT
 FOLDER = "OLYMPIC_CAMP_SP"
 PLANT, HEAL, RESTRAIN = 0x40000, 0x200, 0x80  # values of ACTION
 POWER, GUNS, PHOTOS, HOSTAGES, PRISONER, HARMED = 0, 1, 2, 3, 4, 7  # objectives
+IN_REGION = 0x92
 WOUNDED = 11  # a stance
 FARM, NEAR_1, NEAR_2 = 0x2681D80, 0x1902680, 0x2E813C0  # regions that scripts wait for the player in
 HOST = {"gr_Host_A01": 0xB4FA99A9, "gr_Host_B01": 0x2DF3C813, "gr_Host_B02": 0x5AF4F885, "gr_Host_C01": 0xC4906D26,
@@ -90,6 +92,23 @@ class Play:
         self.wait(2.5)
         self.mission.go(*self.mission.region_middle(away))
         return self.wait(25, lambda: self.variable(task) == DONE)
+
+    def inside(self, number):
+        return ask(self.mission, command(IN_REGION, 2, 0, 0, 0, number, 0, BY_INDEX, 0, 0x100)) & 1
+
+    def enter(self, number, until=lambda: True, seconds=3):
+        """Tries the floors of a region until the game says that the player is in it, and then waits there."""
+        wide, deep = self.mission.regions[number]
+        left, _, top = self.mission.maps[number & 63]
+        x0, z0 = (number & 0x7FFFF) >> 6, number >> 19
+        for fx, fz in ((0.5, 0.5), (0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7), (0.5, 0.2), (0.5, 0.8), (0.2, 0.5), (0.8, 0.5)):
+            x, z = left + 10 * (x0 + wide * fx), top + 10 * (z0 + deep * fz)
+            for floor in sorted({round(f[0], 1) for f in self.mission.world.under(x, z) if f[1] > 0.85}):
+                self.mission.go(x, z, floor, 500_000)
+                unhurt(self.mission)
+                if self.inside(number):
+                    return self.wait(seconds, until)
+        return False
 
     def ended(self, seconds):
         for _ in range(seconds * 2):

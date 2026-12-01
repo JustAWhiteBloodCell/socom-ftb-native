@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -221,6 +221,23 @@ The guns are the only objective at the start.
 
 An objective that counts those hostages as characters to be restrained (8 tasks of kind 3, word 98 is 628) has 2 at the start: likely one wounded person counts as dead for it. Its variables say it is not shown, and did not matter.
 A run in another order (guns first, then those two things) left the level before anything else was done: the fifth charge, next to which hostages still were, may have killed one (one-off, cause unknown).
+
+## The ninth mission, as played (WATER_RIG_SP)
+
+| Step | Checked before and after |
+|---|---|
+| Deck: two groups to kill, 4 and 5 people. Done with the last of both | confirmed, one by one |
+| Power: an objective in the region `controlroom1`, not by the deaths alone | confirmed |
+| Its object (kind 7) is used with Square, and it is done | confirmed |
+| Then an ambush: people with stance 11 and no health are its reserve. It ends when eight are dead or the player is in `RaidEnd`. **Left alone they shoot the teammate down within 50 s; the teammate is up again once, and then the mission is lost** | confirmed that going on with them dead works; the teammate one-off, from pictures |
+| After it a countdown, told on screen: 600, 330, 270 or 210 s for the four difficulties, the last 60 of them in another phase | read; 330 one-off on screen |
+| Guns: an objective on the top (`skytop`), but only after `RaidEnd` and then `civhelp1` | confirmed, also that before those the top does nothing |
+| The five people there dead, and two charges: done with the second charge, not before. In a run where it was not yet an objective it was done the same | confirmed; the last one-off |
+| Intel, a photo, and a door that is used to let someone out: bonus, each | confirmed |
+| With the guns the level leaves memory. The countdown stops | confirmed that it leaves; the stop read |
+
+Three objectives of kind 12 have the same region, none is ever done, and scripts show one after the other: they are what is told next, as "go there" (likely).
+What the script at 7C of an objective ([story.md](story.md)) does was seen after two of them.
 
 ## What the progress of missions 1 to 4 hangs on
 
