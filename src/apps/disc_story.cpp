@@ -88,7 +88,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 			sim::Input press;
 			(photo ? press.circle : press.reload) = true;
 			go(press, 5);
-			go({}, task.kind == 8 ? 600 : 200);
+			go({}, task.kind == 8 ? 900 : 200);  // a satchel takes 11.6 s
 			if (sim::value(state, task.variable) == 1) {
 				return true;
 			}
@@ -109,6 +109,13 @@ void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		const Mission::Task &task = story.mission.tasks[i];
 		if ((task.kind != 2 && task.kind != 3 && task.kind != 5 && task.kind != 6 && task.kind != 8) || !from.scripts.variables.contains(task.variable) || sim::value(from, task.variable) != 0) {
+			continue;
+		}
+		// Of an objective that is settled nothing is done any more, as of the hostages one mission begins with.
+		const bool settled = std::ranges::any_of(story.mission.objectives, [&](const Mission::Objective &one) {
+			return sim::value(from, one.variable) != 0 && std::ranges::any_of(one.sets, [&](const std::vector<std::size_t> &set) { return std::ranges::contains(set, i); });
+		});
+		if (settled) {
 			continue;
 		}
 		const bool done = withHands(story, ground, from, i);
