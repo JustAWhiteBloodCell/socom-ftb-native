@@ -80,6 +80,9 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | With another primary both attachments are empty at first, and back with the first one they stay so | one-off |
 | The three places share one list, which begins for each with what is there | one-off |
 | **What an item costs** is word 4 of its WEAP record: 0 to 2800 for 24 of 24 that were seen | one-off, static against what is shown |
+| **What is offered** to a new profile's player are the items whose word 8 is 0: 12 of 12 of the class PRIMARY, 6 of 6 SECONDARY, and no others; the rest have 200, 400 or 600 there, as the steps of local influence | one-off, all primaries and secondaries of the disc; that it is influence is likely |
+| Equipment: classes 55A51DAB and 97FACB6C, and the two of the third list that belong to it, again with 0 in word 8, in the order of the records and round, but for two charges whose word 1A8 is FE503176 and 1C02A7EE. So 11 of 11 | one-off; what leaves those two out is a guess |
+| Attachments: those that the weapon has a point for ([characters.md](characters.md)), in the order of their list, with the empty one first: 8 of 8 for the player's rifle in the first place | one-off, one weapon; which are of the first and which of the second place is not read yet |
 | One that costs something can only be bought; whether it stays bought, and what is locked, is unknown. Two of equipment say that they are | one-off |
 | An air strike costs 200 and a supply drop 100; one of each is there | one-off |
 
