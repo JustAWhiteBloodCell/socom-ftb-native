@@ -75,6 +75,8 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldCircle);
 	archive(p.binoculars);
 	archive(p.satchel);
+	archive(p.zoom);
+	archive(p.heldZoom);
 	archive(p.death);
 	archive(p.dying);
 	for (auto &value : p.parts) {

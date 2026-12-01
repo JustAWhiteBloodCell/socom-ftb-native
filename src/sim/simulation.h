@@ -24,6 +24,7 @@ struct Input {
 	// Not of the PSP's: the stick's x always steps aside, and where the player looks is turned by look. docs/architecture.md, D53
 	bool twoSticks = false;
 	std::int16_t lookX = 0, lookY = 0;  // to the right and up in this step, in hundredths of a degree
+	bool zoomIn = false, zoomOut = false;  // of the binoculars: up and down on the pad
 	bool operator==(const Input &) const = default;
 };
 
@@ -85,6 +86,8 @@ struct Player {
 	bool heldCircle = false;     // in the step before
 	bool binoculars = false;
 	bool satchel = true;         // has one to plant
+	std::uint8_t zoom = 0;       // of the binoculars, a place among the steps
+	bool heldZoom = false;       // in the step before
 	std::uint16_t death = 0;     // as of others
 	float dying = 0;
 	std::array<float, 6> parts{}, armour{};  // as a person's

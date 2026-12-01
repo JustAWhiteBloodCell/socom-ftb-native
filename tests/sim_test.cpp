@@ -409,6 +409,24 @@ void testTwoSticks() {
 	const Vector there = two.player.position;
 	step(ground, two, {.stickX = 0, .stickY = 0, .twoSticks = true, .lookX = 500});
 	check(two.player.position == there && two.player.yaw != still.yaw, "with binoculars they only look");
+	{
+		Input in, out;
+		in.zoomIn = out.zoomOut = true;
+		const auto press = [&](const Input &what, int times) {
+			for (int i = 0; i < times; ++i) {
+				step(ground, two, what);
+				step(ground, two, what);
+				step(ground, two, {});
+			}
+			return two.player.zoom;
+		};
+		check(press(in, 1) == 1 && press(in, 9) == rules::kZooms.size() - 1 && press(out, 1) == 2 && press(out, 9) == 0, "they zoom by steps");
+		press(in, 2);
+		State away = two;
+		away.player.binoculars = false;
+		step(ground, away, in);
+		check(away.player.zoom == 0, "and not when they are away");
+	}
 
 	// With one stick, what is new counts for nothing.
 	State plain = start(ground, {0, 0, 0}, 0), same = plain;
@@ -865,7 +883,7 @@ void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB", {1, 2, 3}, "mine"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
-	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, true, 20, 21, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
+	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, Act::Charge, 17, 18, 19, true, true, true, 2, true, 20, 21, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11};
 	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, false, 12, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 13, 14, 15, 16, 17, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, 13, Stance::Standing, {}, {}, 0, 0, 0, 0, 0, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
@@ -910,7 +928,7 @@ void testSave() {
 		[](State &s) { ++s.player.grenades[0]; }, [](State &s) { ++s.player.grenades[1]; }, [](State &s) { ++s.player.medkits; }, [](State &s) { ++s.player.parts[5]; }, [](State &s) { ++s.player.armour[0]; },
 		[](State &s) { s.thrown.clear(); }, [](State &s) { s.thrown.push_back({}); }, [](State &s) { ++s.thrown[0].sort; }, [](State &s) { ++s.thrown[0].position[1]; }, [](State &s) { ++s.thrown[0].velocity[2]; },
 		[](State &s) { ++s.thrown[0].left; }, [](State &s) { s.blasts.clear(); }, [](State &s) { ++s.blasts[0][2]; }, [](State &s) { s.player.acting = Act::Photo; }, [](State &s) { ++s.player.actingOn; }, [](State &s) { ++s.player.actingLeft; }, [](State &s) { ++s.player.tapHeld; }, [](State &s) { s.player.heldCircle = false; }, [](State &s) { s.player.binoculars = false; },
-		[](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { s.player.satchel = false; }, [](State &s) { ++s.player.death; }, [](State &s) { ++s.player.dying; }, [](State &s) { ++s.people[0].death; }, [](State &s) { ++s.people[1].dying; }, [](State &s) { ++s.people[0].flinch; }, [](State &s) { ++s.people[0].flinched; }, [](State &s) { ++s.people[0].reels; }, [](State &s) { s.satchels.clear(); }, [](State &s) { s.told.clear(); }, [](State &s) { ++s.told[0]; }, [](State &s) { ++s.satchels[0].node; }, [](State &s) { ++s.satchels[0].at[0]; }, [](State &s) { ++s.satchels[0].at[1]; }, [](State &s) { ++s.satchels[0].at[2]; }, [](State &s) { ++s.satchels[0].left; }, [](State &s) { ++s.people[0].mind.plants; }, [](State &s) { ++s.people[0].mind.planting; }, [](State &s) { s.people[0].mind.fled = !s.people[0].mind.fled; }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { s.turned.clear(); }, [](State &s) { ++s.turned[0].node; }, [](State &s) { ++s.turned[0].angle; }, [](State &s) { ++s.turned[0].by; }, [](State &s) { ++s.turned[0].time; }, [](State &s) { ++s.turned[0].left; }, [](State &s) { s.switched.clear(); }, [](State &s) { ++s.switched[0].node; }, [](State &s) { s.switched[0].shown = true; }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
+		[](State &s) { s.hidden.clear(); }, [](State &s) { ++s.hidden[0]; }, [](State &s) { s.charges.clear(); }, [](State &s) { s.player.satchel = false; }, [](State &s) { ++s.player.zoom; }, [](State &s) { s.player.heldZoom = false; }, [](State &s) { ++s.player.death; }, [](State &s) { ++s.player.dying; }, [](State &s) { ++s.people[0].death; }, [](State &s) { ++s.people[1].dying; }, [](State &s) { ++s.people[0].flinch; }, [](State &s) { ++s.people[0].flinched; }, [](State &s) { ++s.people[0].reels; }, [](State &s) { s.satchels.clear(); }, [](State &s) { s.told.clear(); }, [](State &s) { ++s.told[0]; }, [](State &s) { ++s.satchels[0].node; }, [](State &s) { ++s.satchels[0].at[0]; }, [](State &s) { ++s.satchels[0].at[1]; }, [](State &s) { ++s.satchels[0].at[2]; }, [](State &s) { ++s.satchels[0].left; }, [](State &s) { ++s.people[0].mind.plants; }, [](State &s) { ++s.people[0].mind.planting; }, [](State &s) { s.people[0].mind.fled = !s.people[0].mind.fled; }, [](State &s) { ++s.charges[0].task; }, [](State &s) { ++s.charges[0].left; }, [](State &s) { s.handled.push_back(1); }, [](State &s) { s.turned.clear(); }, [](State &s) { ++s.turned[0].node; }, [](State &s) { ++s.turned[0].angle; }, [](State &s) { ++s.turned[0].by; }, [](State &s) { ++s.turned[0].time; }, [](State &s) { ++s.turned[0].left; }, [](State &s) { s.switched.clear(); }, [](State &s) { ++s.switched[0].node; }, [](State &s) { s.switched[0].shown = true; }, [](State &s) { ++s.handled[0]; }, [](State &s) { ++s.player.lockedOn; }, [](State &s) { ++s.player.lockTurn; },
 		[](State &s) { ++s.people[0].parts[0]; }, [](State &s) { ++s.people[0].parts[5]; }, [](State &s) { ++s.people[1].armour[0]; }, [](State &s) { ++s.people[0].armour[5]; },
 		[](State &s) { ++s.people[0].mind.watched; }, [](State &s) { ++s.people[0].mind.unseen; }, [](State &s) { ++s.people[0].mind.wait; }, [](State &s) { ++s.people[0].mind.heading; }, [](State &s) { ++s.people[0].mind.startled; },
 		[](State &s) { ++s.people[0].mind.plan; }, [](State &s) { ++s.people[0].mind.goal[0]; }, [](State &s) { ++s.people[0].mind.goal[1]; }, [](State &s) { s.people[0].mind.going = false; },
@@ -988,7 +1006,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 22 + 48 + 8 + 4 + 2 * (40 + 48 + 16 + 88) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 4 + 4 + 20 + 4 + 5 + 4 + 4;
+	const std::size_t rest = 4 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 24 + 48 + 8 + 4 + 2 * (40 + 48 + 16 + 88) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 29 + 4 + 12 + 4 + 8 + 4 + 20 + 4 + 4 + 4 + 20 + 4 + 5 + 4 + 4;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;

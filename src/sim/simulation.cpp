@@ -288,6 +288,12 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	Player &player = state.player;
 	const Input input = beside(player, raw);
 
+	// A step of it with each press, and none when they are put away.
+	const bool in = input.zoomIn && !player.heldZoom, out = input.zoomOut && !player.heldZoom;
+	player.heldZoom = input.zoomIn || input.zoomOut;
+	const int last = static_cast<int>(rules::kZooms.size()) - 1;
+	player.zoom = player.binoculars ? static_cast<std::uint8_t>(std::clamp(player.zoom + (in ? 1 : 0) - (out ? 1 : 0), 0, last)) : std::uint8_t{0};
+
 	if (player.change > 0) {
 		player.change -= rules::kStep;
 		if (player.change <= 0) {

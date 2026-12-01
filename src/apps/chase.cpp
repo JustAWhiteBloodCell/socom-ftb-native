@@ -9,7 +9,7 @@ namespace socom::apps {
 
 namespace {
 
-constexpr float kScaleX = 1.571f, kScaleY = 2.7724f, kNear = 4;
+constexpr float kNear = 4;
 constexpr float kFar = 20000;  // The game's is 1000, and it draws the sky with another.
 
 constexpr float kOverDead = 45, kDown = -1.5f, kBody = 5;  // by eye
@@ -17,10 +17,15 @@ constexpr float kOverDead = 45, kDown = -1.5f, kBody = 5;  // by eye
 }  // namespace
 
 Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float height) {
+	if (player.binoculars && player.health > 0) {
+		// Through them one looks from the head.
+		const auto from = sim::rules::kLookedFrom[static_cast<std::size_t>(player.stance)];
+		return {{player.position[0], player.position[1] + from, player.position[2]}, player.yaw, player.pitch, sim::rules::kZooms[std::min<std::size_t>(player.zoom, sim::rules::kZooms.size() - 1)]};
+	}
 	// Over the dead, looking down on them.
 	const bool dead = player.health <= 0;
 	const sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::eyeOf(player, height);
-	Chase out{{}, player.yaw, dead ? kDown : player.pitch};
+	Chase out{{}, player.yaw, dead ? kDown : player.pitch, Chase{}.scale};
 	const sim::Vector head{player.position[0], player.position[1] + (dead ? kBody : height), player.position[2]};
 	// The game pulls it in at walls too, by a rule that is not known.
 	const float open = ground.open(head, wanted);
@@ -36,14 +41,14 @@ render::Matrix Chase::matrix() const {
 	const std::array<float, 3> f{s * cp, sp, c * cp}, r{-c, 0, s}, u{-s * sp, cp, -c * sp};
 	render::Matrix m{};
 	for (std::size_t k = 0; k < 3; ++k) {
-		m[4 * k] = kScaleX * r[k];
-		m[4 * k + 1] = -kScaleY * u[k];
+		m[4 * k] = scale[0] * r[k];
+		m[4 * k + 1] = -scale[1] * u[k];
 		m[4 * k + 2] = kFar / (kFar - kNear) * f[k];
 		m[4 * k + 3] = f[k];
 	}
 	const auto dot = [this](const std::array<float, 3> &a) { return a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]; };
-	m[12] = -kScaleX * dot(r);
-	m[13] = kScaleY * dot(u);
+	m[12] = -scale[0] * dot(r);
+	m[13] = scale[1] * dot(u);
 	m[14] = -kFar / (kFar - kNear) * (dot(f) + kNear);
 	m[15] = -dot(f);
 	return m;

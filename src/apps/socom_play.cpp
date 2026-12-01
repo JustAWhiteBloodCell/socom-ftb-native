@@ -60,7 +60,7 @@ const char *const kUsage =
 	"  --result writes what a won mission hands back to the menus.\n"
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
-	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle) and F (mode of firing, or longer, the wheel), or - for none.\n"
+	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle), I and U (zoom in and out) and F (mode of firing, or longer, the wheel), or - for none.\n"
 	"  With RIGHT and UP, degrees in each step, it looks by them and the stick is as in the modern scheme.\n";
 
 std::optional<std::string> findFile(assets::Library &library, const std::string &part, bool level) {
@@ -77,15 +77,15 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 	int count = 0;
 	float x = 0, y = 0, right = 0, up = 0;
-	std::array<char, 10> buttons{};
-	const int found = std::sscanf(text, "%d,%f,%f,%9[LRTDXSFO-],%f,%f", &count, &x, &y, buttons.data(), &right, &up);
+	std::array<char, 12> buttons{};
+	const int found = std::sscanf(text, "%d,%f,%f,%11[LRTDXSFOIU-],%f,%f", &count, &x, &y, buttons.data(), &right, &up);
 	if ((found != 4 && found != 6) || !(std::abs(right) <= 300) || !(std::abs(up) <= 300) || count < 0 || !(std::abs(x) <= 1) || !(std::abs(y) <= 1)) {
 		return std::nullopt;
 	}
 	const auto byte = [](float value) { return static_cast<std::uint8_t>(std::clamp(128 + std::lround(value * 127.5f), 0l, 255l)); };
 	const auto has = [&](char button) { return std::string_view(buttons.data()).contains(button); };
 	return std::pair{count, sim::Input{byte(x), byte(-y), has('L'), has('R'), has('T'), has('D'), has('X'), has('S'), has('F'), has('O'),
-									   found == 6, static_cast<std::int16_t>(std::lround(right * 100)), static_cast<std::int16_t>(std::lround(up * 100))}};
+									   found == 6, static_cast<std::int16_t>(std::lround(right * 100)), static_cast<std::int16_t>(std::lround(up * 100)), has('I'), has('U')}};
 }
 
 // Other things that are drawn as people are: keys among the types.
@@ -548,7 +548,7 @@ int main(int argc, char **argv) {
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) {
 		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
-		if (otherwise()) {
+		if (otherwise() && !state.player.binoculars) {
 			out.push_back({kArmedOtherwise, armed->posed(state.player)});
 		}
 		for (const sim::Thrown &one : state.thrown) {
@@ -610,7 +610,7 @@ int main(int argc, char **argv) {
 			const auto own = character.posed(state.player);
 			const auto shown = others(camera);
 			phases.lap("people");
-			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, static_cast<float>(state.tick) * sim::rules::kStep);
 			phases.lap("gather");
 			if (effects) {
 				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
@@ -634,7 +634,7 @@ int main(int argc, char **argv) {
 		}
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, 0);
+		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
@@ -919,7 +919,7 @@ int main(int argc, char **argv) {
 		const auto own = character.posed(state.player);
 		const auto shown = others(camera);
 		render::lap(measured, "people");
-		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise(), seen, static_cast<float>(state.tick) * sim::rules::kStep);
+		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars, seen, static_cast<float>(state.tick) * sim::rules::kStep);
 		render::lap(measured, "gather");
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);

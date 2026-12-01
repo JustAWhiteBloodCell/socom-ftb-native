@@ -267,6 +267,11 @@ void testChase() {
 	player.yaw = 1.5707963f;
 	sim::Player dead = player;
 	dead.health = 0;
+	sim::Player looking = player;
+	looking.binoculars = true;
+	looking.zoom = 3;
+	const Chase through = Chase::behind(open, looking, 19.7f);
+	check(through.eye[0] == looking.position[0] && through.eye[2] == looking.position[2] && through.eye[1] > looking.position[1] && through.scale[0] > 13 && behind.scale[0] < 1.6f, "through binoculars, from the head");
 	const Chase over = Chase::behind(open, dead, 13.25f);
 	check(over.pitch < -1.4f && over.eye[1] > player.position[1] + 40 && std::abs(over.eye[0] - player.position[0]) < 0.1f && std::abs(over.eye[2] - player.position[2]) < 0.1f, "over the dead");
 	const Chase turned = Chase::behind(open, player, 13.25f);

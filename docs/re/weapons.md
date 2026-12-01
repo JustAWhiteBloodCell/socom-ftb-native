@@ -152,10 +152,22 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | The player loses **0.55** of what others do: 53.9. With that, hits of 0.11, 0.074 and 0.037 of 210 are 35 x 1.2, 35 x 0.8 and 35 x 0.4, which would be weapons of 3000, 2000 and 1000. The disc has enemies with first weapons of just those points: of 557 people in 14 missions (`disc_people IMAGE list`) 255 have 42, 37 have 28 and 88 have 14, with ranges of 450 to 1000 for the first and of 180 for the other two. What the enemies that were measured carry was not read | confirmed for the first; likely for the enemies |
 | What Mark 141, smoke and gas do, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 
+## Binoculars
+
+Second mission, draws of frames and pictures, scripts not kept (one-off).
+
+| Finding | Confidence |
+|---|---|
+| One looks from 0.1 to 1.5 ahead and 0.16 to the right of the player, 15.6 over the feet standing, 8.95 crouching and 6.0 lying, and the player is not seen | one-off, two views each |
+| The picture's scale is 1.5881 across and 2.8025 upright (1.571 and 2.7724 without them). A press of Up makes it 6.5314, then 9.8105, then 13.0872, shown as x4, x6 and x8 with x1 before; Down goes back. Each is a step, and holding does no more | one-off |
+| On screen: a frame, a red light, a distance, what Circle, Cross (airstrike) and Square (supply drop) do, and that Triangle held leaves | one-off, seen |
+
+The engine has the view and the steps, not the frame and the rest.
+
 ## What is ours
 
 That walls stop fragments, seven in twelve hit the torso, a grenade bounces off walls straight back, and after the last one the weapon is taken again; 1.9 s between shots of the one that does not kill. Grenades that do not go off with
-fragments, and binoculars, are not carried.
+fragments are not carried.
 
 Where shots begin (beside the player, on the reticle's line), the shapes of a body, the shapes of who crouches or lies, that only those in sight are locked on
 to and the nearest to the facing first, who counts as an enemy (has something in the hands and is not of the two teams), and that a bullet is stopped by everything that is collided with but water and the walls that nobody sees ([effects.md](effects.md)).
