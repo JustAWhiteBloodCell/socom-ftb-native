@@ -38,7 +38,7 @@ jobs:
           cmake -S /tmp/sdl -B /tmp/sdl/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/opt/sdl 2>&1 | tee log.txt
           cmake --build /tmp/sdl/build --target install 2>&1 | tail -3
           cp /tmp/sdl/LICENSE.txt /opt/sdl/LICENSE.txt
-      # Debian's needs dozens of libraries. This one has the one decoder that is used, and is of Debian's sources, which apt checks.
+      # Debian's needs dozens of libraries. This one has the two decoders that are used, and is of Debian's sources, which apt checks.
       - run: |
           sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
           apt-get update
@@ -47,7 +47,7 @@ jobs:
           apt-get source ffmpeg
           cd ffmpeg-*/
           ./configure --prefix=/opt/av --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-network --disable-x86asm \
-            --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample --disable-static --enable-shared --enable-decoder=atrac3p 2>&1 | tail -20
+            --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample --disable-static --enable-shared --enable-decoder=atrac3p,h264 2>&1 | tail -20
           make -j"$(nproc)" install 2>&1 | tail -3
           cp COPYING.LGPLv2.1 /opt/av/
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH='/opt/sdl;/opt/av' -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc'

@@ -74,7 +74,7 @@ cmake --build build/release --target socom_launcher
 
 GitHub also makes a Linux AppImage (x86-64, Debian 13 or newer) on each push to main, among the files of each run for those signed in. A folder for Windows (x86-64) and an app for macOS
 (Apple silicon) that bring what they need along are written to be made there too, and have not been yet ([O23](docs/open-items.md)). Both are signed by nobody, so the system warns.
-Their libavcodec is FFmpeg 7.1.5 with one decoder, as `tools/codec.sh` builds it, under the LGPL.
+Their libavcodec is FFmpeg 7.1.5 with two decoders, as `tools/codec.sh` builds it, under the LGPL.
 
 </details>
 

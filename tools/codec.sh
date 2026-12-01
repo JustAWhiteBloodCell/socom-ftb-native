@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the one decoder of FFmpeg that is used, under the LGPL, for the packages of Windows and macOS: their own FFmpeg is
+# Builds the two decoders of FFmpeg that are used, of music and speech and of films, under the LGPL, for the packages of Windows and macOS: their own FFmpeg is
 # a GPL build of dozens of libraries. Downloads FFmpeg's sources, of the version and checksum that Debian 13 has.
 # usage: tools/codec.sh PREFIX, an absolute path
 set -eu
@@ -17,7 +17,7 @@ cd "ffmpeg-$version"
 case $(uname -s) in Darwin) set -- --extra-ldflags=-Wl,-headerpad_max_install_names ;; *) set -- ;; esac
 ./configure --prefix="$prefix" --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-network --disable-x86asm \
 	--disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample --disable-static --enable-shared \
-	--enable-decoder=atrac3p "$@" 2>&1 | tail -20
+	--enable-decoder=atrac3p,h264 "$@" 2>&1 | tail -20
 make -j4 install 2>&1 | tail -5
 cp COPYING.LGPLv2.1 "$prefix/"
 # MSYS2's shells and makefiles want /d/a, and its compilers D:/a.
