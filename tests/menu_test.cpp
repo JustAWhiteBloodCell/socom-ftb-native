@@ -348,6 +348,67 @@ void testMap() {
 	check(program.undone().size() == 14, "what makes no sense is told");
 }
 
+void testEntry() {
+	using apps::TextEntry;
+	check(!TextEntry::parse("MAXCHAR(3) TITLE(x)") && !TextEntry::parse("") && !TextEntry::parse("UIVAR(") && !TextEntry::parse("UIVAR()"), "no variable");
+	auto entry = TextEntry::parse("MAXCHAR(4) MAXBYTES(63) TITLE(What (is)) UIVAR(NAME) FORCETEXT");
+	check(entry && entry->variable() == "NAME" && entry->forced() && entry->title() == "What (is", "what is asked");
+	if (!entry) {
+		return;
+	}
+	const auto type = [&](std::initializer_list<std::string_view> keys) {
+		for (const std::string_view key : keys) {
+			entry->press(key);
+		}
+		return entry->text();
+	};
+	check(type({"Q"}) == "q" && type({"LShift", "Q"}) == "qQ" && type({"Q"}) == "qQq", "shift, for one");
+	check(type({"BackSpace", "BackSpace", "CapsLock", "1", "Q"}) == "q!Q" && type({"LShift", "Q"}) == "q!Qq", "caps, and shift with it");
+	check(type({"Q"}) == "q!Qq", "no more than four");
+	check(type({"CapsLock", "BackSpace", "Switch", "Q"}) == "q!Qä" && type({"BackSpace"}) == "q!Q", "the other alphabet, and back by a letter");
+	check(type({"Switch", "Enter", "Exit", "Team", "Nothing", ""}) == "q!Q", "keys that write nothing");
+	check(entry->label("Q")->letter == "q" && entry->label("BackSpace")->text == 0x3AC5D241 && entry->label("Space")->text != 0 && !entry->label("Nothing"), "what is on them");
+	entry->set("a\xC3\xA4 long one");
+	check(entry->text() == "a\xC3\xA4 l", "cut at a letter");
+	entry->set("");
+	entry->back();
+	check(entry->text().empty(), "nothing to take away");
+	auto few = TextEntry::parse("MAXCHAR(9) MAXBYTES(3) UIVAR(X)");
+	few->set("\xC3\xA4\xC3\xA4");
+	check(few->text() == "\xC3\xA4", "nor more bytes");
+	check(TextEntry::parse("MAXCHAR(0) UIVAR(X)") && TextEntry::parse("MAXCHAR(99999999999999999999) UIVAR(X)"), "other numbers");
+
+	MenuProgram program;
+	program.set("uivar_PROFILENAMEVAR", std::string("Old"));
+	check(program.get("skb_Q") == ui::Value{std::string{}}, "no keyboard");
+	program.call("skb_InitExtended", "MAXCHAR(15) TITLE(T) UIVAR(PROFILENAMEVAR) FORCETEXT");
+	check(program.get("skb_InputString") == ui::Value{std::string("Old")} && program.get("skb_TitleString") == ui::Value{std::string("T")} && program.get("skb_ForceText") == ui::Value{1.0} && program.get("skb_Q") == ui::Value{std::string("q")}, "begins with what there is");
+	program.call("skb_ExecuteKey", "E");
+	program.call("skb_Cancel", "");
+	check(program.get("uivar_PROFILENAMEVAR") == ui::Value{std::string("Old")}, "not yet");
+	program.call("skb_WriteUIVar", "");
+	program.call("skb_Term", "");
+	check(program.get("uivar_PROFILENAMEVAR") == ui::Value{std::string("Olde")} && program.campaign().name == "Olde" && program.undone().empty(), "written, and kept");
+	MenuProgram other;
+	other.resume(program.campaign());
+	check(other.get("uivar_PROFILENAMEVAR") == ui::Value{std::string("Olde")}, "and comes back");
+	program.call("game_Memcard", "Save");
+	program.call("game_Memcard", "Load");
+	check(program.takeKept() == std::vector{MenuProgram::Keep::Save, MenuProgram::Keep::Load} && program.takeKept().empty(), "save and load, once");
+	// And as scripts do, where waiting needs nothing.
+	using formats::Op;
+	formats::Program scripts;
+	scripts.scripts.push_back(makeScript("Keep", {command(Op::Program, {2, 0, 0, 0, 6}), command(Op::Program, {2, 0, 0, 0, 2}), command(Op::Program, {2, 0, 0, 0, 5}), command(Op::Program, {2, 0, 0, 0, 4}), command(Op::Program, {2, 0, 0, 0, 99}), command(Op::Program, {2})}, {"MemcardHandler"}));
+	const formats::MovieLibrary none;
+	const ui::Session session(none, nullptr);
+	ui::SessionState open;
+	MenuProgram asks({&scripts, nullptr});
+	asks.enter(&scripts, open);
+	asks.call("zanim_Play", "Keep");
+	asks.step(session, open);
+	check(asks.takeKept() == std::vector{MenuProgram::Keep::Load, MenuProgram::Keep::Save, MenuProgram::Keep::Delete} && asks.undone().contains("script call MemcardHandler 99") && asks.undone().contains("script call MemcardHandler"), "asked by scripts");
+}
+
 void testPresses() {
 	using Press = std::pair<std::uint32_t, std::uint32_t>;
 	check(parsePress("100:down") == Press{100, ui::kDown} && parsePress("0:l+cross") == Press{0, ui::kLeftShoulder | ui::kCross}, "presses");
@@ -393,6 +454,7 @@ int main() {
 	testSounds();
 	testCalls();
 	testPresses();
+	testEntry();
 	testScripts();
 	testMap();
 	testScreen();

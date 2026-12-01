@@ -62,6 +62,28 @@ So on a faster or slower machine fades last shorter or longer. How fast the real
 
 **A direction that is held** counts again after 0.418 s, 25 frames, and from then on every 0.134 s, 8 frames (confirmed, `tools/harness/watch_ui_hold.py`, 7 of 7: three menus, two directions). Whether other buttons do was not tried; in the engine they do not.
 
+## The keyboard, and the profile
+
+The movie skb (13D8EB24) is the keyboard. `skb_InitExtended` with MAXCHAR, MAXBYTES, TITLE, UIVAR and FORCETEXT opens it; it asks for `skb_TitleString`, `_InputString`, `_ForceText` and what is on each key (`skb_Q`, `skb_Comma`),
+presses `skb_ExecuteKey`, and at the end tells `skb_WriteUIVar` and `skb_Term` (static). `tools/harness/watch_ui_keyboard.py`, 12 of 12, with the profile's name; what is on every key was read once.
+
+| Finding | Confidence |
+|---|---|
+| It begins with the variable's text, and enter writes it there: the name of the profile is `uivar_PROFILENAMEVAR`, shown on the page and below all of them | confirmed, below one-off |
+| Shift turns the digits, letters and some signs for one key; caps for all until it is pressed again; both together give none. Not `[`, `]`, `;` and `'` | confirmed for q, 1 and ; |
+| No more than MAXCHAR letters, 15 for a profile | confirmed |
+| With no text, enter leaves what was there, where there has to be one; the movie does that. Circle writes nothing | confirmed |
+| The key below on the left changes to letters of other languages, and is then another text | one-off, all keys with shift and without; q, 1 and ; confirmed |
+| TEAM did nothing | one-off |
+
+The keys' other texts are 3AC5D241, 11397B9D, 157FBC74, F760A310, 4C4DFF23, 6D1F9F8B, B5DC58FD, 0BFB82C2 and 2CECEE18 of the table.
+
+The page ProfileData (2C136122) has the name, the difficulty (`valve_ai_difficulty`), resetting the campaign (the script `ResetCampaignData`, after a question), loading, deleting and saving. Scripts ask the program by `MemcardHandler`:
+its fifth operand is 2 to wait, 4 to delete, 5 to save, 6 to load (likely, by the names of the scripts that do it); movies by `game_Memcard`. What `ProfileHandler` and `StoreOptions` do with theirs is not known. The PSP's own dialog then
+lists what is saved and asks; the engine has none.
+
+In the engine there is one profile, which is kept by itself as before, with its name. Saving keeps a copy apart, loading goes back to it, and deleting takes that copy away without asking, leaving one beside it. That is ours.
+
 ## How a movie plays
 
 Each game frame, of every movie that is open, from the lowest to the highest:

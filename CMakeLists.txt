@@ -291,7 +291,7 @@ target_link_libraries(socom_assets_view PRIVATE socom_assets socom_platform)
 
 add_executable(socom_ui_play src/apps/socom_ui_play.cpp)
 target_link_libraries(socom_ui_play PRIVATE socom_hud socom_menu_parts ZLIB::ZLIB)
-add_library(socom_menu_parts STATIC src/apps/campaign.cpp src/apps/menu.cpp src/apps/screen.cpp)
+add_library(socom_menu_parts STATIC src/apps/campaign.cpp src/apps/menu.cpp src/apps/screen.cpp src/apps/text_entry.cpp)
 target_link_libraries(socom_menu_parts PUBLIC socom_assets socom_render socom_script socom_ui PRIVATE ZLIB::ZLIB)
 add_executable(menu_test tests/menu_test.cpp)
 target_link_libraries(menu_test PRIVATE socom_menu_parts)

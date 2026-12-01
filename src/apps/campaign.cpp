@@ -14,7 +14,7 @@ namespace socom::apps {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
-constexpr std::uint32_t kVersion = 2, kFirstVersion = 1;  // the first had neither equity nor place
+constexpr std::uint32_t kVersion = 3, kFirstVersion = 1;  // the first had neither equity nor place, the second no name
 constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
 
@@ -109,6 +109,7 @@ std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string 
 	}
 	put(out, campaign.equity, 4);
 	put(out, campaign.place, 4);
+	put(out, campaign.name);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -145,6 +146,11 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 		out.equity = static_cast<std::uint32_t>(in.number(4));
 		out.place = static_cast<std::uint32_t>(in.number(4));
 		in.good = in.good && out.equity <= kMostEquity;
+	}
+	constexpr std::uint64_t kNamed = 3;
+	if (version >= kNamed) {
+		out.name = in.text();
+		in.good = in.good && out.name.size() <= Campaign::kLongestName;
 	}
 	if (!in.good || !in.atEnd()) {
 		return std::unexpected("damaged");
@@ -220,6 +226,34 @@ std::expected<void, std::string> writeCampaign(const std::filesystem::path &file
 		}
 	}
 	std::filesystem::rename(temporary, file, error);
+	return error ? std::expected<void, std::string>(std::unexpected(error.message())) : std::expected<void, std::string>{};
+}
+
+namespace {
+
+std::filesystem::path savedOf(std::filesystem::path file) {
+	file += ".saved";
+	return file;
+}
+
+}  // namespace
+
+std::expected<void, std::string> writeSaved(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc) { return writeCampaign(savedOf(file), campaign, disc); }
+
+std::expected<Campaign, std::string> readSaved(const std::filesystem::path &file, const std::string &disc) {
+	auto found = readCampaign(savedOf(file), disc);
+	if (!found) {
+		return std::unexpected(found.error());
+	}
+	return *found ? std::expected<Campaign, std::string>(std::move(**found)) : std::unexpected("nothing was saved");
+}
+
+std::expected<void, std::string> deleteSaved(const std::filesystem::path &file) {
+	if (auto done = setAside(savedOf(file), true); !done) {
+		return done;
+	}
+	std::error_code error;
+	std::filesystem::remove(savedOf(file), error);
 	return error ? std::expected<void, std::string>(std::unexpected(error.message())) : std::expected<void, std::string>{};
 }
 

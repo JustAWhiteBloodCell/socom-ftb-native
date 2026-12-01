@@ -26,6 +26,8 @@ struct Campaign {
 	std::map<std::string, double> options;             // by the names movies have for them
 	std::uint32_t equity = 0;                          // command equity
 	std::uint32_t place = 0;                           // on the map
+	static constexpr std::size_t kLongestName = 63;
+	std::string name;                                  // of the profile
 	bool operator==(const Campaign &) const = default;
 };
 
@@ -42,6 +44,11 @@ struct Campaign {
 [[nodiscard]] std::expected<void, std::string> setAside(const std::filesystem::path &file, bool whatever);
 // Replaces the file at once: it is the old one or the new one. Makes its directory.
 [[nodiscard]] std::expected<void, std::string> writeCampaign(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc);
+
+// What the player saves, beside what is kept by itself in a file: written, read, and deleted, after which a copy of it is still there. Reading says if there is none.
+[[nodiscard]] std::expected<void, std::string> writeSaved(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc);
+[[nodiscard]] std::expected<Campaign, std::string> readSaved(const std::filesystem::path &file, const std::string &disc);
+[[nodiscard]] std::expected<void, std::string> deleteSaved(const std::filesystem::path &file);
 
 // What a mission hands back to the menus when it ends, besides how.
 struct MissionResult {

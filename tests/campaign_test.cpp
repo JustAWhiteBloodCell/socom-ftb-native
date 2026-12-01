@@ -24,7 +24,7 @@ void check(bool ok, const std::string &what) {
 
 const std::string kDisc = "TEST-00001";
 
-Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3}; }
+Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3, "Name"}; }
 
 void testBytes() {
 	const auto bytes = apps::saveCampaign(some(), kDisc);
@@ -46,7 +46,7 @@ void testBytes() {
 	check(apps::loadCampaign(version, kDisc).error().contains("version"), "another version");
 	// The first version had less.
 	auto first = bytes;
-	first.resize(first.size() - 12);
+	first.resize(first.size() - 12 - 8);
 	first[4] = std::byte{1};
 	const auto sum = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(first.data()), first.size()));
 	for (unsigned i = 0; i < 4; ++i) {
@@ -54,8 +54,24 @@ void testBytes() {
 	}
 	Campaign less = some();
 	less.equity = less.place = 0;
+	less.name.clear();
 	const auto upgraded = apps::loadCampaign(first, kDisc);
 	check(upgraded && *upgraded == less, "of the first version");
+	// And the second no name.
+	auto second = bytes;
+	second.resize(second.size() - 4 - 8);
+	second[4] = std::byte{2};
+	const auto sumOf = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(second.data()), second.size()));
+	for (unsigned i = 0; i < 4; ++i) {
+		second.push_back(static_cast<std::byte>(sumOf >> (8 * i)));
+	}
+	Campaign unnamed = some();
+	unnamed.name.clear();
+	const auto named = apps::loadCampaign(second, kDisc);
+	check(named && *named == unnamed, "of the second version");
+	Campaign tooLong = some();
+	tooLong.name.assign(64, 'a');
+	check(!apps::loadCampaign(apps::saveCampaign(tooLong, kDisc), kDisc), "too long a name");
 	auto longer = bytes;
 	longer.push_back(std::byte{0});
 	check(!apps::loadCampaign(longer, kDisc), "longer");
@@ -107,6 +123,13 @@ void testFile() {
 	// What is there is put aside, each under a name of its own.
 	const auto mine = directory / "mine.save";
 	check(apps::setAside(mine, true).has_value() && !std::filesystem::exists(directory / "mine.save.old1"), "nothing to put aside");
+	// What the player saves stays beside it, and so does a copy of what they delete.
+	const auto with = directory / "with.save";
+	check(!apps::readSaved(with, kDisc) && apps::deleteSaved(with).has_value(), "nothing was saved");
+	Campaign later = some();
+	later.name = "Later";
+	check(apps::writeSaved(with, some(), kDisc).has_value() && apps::writeCampaign(with, later, kDisc).has_value() && apps::readSaved(with, kDisc) == some() && !apps::readSaved(with, "TEST-00002"), "apart");
+	check(apps::deleteSaved(with).has_value() && !apps::readSaved(with, kDisc) && apps::readCampaign(with, kDisc).value_or(std::nullopt) == std::optional(later) && std::filesystem::exists(directory / "with.save.saved.old1"), "deleted, but for a copy");
 	check(apps::writeCampaign(mine, some(), kDisc).has_value() && apps::setAside(mine, false).has_value() && !std::filesystem::exists(directory / "mine.save.old1"), "one of this version stays");
 	check(apps::setAside(mine, true).has_value() && apps::setAside(mine, true).has_value(), "asked for");
 	const auto second = apps::readCampaign(directory / "mine.save.old2", kDisc);

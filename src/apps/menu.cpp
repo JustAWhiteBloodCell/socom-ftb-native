@@ -31,6 +31,7 @@ constexpr std::uint32_t kPoor = 0xEFD5D065;
 constexpr std::string_view kInfluence = "PLAYER_LI";  // one of those
 
 // Names of what scripts call, to tell what is not done.
+constexpr std::string_view kProfileName = "uivar_PROFILENAMEVAR";
 constexpr std::array<std::string_view, 9> kCalls{"PlayMPEG", "ForceKillLoadScreen", "StartLoadScreen", "WaitForLoadScreen", "ProfileHandler",
 	"MemcardHandler", "StoreOptions", "FlashPopup", "KillPopUp"};
 
@@ -148,6 +149,15 @@ private:
 			entered = program_.mission_;
 		} else if (name == formats::nameHash("ClearUIVar") || name == formats::nameHash("CopyUIVar")) {
 			program_.call("script call " + hex(name), hex(nameOf(script, command, 1)));
+		} else if (name == formats::nameHash("MemcardHandler") && command.operands.size() > 4) {
+			// To wait until it is done needs nothing.
+			constexpr std::uint32_t kWait = 2, kDelete = 4, kSave = 5, kLoad = 6;
+			const std::uint32_t what = command.operands[4];
+			if (what == kDelete || what == kSave || what == kLoad) {
+				program_.keep(what == kDelete ? MenuProgram::Keep::Delete : what == kSave ? MenuProgram::Keep::Save : MenuProgram::Keep::Load);
+			} else if (what != kWait) {
+				program_.call("script call MemcardHandler", std::to_string(what));
+			}
 		} else if (name == formats::nameHash("FadeAllSounds")) {
 			program_.hear(MenuProgram::Heard::What::FadeAll);
 		} else if (name == formats::nameHash("StopAllSounds")) {
@@ -183,6 +193,7 @@ void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) 
 	menus = {};
 	film_.reset();
 	filmOver_ = false;
+	entry_.reset();
 	scripts_.threads.clear();
 	world_ = world;
 	if (world_ != nullptr) {
@@ -238,6 +249,9 @@ Campaign MenuProgram::campaign() const {
 	out.regions = regions_;
 	out.equity = equity_;
 	out.place = map_.now;
+	if (const auto name = values_.find(kProfileName); name != values_.end()) {
+		out.name = ui::toText(name->second).substr(0, Campaign::kLongestName);
+	}
 	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
 		if (one.kept) {
 			out.variables[one.name] = scripts_.variable(one.name);
@@ -256,6 +270,7 @@ void MenuProgram::resume(const Campaign &campaign) {
 	list_ = {};
 	equity_ = campaign.equity;
 	map_.now = map_.before = campaign.place;
+	values_.insert_or_assign(std::string(kProfileName), campaign.name);
 	// Only what is kept by this disc and what is an option, whatever the file has.
 	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
 		if (const auto found = campaign.variables.find(one.name); one.kept && found != campaign.variables.end()) {
@@ -275,6 +290,10 @@ std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	}
 	if (!ours(name)) {
 		return std::nullopt;
+	}
+	constexpr std::string_view kEntry = "skb_";
+	if (name.starts_with(kEntry) && entry_) {
+		return getEntry(name.substr(kEntry.size()));
 	}
 	constexpr std::string_view kList = "ListMission_";
 	if (name.starts_with(kList)) {
@@ -301,6 +320,10 @@ bool MenuProgram::set(std::string_view name, const ui::Value &value) {
 	if (!ours(name)) {
 		return false;
 	}
+	if (name == "skb_InputString" && entry_) {
+		entry_->set(ui::toText(value));
+		return true;
+	}
 	if (values_.size() < kMostValues || values_.contains(name)) {
 		values_.insert_or_assign(std::string(name), value);
 	}
@@ -320,6 +343,58 @@ void MenuProgram::startMusic() {
 	}
 }
 
+void MenuProgram::keep(Keep what) {
+	constexpr std::size_t kMost = 16;
+	if (kept_.size() < kMost) {
+		kept_.push_back(what);
+	}
+}
+
+std::optional<ui::Value> MenuProgram::getEntry(std::string_view what) const {
+	if (what == "InputString") {
+		return entry_->text();
+	}
+	if (what == "TitleString") {
+		return entry_->title();
+	}
+	if (what == "ForceText") {
+		return entry_->forced() ? 1.0 : 0.0;
+	}
+	const auto label = entry_->label(what);
+	if (!label) {
+		return ui::Value{std::string{}};
+	}
+	const auto text = label->text != 0 && worlds_.texts != nullptr ? worlds_.texts->find(label->text) : std::nullopt;
+	return text ? std::string(*text) : label->letter;
+}
+
+bool MenuProgram::callEntry(std::string_view command, std::string_view argument) {
+	if (command == "skb_InitExtended") {
+		entry_ = TextEntry::parse(argument);
+		if (!entry_) {
+			return false;
+		}
+		const auto found = values_.find("uivar_" + entry_->variable());
+		entry_->set(found == values_.end() ? std::string{} : ui::toText(found->second));
+		return true;
+	}
+	if (!entry_) {
+		return false;
+	}
+	if (command == "skb_ExecuteKey") {
+		entry_->press(argument);
+	} else if (command == "skb_BackSpace") {
+		entry_->back();
+	} else if (command == "skb_WriteUIVar") {
+		set("uivar_" + entry_->variable(), entry_->text());
+	} else if (command == "skb_Term") {
+		entry_.reset();
+	} else if (command != "skb_Cancel") {
+		return false;
+	}
+	return true;
+}
+
 void MenuProgram::call(std::string_view command, std::string_view argument) {
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
@@ -328,7 +403,11 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 		hear(Heard::What::Play, formats::nameHash(argument));
 		return;
 	}
-	if (callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command)) {
+	if (command == "game_Memcard" && (argument == "Save" || argument == "Load")) {
+		keep(argument == "Save" ? Keep::Save : Keep::Load);
+		return;
+	}
+	if (callEntry(command, argument) || callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {

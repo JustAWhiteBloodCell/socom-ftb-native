@@ -211,6 +211,33 @@ struct Menus {
 		}
 	}
 
+	// Saving goes beside what is kept by itself, and loading back to that. Deleting leaves what is played now.
+	void keepAsked() {
+		for (const auto what : program.takeKept()) {
+			using Keep = apps::MenuProgram::Keep;
+			if (options.list) {
+				std::printf("step %u: %s\n", step, what == Keep::Save ? "save" : what == Keep::Load ? "load" : "delete");
+			}
+			if (file.empty()) {
+				continue;
+			}
+			std::expected<void, std::string> done;
+			if (what == Keep::Save) {
+				done = apps::writeSaved(file, program.campaign(), disc);
+			} else if (what == Keep::Delete) {
+				done = apps::deleteSaved(file);
+			} else if (const auto before = apps::readSaved(file, disc)) {
+				program.resume(*before);
+			} else {
+				done = std::unexpected(before.error());
+			}
+			if (!done) {
+				std::fprintf(stderr, "%s: %s\n", file.string().c_str(), done.error().c_str());
+			}
+			store();
+		}
+	}
+
 	void finish(apps::MenuProgram::Over how, std::optional<std::uint32_t> equity = std::nullopt) {
 		empty = 0;
 		program.finish(how, state, equity);
@@ -227,6 +254,7 @@ struct Menus {
 		const auto scripted = options.presses.find(step);
 		auto draws = session.step(state, pressed | (scripted == options.presses.end() ? 0 : scripted->second), program);
 		program.step(session, state);
+		keepAsked();
 		if (const auto over = options.overs.find(step); over != options.overs.end()) {
 			finish(over->second);
 		}

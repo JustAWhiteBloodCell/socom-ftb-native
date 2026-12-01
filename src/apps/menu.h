@@ -11,6 +11,7 @@
 #include "campaign.h"
 #include "formats/mission_list.h"
 #include "script/runner.h"
+#include "text_entry.h"
 #include "ui/session.h"
 
 namespace socom::apps {
@@ -26,7 +27,7 @@ struct Worlds {
 	const std::vector<assets::Variable> *variables = nullptr;
 };
 
-// What menus get from the program: variables, time and scripts. There are no profiles or network behind it yet, so
+// What menus get from the program: variables, time and scripts. There is no network behind it, and one profile, so
 // what cannot be done is counted, so that it can be told, and goes on as if it were done.
 class MenuProgram final : public ui::Outside {
 public:
@@ -59,6 +60,9 @@ public:
 	void endFilm() { filmOver_ = film_.has_value(); }
 	// What starts the music where the scripts that do are not run.
 	void startMusic();
+	// What menus have asked for of what is kept, in order, for who keeps it.
+	enum class Keep : std::uint8_t { Save, Load, Delete };
+	std::vector<Keep> takeKept() { return std::exchange(kept_, {}); }
 	std::vector<Heard> takeSounds() { return std::exchange(sounds_, {}); }
 	// Pictures of a mission in place of textures of the library, both as hashes.
 	struct Pictures {
@@ -106,6 +110,9 @@ private:
 	// The most that the player's influence has of its intel.
 	const formats::Intel *intel() const;
 	void hear(Heard::What what, std::uint32_t name = 0);
+	void keep(Keep what);
+	std::optional<ui::Value> getEntry(std::string_view what) const;
+	bool callEntry(std::string_view command, std::string_view argument);
 	bool callArmory(std::string_view command);
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
@@ -127,6 +134,8 @@ private:
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
 	std::vector<Heard> sounds_;
+	std::vector<Keep> kept_;
+	std::optional<TextEntry> entry_;
 	bool shows_ = false, filmOver_ = false;
 	std::optional<std::string> film_;
 };
