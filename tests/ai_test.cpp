@@ -677,6 +677,32 @@ void testDoors() {
 	}
 }
 
+void testRound() {
+	const Ground open = flat();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	// Someone stands in the way, or comes the other way.
+	for (const bool comes : {false, true}) {
+		State state = scene(open, {someone(0, 100, 180), someone(0, 60, 0, kVillager)});
+		state.player.position = {400, 1, 60};
+		const std::array<formats::Regions::Route, 2> routes{{{.points = {{0, 100}, {0, 20}}}, {.points = {{0, 60}, {0, 140}}}}};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		if (comes) {
+			state.people[1].type = kGuard;
+			state.people[1].mind.route = 1;
+			state.people[1].mind.point = 1;
+		}
+		float least = 1000, nearest = 1000;
+		for (int i = 0; i < 60 * 20; ++i) {
+			think(open, all, arsenal, state, routes);
+			least = std::min(least, state.people[0].position[2]);
+			nearest = std::min(nearest, std::hypot(state.people[0].position[0] - state.people[1].position[0], state.people[0].position[2] - state.people[1].position[2]));
+		}
+		check(least < 30 && nearest > rules::kBeside - 1, "goes round who is in the way: " + std::to_string(least) + " " + std::to_string(nearest));
+	}
+}
+
 void testMate() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground open = flat();
@@ -1095,6 +1121,7 @@ int main() {
 	testReeling();
 	testReloading();
 	testDoors();
+	testRound();
 	testMate();
 	testFriends();
 	testSight();

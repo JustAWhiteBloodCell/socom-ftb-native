@@ -300,6 +300,20 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	turnTo(person, yaw);
 	if (!taken(state, who, to)) {
 		person.position = to;
+		return;
+	}
+	// Round who stands there, to the one side or the other, as far as walls let them. To the same side when both go: they pass.
+	for (const float aside : {-rules::kHalfTurn / 4, -rules::kHalfTurn / 2, rules::kHalfTurn / 4, rules::kHalfTurn / 2}) {
+		Vector round{person.position[0] + far * std::sin(yaw + aside), person.position[1], person.position[2] + far * std::cos(yaw + aside)};
+		const auto clear = ground.clear(round);
+		const auto under = ground.support(round[0], round[2], person.position[1] + rules::kClimb);
+		if (clear[0] == 0 && clear[1] == 0 && under && std::abs(person.position[1] - under->feet) <= rules::kClimb) {
+			round[1] = under->feet;
+			if (!taken(state, who, round)) {
+				person.position = round;
+				return;
+			}
+		}
 	}
 }
 

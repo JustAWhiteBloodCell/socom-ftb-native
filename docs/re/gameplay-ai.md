@@ -288,6 +288,19 @@ Seventh mission, the bridge (BB3C5285), [gameplay-missions.md](gameplay-missions
 
 In the engine our teammate, told so from four places 20 to 106 from the bridge, went there and planted each time, 10 from the point aimed at, and ran on to 154 to 166 from the bridge (one-off, a program that was not kept). The script of a place begins 0.6 s after who plants is there, as its own countdown then ends when the game's does: of the 31 places that a test program could plant at, 30 were done 12.2 to 12.9 s after the press (one-off; the bridge at 12.2), and one in VILLA at 2.0, which was not looked into. The teammate does so in the simulation, goes on following afterwards (ours: the mission was over in all runs), and runs 165 off in the direction that is nearest to straight away.
 
+### Helping them up
+
+`tools/harness/watch_gameplay_helping.py`, 6 of 6 claims, at the start of the second mission. They are down by the script command.
+
+| Finding | Confidence |
+|---|---|
+| Beside a teammate who is down the prompt is action 200, as with the wounded. A tap of Square gives 0.75, four times in a row (five by hand), and the mission is there 30 s later; left alone it is not | confirmed |
+| Offered from 6, 14 and 20 (22 by hand) and not from 26 and 30 | confirmed |
+| Beside one who lives with less than full health it is action 400, and Square gives full health; with full health there is nothing | confirmed for 0.9, 0.5, 0.2 and 1 |
+| The teammate gets up by clip 323, for about 6 s in the stance 25; the player plays 410, for about 4 s, for 400 too | one-off |
+| That Square held for 6 s does nothing ([gameplay-missions.md](gameplay-missions.md)) is of holding it | likely |
+| Whether the player is so helped, and whether it takes a medkit | not looked at; five times in a row were possible |
+
 ## Friends
 
 `tools/harness/watch_gameplay_friends.py`, 7 of 7 claims with nothing drawn, in the seventh mission (VILLAGE_SP1). A friend (84000000, [people.md](people.md)) and an enemy are put before each other,
@@ -349,6 +362,7 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 | GOTO (84) has three routines: start, each frame, end. The start answers 0 if there is no path and a pointer if there is one. The command must keep its memory between frames, or it does nothing | confirmed for the answer |
 | There is a path where the cells from here to there are joined by cells with a clearance of 1 or more: right for 700 of 700 goals with the cells read as above; by "not FF" 275 of 400. (359 of 400 with the cells misread, from which an earlier version inferred one more rule) | confirmed |
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
+| In the engine who goes steps aside, to their right first, round who stands in the way (ours; they stopped before) | ours |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
 ### Doors
