@@ -165,4 +165,4 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D59** Films are PSMF: `formats` takes picture and sound apart in memory, `film` decodes the picture (H.264, libavcodec, one thread, so that it comes out the same) and its time is the count of pictures
   at 30000/1001 a second. Their sound is a stream as others.
 - **D57** Music and speech are ATRAC3plus and decoded by libavcodec, the only use of it, behind `audio::StreamDecoder`. `SOCOM_LIBAVCODEC=OFF` builds without: a stream is
-  then an error that names the option, and everything else is heard. The AppImage brings one built of Debian's sources with this decoder alone (LGPL), as Debian's own needs dozens of libraries.
+  then an error that names the option, and everything else is heard. The AppImage brings one built of Debian's sources with this decoder alone (LGPL), as Debian's own needs dozens of libraries. `tools/codec.sh` builds the same for Windows and macOS, whose own are GPL builds: our license allows those, but not their size.

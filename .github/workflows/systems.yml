@@ -88,11 +88,30 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p ffmpeg:p pkgconf:p
-      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          install: make diffutils python
+          pacboy: gcc:p cmake:p ninja:p sdl3:p zlib:p vulkan-headers:p vulkan-loader:p shaderc:p pkgconf:p
+      - run: set -o pipefail; tools/codec.sh "$PWD/build/av" 2>&1 | tee log.txt
+      - run: set -o pipefail; PKG_CONFIG_PATH="$PWD/build/av/lib/pkgconfig" cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tee -a log.txt
       # All that does not compile is told, not only the first.
-      - run: set -o pipefail; cmake --build build/release -- -k 0 2>&1 | tee log.txt
-      - run: set -o pipefail; ctest --test-dir build/release --output-on-failure -E '^(render|scenery)$' 2>&1 | tee -a log.txt
+      - run: set -o pipefail; cmake --build build/release -- -k 0 2>&1 | tee -a log.txt
+      - run: set -o pipefail; PATH="$PWD/build/av/bin:$PATH" ctest --test-dir build/release --output-on-failure -E '^(render|scenery)$' 2>&1 | tee -a log.txt
+      - run: set -o pipefail; python3 tools/package.py windows build/release socom-me-windows --libraries "$PWD/build/av/bin" --license build/av/COPYING.LGPLv2.1 2>&1 | tee -a log.txt
+      # From inside, with nothing of MSYS2 on the path. The launcher draws once, the others find their libraries and tell how they are used.
+      - run: |
+          set -o pipefail
+          cd socom-me-windows
+          system=$(cygpath "$SYSTEMROOT")
+          PATH="$system/System32:$system" SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./socom_launcher.exe --picture ../drawn.bmp 2>&1 | tee -a ../log.txt
+          test -s ../drawn.bmp || { echo 'error: the launcher drew nothing' >>../log.txt; exit 1; }
+          for program in socom_menu socom_play; do
+            told=$(PATH="$system/System32:$system" "./$program.exe" 2>&1) || true
+            case $told in usage:*) ;; *) echo "error: $program does not start: $told" | tee -a ../log.txt; exit 1 ;; esac
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: socom-me-windows
+          path: socom-me-windows
+          if-no-files-found: error
       - if: failure()
         run: bash tools/annotate.sh log.txt
   macos:
@@ -105,10 +124,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc ffmpeg pkgconf
+      - run: brew install gcc ninja sdl3 vulkan-headers vulkan-loader molten-vk shaderc pkgconf
+      - run: set -o pipefail; tools/codec.sh "$PWD/build/av" 2>&1 | tee log.txt
       # GCC, as everywhere else: Apple's library lacks parts of C++23.
-      - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)"
-      - run: cmake --build build/release -- -k 0 2>&1 | tee log.txt
+      - run: |
+          PKG_CONFIG_PATH="$PWD/build/av/lib/pkgconfig" cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)" \
+            -DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -Wl,-headerpad_max_install_names' 2>&1 | tee -a log.txt
+      - run: cmake --build build/release -- -k 0 2>&1 | tee -a log.txt
       - run: ctest --test-dir build/release --output-on-failure -E '^(render|scenery)$' 2>&1 | tee -a log.txt
+      - run: python3 tools/package.py macos build/release socom-me.app --license build/av/COPYING.LGPLv2.1 2>&1 | tee -a log.txt
+      # As it comes out of the archive. The launcher draws once, the others find their libraries and tell how they are used, and nothing of Homebrew is loaded.
+      - run: |
+          ditto -c -k --keepParent socom-me.app socom-me-macos-arm64.zip
+          mkdir unpacked
+          ditto -x -k socom-me-macos-arm64.zip unpacked
+          codesign --verify --deep --strict unpacked/socom-me.app 2>&1 | tee -a log.txt
+          inside=unpacked/socom-me.app/Contents/MacOS
+          DYLD_PRINT_LIBRARIES=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$inside/socom_launcher" --picture drawn.bmp >drawn.txt 2>&1 || { sed 's/^/error: /' drawn.txt | tail -5 | tee -a log.txt; exit 1; }
+          test -s drawn.bmp || { echo 'error: the launcher drew nothing' | tee -a log.txt; exit 1; }
+          for program in socom_menu socom_play; do
+            DYLD_PRINT_LIBRARIES=1 "$inside/$program" >told.txt 2>&1 || true
+            grep -q '^usage:' told.txt || { echo "error: $program does not start: $(tail -1 told.txt)" | tee -a log.txt; exit 1; }
+            cat told.txt >>drawn.txt
+          done
+          if grep -e "$(brew --prefix)/" -e "$PWD/build/" drawn.txt; then echo 'error: libraries from outside are loaded' | tee -a log.txt; exit 1; fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: socom-me-macos-arm64
+          path: socom-me-macos-arm64.zip
+          if-no-files-found: error
       - if: failure()
         run: bash tools/annotate.sh log.txt
