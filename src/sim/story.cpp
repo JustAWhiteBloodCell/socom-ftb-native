@@ -21,7 +21,7 @@ using formats::Op;
 using formats::Script;
 
 // Kinds of tasks.
-constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8, kKill = 11, kBeThere = 12;
+constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5;
 
@@ -336,6 +336,8 @@ bool doneNow(const Story &story, const State &state, std::size_t number) {
 	case kPickUp:
 	case kPhotograph:
 	case kDemolish: return std::ranges::contains(state.handled, static_cast<std::uint32_t>(number));
+	case kPutOut:
+		return std::ranges::any_of(story.usables, [&](const formats::Usable &one) { return task.node != 0 && one.node == task.node && value(state, one.variable) == 1; });
 	case kTake:
 	case kRestrain: return std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.restrained; });
 	case kKill:
@@ -355,12 +357,14 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 		return;
 	}
 	const bool active = value(state, objective.active) != 0;
+	const bool can = objective.possible == 0 || value(state, objective.possible) != 0;
 	const auto settle = [&](std::uint32_t variable, std::uint32_t what, std::uint32_t then) {
 		state.scripts.set(variable, what);
 		(void)runner.start(state.scripts, then, variable);
 	};
 	bool failed = false, done = true, any = false, some = false;
 	for (const std::vector<std::size_t> &set : objective.sets) {
+		bool here = false, all = true, reached = false;
 		for (const std::size_t number : set) {
 			const Mission::Task &task = story.mission.tasks[number];
 			if (!state.scripts.variables.contains(task.variable)) {
@@ -368,24 +372,39 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 			}
 			if (value(state, task.variable) == 0 && deadNow(state, task)) {
 				settle(task.variable, 2, task.then);
-			} else if (value(state, task.variable) == 0 && (active || task.kind != kBeThere) && doneNow(story, state, number)) {
-				// A place counts only when one is asked to be there.
+			} else if (value(state, task.variable) == 0 && ((active && can) || task.kind != kBeThere) && doneNow(story, state, number)) {
+				// A place counts only when one is asked to be there, and can.
 				settle(task.variable, 1, task.then);
 			}
 			const std::uint32_t now = value(state, task.variable);
-			any = true;
-			done = done && now == 1;
-			some = some || (now == 1 && task.kind == kRestrain);
+			here = true;
+			all = all && now == 1;
+			reached = reached || (now == 1 && task.kind == kBeThere);
+			some = some || now != 0;
 			failed = failed || now == 2;
 		}
+		// One place of several is enough, also instead of what else there is.
+		any = any || here;
+		done = done && (!here || all || reached);
 	}
 	if (!active) {
-		// Whom one has found, one is to find all of.
+		// What has come of one of them shows that it is to be done.
 		if (some) {
 			state.scripts.set(objective.active, 1);
 		}
 	} else if (failed || (done && any)) {
 		settle(objective.variable, failed ? 2 : 1, objective.then);
+	}
+}
+
+// Those that others come first of.
+void follow(const Story &story, State &state) {
+	for (const Mission::Objective &objective : story.mission.objectives) {
+		const bool open = value(state, objective.variable) == 0 && !objective.after.empty() && std::ranges::all_of(objective.after, [&](std::size_t one) { return value(state, story.mission.objectives[one].variable) == 1; });
+		if (open) {
+			state.scripts.set(objective.active, 1);
+			state.scripts.set(objective.possible, 1);
+		}
 	}
 }
 
@@ -455,13 +474,6 @@ void valves(const formats::Program &program, F &&f) {
 			valves(script, block.commands, f);
 		}
 	}
-}
-
-bool becomesOne(const formats::Program &program, std::uint32_t variable) {
-	constexpr std::uint32_t kSet = 0xB;
-	bool out = false;
-	valves(program, [&](std::uint32_t name, std::uint32_t what, std::uint32_t how) { out = out || (name == variable && what == 1 && how == kSet); });
-	return out;
 }
 
 }  // namespace
@@ -626,11 +638,11 @@ void begin(const Story &story, State &state) {
 	}
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		state.scripts.set(objective.variable, value(state, objective.variable));
-		state.scripts.set(objective.active, objective.fromStart ? 1 : value(state, objective.active));
-		// Those that no script makes possible are so from the start too: what else could is not known.
-		if (objective.possible != 0 && (objective.possibleFromStart || !becomesOne(story.program, objective.possible))) {
-			state.scripts.set(objective.possible, 1);
+		if (objective.possible != 0) {
+			state.scripts.set(objective.possible, objective.possibleFromStart ? 1 : value(state, objective.possible));
 		}
+		// Also if it is the same variable.
+		state.scripts.set(objective.active, objective.fromStart ? 1 : objective.active == objective.possible ? 0 : value(state, objective.active));
 	}
 	// As the game has them in every mission, whatever was done before.
 	for (const std::uint32_t name : {0x17C97491u, 0x3925310Eu, 0x94FB1CEDu}) {
@@ -679,19 +691,14 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		judge(story, state, runner, objective);
 	}
-	bool some = false, all = true, rest = true;
+	follow(story, state);
+	bool some = false, all = true;
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		const bool done = value(state, objective.variable) == 1;
 		if (objective.primary) {
 			const bool active = value(state, objective.active) != 0;
 			some = some || active;
 			all = all && (done || (!active && !objective.last));
-			rest = rest && (done || objective.last);
-		}
-	}
-	for (const Mission::Objective &objective : story.mission.objectives) {
-		if (objective.atEnd && rest) {
-			state.scripts.set(objective.active, 1);
 		}
 	}
 	const bool knew = failed(state).has_value();

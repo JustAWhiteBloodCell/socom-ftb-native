@@ -15,7 +15,7 @@ The engine's own pictures, with art read from the disc. One view in both looks: 
 ## Status
 
 **In development.** You can go from the menus into any unlocked mission, walk, shoot and do most objectives.
-All 14 missions reach their end in an automated test, ten of them by shortcuts; nobody has played one through by hand.
+All 14 missions reach their end in an automated test, with the steps and the objectives' states that the game had; nobody has played one through by hand.
 Last updated 2026-11-30.
 
 <!-- One short line a row. Details belong in docs/, gaps in docs/open-items.md. -->

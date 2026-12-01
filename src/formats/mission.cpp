@@ -186,16 +186,32 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		task.areas = std::move(*own);
 		out.tasks.push_back(std::move(task));
 	}
+	std::vector<std::array<std::uint32_t, 2>> names;  // of objectives: either may be used
 	for (const std::size_t at : *objectives) {
+		names.push_back({in.word(at + 0x8), in.word(at + 0x30)});
+	}
+	for (const std::size_t at : *objectives) {
+		const auto before = in.words(at + 0x84);
+		if (!before) {
+			return std::unexpected(before.error());
+		}
+		std::vector<std::size_t> after;
+		for (const std::size_t name : *before) {
+			const auto found = std::ranges::find_if(names, [&](const std::array<std::uint32_t, 2> &one) { return one[0] == name || one[1] == name; });
+			if (found == names.end()) {
+				return std::unexpected(corrupt("objective after one that is not there"));
+			}
+			after.push_back(static_cast<std::size_t>(found - names.begin()));
+		}
 		const auto sets = in.nested(at + 0x60);
 		if (!sets) {
 			return std::unexpected(sets.error());
 		}
 		constexpr std::uint32_t kSecondary = 1, kBonus = 0x10, kLast = 8;          // of word 44
-		constexpr std::uint32_t kStarts = 2 | 4, kByScript = 8, kNotYet = 0x20, kPossible = 4;  // of word 98
+		constexpr std::uint32_t kStarts = 2, kPossible = 4, kNotYet = 0x20;  // of word 98
 		const std::uint32_t flags = in.word(at + 0x44), more = in.word(at + 0x98);
-		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, (more & (kStarts | kNotYet)) == kStarts,
-								  (flags & kLast) != 0 && (more & kByScript) == 0, *sets});
+		const bool fromStart = (more & kStarts) != 0 && (more & kNotYet) == 0 && after.empty();
+		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, fromStart, std::move(after), *sets});
 		for (const std::vector<std::size_t> &set : *sets) {
 			std::vector<Mission::Single> singles;
 			for (const std::size_t number : set) {

@@ -224,11 +224,11 @@ sim::Story tasks() {
 	m.groups = {{"foe", {}, {}, 0}, {"friend", {}, {}, 0}, {"other", {}, {}, 0}, {"absent", {}, {}, 0}};
 	m.areas = {{{1, 0, 0}, {0}}};
 	m.tasks = {{11, 1000, 0, 0, 0, 0, 0, {}, {0}}, {12, 1001, 0, 0, 0, 0, 0, {63, 64}, {}}, {3, 1002, 0, 700, 0, 0, 1, {}, {}}, {3, 1003, 0, 0, 0, 0, 2, {}, {}}, {3, 1004, 0, 0, 0, 0, 3, {}, {}}, {0, 1005, 500, 0, 0, 0, 0xFFFF, {}, {}}, {12, 1006, 0, 0, 0, 0, 0, {64}, {}}, {8, 1007, 0, 0, 0, 0, 0xFFFF, {}, {}}};
-	const auto objective = [](std::uint32_t number, bool primary, bool last, bool fromStart, bool atEnd, const std::vector<std::vector<std::size_t>> &sets) {
-		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, 0u, false, primary, last, fromStart, atEnd, sets};
+	const auto objective = [](std::uint32_t number, bool primary, bool last, bool fromStart, const std::vector<std::size_t> &after, const std::vector<std::vector<std::size_t>> &sets) {
+		return Mission::Objective{2000 + number, 3000 + number, number == 0 ? 700u : 0u, 0u, false, primary, last, fromStart, after, sets};
 	};
-	m.objectives = {objective(0, true, false, true, false, {{0}}), objective(1, true, false, true, false, {{1}}), objective(2, true, false, false, false, {{2, 4}, {3}}),
-					objective(3, false, false, true, false, {{5}}), objective(4, true, true, false, true, {{6}}), objective(5, false, false, true, false, {{4}})};
+	m.objectives = {objective(0, true, false, true, {}, {{0}}), objective(1, true, false, true, {}, {{1}}), objective(2, true, false, false, {}, {{2, 4}, {3}}),
+					objective(3, false, false, true, {}, {{5}}), objective(4, true, true, false, {0, 1, 2}, {{6}}), objective(5, false, false, true, {}, {{4}})};
 	out.program.scripts[0].starts = false;
 	out.program.scripts[0].blocks.clear();
 	// Called when the first is done; counts, and looks at what it is for.
@@ -349,7 +349,7 @@ void testObjectives() {
 	go(2);
 	stands(2, Done, "all that are in this run, of all sets");
 	go();
-	stands(4, Active, "the way out, with nothing else left");
+	stands(4, Active, "the way out, with those done that come first");
 	go(700);
 	check(!sim::over(state), "nor when it is open");
 	state.player.position = {15, 0, 5};
@@ -365,6 +365,45 @@ void testObjectives() {
 	go(2);
 	stands(3, Done, "a script's own");
 	check(sim::fits(story, state) && sim::load(sim::save(state, {}), {}) == state, "all of it is saved");
+
+	// Places, what is put out of use, and what is done for one that is not asked for. docs/re/gameplay-missions.md
+	const auto judged = [&](const std::vector<std::vector<std::size_t>> &sets, const std::function<void(sim::Story &, sim::State &)> &then) {
+		sim::Story one = story;
+		one.mission.tasks.push_back({7, 1008, 0, 0, 77, 0, 0xFFFF, {}, {}});
+		one.usables = {formats::Usable{77, 1009, 2}};
+		one.mission.objectives = {one.mission.objectives[0]};
+		one.mission.objectives[0].possible = 4000;
+		one.mission.objectives[0].possibleFromStart = true;
+		one.mission.objectives[0].sets = sets;
+		sim::State of;
+		of.player.position = {15, 0, 5};
+		of.people = {someone("foe_Dyn_0"), someone("friend_Dyn_0"), someone("other_Dyn_0")};
+		sim::begin(one, of);
+		then(one, of);
+		for (int i = 0; i < 3; ++i) {
+			sim::step(one, of, skipped);
+		}
+		return sim::standing(one, of, 0);
+	};
+	const auto nothing = [](sim::Story &, sim::State &) {};
+	check(judged({{1, 0}}, nothing) == Done, "a place is enough, whoever is there");
+	check(judged({{1}, {0}}, nothing) == Active, "but not for another set");
+	check(judged({{1}}, [](sim::Story &, sim::State &of) { of.scripts.set(4000, 0); }) == Active, "nor as long as it cannot be done");
+	check(judged({{8}}, nothing) == Active && judged({{8}}, [](sim::Story &, sim::State &of) { of.scripts.set(1009, 1); }) == Done, "put out of use");
+	const auto asleep = [](sim::State &of) { of.scripts.set(3000, 0); };
+	check(judged({{0}}, [&](sim::Story &, sim::State &of) { asleep(of); }) == Waiting, "not asked for");
+	check(judged({{0}}, [&](sim::Story &, sim::State &of) { asleep(of); of.people[0].health = 0; }) == Done, "done all the same");
+	check(judged({{2}, {3}}, [&](sim::Story &, sim::State &of) { asleep(of); of.people[1].health = 0; }) == Failed, "or failed");
+	check(judged({{2}, {3}}, [&](sim::Story &, sim::State &of) { asleep(of); of.people[1].restrained = true; }) == Active, "or begun");
+	check(judged({{1}}, [&](sim::Story &, sim::State &of) { asleep(of); }) == Waiting, "but a place is not found");
+	{
+		sim::Story same = story;
+		same.mission.objectives[2].possible = same.mission.objectives[2].active;
+		same.mission.objectives[2].possibleFromStart = true;
+		sim::State of;
+		sim::begin(same, of);
+		check(sim::value(of, 3002) == 0, "what can be done but is not asked for, by one variable");
+	}
 
 	// Failing.
 	sim::State lost;

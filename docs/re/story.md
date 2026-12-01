@@ -34,14 +34,17 @@ It is the one of the task or objective that the script was started for (likely):
 |---|---|---|
 | 44 of an objective | Bit 3: a way out, of one task that is a region (30 of 30). The mission goes on until it is done | confirmed static; the meaning likely: missions 1 and 3 have one and end there, 2 has none and ends 10 s after the last objective. With its two active ones done and no hostage touched the third was still there after 90 s ([gameplay-missions.md](gameplay-missions.md), one-off) |
 | 7C | A script: 354 of 355. Called when the objective is done | confirmed that it is one; the call likely: in mission 2 the second one's makes the third active, as was seen |
-| 98 | Bits 1 and 2 without bit 5: active from the start | likely: so for 43 of 44 in four missions (one-off); a way out without bit 3 (2 of 3 seen) becomes active when all else is done (guess) |
+| 98 | Bit 1 without bit 5, and nothing listed at 84: active from the start. Bit 2: can be done from the start. If one variable is both, the first decides | confirmed at the starts of 13 missions, 116 of 117 objectives, the other having failed by then (`watch_gameplay_mission_starts.py`; without any of the parts 5 to 23 are otherwise) |
+| 84 | Objectives that come first | [gameplay-missions.md](gameplay-missions.md) |
 | 74 | Another script, in 273 objectives, none of them of missions 1 to 3 | unknown |
 | 6C of a task | A script in 1,817 of 1,881; called when the task is done or has failed | likely |
 | 74 | The script of a task of kind 0: 24 of 24; starts with the mission | confirmed static; live 4 of 4 |
 | A4 | Its variable: 1 when done | likely: live there was one for every task that was in the run and for no other that names people |
 
 - A task that is not in a run has no variable (confirmed for the people's, in four missions).
-- An objective that waits and has tasks of kind 3 becomes active with the first that is done (that they become active then is confirmed in missions 2 and 3; that it is by this rule is likely).
+- An objective that waits becomes active with the first of its tasks that is done or has failed, of whatever kind but 12 (confirmed for kinds 3, 5, 6, 8 and 11 in missions 2, 3, 8, 9 and 12, each by what came of it; that it is by this rule is likely).
+- A place (12) counts only when its objective is active and can be done, and then is enough for its whole set (confirmed in missions 4, 6 and 11).
+- CE55F006 counts the healed (confirmed: 0 to 3, one by one, and not with one restrained).
 - 17C97491, 3925310E and 94FB1CED are 1 in every mission, though no VALV entry says so (confirmed for four). FFAF352A counts the civilians that are restrained,
   25509E5F the enemies (likely: their only users say so in the text of 7E).
 - 2FE5852A is 1 in VALV entries and 0 in all four missions: unknown.
@@ -50,8 +53,11 @@ It is the one of the task or objective that the script was started for (likely):
 ## What the engine makes of it
 
 After 28 to 43 s, 155 of 156 blocks are at the same command as the game's, and one script ends early, which depends on variables of the campaign. Two scripts are left out: they name
-people who are in only one of the two runs. `disc_story IMAGE play` does what the objectives ask for, as the harness did in the game: missions 1 to 3 go through the same objectives in the same order and
-end, and so does the fifth, by the chain that the game has: photos, an object that is used, a region, the plane, the last five characters of whom two need not be there. Of the other ten all end too, which says that the commands suffice, not that the game goes that way. One of them, RIVERBED, is after someone who surrenders when a script that waits for their health to be under 0.95 says so; the engine does what [gameplay-ai.md](gameplay-ai.md) says of STATE 6, and that they can be restrained then, and do nothing any more, are ours. In VILLAGE_SP1 a bridge is used, whose script is in one of the files `Z*.ZDB` that come with the scenes: they have 9 to 40 scripts in a directory, none of which starts by itself, and the engine has them too, after the others. Without them each of the 14 missions met code that could not be run, with them six do. VILLAGE_SP2 waits for someone to be in the player's view (INVIEW, with the wedge of [gameplay-ai.md](gameplay-ai.md); of a character as viewer the engine takes whether they are alarmed). The program also kills whom it has to fight, goes to where running scripts wait, and takes back a step into a region that fails an objective: two in VILLAGE_SP2 are there for that. It sets what would be done by hand (charges, photos, things to pick up) and kills without a weapon.
+people who are in only one of the two runs. `disc_story IMAGE course` takes the steps that the harness took in the game in all 14 missions
+(`watch_gameplay_mission*.py`; not all of them, and by the commands, not by hand), and after each compares what the objectives are with what they were there: 14 of 14 missions
+are as in the game throughout, and end (confirmed as far as the steps go; where the harness did not look, a step does not ask). Three things differ from the runs: people of tasks are
+killed, healed and restrained by what those do to them, not by the player; which people and things a run has; and how long things take is only asked as "within so many seconds".
+RIVERBED is after someone who surrenders when a script that waits for their health to be under 0.95 says so; the engine does what [gameplay-ai.md](gameplay-ai.md) says of STATE 6, and that they can be restrained then, and do nothing any more, are ours. In VILLAGE_SP1 a bridge is used, whose script is in one of the files `Z*.ZDB` that come with the scenes: they have 9 to 40 scripts in a directory, none of which starts by itself, and the engine has them too, after the others. Without them each of the 14 missions met code that could not be run, with them six do. VILLAGE_SP2 waits for someone to be in the player's view (INVIEW, with the wedge of [gameplay-ai.md](gameplay-ai.md); of a character as viewer the engine takes whether they are alarmed).
 
 Scripts show and hide nodes of the level: their objects of OBJECT_ACTIVE_STATE, by the node's hash. At the same time as above, 15 of 16 such nodes of the four missions are
 shown as in the game, or not, 10 of them switched by then (confirmed, the same checker); the other is hidden by a script that asks for a variable of the campaign. With a node goes what is
@@ -79,4 +85,4 @@ below it, and what is collided with. What an animation does with itself (F9, FA)
 | Somebody in a house, and a civilian, killed in that mission: it goes on | one-off |
 
 In the engine a primary objective that has failed, active or not, fails the mission 6 s later, when 9DDAC750 starts; a result of 2 ends it in 1.5 s. The 6 s stand for what is said, which the engine does not
-have: the wife's death is told that late too. `disc_story`'s way of playing, with the people of tasks killed (one-off): the hostages of two missions, told as in the game; others, only that it failed.
+have: the wife's death is told that late too. With the people of tasks killed, in a mode that `disc_story` no longer has (one-off): the hostages of two missions, told as in the game; others, only that it failed.

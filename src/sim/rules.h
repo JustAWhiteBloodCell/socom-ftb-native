@@ -151,6 +151,7 @@ inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside wi
 inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
 inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
 // gameplay-missions.md
+inline constexpr float kHealReach = 25, kHealed = 0.75f;  // docs/re/gameplay-missions.md
 inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kRestraining = 2.8f;
 inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
 inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off

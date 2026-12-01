@@ -341,7 +341,7 @@ target_link_libraries(socom_play PRIVATE socom_audio_output socom_play_parts soc
 add_dependencies(socom_menu socom_play)
 add_executable(sim_run src/apps/sim_run.cpp)
 target_link_libraries(sim_run PRIVATE socom_assets socom_sim)
-add_executable(disc_story src/apps/disc_story.cpp)
+add_executable(disc_story src/apps/disc_story.cpp src/apps/disc_course.cpp)
 target_link_libraries(disc_story PRIVATE socom_assets socom_sim)
 add_executable(disc_people src/apps/disc_people.cpp)
 target_link_libraries(disc_people PRIVATE socom_assets socom_sim)

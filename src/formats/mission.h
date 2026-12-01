@@ -71,7 +71,7 @@ struct Mission {
 		bool primary = false;
 		bool last = false;       // a way out: the mission goes on until it is done
 		bool fromStart = false;  // active when the mission starts
-		bool atEnd = false;      // a way out that becomes active with nothing else left to do
+		std::vector<std::size_t> after;  // of the objectives: when they are done it becomes active and can be done
 		std::vector<std::vector<std::size_t>> sets;  // of tasks
 	};
 	// Somebody with a name of their own. The first four are the two teams.

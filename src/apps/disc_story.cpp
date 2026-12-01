@@ -1,6 +1,5 @@
 // Runs the scripts of the missions of a disc, with a player who stays where the mission starts. With a level: what they come to. With
-// "play": does what each objective asks for, as tools/harness/watch_gameplay_mission.py does in the game, until the mission is over. With
-// "hands": stands by everything that is done by hand and does it with the buttons.
+// "course": takes the steps that the harness took in the game, and compares what comes of them. With "hands": stands by everything that is done by hand and does it with the buttons.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -9,6 +8,7 @@
 #include <set>
 #include <string_view>
 
+#include "disc_course.h"
 #include "assets/library.h"
 #include "formats/names.h"
 #include "sim/action.h"
@@ -44,253 +44,6 @@ std::size_t wordsBefore(const formats::Block &block, std::size_t command) {
 		out += words(block.commands[i]);
 	}
 	return out;
-}
-
-bool goTo(const sim::Story &story, const sim::Ground &ground, sim::State &state, std::uint32_t number) {
-	const auto *region = sim::regionOf(story, number);
-	if (region == nullptr || region->map >= story.regions.maps.size()) {
-		return false;
-	}
-	const auto &map = story.regions.maps[region->map];
-	const auto middle = [&](std::size_t axis, std::size_t i) {
-		return map.low[axis] + (static_cast<float>(region->first[i]) + static_cast<float>(region->across[i]) / 2) * formats::Regions::kCell;
-	};
-	const auto support = ground.support(middle(0, 0), middle(2, 1), map.high[1]);
-	state.player.position = {middle(0, 0), support ? support->feet : map.low[1], middle(2, 1)};
-	return true;
-}
-
-// Does what a script waits for, as far as that is about people and places. Whether there was anything to do.
-bool satisfy(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script &script) {
-	bool some = false;
-	const auto operand = [](const formats::Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0u; };
-	for (const formats::Block &block : script.blocks) {
-		for (const formats::Command &command : block.commands) {
-			const bool waits = command.is(formats::Op::WaitUntil) || command.is(formats::Op::While);
-			for (const formats::Command &condition : waits ? command.conditions : std::vector<formats::Command>{}) {
-				constexpr std::uint32_t kEqual = 2, kHealth = 2, kRestrained = 0x16, kSurrendered = 6;
-				const auto who = [&](std::size_t at) {
-					const std::uint32_t symbol = operand(condition, at) >> 16;
-					return symbol < script.symbols.size() ? std::ranges::find(state.people, script.symbols[symbol], &sim::Person::name) : state.people.end();
-				};
-				if (condition.is(formats::Op::InRegion)) {
-					const std::uint32_t symbol = operand(condition, 5) >> 16;
-					const bool player = symbol < script.symbols.size() && script.symbols[symbol] == formats::nameHash("player");
-					some |= player && goTo(story, ground, state, operand(condition, 3));
-				} else if (condition.is(formats::Op::InView) && (operand(condition, 3) >> 16) < script.symbols.size() && script.symbols[operand(condition, 3) >> 16] == formats::nameHash("player")) {
-					// Beside them, at whichever side they are seen from.
-					const auto person = who(5);
-					for (int k = 0; person != state.people.end() && k < 24 && !some; ++k) {
-						const float angle = 2 * sim::rules::kHalfTurn * static_cast<float>(k) / 24, x = person->position[0] - 25 * std::sin(angle), z = person->position[2] - 25 * std::cos(angle);
-						const auto support = ground.support(x, z, person->position[1] + 5);
-						const sim::Vector head{x, person->position[1] + 15, z}, chest{person->position[0], person->position[1] + sim::rules::kChest, person->position[2]};
-						if (support && std::abs(support->feet - person->position[1]) < 8 && ground.open(head, chest) >= 1) {
-							state.player.position = {x, support->feet, z};
-							state.player.yaw = angle;
-							some = true;
-						}
-					}
-				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kSurrendered) {
-					// Who is hurt may, and what is waited for after that is not for now.
-					if (const auto person = who(2); person != state.people.end() && person->health == 1 && !person->surrendered) {
-						person->asleep = false;
-						person->health = 0.9f;
-						return true;
-					}
-				} else if (condition.is(formats::Op::InState) && operand(condition, 1) == kRestrained) {
-					if (const auto person = who(2); person != state.people.end() && !person->restrained) {
-						person->restrained = some = true;
-					}
-				} else if (condition.is(formats::Op::Parameter) && operand(condition, 1) == (kEqual << 16 | kHealth) && operand(condition, 2) == 0) {
-					if (const auto person = who(3); person != state.people.end() && person->health > 0) {
-						person->health = 0;
-						some = true;
-					}
-				}
-			}
-		}
-	}
-	return some;
-}
-
-// The same for the running scripts that set a variable that a task has or its script waits for.
-bool satisfyOthers(const sim::Story &story, const sim::Ground &ground, sim::State &state, const formats::Script *waiting, std::uint32_t variable) {
-	const auto named = [](const formats::Script &script, const formats::Command &command) { return command.is(formats::Op::Valve) && !command.operands.empty() && command.operands[0] < script.symbols.size() ? script.symbols[command.operands[0]] : 0u; };
-	std::set<std::uint32_t> variables{variable};
-	for (const formats::Block &block : waiting != nullptr ? waiting->blocks : std::vector<formats::Block>{}) {
-		for (const formats::Command &command : block.commands) {
-			for (const formats::Command &condition : command.is(formats::Op::WaitUntil) ? command.conditions : std::vector<formats::Command>{}) {
-				variables.insert(named(*waiting, condition));
-			}
-		}
-	}
-	variables.erase(0);
-	bool some = false;
-	for (const formats::Script &script : story.program.scripts) {
-		const auto number = static_cast<std::size_t>(&script - story.program.scripts.data());
-		const bool runs = std::ranges::contains(state.scripts.threads, number, &script::Thread::script);
-		const bool sets = runs && &script != waiting && std::ranges::any_of(script.blocks, [&](const formats::Block &block) {
-			return std::ranges::any_of(block.commands, [&](const formats::Command &command) { return variables.contains(named(script, command)); });
-		});
-		some = (sets && satisfy(story, ground, state, script)) || some;
-	}
-	return some;
-}
-
-// Whether there was anything to do for a task.
-bool fulfil(const sim::Story &story, const sim::Ground &ground, sim::State &state, const Mission::Task &task) {
-	if (task.variable != 0 && (!state.scripts.variables.contains(task.variable) || sim::value(state, task.variable) == 1)) {
-		return false;
-	}
-	switch (task.kind) {
-	case 2:
-	case 3:
-		for (sim::Person &person : state.people) {
-			person.restrained = person.restrained || person.group == task.group;
-		}
-		return true;
-	case 11:
-		for (sim::Person &person : state.people) {
-			for (const std::size_t area : task.areas) {
-				if (std::ranges::contains(story.mission.areas[area].groups, person.group)) {
-					person.health = 0;
-				}
-			}
-		}
-		return true;
-	case 12:
-		for (const std::uint32_t number : task.regions) {
-			if (goTo(story, ground, state, number)) {
-				return true;
-			}
-		}
-		return false;
-	case 0: {
-		// What its script waits for.
-		const auto script = std::ranges::find(story.program.scripts, task.script, &formats::Script::name);
-		const formats::Script *own = script != story.program.scripts.end() ? &*script : nullptr;
-		return (own != nullptr && satisfy(story, ground, state, *own)) || satisfyOthers(story, ground, state, own, task.variable);
-	}
-	default:
-		// With hands, where it can be.
-		if (!sim::possible(story, state, static_cast<std::size_t>(&task - story.mission.tasks.data()))) {
-			return false;
-		}
-		state.scripts.set(task.variable, 1);
-		return true;
-	}
-}
-
-void playThrough(const sim::Story &story, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) {
-	const auto wait = [&](int seconds) {
-		for (int i = 0; i < 60 * seconds; ++i) {
-			sim::step(story, state, skipped, &ground);
-		}
-	};
-	wait(2);
-	bool sweptInVain = false;
-	std::set<std::size_t> used;
-	std::set<std::pair<std::uint32_t, std::uint32_t>> seen;
-	std::size_t next = 0;
-	for (int round = 0; round < 120 && !sim::over(state); ++round) {
-		bool did = false;
-		for (std::size_t i = 0; i < story.mission.objectives.size() && !did; ++i) {
-			const Mission::Objective &objective = story.mission.objectives[i];
-			if (sim::standing(story, state, i) != sim::Standing::Active || !objective.primary) {
-				continue;
-			}
-			for (const auto &set : objective.sets) {
-				for (const std::size_t task : set) {
-					did = did || fulfil(story, ground, state, story.mission.tasks[task]);
-				}
-			}
-			if (did) {
-				wait(5);
-				std::printf(" %zu%c", i, "-a!x"[static_cast<std::size_t>(sim::standing(story, state, i))]);
-			}
-		}
-		// Some are only found out about by doing something for them.
-		for (std::size_t i = 0; i < story.mission.objectives.size() && !did; ++i) {
-			if (sim::standing(story, state, i) == sim::Standing::Waiting && story.mission.objectives[i].primary) {
-				for (const auto &set : story.mission.objectives[i].sets) {
-					for (const std::size_t task : set) {
-						const Mission::Task &one = story.mission.tasks[task];
-						const bool person = one.kind == 2 || one.kind == 3;
-						did |= person && std::ranges::any_of(state.people, [&](const sim::Person &p) { return p.group == one.group && !p.restrained; }) && fulfil(story, ground, state, one);
-					}
-				}
-			}
-		}
-		// Then what can be used, one after another, and where regions are that scripts wait in.
-		for (std::size_t i = 0; i < story.usables.size() && !did; ++i) {
-			const formats::Usable &one = story.usables[i];
-			const bool task = std::ranges::find(story.mission.tasks, one.node, &Mission::Task::node) != story.mission.tasks.end();
-			if (!task && !used.contains(i) && (one.how == 0 || one.how == 2) && story.places.contains(one.node) && sim::value(state, one.variable) == 0) {
-				sim::use(story, state, i);
-				used.insert(i);
-				std::printf(" used");
-				did = true;
-			}
-		}
-		if (did) {
-			wait(5);
-			continue;
-		}
-		// Who is left to be fought, before going anywhere: leaving a place can fail what was to be done there.
-		for (sim::Person &person : state.people) {
-			const bool single = std::ranges::any_of(story.mission.tasks, [&](const Mission::Task &task) { return (task.kind == 2 || task.kind == 3) && task.group == person.group; });
-			if (!single && person.health > 0 && !person.restrained && (person.side & (sim::kFriend | sim::kEnemy)) == sim::kEnemy) {
-				person.health = 0;
-				did = true;
-			}
-		}
-		if (did) {
-			std::printf(" fought");
-			wait(90);
-			continue;
-		}
-		// On from region to region until a variable has a value that it has not had, and around once at most in vain.
-		const auto fresh = [&] {
-			bool some = false;
-			for (const auto &one : state.scripts.variables) {
-				some = seen.insert(one).second || some;
-			}
-			return some;
-		};
-		(void)fresh();
-		bool any = false;
-		const std::size_t regions = story.regions.regions.size();
-		for (std::size_t i = 0; i < regions && !any && !sweptInVain && !sim::over(state); ++i, ++next) {
-			Mission::Task there;
-			there.kind = 12;
-			there.regions = {story.regions.regions[next % regions].number};
-			const auto lost = [&] {
-				std::size_t out = 0;
-				for (std::size_t k = 0; k < story.mission.objectives.size(); ++k) {
-					out += sim::standing(story, state, k) == sim::Standing::Failed ? 1u : 0u;
-				}
-				return out;
-			};
-			// Some are only there to fail who goes there.
-			const sim::State back = state;
-			const std::size_t failed = lost();
-			if (fulfil(story, ground, state, there)) {
-				wait(4);
-				if (lost() > failed) {
-					state = back;
-				} else {
-					any = fresh();
-				}
-			}
-		}
-		sweptInVain = !any;
-		if (any) {
-			std::printf(" went");
-		}
-		wait(any ? 60 : 12);
-	}
-	const std::set<std::uint32_t> unseen = sim::unseen(story, state);
-	std::printf(" %s; of %zu nodes %zu switched, %zu unseen\n", sim::over(state) ? "OVER" : "not over", story.nodes.size(), state.switched.size(), unseen.size());
 }
 
 // Whether a task is done by the buttons alone, from some place around it where the player can stand.
@@ -370,10 +123,10 @@ void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from
 }  // namespace
 
 int main(int argc, char **argv) {
-	const bool play = argc == 3 && std::string_view(argv[2]) == "play";
 	const bool hands = argc == 3 && std::string_view(argv[2]) == "hands";
-	if (argc != 2 && argc != 4 && !play && !hands) {
-		std::fprintf(stderr, "usage: disc_story IMAGE [play | hands | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
+	const bool course = argc == 3 && std::string_view(argv[2]) == "course";
+	if (argc != 2 && argc != 4 && !hands && !course) {
+		std::fprintf(stderr, "usage: disc_story IMAGE [hands | course | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
 		return 2;
 	}
 	const auto directory = cache::userCacheDirectory();
@@ -384,10 +137,10 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	const double seconds = argc == 4 ? std::strtod(argv[3], nullptr) : 60;
-	int bad = 0, missions = 0;
+	int bad = 0, missions = 0, otherwise = 0;
 	for (const std::string &file : (*library)->files()) {
 		const auto entries = (*library)->entries(file);
-		if (!entries || entries->empty() || entries->front().type != "ISLE" || (argc == 4 && !file.contains(argv[2]))) {
+		if (!entries || entries->empty() || entries->front().type != "ISLE" || (course && !hasCourse(file)) || (argc == 4 && !file.contains(argv[2]))) {
 			continue;
 		}
 		auto population = (*library)->mission(file);
@@ -424,8 +177,10 @@ int main(int argc, char **argv) {
 		story.nodes = std::move(*nodes);
 		story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
 		sim::State state;
-		if (*start) {
-			state = sim::start(ground, (*start)->position, (*start)->heading);
+		const auto &named = story.mission.named;
+		const auto first = *start ? *start : named.size() > Mission::kPlayer ? std::optional(sim::placingOf(named[Mission::kPlayer], story.regions)) : std::nullopt;
+		if (first) {
+			state = sim::start(ground, first->position, first->heading);
 		}
 		state.people = sim::populate(story.mission, story.regions, ground, 1);
 		// The teammate, about whom scripts ask. Where they stand does not matter here.
@@ -435,6 +190,11 @@ int main(int argc, char **argv) {
 		state.people.insert(state.people.begin(), mate);
 		sim::begin(story, state);
 		sim::Skipped skipped;
+		if (course) {
+			std::printf("%s:\n", file.c_str());
+			otherwise += takeCourse(file, story, ground, state, skipped);
+			continue;
+		}
 		if (hands) {
 			for (int i = 0; i < 120; ++i) {
 				sim::step(story, state, skipped, &ground);
@@ -443,11 +203,7 @@ int main(int argc, char **argv) {
 			handsOn(story, ground, state);
 			continue;
 		}
-		if (play) {
-			std::printf("%s:", file.c_str());
-			playThrough(story, ground, state, skipped);
-		}
-		for (double at = 0; at < seconds && !play; at += static_cast<double>(sim::rules::kStep)) {
+		for (double at = 0; at < seconds; at += static_cast<double>(sim::rules::kStep)) {
 			sim::step(story, state, skipped, &ground);
 		}
 		std::set<std::uint32_t> running;
@@ -490,5 +246,5 @@ int main(int argc, char **argv) {
 		}
 	}
 	std::printf("%d missions, %d could not be read\n", missions, bad);
-	return bad == 0 ? 0 : 1;
+	return bad == 0 && otherwise == 0 ? 0 : 1;
 }

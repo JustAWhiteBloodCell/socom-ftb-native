@@ -131,6 +131,24 @@ void testRestraining() {
 	w.run(going, 30);
 	check(w.state.player.position[2] > 10, "and goes on");
 
+	// Who lies wounded: docs/re/gameplay-missions.md.
+	at(0, 20);
+	w.state.people[0].health = 0;
+	check(w.offer().act == Act::None, "an enemy is not healed");
+	w.state.people[0].side = kFriend;
+	check(w.offer() == Offer{Act::Heal, 0}, "one of one's own is");
+	w.state.people[0].position = {0, 0, 26};
+	check(w.offer().act == Act::None, "near by");
+	w.state.people[0].position = {0, 0, 24};
+	w.of.teammate = w.state.people[0].name;
+	check(w.offer().act == Act::None, "but the teammate");
+	w.of.teammate = 0;
+	w.tap();
+	check(w.state.people[0].health == 0.75f && w.state.player.acting == Act::None && value(w.state, 0xCE55F006) == 1, "at once, and counted");
+	heal(w.state, 0);
+	heal(w.state, 9);
+	check(value(w.state, 0xCE55F006) == 1, "once");
+
 	// A friend with a name, but not others.
 	at(0, 20);
 	w.state.people[0].group = kNoGroup;
@@ -403,9 +421,7 @@ void testUsing() {
 	w.of.places[1] = {0, 5, 500};
 	w.of.mission.objectives[0].possible = 400;
 	w.restart();
-	check(value(w.state, 400) == 1 && w.offer() == Offer{Act::Charge, 3}, "possible from the start, as no script says otherwise");
-	w.state.scripts.set(400, 0);
-	check(w.offer().act == Act::None, "not possible");
+	check(value(w.state, 400) == 0 && w.offer().act == Act::None, "not possible, as it is not from the start");
 	w.state.scripts.set(400, 1);
 	check(w.offer() == Offer{Act::Charge, 3}, "possible");
 	formats::Command makes;

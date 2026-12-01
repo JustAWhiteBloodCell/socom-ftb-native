@@ -215,13 +215,15 @@ The guns are the only objective at the start.
 | A photo of each of three nodes, and not before the third. Each is a set of its own, so all sets are needed here | confirmed |
 | Four of the eight hostages **are wounded**: stance 11, health 0. Scripts make them so at the start, with PARAM 15 set to 1, then health to 0; a script that sees health above 0 sets 15 to 0 | confirmed that they are; the script read |
 | **Healing**: beside someone wounded the prompt is action 200. Square gives health 0.75 and they get up (stance not 11); then the prompt is 80, restraining. The prisoner, whom a script sets to full afterwards, has 1.0 | confirmed for five |
+| Healing is offered up to about 25 on the ground (24.0 yes, 25.3 no; less where something is between), has its effect as soon as Square is let go, and gives 0.75 four times of four; CE55F006 counts it | confirmed, `watch_gameplay_mission_heal.py` and one-off for the count |
+| Who can be healed: not PARAM 15 (off and on make no difference). A hostage killed by the command had it offered, two others not | one-off |
 | A hostage's variable is 1 when restrained, the wounded after healing; with all eight the objective is done. By the script 2 if one dies after that | confirmed; the death read |
 | Prisoner: an objective in region 1902680. Then region 2E813C0, and healing them. Restraining is not needed | confirmed |
 | Two things that are no objective to begin with: blowing up one makes it one, the other does it (bonus) | confirmed |
 | Three guns, with a charge each, then the level leaves memory. **Five charges in all were there to plant** | confirmed |
 
 An objective that counts those hostages as characters to be restrained (8 tasks of kind 3, word 98 is 628) has 2 at the start: likely one wounded person counts as dead for it. Its variables say it is not shown, and did not matter.
-A run in another order (guns first, then those two things) left the level before anything else was done: the fifth charge, next to which hostages still were, may have killed one (one-off, cause unknown).
+A run in another order (photos and guns first) ended while the rest was not done: those two were the only primary objectives active then, which ends a mission (one-off; the engine ends it there too).
 
 ## The ninth mission, as played (WATER_RIG_SP)
 

@@ -51,6 +51,11 @@ bool toBeRestrained(const Story &story, const Person &person) {
 		   })));
 }
 
+// Whoever of the player's side or of nobody's lies there, however that came: those are the ones that the game offered it for.
+bool toBeHealed(const Story &story, const Person &person) {
+	return person.health <= 0 && person.name != story.teammate && (person.side & kFriend) != 0;
+}
+
 // The first of some kind that is near enough, by how far it is.
 template <typename Near>
 Offer nearest(const Story &story, const State &state, std::uint32_t kind, Act act, const Near &near) {
@@ -195,6 +200,9 @@ void finish(const Story &story, State &state) {
 			state.people[which].restrained = true;
 		}
 		break;
+	case Act::Heal:
+		heal(state, which);
+		break;
 	case Act::Charge:
 		if (which < story.mission.tasks.size() && state.charges.size() < kMostCharges) {
 			state.charges.push_back({which, rules::kCharge});
@@ -267,6 +275,17 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	if (out.act != Act::None) {
 		return out;
 	}
+	best = rules::kHealReach;
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		const Seen at = seen(player, state.people[i].position);
+		if (toBeHealed(story, state.people[i]) && at.away() <= best && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
+			best = at.away();
+			out = {Act::Heal, static_cast<std::uint32_t>(i)};
+		}
+	}
+	if (out.act != Act::None) {
+		return out;
+	}
 	out = nearest(story, state, kPickUp, Act::Intel, [](const Seen &at, const Vector &) {
 		return at.ahead >= 0 && at.ahead <= rules::kPickReach && std::abs(at.right - rules::kPickRight) <= rules::kPickAside && std::abs(at.up) <= rules::kReachUp;
 	});
@@ -284,6 +303,14 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	return nearest(story, state, kDemolish, Act::Charge, [](const Seen &at, const Vector &) {
 		return at.ahead > 0 && at.away() <= rules::kChargeReach && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp;
 	});
+}
+
+void heal(State &state, std::size_t person) {
+	constexpr std::uint32_t kHealedSoFar = 0xCE55F006;  // the game's own count
+	if (person < state.people.size() && state.people[person].health <= 0) {
+		state.people[person].health = rules::kHealed;
+		state.scripts.set(kHealedSoFar, value(state, kHealedSoFar) + 1);
+	}
 }
 
 std::uint32_t plantable(const Ground &ground, const Story &story, const State &state) {
