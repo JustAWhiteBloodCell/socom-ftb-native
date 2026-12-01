@@ -77,7 +77,7 @@ The music is played at 5C5C of 8000 while its option is at 85: 85 squared is 722
 
 ## Music of missions
 
-A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes each: the hash of a sequence, 0, and 1.0 (static one-off, 12 missions: 1 or 2, then 1 or 2).
+A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes each: the hash of a sequence, 0, and 1.0 (static one-off, all 166 such entries: 139 have none, the others 1 or 2 and then 1 to 3).
 `tools/harness/watch_sound_music.py`, in the second mission with the player standing still:
 
 | Finding | Confidence |
