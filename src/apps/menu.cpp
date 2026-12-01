@@ -158,6 +158,9 @@ void MenuProgram::enter(const formats::Program *world, ui::SessionState &menus) 
 
 void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 	++steps_;
+	if (std::exchange(refused_, false)) {
+		finish(Over::Left, menus);
+	}
 	values_.insert_or_assign("game_time", std::round(steps_ * 1000.0 / 60) / 1000);
 	if (world_ == nullptr) {
 		return;
@@ -178,12 +181,12 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 }
 
 void MenuProgram::finish(Over how, ui::SessionState &menus) {
-	const auto mission = map_.missions.find(map_.now);
+	const auto mission = map_.missions.find(chosen());
 	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
 	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
 	set("gv_MissionNum", number == map_.numbers.end() ? 0 : number->second);
-	set("gv_MissionType", 1);  // of the story, not again
-	set("MissionRedeploy", 0);
+	set("gv_MissionType", 1);  // of the story
+	set("MissionRedeploy", list_.open ? 1 : 0);
 	set("ui_mission_over", static_cast<std::uint32_t>(how));
 	pictures_ = {};
 	enter(worlds_.menus, menus);
@@ -207,6 +210,7 @@ Campaign MenuProgram::campaign() const {
 
 void MenuProgram::resume(const Campaign &campaign) {
 	regions_ = campaign.regions;
+	list_ = {};
 	// Only what is kept by this disc and what is an option, whatever the file has.
 	for (const assets::Variable &one : worlds_.variables != nullptr ? std::span(*worlds_.variables) : std::span<const assets::Variable>{}) {
 		if (const auto found = campaign.variables.find(one.name); one.kept && found != campaign.variables.end()) {
@@ -226,6 +230,10 @@ std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	}
 	if (!ours(name)) {
 		return std::nullopt;
+	}
+	constexpr std::string_view kList = "ListMission_";
+	if (name.starts_with(kList)) {
+		return getList(name.substr(kList.size()));
 	}
 	if (auto value = getMap(name)) {
 		return value;
@@ -269,14 +277,16 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 		hear(Heard::What::Play, formats::nameHash(argument));
 		return;
 	}
-	if (callMap(command, argument) || callInfo(command, argument) || callArmory(command)) {
+	if (callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
-		if (const auto mission = map_.missions.find(map_.now); mission != map_.missions.end()) {
-			started_ = mission->second;
+		if (const formats::MissionCard *mission = card()) {
+			started_ = mission->mission;
 			return;
 		}
+		// Back to the lobby, in the next step.
+		refused_ = true;
 	}
 	std::string what(command);
 	if (!argument.empty()) {
@@ -306,6 +316,63 @@ std::optional<std::uint32_t> number(std::string_view text) {
 
 }  // namespace
 
+std::vector<std::uint32_t> MenuProgram::listed() const {
+	constexpr std::uint32_t kAgain = 2;
+	std::vector<std::uint32_t> out;
+	for (const auto &[place, mission] : map_.missions) {
+		if (status(place) == kAgain) {
+			out.push_back(place);
+		}
+	}
+	return out;
+}
+
+std::uint32_t MenuProgram::chosen() const {
+	const auto places = list_.open ? listed() : std::vector<std::uint32_t>{};
+	return places.empty() ? map_.now : places[std::min(list_.first + list_.row, places.size() - 1)];
+}
+
+std::optional<ui::Value> MenuProgram::getList(std::string_view what) const {
+	constexpr std::string_view kName = "Name_";
+	const auto places = listed();
+	if (what == "Count") {
+		return static_cast<double>(places.size());
+	}
+	if (what == "AbsoluteSelection") {
+		return static_cast<double>(chosen() + 1);
+	}
+	if (what == "NextSelection" && list_.first + list_.row + 1 < places.size()) {
+		list_.row + 1 < list_.rows ? ++list_.row : ++list_.first;
+	} else if (what == "PreviousSelection" && list_.first + list_.row > 0) {
+		list_.row > 0 ? --list_.row : --list_.first;
+	}
+	if (what == "NextSelection" || what == "PreviousSelection") {
+		return static_cast<double>(list_.row + 1);
+	}
+	const auto row = what.starts_with(kName) ? number(what.substr(kName.size())) : std::nullopt;
+	if (!row || *row < 1 || *row > list_.rows || list_.first + *row > places.size() || worlds_.missions == nullptr || worlds_.texts == nullptr) {
+		return ui::Value{std::string{}};
+	}
+	const auto card = std::ranges::find(*worlds_.missions, map_.missions.at(places[list_.first + *row - 1]), &formats::MissionCard::mission);
+	const auto title = card == worlds_.missions->end() ? std::nullopt : worlds_.texts->find(card->title);
+	return ui::Value{std::string(title.value_or(std::string_view{}))};
+}
+
+bool MenuProgram::callList(std::string_view command, std::string_view argument) {
+	constexpr std::uint32_t kMostRows = 32;
+	if (command == "game_RegisterList" && word(argument) == "ListMission") {
+		const auto rows = number(word(argument));
+		if (rows && *rows >= 1 && *rows <= kMostRows) {
+			list_ = {true, *rows, 0, 0};
+			return true;
+		}
+	} else if (command == "ListMission_ResetSelection") {
+		list_.first = list_.row = 0;
+		return true;
+	}
+	return false;
+}
+
 bool MenuProgram::callMap(std::string_view command, std::string_view argument) {
 	constexpr std::string_view kPrefix = "OpsMap_";
 	constexpr std::uint32_t kPlaces = 256;
@@ -314,6 +381,8 @@ bool MenuProgram::callMap(std::string_view command, std::string_view argument) {
 	}
 	command.remove_prefix(kPrefix.size());
 	if (command == "SetMission") {
+		// The map has come, and not again behind the lobby of one of the list.
+		list_.open = list_.open && scripts_.variable(formats::nameHash("MissionRedeploy")) != 0;
 		const std::string_view name = word(argument);
 		if (const auto place = number(word(argument)); place && *place < kPlaces) {
 			map_.missions[*place] = formats::nameHash(name);
@@ -360,8 +429,8 @@ std::optional<ui::Value> MenuProgram::getMap(std::string_view name) const {
 
 const formats::MissionCard *MenuProgram::card() const {
 	constexpr std::uint32_t kStory = 1;
-	const auto mission = map_.missions.find(map_.now);
-	if (mission == map_.missions.end() || status(map_.now) != kStory || worlds_.missions == nullptr) {
+	const auto mission = map_.missions.find(chosen());
+	if (mission == map_.missions.end() || (!list_.open && status(chosen()) != kStory) || worlds_.missions == nullptr) {
 		return nullptr;
 	}
 	const auto card = std::ranges::find(*worlds_.missions, mission->second, &formats::MissionCard::mission);

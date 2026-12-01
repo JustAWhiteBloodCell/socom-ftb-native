@@ -79,7 +79,20 @@ Read from the disc's scripts and movies; the engine goes through it with them, a
 | That movie calls 1 a success. If `gv_MissionType` is 1 and `MissionRedeploy` 0 it starts the script `ga_MissionUnlockLogic`, and goes on to the campaign's lobby or, after some missions, to a film | likely |
 | The script finds the mission by `gv_MissionNum`, its name's digit and the place of its letter: 11 for P1a, 23 for P2c. It sets that one to 2 if it was 1, and others to 1 | the numbers and that it sets each of the 14 to 2 confirmed, static; the rest likely |
 | With the first mission won in the engine, P1a is 2 and P2a, P2b and P2c are 1 | one-off, in the engine |
-| What the game gives for a mission that was left, or lost, and that 4 is the first of these | guess |
+| `ui_mission_over` is **2 after a mission that is lost and 4 after one left by the pause menu** (which asks first, with No chosen). `MissionRedeploy` stays 0, `gv_MissionNum` 21 for P2a. Restarting leaves it 0 and the level in memory | confirmed, `watch_ui_over.py` |
+| After a loss the movie 00E0DAB1 shows the results with the worst grade, as the game does (seen in pictures of both); then the campaign's lobby, with the mission still to be played | one-off, in the engine |
+
+**Playing again.** With the map's script replaced by one that sets all 14 to 2 (as above), in pictures of the game (one-off): a place on the map then offers another mission, under Dynamic
+Mission, with a name and a command equity of its own, which is one of those that are made up as they come. The missions of the story are in the lobby's page Mission Redeploy (649B7B04): a list of
+the 14, in the order of their places; below a name its overview; then five buttons for the difficulty; then the mission's own lobby, with no command equity.
+
+| Finding | Confidence |
+|---|---|
+| The page asks `game_RegisterList` with ListMission and how many rows, `ListMission_ResetSelection`, and reads `ListMission_Count` and `_Name_1` to `_Name_9` | confirmed, static |
+| It only reads `ListMission_NextSelection` and `_PreviousSelection`, when a button is pressed, and keeps what it gets: so reading moves, and gives the row | likely |
+| `ListMission_AbsoluteSelection` is the mission's place on the map and one: the movie compares it with 10 and 14, for P6a and P8a, whose places are 9 and 13. With fewer than 14 in the list it could be the row of the list instead | likely; guess |
+| It sets `valve_MissionRedeploy` to 1, and `valve_ai_difficulty` to 0, 3, 6 or 7 | confirmed, static |
+| What `MissionInfo_LastDifficulty` is | not looked into; the engine gives none |
 
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).

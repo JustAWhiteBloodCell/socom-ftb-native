@@ -224,6 +224,48 @@ void testMap() {
 	program.call("OpsMap_SetMission", "P2c 0");
 	program.finish(MenuProgram::Over::Left, open);
 	check(program.get("valve_ui_mission_over") == ui::Value{4.0} && program.get("valve_gv_MissionNum") == ui::Value{23.0}, "and from one with");
+	check(program.get("valve_MissionRedeploy") == ui::Value{0.0}, "not again");
+	program.finish(MenuProgram::Over::Lost, open);
+	check(program.get("valve_ui_mission_over") == ui::Value{2.0}, "and one that is lost");
+
+	// To play again: one is won, and then more.
+	program.call("OpsMap_SetMission", "One 0");
+	const auto list = [&](const char *what) { return ui::toText(*program.get(std::string("ListMission_") + what)); };
+	check(list("Count") == "1" && list("Name_1").empty(), "the one that was won, not seen yet");
+	program.call("game_RegisterList", "ListMission 2");
+	program.call("ListMission_ResetSelection", "");
+	check(list("Name_1") == "TITLE" && list("Name_2").empty() && list("AbsoluteSelection") == "2" && info("Name") == "TITLE", "its name and place");
+	check(list("NextSelection") == "1" && list("PreviousSelection") == "1" && list("Name_0").empty() && list("Name_3").empty() && list("Other").empty(), "nowhere to go");
+	program.set("valve_MissionRedeploy", 1.0);
+	program.call("OpsMap_SetMission", "Two 1");
+	program.call("game_LaunchCurrentMission", "");
+	check(program.takeStarted() == formats::nameHash("Two"), "it is started");
+	program.finish(MenuProgram::Over::Won, open);
+	check(program.get("valve_MissionRedeploy") == ui::Value{1.0}, "again");
+	apps::Campaign all = program.campaign();
+	for (const char *name : {"One", "Two", "Three"}) {
+		all.regions[formats::nameHash(name)] = 2;
+	}
+	MenuProgram whole({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables});
+	whole.resume(all);
+	for (const char *what : {"One 0", "Two 1", "Three 2"}) {
+		whole.call("OpsMap_SetMission", what);
+	}
+	whole.call("game_RegisterList", "ListMission 2");
+	const auto of = [&](const char *what) { return ui::toText(*whole.get(std::string("ListMission_") + what)); };
+	check(of("Count") == "3" && of("NextSelection") == "2" && of("AbsoluteSelection") == "2" && of("NextSelection") == "2" && of("AbsoluteSelection") == "3" && of("NextSelection") == "2", "down, and the list moves");
+	check(of("PreviousSelection") == "1" && of("PreviousSelection") == "1" && of("AbsoluteSelection") == "1" && of("PreviousSelection") == "1", "and up");
+	for (const char *bad : {"ListMission", "ListMission 0", "ListMission 99999", "ListMission x", "Other 2"}) {
+		whole.call("game_RegisterList", bad);
+	}
+	check(whole.undone().size() == 5, "lists that cannot be");
+	// The map's, which are made up as they come, are not there.
+	whole.set("valve_MissionRedeploy", 0.0);
+	whole.call("OpsMap_SetMission", "One 0");
+	whole.call("game_LaunchCurrentMission", "");
+	check(!whole.takeStarted() && whole.undone().contains("game_LaunchCurrentMission"), "one that is not there");
+	whole.step(session, open);
+	check(whole.get("valve_ui_mission_over") == ui::Value{4.0}, "is left at once");
 	program.set("valve_gv_start", 9.0);
 	program.set("valve_passing", 8.0);
 	program.set("uivar_MUSIC_VOLUME", std::string("40"));

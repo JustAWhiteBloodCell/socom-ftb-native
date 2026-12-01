@@ -1,5 +1,6 @@
 // Plays the menus of Fireteam Bravo 2.
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,12 +21,12 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--list] [--new] [--fullscreen] [--no-sound] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  --controls are those of missions, which F2 shows there.\n"
-	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --picture draws the last of N frames without a window.\n"
+	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
 	"  --no-sound keeps quiet.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
@@ -87,6 +88,7 @@ struct Options {
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
+	std::map<std::uint32_t, apps::MenuProgram::Over> overs;  // at which steps the mission that is chosen ends, without being played
 	render::Settings settings = render::Settings::enhanced();
 };
 
@@ -117,6 +119,17 @@ std::optional<Options> parse(int argc, char **argv) {
 				return std::nullopt;
 			}
 			out.presses[press->first] |= press->second;
+		} else if (arg == "--over" && more) {
+			const std::string text = argv[++i];
+			const std::size_t colon = text.find(':');
+			const std::string how = colon == std::string::npos ? "" : text.substr(colon + 1);
+			using Over = apps::MenuProgram::Over;
+			std::uint32_t step = 0;
+			const auto [end, error] = std::from_chars(text.data(), text.data() + std::min(colon, text.size()), step);
+			if ((how != "won" && how != "lost" && how != "left") || error != std::errc{} || end != text.data() + colon) {
+				return std::nullopt;
+			}
+			out.overs[step] = how == "won" ? Over::Won : how == "lost" ? Over::Lost : Over::Left;
 		} else if (arg == "--boot") {
 			out.boot = true;
 		} else if (arg == "--new") {
@@ -226,6 +239,9 @@ struct Menus {
 		const auto scripted = options.presses.find(step);
 		auto draws = session.step(state, pressed | (scripted == options.presses.end() ? 0 : scripted->second), program);
 		program.step(session, state);
+		if (const auto over = options.overs.find(step); over != options.overs.end()) {
+			finish(over->second);
+		}
 		std::vector<std::uint32_t> open;
 		for (const ui::OpenMovie &one : state.open) {
 			open.push_back(one.hash);
@@ -320,6 +336,9 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 			return fail(drawn.error().message);
 		}
 		draws = std::move(*drawn);
+		if (const auto started = menus.program.takeStarted()) {
+			std::printf("step %u: started mission %08X\n", menus.step, *started);
+		}
 		for (const auto &[what, name] : menus.program.takeSounds()) {
 			if (options.list) {
 				std::printf("step %u: sound %08X%s\n", menus.step, name, what == apps::MenuProgram::Heard::What::Play ? "" : " (the end of all)");
@@ -347,15 +366,12 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		}
 	}
 	std::printf("drawn by %s\n", (*device)->name().c_str());
-	if (const auto started = menus.program.takeStarted()) {
-		std::printf("started mission %08X\n", *started);
-	}
 	menus.tell();
 	return out.flush() ? 0 : fail(options.picture + ": cannot write");
 }
 
-// Runs the program that plays missions, which is beside this one, until it ends. True if the mission is won.
-std::expected<bool, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes) {
+// Runs the program that plays missions, which is beside this one, until it ends: how the mission did.
+std::expected<apps::MenuProgram::Over, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes) {
 	const char *base = SDL_GetBasePath();
 	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
 #ifdef _WIN32
@@ -390,7 +406,8 @@ std::expected<bool, std::string> runMission(const std::string &directory, const 
 	if (!ended || (code != 0 && code != apps::kWon && code != apps::kLost)) {
 		return std::unexpected("the mission ended with " + std::to_string(code));
 	}
-	return code == apps::kWon;
+	using Over = apps::MenuProgram::Over;
+	return code == apps::kWon ? Over::Won : code == apps::kLost ? Over::Lost : Over::Left;
 }
 
 // Until the player quits, which is nothing, or starts a mission.
@@ -522,7 +539,7 @@ int main(int argc, char **argv) {
 		return drawOne(menus, *screens, *options, {tree, *store});
 	}
 	// Not where presses are made up, so that those runs repeat.
-	if (options->presses.empty() && options->frames < 0) {
+	if (options->presses.empty() && options->overs.empty() && options->frames < 0) {
 		const auto data = user::dataDirectory();
 		if (data) {
 			// Once it was in the cache, which may be cleared.
@@ -546,10 +563,10 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 		const auto place = assets::findMission(tree, **started);
-		const auto won = place ? runMission(*place, settings, *options, volumes(menus)) : std::unexpected(place.error().message);
-		if (!won) {
-			std::fprintf(stderr, "%s\n", won.error().c_str());
+		const auto over = place ? runMission(*place, settings, *options, volumes(menus)) : std::unexpected(place.error().message);
+		if (!over) {
+			std::fprintf(stderr, "%s\n", over.error().c_str());
 		}
-		menus.finish(won && *won ? apps::MenuProgram::Over::Won : apps::MenuProgram::Over::Left);
+		menus.finish(over.value_or(apps::MenuProgram::Over::Left));
 	}
 }

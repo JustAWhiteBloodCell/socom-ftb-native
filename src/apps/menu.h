@@ -62,8 +62,8 @@ public:
 		bool operator==(const Pictures &) const = default;
 	};
 	const Pictures &pictures() const { return pictures_; }
-	// Back into the menus from the mission that is chosen on the map. The numbers are the game's own.
-	enum class Over : std::uint8_t { Won = 1, Left = 4 };
+	// Back into the menus from the mission that is chosen. The numbers are the game's own.
+	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
 	void finish(Over how, ui::SessionState &menus);
 	// What stays, and what has stayed.
 	Campaign campaign() const;
@@ -81,10 +81,21 @@ private:
 		std::map<std::pair<std::uint32_t, char>, std::uint32_t> beside;   // by a place and a way, as L: a place
 		std::uint32_t now = 0, before = 0;
 	};
+	// The missions that were won, to play again. docs/re/ui-missions.md
+	struct List {
+		bool open = false;  // rather than the map, so what is told is of the mission chosen here
+		std::size_t rows = 0, first = 0, row = 0;  // how many are seen, the first of them, and which is chosen
+	};
+	// Places of the map.
+	std::vector<std::uint32_t> listed() const;
+	std::optional<ui::Value> getList(std::string_view what) const;
+	bool callList(std::string_view command, std::string_view argument);
+	// The place of the mission that is chosen, on the map or in the list.
+	std::uint32_t chosen() const;
 	bool callMap(std::string_view command, std::string_view argument);
 	std::optional<ui::Value> getMap(std::string_view name) const;
 	std::optional<ui::Value> getInfo(std::string_view what) const;
-	// The card of the mission that is chosen on the map, if it is one of the story.
+	// The card of the mission that is chosen: on the map only one that was not won, as others are made up as they come, which is not done.
 	const formats::MissionCard *card() const;
 	// The most that the player's influence has of its intel.
 	const formats::Intel *intel() const;
@@ -103,6 +114,8 @@ private:
 	std::uint32_t mission_ = 0;  // the world that comes next, as a hash
 	std::map<std::uint32_t, std::uint32_t> regions_;  // how far the missions are: 0 locked, 1 story, 2 again. By hashes of their names
 	Map map_;
+	mutable List list_;  // reading the next or the one before chooses it, as its movie does
+	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
 	std::vector<Heard> sounds_;

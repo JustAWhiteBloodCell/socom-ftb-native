@@ -27,7 +27,7 @@ Last updated 2026-11-30.
 | 🟡 | Shooting | The weapon wheel, frag grenades and medkits; no scopes, smoke or stun |
 | 🟡 | Enemies and teammate | See, hear, chase, shoot and patrol; the teammate takes six orders |
 | 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
-| 🟡 | Menus and HUD | Campaign works; no films, replays or profiles |
+| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again; no films or profiles |
 | 🟡 | Sound | Menus and missions; no callouts, films are silent |
 | 🟡 | Controls | Keyboard and mouse, gamepad, or the PSP's; mouse and gamepad untested by hand, no rebinding |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)) |
