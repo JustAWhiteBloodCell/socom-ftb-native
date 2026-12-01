@@ -22,6 +22,7 @@ KINDS = {0: "script", 1: "1", 2: "2", 3: "restrain", 5: "pick up", 6: "photograp
 ELIMINATE, REGION = 11, 12
 TASK_KIND, TASK_REGIONS, TASK_AREAS = 0x78, 0x54, 0xD8
 
+AFTER = 0x84  # of an objective
 NODE_KINDS, TASK_NODE = (5, 6, 7, 8), 0x7C
 
 
@@ -127,6 +128,15 @@ def main():
             totals["groups"] += len(group_list)
             for *_, sets in objectives(entry):
                 claim(sets is not None and all(s is not None and all(t < len(task_list) for t in s) for s in sets), "objectives name tasks that exist")
+            at_all = list(records(entry, OBJECTIVES, STRIDES[OBJECTIVES]))
+            known = {u32(entry, at + offset) for at in at_all for offset in (0x8, 0x30)}
+            for at in at_all:
+                before = vector(entry, at + AFTER)
+                claim(before is not None and all(h in known - {u32(entry, at + 8), u32(entry, at + 0x30)} for h in before),
+                      "the words of the vector at 84 of an objective are other objectives', by their variable (30) or by 08")
+                if before:
+                    totals["objectives that come after others"] += 1
+                    claim(not u32(entry, at + 0x98) & 4, "an objective with such a vector has not bit 2 of the word at 98")
             for _, kind, regions, own in task_list:
                 totals[f"tasks of kind {kind:2} ({KINDS.get(kind, 'unknown')})"] += 1
                 claim(bool(regions) == (kind == REGION), "a task names regions exactly if its kind is 12")

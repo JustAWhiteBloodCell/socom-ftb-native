@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26), `watch_gameplay_mission12.py` SOVIET_BASE_SP (26 of 26).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -21,6 +21,7 @@ A **vector** is begin, end, the end again and a size in bytes, of words. Some ar
 | | 3C, 40 | x and z on the map | guess |
 | | 44 | Flags: bit 0 secondary, bit 4 bonus, neither primary. 40 and 4 unknown | likely |
 | | 60 | Vector of vectors (sets) of task numbers. **All** sets must be done, as far as their targets are in this run | confirmed for two objectives; a set reads as a sub-objective |
+| | 84 | Vector of **the objectives that come first**: by the hash at 30 of each, in one mission by the one at 08. With all of them done the objective becomes active and can be done (34 and 38 go from 0 to 1) | that they name other objectives confirmed static, in all that have one, none of which has bit 2 of the word at 98; what it does confirmed in the twelfth mission for four after one, and in the eleventh for one after four |
 | Task | 78 | Low 5 bits: its kind (below). The rest is usually 7FFFE0 | confirmed |
 | | 7C | Of kinds 5 to 8: the hash of a node of the level, which is where it is done | confirmed static, 184 of 184 in the missions for one player; live for a charge and for intel, whose places were found by names that hash to it |
 | | 80 | Of things to find, the same word for those of which one is in a run (as A01 to A03), 0 for those that are all there | likely: the three of eighteen seen in the second mission do not fit. One set of 15 has one word too |
@@ -269,6 +270,19 @@ Five primary objectives are active from the start, in any order; the extraction 
 | It may take two orders: the teammate does not always get to the place | two runs of three |
 | Three intel objectives: one of three places each is in use, the others' variables are 2. Taken with Square, and a photo (all bonus) | confirmed |
 | With those five done the extraction can be done; being in its region does it, the player is walked off and the level leaves memory | confirmed |
+
+## The twelfth mission, as played (SOVIET_BASE_SP)
+
+| Step | Checked before and after |
+|---|---|
+| Valley: four people to kill, done with the last | confirmed, one by one |
+| Radar: two sets, two people and an object of kind 7. The people alone are not enough | confirmed |
+| **That object is the teammate's**: no prompt for the player from 32 places or angles, but an order to the teammate (Circle, Right, Cross, with the crosshair at it and them beside) is offered, and they put it out of use | confirmed |
+| With the radar's done **four objectives whose record names it** (84) become active and can be done; the intel's variable goes from 3 to 0 | confirmed |
+| Hostage restrained (one of three was in the run): done. Base: three sets of people, done with the last. A region: done | confirmed |
+| In a run in which the radar was not done the hostages' and the base's were done all the same: "can be done" holds back objects only | one-off; not seen for the region, which was not done then |
+| Intel: one of fifteen places in use; two charges for a bonus one; a satchel for the last primary one | confirmed |
+| The crosstalk objective stays out. With the valley's, the radar's, the base's and the last one done the level leaves memory | confirmed; that it is these four read |
 
 ## What the progress of missions 1 to 4 hangs on
 
