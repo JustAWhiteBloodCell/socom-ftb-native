@@ -412,7 +412,7 @@ int main(int argc, char **argv) {
 		const bool ours = !on || mate == state.people.begin() + *on;
 		const hud::Over over = ours ? hud::Over::Nobody : sim::hostile(arsenal, state.people[*on]) ? hud::Over::Enemy : hud::Over::Other;
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, range, photo, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}

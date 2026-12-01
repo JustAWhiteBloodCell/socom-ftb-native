@@ -297,6 +297,11 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	facts.zoom = kTimes[std::min<std::size_t>(player.zoom, kTimes.size() - 1)];
 	facts.photo = seen.photo;
 	facts.range = seen.range ? hud::inMetres(*seen.range) : std::string{};
+	// Of a grenade, how many and what it is called.
+	if (const bool second = player.hands == sim::Hands::OtherGrenade; second || player.hands == sim::Hands::Grenade) {
+		const hud::Item &item = facts.items[second ? 3 : 2];
+		facts.ammunition = item.there ? item.count + " " + item.name : facts.ammunition;
+	}
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;
 	// What it is about stays while it is open.
@@ -313,6 +318,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
 									seen.story != nullptr ? placeOf(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
+	path_ = seen.path;
 	marks_.clear();
 	from_ = state.player.position;
 	for (const formats::Regions::Place &place : seen.story != nullptr ? seen.story->regions.places : kNoPlaces) {
@@ -480,6 +486,12 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 			if (w > 1) {
 				const float away = std::hypot(place[0] - from_[0], place[1] - from_[1], place[2] - from_[2]);
 				flatDraws(hud::drawMark(screens_.library, name, away, 240 * (1 + of(0) / w), 136 * (1 + of(1) / w)));
+			}
+		}
+		for (std::size_t i = 0; i < path_.size(); ++i) {
+			const auto of = [&](std::size_t row) { return seen_[row] * path_[i][0] + seen_[4 + row] * path_[i][1] + seen_[8 + row] * path_[i][2] + seen_[12 + row]; };
+			if (const float w = of(3); w > 1) {
+				flatDraws({hud::drawStep(240 * (1 + of(0) / w), 136 * (1 + of(1) / w), w, static_cast<float>(i) / static_cast<float>(path_.size()), i + 1 == path_.size())});
 			}
 		}
 		flatDraws(hud::drawMessages(screens_.library, messages_));

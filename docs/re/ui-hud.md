@@ -133,6 +133,7 @@ The engine's menu has up, down and the left list, and the one for places of satc
 | What a weapon and the rest are called is the text 198 of their record ([characters.md](characters.md)); the binoculars' is B7252F71 | one-off, six |
 | Through the binoculars `scopes` (4A07A81E) alone: `hudScopes_type` (1 is the binoculars), `_zoomtext`, `_rangetext`, `_digicam` (1 makes its light green and the text for photos bright) | by the engine's picture of it, against the game's; one-off |
 | The pictures in the boxes, and that of what was chosen over the ammunition, are no movie's | not looked for; the engine has neither |
+| While Cross is held with a grenade, squares along where it will go, from orange and hollow to one full and red at its end; `n` times and the name in place of the ammunition | one-off, pictures; the engine's squares are like them by eye, along the way that the simulation would have it fly |
 | Airstrikes and supply drops: `_asCurrentAmmo`, `_sdCurrentAmmo`, `valve_asCooldown`, `valve_sdCooldown` | from the movie; the engine has none of them |
 
 ## How movies are told

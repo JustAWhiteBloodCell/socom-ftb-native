@@ -27,6 +27,7 @@ public:
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		bool plants = false;  // whether the crosshair is where the teammate can plant a satchel
 		hud::Over over = hud::Over::Nobody;
+		std::vector<sim::Vector> path;  // where what is held would fly
 		std::optional<float> range;  // to what the binoculars are on
 		bool photo = false;          // and whether that can be photographed
 		std::span<const sim::Standing> objectives;
@@ -81,6 +82,7 @@ private:
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
+	std::vector<sim::Vector> path_;
 	std::array<std::string, 4> sides_, placeSides_, orders_;  // of the team menu
 	std::string told_;  // the last order, and for how long it is still shown
 	float toldFor_ = 0;

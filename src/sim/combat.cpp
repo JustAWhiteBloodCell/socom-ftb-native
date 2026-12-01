@@ -440,13 +440,8 @@ void fly(const Ground &ground, const Arsenal &arsenal, State &state) {
 	state.thrown = std::move(left);
 }
 
-void throwOne(State &state) {
-	Player &player = state.player;
-	const std::uint8_t sort = player.hands == Hands::Grenade ? 0 : 1;
-	if (player.grenades[sort] == 0 || state.thrown.size() >= kMostThrown) {
-		return;
-	}
-	--player.grenades[sort];
+// What leaves the hand, if it is let go of now.
+Thrown leaving(const Player &player, std::uint8_t sort) {
 	const float speed = throwSpeed(player.throwing), up = rules::kThrowUp + std::max(player.pitch - rules::kPitchRest, 0.0f);
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw), ahead = speed * std::cos(up);
 	Thrown one;
@@ -454,6 +449,17 @@ void throwOne(State &state) {
 	one.position = {player.position[0] - c * rules::kThrowRight, player.position[1] + eyeHeight(player) + rules::kThrowOverEye, player.position[2] + s * rules::kThrowRight};
 	one.velocity = {s * ahead + c * rules::kThrowInward, speed * std::sin(up), c * ahead - s * rules::kThrowInward};
 	one.left = rules::kFuse;
+	return one;
+}
+
+void throwOne(State &state) {
+	Player &player = state.player;
+	const std::uint8_t sort = player.hands == Hands::Grenade ? 0 : 1;
+	if (player.grenades[sort] == 0 || state.thrown.size() >= kMostThrown) {
+		return;
+	}
+	--player.grenades[sort];
+	const Thrown one = leaving(player, sort);
 	player.threw = rules::kThrowing[of(player.stance)];
 	state.thrown.push_back(one);
 	if (player.grenades[sort] == 0) {
@@ -751,6 +757,28 @@ void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint6
 	person.flinch = one.clip;
 	person.flinched = 0;
 	person.reels = end * end * one.seconds;
+}
+
+std::vector<Vector> throwPath(const Ground &ground, const Player &player) {
+	constexpr int kEvery = 3, kMostSteps = 154;
+	std::vector<Vector> out;
+	if (player.throwing <= 0 || player.health <= 0 || (player.hands != Hands::Grenade && player.hands != Hands::OtherGrenade)) {
+		return out;
+	}
+	Thrown one = leaving(player, 0);
+	for (int i = 0; i < kMostSteps; ++i) {
+		if (i % kEvery == 0) {
+			out.push_back(one.position);
+		}
+		const Vector before = one.velocity;
+		fly(ground, one);
+		// Where it first meets something.
+		if (one.velocity[0] != before[0] || one.velocity[2] != before[2]) {
+			out.push_back(one.position);
+			break;
+		}
+	}
+	return out;
 }
 
 }  // namespace socom::sim

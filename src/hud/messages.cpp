@@ -61,6 +61,29 @@ std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::sp
 	return out;
 }
 
+ui::Draw drawStep(float x, float y, float away, float along, bool last) {
+	// By eye, after pictures of it.
+	constexpr float kHalf = 0.9f, kScale = 377, kThick = 0.2f, kUnits = 20;
+	const auto mixed = [&](float from, float to) { return static_cast<std::uint8_t>(from + (to - from) * along); };
+	ui::Draw out{std::nullopt, last ? formats::Color{0xFF, 0, 0, 220} : formats::Color{mixed(0xF0, 0xFF), mixed(0xA0, 0x20), mixed(0x28, 0), 170}, {}};
+	const float half = std::clamp(kHalf * kScale / std::max(away, 1.0f), 1.5f, 14.0f) * (last ? 0.6f : 1);
+	const auto box = [&](float left, float top, float right, float bottom) {
+		for (const auto &[px, py] : {std::pair{left, top}, std::pair{right, top}, std::pair{right, bottom}, std::pair{left, top}, std::pair{right, bottom}, std::pair{left, bottom}}) {
+			out.vertices.push_back({(x + px) * kUnits, (y + py) * kUnits, 0, 0});
+		}
+	};
+	if (last) {
+		box(-half, -half, half, half);
+		return out;
+	}
+	const float thick = std::max(half * kThick, 0.5f), in = half - thick;
+	box(-half, -half, half, -in);
+	box(-half, in, half, half);
+	box(-half, -in, -in, in);
+	box(in, -in, half, in);
+	return out;
+}
+
 std::string inMetres(float away) {
 	std::array<char, 32> text{};
 	std::snprintf(text.data(), text.size(), "%.1fm", static_cast<double>(away / kMetre));

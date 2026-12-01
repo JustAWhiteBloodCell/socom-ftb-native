@@ -905,6 +905,24 @@ void testAgain() {
 
 namespace {
 
+void testPath() {
+	const Ground ground = flat();
+	Player player = start(ground, {0, 1, 0}, 0).player;
+	check(throwPath(ground, player).empty(), "nothing is held");
+	player.hands = Hands::Grenade;
+	check(throwPath(ground, player).empty(), "nor held back");
+	player.throwing = 0.5f;
+	const auto path = throwPath(ground, player);
+	check(path.size() > 5 && path.back()[1] < 1 && path.front()[1] > 10 && path.back()[2] > path.front()[2] + 50, "to the ground ahead");
+	player.throwing = 1.5f;
+	check(throwPath(ground, player).back()[2] > path.back()[2], "farther, held for longer");
+	const Ground wall(std::vector<formats::CollisionPolygon>{floorOf(500), {{{500, 0, 40}, {-500, 0, 40}, {-500, 100, 40}, {500, 100, 40}}, 12}});
+	check(throwPath(wall, player).back()[2] < 41, "to a wall");
+	check(throwPath(Ground(std::vector<formats::CollisionPolygon>{}), player).size() < 60, "or not for ever");
+	player.health = 0;
+	check(throwPath(ground, player).empty(), "not the dead");
+}
+
 void testFlinches() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1040,6 +1058,7 @@ void testFalls() {
 int main() {
 	testFalls();
 	testFlinches();
+	testPath();
 	testFiring();
 	testModes();
 	testWheel();

@@ -204,6 +204,9 @@ void testViews() {
 	(void)made->step(state, facts);
 	check(state.movies.size() == 1, "not over other pages");
 	check(hud::inMetres(0) == "0.0m", "metres");
+	const auto first = hud::drawStep(100, 50, 20, 0, false), last = hud::drawStep(100, 50, 20, 1, true), far = hud::drawStep(100, 50, 500, 0, false);
+	check(first.vertices.size() == 24 && last.vertices.size() == 6 && last.color[0] == 255 && last.color[1] == 0 && first.color[1] > 100, "squares of a throw");
+	check(far.vertices[0].x > first.vertices[0].x && std::isfinite(hud::drawStep(0, 0, 0, 0, false).vertices[0].x), "smaller when they are far");
 }
 
 void testPages() {

@@ -90,6 +90,9 @@ void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float poi
 // What a shot of it does at a distance, in points.
 [[nodiscard]] float pointsAt(const Arsenal &arsenal, const Player &player, float distance);
 
+// Where a grenade would go that is let go of now, at even times, to what it first meets. None while none is held.
+[[nodiscard]] std::vector<Vector> throwPath(const Ground &ground, const Player &player);
+
 // How many fragments of a grenade reach someone, if any do.
 [[nodiscard]] float fragmentsAt(float away);
 
