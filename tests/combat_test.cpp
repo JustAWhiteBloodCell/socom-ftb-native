@@ -998,7 +998,8 @@ void testArsenal() {
 		};
 		check(second(0, 150, true).dazzles && !second(0, 150, true).gas && second(0, 150, true).count == 2 && close(second(0, 150, true).fuse, 2.05f), "one that dazzles");
 		check(second(0, 150, false).gas && !second(0, 150, false).dazzles, "one of gas");
-		check(second(0, 0, false).count == 0 && second(0.001f, 110, false).count == 0, "not smoke, nor a stinger");
+		check(second(0, 0, false).smoke && !second(0, 0, false).gas && second(0, 0, false).count == 2 && !second(0, 150, false).smoke, "one of smoke");
+		check(second(0.001f, 110, false).count == 0, "not a stinger");
 	}
 	check(close(made.player.whole[kTorso], 4) && close(made.player.armour[0], 7), "the player's body");
 	characters.types[0].items = {20, 1, 2};
@@ -1138,6 +1139,33 @@ void testGas() {
 	check(!state.people[0].surrendered, "nor the dead");
 }
 
+void testSmoke() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.grenades[1] = {9, 0, 0, 2, 0, 5, false, false, true};
+	State state = scene(ground, arsenal, 130, kEnemy, 0);
+	state.people[0].position = {0, 0, 300};
+	state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
+	const auto go = [&](float seconds) {
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			step(ground, arsenal, state, {});
+		}
+	};
+	go(0.1f);
+	check(state.clouds.size() == 1 && state.clouds[0].smoke && state.blasts.empty() && state.thrown.empty(), "smoke comes out");
+	check(throughSmoke(state, {0, 10, 100}, {0, 10, 500}) && throughSmoke(state, {0, 10, 300}, {0, 10, 310}) && throughSmoke(state, {90, 10, 100}, {90, 10, 500}) && throughSmoke(state, {0, 10, 300}, {0, 10, 300}), "through it and in it");
+	check(!throughSmoke(state, {0, 10, 100}, {0, 10, 190}) && !throughSmoke(state, {110, 10, 100}, {110, 10, 500}), "not before it, nor beside it");
+	go(5);
+	check(state.people[0].flinch == 0 && !state.people[0].surrendered && state.people[0].health == 1, "it does nobody anything");
+	State gas = state;
+	gas.clouds[0].smoke = false;
+	check(!throughSmoke(gas, {0, 10, 100}, {0, 10, 500}), "gas is seen through");
+	go(9);
+	check(state.clouds.size() == 1, "it hangs");
+	go(1);
+	check(state.clouds.empty() && !throughSmoke(state, {0, 10, 100}, {0, 10, 500}), "and goes");
+}
+
 void testFlinches() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1275,6 +1303,7 @@ int main() {
 	testFlinches();
 	testDazzling();
 	testGas();
+	testSmoke();
 	testPath();
 	testFiring();
 	testModes();

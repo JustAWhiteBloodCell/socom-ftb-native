@@ -102,6 +102,14 @@ void testSight() {
 	check(noticed(open, someone(0, 60, 180 + 64)) < 0 && noticed(open, someone(0, 60, 180 - 64)) < 0 && noticed(open, someone(0, 60, 0)) < 0, "but no farther");
 	check(noticed(flat(30), someone(0, 60, 180)) < 0, "not through walls");
 	check(noticed(open, someone(0, 60, 180, kVillager)) < 0, "villagers do not care");
+	for (const bool smoke : {false, true}) {
+		State hidden = scene(open, {someone(0, 60, 180)});
+		hidden.clouds = {{{0, 0, 30}, 20, 0, 9, smoke}};
+		check((until(open, hidden, 180, alarmed) > 0) == !smoke, "not through smoke, but through gas");
+		hidden.people[0].mind.alarmed = true;
+		hidden.people[0].mind.unseen = 0;
+		check((until(open, hidden, 300, [](const State &s) { return !s.shots.empty(); }) < 0) == smoke, "nor shot at");
+	}
 	check(noticed(open, someone(0, 60, 180, kUnarmed)) > 0, "those with nothing that shoots do");
 	Person person = someone(0, 60, 180);
 	person.health = 0;

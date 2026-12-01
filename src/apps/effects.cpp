@@ -107,6 +107,12 @@ void Effects::read(const formats::Program &program, std::uint32_t script, int de
 			}
 			block.lines.push_back(line);
 		}
+		// A wait that follows is how long a source goes on.
+		for (std::size_t i = 0; i + 1 < block.lines.size(); ++i) {
+			if (block.lines[i].what == Line::What::Emit && block.lines[i + 1].what == Line::What::Wait) {
+				block.lines[i].number = block.lines[i + 1].number;
+			}
+		}
 		blocks.push_back(std::move(block));
 	}
 	for (const std::uint32_t call : calls) {
@@ -170,7 +176,7 @@ bool Effects::run(Running &running) {
 	while (running.line < lines.size()) {
 		const Line &line = lines[running.line++];
 		switch (line.what) {
-		case Line::What::Emit: emit(line.emitter, running.at, running.way); break;
+		case Line::What::Emit: emit(line.emitter, running.at, running.way, line.number); break;
 		case Line::What::Wait:
 			if (line.number > 0) {
 				running.wait += line.number;
@@ -201,9 +207,13 @@ bool Effects::run(Running &running) {
 	return false;
 }
 
-void Effects::emit(std::size_t emitter, const Vector &at, const Vector &way) {
+void Effects::emit(std::size_t emitter, const Vector &at, const Vector &way, float lasts) {
 	const formats::Emitter &from = emitters_[emitter];
-	for (std::uint32_t i = 0; i < from.count && waiting_.size() < kMostParticles; ++i) {
+	// docs/re/effects.md: one of one, with a time between two of them, goes on for as long.
+	constexpr std::uint32_t kMost = 256;
+	const bool goesOn = from.count == 1 && from.interval > 0 && lasts > from.interval;
+	const std::uint32_t count = goesOn ? static_cast<std::uint32_t>(std::min(lasts / from.interval, static_cast<float>(kMost))) : from.count;
+	for (std::uint32_t i = 0; i < count && waiting_.size() < kMostParticles; ++i) {
 		waiting_.push_back({emitter, static_cast<float>(i) * from.interval, at, way});
 	}
 }
@@ -243,7 +253,10 @@ void Effects::step(float seconds) {
 			velocity[k] += between(from.spread[k]);
 			place[k] += between(from.around[k]);
 		}
-		const Vector at = plus(one.at, axes.place(place));
+		Vector at = plus(one.at, axes.place(place));
+		for (std::size_t k = 0; k < 3; ++k) {
+			at[k] += between(from.box[k]);
+		}
 		Particle p{one.emitter, at, at, plus(axes.place(velocity), from.rising), axes.x, 0, between(from.life), between(from.size), 0};
 		p.spin = between(from.spin);
 		particles_.push_back(p);

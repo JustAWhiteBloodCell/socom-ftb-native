@@ -196,11 +196,12 @@ struct Satchel {
 	bool operator==(const Satchel &) const = default;
 };
 inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16;
-// Gas that hangs in the air.
+// Gas or smoke that hangs in the air.
 struct Cloud {
 	Vector at{};
 	float radius = 0;
 	float since = 0, left = 0;
+	bool smoke = false;  // what nobody sees through, else gas
 	bool operator==(const Cloud &) const = default;
 };
 inline constexpr std::size_t kMostClouds = 8;

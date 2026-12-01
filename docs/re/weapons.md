@@ -158,7 +158,13 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | Clip 122 if they go the way they face, then 123 on the ground; 125 backwards, then 126 | one-off, 8 and 2 |
 | In the engine so, for other people, who do not lie and are not restrained; the player falls as by a shot, and so do those that charges, satchels and scripts kill | ours |
 | M7-A3: the cloud is seen some seconds after it goes off and for more than 12 s. An enemy in it plays 270, as who coughs, from 1.6 to 1.9 s after they were there, for 3.6 to 4.4 s, stands, and gives up (43, 201, 202), 5 of 5, at 0 to 70 from where it fell; they lose no points. The player in it lost none and stood as before | one-off, seventh mission |
-| What smoke and the stinger do, how far gas works, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
+| AN-M8 (neither blast nor radius in its record, 5 s): taken in the seventh mission, by writing its record in the place of the gas grenade's. Smoke is seen from about 5.5 s after the throw, fills a room, and is gone at about 20 s | one-off, pictures |
+| Nobody sees through it: an enemy whom the player is put 35, 50 and 65 before, with smoke 0 of 9 noticed, 20 s after the throw 9 of 9 at once, as they look the same way | one-off |
+| The game's own answer to whether the enemy has the player in view (INVIEW) is yes from 3.1 to 5.1 s after the throw, no from 5.6 to 18.6, yes from 19.6 on | one-off, every 0.5 to 2 s |
+| Of nine places for the two, 30 apart, near the smoke with the clear control yes at six: with smoke no at all six, up to 80 from where it was thrown to | one-off |
+| What shots, the player's lock and those who are in it do, and how far it reaches | not looked at |
+| In the engine smoke hides whoever is behind or in a ball of 100 (guess) for 14.6 s, at once, from those who would notice or shoot, not from the player's lock | ours beyond the above |
+| What the stinger does, how far gas works, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 
 ## Binoculars
 

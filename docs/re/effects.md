@@ -64,6 +64,7 @@ Command 1E, PARTICLE_SOURCE. Operands by their number, in words from 0. Floats i
 | 36 | Drag. With 20 the speed went down by 0.77 in 26 ms, so as e to -10 t: half the number | one-off |
 | 40, 41 | Least and most of half the edge of a square | likely: 0.55 to 0.75 was 0.563 |
 | 44, 45 | Seconds that one lives | likely: 0.2 to 0.4 was 0.30 |
+| 50 | Low half: where a box is, in bytes as the lists, 0 in most; high half 1 then. Six floats: a corner, and the size, in the world, as they look in pictures. Only gas, smoke and one other script (B53459E8) have one | likely for gas and smoke |
 | 48, 49 | How far away it begins to fade and is gone | likely |
 | 51, high half | Where the colors are, in bytes from the start of the command: each a time from 0 to 1 and red, green, blue, alpha. The last is at 1 | confirmed |
 | 52, low half | Where the sizes are: each a time and by how much the size is multiplied | confirmed, but for one command of each level |
@@ -88,7 +89,7 @@ Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, 
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
-conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made. Shape 21 is not shown.
+conditions only those by chance are asked; the others hold. Loops are gone through once. Lights, moving objects, sounds and marks on walls that stay are not made. Shape 21, which only the script of smoke has (39E2BF19), is shown as 5. A source of one, with a time between two of them, goes on while the wait after it in the block lasts (guess: what else would the time be for; with it smoke and gas look as in the game, and last as long: 16 s of smoke).
 
 ## Wrong turns
 

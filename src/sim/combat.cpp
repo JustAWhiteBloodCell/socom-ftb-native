@@ -502,7 +502,7 @@ void dazzle(const Ground &ground, const Arsenal &arsenal, State &state, const Ar
 	}
 }
 
-// Whom gas reaches coughs, and gives up after that.
+// Whom gas reaches coughs, and gives up after that. Smoke only hangs.
 void gas(const Ground &ground, const Arsenal &arsenal, State &state) {
 	for (Person &person : state.people) {
 		if (person.flinch == kCoughs && person.reels <= rules::kStep && person.health > 0) {
@@ -513,7 +513,7 @@ void gas(const Ground &ground, const Arsenal &arsenal, State &state) {
 		cloud.since += rules::kStep;
 		cloud.left -= rules::kStep;
 		for (Person &person : state.people) {
-			if (cloud.since < rules::kGasSpreads || person.flinch == kCoughs || !hostile(arsenal, person) || person.restrained || person.surrendered || !there(arsenal, state.player, person)) {
+			if (cloud.smoke || cloud.since < rules::kGasSpreads || person.flinch == kCoughs || !hostile(arsenal, person) || person.restrained || person.surrendered || !there(arsenal, state.player, person)) {
 				continue;
 			}
 			const Vector chest = chestOf(person), from{cloud.at[0], cloud.at[1] + 1, cloud.at[2]};
@@ -529,9 +529,9 @@ void gas(const Ground &ground, const Arsenal &arsenal, State &state) {
 
 void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
 	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
-	if (grenade.gas) {
+	if (grenade.gas || grenade.smoke) {
 		if (state.clouds.size() < kMostClouds) {
-			state.clouds.push_back({one.position, grenade.radius, 0, rules::kGasHangs});
+			state.clouds.push_back({one.position, grenade.smoke ? rules::kSmokeRadius : grenade.radius, 0, grenade.smoke ? rules::kSmokeHangs : rules::kGasHangs, grenade.smoke});
 		}
 		return;
 	}
@@ -678,6 +678,15 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 
 }  // namespace
 
+bool throughSmoke(const State &state, const Vector &from, const Vector &to) {
+	const Vector way = minus(to, from);
+	const float all = dot(way, way);
+	return std::ranges::any_of(state.clouds, [&](const Cloud &cloud) {
+		const float part = all > 0 ? std::clamp(dot(minus(cloud.at, from), way) / all, 0.0f, 1.0f) : 0;
+		return cloud.smoke && length(minus(cloud.at, plus(from, way, part))) <= cloud.radius;
+	});
+}
+
 float chance(std::uint64_t &random) {
 	random += 0x9E3779B97F4A7C15;
 	std::uint64_t z = random;
@@ -718,9 +727,11 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			// A place on the wheel each, whether it goes off with fragments or not.
 			// The stinger has next to no blast, and what it does was not looked at.
 			const bool leaks = ammunition.blast <= 0 && ammunition.radius > 0 && !ammunition.dazzles;
-			const bool works = ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaks;
+			// One with neither blast nor radius, and which goes off at some time, is smoke.
+			const bool smokes = ammunition.blast <= 0 && ammunition.radius <= 0 && !ammunition.dazzles && ammunition.fuse > 0;
+			const bool works = ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaks || smokes;
 			if (grenades < out.grenades.size() && works) {
-				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaks};
+				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaks, smokes};
 			}
 			++grenades;
 		} else if (found->sort == formats::kEquipment) {

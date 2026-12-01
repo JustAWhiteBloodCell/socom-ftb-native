@@ -16,7 +16,7 @@ inline constexpr float kObjectiveLost = 6;  // from the failure of an objective 
 // Of who is dazzled: how white it is right by it and how much less for each unit away, how fast that goes, and what is left of it for who looks away. Cowering, and how many who were in a fight give up. Within what was seen.
 inline constexpr float kDazzle = 1.9f, kDazzleLess = 0.007f, kDazzleGoes = 0.4f, kDazzleAway = 0.5f, kCowering = 4.86f, kGivesUp = 0.5f, kMostDazzle = 4;
 // Gas: until it reaches people, how long it hangs, which is ours, and how long they cough.
-inline constexpr float kGasSpreads = 1.6f, kGasHangs = 12, kCoughing = 4.4f;
+inline constexpr float kGasSpreads = 1.6f, kGasHangs = 12, kSmokeHangs = 14.6f, kSmokeRadius = 100, kCoughing = 4.4f;
 inline constexpr float kReels = 0.55f;       // after a hit on the torso
 inline constexpr float kOwnFall = 0.8f;      // ours, within what was seen: how often who is shot in the head or a limb has a fall of that
 inline constexpr float kResultLost = 1.5f;   // from when scripts say so to its end

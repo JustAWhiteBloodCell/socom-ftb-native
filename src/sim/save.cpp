@@ -218,6 +218,7 @@ void fields(Archive &archive, S &state) {
 		archive(cloud.radius);
 		archive(cloud.since);
 		archive(cloud.left);
+		archive(cloud.smoke);
 	}
 	archive.length(state.told, kMostTold);
 	for (auto &one : state.told) {

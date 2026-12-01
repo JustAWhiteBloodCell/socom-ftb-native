@@ -105,8 +105,11 @@ Foe asFoe(const State &state, std::size_t who) {
 	return {static_cast<std::uint32_t>(who), person.position, over(person.position, rules::kMiddles[static_cast<std::size_t>(person.stance)]), person.mind.going ? person.mind.speed : 0, 1};
 }
 
-bool sees(const Ground &ground, const Arsenal &arsenal, const Person &person, const Foe &foe) {
+bool sees(const Ground &ground, const Arsenal &arsenal, const State &state, const Person &person, const Foe &foe) {
 	const float away = between(person.position, foe.feet);
+	if (throughSmoke(state, eyes(person), foe.middle)) {
+		return false;
+	}
 	if (!person.mind.alarmed) {
 		return away <= rules::kSight && views(ground, person, foe.middle, rules::kSightAngle);
 	}
@@ -118,7 +121,7 @@ bool sees(const Ground &ground, const Arsenal &arsenal, const Person &person, co
 std::optional<Foe> seen(const Ground &ground, const Arsenal &arsenal, const State &state, const Person &person, std::size_t mate) {
 	std::optional<Foe> out;
 	const auto look = [&](const Foe &foe) {
-		if ((!out || between(person.position, foe.feet) < between(person.position, out->feet)) && sees(ground, arsenal, person, foe)) {
+		if ((!out || between(person.position, foe.feet) < between(person.position, out->feet)) && sees(ground, arsenal, state, person, foe)) {
 			out = foe;
 		}
 	};
@@ -454,7 +457,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		}
 		const Foe one = asFoe(state, i);
 		const float away = between(mate.position, one.feet);
-		if (away <= std::min(body->gun->farthest, rules::kFight) && (!foe || away < between(mate.position, foe->feet)) && ground.open(eyes(mate), one.middle) >= 1) {
+		if (away <= std::min(body->gun->farthest, rules::kFight) && (!foe || away < between(mate.position, foe->feet)) && ground.open(eyes(mate), one.middle) >= 1 && !throughSmoke(state, eyes(mate), one.middle)) {
 			foe = one;
 			foe->hits = rules::kMateHits;
 		}

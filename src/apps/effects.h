@@ -52,7 +52,7 @@ private:
 	// One line of a block, once it is known what it is.
 	struct Line {
 		enum class What : std::uint8_t { Emit, Wait, If, ElseIf, Else, EndIf, Call, Sequence, Stop } what = What::Stop;
-		float number = 0;          // seconds, or how likely
+		float number = 0;          // seconds, of a source those of the wait that follows, or how likely
 		std::uint32_t script = 0;  // or the name of a block
 		std::size_t emitter = 0;
 		std::uint32_t next = 0, end = 0;
@@ -84,7 +84,7 @@ private:
 	void begin(std::uint32_t script, std::uint32_t block, const sim::Vector &at, const sim::Vector &way, int depth);
 	// Until it waits or is over. False when it is over.
 	bool run(Running &running);
-	void emit(std::size_t emitter, const sim::Vector &at, const sim::Vector &way);
+	void emit(std::size_t emitter, const sim::Vector &at, const sim::Vector &way, float lasts);
 	void read(const formats::Program &program, std::uint32_t script, int depth);
 	float between(const formats::Emitter::Range &range);
 

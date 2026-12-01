@@ -180,6 +180,18 @@ void testEmitter() {
 		check(read->colors.size() == 2 && read->colors[1].at == 1 && read->colors[0].rgba[2] == 1.9f && read->colors[1].rgba[3] == 0, "colors");
 		check(read->scales.size() == 2 && read->scales[1].of == 3 && read->spin == formats::Emitter::Range{1, 10}, "size and turning");
 	}
+	{
+		formats::Command boxed = particles(2, 21);
+		boxed.operands[50] = 1u << 16 | static_cast<std::uint32_t>(4 * (boxed.operands.size() + 1));
+		for (const float value : {-40.0f, 10.0f, -30.0f, 80.0f, 0.0f, 60.0f}) {
+			boxed.operands.push_back(bits(value));
+		}
+		const auto in = formats::parseEmitter(one, boxed);
+		check(in && in->shape == formats::Emitter::Shape::Round && in->box[0] == formats::Emitter::Range{-40, 40} && in->box[1] == formats::Emitter::Range{10, 10} && in->box[2] == formats::Emitter::Range{-30, 30}, "a box that they begin in");
+		boxed.operands.pop_back();
+		check(!formats::parseEmitter(one, boxed), "one that is cut off");
+		check(formats::parseEmitter(one, particles(1, 5))->box == std::array<formats::Emitter::Range, 3>{}, "or none");
+	}
 	const auto streak = formats::parseEmitter(one, particles(1, 3));
 	check(streak && streak->longest == 10, "a streak");
 	check(formats::parseEmitter(one, particles(1000))->count == 64, "not more at once");
@@ -189,7 +201,7 @@ void testEmitter() {
 		return !formats::parseEmitter(one, command);
 	};
 	using Words = std::vector<std::uint32_t>;
-	check(refused([](Words &w) { w[4] = 21; }), "a shape that is not known");
+	check(refused([](Words &w) { w[4] = 22; }), "a shape that is not known");
 	check(refused([](Words &w) { w[3] |= 0xFF; }), "a texture that is no symbol");
 	check(refused([](Words &w) { w[3] |= 0xFF0000; }), "too many colors");
 	check(refused([](Words &w) { w[51] = 0xFFFC0000; }), "colors outside");
@@ -282,6 +294,15 @@ void testScripts() {
 	blocks.blocks.push_back({kTexture, false, {particles(2)}});
 	blocks.blocks.push_back({9, false, {particles(7)}});
 	check(count({blocks}, 2) == 2, "a block that is called, and not one that is not");
+	// One source of one goes on for as long as is waited then, if there is a time between two.
+	formats::Command source = particles(1);
+	source.operands[32] = bits(0.05f);
+	source.operands[44] = source.operands[45] = bits(5);
+	check(count({script(kFlash, {source, wait})}, 60) == 5 && count({script(kFlash, {source})}, 60) == 1 && count({script(kFlash, {source, particles(1), wait})}, 60) == 2, "goes on while it waits");
+	formats::Command several = particles(3);
+	several.operands[32] = bits(0.05f);
+	several.operands[44] = several.operands[45] = bits(5);
+	check(count({script(kFlash, {several, wait})}, 60) == 3, "not one of several");
 	// One of two arms.
 	const auto chosen = [&](float first) {
 		formats::Command a = command(Op::If), b = command(Op::ElseIf), c = command(Op::Else), end = command(Op::EndIf);

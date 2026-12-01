@@ -53,6 +53,7 @@ struct Emitter {
 	std::uint32_t count = 0;
 	std::array<float, 3> offset{}, velocity{}, rising{};  // the last in the world
 	std::array<Range, 3> spread{}, around{};              // of its velocity, and of where it starts
+	std::array<Range, 3> box{};  // in the world, around where it is set loose
 	std::array<float, 3> pull{};
 	float interval = 0, drag = 0;
 	Range size{}, life{}, seen{}, spin{};  // seen: how far away it begins to fade, and is gone

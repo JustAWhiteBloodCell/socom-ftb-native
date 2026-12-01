@@ -35,6 +35,7 @@ struct Arsenal {
 		float fuse = 0;          // how long until it goes off
 		bool dazzles = false;    // instead
 		bool gas = false;        // or leaves a cloud of it
+		bool smoke = false;      // or of smoke
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -75,6 +76,9 @@ inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 // Filling a magazine, standing and crouching.
 inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
 inline constexpr std::uint16_t kCowers = 292;
+// Whether smoke hangs between two places.
+[[nodiscard]] bool throughSmoke(const State &state, const Vector &from, const Vector &to);
+
 // Of whom gas reaches, before they give up.
 inline constexpr std::uint16_t kCoughs = 270;
 

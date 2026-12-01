@@ -12,8 +12,8 @@ namespace socom::formats {
 namespace {
 
 constexpr std::uint16_t kParticleSource = 0x1E;
-constexpr std::size_t kOperands = 58, kMostKeys = 16, kMaterial = 92;
-constexpr std::uint32_t kMostAtOnce = 64, kBarrelSort = 0x6B0C6607;
+constexpr std::size_t kOperands = 58, kBox = 6, kMostKeys = 16, kMaterial = 92;
+constexpr std::uint32_t kRoundToo = 21, kMostAtOnce = 64, kBarrelSort = 0x6B0C6607;
 constexpr float kMost = 100'000, kLongest = 60;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "effects: " + what}; }
@@ -98,12 +98,18 @@ std::expected<Emitter, Error> parseEmitter(const Script &script, const Command &
 	const std::size_t texture = words[3] & 0xFF, colors = words[3] >> 16 & 0xFF, scales = words[3] >> 24;
 	const std::uint32_t colorsAt = words[51] >> 16, scalesAt = words[52] & 0xFFFF, ownAt = words[52] >> 16, streakAt = words[53] & 0xFFFF;
 	const std::uint32_t shape = words[4];
-	if (texture >= script.symbols.size() || colors > kMostKeys || scales > kMostKeys || (shape != 1 && shape != 2 && shape != 3 && shape != 5)) {
+	if (texture >= script.symbols.size() || colors > kMostKeys || scales > kMostKeys || (shape != 1 && shape != 2 && shape != 3 && shape != 5 && shape != kRoundToo)) {
 		return std::unexpected(corrupt("sort of particles"));
 	}
 	Emitter out;
+	// A box in the world that they begin in, if there is one.
+	if (const std::uint32_t boxAt = words[50] & 0xFFFF; boxAt >= 4 && words[50] >> 16 == 1) {
+		for (std::size_t k = 0; k < kBox / 2; ++k) {
+			out.box[k] = {number(place(boxAt) + k), number(place(boxAt) + k) + number(place(boxAt) + kBox / 2 + k)};
+		}
+	}
 	out.texture = script.symbols[texture];
-	out.shape = static_cast<Emitter::Shape>(shape);
+	out.shape = static_cast<Emitter::Shape>(shape == kRoundToo ? 5 : shape);
 	out.count = std::min(words[2] >> 16, kMostAtOnce);
 	for (std::size_t k = 0; k < 3; ++k) {
 		out.offset[k] = number(5 + k);
