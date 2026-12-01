@@ -27,6 +27,8 @@ public:
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		bool plants = false;  // whether the crosshair is where the teammate can plant a satchel
 		hud::Over over = hud::Over::Nobody;
+		std::optional<float> range;  // to what the binoculars are on
+		bool photo = false;          // and whether that can be photographed
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change

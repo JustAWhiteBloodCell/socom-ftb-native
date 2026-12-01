@@ -30,6 +30,7 @@ struct Firearm {
 	float farthest = 0, effective = 0, lock = 0;  // ranges
 	float settle = 0;            // seconds before the cone gets smaller
 	std::array<Cone, 3> cones{};  // standing, crouching, prone
+	std::uint32_t text = 0;       // what it is called, of the table of texts
 };
 inline constexpr std::uint32_t kGrenade = 0x55A51DAB, kEquipment = 0x97FACB6C;  // sorts, CRC-32 of texts that are not known
 inline constexpr std::uint8_t kSingle = 1, kBurst = 4, kAutomatic = 8;

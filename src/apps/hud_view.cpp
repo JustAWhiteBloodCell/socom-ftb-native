@@ -21,6 +21,7 @@ constexpr std::uint32_t kMapCone = 0x7340144E;
 // Texts of the pause menu, by the hashes of their key names.
 constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94, 0x6CD710EB, 0x9382A2FB, 0xC4964DF8};
 // That the mission has failed; that a teammate is struck down, and that someone has to be taken out, for each who can be: by the hashes of their key names.
+constexpr std::uint32_t kBinoculars = 0xB7252F71;
 constexpr std::uint32_t kFailed = 0x7C03F1A4, kObjectiveDone = 0x14CA16F4, kObjectiveFailed = 0x894FC493;
 // Of the team menu: its sides, and the orders in the order of Order.
 constexpr std::array<std::uint32_t, 4> kSides{0x42E823E4, 0x7B46DC1C, 0xEC661835, 0x23A60958}, kPlaceSides{0x5D720EE2, 0xD51C07DD, 0x5C89E2A5, 0x1EBBBE6F}, kOrders{0x2F708A17, 0x2B26FC41, 0x301D1885, 0x3CACEB09};
@@ -280,6 +281,22 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		facts.fireMode = std::bit_width(gun.mode);  // 1 single, 3 bursts; 4 automatic is a guess
 		facts.opened = gun.cone - sim::rules::kRestingCone * seen.arsenal->weapon->cones[std::min(stance, seen.arsenal->weapon->cones.size() - 1)].base;
 	}
+	const sim::Player &player = state.player;
+	if (seen.arsenal != nullptr) {
+		const auto said = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
+		const auto gun = [&](const std::optional<formats::Firearm> &weapon, const sim::Gun &of) {
+			return weapon ? hud::Item{said(weapon->text), std::to_string(of.rounds) + "/" + std::to_string(of.reserve), std::bit_width(of.mode), true} : hud::Item{};
+		};
+		const auto some = [&](std::uint32_t text, int count) { return count > 0 ? hud::Item{said(text), "x" + std::to_string(count), 0, true} : hud::Item{}; };
+		facts.items = {gun(seen.arsenal->weapon, player.second ? player.other : player.gun), gun(seen.arsenal->second, player.second ? player.gun : player.other), some(seen.arsenal->grenades[0].text, player.grenades[0]),
+					   some(seen.arsenal->grenades[1].text, player.grenades[1]), some(seen.arsenal->medkitText, player.medkits), hud::Item{said(kBinoculars), "", 0, true}};
+		facts.inHands = static_cast<int>(player.hands);
+	}
+	constexpr std::array<int, 4> kTimes{1, 4, 6, 8};
+	facts.view = player.binoculars ? hud::View::Scopes : player.gun.modeHeld >= sim::rules::kModeHeld && !player.chosen ? hud::View::Wheel : hud::View::Usual;
+	facts.zoom = kTimes[std::min<std::size_t>(player.zoom, kTimes.size() - 1)];
+	facts.photo = seen.photo;
+	facts.range = seen.range ? hud::inMetres(*seen.range) : std::string{};
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;
 	// What it is about stays while it is open.

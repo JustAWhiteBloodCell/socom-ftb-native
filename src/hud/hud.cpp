@@ -10,7 +10,8 @@ namespace socom::hud {
 
 namespace {
 
-const std::array<std::vector<std::string_view>, 4> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}}};  // of pages, from the lowest
+// Of pages, and of the other views of playing, from the lowest.
+const std::array<std::vector<std::string_view>, 6> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}, {"weaponinfobox", "spinfobox", "weaponselection"}, {"scopes"}}};
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
 constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kClick = 0.25f;  // of a second, for each click of a wheel; ours
@@ -92,6 +93,12 @@ public:
 				return number(f.actions[i].empty() ? 0 : 1);
 			}
 		}
+		if (name.starts_with("hudWeaponSel_")) {
+			return wheel(name.substr(13));
+		}
+		if (name.starts_with("hudScopes_")) {
+			return scopes(name.substr(10));
+		}
 		if (name.starts_with("hudTcm_")) {
 			return team(name.substr(7));
 		}
@@ -138,6 +145,41 @@ public:
 	}
 
 private:
+	// Which is which was read from where the movie puts them. docs/re/ui-hud.md
+	std::optional<ui::Value> wheel(std::string_view what) const {
+		const Facts &f = state_.facts;
+		constexpr std::array<std::array<std::string_view, 2>, 6> kNames{{{"primaryWeaponName", "primAmmoCount"}, {"secondaryWeaponName", "secAmmoCount"}, {"equip2Name", "e2AmmoCount"}, {"equip3Name", "e3AmmoCount"}, {"equip1Name", "e1AmmoCount"}, {"digiCamName", ""}}};
+		// Of these only the three in the middle are known.
+		constexpr std::array<std::string_view, 6> kEnabled{"e0Enabled", "e4Enabled", "e2Enabled", "e3Enabled", "e1Enabled", "e5Enabled"};
+		for (std::size_t i = 0; i < kNames.size(); ++i) {
+			if (what == kNames[i][0]) {
+				return f.items[i].name;
+			}
+			if (what == kNames[i][1]) {
+				return f.items[i].count;
+			}
+			if (what == kEnabled[i]) {
+				return f.items[i].there ? 1.0 : 0.0;
+			}
+		}
+		if (what == "primMode" || what == "secMode") {
+			return static_cast<double>(f.items[what == "primMode" ? 0 : 1].mode);
+		}
+		return what == "current" ? static_cast<double>(f.inHands) : 0.0;
+	}
+
+	std::optional<ui::Value> scopes(std::string_view what) const {
+		const Facts &f = state_.facts;
+		if (what == "rangetext") {
+			return f.range;
+		}
+		if (what == "zoomtext") {
+			return "x" + std::to_string(f.zoom) + ".0";
+		}
+		// The binoculars are the first sort, and their zoom is not a gauge's.
+		return what == "type" ? 1.0 : what == "digicam" && f.photo ? 1.0 : 0.0;
+	}
+
 	std::optional<ui::Value> team(std::string_view what) const {
 		const Facts &f = state_.facts;
 		constexpr std::array<std::string_view, 4> kSides{"topString", "bottomString", "leftString", "rightString"};
@@ -217,6 +259,11 @@ std::expected<Hud, ui::Error> Hud::make(const formats::MovieLibrary &library, co
 	return out;
 }
 
+const std::vector<ui::Player> &Hud::players(Page page, View view) const {
+	const std::size_t other = page != Page::Playing || view == View::Usual ? 0 : view == View::Wheel ? 4 : 5;
+	return players_[other != 0 ? other : static_cast<std::size_t>(page)];
+}
+
 void Hud::show(State &state, Page page, const Facts &facts) {
 	state.page = page;
 	state.movies.clear();
@@ -229,7 +276,10 @@ void Hud::show(State &state, Page page, const Facts &facts) {
 }
 
 std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Facts &facts, const Buttons &buttons) const {
-	const std::vector<ui::Player> &players = this->players(state.page);
+	if (state.page == Page::Playing && facts.view != state.facts.view) {
+		state.movies.clear();
+	}
+	const std::vector<ui::Player> &players = this->players(state.page, facts.view);
 	const bool first = state.movies.size() != players.size();
 	if (first) {
 		state.movies.assign(players.size(), {});

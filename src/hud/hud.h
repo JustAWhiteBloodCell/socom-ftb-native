@@ -47,6 +47,17 @@ struct Buttons {
 	float wheel = 0;
 };
 
+// What is over the picture while playing: as usual, with the wheel of what is carried, or through the binoculars.
+enum class View { Usual, Wheel, Scopes };
+
+// What is carried, by the buttons that choose it: L, R, cross, circle, square and triangle.
+struct Item {
+	std::string name, count;
+	int mode = 0;  // of firing
+	bool there = false;
+	bool operator==(const Item &) const = default;
+};
+
 // Whom the reticle is on.
 enum class Over { Nobody, Enemy, Other };
 
@@ -58,6 +69,12 @@ struct Facts {
 	std::array<std::string, 2> actions;  // what can be done here, if anything
 	float opened = 0;    // how much wider than at rest shots scatter, in degrees across
 	Over over = Over::Nobody;
+	View view = View::Usual;
+	std::array<Item, 6> items;
+	int inHands = 0;     // which of them
+	int zoom = 1;        // how many times, of the binoculars
+	std::string range;   // to what is in the middle of them
+	bool photo = false;  // whether one can be taken
 	float yaw = 0;       // of the player, from +z to +x
 	std::array<float, 2> at{};  // x and z of the player
 	std::string mission;
@@ -119,9 +136,9 @@ public:
 
 private:
 	Hud() = default;
-	const std::vector<ui::Player> &players(Page page) const { return players_[static_cast<std::size_t>(page)]; }
+	const std::vector<ui::Player> &players(Page page, View view) const;
 
-	std::array<std::vector<ui::Player>, 4> players_;  // of pages
+	std::array<std::vector<ui::Player>, 6> players_;  // of pages, and of the other views of playing
 };
 
 }  // namespace socom::hud

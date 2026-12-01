@@ -30,6 +30,7 @@ struct Arsenal {
 		float points = 0;  // of one fragment
 		float radius = 0;
 		std::uint8_t count = 0;
+		std::uint32_t text = 0;  // what it is called
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -42,6 +43,7 @@ struct Arsenal {
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
 	std::uint8_t medkits = 0;
+	std::uint32_t medkitText = 0;
 	Body player;
 	std::map<std::uint32_t, Body> bodies;    // by type of character
 };

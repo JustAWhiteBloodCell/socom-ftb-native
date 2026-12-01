@@ -402,11 +402,14 @@ int main(int argc, char **argv) {
 			return;
 		}
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
+		const auto aimed = state.player.binoculars ? sim::aimedAt(ground, state.player, 5000) : std::nullopt;
+		const auto range = aimed ? std::optional(std::hypot(aimed->at[0] - state.player.position[0], aimed->at[1] - state.player.position[1], aimed->at[2] - state.player.position[2])) : std::nullopt;
+		const bool photo = state.player.binoculars && sim::offered(ground, story, state).act == sim::Act::Photo;
 		const auto on = sim::aimedAtWhom(ground, arsenal, state);
 		const bool ours = !on || mate == state.people.begin() + *on;
 		const hud::Over over = ours ? hud::Over::Nobody : sim::hostile(arsenal, state.people[*on]) ? hud::Over::Enemy : hud::Over::Other;
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, told, buttons, inverted}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, range, photo, told, buttons, inverted}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}

@@ -54,6 +54,7 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 		const auto number = [&](std::size_t from) { return std::bit_cast<float>(le32(entry, from)); };
 		Firearm weapon;
 		weapon.name = le32(entry, at + kName);
+		weapon.text = le32(entry, at + 0x198);
 		weapon.sort = le32(entry, at + 0x1A4);
 		weapon.ammunition = le32(entry, p + 4);
 		weapon.damage = low(entry, p + 8);

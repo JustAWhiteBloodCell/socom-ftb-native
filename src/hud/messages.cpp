@@ -61,6 +61,12 @@ std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::sp
 	return out;
 }
 
+std::string inMetres(float away) {
+	std::array<char, 32> text{};
+	std::snprintf(text.data(), text.size(), "%.1fm", static_cast<double>(away / kMetre));
+	return text.data();
+}
+
 std::vector<ui::Draw> drawMark(const formats::MovieLibrary &library, std::string_view name, float away, float x, float y) {
 	std::vector<ui::Draw> out;
 	if (x < -kEdge || x > 2 * kMiddle + kEdge || y < -kEdge || y > kLowest + kEdge) {

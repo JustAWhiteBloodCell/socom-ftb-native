@@ -90,7 +90,8 @@ MovieDef team() {
 
 formats::MovieLibrary library() {
 	auto parsed = formats::parseMovies(built::library({film("spinfobox", kBox), film("actions", {"hudAction_desc1", "hudAction_actionBack1", "hudAction_actionBack2"}),
-													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
+													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("weaponselection", {"hudWeaponSel_primaryWeaponName", "hudWeaponSel_secAmmoCount", "hudWeaponSel_equip1Name", "hudWeaponSel_e2AmmoCount", "hudWeaponSel_e3Enabled", "hudWeaponSel_current", "hudWeaponSel_primMode", "hudWeaponSel_mp"}),
+													   film("scopes", {"hudScopes_zoomtext", "hudScopes_rangetext", "hudScopes_type", "hudScopes_digicam"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
 	check(parsed.has_value(), "movies");
 	return parsed ? std::move(*parsed) : formats::MovieLibrary{};
 }
@@ -165,6 +166,44 @@ void testMovies() {
 	const formats::MovieLibrary none;
 	const auto missing = Hud::make(none, nullptr);
 	check(!missing && missing.error().message.contains("weaponinfobox"), "a movie that is missing");
+}
+
+void testViews() {
+	const auto movies = library();
+	const auto made = Hud::make(movies, nullptr);
+	if (!made) {
+		check(false, "views");
+		return;
+	}
+	State state;
+	Facts facts = someFacts();
+	facts.items = {hud::Item{"ONE", "1/2", 3, true}, {"TWO", "3/4", 1, true}, {"CROSS", "x5", 0, true}, {"CIRCLE", "x6", 0, true}, {"SQUARE", "x7", 0, true}, {"TRIANGLE", "", 0, true}};
+	facts.inHands = 1;
+	(void)made->step(state, facts);
+	const auto variable = [&](const std::string &name) {
+		const auto &v = state.movies.back().state.variables;
+		const auto found = v.find("kept_" + name);
+		return found == v.end() ? std::string("none") : toText(found->second);
+	};
+	check(state.movies.size() == 3 && variable("hudWeaponSel_current") == "none", "as usual");
+	facts.view = hud::View::Wheel;
+	(void)made->step(state, facts);
+	check(state.movies.size() == 3 && variable("hudWeaponSel_primaryWeaponName") == "ONE" && variable("hudWeaponSel_secAmmoCount") == "3/4" && variable("hudWeaponSel_equip1Name") == "SQUARE" && variable("hudWeaponSel_e2AmmoCount") == "x5", "the wheel");
+	check(variable("hudWeaponSel_e3Enabled") == "1" && variable("hudWeaponSel_current") == "1" && variable("hudWeaponSel_primMode") == "3" && variable("hudWeaponSel_mp") == "0", "and what is in the hands");
+	facts.view = hud::View::Scopes;
+	facts.zoom = 6;
+	facts.range = "12.5m";
+	facts.photo = true;
+	(void)made->step(state, facts);
+	check(state.movies.size() == 1 && variable("hudScopes_zoomtext") == "x6.0" && variable("hudScopes_rangetext") == "12.5m" && variable("hudScopes_type") == "1" && variable("hudScopes_digicam") == "1", "through the binoculars");
+	facts.view = hud::View::Usual;
+	(void)made->step(state, facts);
+	check(state.movies.size() == 3, "and back");
+	Hud::show(state, hud::Page::Pause, facts);
+	facts.view = hud::View::Wheel;
+	(void)made->step(state, facts);
+	check(state.movies.size() == 1, "not over other pages");
+	check(hud::inMetres(0) == "0.0m", "metres");
 }
 
 void testPages() {
@@ -420,6 +459,7 @@ void testPieces() {
 
 int main() {
 	testMovies();
+	testViews();
 	testPages();
 	testDrawing();
 	testReticle();
