@@ -56,6 +56,9 @@ inline constexpr std::size_t kMostSounded = 32;  // of a step
 [[nodiscard]] bool underSky(const Story &story, const Vector &place);
 void callStrike(const Story &story, State &state, const Vector &place);
 
+// Ends the scene that is shown, if there is one, as it would end by itself.
+void skipScene(const Story &story, State &state);
+
 // Gives a state the variables and scripts of a story that begins. Its people must be there.
 void begin(const Story &story, State &state);
 

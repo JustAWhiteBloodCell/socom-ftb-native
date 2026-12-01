@@ -198,13 +198,14 @@ private:
 			machine_.runsFor = thread_.who;
 			machine_.starts.clear();
 			thread_.again = 0;
-			if (machine_.run(state_, script_, c) == Machine::Done::NotYet) {
+			const bool yet = machine_.run(state_, script_, c) == Machine::Done::NotYet;
+			for (const Machine::Start &one : machine_.starts) {
+				startFor(one);
+			}
+			if (yet) {
 				thread_.at = here;
 				thread_.again = 1;
 				return false;
-			}
-			for (const Machine::Start &one : machine_.starts) {
-				startFor(one);
 			}
 			thread_.wait = std::min(machine_.pause, kLongestWait);
 			return thread_.wait == 0;
@@ -440,6 +441,23 @@ bool Runner::start(State &state, std::uint32_t name, std::uint32_t self, std::ui
 
 void Runner::stop(State &state, std::uint32_t name) const {
 	std::erase_if(state.threads, [&](const Thread &one) { return program_.scripts[one.script].name == name; });
+}
+
+bool Runner::finish(State &state, const std::vector<std::uint32_t> &scripts, std::uint32_t name) const {
+	const auto running = std::ranges::find_if(state.threads, [&](const Thread &one) { return program_.scripts[one.script].name == name; });
+	const auto of = running == state.threads.end() ? Thread{} : *running;
+	std::erase_if(state.threads, [&](const Thread &one) { return std::ranges::contains(scripts, one.script) || (of.run != 0 && one.run == of.run); });
+	if (of.run == 0) {
+		return false;
+	}
+	const auto &blocks = program_.scripts[of.script].blocks;
+	for (auto i = static_cast<std::uint32_t>(blocks.size()); i-- > 0;) {
+		if (!blocks[i].starts) {
+			state.threads.push_back({of.script, i, 0, 0, 0, of.run, of.self, 0, of.who});
+			return true;
+		}
+	}
+	return false;
 }
 
 void Runner::step(State &state, Machine &machine) const {

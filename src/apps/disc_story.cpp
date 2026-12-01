@@ -224,6 +224,7 @@ int main(int argc, char **argv) {
 		}
 		if (hands) {
 			for (int i = 0; i < 120; ++i) {
+				sim::skipScene(story, state);
 				sim::step(story, state, skipped, &ground);
 			}
 			std::printf("%s:", file.c_str());

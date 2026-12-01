@@ -319,7 +319,7 @@ add_executable(socom_launcher WIN32 src/apps/socom_launcher.cpp)
 target_link_libraries(socom_launcher PRIVATE socom_bindings socom_launcher_parts socom_user SDL3::SDL3)
 add_dependencies(socom_launcher socom_menu)
 
-add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/hud_view.cpp src/apps/crowd.cpp src/apps/mission_sounds.cpp src/apps/callouts.cpp src/apps/mission_music.cpp src/apps/effects.cpp src/apps/overlay.cpp src/apps/scenery.cpp)
+add_library(socom_play_parts STATIC src/apps/character.cpp src/apps/chase.cpp src/apps/scenes.cpp src/apps/hud_view.cpp src/apps/crowd.cpp src/apps/mission_sounds.cpp src/apps/callouts.cpp src/apps/mission_music.cpp src/apps/effects.cpp src/apps/overlay.cpp src/apps/scenery.cpp)
 target_link_libraries(socom_play_parts PUBLIC socom_assets socom_sim socom_render socom_hud socom_menu_parts)
 add_executable(play_test tests/play_test.cpp)
 target_link_libraries(play_test PRIVATE socom_play_parts)

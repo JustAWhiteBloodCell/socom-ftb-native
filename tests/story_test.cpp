@@ -891,6 +891,95 @@ void testStrikes() {
 	check(!sim::underSky(under, {5, 0, 5}), "too few cells");
 }
 
+void testScenes() {
+	constexpr std::uint32_t kOver = 0xD86F06CD, kOpens = 900, kCinema = 901, kShow = 902;
+	const auto call = [](std::uint32_t symbol) { return made(Op::CallAnimation, {symbol << 24 | 0x200, 0, 0, 0}); };
+	const auto motion = [](std::uint32_t track, std::uint32_t object) {
+		Words words(16);
+		words[0] = 1;
+		words[1] = 0xF00000;
+		words[2] = track << 16 | object << 8;
+		return made(Op::Motion, words);
+	};
+	const auto forever = [] {
+		Code out = made(Op::While, {0}, {}) + made(Op::EndWhile, {0});
+		out[0].next = out[0].end = 1;
+		return out;
+	};
+	const auto track = [](float seconds) {
+		formats::Motion out;
+		out.places = {{0, seconds, {}}};
+		return out;
+	};
+	sim::Story story = storyOf();
+	Script &opens = story.program.scripts[0];
+	opens.name = kOpens;
+	opens.starts = true;
+	opens.symbols[5] = kCinema;
+	opens.blocks = {{10, true, made(Op::Cinema, {5, 1}) + set(3, 1)}};
+	Script cinema = opens, show = opens;
+	cinema.name = kCinema;
+	cinema.starts = show.starts = false;
+	cinema.symbols[6] = kShow;
+	cinema.symbols[7] = kOver;
+	cinema.objects = {0, 0x98197A65, formats::nameHash("able2")};
+	// Shows it and is over, or waits; and what comes at its end.
+	const auto put = [](Op op, std::uint32_t object, float x, float y, float z) { return made(op, {object << 16 | 1, bits(x), bits(y), bits(z)}); };
+	Code loop = forever();
+	cinema.blocks = {{10, true, call(6) + set(7, 1)},
+					 {12, true, loop},
+					 {11, false, put(Op::Place, 1, 5, 6, 7) + put(Op::Rotate, 1, 0, -0.5f, 0) + put(Op::Place, 2, 8, 9, 10) + put(Op::Place, 1, 1e9f, 0, 0)}};
+	show.name = kShow;
+	show.objects = {0, 77};
+	show.blocks = {{10, true, motion(0, 1) + motion(1, 1)}};
+	cinema.motions = show.motions = opens.motions = 1;
+	story.program.scripts.push_back(cinema);
+	story.program.scripts.push_back(show);
+	story.program.motions = {track(99), track(1), track(0.5f)};
+	const auto begun = [&] {
+		sim::State state;
+		state.people = {someone("able2")};
+		sim::begin(story, state);
+		return state;
+	};
+	sim::Skipped skipped;
+	const auto step = [&](sim::State &state, int count = 1) {
+		for (int i = 0; i < count; ++i) {
+			sim::step(story, state, skipped);
+		}
+	};
+	sim::State state = begun();
+	step(state, 10);
+	check(state.scene.script == kCinema && !state.scene.ends && state.moving.size() == 1 && state.moving[0].owner == kShow && state.moving[0].object == 77 && state.moving[0].motion == 1 && state.moving[0].steps > 5, "a scene, and what moves in it");
+	check(sim::load(sim::save(state, {}), {}) == state, "can be saved");
+	step(state, 60);
+	check(state.moving.size() == 1 && state.moving[0].motion == 2 && state.moving[0].steps < 20, "one after the other");
+	check(sim::value(state, 103) == 0, "who shows it waits");
+	step(state, 40);
+	check(state.scene == sim::Scene{} && state.moving.empty() && state.scripts.threads.empty() && sim::value(state, 103) == 1, "over");
+	check(state.player.position == sim::Vector{5, 6, 7} && std::abs(state.player.yaw - (sim::rules::kHalfTurn - 0.5f)) < 1e-5f && state.people[0].position == sim::Vector{8, 9, 10}, "and everyone is where they begin");
+	sim::State skips = begun();
+	step(skips, 10);
+	sim::skipScene(story, skips);
+	check(skips.scene.ends, "skipped");
+	sim::skipScene(story, skips);
+	step(skips, 3);
+	check(skips.scene == sim::Scene{} && skips.moving.empty() && sim::value(skips, 103) == 1 && skips.player.position == sim::Vector{5, 6, 7}, "is as at its end");
+	sim::skipScene(story, skips);
+	check(skips.scene == sim::Scene{}, "nothing to skip");
+	// What cannot be shown is passed by.
+	story.program.scripts[0].symbols[5] = 12345;
+	sim::State none = begun();
+	step(none, 3);
+	check(none.scene == sim::Scene{} && sim::value(none, 103) == 1, "no such scene");
+	for (const Code &odd : {made(Op::Cinema), made(Op::Motion), made(Op::Motion, {0xFFFFFFFF, 0, 0xFFFF0000}), made(Op::Motion, {1, 0, 1u << 16 | 0xFF00}), made(Op::Place, {1})}) {
+		story.program.scripts[0].blocks = {{10, true, odd + set(3, 1)}};
+		sim::State passed = begun();
+		step(passed, 3);
+		check(sim::value(passed, 103) == 1 && passed.moving.empty(), "odd operands");
+	}
+}
+
 void testMacros() {
 	sim::Story story = storyOf();
 	Script macro = story.program.scripts[0];
@@ -1118,6 +1207,7 @@ int main() {
 	testCharacters();
 	testSays();
 	testStrikes();
+	testScenes();
 	testMacros();
 	testCounts();
 	testGoTo();

@@ -10,6 +10,7 @@
 #include "apps/crowd.h"
 #include "apps/hud_view.h"
 #include "apps/overlay.h"
+#include "apps/scenes.h"
 #include "sim/rules.h"
 
 using namespace socom;
@@ -496,7 +497,42 @@ void testOverlay() {
 
 }  // namespace
 
+void testScenes() {
+	constexpr std::uint32_t kCamera = 0x3B1CEE05, kHips = 5;
+	const auto motion = [](const formats::Motion::Vector &from, const formats::Motion::Vector &speed, const formats::Motion::Quaternion &turn) {
+		formats::Motion out;
+		formats::Motion::Place place{0, 10, {}};
+		for (std::size_t i = 0; i < 3; ++i) {
+			place.curve[i] = {from[i], speed[i], 0, 0};
+		}
+		out.places = {place};
+		out.turns = {{0, 10, turn, {}}};
+		return out;
+	};
+	sim::Story story;
+	const float s = std::sqrt(0.5f);
+	// Half a turn about y, a quarter, and a quarter about x.
+	story.program.motions = {motion({1, 2, 3}, {60, 0, 0}, {0, 1, 0, 0}), motion({10, 0, 20}, {0, 0, 60}, {0, s, 0, s}), motion({0, 9, 0}, {}, {s, 0, 0, s})};
+	sim::State state;
+	state.moving = {{1, 7, kCamera, 0, 30}, {1, apps::kScenePlayer, apps::kScenePlayer, 1, 60}, {1, apps::kScenePlayer, kHips, 2, 60}};
+	check(!apps::sceneCamera(story, state) && !apps::scenePose({}, story, state, apps::kScenePlayer), "no scene");
+	state.scene.script = 9;
+	const auto camera = apps::sceneCamera(story, state);
+	check(camera && std::abs(camera->eye[0] - 31) < 1e-3f && camera->eye[1] == 2 && std::abs(camera->yaw) < 1e-3f && std::abs(camera->pitch) < 1e-3f, "where it is now, and what it looks along");
+	assets::Asset asset;
+	asset.pieces.resize(1);
+	formats::Skeleton skeleton;
+	skeleton.nodes = {{1, 0, formats::node::kIdentity}, {2, 0, formats::node::kIdentity}, {kHips, 1, formats::node::kIdentity}};
+	asset.pieces[0].skeleton = skeleton;
+	const auto posed = apps::scenePose(asset, story, state, apps::kScenePlayer);
+	check(posed && std::abs(posed->at[0] - 10) < 1e-3f && std::abs(posed->at[2] - 80) < 1e-3f, "who acts is where they are in it");
+	check(!apps::scenePose(asset, story, state, 12345), "and nobody else");
+	state.moving[0].motion = state.moving[1].motion = 99;
+	check(!apps::sceneCamera(story, state) && !apps::scenePose(asset, story, state, apps::kScenePlayer), "no such track");
+}
+
 int main() {
+	testScenes();
 	testOver();
 	testOffer();
 	testObjectivePlace();

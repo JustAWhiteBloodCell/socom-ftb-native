@@ -33,3 +33,11 @@ called `player` and 62CF6A4E (the teammate) have twenty-one, which by their hash
 START_CINEMA (73) names a script of the same file. Most such scripts turn the HUD off, let the camera go and stop everyone (9B) in one block, in another call the scene and set the variable
 D86F06CD when it is over, and have a block that nothing calls, which turns all that on again and puts the player and the teammate where the mission begins: so the program runs that at the end, or when one
 skips it (read; not watched).
+
+## In the engine
+
+A scene runs as its scripts do: 13 of the 14 missions begin with one, of 11 to 23 s, at whose end the player and the teammate are where the mission starts (the engine; POPPY_FIELD_SP has none that starts). While one
+is on nobody else does anything. Cross ends it, with what comes at its end (which button does in the game was not watched). The camera looks along its own -z: of the six axes, both ways, the one that has an
+actor nearest the middle of the picture, 24.6 degrees off at the median of 160 moments (the next 63.6); how it leans is left out, and the picture is as wide as usual (ours). Who acts is posed by the
+tracks of the bones' names, and others stand where they are. FADE_SCREEN, letterbox, lights and titles are not shown, and OBJECT_MOTION_SI_SCRIPT moves nothing of the level.
+Pictures of three missions were looked at (one-off), none beside the game's.

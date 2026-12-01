@@ -221,6 +221,17 @@ void fields(Archive &archive, S &state) {
 	for (auto &value : state.called.place) {
 		archive(value);
 	}
+	archive(state.scene.script);
+	archive(state.scene.steps);
+	archive(state.scene.ends);
+	archive.length(state.moving, kMostMoving);
+	for (auto &moving : state.moving) {
+		archive(moving.run);
+		archive(moving.owner);
+		archive(moving.object);
+		archive(moving.motion);
+		archive(moving.steps);
+	}
 	archive(state.timer.left);
 	archive(state.timer.whole);
 	archive(state.timer.sort);

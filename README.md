@@ -26,7 +26,7 @@ Last updated 2026-11-30.
 | ✅ | Movement, camera, collision | Close to the game's, odd on the steepest slopes |
 | 🟡 | Shooting | The weapon wheel, frag, stun, gas and smoke grenades, medkits, scopes; no stinger |
 | 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders and is helped up |
-| 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
+| 🟡 | Missions | Scripts, objectives and cutscenes run; some orders are missing |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory; one profile |
 | 🟡 | Sound | Menus and missions, with music; callouts in part |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |

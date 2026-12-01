@@ -369,6 +369,7 @@ public:
 
 	void wait(int steps) {
 		for (int i = 0; i < steps; ++i) {
+			sim::skipScene(story_, state_);
 			sim::step(story_, state_, skipped_, &ground_);
 			arrive(ground_, story_.regions.routes, state_);
 		}

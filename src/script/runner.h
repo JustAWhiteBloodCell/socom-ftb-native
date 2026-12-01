@@ -75,6 +75,9 @@ public:
 	// False if there is no such script. One that runs goes on as it was, docs/re/story.md.
 	bool start(State &state, std::uint32_t name, std::uint32_t self = 0, std::uint32_t who = 0) const;
 	void stop(State &state, std::uint32_t name) const;
+	// Ends those of some scripts, by their places in the program, and runs of one of them only the last of the blocks that wait to be called.
+	// False if there is none.
+	bool finish(State &state, const std::vector<std::uint32_t> &scripts, std::uint32_t name) const;
 	// One step of 1/60 s of all that runs.
 	void step(State &state, Machine &machine) const;
 

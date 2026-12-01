@@ -11,6 +11,7 @@
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
+#include "scenes.h"
 #include "callouts.h"
 #include "mission_music.h"
 #include "mission_sounds.h"
@@ -164,6 +165,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	sim::Ground ground(*polygons);
 	// What was saved of one made up otherwise, or with other things in the hands, is of another mission.
 	const sim::Origin origin{opened->disc, sim::levelOf(*levelFile, options.dynamic ? seed : std::nullopt, options.items), opened->fingerprint, overrides::setsOf(*opened)};
+	const bool put = at.has_value();
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
 		const formats::Placing &first = **placing;
@@ -396,6 +398,15 @@ int runMission(MissionOptions options, platform::Window *given) {
 		flying = state.thrown;
 		effects->step(sim::rules::kStep);
 	};
+	// Behind the player, or where a scene has it.
+	const auto cameraNow = [&] {
+		const auto shot = apps::sceneCamera(story, state);
+		return shot ? *shot : apps::Chase::behind(ground, state.player, height);
+	};
+	const auto ownNow = [&] {
+		const auto acts = apps::scenePose(character.asset(), story, state, apps::kScenePlayer);
+		return acts ? *acts : character.posed(state.player);
+	};
 	// What is heard of the step.
 	std::vector<sim::Sounded> asked;
 	const auto hear = [&] {
@@ -403,7 +414,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			asked.clear();
 			return;
 		}
-		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+		const apps::Chase camera = cameraNow();
 		sounds->listen(camera.eye, camera.yaw);
 		const auto &own = otherwise() ? armed->asset() : character.asset();
 		const std::array<std::uint32_t, 2> thrown{arsenal.grenades[0].name, arsenal.grenades[1].name};
@@ -479,15 +490,32 @@ int runMission(MissionOptions options, platform::Window *given) {
 				input.stickY = static_cast<std::uint8_t>(255 - input.stickY);
 			}
 		}
+		const sim::Input before = last;
 		last = input;
 		ground.without(sim::unseen(story, state));
 		ground.turn(sim::turns(story, state));
-		sim::step(ground, state, input);
-		sim::step(ground, arsenal, state, input);
-		sim::act(ground, story, state, input);
-		sim::openDoors(story, state);
-		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
+		// Who is put somewhere by hand is not for scenes, and they do not move them.
+		const bool passed = state.scene.script != 0 && (put || bench > 0);
+		const sim::Player kept = state.player;
+		if (state.scene.script != 0) {
+			// Nobody else does anything. Cross ends it, as it is pressed anew.
+			if (passed || (input.fire && !before.fire)) {
+				sim::skipScene(story, state);
+				if (sounds) {
+					sounds->fade();
+				}
+			}
+		} else {
+			sim::step(ground, state, input);
+			sim::step(ground, arsenal, state, input);
+			sim::act(ground, story, state, input);
+			sim::openDoors(story, state);
+			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
+		}
 		sim::step(story, state, skipped, &ground, &asked);
+		if (passed) {
+			state.player = kept;
+		}
 		const sim::Input moving = sim::going(state.player, input);
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		if (armed) {
@@ -509,7 +537,21 @@ int runMission(MissionOptions options, platform::Window *given) {
 	};
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) {
-		auto out = crowd.near(state.people, camera.eye, state.player.yaw, level->fog ? level->fog->end : 2000);
+		std::vector<sim::Person> there = state.people;
+		std::vector<apps::Crowd::Shown> acting;
+		if (state.scene.script != 0) {
+			// Who acts in a scene stands as it says, and not where they are.
+			std::erase_if(there, [&](const sim::Person &one) {
+				const auto type = crowd.types().find(one.type);
+				auto posed = type == crowd.types().end() ? std::nullopt : apps::scenePose(type->second.asset(), story, state, one.name);
+				if (posed) {
+					acting.push_back({one.type, std::move(*posed)});
+				}
+				return posed.has_value();
+			});
+		}
+		auto out = crowd.near(there, camera.eye, camera.yaw, level->fog ? level->fog->end : 2000);
+		out.insert(out.end(), std::make_move_iterator(acting.begin()), std::make_move_iterator(acting.end()));
 		if (otherwise() && !state.player.binoculars && state.player.scope == 0) {
 			out.push_back({kArmedOtherwise, armed->posed(state.player)});
 		}
@@ -567,9 +609,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			around.lookX = 200;
 			advance(around);
 			phases.lap("step");
-			const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+			const apps::Chase camera = cameraNow();
 			const render::Matrix seen = camera.matrix();
-			const auto own = character.posed(state.player);
+			const auto own = ownNow();
 			const auto shown = others(camera);
 			phases.lap("people");
 			scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, static_cast<float>(state.tick) * sim::rules::kStep);
@@ -578,7 +620,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 				scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 			}
 			phases.lap("effects");
-			if (hud && showHud) {
+			if (hud && showHud && state.scene.script == 0) {
 				hud->see(seen);
 				scenery->cover(*hud);
 			}
@@ -594,16 +636,16 @@ int runMission(MissionOptions options, platform::Window *given) {
 			phases.print();
 			return 0;
 		}
-		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+		const apps::Chase camera = cameraNow();
 		const render::Matrix seen = camera.matrix();
-		scenery->update(*level, character.posed(state.player), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, 0);
+		scenery->update(*level, ownNow(), others(camera), sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, 0);
 		if (effects) {
 			scenery->add(effects->shown(camera.eye, camera.yaw, camera.pitch), looks);
 		}
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}
-		if (hud && showHud) {
+		if (hud && showHud && state.scene.script == 0) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}
@@ -892,9 +934,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			pictures = 0;
 			counted = now;
 		}
-		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+		const apps::Chase camera = cameraNow();
 		const render::Matrix seen = camera.matrix();
-		const auto own = character.posed(state.player);
+		const auto own = ownNow();
 		const auto shown = others(camera);
 		render::lap(measured, "people");
 		scenery->update(*level, own, shown, sim::unseen(story, state), sim::turns(story, state), !otherwise() && !state.player.binoculars && state.player.scope == 0, seen, static_cast<float>(state.tick) * sim::rules::kStep);
@@ -906,7 +948,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (const auto since = sim::failed(state)) {
 			scenery->cover(apps::darken(*since));
 		}
-		if (hud && showHud) {
+		if (hud && showHud && state.scene.script == 0) {
 			hud->see(seen);
 			scenery->cover(*hud);
 		}

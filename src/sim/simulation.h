@@ -269,6 +269,25 @@ struct Timer {
 	bool operator==(const Timer &) const = default;
 };
 
+// What goes along a motion track. docs/re/scenes.md
+struct Moving {
+	std::uint32_t run = 0;     // of a script, which has it do so
+	std::uint32_t owner = 0;   // the script's name: whose parts they are
+	std::uint32_t object = 0;  // by its name
+	std::uint32_t motion = 0;  // of the program
+	std::uint32_t steps = 0;   // until now
+	bool operator==(const Moving &) const = default;
+};
+inline constexpr std::size_t kMostMoving = 512;
+
+// A scene that is shown, in which nobody else does anything.
+struct Scene {
+	std::uint32_t script = 0;  // by its name, or 0
+	std::uint32_t steps = 0;   // until now
+	bool ends = false;         // its last part runs
+	bool operator==(const Scene &) const = default;
+};
+
 // What scripts fire, in the step after.
 struct Fired {
 	std::uint32_t weapon = 0;  // by its name
@@ -299,6 +318,8 @@ struct State {
 	std::vector<Switched> switched;                    // by node
 	Called called;
 	Timer timer;
+	Scene scene;
+	std::vector<Moving> moving;
 	std::vector<Fired> fired;
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;

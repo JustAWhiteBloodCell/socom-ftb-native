@@ -25,6 +25,8 @@ using formats::Script;
 // Kinds of tasks.
 constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
 constexpr std::uint32_t kScriptTask = 0, kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
+constexpr std::uint32_t kLongestScene = 60 * 180;  // steps, and then it is ended
+constexpr std::uint32_t kSceneOver = 0xD86F06CD;  // a variable that scenes set
 // The scripts that a call starts, one in a mission; of those that fire, those that do so round the place, and those of things that fly a way.
 constexpr std::array<std::uint32_t, 4> kCalls{0x6DD5113E, 0x0332B307, 0x1967481B, 0xAD2C1AA5};
 constexpr std::array<std::uint32_t, 2> kStrikes{0x0332B307, 0xAD2C1AA5};
@@ -125,6 +127,15 @@ public:
 			if (left >= 0 && left <= whole && whole <= kLongestTimer) {
 				state_->timer = {left, whole, static_cast<std::uint8_t>(std::min(operand(command, 1), 2u))};
 			}
+			return Done::Yes;
+		}
+		if (command.is(Op::Motion)) {
+			return move(script, command);
+		}
+		if (command.is(Op::Cinema)) {
+			return cinema(script, command);
+		}
+		if ((command.is(Op::Place) || command.is(Op::Rotate)) && stand(script, command)) {
 			return Done::Yes;
 		}
 		if (command.is(Op::Fire)) {
@@ -251,7 +262,7 @@ public:
 private:
 	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr float kLongestPlay = 60;  // seconds
-	static constexpr float kLongestTimer = 3600;
+	static constexpr float kLongestTimer = 3600, kFarthestPut = 1e5f;
 	static constexpr float kFarthestFired = 1000, kAbove = 100;
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
@@ -400,6 +411,71 @@ private:
 			mind.plan = 0;
 		}
 		return Done::Yes;
+	}
+
+	// docs/re/scenes.md: parts of something go along their tracks, until the longest is at its end.
+	Done move(const Script &script, const Command &command) {
+		constexpr std::size_t kPart = 15, kFirst = 2, kMostParts = 64;
+		const std::size_t parts = std::min<std::size_t>(operand(command, 0), kMostParts);
+		float longest = 0;
+		for (std::size_t i = 0; i < parts && kFirst + kPart * i < command.operands.size(); ++i) {
+			const std::uint32_t word = operand(command, kFirst + kPart * i);
+			const std::size_t motion = script.motions + (word >> 16), object = word >> 8 & 0xFF;
+			if (motion >= story_->program.motions.size() || object >= script.objects.size()) {
+				continue;
+			}
+			longest = std::max(longest, story_->program.motions[motion].length());
+			if (again) {
+				continue;
+			}
+			std::erase_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.object == script.objects[object]; });
+			if (state_->moving.size() < kMostMoving) {
+				state_->moving.push_back({ofRun, script.name, script.objects[object], static_cast<std::uint32_t>(motion), 0});
+			}
+		}
+		if (!again) {
+			return longest > 0 ? Done::NotYet : Done::Yes;
+		}
+		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirst) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirst) >> 16)) : 0;
+		const auto mine = std::ranges::find_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.motion == first; });
+		return mine != state_->moving.end() && static_cast<float>(mine->steps) * rules::kStep < longest ? Done::NotYet : Done::Yes;
+	}
+
+	Done cinema(const Script &script, const Command &command) {
+		const std::uint32_t symbol = operand(command, 0), name = symbol < script.symbols.size() ? script.symbols[symbol] : 0;
+		if (again) {
+			return state_->scene.script == name ? Done::NotYet : Done::Yes;
+		}
+		if (state_->scene.script != 0 || !std::ranges::contains(story_->program.scripts, name, &Script::name) || name == 0) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		state_->scene = {name, 0, false};
+		state_->scripts.set(kSceneOver, 0);
+		starts.push_back({name, 0});
+		return Done::NotYet;
+	}
+
+	// Of the player and people by their names: where they are, and how they are turned. False for what else there is.
+	bool stand(const Script &script, const Command &command) {
+		constexpr std::uint32_t kPlayer = 0x98197A65, kThere = 1;
+		const std::uint32_t object = operand(command, 0) >> 16, name = object < script.objects.size() ? script.objects[object] : 0;
+		const Vector to{std::bit_cast<float>(operand(command, 1)), std::bit_cast<float>(operand(command, 2)), std::bit_cast<float>(operand(command, 3))};
+		const auto person = std::ranges::find(state_->people, name, &Person::name);
+		if (name == 0 || (name != kPlayer && person == state_->people.end()) || (operand(command, 0) & 0xFFFF) != kThere || command.operands.size() < 4 ||
+			!std::ranges::all_of(to, [](float value) { return std::abs(value) < kFarthestPut; })) {
+			return false;
+		}
+		if (command.is(Op::Rotate)) {
+			const float yaw = std::remainder(to[1] + rules::kHalfTurn, 2 * rules::kHalfTurn);
+			(name == kPlayer ? state_->player.yaw : person->yaw) = yaw;
+			if (name != kPlayer) {
+				person->mind.turning = false;
+			}
+		} else {
+			(name == kPlayer ? state_->player.position : person->position) = to;
+		}
+		return true;
 	}
 
 	// docs/re/gameplay-missions.md: only of what was called in, as where else things are fired is not known.
@@ -924,6 +1000,50 @@ bool underSky(const Story &story, const Vector &place) {
 	});
 }
 
+void skipScene(const Story &story, State &state) {
+	if (state.scene.script == 0 || state.scene.ends) {
+		return;
+	}
+	// Those of the same file, but for who waits for it.
+	const auto &scripts = story.program.scripts;
+	const auto own = std::ranges::find(scripts, state.scene.script, &Script::name);
+	std::vector<std::uint32_t> end;
+	for (std::uint32_t i = 0; own != scripts.end() && i < scripts.size(); ++i) {
+		const auto waits = [&](const formats::Block &block) { return std::ranges::any_of(block.commands, [](const Command &one) { return one.is(Op::Cinema); }); };
+		const bool moves = std::ranges::any_of(scripts[i].blocks, [](const formats::Block &block) { return std::ranges::any_of(block.commands, [](const Command &one) { return one.is(Op::Motion); }); });
+		if (scripts[i].motions == own->motions && moves && !std::ranges::any_of(scripts[i].blocks, waits)) {
+			end.push_back(i);
+		}
+	}
+	state.scene.ends = true;
+	(void)script::Runner(story.program).finish(state.scripts, end, state.scene.script);
+}
+
+namespace {
+
+// Scenes go on, and are over when the last of their script is.
+void goOn(const Story &story, State &state) {
+	for (Moving &one : state.moving) {
+		one.steps = std::min(one.steps + 1, kLongestScene);
+	}
+	std::erase_if(state.moving, [&](const Moving &one) { return !std::ranges::contains(state.scripts.threads, one.run, &script::Thread::run); });
+	Scene &scene = state.scene;
+	if (scene.script == 0) {
+		return;
+	}
+	scene.steps = std::min(scene.steps + 1, kLongestScene);
+	if (!scene.ends && (state.scripts.variable(kSceneOver) == 1 || scene.steps >= kLongestScene)) {
+		skipScene(story, state);
+	}
+	const bool runs = std::ranges::any_of(state.scripts.threads, [&](const script::Thread &one) { return one.script < story.program.scripts.size() && story.program.scripts[one.script].name == scene.script; });
+	// It begins in the step after.
+	if (!runs && scene.steps > 2) {
+		scene = {};
+	}
+}
+
+}  // namespace
+
 void callStrike(const Story &story, State &state, const Vector &place) {
 	const auto name = strikeOf(story);
 	if (name) {
@@ -989,6 +1109,7 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	state.told.clear();
 	endRoutes(story, state);
 	note(state, runner);
+	goOn(story, state);
 	runner.step(state.scripts, machine);
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		judge(story, state, runner, objective);
