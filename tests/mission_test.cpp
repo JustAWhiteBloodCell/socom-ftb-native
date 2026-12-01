@@ -195,6 +195,9 @@ void testMission() {
 	refused(0x30, kObjective + 0x9C, "half an objective");
 	refused(kGroups + 0x40, 0x00010002, "a kind that is not there");
 	refused(kGroups + 0x40 + 0x3C, 0x00010001, "a line-up that is not there");
+	Bytes low = good;
+	putFloat(low, kGroups + 0xFC, std::numeric_limits<float>::lowest());
+	check(formats::parseMission(low) && formats::parseMission(low)->groups[0].height == -1e5f, "as low as can be");
 	refused(kGroups + 0xFC, std::bit_cast<std::uint32_t>(std::numeric_limits<float>::quiet_NaN()), "a height that is no number");
 	refused(kTasks + 0xF0 + 0x50, 2, "a task's group that is not there");
 	refused(kTasks + 0xF0 + 0x14, 2, "a task's kind that is not there");

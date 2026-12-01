@@ -258,7 +258,7 @@ std::expected<Library::MissionFiles, Error> Library::missionFiles(const std::str
 	for (const std::string &candidate : files()) {
 		const std::string name = candidate.starts_with(directory) ? candidate.substr(directory.size()) : "";
 		// The story of a mission, and not its other kinds of game.
-		if (name == "SP.ZDB" || name == "SP1.ZDB" || name == "SP2.ZDB") {
+		if (dynamic_ ? name == "DYNAMIC.ZDB" : name == "SP.ZDB" || name == "SP1.ZDB" || name == "SP2.ZDB") {
 			out.mission = candidate;
 			out.common = directory + "VCOMMON_" + name;
 		}

@@ -22,7 +22,7 @@ using formats::Script;
 
 // Kinds of tasks.
 constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
-constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
+constexpr std::uint32_t kScriptTask = 0, kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5;
 
@@ -351,6 +351,7 @@ bool doneNow(const Story &story, const State &state, std::size_t number) {
 	case kDemolish: return std::ranges::contains(state.handled, static_cast<std::uint32_t>(number));
 	case kPutOut:
 		return std::ranges::any_of(story.usables, [&](const formats::Usable &one) { return task.node != 0 && one.node == task.node && value(state, one.variable) == 1; });
+	case kKillOne: return std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.health <= 0; });
 	case kTake:
 	case kRestrain: return std::ranges::any_of(state.people, [&](const Person &person) { return person.group == task.group && person.restrained; });
 	case kKill:
@@ -366,7 +367,7 @@ bool deadNow(const State &state, const Mission::Task &task) {
 
 // What has come of an objective.
 void judge(const Story &story, State &state, const script::Runner &runner, const Mission::Objective &objective) {
-	if (value(state, objective.variable) != 0) {
+	if (objective.variable == 0 || value(state, objective.variable) != 0) {
 		return;
 	}
 	const bool active = value(state, objective.active) != 0;
@@ -652,13 +653,16 @@ void begin(const Story &story, State &state) {
 	state.charges.clear();
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		const Mission::Task &task = story.mission.tasks[i];
-		const bool there = !chosen[i] ? false : task.kind == kTake || task.kind == kRestrain ? std::ranges::contains(state.people, task.group, &Person::group)
+		const bool there = !chosen[i] || task.variable == 0 ? false : task.kind == kKillOne || task.kind == kTake || task.kind == kRestrain ? std::ranges::contains(state.people, task.group, &Person::group)
 						   : task.kind == kKill ? std::ranges::any_of(state.people, [&](const Person &person) { return meant(story, task, person); }) : true;
 		if (there) {
 			state.scripts.set(task.variable, 0);
 		}
 	}
 	for (const Mission::Objective &objective : story.mission.objectives) {
+		if (objective.variable == 0) {
+			continue;  // not one of this mission
+		}
 		state.scripts.set(objective.variable, value(state, objective.variable));
 		if (objective.possible != 0) {
 			state.scripts.set(objective.possible, objective.possibleFromStart ? 1 : value(state, objective.possible));

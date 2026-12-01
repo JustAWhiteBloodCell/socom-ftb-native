@@ -147,6 +147,8 @@ public:
 	[[nodiscard]] std::expected<Sounds, Error> sounds(const std::string &level);
 	// Only textures. Those that could not be read are counted.
 	[[nodiscard]] Asset pictures(std::span<const std::uint32_t> hashes);
+	// From now on missions are the dynamic ones, where there are such.
+	void setDynamic(bool on) { dynamic_ = on; }
 	// Where the mission's scripts put someone first, if they say. The name is a hash.
 	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level, std::uint32_t name = kPlayerName);
 	static constexpr std::uint32_t kPlayerName = 0x98197A65;  // of "player"
@@ -192,6 +194,8 @@ private:
 		std::string file;
 		std::size_t index = 0;
 	};
+
+	bool dynamic_ = false;
 
 	Library(std::unique_ptr<vfs::Tree> tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
 	// What the ACTN entries of the same directory hide. One that cannot be read is left out and counted in refused.

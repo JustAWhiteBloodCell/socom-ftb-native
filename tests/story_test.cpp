@@ -7,6 +7,7 @@
 #include <string>
 
 #include "formats/names.h"
+#include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 #include "sim/story.h"
@@ -591,6 +592,104 @@ void testObjectives() {
 	}
 }
 
+// What a dynamic mission is made of. docs/re/gameplay-missions.md
+void testMakeUp() {
+	Mission all;
+	const auto add = [&](const std::vector<std::uint32_t> &kinds, std::size_t sets, std::size_t of, bool bonus = false, bool starts = true, bool last = false) {
+		Mission::Objective objective;
+		const auto number = static_cast<std::uint32_t>(all.objectives.size());
+		objective.variable = 2000 + number;
+		objective.active = 3000 + number;
+		objective.possible = last ? objective.active : 4000 + number;
+		objective.possibleFromStart = starts;
+		objective.primary = !bonus;
+		objective.fromStart = starts && !bonus;
+		objective.last = last;
+		for (std::size_t k = 0; k < sets; ++k) {
+			std::vector<std::size_t> set;
+			for (std::size_t n = 0; n < of; ++n) {
+				Mission::Task task;
+				task.kind = kinds[k % kinds.size()];
+				task.variable = 1000 + static_cast<std::uint32_t>(all.tasks.size());
+				task.group = all.tasks.size();
+				if (task.kind == 1 || task.kind == 2 || task.kind == 3) {
+					if (n == 0) {
+						all.singles.emplace_back();
+					}
+					all.singles.back().push_back({all.tasks.size(), task.group, 0});
+				}
+				set.push_back(all.tasks.size());
+				all.tasks.push_back(task);
+			}
+			objective.sets.push_back(set);
+		}
+		all.objectives.push_back(objective);
+	};
+	for (int half = 0; half < 2; ++half) {
+		add({1}, 5, 3);
+		add({2}, 5, 3);
+		add({3}, 5, 3);
+		add({5}, 5, 3);
+		add({6}, 4, 3);
+		add({7}, 5, 3);
+		add({7}, 5, 3);
+		add({11}, 1, 3);
+		add({8}, 1, 2);
+		add({5}, 5, 3, false, false);
+		add({8}, 1, 5, true);
+		add({12}, 1, 1, false, true, true);
+	}
+	constexpr std::size_t kWayOut = 11;
+	std::set<std::size_t> primaries, secondaries, bonuses;
+	std::set<std::size_t> counts;
+	for (std::uint64_t seed = 0; seed < 300; ++seed) {
+		const Mission made = sim::makeUp(all, seed);
+		check(made.objectives.size() == all.objectives.size() && made.tasks.size() == all.tasks.size(), "all keep their places");
+		std::vector<std::size_t> primary;
+		std::size_t people = 0;
+		for (std::size_t i = 0; i < made.objectives.size(); ++i) {
+			const Mission::Objective &one = made.objectives[i];
+			if (one.variable == 0) {
+				check(one.sets.empty() && !one.primary && !one.fromStart && !one.last && one.active == 0, "what is not of it is nothing");
+				continue;
+			}
+			check(i <= kWayOut && i != 9, "of the first, and without the joke");
+			if (i == kWayOut) {
+				continue;
+			}
+			check(one.possibleFromStart, "can be done");
+			(one.primary ? primaries : one.fromStart ? secondaries : bonuses).insert(i);
+			if (one.primary) {
+				primary.push_back(i);
+			}
+			std::size_t filled = 0;
+			for (const auto &set : one.sets) {
+				filled += set.empty() ? 0u : 1u;
+				check(one.sets.size() == 1 || set.size() <= 1, "one of a set");
+			}
+			people += i < 2 ? filled : 0;
+			check(i < 2 ? filled == 1 : one.sets.size() == 1 || filled >= 3, "enough of them");
+		}
+		check(!primary.empty() && primary.size() <= 2 && people <= 1, "one or two, and one person at most");
+		counts.insert(primary.size());
+		const Mission::Objective &out = made.objectives[kWayOut];
+		check(out.last && out.primary && !out.fromStart && !out.possibleFromStart && out.after == primary, "a way out after them");
+		std::size_t there = 0;
+		for (const Mission::Task &task : made.tasks) {
+			there += task.variable != 0 && task.kind <= 3 ? 1u : 0u;
+		}
+		check(made.singles.size() == there && std::ranges::all_of(made.singles, [&](const auto &set) { return set.size() == 1 && made.tasks[set[0].task].variable != 0; }), "whom they are about, once");
+		const Mission again = sim::makeUp(all, seed);
+		check(again.objectives.size() == made.objectives.size() && std::ranges::equal(again.objectives, made.objectives, {}, &Mission::Objective::sets, &Mission::Objective::sets), "the same by the same seed");
+	}
+	check(primaries == std::set<std::size_t>{0, 1, 2, 5, 6, 8} && secondaries == std::set<std::size_t>{2, 3, 4, 6, 7} && bonuses == std::set<std::size_t>{2, 3, 6, 10} && counts.size() == 2, "what can be what");
+	check(sim::makeUp({}, 1).objectives.empty(), "of nothing");
+	// One without the rest, and an objective of it that has nothing.
+	Mission bare;
+	bare.objectives.resize(2);
+	check(sim::makeUp(bare, 1).objectives.size() == 2, "of nearly nothing");
+}
+
 void testFits() {
 	sim::Story story = storyOf();
 	story.program.scripts[0].blocks = {{10, true, until(is(1, 1)) + set(0, 1)}};
@@ -673,6 +772,7 @@ int main() {
 	testTold();
 	testObjectives();
 	testEarned();
+	testMakeUp();
 	testFits();
 	return failures == 0 ? 0 : 1;
 }

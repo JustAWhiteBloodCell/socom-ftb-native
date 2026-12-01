@@ -139,6 +139,142 @@ private:
 
 }  // namespace
 
+Mission makeUp(Mission all, std::uint64_t seed) {
+	constexpr std::uint32_t kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11;
+	constexpr std::size_t kMostPrimary = 2, kMostSecondary = 3, kLeastFilled = 3;
+	enum class Role : std::uint8_t { None, Primary, Secondary, Bonus, WayOut };
+	Random random(seed);
+	// After the way out come the same once more, of another kind of game.
+	const auto wayOut = static_cast<std::size_t>(std::ranges::find_if(all.objectives, [](const Mission::Objective &one) { return one.last; }) - all.objectives.begin());
+	std::vector<Role> roles(all.objectives.size(), Role::None);
+	std::vector<std::size_t> first, second, small, people;  // what can be primary, secondary, and is a bonus; and the first two, which are never both
+	for (std::size_t i = 0; i < wayOut && wayOut < all.objectives.size(); ++i) {
+		const Mission::Objective &objective = all.objectives[i];
+		// What all of them are, but for the one that a joke is about, which does not start by itself.
+		const bool joke = !objective.fromStart && objective.primary;
+		const auto has = [&](std::uint32_t kind) {
+			return std::ranges::any_of(objective.sets, [&](const std::vector<std::size_t> &set) { return std::ranges::any_of(set, [&](std::size_t task) { return all.tasks[task].kind == kind; }); });
+		};
+		if (joke) {
+			continue;
+		}
+		if (!objective.primary) {
+			small.push_back(i);
+		} else if (has(kKillOne) || has(kTake)) {
+			people.push_back(i);
+		} else if (has(kPickUp) || has(kPhotograph) || has(kKill)) {
+			second.push_back(i);
+		} else if (has(kRestrain) || has(kPutOut) || has(kDemolish)) {
+			first.push_back(i);
+		}
+	}
+	if (!people.empty()) {
+		first.push_back(people[random.below(people.size())]);
+	}
+	const std::size_t primaries = 1 + random.below(kMostPrimary);
+	for (const std::size_t i : random.mixed(first)) {
+		if (static_cast<std::size_t>(std::ranges::count(roles, Role::Primary)) < primaries) {
+			roles[i] = Role::Primary;
+		}
+	}
+	// Who is to be rescued, and what is to be sabotaged, the second of what is put out of use, can be any.
+	std::size_t sabotage = all.objectives.size(), putOut = 0;
+	for (const std::size_t i : first) {
+		const auto &sets = all.objectives[i].sets;
+		const std::uint32_t kind = sets.empty() || sets.front().empty() ? 0 : all.tasks[sets.front().front()].kind;
+		if (kind == kRestrain) {
+			second.push_back(i);
+		} else if (kind == kPutOut && ++putOut == 2) {
+			sabotage = i;
+		}
+	}
+	if (sabotage < all.objectives.size()) {
+		second.push_back(sabotage);
+	}
+	std::size_t left = random.below(kMostSecondary + 1);
+	for (const std::size_t i : random.mixed(second)) {
+		const bool photos = std::ranges::any_of(all.objectives[i].sets, [&](const std::vector<std::size_t> &set) { return std::ranges::any_of(set, [&](std::size_t task) { return all.tasks[task].kind == kPhotograph || all.tasks[task].kind == kKill; }); });
+		if (roles[i] != Role::None) {
+			continue;
+		}
+		if (left > 0) {
+			roles[i] = Role::Secondary;
+			--left;
+		} else if (!photos) {
+			roles[i] = Role::Bonus;
+		}
+	}
+	for (const std::size_t i : small) {
+		roles[i] = Role::Bonus;
+	}
+	if (wayOut < all.objectives.size()) {
+		roles[wayOut] = Role::WayOut;
+	}
+	std::vector<bool> there(all.tasks.size(), false);
+	std::vector<std::size_t> primary;
+	for (std::size_t i = 0; i < all.objectives.size(); ++i) {
+		Mission::Objective &objective = all.objectives[i];
+		if (roles[i] == Role::None) {
+			objective.variable = objective.active = objective.possible = objective.then = 0;
+			objective.primary = objective.last = objective.fromStart = objective.possibleFromStart = false;
+			objective.sets.clear();
+			objective.after.clear();
+			continue;
+		}
+		objective.primary = roles[i] == Role::Primary || roles[i] == Role::WayOut;
+		objective.fromStart = roles[i] == Role::Primary || roles[i] == Role::Secondary;
+		objective.possibleFromStart = roles[i] != Role::WayOut;
+		if (roles[i] == Role::Primary) {
+			primary.push_back(i);
+		}
+		// Of a set of alternatives one is there, and of some sets none.
+		const bool alternatives = std::ranges::any_of(objective.sets, [&](const std::vector<std::size_t> &set) { return set.size() > 1; }) && objective.sets.size() > 1;
+		const bool single = std::ranges::contains(people, i);
+		if (alternatives) {
+			std::vector<std::size_t> order(objective.sets.size());
+			for (std::size_t k = 0; k < order.size(); ++k) {
+				order[k] = k;
+			}
+			order = random.mixed(order);
+			const std::size_t least = single ? 1 : std::min(kLeastFilled, order.size());
+			const std::size_t filled = single ? 1 : least + random.below(order.size() - least + 1);
+			for (std::size_t k = 0; k < order.size(); ++k) {
+				std::vector<std::size_t> &set = objective.sets[order[k]];
+				if (k >= filled || set.empty()) {
+					set.clear();
+				} else {
+					set = {set[random.below(set.size())]};
+				}
+			}
+		}
+		for (const std::vector<std::size_t> &set : objective.sets) {
+			for (const std::size_t task : set) {
+				there[task] = true;
+			}
+		}
+	}
+	if (wayOut < all.objectives.size()) {
+		all.objectives[wayOut].after = primary;
+	}
+	for (std::size_t i = 0; i < all.tasks.size(); ++i) {
+		if (!there[i]) {
+			all.tasks[i].variable = all.tasks[i].script = all.tasks[i].then = 0;
+		}
+	}
+	// People of tasks that are not there are not either, and those of two objectives are there once.
+	std::vector<std::vector<Mission::Single>> singles;
+	for (const std::vector<Mission::Single> &set : all.singles) {
+		for (const Mission::Single &one : set) {
+			if (there[one.task]) {
+				there[one.task] = false;
+				singles.push_back({one});
+			}
+		}
+	}
+	all.singles = std::move(singles);
+	return all;
+}
+
 std::optional<Vector> standingPlace(const Mission::Group &group, const std::array<std::uint16_t, 2> &cell, const formats::Regions &regions, const Ground &ground) {
 	// The last of the name: some have two.
 	const auto reversed = std::views::reverse(regions.regions);

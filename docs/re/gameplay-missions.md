@@ -370,6 +370,9 @@ places (rig, dam, airport; 10 each, the moment of deploying differing by 0.3 s),
 | Bombs: the teammate's, by the order at the right of the wheel. Sabotage: as the record's mask (4C of [actions.md](actions.md)) says. Rescue: restraining each | confirmed for two, one and two missions |
 | That objective 9, which all have, is for a joke mode that a script opens (99 of something) | read |
 
+In the engine a mission is made up by a seed, with those that were only primary, only secondary or anything as in the table (so that bombs are the first, sabotage the second of kind 7), primary ones one or two of equal chance, 0 to 3 secondary
+ones, and all that could be a bonus one is it: those shares are ours. Rescue has at most one person of a set, where the game had two in some.
+
 Not known: what picks the kinds, how the number of things is picked, what the menus' command equity adds up, and everything of the other 9 places but the mountain's. `told` in `watch_gameplay_mission12.py` had taken
 the word 08D3DC88 for "an order is offered"; in the dam's it stayed 0 with the order on screen, so it holds only where it was found.
 

@@ -490,4 +490,81 @@ int takeCourse(std::string_view file, const sim::Story &story, const sim::Ground
 	return bad;
 }
 
+int takeDynamic(const sim::Story &story, const sim::Ground &ground, sim::State &state) {
+	constexpr int kSecond = 60, kWait = 40;
+	sim::Skipped skipped;
+	// Who is of which group is known then.
+	sim::begin(story, state);
+	Walk walk(story, ground, state, skipped);
+	walk.wait(2 * kSecond);
+	const auto wayOut = static_cast<std::size_t>(std::ranges::find_if(story.mission.objectives, &formats::Mission::Objective::last) - story.mission.objectives.begin());
+	const std::string before = walk.standings();
+	std::string wrong;
+	if (wayOut >= story.mission.objectives.size() || before[wayOut] != 'w') {
+		wrong += "; no way out, or it is open";
+	}
+	std::size_t primaries = 0;
+	for (std::size_t i = 0; i < wayOut && wayOut < story.mission.objectives.size(); ++i) {
+		const formats::Mission::Objective &objective = story.mission.objectives[i];
+		if (!objective.primary) {
+			continue;
+		}
+		++primaries;
+		if (walk.standings()[i] != 'a' || walk.standings()[wayOut] != 'w') {
+			wrong += "; " + std::to_string(i) + " is not to be done, or the way out is open";
+		}
+		std::size_t done = 0;
+		for (const std::vector<std::size_t> &set : objective.sets) {
+			for (const std::size_t task : set) {
+				const formats::Mission::Task &one = story.mission.tasks[task];
+				const auto number = static_cast<std::uint32_t>(task);
+				bool could = false;
+				for (sim::Person &person : state.people) {
+					if (one.kind <= 3 && person.group == one.group && one.kind != 0) {
+						person.health = one.kind == 1 ? 0 : person.health;
+						person.restrained = one.kind != 1;
+						could = true;
+					}
+				}
+				if (one.kind == 11) {
+					could = walk.take({Do::Kill, number, "", ""});
+				} else if (one.kind >= 5 && one.kind <= 8) {
+					could = walk.take({Do::Handle, number, "", ""});
+					// One after another: they have one script, which takes its time.
+					for (int k = 0; k < kWait * kSecond && sim::value(state, one.variable) == 0; ++k) {
+						walk.wait(1);
+					}
+				}
+				done += could ? 1 : 0;
+				if (!could) {
+					wrong += "; task " + std::to_string(task) + " of kind " + std::to_string(one.kind) + " cannot be done";
+				}
+			}
+		}
+		for (int k = 0; k < kWait * kSecond && walk.standings()[i] != 'd'; ++k) {
+			walk.wait(1);
+		}
+		if (done == 0 || walk.standings()[i] != 'd') {
+			wrong += "; " + std::to_string(i) + " is not done";
+		}
+	}
+	walk.wait(2);
+	// Or done, where the player began there.
+	if (wrong.empty() && walk.standings()[wayOut] == 'w') {
+		wrong += "; the way out does not open";
+	}
+	if (wrong.empty()) {
+		(void)walk.take({Do::Enter, static_cast<std::uint32_t>(story.mission.objectives[wayOut].sets.front().front()), "", ""});
+		walk.wait(kWait * kSecond);
+		if (!sim::over(state)) {
+			wrong += "; it does not end: " + walk.standings();
+		}
+	}
+	if (primaries < 1 || primaries > 2) {
+		wrong += "; " + std::to_string(primaries) + " primary";
+	}
+	std::printf("  %s%s\n", before.c_str(), wrong.empty() ? " ends" : wrong.c_str());
+	return wrong.empty() ? 0 : 1;
+}
+
 }  // namespace socom

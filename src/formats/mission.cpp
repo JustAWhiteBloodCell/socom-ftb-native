@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <limits>
 
 #include "formats/names.h"
 #include "formats/node.h"
@@ -15,7 +16,7 @@ constexpr std::size_t kSections = 0x1C, kHeader = 0x90;
 enum Section : std::size_t { kObjectives = 1, kTasks = 2, kAreas = 3, kGroups = 4, kLineups = 5, kKinds = 6 };
 constexpr std::size_t kObjective = 0xA0, kTask = 0xF0, kArea = 0x44, kGroup = 0x100, kLineup = 0x18, kKind = 0x38;
 constexpr std::size_t kSlot = 0x3C;
-constexpr std::uint32_t kTake = 2, kRestrain = 3;  // kinds of task
+constexpr std::uint32_t kKillOne = 1, kTake = 2, kRestrain = 3;  // kinds of task
 constexpr std::uint32_t kIsLineup = 4, kIsNobody = 8;
 constexpr std::size_t kNameLength = 16;
 
@@ -127,6 +128,9 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 	}
 	for (const std::size_t at : *groups) {
 		Mission::Group group{text(entry, at + 4), {}, {}, std::bit_cast<float>(in.word(at + 0xFC)), (in.word(at + 0x48) & 3) == 1, {in.word(at + 0x4C), in.word(at + 0x50), in.word(at + 0x54)}};
+		// Two on the disc have the lowest there is, which the lowest floor is nearest to.
+		constexpr float kLow = 1e5f;
+		group.height = group.height == std::numeric_limits<float>::lowest() ? -kLow : group.height;
 		if (!(std::abs(group.height) < 1e6f)) {
 			return std::unexpected(corrupt("height of a group"));
 		}
@@ -219,7 +223,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 					return std::unexpected(corrupt("objective of a task that is not there"));
 				}
 				const std::size_t task = (*tasks)[number];
-				if (const std::uint32_t kind = in.word(task + 0x78) & 31; kind != kTake && kind != kRestrain) {
+				if (const std::uint32_t kind = in.word(task + 0x78) & 31; kind != kKillOne && kind != kTake && kind != kRestrain) {
 					continue;
 				}
 				const Mission::Single single{number, in.word(task + 0x50) & 0xFFFF, in.word(task + 0x14) & 0xFFFF};

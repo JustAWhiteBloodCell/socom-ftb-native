@@ -1,5 +1,5 @@
 // Runs the scripts of the missions of a disc, with a player who stays where the mission starts. With a level: what they come to. With
-// "course": takes the steps that the harness took in the game, and compares what comes of them. With "hands": stands by everything that is done by hand and does it with the buttons.
+// "dynamic": plays the primary objectives of some dynamic missions of every place. With "course": takes the steps that the harness took in the game, and compares what comes of them. With "hands": stands by everything that is done by hand and does it with the buttons.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -127,9 +127,10 @@ void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from
 
 int main(int argc, char **argv) {
 	const bool hands = argc == 3 && std::string_view(argv[2]) == "hands";
+	const bool dynamic = argc == 3 && std::string_view(argv[2]) == "dynamic";
 	const bool course = argc == 3 && std::string_view(argv[2]) == "course";
-	if (argc != 2 && argc != 4 && !hands && !course) {
-		std::fprintf(stderr, "usage: disc_story IMAGE [hands | course | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
+	if (argc != 2 && argc != 4 && !hands && !course && !dynamic) {
+		std::fprintf(stderr, "usage: disc_story IMAGE [hands | course | dynamic | LEVEL SECONDS]\n  With a level it prints the variables and where the scripts are after so many seconds.\n");
 		return 2;
 	}
 	const auto directory = cache::userCacheDirectory();
@@ -139,6 +140,7 @@ int main(int argc, char **argv) {
 		std::fprintf(stderr, "%s\n", library.error().message.c_str());
 		return 1;
 	}
+	(*library)->setDynamic(dynamic);
 	const double seconds = argc == 4 ? std::strtod(argv[3], nullptr) : 60;
 	int bad = 0, missions = 0, otherwise = 0;
 	for (const std::string &file : (*library)->files()) {
@@ -178,12 +180,27 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		story.nodes = std::move(*nodes);
-		story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
+		story.usables = sim::meaningful(story.mission, story.program, *usables);
 		sim::State state;
-		const auto &named = story.mission.named;
+		const formats::Mission whole = story.mission;
+		const auto &named = whole.named;
 		const auto first = *start ? *start : named.size() > Mission::kPlayer ? std::optional(sim::placingOf(named[Mission::kPlayer], story.regions)) : std::nullopt;
 		if (first) {
 			state = sim::start(ground, first->position, first->heading);
+		}
+		if (dynamic) {
+			constexpr std::uint64_t kSeeds = 12;
+			std::printf("%s:\n", file.c_str());
+			for (std::uint64_t seed = 1; seed <= kSeeds; ++seed) {
+				sim::Story made = story;
+				made.mission = sim::makeUp(whole, seed);
+				made.usables = sim::meaningful(made.mission, made.program, *usables);
+				sim::State run = first ? sim::start(ground, first->position, first->heading) : sim::State{};
+				run.people = sim::populate(made.mission, made.regions, ground, seed);
+				run.random = seed;
+				otherwise += takeDynamic(made, ground, run);
+			}
+			continue;
 		}
 		state.people = sim::populate(story.mission, story.regions, ground, 1);
 		// The teammate, about whom scripts ask. Where they stand does not matter here.
