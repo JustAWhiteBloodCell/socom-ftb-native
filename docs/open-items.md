@@ -94,4 +94,5 @@
   volume counts, that the effects' and speech's options count as the music's does, that scenes have the effects', the range of chance, linear filtering between samples, the envelope's
   rates, which follow the public description of the SPU, a fade of a second, loops of streams in whole frames, that streams go on after a mission where they were, which settings are music, that a bullet in a body is `.BUL_INTO_BODY`, when a pin is pulled, a throw and a charge are heard, how far apart
   steps are and that others' are heard to 250, and that of an impact's script only what begins at once is heard. What scripts began and goes on is beside the saved state (`quick.sounds`) and begun again from its start after loading. Pages of the HUD do not quiet the mission. Streams are read where they are heard, in the program's loop. Nothing was compared with PPSSPP's output by ear or sample. FTB1's banks were not
-  tried, and its list is refused. The minimal libavcodec of the AppImage, and libavcodec on Windows and macOS, are built on GitHub only.
+  tried, and its list is refused. Films are decoded (`disc_films`) and shown nowhere yet; their colors are a guess ([re/films.md](re/films.md)). The minimal libavcodec of the AppImage has no
+  H.264 yet, so films would be an error there. It, and libavcodec on Windows and macOS, are built on GitHub only.

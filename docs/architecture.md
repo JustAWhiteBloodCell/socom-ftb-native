@@ -25,6 +25,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `ui` | Lay out texts, play movies and draw them, as triangles | `formats` |
 | `hud` | What is over the picture of a mission: its movies, compass and reticle | `ui`, `formats` |
 | `assets` | Load models and find their textures on the disc | `convert`, `formats`, `cache` |
+| `film` | Decode a film's picture by time | `formats` |
 | `audio` | Play sound banks and streams: run the banks' programs, decode, mix, and hand it to SDL3's device | `formats` |
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
@@ -161,5 +162,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   the SPU's envelopes, from the loop of the program, which keeps the device about 67 ms ahead, so there is no thread of ours. No device is no error: the program is quiet.
 - **D58** What a mission's scripts ask to be heard is handed out beside the state (`sim::Sounded`, an output of `sim::step`), so there is nothing of it in a save and the state is the same with or without
   who listens. Shots, steps and reloads are heard from the state (`apps::MissionSounds`).
+- **D59** Films are PSMF: `formats` takes picture and sound apart in memory, `film` decodes the picture (H.264, libavcodec, one thread, so that it comes out the same) and its time is the count of pictures
+  at 30000/1001 a second. Their sound is a stream as others.
 - **D57** Music and speech are ATRAC3plus and decoded by libavcodec, the only use of it, behind `audio::StreamDecoder`. `SOCOM_LIBAVCODEC=OFF` builds without: a stream is
   then an error that names the option, and everything else is heard. The AppImage brings one built of Debian's sources with this decoder alone (LGPL), as Debian's own needs dozens of libraries.
