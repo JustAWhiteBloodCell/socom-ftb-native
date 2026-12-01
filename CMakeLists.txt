@@ -334,9 +334,10 @@ add_executable(menu_hold_test tests/menu_hold_test.cpp src/apps/menu_input.cpp)
 target_link_libraries(menu_hold_test PRIVATE socom_play_parts socom_platform)
 add_test(NAME menu_hold COMMAND menu_hold_test)
 
+add_library(socom_mission STATIC src/apps/mission_run.cpp src/apps/hud_input.cpp src/apps/sounds.cpp)
 add_executable(socom_play src/apps/socom_play.cpp)
-target_sources(socom_play PRIVATE src/apps/hud_input.cpp src/apps/sounds.cpp)
-target_link_libraries(socom_play PRIVATE socom_audio_output socom_play_parts socom_overrides socom_platform socom_user)
+target_link_libraries(socom_mission PUBLIC socom_audio_output socom_play_parts socom_overrides socom_platform socom_user)
+target_link_libraries(socom_play PRIVATE socom_mission)
 # Menus run it.
 add_dependencies(socom_menu socom_play)
 add_executable(sim_run src/apps/sim_run.cpp)

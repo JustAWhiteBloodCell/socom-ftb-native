@@ -1,0 +1,48 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hud/hud.h"
+#include "overrides/open.h"
+#include "platform/bindings.h"
+#include "platform/window.h"
+#include "render/types.h"
+#include "sim/simulation.h"
+#include "sounds.h"
+
+namespace socom::apps {
+
+// How a mission is run, as socom_play's options have it.
+struct MissionOptions {
+	long frames = -1;  // pictures until it ends; -1: no limit
+	long bench = 0;    // pictures to measure without a window
+	bool timed = false;
+	bool overlay = false;
+	bool showHud = true;
+	bool wantSound = true;
+	bool fullscreen = false;
+	bool showControls = false;
+	Sounds::Volumes volumes = Sounds::kUsual;
+	hud::Page page = hud::Page::Playing;
+	platform::Scheme scheme = platform::Scheme::Modern;
+	std::vector<std::pair<int, sim::Input>> script;  // what is done before a picture
+	std::string image;
+	std::string levelText;  // any part of the path of a file with a level
+	std::string picture;    // a file: one picture without a window
+	std::string personText;
+	std::string result;     // a file: what a won mission hands back
+	std::size_t personMesh = 0;
+	std::optional<std::array<float, 4>> at;
+	std::optional<std::uint64_t> seed = 1;
+	render::Settings settings = render::Settings::enhanced();
+	overrides::Choice files;
+};
+
+// Plays a mission until it ends: what socom_play ends with. What goes wrong is told. given: the window it is in; without one it makes its own.
+[[nodiscard]] int runMission(MissionOptions options, platform::Window *given = nullptr);
+
+}  // namespace socom::apps

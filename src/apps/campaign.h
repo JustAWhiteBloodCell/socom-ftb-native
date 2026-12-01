@@ -16,6 +16,8 @@ namespace socom::apps {
 inline constexpr int kWon = 10;
 // And when it is lost.
 inline constexpr int kLost = 11;
+// And when the window that it was given was closed.
+inline constexpr int kClosed = 12;
 
 // What of the menus stays when they end.
 struct Campaign {
