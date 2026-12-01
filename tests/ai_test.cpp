@@ -1294,6 +1294,12 @@ void testFriends() {
 	check(state.people[0].side == (kFriend | sim::kEnemy | 0x04000000), "neither side");
 	until(open, state, 300, never);
 	check(!state.people[0].asleep && state.people[0].health == 1, "left alone");
+	// And turn if they are told to look somewhere.
+	state = scene(open, {ally(0, 60, 180, kVillager)});
+	state.people[0].mind.heading = 0;
+	state.people[0].mind.turning = true;
+	until(open, state, 300, never);
+	check(faces(state, 0), "a villager looks where they are told to");
 	std::vector<Person> many(9, ally(0, 0, 0, kVillager));
 	for (std::size_t i = 0; i < many.size(); ++i) {
 		many[i].position[2] = 20 + 5 * static_cast<float>(i);

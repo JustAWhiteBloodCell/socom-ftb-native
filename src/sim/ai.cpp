@@ -724,6 +724,9 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		// Who has been hit does nothing for a while.
 		if (person.reels > 0 || (person.act != 0 && mind.alarmed) || (!against && !helps(arsenal, person))) {
 			mind.going = false;
+			if (person.reels <= 0 && !mind.alarmed && !person.asleep && person.health > 0 && !person.restrained && !person.surrendered) {
+				turn(person);
+			}
 			continue;
 		}
 		const std::optional<Foe> foe = seen(ground, arsenal, state, person, mate);

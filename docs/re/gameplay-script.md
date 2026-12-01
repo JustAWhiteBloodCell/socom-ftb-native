@@ -174,6 +174,19 @@ ends the one before it (ours).
 In the engine everyone plays them, whatever kind they are, where they stand, and with their body alone; one that repeats ends when they are alarmed, hit, or go somewhere (ours). In VILLAGE_SP1 and VILLAGE_SP2 one person
 each plays 322 from the start; a picture shows one kneeling (one-off).
 
+## Where they look (89)
+
+LOOKAT: flags in the sixth operand, a place in the three after it, two targets from the tenth on: who, and at whom. `tools/harness/watch_gameplay_lookat.py`, 4 of 4 claims, one man of the first mission. 41 uses in the missions.
+
+| Finding | Confidence |
+|---|---|
+| Low four bits 3 (34 uses): one of eight ways, by the high byte: 0 is 180 degrees (from +z to +x), each further one 45 less. 1 (one use) is the place, 2 (6) the other target | confirmed |
+| They turn there and stop up to 8 degrees short of it | confirmed, 8 of 8 |
+| The script goes on at once; with 30 and a first float of 1, as all 10 of those have, when they have turned | confirmed |
+| The other floats (-1, 0.85) | unknown |
+
+Those with 30 are men who run to an alarm and turn to its button (read). In the engine they turn all the way, and those who sleep do not, nor are they waited for (ours).
+
 ## Fades (4E)
 
 FADE_SCREEN: a colour, 0, three floats, flags. `tools/harness/watch_gameplay_fade.py`, 7 of 7 claims, on the word of the colour over the picture (08D3061C, its alpha is the high byte). 97 uses on the disc, all black.

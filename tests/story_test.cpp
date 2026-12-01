@@ -1336,6 +1336,29 @@ void testGoTo() {
 	}
 	story.program.scripts[0].blocks = {{10, true, plays(9, {1, 2})}};
 	check(sim::actions(story.program) == std::set<std::uint32_t>{1, 2}, "which they are");
+	// Where they look: a place, somebody, one of eight ways.
+	const auto looks = [&](std::uint32_t flags, float x = 0, float z = 0, std::uint32_t whom = 0xFFFF0000) {
+		return made(Op::LookAt, {0, bits(1), 0, bits(-1), bits(0.85f), flags, bits(x), 0, bits(z), 9u << 16 | 1, 0xFFFFFFFF, whom, 0});
+	};
+	const auto heading = [&](const Code &code) {
+		sim::State state = begun(code);
+		step(state);
+		return done(state) && state.people[0].mind.turning ? state.people[0].mind.heading : 99;
+	};
+	constexpr float kQuarterTurn = sim::rules::kHalfTurn / 2;
+	check(std::abs(heading(looks(0x4000103))) < 1e-4f && std::abs(heading(looks(0x2000103)) - kQuarterTurn) < 1e-4f && std::abs(heading(looks(0x6000103)) + kQuarterTurn) < 1e-4f, "one of eight ways");
+	check(std::abs(heading(looks(0x101, 600, 500)) - kQuarterTurn) < 1e-4f && std::abs(heading(looks(0x102, 0, 0, 2)) - std::atan2(-500.0f, -500.0f)) < 1e-4f, "a place, and the player");
+	sim::State waits = begun(looks(0x4000133));
+	step(waits);
+	check(!done(waits) && waits.people[0].mind.turning, "the script waits for it");
+	waits.people[0].mind.turning = false;
+	step(waits);
+	check(done(waits), "until they do");
+	for (const Code &odd : {looks(0x8000103), looks(0x104), looks(0x102), looks(0x101, 1e9f), looks(0x101, 500, 500), looks(0x101, std::numeric_limits<float>::quiet_NaN()), made(Op::LookAt)}) {
+		sim::State state = begun(odd);
+		step(state);
+		check(done(state) && !state.people[0].mind.turning, "nowhere to look");
+	}
 	for (const Code &odd : {go(kGo | points(1), {}), go(kGo, {cell(1, 1)}), go(kGo | points(60), {}), go(kGo | points(1), {1}, -1), go(kGo | points(1), {1}, std::numeric_limits<float>::quiet_NaN()), go(0x4000 | kGo | points(1), {1}), made(Op::GoTo),
 							go(kGo | points(1), {1}, 1, {10u << 16 | 1, 0xFFFFFFFF}), go(kGo | points(1), {1}, 1, {2, 0}), go(kGo | points(1), {1}, 1, {2, 77})}) {
 		sim::State state = begun(odd);

@@ -225,6 +225,9 @@ public:
 			}
 			return Done::Yes;
 		}
+		if (command.is(Op::LookAt)) {
+			return look(script, command);
+		}
 		if (command.is(Op::Fade)) {
 			fade(command);
 			return Done::Yes;
@@ -541,6 +544,43 @@ private:
 		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirstPart) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirstPart) >> 16)) : 0;
 		const auto mine = std::ranges::find_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.motion == first; });
 		return mine != state_->moving.end() && static_cast<float>(mine->steps) * rules::kStep < longest ? Done::NotYet : Done::Yes;
+	}
+
+	// docs/re/gameplay-script.md: to a place, to somebody, or one of eight ways.
+	Done look(const Script &script, const Command &command) {
+		constexpr std::uint32_t kPlace = 1, kPerson = 2, kWay = 3, kKind = 0xF, kWaits = 0x30;
+		constexpr float kEighth = rules::kHalfTurn / 4;
+		const std::uint32_t flags = operand(command, 5);
+		const auto who = target(script, operand(command, 9), operand(command, 10));
+		Person *const person = who && *who > 0 ? &state_->people[*who - 1] : nullptr;
+		if (person == nullptr || command.operands.size() < 13 || person->health <= 0 || person->restrained || person->surrendered) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		if (again) {
+			return person->mind.turning && !person->asleep && person->mind.bid != Bid::Going ? Done::NotYet : Done::Yes;
+		}
+		std::optional<float> way;
+		const auto to = [&](const Vector &at) {
+			const float x = at[0] - person->position[0], z = at[2] - person->position[2];
+			return x * x + z * z > 1 ? std::optional(std::atan2(x, z)) : std::nullopt;
+		};
+		const Vector place{std::bit_cast<float>(operand(command, 6)), std::bit_cast<float>(operand(command, 7)), std::bit_cast<float>(operand(command, 8))};
+		const auto whom = target(script, operand(command, 11), operand(command, 12));
+		if ((flags & kKind) == kWay && flags >> 24 < 8) {
+			way = std::remainder(rules::kHalfTurn - static_cast<float>(flags >> 24) * kEighth, 2 * rules::kHalfTurn);
+		} else if ((flags & kKind) == kPlace && std::ranges::all_of(place, [](float value) { return std::abs(value) < kFarthestPut; })) {
+			way = to(place);
+		} else if ((flags & kKind) == kPerson && whom && whom != who) {
+			way = to(*whom == 0 ? state_->player.position : state_->people[*whom - 1].position);
+		}
+		if (!way) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		person->mind.heading = *way;
+		person->mind.turning = true;
+		return (flags & kWaits) == kWaits ? Done::NotYet : Done::Yes;
 	}
 
 	// The script goes on when it is done.
