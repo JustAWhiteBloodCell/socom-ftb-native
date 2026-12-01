@@ -814,7 +814,7 @@ void testBlows() {
 	blows.clear();
 	run(someone(0, 18, 0), 100, blows);
 	check(blows.empty(), "not who looks the other way and has noticed nobody");
-	// The teammate is not struck, nor somebody farther away.
+	// Nobody farther away is struck.
 	State state = scene(open, {someone(0, 24, 180)});
 	for (int i = 0; i < 200; ++i) {
 		state.player.health = 1;
@@ -829,6 +829,21 @@ void testBlows() {
 		state.people[0].reels = 0;
 	}
 	check(state.player.health == 0, "till one is dead");
+	// The teammate is, and not who else is there.
+	for (const bool teammate : {true, false}) {
+		state = scene(open, {someone(0, 100, 180), someone(0, 85, 0, kVillager)});
+		state.player.position = {0, 1, 400};
+		state.people[1].name = 77;
+		state.people[1].side = kMateSide;
+		state.people[0].mind.alarmed = true;
+		float least = 1;
+		for (int i = 0; i < 120; ++i) {
+			think(open, all, arsenal, state, {}, teammate ? 77 : 0);
+			state.people[0].reels = std::max(state.people[0].reels - rules::kStep, 0.0f);
+			least = std::min(least, state.people[1].health);
+		}
+		check(teammate ? least > 0.61f && least < 0.71f : least == 1, "the teammate once in two seconds: " + std::to_string(least));
+	}
 }
 
 void testMate() {
@@ -928,6 +943,29 @@ void testMate() {
 	run(state, 5);
 	tell(open, state, kName, Order::HoldFire);
 	check(run(state, 300) == 0, "holds fire again");
+	// Fills the magazine as enemies do, and stands meanwhile.
+	{
+		Arsenal few = arsenal;
+		few.bodies[kMate].gun->rounds = 5;
+		state = begin({someone(0, 100, 0)});
+		tell(open, state, kName, Order::FireAtWill);
+		std::vector<int> shots;
+		for (int i = 0; i < 900 && shots.size() < 6; ++i) {
+			state.shots.clear();
+			state.people[1].health = 1;
+			state.people[1].parts = few.bodies[kGuard].whole;
+			state.people[1].mind = {};
+			think(open, all, few, state, {}, kName);
+			Person &one = state.people[0];
+			one.reels = std::max(one.reels - rules::kStep, 0.0f);
+			one.flinch = one.reels > 0 ? one.flinch : 0;
+			for (std::ptrdiff_t n = std::ranges::count(state.shots, 0u, &Shot::by); n > 0; --n) {
+				shots.push_back(i);
+			}
+			check(one.reels <= 0 || !one.mind.going, "stands");
+		}
+		check(shots.size() == 6 && shots[5] - shots[4] >= 96, "after five rounds nothing for 1.6 s");
+	}
 	// To where the crosshair is, and stays there.
 	state = begin();
 	state.player.pitch = -0.2f;

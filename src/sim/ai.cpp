@@ -217,14 +217,15 @@ void reload(const Arsenal &arsenal, Person &person, const Arsenal::Gun &gun) {
 	person.reels = rules::kTheirReload;
 }
 
-// With what is held, at the player, who is as hurt whatever they wear.
-void strike(State &state, Person &person) {
+// With what is held, at the player or the teammate, who is as hurt whatever they wear.
+void strike(State &state, Person &person, std::uint32_t whom) {
 	person.mind.wait = rules::kTheirBlows - rules::kTheirBlow;
 	person.mind.burst = 0;
 	person.flinch = kTheirBlowClip;
 	person.flinched = 0;
 	person.reels = rules::kTheirBlow;
-	state.player.health = std::max(state.player.health - rules::kBlowTakes - chance(state.random) * rules::kBlowTakesMore, 0.0f);
+	float &health = whom == kThePlayer ? state.player.health : state.people[whom].health;
+	health = std::max(health - rules::kBlowTakes - chance(state.random) * rules::kBlowTakesMore, 0.0f);
 }
 
 // Who sees someone fall turns round a while later.
@@ -481,7 +482,8 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 	if (mate.health <= 0) {
 		return;
 	}
-	if (mate.flinch == kRises && mate.reels > 0) {
+	// Getting up, at a door, or filling a magazine.
+	if (mate.flinch != 0 && mate.reels > 0) {
 		mind.going = false;
 		return;
 	}
@@ -598,6 +600,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 	turn(mate);
 	if (foe && mind.wait <= 0 && aims(mate, *foe) && theirs.size() + state.shots.size() < kMostShots) {
 		shoot(ground, arsenal, state, mate, *body->gun, *foe, theirs, false);
+		reload(arsenal, mate, *body->gun);
 	}
 }
 
@@ -737,13 +740,13 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			}
 		}
 		const auto &gun = bodyOf(arsenal, person)->gun;
-		const bool within = against && sees && foe->who == kThePlayer && mind.alarmed && away <= rules::kTheirReach;
+		const bool within = against && sees && (foe->who == kThePlayer || foe->who == mate) && mind.alarmed && away <= rules::kTheirReach;
 		if (within) {
 			// They strike there, and do not shoot.
 			mind.going = mind.placed = false;
 			turnTo(person, bearing(person.position, foe->feet));
 			if (mind.wait <= 0 && aims(person, *foe)) {
-				strike(state, person);
+				strike(state, person, foe->who);
 			}
 		} else if (mind.alarmed) {
 			// Who does not see the player goes to them.
