@@ -462,24 +462,31 @@ void thrown(const Ground &ground, const Arsenal &arsenal, Person &person) {
 		return;
 	}
 	if (person.blown == Vector{}) {
-		if (person.flinch == kBlownDown[1] && person.flinched >= rules::kThrownLies) {
-			person.flinch = kGetsUp;
+		const auto lies = std::ranges::find(kBlownDown, person.flinch);
+		if (lies != kBlownDown.end() && person.flinched >= rules::kThrownLies) {
+			person.flinch = kGetsUp[static_cast<std::size_t>(lies - kBlownDown.begin())];
 			person.flinched = 0;
 		}
 		return;
 	}
 	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
-	if (!known(kBlown[1]) || !known(kBlownDown[1]) || !known(kGetsUp) || person.restrained || person.stance == Stance::Prone) {
+	if (!std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known) || person.restrained || person.stance == Stance::Prone) {
 		person.blown = {};
 		return;
 	}
-	const float off = std::remainder(std::atan2(-person.blown[0], -person.blown[2]) - person.yaw, 2 * rules::kHalfTurn), most = rules::kThrownTurns * rules::kStep;
-	person.yaw = std::remainder(person.yaw + std::clamp(off, -most, most), 2 * rules::kHalfTurn);
-	person.flinched = person.flinch == kBlown[1] ? person.flinched : 0;
-	person.flinch = kBlown[1];
+	// The way they face or backwards, as it is when it begins.
+	if (!std::ranges::contains(kBlown, person.flinch)) {
+		person.flinch = kBlown[person.blown[0] * std::sin(person.yaw) + person.blown[2] * std::cos(person.yaw) >= 0 ? 0 : 1];
+		person.flinched = 0;
+	}
+	const bool backwards = person.flinch == kBlown[1];
+	if (backwards) {
+		const float off = std::remainder(std::atan2(-person.blown[0], -person.blown[2]) - person.yaw, 2 * rules::kHalfTurn), most = rules::kThrownTurns * rules::kStep;
+		person.yaw = std::remainder(person.yaw + std::clamp(off, -most, most), 2 * rules::kHalfTurn);
+	}
 	person.reels = rules::kThrownLies + rules::kGettingUp;
 	if (flight(ground, person)) {
-		person.flinch = kBlownDown[1];
+		person.flinch = kBlownDown[backwards ? 1 : 0];
 		person.flinched = 0;
 	}
 }

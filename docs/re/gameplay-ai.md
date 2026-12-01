@@ -267,7 +267,7 @@ touched; enemies near the start are dead.
 | Finding | Confidence |
 |---|---|
 | The teammate's magazine of 30 is full again at once when its last round is gone; the next shot came 1.85 s later | one-off: full twice, the time once |
-| Put 14 from an enemy, holding no fire, they play 223 too, in three of seven runs. What it does to who is struck was not seen: the run meant for it had them elsewhere | one-off; unknown, and not in the engine |
+| Put 12 or 15 from an enemy, not holding fire, they strike at once: 223 for 1.65 s. Who is struck is thrown and loses nothing, as by the player ([animations.md](animations.md)), 4 of 4 of two enemies, up to 17 away; another, 23.7 away, was not. The first shot came 2.6 to 3.3 s after the blow, when the enemy was up again | one-off, eighth mission, script not kept |
 
 ### Orders
 

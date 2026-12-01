@@ -598,6 +598,23 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		mind.stay = 0;
 	}
 	turn(mate);
+	// Within reach they strike, and who is struck is thrown, unhurt.
+	if (foe && between(mate.position, foe->feet) <= rules::kTheirReach) {
+		if (mind.wait <= 0 && aims(mate, *foe)) {
+			Person &other = state.people[foe->who];
+			throwBack(other, mate.position);
+			other.reels = std::max(other.reels, rules::kStruck);
+			other.flinch = 0;
+			other.flinched = 0;
+			other.mind.alarmed = true;
+			mind.wait = rules::kTheirBlows - rules::kTheirBlow;
+			mind.burst = 0;
+			mate.flinch = kTheirBlowClip;
+			mate.flinched = 0;
+			mate.reels = rules::kTheirBlow;
+		}
+		return;
+	}
 	if (foe && mind.wait <= 0 && aims(mate, *foe) && theirs.size() + state.shots.size() < kMostShots) {
 		shoot(ground, arsenal, state, mate, *body->gun, *foe, theirs, false);
 		reload(arsenal, mate, *body->gun);

@@ -943,6 +943,31 @@ void testMate() {
 	run(state, 5);
 	tell(open, state, kName, Order::HoldFire);
 	check(run(state, 300) == 0, "holds fire again");
+	// Strikes who is within reach: they are thrown, not hurt.
+	{
+		state = begin({someone(20, -5, 0)});
+		tell(open, state, kName, Order::FireAtWill);
+		int blows = 0;
+		std::size_t shots = 0;
+		bool blown = false;
+		for (int i = 0; i < 150; ++i) {
+			state.shots.clear();
+			Person &mate = state.people[0], &other = state.people[1];
+			other.position = {20, 0, -5};
+			other.mind = {};
+			other.mind.wait = 100;
+			const float before = mate.reels;
+			think(open, kNowhere, arsenal, state, {}, kName);
+			blows += mate.reels > before ? 1 : 0;
+			blown = blown || (other.blown[2] > 90 && other.blown[1] > 0);
+			mate.reels = std::max(mate.reels - rules::kStep, 0.0f);
+			mate.flinch = mate.reels > 0 ? mate.flinch : 0;
+			other.reels = 0;
+			shots += state.shots.size();
+			check(other.health == 1, "unhurt");
+		}
+		check(blows == 1 && blown && shots == 0, "the teammate strikes: " + std::to_string(blows));
+	}
 	// Fills the magazine as enemies do, and stands meanwhile.
 	{
 		Arsenal few = arsenal;

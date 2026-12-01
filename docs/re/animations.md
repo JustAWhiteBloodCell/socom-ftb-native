@@ -126,6 +126,7 @@ Eighth mission, three people, the list of the clips (200 of an object) and the p
 | A stab: the player plays 222 and the other 266, 3.5 s each, from 0.2 to 0.3 s after the press on, when the two are put within 0.3 of each other, the player turned to them | one-off, 2 of 2 |
 | A blow: the player plays 223, 1.8 s, for about 1.7 s | one-off, 6 of 6 |
 | The one struck goes through the air at once, with 125, for 0.4 to 0.8 s and 28 to 53 away, at first as fast as by a blast ([weapons.md](weapons.md)), most of them turning meanwhile; then 126, and 127 to get up, with the stance 16 | one-off, 6 of 6, 4 of them repeats |
+| One struck from behind, by the teammate, goes the way they face: 122, 123 and 124 in place of 125, 126 and 127, and does not turn | one-off, 3 of 3 of one enemy; from before 125, 1 of 1 |
 | Enemies with whom the player is within reach play 223 too, time and again (tasks of kind 13) | one-off |
 
-In the engine so: the player is put where the one stabbed is and faces as they do, when it takes effect; a blow takes effect at once, and the one struck flies, lies for 0.36 s and gets up for 1.8, turning 2 a second (ours) in the air. The player can do nothing else for 3.4 and 1.7 s. Each of these clips goes on from the last. How enemies strike is in [gameplay-ai.md](gameplay-ai.md).
+In the engine so: the player is put where the one stabbed is and faces as they do, when it takes effect; a blow takes effect at once, and the one struck flies, lies for 0.36 s and gets up for 1.8, backwards turning 2 a second (ours) in the air, or ahead. The player can do nothing else for 3.4 and 1.7 s. Each of these clips goes on from the last. How enemies strike is in [gameplay-ai.md](gameplay-ai.md).

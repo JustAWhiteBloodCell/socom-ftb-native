@@ -65,7 +65,12 @@ Pose poseOf(const sim::Person &person, bool fall) {
 }  // namespace
 
 std::uint32_t clipBefore(std::uint32_t number) {
-	return number == sim::kBlownDown[0] ? sim::kBlown[0] : number == sim::kBlownDown[1] ? sim::kBlown[1] : number == sim::kGetsUp ? sim::kBlownDown[1] : 0;
+	for (std::size_t i = 0; i < sim::kBlown.size(); ++i) {
+		if (number == sim::kBlownDown[i] || number == sim::kGetsUp[i]) {
+			return number == sim::kGetsUp[i] ? sim::kBlownDown[i] : sim::kBlown[i];
+		}
+	}
+	return 0;
 }
 
 Pose poseOfGoing(const sim::Person &person) {
@@ -105,7 +110,8 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
 	numbers.insert(sim::kBlown.begin(), sim::kBlown.end());
 	numbers.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
-	numbers.insert({sim::kGetsUp, sim::kStabbedDown, sim::kRises});
+	numbers.insert(sim::kGetsUp.begin(), sim::kGetsUp.end());
+	numbers.insert({sim::kStabbedDown, sim::kRises});
 	numbers.insert(sim::kOpensDoor);
 	numbers.insert(sim::kCowers);
 	numbers.insert(sim::kCoughs);

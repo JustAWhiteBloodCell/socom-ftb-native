@@ -341,7 +341,7 @@ void testGoing() {
 }
 
 void testClipsInTurn() {
-	check(apps::clipBefore(sim::kBlownDown[0]) == sim::kBlown[0] && apps::clipBefore(sim::kBlownDown[1]) == sim::kBlown[1] && apps::clipBefore(sim::kGetsUp) == sim::kBlownDown[1], "one after the other");
+	check(apps::clipBefore(sim::kBlownDown[0]) == sim::kBlown[0] && apps::clipBefore(sim::kBlownDown[1]) == sim::kBlown[1] && apps::clipBefore(sim::kGetsUp[0]) == sim::kBlownDown[0] && apps::clipBefore(sim::kGetsUp[1]) == sim::kBlownDown[1], "one after the other");
 	check(apps::clipBefore(sim::kBlown[0]) == 0 && apps::clipBefore(368) == 0, "or from how they stand");
 }
 

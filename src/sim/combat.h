@@ -77,7 +77,7 @@ inline constexpr std::array<std::uint16_t, 2> kBlown{122, 125}, kBlownDown{123, 
 // Who is stabbed, and who is helped up.
 inline constexpr std::uint16_t kStabbedDown = 266, kRises = 323;
 // And up again, for those who live.
-inline constexpr std::uint16_t kGetsUp = 127;
+inline constexpr std::array<std::uint16_t, 2> kGetsUp{124, 127};
 
 // Those that hits on heads and limbs have people do who stand.
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};

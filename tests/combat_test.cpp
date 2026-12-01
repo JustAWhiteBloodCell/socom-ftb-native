@@ -1166,7 +1166,7 @@ void testThrown() {
 	Arsenal arsenal = makeArsenal();
 	const auto struck = [&](bool known, auto change, int steps, auto each) {
 		Arsenal with = arsenal;
-		for (const std::uint16_t clip : {kBlown[1], kBlownDown[1], kGetsUp}) {
+		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
 			if (known) {
 				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
 			}
@@ -1194,7 +1194,14 @@ void testThrown() {
 		}
 	});
 	check(high > 4 && high < 5 && std::abs(up.position[2] - 337) < 3 && up.position[1] == 0 && up.health == 1, "thrown as far as by a blast, unhurt: " + std::to_string(up.position[2]));
-	check(seen == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp} && up.flinch == 0 && up.reels == 0 && up.blown == Vector{}, "and gets up");
+	check(seen == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp[1]} && up.flinch == 0 && up.reels == 0 && up.blown == Vector{}, "and gets up");
+	seen.clear();
+	const Person ahead = struck(true, [](Person &person) { person.yaw = 0.4f; }, 240, [&](Person &person) {
+		if (person.flinch != 0 && (seen.empty() || seen.back() != person.flinch)) {
+			seen.push_back(person.flinch);
+		}
+	});
+	check(seen == std::vector<std::uint16_t>{kBlown[0], kBlownDown[0], kGetsUp[0]} && ahead.yaw == 0.4f && ahead.position[2] > 330, "from behind, ahead, and does not turn");
 	const Person turned = struck(true, nothing, 30, nothing);
 	check(std::abs(std::remainder(turned.yaw, 2 * rules::kHalfTurn)) > rules::kHalfTurn / 2 + 0.5f, "turning to where it came from");
 	check(struck(true, nothing, 60, nothing).reels > 1, "for a while");
