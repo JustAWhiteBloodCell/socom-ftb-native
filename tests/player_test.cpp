@@ -116,6 +116,14 @@ void testOpcodes() {
 	text("and", "0", [](Code &c) { c.push(2).push(0).op(0x10); });
 	text("or", "1", [](Code &c) { c.push(2).push(0).op(0x11); });
 	text("not", "1", [](Code &c) { c.push("").op(0x12); });
+	text("a word holds", "0", [](Code &c) { c.push("abc").op(0x12); });
+	text("not a 0", "1", [](Code &c) { c.push("0").op(0x12); });
+	text("two words", "0", [](Code &c) { c.push("abc").push("abd").op(0x0E); });
+	text("one word twice", "1", [](Code &c) { c.push("abc").push("abc").op(0x0E); });
+	text("none is no word", "0", [](Code &c) { c.push("").push("abc").op(0x0E); });
+	text("none twice", "1", [](Code &c) { c.push("").push("").op(0x0E); });
+	text("a word and a number", "1", [](Code &c) { c.push("abc").push(2).op(0x10); });
+	text("nothing or a word", "1", [](Code &c) { c.push("").push("abc").op(0x11); });
 	text("same text", "0", [](Code &c) { c.push("2").push("2.0").op(0x13); });
 	text("length", "3", [](Code &c) { c.push("abc").op(0x14); });
 	text("part", "bc", [](Code &c) { c.push("abcd").push(2).push(2).op(0x15); });

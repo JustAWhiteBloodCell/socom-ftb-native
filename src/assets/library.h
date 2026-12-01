@@ -102,6 +102,9 @@ public:
 	// What it reads.
 	[[nodiscard]] vfs::Tree &tree() { return *tree_; }
 
+	// What the player takes into missions from now on, by names, in place of what those give them. None: what they give.
+	void setItems(std::vector<std::uint32_t> items) { items_ = std::move(items); }
+
 	// The disc's ZDB files.
 	[[nodiscard]] std::vector<std::string> files() const;
 	// The ASST and ISLE entries of one.
@@ -197,6 +200,7 @@ private:
 	};
 
 	bool dynamic_ = false;
+	std::vector<std::uint32_t> items_;
 
 	// What scripts have people say. Without the sounds of the disc there is nothing.
 	std::map<std::uint32_t, formats::Line> lines(const formats::Program &program, const std::string &global);

@@ -118,6 +118,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
 	assets::Library &library = *owned;
 	library.setDynamic(options.dynamic);
+	library.setItems(options.items);
 	const auto levelFile = findFile(library, levelText, true);
 	if (!levelFile) {
 		return fail("no level has \"" + levelText + "\" in its path");
@@ -162,7 +163,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 	}
 	sim::Ground ground(*polygons);
 	// What was saved of one made up otherwise is of another mission.
-	const sim::Origin origin{opened->disc, *levelFile + (options.dynamic ? " dynamic " + std::to_string(*seed) : ""), opened->fingerprint, overrides::setsOf(*opened)};
+	// Nor is what was saved with other things in the hands.
+	std::string taken;
+	for (const std::uint32_t name : options.items) {
+		taken += " " + std::to_string(name);
+	}
+	const sim::Origin origin{opened->disc, *levelFile + (options.dynamic ? " dynamic " + std::to_string(*seed) : "") + (taken.empty() ? taken : " with" + taken), opened->fingerprint, overrides::setsOf(*opened)};
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
 		const formats::Placing &first = **placing;

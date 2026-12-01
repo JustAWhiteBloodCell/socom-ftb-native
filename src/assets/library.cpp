@@ -278,7 +278,11 @@ std::expected<formats::Characters, Error> Library::characters(const MissionFiles
 	if (!entries || entries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, from.mission + ": no characters"});
 	}
-	return formats::parseCharacters(entries->front());
+	auto all = formats::parseCharacters(entries->front());
+	if (all && !items_.empty() && !all->types.empty()) {
+		all->types.front().items = items_;
+	}
+	return all;
 }
 
 std::expected<Asset, Error> Library::player(const std::string &level, bool second) {
@@ -673,7 +677,10 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 		held = weapon;
 		asset.weapon = weapon->name;
 		if (const auto shown = formats::parseWeaponEffects(weaponEntries->front())) {
-			asset.quiet = std::ranges::any_of(type.items, [&](std::uint32_t item) { return std::ranges::contains(shown->barrels, item); });
+			asset.quiet = std::ranges::any_of(weapon->points, [&](const formats::Weapons::Point &point) {
+				const std::uint32_t name = weapons->attachments[point.attachment].name;
+				return std::ranges::contains(type.items, name) && std::ranges::contains(shown->barrels, name);
+			});
 		}
 		if (const auto node = nodeOf(kHand)) {
 			addModel(asset, weapon->model, from, Carried{*node, formats::node::kIdentity, true});

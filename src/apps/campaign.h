@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -28,6 +29,8 @@ struct Campaign {
 	std::uint32_t place = 0;                           // on the map
 	static constexpr std::size_t kLongestName = 63;
 	std::string name;                                  // of the profile
+	std::set<std::uint32_t> bought;                    // with command equity: names of weapons and attachments
+	static constexpr std::size_t kMostBought = 1024;
 	bool operator==(const Campaign &) const = default;
 };
 

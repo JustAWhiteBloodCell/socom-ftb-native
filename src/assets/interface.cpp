@@ -81,12 +81,6 @@ std::expected<std::vector<Variable>, Error> loadVariables(vfs::Tree &tree) {
 }
 
 std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree) {
-	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "WEAP");
-	const auto named = entry ? formats::parseWeapons(*entry) : std::unexpected(entry.error());
-	const auto firearms = entry ? formats::parseFirearms(*entry) : std::unexpected(entry.error());
-	if (!named || !firearms) {
-		return std::unexpected(!named ? named.error() : firearms.error());
-	}
 	std::map<std::uint32_t, Team> out;
 	for (const auto &[key, file] : tree.entries()) {
 		if (!ofMission(key)) {
@@ -104,22 +98,21 @@ std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree) {
 		Team team;
 		for (std::size_t i = 0; i < std::min(team.size(), characters->types.size()); ++i) {
 			const std::vector<std::uint32_t> &items = characters->types[i].items;
-			Loadout &one = team[i];
-			for (std::size_t k = 0; k < std::min(items.size(), one.things.size() + one.attachments.size()); ++k) {
-				if (k < one.things.size()) {
-					const auto weapon = std::ranges::find(named->weapons, items[k], &formats::Weapons::Weapon::name);
-					const auto numbers = std::ranges::find(firearms->weapons, items[k], &formats::Firearm::name);
-					if (weapon != named->weapons.end() && numbers != firearms->weapons.end()) {
-						one.things[k] = {weapon->text, numbers->magazines};
-					}
-				} else if (const auto found = std::ranges::find(named->attachments, items[k], &formats::Weapons::Attachment::name); found != named->attachments.end()) {
-					one.attachments[k - one.things.size()] = found->text;
-				}
-			}
+			std::ranges::copy_n(items.begin(), static_cast<std::ptrdiff_t>(std::min(items.size(), team[i].items.size())), team[i].items.begin());
 		}
 		out.insert_or_assign(*mission, team);
 	}
 	return out;
+}
+
+std::expected<Armory, Error> loadArmory(vfs::Tree &tree) {
+	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "WEAP");
+	auto weapons = entry ? formats::parseWeapons(*entry) : std::unexpected(entry.error());
+	auto firearms = entry ? formats::parseFirearms(*entry) : std::unexpected(entry.error());
+	if (!weapons || !firearms) {
+		return std::unexpected(!weapons ? weapons.error() : firearms.error());
+	}
+	return Armory{std::move(*firearms), std::move(*weapons)};
 }
 
 std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash) {

@@ -14,7 +14,7 @@ namespace socom::apps {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43554F53;  // "SOUC"
-constexpr std::uint32_t kVersion = 3, kFirstVersion = 1;  // the first had neither equity nor place, the second no name
+constexpr std::uint32_t kVersion = 4, kFirstVersion = 1;  // the first had neither equity nor place, the second no name, the third nothing that was bought
 constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 constexpr std::size_t kMost = 4096, kLongest = 64, kLargest = 1u << 20;
 
@@ -110,6 +110,10 @@ std::vector<std::byte> saveCampaign(const Campaign &campaign, const std::string 
 	put(out, campaign.equity, 4);
 	put(out, campaign.place, 4);
 	put(out, campaign.name);
+	put(out, campaign.bought.size(), 4);
+	for (const std::uint32_t name : campaign.bought) {
+		put(out, name, 4);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -151,6 +155,16 @@ std::expected<Campaign, std::string> loadCampaign(std::span<const std::byte> byt
 	if (version >= kNamed) {
 		out.name = in.text();
 		in.good = in.good && out.name.size() <= Campaign::kLongestName;
+	}
+	constexpr std::uint64_t kBuys = 4;
+	if (version >= kBuys) {
+		const std::size_t count = in.count();
+		in.good = in.good && count <= Campaign::kMostBought;
+		for (std::size_t i = 0; in.good && i < count; ++i) {
+			const auto name = static_cast<std::uint32_t>(in.number(4));
+			in.good = in.good && (out.bought.empty() || *out.bought.rbegin() < name);
+			out.bought.insert(name);
+		}
 	}
 	if (!in.good || !in.atEnd()) {
 		return std::unexpected("damaged");

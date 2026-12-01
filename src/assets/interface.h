@@ -7,12 +7,14 @@
 
 #include "cache/store.h"
 #include "convert/texture.h"
+#include "formats/characters.h"
 #include "formats/mission_list.h"
 #include "formats/movie.h"
 #include "formats/program.h"
 #include "formats/sound_bank.h"
 #include "formats/sound_list.h"
 #include "formats/texts.h"
+#include "formats/weapon.h"
 #include "formats/zdb.h"
 
 namespace socom::assets {
@@ -31,15 +33,10 @@ struct Screens {
 	std::vector<Texture> textures;  // as the library numbers them
 };
 
-// What someone of a team takes into a mission, as hashes of texts. 0 is nothing.
+// What someone of a team takes into a mission, as hashes of names. 0 is nothing.
 struct Loadout {
-	struct Thing {
-		std::uint32_t text = 0;
-		std::uint32_t count = 0;  // of magazines, or of pieces of equipment
-		bool operator==(const Thing &) const = default;
-	};
-	std::array<Thing, 5> things{};  // primary and secondary weapon, and three pieces of equipment
-	std::array<std::uint32_t, 3> attachments{};  // two of the primary, one of the secondary
+	static constexpr std::size_t kThings = 5;  // primary and secondary weapon, and three pieces of equipment
+	std::array<std::uint32_t, kThings + 3> items{};  // after them attachments: two of the primary, one of the secondary
 	bool operator==(const Loadout &) const = default;
 };
 // The player and the three that can be with them, as a mission's files have them. docs/re/ui-missions.md
@@ -71,6 +68,13 @@ struct Variable {
 
 // The teams of the story's missions, by the hash of the mission's name.
 [[nodiscard]] std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree);
+
+// All that can be carried: what it is and costs, and which attachments go where.
+struct Armory {
+	formats::Firearms firearms;
+	formats::Weapons weapons;
+};
+[[nodiscard]] std::expected<Armory, Error> loadArmory(vfs::Tree &tree);
 
 // A texture of a mission of the story, by its hash, from the files for one player in its directory.
 [[nodiscard]] std::expected<Screens::Texture, Error> loadPicture(vfs::Tree &tree, cache::Store &store, const std::string &directory, std::uint32_t hash);

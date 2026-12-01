@@ -59,7 +59,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | Below | A new profile has `game_playerCE` 0 and `game_playerLI` the text Poor. The table has three more such words, whose limits are unknown | one-off |
 
 **Armory.** `armory_UpdateArmory` fills the variables `armory_*` for who `valve_UiCharSet` says, 1 the player and 2 to 4 the characters after in the mission's CHAR entry ([characters.md](characters.md)), when
-`valve_ArmorySelDir` is 2; 0 and 1 change the item (*Choosing* below), which the engine does not do yet.
+`valve_ArmorySelDir` is 2; 0 and 1 change the item (*Choosing* below).
 
 | Finding | Confidence |
 |---|---|
@@ -69,7 +69,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
-**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 22 of 22, for what is confirmed; the rest one run in PPSSPP, its script not kept:
+**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 37 of 37, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |
 |---|---|
@@ -77,19 +77,30 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | Cross takes a slot, right and left change what is in it, round and round; cross again confirms, where it costs nothing | one-off |
 | The player has 12 primaries, 6 secondaries, 11 things for each of the three places of equipment, and 8 for the first attachment, one of which is empty | one-off |
 | They come in the order of the records in the WEAP entry of `GLOBAL.ZDB`, with the attachment's empty place among them | confirmed for primaries, secondaries and equipment; attachments one-off |
-| With another primary both attachments are empty at first, and back with the first one they stay so | one-off |
+| With another primary both attachments are empty at first, and back with the first one they stay so | confirmed, the second half one-off |
 | The three places share one list, which begins for each with what is there | one-off |
 | **What an item costs** is word 4 of its WEAP record: 0 to 2800, 27 of 27 compared with what is shown, 12 of them not 0, and 24 of 24 with attachments in the run before | confirmed |
 | **What is offered** to the player are the items whose word 8 is no more than the player's local influence: 12 of the 21 of the class PRIMARY with 199, 16 with 200, 20 with 400, all with 600; 6 of 13 SECONDARY with 0 | confirmed |
 | Equipment: classes 55A51DAB and 97FACB6C, and the two of the third list that belong to it, again with 0 in word 8, in the order of the records and round, but for two charges whose word 1A8 is FE503176 and 1C02A7EE. So 11 of 11 | confirmed for the nine of the classes, with control; the other two one-off; what leaves those two out is a guess |
-| Attachments: those that the weapon has a point for ([characters.md](characters.md)), in the order of their list, with the empty one first: 8 of 8 for the player's rifle in the first place | one-off, one weapon; which are of the first and which of the second place is not read yet |
+| Attachments: those that the weapon has a point for ([characters.md](characters.md)) and whose word 8 is no more than the influence, in the order of their list, with the empty one first; they cost word 4. Which place they go in is by the class at 1A0: BDAFA959 (what launches) and 6B0C6607 (ends of a barrel) in the first place of a primary and that of a secondary, F7FB9763 (scopes) and 1E18667C in the second; 0 is the empty one | confirmed: both places of four primaries, two secondaries, as sets, in order and with costs |
+| The teammate: the same primaries but for the one of 2800, the same secondaries, and grenades but no EQUIPMENT; in the first place of the rifle no BDAFA959 | confirmed for primaries, secondaries and the class of equipment; attachments one-off; what makes the difference unknown |
+| Select puts back what the mission gives | confirmed for the player's primary and its attachments |
+| A refresh while `valve_DoNotResetArmory` is 0 resets that character to what the mission gives: Select does it, and the lobby when it is entered. The movies set it to 1 afterwards | static for what movies do; that it resets is likely |
+| Yes is not the answer at first. With too little, both confirming and going back say so and lead nowhere until the item is changed, so nobody leaves with what was not bought | one-off |
+| The slot's cost is a text with the number, and a space before it where it is too much | one-off, 4 items |
+| What "more info" tells of an item has texts of its own, which no word of a WEAP record names; what it goes by is unknown | one-off, two items |
 | Right and left call `armory_UpdateArmory` with the direction 1 or 0 and change the slot at once; leaving goes on with what is there. Where `armory_status` of the slot is `armory_lockedString`, and the cost above 0, confirming asks if `game_playerCE` is enough, and yes is the event `armory_Confirm` with the slot's number; else it says that it is not enough | static, read from the movie |
 | In RAM, while the menus are there, the equity is at 08D185F4 (24 bits) and the influence at 08D185F8, signed: 270 and 5 after the first mission, 3205 and 315 nine missions on. What is said of the influence changes at 0, 200, 400 and 600 (five words) | confirmed, the numbers after missions one-off |
 | **Buying**: with enough, yes to the question takes the cost off the equity and the item is the player's: it costs nothing any more. With one less nothing is bought | confirmed for one primary |
 | What was bought stays so after leaving the mission's lobby and coming back, but the loadout is the default one again | one-off |
 | "Locked" is said of equipment that costs something and was not bought; bought, it is gone | one-off, one item |
+| Whether what was bought is kept with the profile and after a mission | not measured; a text of the disc speaks of all such weapons as unlocked for good, so likely |
 | Air strikes: in their place, up makes it one more, and confirming takes 200; as many as there are stay to be seen | one-off |
 | An air strike costs 200 and a supply drop 100; one of each is there | one-off |
+
+**In the engine** the player chooses by these rules, and buys (seen in the real movies; `tests/armory_test.cpp`). Left out, as a mission here does nothing with it: what launches and is laid, the class of the laser, the thermal scope, the two of the third
+list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes, and air strikes and supply
+drops, cannot be chosen. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
 
 ## After a mission
 

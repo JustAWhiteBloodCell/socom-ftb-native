@@ -2,6 +2,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +26,7 @@ struct Worlds {
 	const formats::Texts *texts = nullptr;
 	const std::map<std::uint32_t, assets::Team> *teams = nullptr;  // by missions
 	const std::vector<assets::Variable> *variables = nullptr;
+	const assets::Armory *armory = nullptr;
 };
 
 // What menus get from the program: variables, time and scripts. There is no network behind it, and one profile, so
@@ -48,6 +50,8 @@ public:
 	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
 	// Of that: the seed it is made up by, if it is none of the story.
 	std::optional<std::uint64_t> dynamic() const { return dynamic_; }
+	// What the player takes into it, as names, if that is not what it gives.
+	std::vector<std::uint32_t> items() const;
 	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
 	struct Heard {
 		enum class What : std::uint8_t { Play, FadeAll, StopAll };
@@ -115,7 +119,13 @@ private:
 	void keep(Keep what);
 	std::optional<ui::Value> getEntry(std::string_view what) const;
 	bool callEntry(std::string_view command, std::string_view argument);
-	bool callArmory(std::string_view command);
+	bool callArmory(std::string_view command, std::string_view argument);
+	void showLoadout(const assets::Loadout &has);
+	// Of one of the team in the mission that is chosen, from 1.
+	const assets::Loadout *loadout(std::uint32_t who) const;
+	// Of what is not bought.
+	std::uint32_t costOf(std::uint32_t name) const;
+	std::string textOf(std::uint32_t hash) const;
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.
 	std::optional<std::uint32_t> status(std::uint32_t place) const;
@@ -131,6 +141,8 @@ private:
 	Map map_;
 	mutable List list_;  // reading the next or the one before chooses it, as its movie does
 	std::uint32_t equity_ = 0;
+	std::set<std::uint32_t> bought_;
+	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::optional<std::uint32_t> earned_;  // in the last mission
 	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;

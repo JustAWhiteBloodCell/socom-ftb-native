@@ -6,6 +6,7 @@
 #include <cmath>
 #include <span>
 
+#include "armory.h"
 #include "formats/names.h"
 
 namespace socom::apps {
@@ -29,6 +30,11 @@ constexpr std::string_view kVariable = "valve_";  // of scripts
 // What a new profile's influence is called. The other three words and from where on they are used are unknown.
 constexpr std::uint32_t kPoor = 0xEFD5D065;
 constexpr std::string_view kInfluence = "PLAYER_LI";  // one of those
+
+// Texts of the armory, and what its movie has them in.
+constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
+constexpr std::array<std::pair<std::string_view, std::uint32_t>, 4> kArmoryTexts{
+	{{"armory_lockedString", kLocked}, {"armory_requiredString", 0x736624D4}, {"armory_itemBuyPromptString", 0xD4BD1E86}, {"armory_itemInsufficientCEString", 0x3A436F31}}};
 
 // Names of what scripts call, to tell what is not done.
 constexpr std::string_view kProfileName = "uivar_PROFILENAMEVAR";
@@ -180,9 +186,13 @@ MenuProgram::MenuProgram(Worlds worlds) : worlds_(worlds), world_(worlds.menus) 
 			scripts_.set(one.name, one.value);
 		}
 	}
-	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}};
+	// These menus are those of one player, out of a mission.
+	values_ = {{"game_time", 0.0}, {"game_MemcardIsDone", 1.0}, {"armory_type", 1.0}, {"armory_type_sp_ui", 1.0}, {"armory_type_mp_ui", 2.0}, {"armory_type_sp_ingame", 3.0}, {"armory_type_mp_ingame", 4.0}};
 	for (const auto &[name, value] : kOptions) {
 		values_.insert_or_assign(std::string(name), value);
+	}
+	for (const auto &[name, text] : worlds_.texts != nullptr ? std::span(kArmoryTexts) : std::span<const std::pair<std::string_view, std::uint32_t>>{}) {
+		values_.insert_or_assign(std::string(name), textOf(text));
 	}
 	if (const auto poor = worlds_.texts != nullptr ? worlds_.texts->find(kPoor) : std::nullopt) {
 		values_.insert_or_assign("game_playerLI", ui::Value{std::string(*poor)});
@@ -249,6 +259,7 @@ Campaign MenuProgram::campaign() const {
 	Campaign out;
 	out.regions = regions_;
 	out.equity = equity_;
+	out.bought = bought_;
 	out.place = map_.now;
 	if (const auto name = values_.find(kProfileName); name != values_.end()) {
 		out.name = ui::toText(name->second).substr(0, Campaign::kLongestName);
@@ -270,6 +281,8 @@ void MenuProgram::resume(const Campaign &campaign) {
 	regions_ = campaign.regions;
 	list_ = {};
 	equity_ = campaign.equity;
+	bought_ = campaign.bought;
+	chosen_.reset();
 	map_.now = map_.before = campaign.place;
 	values_.insert_or_assign(std::string(kProfileName), campaign.name);
 	// Only what is kept by this disc and what is an option, whatever the file has.
@@ -412,7 +425,7 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 		keep(argument == "Save" ? Keep::Save : Keep::Load);
 		return;
 	}
-	if (callEntry(command, argument) || callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command)) {
+	if (callEntry(command, argument) || callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command, argument)) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
@@ -606,36 +619,110 @@ std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
 	return found ? std::optional(ui::Value{std::string(*found)}) : std::nullopt;
 }
 
-// Shows what one of the team has, docs/re/ui-missions.md. Changing it is not done.
-bool MenuProgram::callArmory(std::string_view command) {
-	constexpr std::uint32_t kRefresh = 2;
-	constexpr std::array<std::string_view, 5> kThings{"armory_primaryWeaponName", "armory_secondaryWeaponName", "armory_equipName1", "armory_equipName2", "armory_equipName3"};
-	constexpr std::array<std::string_view, 5> kCounts{"", "", "armory_quantityEq1", "armory_quantityEq2", "armory_quantityEq3"};
-	constexpr std::array<std::string_view, 3> kAttachments{"armory_primAttachName1", "armory_primAttachName2", "armory_secAttachName"};
+const assets::Loadout *MenuProgram::loadout(std::uint32_t who) const {
 	const formats::MissionCard *mission = card();
-	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
-	if (command != "armory_UpdateArmory" || mission == nullptr || worlds_.teams == nullptr || worlds_.texts == nullptr || who < 1 || who > std::tuple_size_v<assets::Team> ||
-		scripts_.variable(formats::nameHash("ArmorySelDir")) != kRefresh) {
-		return false;
+	if (mission == nullptr || worlds_.teams == nullptr) {
+		return nullptr;
 	}
 	const auto team = worlds_.teams->find(mission->mission);
-	if (team == worlds_.teams->end()) {
-		return false;
+	if (team == worlds_.teams->end() || who < 1 || who > team->second.size()) {
+		return nullptr;
 	}
-	const assets::Loadout &has = team->second[who - 1];
-	const auto put = [&](std::string_view name, std::uint32_t text) {
-		values_.insert_or_assign(std::string(name), ui::Value{std::string(worlds_.texts->find(text).value_or(std::string_view{}))});
+	return who == 1 && chosen_ && chosen_->first == mission->mission ? &chosen_->second : &team->second[who - 1];
+}
+
+std::uint32_t MenuProgram::costOf(std::uint32_t name) const {
+	const auto choice = worlds_.armory != nullptr && !bought_.contains(name) ? choiceOf(*worlds_.armory, name) : std::nullopt;
+	return choice ? choice->cost : 0;
+}
+
+std::string MenuProgram::textOf(std::uint32_t hash) const { return std::string(worlds_.texts == nullptr ? std::string_view{} : worlds_.texts->find(hash).value_or(std::string_view{})); }
+
+// Shows what one of the team has, docs/re/ui-missions.md.
+void MenuProgram::showLoadout(const assets::Loadout &has) {
+	struct Shown {
+		std::string_view name, cost, status, count;
 	};
-	for (std::size_t i = 0; i < kThings.size(); ++i) {
-		put(kThings[i], has.things[i].text);
-		if (!kCounts[i].empty()) {
-			values_.insert_or_assign(std::string(kCounts[i]), ui::Value{has.things[i].text == 0 ? std::string{} : "x " + std::to_string(has.things[i].count)});
+	constexpr std::array<Shown, 8> kShown{{{"armory_primaryWeaponName", "armory_primCost", "armory_statusPrim", ""}, {"armory_secondaryWeaponName", "armory_secCost", "armory_statusSec", ""},
+		{"armory_equipName1", "armory_eqCost1", "armory_statusEq1", "armory_quantityEq1"}, {"armory_equipName2", "armory_eqCost2", "armory_statusEq2", "armory_quantityEq2"}, {"armory_equipName3", "armory_eqCost3", "armory_statusEq3", "armory_quantityEq3"},
+		{"armory_primAttachName1", "armory_primAttachCost1", "armory_statusAtt1", ""}, {"armory_primAttachName2", "armory_primAttachCost2", "armory_statusAtt2", ""}, {"armory_secAttachName", "armory_secAttachCost", "armory_statusAtt3", ""}}};
+	const auto put = [&](std::string_view name, ui::Value value) { values_.insert_or_assign(std::string(name), std::move(value)); };
+	const auto now = placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx")));
+	for (std::size_t i = 0; i < kShown.size(); ++i) {
+		const auto choice = worlds_.armory != nullptr ? choiceOf(*worlds_.armory, has.items[i]) : std::nullopt;
+		const std::uint32_t cost = costOf(has.items[i]);
+		// Too much for the player has a space before it, as the game writes it.
+		const std::string costs = cost == 0 ? std::string{} : (cost > equity_ ? " " : "") + textOf(kCost) + std::to_string(cost);
+		put(kShown[i].name, choice ? textOf(choice->text) : std::string{});
+		put(kShown[i].cost, costs);
+		put(kShown[i].status, cost == 0 ? std::string{} : textOf(kLocked));
+		if (!kShown[i].count.empty()) {
+			put(kShown[i].count, choice ? "x " + std::to_string(choice->count) : std::string{});
+		}
+		if (now == i) {
+			put("armory_currentItemCost", static_cast<double>(cost));
+			put("armory_currentItemName", choice ? textOf(choice->text) : std::string{});
+			put("armory_currentItemCostHelp", costs);
 		}
 	}
-	for (std::size_t i = 0; i < kAttachments.size(); ++i) {
-		put(kAttachments[i], has.attachments[i]);
+}
+
+bool MenuProgram::callArmory(std::string_view command, std::string_view argument) {
+	enum class Way : std::uint32_t { Before = 0, Next = 1, Refresh = 2 };
+	constexpr std::uint32_t kPlayer = 1;
+	const formats::MissionCard *mission = card();
+	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
+	const assets::Loadout *has = loadout(who);
+	if (has == nullptr || worlds_.texts == nullptr) {
+		return false;
 	}
+	if (command == "armory_Confirm") {
+		const auto place = placeOf(number(argument).value_or(0));
+		const std::uint32_t cost = place ? costOf(has->items[*place]) : 0;
+		if (!place || who != kPlayer || cost == 0 || cost > equity_ || bought_.size() >= Campaign::kMostBought) {
+			return false;
+		}
+		equity_ -= cost;
+		bought_.insert(has->items[*place]);
+		showLoadout(*has);
+		return true;
+	}
+	if (command != "armory_UpdateArmory") {
+		return false;
+	}
+	const auto way = static_cast<Way>(scripts_.variable(formats::nameHash("ArmorySelDir")));
+	if (way == Way::Refresh) {
+		// Where the movies do not say that it is to stay, everyone has what the mission gives them.
+		if (who == kPlayer && scripts_.variable(formats::nameHash("DoNotResetArmory")) == 0) {
+			chosen_.reset();
+			has = loadout(who);
+		}
+		showLoadout(*has);
+		return true;
+	}
+	// The others have what the mission gives them: what else they take makes no difference in one here.
+	const auto place = placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx")));
+	if (worlds_.armory == nullptr || !place || who != kPlayer || (way != Way::Next && way != Way::Before)) {
+		return false;
+	}
+	const assets::Loadout next = changed(*worlds_.armory, *has, *place, way == Way::Next, static_cast<std::int32_t>(scripts_.variable(formats::nameHash(kInfluence))));
+	chosen_ = {mission->mission, next};
+	showLoadout(next);
 	return true;
+}
+
+std::vector<std::uint32_t> MenuProgram::items() const {
+	const formats::MissionCard *mission = card();
+	if (!chosen_ || dynamic_ || mission == nullptr || mission->mission != chosen_->first) {
+		return {};
+	}
+	const assets::Loadout &given = worlds_.teams->at(chosen_->first).front();
+	assets::Loadout out = chosen_->second;
+	// The menus let no one go on with what was not bought. If one could, they have what the mission gives.
+	if (std::ranges::any_of(out.items, [&](std::uint32_t name) { return costOf(name) != 0 && !std::ranges::contains(given.items, name); })) {
+		return {};
+	}
+	return out == given ? std::vector<std::uint32_t>{} : std::vector(out.items.begin(), out.items.end());
 }
 
 bool MenuProgram::callInfo(std::string_view command, std::string_view argument) {

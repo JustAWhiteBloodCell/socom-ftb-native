@@ -80,7 +80,7 @@ private:
 		case kLess:
 		case kAnd:
 		case kOr: return binary(op);
-		case kNot: return push(truth(toNumber(pop()) == 0));
+		case kNot: return push(truth(!holds(pop())));
 		case kSameText: {
 			const std::string b = toText(pop()), a = toText(pop());
 			return push(truth(a == b));
@@ -172,7 +172,7 @@ private:
 			return text && push(std::string(*text));
 		}
 		case kJump: return jump(s16(code_, at));
-		case kIf: return toNumber(pop()) == 0 || jump(s16(code_, at));
+		case kIf: return !holds(pop()) || jump(s16(code_, at));
 		case kGetUrl2: {
 			const std::string argument = toText(pop()), what = toText(pop());
 			return call(what, argument);
@@ -195,7 +195,11 @@ private:
 	}
 
 	bool binary(std::uint8_t op) {
-		const double b = toNumber(pop()), a = toNumber(pop());
+		const Value second = pop(), first = pop();
+		if (op == kEquals && isWord(first) && isWord(second)) {
+			return push(truth(toText(first) == toText(second)));
+		}
+		const double b = toNumber(second), a = toNumber(first);
 		double out = 0;
 		switch (op) {
 		case kAdd: out = a + b; break;
@@ -204,10 +208,21 @@ private:
 		case kDivide: out = b == 0 ? 0 : a / b; break;
 		case kEquals: out = a == b ? 1 : 0; break;
 		case kLess: out = a < b ? 1 : 0; break;
-		case kAnd: out = a != 0 && b != 0 ? 1 : 0; break;
-		default: out = a != 0 || b != 0 ? 1 : 0; break;
+		case kAnd: out = holds(first) && holds(second) ? 1 : 0; break;
+		default: out = holds(first) || holds(second) ? 1 : 0; break;
 		}
 		return push(std::isfinite(out) ? out : 0.0);
+	}
+
+	// A text that is no number, also one without letters.
+	static bool isWord(const Value &value) {
+		const auto *text = std::get_if<std::string>(&value);
+		return text != nullptr && !isNumber(*text);
+	}
+
+	// A word holds if there is one. docs/re/ui-movies.md
+	static bool holds(const Value &value) {
+		return isWord(value) ? !std::get<std::string>(value).empty() : toNumber(value) != 0;
 	}
 
 	static bool isNumber(std::string_view text) {

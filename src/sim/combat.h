@@ -57,6 +57,10 @@ struct Arsenal {
 // From 0 to 1, without 1.
 [[nodiscard]] float chance(std::uint64_t &random);
 
+// What one thing of the player's is to a mission. What is nothing is carried for no use yet: what is laid or fired at a distance and goes off.
+enum class Use : std::uint8_t { None, Gun, Grenade, Medkit };
+[[nodiscard]] Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition);
+
 // Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.
 [[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms);
 

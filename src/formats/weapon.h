@@ -33,6 +33,8 @@ struct Firearm {
 	float settle = 0;            // seconds before the cone gets smaller
 	std::array<Cone, 3> cones{};  // standing, crouching, prone
 	std::uint32_t text = 0;       // what it is called, of the table of texts
+	std::uint32_t cost = 0;       // in command equity
+	std::uint32_t influence = 0;  // that is needed for it
 };
 inline constexpr std::uint32_t kGrenade = 0x55A51DAB, kEquipment = 0x97FACB6C;  // sorts, CRC-32 of texts that are not known
 inline constexpr std::uint8_t kSingle = 1, kBurst = 4, kAutomatic = 8;
@@ -51,10 +53,20 @@ struct Scope {
 	std::vector<float> times{};  // that things look nearer, by its steps
 };
 
+// What can be put on a weapon.
+struct Attachment {
+	std::uint32_t name = 0;
+	std::uint32_t sort = 0;  // kLauncher and so on, or 0 for one that stands for none
+	std::uint32_t cost = 0, influence = 0;
+	std::uint32_t text = 0;
+};
+inline constexpr std::uint32_t kLauncher = 0xBDAFA959, kBarrel = 0x6B0C6607, kScope = 0xF7FB9763, kLaser = 0x1E18667C;  // sorts of them
+
 struct Firearms {
 	std::vector<Firearm> weapons;
 	std::vector<Ammunition> ammunition;
 	std::vector<Scope> scopes{};
+	std::vector<Attachment> attachments{};  // as weapons number them
 };
 
 // Parses a WEAP entry. Grenades and the like are in it too; what their numbers mean is not known.

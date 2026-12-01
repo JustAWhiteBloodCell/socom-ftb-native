@@ -972,7 +972,12 @@ void testArsenal() {
 	pistol.name = 2;
 	pistol.ammunition = 2;
 	formats::Firearms more{{rifle(), pistol, grenade, smoke, kit}, {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0.2f, 0, 0}}};
-	characters.types[0].items = {1, 2, 22, 20, 21, 30, 31, 32};
+	constexpr std::uint32_t kMedkit = 0xB713A3C2;
+	characters.types[0].items = {1, 2, 22, 20};
+	check(arsenal(characters, more).medkits == 0, "other equipment is no medkit");
+	more.weapons[4].name = kMedkit;
+	check(useOf(more.weapons[0], more.ammunition[0]) == Use::Gun && useOf(more.weapons[0], more.ammunition[1]) == Use::None && useOf(more.weapons[2], more.ammunition[1]) == Use::Grenade && useOf(more.weapons[4], more.ammunition[0]) == Use::Medkit && useOf(kit, more.ammunition[0]) == Use::None, "what is of use");
+	characters.types[0].items = {1, 2, kMedkit, 20, 21, 30, 31, 32};
 	more.scopes = {{31, {1.5f, 3}}, {32, {8}}, {33, {9}}};
 	made = arsenal(characters, more);
 	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
@@ -982,7 +987,7 @@ void testArsenal() {
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 3 && made.grenades[1].count == 3, "two kinds at most");
 	check(made.scope.empty() && made.secondScope.empty(), "no attachments");
-	characters.types[0].items = {1, 2, 22, 21, 20};
+	characters.types[0].items = {1, 2, kMedkit, 21, 20};
 	made = arsenal(characters, more);
 	check(made.grenades[0].count == 0 && made.grenades[1].count == 3, "each has its place");
 	{

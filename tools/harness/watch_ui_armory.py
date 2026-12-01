@@ -24,6 +24,8 @@ TEXT, CLASS, SUBCLASS, PRICE, NEEDS, SELF = 0x198, 0x1A4, 0x1A8, 4, 8, 0x194
 PRIMARY, SECONDARY = (zlib.crc32(n) for n in (b"PRIMARY", b"SECONDARY"))
 EQUIPMENT = {zlib.crc32(b"GRENADE"), zlib.crc32(b"EQUIPMENT")}
 LEFT_OUT = {0xFE503176, 0x1C02A7EE}  # subclasses of equipment, a guess
+LAUNCHER, BARREL, SCOPE, LASER = 0xBDAFA959, 0x6B0C6607, 0xF7FB9763, 0x1E18667C  # classes of attachments
+PLACES = ({LAUNCHER, BARREL, 0}, {SCOPE, LASER, 0})  # of the first and second place; 0 is the empty one
 EQUITY, INFLUENCE = 0x08D185F4, 0x08D185F8  # the player's, while the menus are there
 WORD, CE = (7660, 5280), (5440, 5280)
 COST = re.compile(r" ?CE Cost: (\d+)")  # with a space where it is too much
@@ -41,12 +43,22 @@ def weapons(entry, texts):
     return out
 
 
+def attachments(entry, texts):
+    """[(text, class, cost, needs)] as they are numbered, and the numbers that each weapon has a point for, by its text."""
+    word = lambda at: struct.unpack_from("<I", entry, at)[0]
+    listed = lambda at: [word(o) for o in range(word(at), word(at + 4), 4)]
+    every = [(texts.get(word(a + TEXT)), word(a + 0x1A0), word(a + PRICE), word(a + NEEDS)) for a in listed(0x94)]
+    return every, {texts.get(word(a + TEXT)): sorted(word(p + 4) for p in listed(a + 0x1E0)) for a in listed(0x64)}
+
+
 def main(disc, directory):
     claims, libs = Claims(), libraries(directory)
     files = [p.read_bytes() for p in sorted(directory.rglob("*.ZDB"))]
     texts = Texts(next(e for data in files for _, e in entries(data, b"LOCZ")))
     (path,) = [p for p in directory.rglob("GLOBAL.ZDB")]
-    every = weapons(next(e for _, e in entries(path.read_bytes(), b"WEAP")), texts)
+    entry = next(e for _, e in entries(path.read_bytes(), b"WEAP"))
+    every = weapons(entry, texts)
+    extras, points = attachments(entry, texts)
     of = {"primary": [w for w in every if w[1] == PRIMARY], "secondary": [w for w in every if w[1] == SECONDARY],
           "equipment": [w for w in every if w[1] in EQUIPMENT and w[2] not in LEFT_OUT]}
     with launch(disc, stopped=True, graphics="null") as psp, tempfile.TemporaryDirectory(dir=STATES) as folder:
@@ -67,6 +79,7 @@ def main(disc, directory):
         psp.client.call("input.buttons.send", buttons=dict.fromkeys(BUTTONS, False))
         psp.run_for(1_500_000)
         tap("cross", wait=1_500_000)
+        psp.save(saved.with_name("team.ppst"))
         tap("cross", wait=2_000_000)
         psp.save(saved)
         total, costly = 0, 0
@@ -106,16 +119,79 @@ def main(disc, directory):
             psp.write(INFLUENCE, struct.pack("<i", influence))
             psp.run_for(600_000)
 
-        def primaries():
+        def primaries(slot="primary"):
             out = []
             for _ in range(30):
                 now = shown()
-                name = now.get(FIRST["primary"], "").encode("latin-1", "replace")
+                name = now.get(FIRST[slot], "").encode("latin-1", "replace")
                 if out and name == out[0][0]:
                     break
                 out.append((name, next((int(m[1]) for t in now.values() if (m := COST.fullmatch(t))), 0)))
                 tap("right", wait=600_000)
             return out
+
+        FIRST.update({0: (260, 3040), 1: (2040, 3040), 2: (3800, 3040)})
+
+        def fitting(weapon, classes, influence):
+            return [extras[n][::2] for n in points[weapon] if extras[n][1] in classes and extras[n][3] <= influence]
+
+        def around(found, offered):
+            """Whether the two are the same but for where they begin, with the empty one first in the game's and last in the list's."""
+            offered = offered[-1:] + offered[:-1]
+            start = offered.index(found[0]) if found and found[0] in offered else 0
+            return found == offered[start:] + offered[:start]
+
+        for influence, steps in ((0, 0), (0, 1), (1000, 5), (1000, 6)):
+            for place, way in enumerate((("down",), ("down", "right"))):
+                put(0, influence)
+                tap("cross", wait=900_000)
+                tap(*["right"] * steps)
+                weapon = shown().get(FIRST["primary"], "").encode("latin-1", "replace")
+                tap("cross", wait=1_300_000)
+                tap(*way)
+                tap("cross", wait=900_000)
+                found, rule = primaries(place), fitting(weapon, PLACES[place], influence)
+                claims.check(len(rule) > 2 and around(found, rule), f"place {place + 1} of primary {steps}: the {len(rule)} attachments with a point and of its classes, with what they cost")
+        for steps in (0, 2):
+            put(0, 0)
+            tap("right")
+            tap("cross", wait=900_000)
+            tap(*["right"] * steps)
+            weapon = shown().get(FIRST["secondary"], "").encode("latin-1", "replace")
+            tap("cross", wait=1_300_000)
+            tap("down")
+            tap("cross", wait=900_000)
+            found, rule = primaries(2), fitting(weapon, PLACES[0], 0)
+            claims.check(around(found, rule), f"secondary {steps}: {len(rule)} for its place, {len(found)} found")
+        put(0, 0)
+        tap("cross", wait=900_000)
+        before = shown()
+        tap("right")
+        tap("cross", wait=1_200_000)
+        other = shown()
+        tap("select", wait=1_500_000)
+        after = shown()
+        claims.check(all(before[FIRST[k]] != other[FIRST[k]] for k in ("primary", 0, 1)) and other[FIRST[0]] == other[FIRST[1]], "with another primary both its attachments are empty")
+        claims.check(all(before[FIRST[k]] == after[FIRST[k]] for k in FIRST), "Select puts back what was there at first")
+
+        def teammate(slot):
+            psp.load(saved.with_name("team.ppst"))
+            psp.client.call("input.buttons.send", buttons=dict.fromkeys(BUTTONS, False))
+            psp.run_for(900_000)
+            tap("down", "down")
+            tap("cross", wait=2_500_000)
+            tap(*PATHS[slot])
+            tap("cross", wait=900_000)
+            return primaries(slot)
+
+        for slot, less in (("primary", lambda w: w[3] == 2800), ("secondary", lambda w: False), ("equipment", lambda w: w[1] == zlib.crc32(b"EQUIPMENT"))):
+            found = [n for n, _ in teammate(slot)]
+            listed = [w[0] for w in of[slot]]
+            found = [n for n in found if n in listed]
+            offered = [w[0] for w in of[slot] if w[4] == 0 and not less(w)]
+            claims.check(around(found, offered), f"the teammate: {len(offered)} of {slot}")
+        put(0, 0)
+        tap("cross", wait=900_000)
 
         words = []
         for influence in (-1, 0, 199, 200, 399, 400, 599, 600):

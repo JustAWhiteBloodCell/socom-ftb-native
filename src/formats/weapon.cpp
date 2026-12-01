@@ -8,11 +8,10 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kName = 0x190, kOwn = 0x194;
+constexpr std::size_t kName = 0x190, kOwn = 0x194, kCost = 4, kInfluence = 8;
 constexpr std::size_t kWeapon = 0x1DC, kAmmunition = 0x1D8, kParameters = 0xF0;  // as much of each as is read
 constexpr std::size_t kCones = 0x78, kConeSize = 0x28;
 constexpr std::size_t kAttachment = 0x1D0, kMostSteps = 16;  // the last is ours
-constexpr std::uint32_t kScope = 0xF7FB9763;                  // a class of attachments
 constexpr float kThousandth = 0.001f, kMost = 100'000;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "weapons: " + what}; }
@@ -37,7 +36,7 @@ std::expected<std::vector<std::size_t>, Error> readRecords(std::span<const std::
 	return records;
 }
 
-std::expected<std::vector<Scope>, Error> readScopes(std::span<const std::byte> entry) {
+std::expected<std::vector<Scope>, Error> readScopes(std::span<const std::byte> entry, std::vector<Attachment> &all) {
 	if (!node::fits(entry, 0x54, 8) || !node::fits(entry, 0x94, 8)) {
 		return std::unexpected(corrupt("list outside the entry"));
 	}
@@ -61,7 +60,8 @@ std::expected<std::vector<Scope>, Error> readScopes(std::span<const std::byte> e
 		if (!node::fits(entry, at, kAttachment)) {
 			return std::unexpected(corrupt("attachment"));
 		}
-		if (le32(entry, at + 0x1A0) != kScope) {
+		all.push_back({le32(entry, at + kName), le32(entry, at + 0x1A0), le32(entry, at + kCost), le32(entry, at + kInfluence), le32(entry, at + 0x198)});
+		if (all.back().sort != kScope) {
 			continue;
 		}
 		const auto steps = node::readList(entry, at + 0x1C4);
@@ -102,6 +102,8 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 		Firearm weapon;
 		weapon.name = le32(entry, at + kName);
 		weapon.text = le32(entry, at + 0x198);
+		weapon.cost = le32(entry, at + kCost);
+		weapon.influence = le32(entry, at + kInfluence);
 		weapon.sort = le32(entry, at + 0x1A4);
 		weapon.ammunition = le32(entry, p + 4);
 		weapon.damage = low(entry, p + 8);
@@ -135,7 +137,7 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 		}
 		out.weapons.push_back(weapon);
 	}
-	auto scopes = readScopes(entry);
+	auto scopes = readScopes(entry, out.attachments);
 	if (!scopes) {
 		return std::unexpected(scopes.error());
 	}

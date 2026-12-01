@@ -24,7 +24,7 @@ void check(bool ok, const std::string &what) {
 
 const std::string kDisc = "TEST-00001";
 
-Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3, "Name"}; }
+Campaign some() { return {{{1, 2}, {5, 1}}, {{7, 0xFFFFFF}}, {{"a", 85}, {"b", -0.5}}, 280, 3, "Name", {9, 12}}; }
 
 void testBytes() {
 	const auto bytes = apps::saveCampaign(some(), kDisc);
@@ -45,8 +45,9 @@ void testBytes() {
 	version[4] = std::byte{9};
 	check(apps::loadCampaign(version, kDisc).error().contains("version"), "another version");
 	// The first version had less.
+	constexpr std::size_t kBought = 12;  // bytes of what was bought
 	auto first = bytes;
-	first.resize(first.size() - 12 - 8);
+	first.resize(first.size() - 12 - 8 - kBought);
 	first[4] = std::byte{1};
 	const auto sum = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(first.data()), first.size()));
 	for (unsigned i = 0; i < 4; ++i) {
@@ -55,11 +56,12 @@ void testBytes() {
 	Campaign less = some();
 	less.equity = less.place = 0;
 	less.name.clear();
+	less.bought.clear();
 	const auto upgraded = apps::loadCampaign(first, kDisc);
 	check(upgraded && *upgraded == less, "of the first version");
 	// And the second no name.
 	auto second = bytes;
-	second.resize(second.size() - 4 - 8);
+	second.resize(second.size() - 4 - 8 - kBought);
 	second[4] = std::byte{2};
 	const auto sumOf = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(second.data()), second.size()));
 	for (unsigned i = 0; i < 4; ++i) {
@@ -67,8 +69,26 @@ void testBytes() {
 	}
 	Campaign unnamed = some();
 	unnamed.name.clear();
+	unnamed.bought.clear();
 	const auto named = apps::loadCampaign(second, kDisc);
 	check(named && *named == unnamed, "of the second version");
+	// And the third nothing that was bought.
+	auto third = bytes;
+	third.resize(third.size() - 4 - kBought);
+	third[4] = std::byte{3};
+	const auto sumOfThird = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(third.data()), third.size()));
+	for (unsigned i = 0; i < 4; ++i) {
+		third.push_back(static_cast<std::byte>(sumOfThird >> (8 * i)));
+	}
+	Campaign poor = some();
+	poor.bought.clear();
+	const auto unbought = apps::loadCampaign(third, kDisc);
+	check(unbought && *unbought == poor, "of the third version");
+	Campaign greedy = some();
+	for (std::uint32_t i = 0; i < Campaign::kMostBought + 1; ++i) {
+		greedy.bought.insert(i);
+	}
+	check(!apps::loadCampaign(apps::saveCampaign(greedy, kDisc), kDisc), "too much that was bought");
 	Campaign tooLong = some();
 	tooLong.name.assign(64, 'a');
 	check(!apps::loadCampaign(apps::saveCampaign(tooLong, kDisc), kDisc), "too long a name");

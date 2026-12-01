@@ -26,7 +26,7 @@ void check(bool ok, const std::string &what) {
 void testVariables() {
 	MenuProgram program;
 	check(!program.get("loc_x") && !program.get("valve") && !program.get("Valve_x"), "the movie's own");
-	check(!program.set("loc_x", 1.0) && program.values().size() == 7, "and not kept");
+	check(!program.set("loc_x", 1.0) && program.values().size() == 12, "and not kept");
 	check(program.get("valve_x") == ui::Value{0.0} && program.get("uivar_x") == ui::Value{std::string{}}, "nothing yet");
 	check(program.set("valve_x", 3.0) && program.get("valve_x") == ui::Value{3.0}, "kept");
 	check(program.get("uivar_MUSIC_VOLUME") == ui::Value{85.0}, "an option");
@@ -198,11 +198,18 @@ void testMap() {
 	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0xEFD5D065, "BAD"}}));
 	check(texts.has_value(), "texts");
 	assets::Team team;
-	team[1].things = {{{0xA9, 1}, {}, {0xA5, 3}, {}, {}}};
-	team[1].attachments = {0, 0xA3, 0};
+	team[1].items = {0x11, 0, 0x13, 0, 0, 0, 0x16, 0};
 	const std::map<std::uint32_t, assets::Team> teams{{formats::nameHash("One"), team}};
 	const std::vector<assets::Variable> variables{{formats::nameHash("gv_start"), 7, true}, {formats::nameHash("passing"), 1, false}};
-	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables});
+	assets::Armory stock;
+	stock.firearms.weapons.resize(2);
+	stock.firearms.weapons[0].name = 0x11;
+	stock.firearms.weapons[0].text = 0xA9;
+	stock.firearms.weapons[1].name = 0x13;
+	stock.firearms.weapons[1].text = 0xA5;
+	stock.firearms.weapons[1].magazines = 3;
+	stock.firearms.attachments = {{0x16, formats::kScope, 0, 0, 0xA3}};
+	MenuProgram program({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables, &stock});
 	check(program.get("valve_gv_start") == ui::Value{7.0}, "variables start");
 	const auto info = [&](const char *what) { return ui::toText(*program.get(std::string("MissionInfo_") + what)); };
 	const auto now = [&] { return ui::toText(*program.get("OpsMap_CurrentSelection")) + ui::toText(*program.get("OpsMap_PreviousSelection")); };

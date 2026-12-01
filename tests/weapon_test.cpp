@@ -67,6 +67,11 @@ Bytes make() {
 	}
 	put(out, kAttachments + 0x1E0 + 0x1A0, 0xF7FB9763u);
 	list(kAttachments + 0x1E0 + 0x1C4, kAttachments + 0x1E0 + 0x1D0, {0xD0u, 0xD1u});
+	put(out, kAttachments + 0x1E0 + 4, 70u);
+	put(out, kAttachments + 0x1E0 + 8, 80u);
+	put(out, kAttachments + 0x1E0 + 0x198, 90u);
+	put(out, kWeapon + 4, 50u);
+	put(out, kWeapon + 8, 60u);
 	put(out, kWeapon + 0x190, 0xAAu);
 	put(out, kWeapon + 0x194, kWeapon);
 	put(out, kWeapon + 0x1A4, 0xCCu);
@@ -108,6 +113,8 @@ void testGood() {
 	check(close(w.cones[2].base, 4) && close(w.cones[2].most, 12) && close(w.cones[2].kick, 0.602f), "prone");
 	check(close(w.cones[0].climb, 2) && close(w.cones[2].climb, 4) && close(w.cones[1].climbMore, 1) && close(w.cones[1].falls, 5) && close(w.cones[1].rises, 30), "what it does to the view");
 	check(read->scopes.size() == 1 && read->scopes[0].name == 0xE1 && read->scopes[0].times == std::vector{1.5f, 3.0f}, "a scope");
+	check(w.cost == 50 && w.influence == 60, "what it costs and needs");
+	check(read->attachments.size() == 2 && read->attachments[0].name == 0xE0 && read->attachments[0].sort == 0 && read->attachments[1].sort == formats::kScope && read->attachments[1].cost == 70 && read->attachments[1].influence == 80 && read->attachments[1].text == 90, "attachments");
 }
 
 void testBad() {
