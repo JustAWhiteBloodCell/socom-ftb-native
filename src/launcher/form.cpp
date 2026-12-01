@@ -19,7 +19,8 @@ const char *nameOf(Item item) {
 	case Item::Graphics: return "Graphics";
 	case Item::Window: return "Window";
 	case Item::Controls: return "Controls";
-	case Item::Keys: return "Keys and buttons";
+	case Item::Keys: return "Keys in missions";
+	case Item::MenuKeys: return "Keys in menus";
 	case Item::Start: return "Start at";
 	case Item::Campaign: return "Campaign";
 	case Item::Play: return "Play";
@@ -104,6 +105,7 @@ void Form::change(int by) {
 	case Item::Campaign: newCampaign_ = !newCampaign_; break;
 	case Item::Browse:
 	case Item::Keys:
+	case Item::MenuKeys:
 	case Item::Play:
 	case Item::Quit: break;
 	}
@@ -113,6 +115,7 @@ Asked Form::choose() {
 	switch (focus_) {
 	case Item::Browse: return Asked::Browse;
 	case Item::Keys: return Asked::Keys;
+	case Item::MenuKeys: return Asked::MenuKeys;
 	case Item::Quit: return Asked::Quit;
 	case Item::Play:
 		if (settings_.images.empty()) {
@@ -128,8 +131,8 @@ Asked Form::choose() {
 Box Form::boxOf(Item item) {
 	const float y = 48 + 20 * static_cast<float>(item);
 	switch (item) {
-	case Item::Play: return {kMargin, 260, 288, 26};
-	case Item::Quit: return {312, 260, kWidth - kMargin - 312, 26};
+	case Item::Play: return {kMargin, 280, 288, 26};
+	case Item::Quit: return {312, 280, kWidth - kMargin - 312, 26};
 	// Below it is what the image was found to be.
 	case Item::Browse:
 	case Item::Image: return {kMargin, y, kWidth - 2 * kMargin, 18};
@@ -161,7 +164,8 @@ std::string Form::valueOf(Item item) const {
 		return settings_.graphics == Graphics::Vulkan ? "Vulkan" : settings_.graphics == Graphics::OpenGl ? "OpenGL" : "Automatic";
 	case Item::Window: return settings_.fullscreen ? "Full screen" : "Window";
 	case Item::Controls: return settings_.controls == Controls::Modern ? "Modern" : "Legacy, as on a PSP";
-	case Item::Keys: return "Show and change";
+	case Item::Keys:
+	case Item::MenuKeys: return "Show and change";
 	case Item::Start: return settings_.start == Start::Boot ? "The game's start-up" : "Main menu";
 	case Item::Campaign: return newCampaign_ ? "New, replaces the saved one" : "Go on with the saved one";
 	case Item::Browse:
@@ -189,7 +193,7 @@ std::vector<Shape> Form::draw() const {
 		if (item == Item::Browse) {
 			continue;
 		}
-		const bool turns = item != Item::Keys && (item != Item::Image || settings_.images.size() > 1);
+		const bool turns = item != Item::Keys && item != Item::MenuKeys && (item != Item::Image || settings_.images.size() > 1);
 		const auto room = static_cast<std::size_t>((box.x + box.width - kValueAt) / kLetter) - 3;
 		const bool warned = item == Item::Campaign && newCampaign_;
 		out.push_back({{kValueAt, textY, 0, 0}, warned ? kBad : kText, fit(valueOf(item), room)});
@@ -206,13 +210,13 @@ std::vector<Shape> Form::draw() const {
 	const float line = boxOf(Item::Image).y + 24;
 	out.push_back({{kMargin, line, 0, 0}, settings_.images.empty() ? kDim : good ? kGood : kBad, fit(found, columns)});
 	if (message_.empty()) {
-		out.push_back({{kMargin, 298, 0, 0}, kDim, "Arrow keys and Enter, mouse or gamepad. Escape quits."});
+		out.push_back({{kMargin, 318, 0, 0}, kDim, "Arrow keys and Enter, mouse or gamepad. Escape quits."});
 		return out;
 	}
 	const std::string told = fit(message_, 2 * columns);
-	out.push_back({{kMargin, 292, 0, 0}, kBad, told.substr(0, columns)});
+	out.push_back({{kMargin, 312, 0, 0}, kBad, told.substr(0, columns)});
 	if (told.size() > columns) {
-		out.push_back({{kMargin, 304, 0, 0}, kBad, told.substr(columns)});
+		out.push_back({{kMargin, 324, 0, 0}, kBad, told.substr(columns)});
 	}
 	return out;
 }

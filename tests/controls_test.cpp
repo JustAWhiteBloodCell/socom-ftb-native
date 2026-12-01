@@ -104,7 +104,7 @@ std::size_t countOf(const Layout &layout, Action action) {
 }
 
 void testBinding() {
-	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
+	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy, Scheme::Menus}) {
 		Layout layout(scheme);
 		for (const platform::Binding &row : Layout(scheme).rows()) {
 			if (Layout::changeable(row.action)) {
@@ -489,35 +489,54 @@ void testPages() {
 }
 
 void testMenus() {
-	using apps::MenuCommand;
-	const auto keyed = [](SDL_Keycode code) {
-		SDL_Event out{};
-		out.type = SDL_EVENT_KEY_DOWN;
-		out.key.key = code;
-		return out;
+	const Layout layout(Scheme::Menus);
+	const auto pressed = [&](const SDL_Event &event) { return apps::menuButtons(platform::actionsOf(layout, event)); };
+	const auto does = [&](const SDL_Event &event) {
+		const auto actions = platform::actionsOf(layout, event);
+		return actions.size() == 1 ? actions[0] : Action::MenuUp;
 	};
-	const std::pair<SDL_Keycode, std::uint32_t> keys[]{{SDLK_UP, ui::kUp}, {SDLK_DOWN, ui::kDown}, {SDLK_LEFT, ui::kLeft}, {SDLK_RIGHT, ui::kRight}, {SDLK_X, ui::kCross}, {SDLK_RETURN, ui::kCross}, {SDLK_Z, ui::kCircle}, {SDLK_BACKSPACE, ui::kCircle},
-		{SDLK_A, ui::kSquare}, {SDLK_S, ui::kTriangle}, {SDLK_Q, ui::kLeftShoulder}, {SDLK_W, ui::kRightShoulder}, {SDLK_SPACE, ui::kStart}, {SDLK_TAB, ui::kSelect}, {SDLK_UNKNOWN, 0}, {SDLK_K, 0}, {SDLK_M, 0}, {SDLK_R, 0}, {SDLK_F2, 0}};
+	const std::pair<SDL_Scancode, std::uint32_t> keys[]{{SDL_SCANCODE_UP, ui::kUp}, {SDL_SCANCODE_DOWN, ui::kDown}, {SDL_SCANCODE_LEFT, ui::kLeft}, {SDL_SCANCODE_RIGHT, ui::kRight}, {SDL_SCANCODE_X, ui::kCross}, {SDL_SCANCODE_RETURN, ui::kCross}, {SDL_SCANCODE_Z, ui::kCircle}, {SDL_SCANCODE_BACKSPACE, ui::kCircle},
+		{SDL_SCANCODE_A, ui::kSquare}, {SDL_SCANCODE_S, ui::kTriangle}, {SDL_SCANCODE_Q, ui::kLeftShoulder}, {SDL_SCANCODE_W, ui::kRightShoulder}, {SDL_SCANCODE_SPACE, ui::kStart}, {SDL_SCANCODE_TAB, ui::kSelect}, {SDL_SCANCODE_K, 0}, {SDL_SCANCODE_M, 0}, {SDL_SCANCODE_R, 0}, {SDL_SCANCODE_F2, 0}};
 	for (const auto &[code, button] : keys) {
-		SDL_Event event = keyed(code);
-		check(apps::menuButtons(event) == button && (button == 0 || apps::menuCommand(event) == MenuCommand::None), std::string("menus: ") + SDL_GetKeyName(code));
+		SDL_Event event = keyEvent(code, true);
+		check(pressed(event) == button, std::string("menus: ") + SDL_GetScancodeName(code));
 		event.key.repeat = true;
-		check(apps::menuButtons(event) == 0 && apps::menuCommand(event) == MenuCommand::None, "once");
+		check(platform::actionsOf(layout, event).empty(), "once");
 	}
 	const std::pair<SDL_GamepadButton, std::uint32_t> buttons[]{{SDL_GAMEPAD_BUTTON_DPAD_UP, ui::kUp}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, ui::kDown}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, ui::kLeft}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, ui::kRight},
 		{SDL_GAMEPAD_BUTTON_SOUTH, ui::kCross}, {SDL_GAMEPAD_BUTTON_EAST, ui::kCircle}, {SDL_GAMEPAD_BUTTON_WEST, ui::kSquare}, {SDL_GAMEPAD_BUTTON_NORTH, ui::kTriangle}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, ui::kLeftShoulder},
 		{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, ui::kRightShoulder}, {SDL_GAMEPAD_BUTTON_START, ui::kStart}, {SDL_GAMEPAD_BUTTON_BACK, ui::kSelect}, {SDL_GAMEPAD_BUTTON_GUIDE, 0}};
 	for (const auto &[code, button] : buttons) {
-		check(apps::menuButtons(padEvent(code)) == button, "menus: button " + std::to_string(code));
+		check(pressed(padEvent(code)) == button, "menus: button " + std::to_string(code));
 	}
-	check(apps::menuButtons(clickEvent(SDL_BUTTON_LEFT, true)) == ui::kCross && apps::menuButtons(clickEvent(SDL_BUTTON_RIGHT, true)) == ui::kCircle && apps::menuButtons(clickEvent(SDL_BUTTON_MIDDLE, true)) == 0 && apps::menuButtons(clickEvent(SDL_BUTTON_LEFT, false)) == 0, "menus: clicks");
-	check(apps::menuButtons(wheelEvent(1)) == ui::kUp && apps::menuButtons(wheelEvent(-0.5f)) == ui::kDown && apps::menuButtons(wheelEvent(0)) == 0 && apps::menuButtons(motionEvent(5, 5)) == 0, "menus: the wheel");
-	check(apps::menuCommand(keyed(SDLK_F2)) == MenuCommand::Help && apps::menuCommand(padEvent(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) == MenuCommand::Help && apps::menuCommand(keyed(SDLK_ESCAPE)) == MenuCommand::Quit && apps::menuCommand(keyed(SDLK_R)) == MenuCommand::Restart &&
-			  apps::menuCommand(keyed(SDLK_M)) == MenuCommand::Look && apps::menuCommand(padEvent(SDL_GAMEPAD_BUTTON_SOUTH)) == MenuCommand::None && apps::menuCommand(clickEvent(SDL_BUTTON_LEFT, true)) == MenuCommand::None,
-		  "menus: commands");
+	check(pressed(clickEvent(SDL_BUTTON_LEFT, true)) == ui::kCross && pressed(clickEvent(SDL_BUTTON_RIGHT, true)) == ui::kCircle && pressed(clickEvent(SDL_BUTTON_MIDDLE, true)) == 0 && pressed(clickEvent(SDL_BUTTON_LEFT, false)) == 0, "menus: clicks");
+	check(pressed(wheelEvent(1)) == ui::kUp && pressed(wheelEvent(-0.5f)) == ui::kDown && pressed(wheelEvent(0)) == 0 && pressed(motionEvent(5, 5)) == 0, "menus: the wheel");
+	check(does(keyEvent(SDL_SCANCODE_F2, true)) == Action::Help && does(padEvent(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) == Action::Help && does(keyEvent(SDL_SCANCODE_ESCAPE, true)) == Action::Quit && does(keyEvent(SDL_SCANCODE_R, true)) == Action::MenuRestart && does(keyEvent(SDL_SCANCODE_M, true)) == Action::Picture,
+		  "menus: what is for the program");
+
+	Layout mine(Scheme::Menus);
+	check(mine.bind(Action::MenuCross, key(SDL_SCANCODE_M)) && !has(mine, Action::Picture, key(SDL_SCANCODE_M)) && has(mine, Action::MenuCross, click(SDL_BUTTON_LEFT)) && !mine.bind(Action::MenuUp, key(SDL_SCANCODE_F2)) && !mine.bind(Action::MenuUp, key(SDL_SCANCODE_ESCAPE)), "menus: changed");
+	Layout back(Scheme::Menus), modern(Scheme::Modern), legacy(Scheme::Legacy);
+	back.read(mine.write());
+	modern.read(mine.write());
+	legacy.read(mine.write());
+	check(back == mine && modern == Layout(Scheme::Modern) && legacy == Layout(Scheme::Legacy) && !mine.write().contains("speed"), "menus: kept apart from missions");
+	back.read("menus.fire=key4\nmenus.help=key4");
+	check(back == mine, "menus: nothing of missions");
+
+	// Held, by what is bound and not by what was pressed.
+	auto controls = platform::Controls::create(mine);
+	pass(*controls);
+	push({keyEvent(SDL_SCANCODE_DOWN, true), keyEvent(SDL_SCANCODE_M, true), clickEvent(SDL_BUTTON_LEFT, true), wheelEvent(1)});
+	std::vector<Action> begun;
+	pass(*controls, &begun);
+	check(apps::menuButtons(begun) == (ui::kDown | ui::kCross | ui::kUp) && apps::menuHeld(controls->layout(), controls->held()) == (ui::kDown | ui::kCross), "menus: held keys, but no clicks and no wheel");
+	push({keyEvent(SDL_SCANCODE_DOWN, false), clickEvent(SDL_BUTTON_LEFT, false)});
+	pass(*controls);
+	check(apps::menuHeld(controls->layout(), controls->held()) == ui::kCross, "menus: let go");
 	for (const Device device : {Device::Keyboard, Device::Gamepad}) {
-		const auto lines = apps::menuHelp(device);
-		check(lines.size() <= 28 && std::ranges::all_of(lines, [](const std::string &line) { return line.size() <= 76 && std::ranges::all_of(line, [](char c) { return apps::signOf(c) != apps::signOf('\x01'); }); }), "menus: the help fits");
+		const auto lines = ControlsPage(mine).lines(device);
+		check(lines.size() <= 28 && std::ranges::all_of(lines, [](const std::string &line) { return line.size() <= 76 && std::ranges::all_of(line, [](char c) { return apps::signOf(c) != apps::signOf('\x01'); }); }), "menus: the page fits");
 	}
 }
 

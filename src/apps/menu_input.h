@@ -1,24 +1,15 @@
 #pragma once
 
-#include <SDL3/SDL.h>
-
 #include <cstdint>
-#include <string>
-#include <vector>
+#include <span>
 
 #include "platform/bindings.h"
 
 namespace socom::apps {
 
-// What a key, a button or the mouse is in the menus, of ui::Pressed. The mouse has no pointer there, as the menus have none.
-[[nodiscard]] std::uint32_t menuButtons(const SDL_Event &event);
-// The same for what is let go.
-[[nodiscard]] std::uint32_t menuReleased(const SDL_Event &event);
-// What is for the program and not for the menus.
-enum class MenuCommand { None, Quit, Restart, Look, Help };
-[[nodiscard]] MenuCommand menuCommand(const SDL_Event &event);
-
-// Lines that tell of all of a device. From the same tables.
-[[nodiscard]] std::vector<std::string> menuHelp(platform::Device device);
+// What actions of Scheme::Menus are in the menus, of ui::Pressed. The mouse has no pointer there, as the menus have none.
+[[nodiscard]] std::uint32_t menuButtons(std::span<const platform::Action> actions);
+// The same of what is held.
+[[nodiscard]] std::uint32_t menuHeld(const platform::Layout &layout, const platform::Held &held);
 
 }  // namespace socom::apps

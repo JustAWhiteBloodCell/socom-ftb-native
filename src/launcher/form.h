@@ -19,9 +19,9 @@ struct Disc {
 // Opens the image and looks whether it is of a game that can be played.
 [[nodiscard]] Disc inspect(const std::string &image);
 
-enum class Item { Browse, Image, Look, Graphics, Window, Controls, Keys, Start, Campaign, Play, Quit };
-inline constexpr std::array<Item, 11> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Controls, Item::Keys, Item::Start, Item::Campaign, Item::Play, Item::Quit};
-enum class Asked { Nothing, Browse, Keys, Play, Quit };
+enum class Item { Browse, Image, Look, Graphics, Window, Controls, Keys, MenuKeys, Start, Campaign, Play, Quit };
+inline constexpr std::array<Item, 12> kItems{Item::Browse, Item::Image, Item::Look, Item::Graphics, Item::Window, Item::Controls, Item::Keys, Item::MenuKeys, Item::Start, Item::Campaign, Item::Play, Item::Quit};
+enum class Asked { Nothing, Browse, Keys, MenuKeys, Play, Quit };
 
 struct Color {
 	std::uint8_t r, g, b;
@@ -42,7 +42,7 @@ struct Shape {
 // The choices on the screen, without a window: what is drawn, and what keys and pointers do.
 class Form {
 public:
-	static constexpr float kWidth = 480, kHeight = 320;
+	static constexpr float kWidth = 480, kHeight = 340;
 
 	explicit Form(Settings settings);
 

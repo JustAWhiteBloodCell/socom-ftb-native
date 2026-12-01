@@ -202,7 +202,7 @@ ControlsPage::Result ControlsPage::handle(const SDL_Event &event) {
 }
 
 std::string ControlsPage::title(Device device) const {
-	return std::format("Controls: {}, {}", layout_.scheme() == Scheme::Modern ? "modern" : "legacy, as on a PSP", device == Device::Keyboard ? "keyboard and mouse" : "gamepad");
+	return std::format("Controls: {}, {}", layout_.scheme() == Scheme::Modern ? "modern" : layout_.scheme() == Scheme::Legacy ? "legacy, as on a PSP" : "the menus", device == Device::Keyboard ? "keyboard and mouse" : "gamepad");
 }
 
 std::string ControlsPage::cell(const Item &item, Device device, bool here) const {
@@ -218,7 +218,9 @@ std::vector<std::string> ControlsPage::lines(Device device) const {
 		out.push_back(std::format("{:<{}} {}", cellAt(i), kName + kValue + 2, cellAt(i + rows)));
 	}
 	out.push_back(message_);
-	out.emplace_back("In the wheel: fire, orders, lock, act and stance choose from it.");
+	if (layout_.scheme() != Scheme::Menus) {
+		out.emplace_back("In the wheel: fire, orders, lock, act and stance choose from it.");
+	}
 	std::ranges::copy(keysOf(device), std::back_inserter(out));
 	return out;
 }

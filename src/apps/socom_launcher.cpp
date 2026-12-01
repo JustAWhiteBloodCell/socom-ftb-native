@@ -215,8 +215,8 @@ int main(int argc, char **argv) {
 	const auto act = [&](launcher::Asked asked) {
 		if (asked == launcher::Asked::Quit) {
 			open = false;
-		} else if (asked == launcher::Asked::Keys) {
-			const auto scheme = schemeOf(form.settings());
+		} else if (asked == launcher::Asked::Keys || asked == launcher::Asked::MenuKeys) {
+			const auto scheme = asked == launcher::Asked::MenuKeys ? platform::Scheme::Menus : schemeOf(form.settings());
 			layout = controlsFile ? platform::readLayout(*controlsFile, scheme) : platform::Layout(scheme);
 			page.emplace(*layout);
 		} else if (asked == launcher::Asked::Browse && !dialog) {

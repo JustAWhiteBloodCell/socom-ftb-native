@@ -15,6 +15,7 @@
 #include "overlay.h"
 #include "overrides/open.h"
 #include "platform/controls.h"
+#include "platform/controls_page.h"
 #include "platform/window.h"
 #include "screen.h"
 #include "sounds.h"
@@ -30,7 +31,7 @@ const char *const kUsage =
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
-	"  F2 shows all of them, for the device in use. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
+	"  F2 shows all of them, for the device in use, and changes them, kept in controls.conf of the data directory but not used with --press or --frames. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
 	"  Start or cross ends a film. --films shows them with --picture and --press too, as many steps as they take.\n"
 	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture.\n"
@@ -425,7 +426,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
 	}
-	const auto cover = apps::layOut(options.help ? apps::menuHelp(platform::Device::Keyboard) : std::vector<std::string>{});
+	platform::Layout usual(platform::Scheme::Menus);
+	const auto cover = apps::layOut(options.help ? platform::ControlsPage(usual).lines(platform::Device::Keyboard) : std::vector<std::string>{});
 	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices)) : std::unexpected(screen.error());
 	if (!picture) {
 		return fail(picture.error().message);
@@ -469,7 +471,10 @@ std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(c
 // Until the player quits, which is nothing, or starts a mission.
 std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, apps::Sounds &sounds, platform::Window &window) {
 	const Options &options = menus.options;
-	auto controls = platform::Controls::create(options.scheme);
+	// Not where presses are made up, so that those runs repeat.
+	const auto kept = options.presses.empty() && options.frames < 0 ? user::dataDirectory() : std::nullopt;
+	const auto controlsFile = kept ? std::optional(*kept / "controls.conf") : std::nullopt;
+	auto controls = platform::Controls::create(controlsFile ? platform::readLayout(*controlsFile, platform::Scheme::Menus) : platform::Layout(platform::Scheme::Menus));
 	if (!controls) {
 		return std::unexpected(std::string("no gamepads: ") + SDL_GetError());
 	}
@@ -501,42 +506,56 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	}
 	Cinema cinema{pictures.tree};
 	std::vector<ui::Draw> draws;
-	std::uint32_t pressed = 0, held = 0;
+	std::uint32_t pressed = 0, past = 0;  // the last is held from the page of controls
 	ui::Repeat repeat;
 	bool helping = false;
+	platform::ControlsPage page(controls->layout());
+	const auto closePage = [&] {
+		helping = false;
+		if (page.takeChanged()) {
+			const std::string problem = controlsFile ? platform::writeLayout(*controlsFile, controls->layout()) : "there is no data directory, or presses are made up";
+			if (!problem.empty()) {
+				std::fprintf(stderr, "the controls are not kept: %s\n", problem.c_str());
+			}
+		}
+	};
 	std::uint64_t before = SDL_GetTicksNS(), owed = kSecond / 60;
 	while (options.frames < 0 || menus.step < static_cast<std::uint32_t>(options.frames)) {
 		bool again = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
-			controls->handle(event);
-			held &= ~apps::menuReleased(event);
-			if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
-				held = 0;
-			}
+			const auto actions = controls->handle(event);
 			if (event.type == SDL_EVENT_QUIT) {
+				if (helping) {
+					closePage();
+				}
 				return std::nullopt;
 			}
-			const apps::MenuCommand command = apps::menuCommand(event);
-			if (command == apps::MenuCommand::Help) {
-				helping = !helping;
-			} else if (helping) {
-				// The menus do not hear what is pressed over them.
-				helping = command != apps::MenuCommand::Quit;
-			} else if (command == apps::MenuCommand::Quit) {
-				return std::nullopt;
-			} else if (command == apps::MenuCommand::Restart) {
-				menus.start();
-			} else if (command == apps::MenuCommand::Look) {
-				settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
-				again = true;
-			} else {
-				const std::uint32_t button = apps::menuButtons(event);
-				pressed |= button;
-				// The wheel is not held, nor are clicks let go as buttons are.
-				held |= event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? button : 0;
+			// The menus do not hear what is pressed over them.
+			if (helping) {
+				if (page.handle(event) == platform::ControlsPage::Result::Closed) {
+					closePage();
+				}
+				continue;
+			}
+			for (const platform::Action action : actions) {
+				switch (action) {
+				case platform::Action::Quit: return std::nullopt;
+				case platform::Action::Help:
+					helping = true;
+					page.show(controls->device());
+					break;
+				case platform::Action::MenuRestart: menus.start(); break;
+				case platform::Action::Picture:
+					settings = settings == render::Settings::accurate() ? render::Settings::enhanced() : render::Settings::accurate();
+					again = true;
+					break;
+				default: pressed |= apps::menuButtons({&action, 1}); break;
+				}
 			}
 		}
+		const std::uint32_t down = apps::menuHeld(controls->layout(), controls->held());
+		past = helping ? down : past & down;
 		if (again) {
 			if (auto done = remake(); !done) {
 				return std::unexpected(done.error().message);
@@ -547,7 +566,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		owed += std::min(now - before, kSecond / 10);
 		before = now;
 		for (; owed >= kSecond / 60; owed -= kSecond / 60) {
-			const std::uint32_t buttons = std::exchange(pressed, 0) | repeat.step(helping ? 0 : held);
+			const std::uint32_t buttons = std::exchange(pressed, 0) | repeat.step(helping ? 0 : down & ~past);
 			const bool filming = cinema.player.has_value();
 			cinema.step(menus.program, &sounds, filming && (buttons & (ui::kStart | ui::kCross)) != 0);
 			auto drawn = menus.advance(filming ? 0 : buttons);
@@ -562,7 +581,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
-		const auto cover = apps::layOut(helping ? apps::menuHelp(controls->device()) : std::vector<std::string>{});
+		const auto cover = apps::layOut(helping ? page.lines() : std::vector<std::string>{});
 		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);
 		}

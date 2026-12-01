@@ -165,6 +165,8 @@ void testForm(const std::filesystem::path &scratch) {
 	const Settings unchanged = form.settings();
 	form.change(1);
 	check(form.choose() == Asked::Keys && form.settings() == unchanged, "asks for the page of keys");
+	focus(form, Item::MenuKeys);
+	check(form.choose() == Asked::MenuKeys && form.settings() == unchanged, "and for that of the menus");
 	focus(form, Item::Graphics);
 	form.change(-1);
 	check(form.settings().graphics == launcher::Graphics::OpenGl, "from the first to the last");

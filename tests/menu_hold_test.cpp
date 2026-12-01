@@ -41,25 +41,19 @@ void testRepeat() {
 	check(again(repeat, ui::kLeft, 25).size() == 1, "and after them");
 }
 
-void testReleased() {
-	const auto key = [](std::uint32_t type, SDL_Keycode code) {
-		SDL_Event event{};
-		event.type = type;
-		event.key.key = code;
-		return event;
-	};
-	check(apps::menuReleased(key(SDL_EVENT_KEY_UP, SDLK_DOWN)) == ui::kDown && apps::menuReleased(key(SDL_EVENT_KEY_UP, SDLK_Z)) == ui::kCircle, "keys, the second ones too");
-	check(apps::menuReleased(key(SDL_EVENT_KEY_DOWN, SDLK_DOWN)) == 0 && apps::menuReleased(key(SDL_EVENT_KEY_UP, SDLK_P)) == 0, "not what is pressed, nor other keys");
-	SDL_Event pad{};
-	pad.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
-	pad.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_LEFT;
-	check(apps::menuReleased(pad) == ui::kLeft, "a gamepad");
+void testHeld() {
+	const platform::Layout layout(platform::Scheme::Menus);
+	platform::Held held;
+	check(apps::menuHeld(layout, held) == 0, "nothing");
+	held.keys[SDL_SCANCODE_DOWN] = held.keys[SDL_SCANCODE_Z] = held.keys[SDL_SCANCODE_P] = true;
+	held.buttons = std::uint64_t{1} << SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+	check(apps::menuHeld(layout, held) == (ui::kDown | ui::kCircle | ui::kLeft), "keys, the second ones too, and a gamepad");
 }
 
 }  // namespace
 
 int main() {
 	testRepeat();
-	testReleased();
+	testHeld();
 	return failures == 0 ? 0 : 1;
 }

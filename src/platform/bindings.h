@@ -15,15 +15,16 @@
 
 namespace socom::platform {
 
-// How the player is steered: with one stick as on a PSP, or with a stick or keys to go and a mouse or another stick to look.
-enum class Scheme : std::uint8_t { Modern, Legacy };
+// How the player is steered: with one stick as on a PSP, or with a stick or keys to go and a mouse or another stick to look. The menus have keys of their own.
+enum class Scheme : std::uint8_t { Modern, Legacy, Menus };
 enum class Device : std::uint8_t { Keyboard, Gamepad };
 
-// All that keys and buttons can do in a mission.
+// All that keys and buttons can do, in a mission and in the menus.
 enum class Action : std::uint8_t {
 	Move, Forward, Back, Left, Right, StepLeft, StepRight, Look, Fire, Lock, Reload, Stance, LookAround, Circle, Mode, Aside, Nearer, Farther,
 	Map, Pause, Help, Hud, Overlay, Picture, Save, Load, Slow, Normal, Fast, Quit,
 	Up, Down, PageLeft, PageRight, Choose, Leave, Center, ZoomOut, ZoomIn,
+	MenuUp, MenuDown, MenuLeft, MenuRight, MenuCross, MenuCircle, MenuSquare, MenuTriangle, MenuL, MenuR, MenuStart, MenuSelect, MenuRestart,
 };
 
 struct Source {

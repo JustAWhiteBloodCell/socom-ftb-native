@@ -107,7 +107,48 @@ constexpr std::array kRows{
 	Row{Action::ZoomIn, button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)},
 };
 
+constexpr std::array kMenuRows{
+	Binding{Action::Help, key(SDL_SCANCODE_F2)},
+	Binding{Action::Help, button(SDL_GAMEPAD_BUTTON_RIGHT_STICK)},
+	Binding{Action::Picture, key(SDL_SCANCODE_M)},
+	Binding{Action::Quit, key(SDL_SCANCODE_ESCAPE)},
+	Binding{Action::MenuUp, key(SDL_SCANCODE_UP)},
+	Binding{Action::MenuUp, wheel(1)},
+	Binding{Action::MenuUp, button(SDL_GAMEPAD_BUTTON_DPAD_UP)},
+	Binding{Action::MenuDown, key(SDL_SCANCODE_DOWN)},
+	Binding{Action::MenuDown, wheel(2)},
+	Binding{Action::MenuDown, button(SDL_GAMEPAD_BUTTON_DPAD_DOWN)},
+	Binding{Action::MenuLeft, key(SDL_SCANCODE_LEFT)},
+	Binding{Action::MenuLeft, button(SDL_GAMEPAD_BUTTON_DPAD_LEFT)},
+	Binding{Action::MenuRight, key(SDL_SCANCODE_RIGHT)},
+	Binding{Action::MenuRight, button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)},
+	Binding{Action::MenuCross, key(SDL_SCANCODE_RETURN)},
+	Binding{Action::MenuCross, key(SDL_SCANCODE_X)},
+	Binding{Action::MenuCross, mouse(SDL_BUTTON_LEFT)},
+	Binding{Action::MenuCross, button(SDL_GAMEPAD_BUTTON_SOUTH)},
+	Binding{Action::MenuCircle, key(SDL_SCANCODE_BACKSPACE)},
+	Binding{Action::MenuCircle, key(SDL_SCANCODE_Z)},
+	Binding{Action::MenuCircle, mouse(SDL_BUTTON_RIGHT)},
+	Binding{Action::MenuCircle, button(SDL_GAMEPAD_BUTTON_EAST)},
+	Binding{Action::MenuSquare, key(SDL_SCANCODE_A)},
+	Binding{Action::MenuSquare, button(SDL_GAMEPAD_BUTTON_WEST)},
+	Binding{Action::MenuTriangle, key(SDL_SCANCODE_S)},
+	Binding{Action::MenuTriangle, button(SDL_GAMEPAD_BUTTON_NORTH)},
+	Binding{Action::MenuL, key(SDL_SCANCODE_Q)},
+	Binding{Action::MenuL, button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)},
+	Binding{Action::MenuR, key(SDL_SCANCODE_W)},
+	Binding{Action::MenuR, button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)},
+	Binding{Action::MenuStart, key(SDL_SCANCODE_SPACE)},
+	Binding{Action::MenuStart, button(SDL_GAMEPAD_BUTTON_START)},
+	Binding{Action::MenuSelect, key(SDL_SCANCODE_TAB)},
+	Binding{Action::MenuSelect, button(SDL_GAMEPAD_BUTTON_BACK)},
+	Binding{Action::MenuRestart, key(SDL_SCANCODE_R)},
+};
+
 std::vector<Binding> rowsOf(Scheme scheme) {
+	if (scheme == Scheme::Menus) {
+		return {kMenuRows.begin(), kMenuRows.end()};
+	}
 	std::vector<Binding> out;
 	for (const Row &row : kRows) {
 		if (!row.only || *row.only == scheme) {
@@ -118,13 +159,14 @@ std::vector<Binding> rowsOf(Scheme scheme) {
 }
 
 // For files, so these stay as they are. In the order of Action.
-constexpr std::array<std::string_view, 39> kFileNames{
+constexpr std::array<std::string_view, 52> kFileNames{
 	"move", "forward", "back", "left", "right", "step-left", "step-right", "look", "fire", "lock", "reload", "stance", "look-around", "circle", "mode", "aside", "nearer", "farther",
 	"map", "pause", "help", "hud", "overlay", "picture", "save", "load", "slow", "normal", "fast", "quit",
-	"up", "down", "page-left", "page-right", "choose", "leave", "center", "zoom-out", "zoom-in"};
-static_assert(kFileNames.size() == static_cast<std::size_t>(Action::ZoomIn) + 1);
+	"up", "down", "page-left", "page-right", "choose", "leave", "center", "zoom-out", "zoom-in",
+	"menu-up", "menu-down", "menu-left", "menu-right", "menu-cross", "menu-circle", "menu-square", "menu-triangle", "menu-l", "menu-r", "menu-start", "menu-select", "menu-restart"};
+static_assert(kFileNames.size() == static_cast<std::size_t>(Action::MenuRestart) + 1);
 
-// When an action is asked for: while playing, on pages, or in both.
+// When an action is asked for: while playing, on pages (of the HUD or menus, which never meet in a scheme), or in both.
 enum class Used { Playing, Pages, Both };
 Used usedIn(Action action) { return action < Action::Map ? Used::Playing : action < Action::Up ? Used::Both : Used::Pages; }
 bool together(Action a, Action b) { return usedIn(a) == usedIn(b) || usedIn(a) == Used::Both || usedIn(b) == Used::Both; }
@@ -157,7 +199,7 @@ std::optional<Source> sourceIn(std::string_view text) {
 	return std::nullopt;
 }
 
-std::string_view prefixOf(Scheme scheme) { return scheme == Scheme::Modern ? "modern." : "legacy."; }
+std::string_view prefixOf(Scheme scheme) { return scheme == Scheme::Modern ? "modern." : scheme == Scheme::Legacy ? "legacy." : "menus."; }
 
 constexpr std::size_t kLargestFile = 64 * 1024;
 
@@ -252,7 +294,9 @@ void Layout::reset(Action action, Device device) {
 std::string Layout::write() const {
 	std::string out;
 	const std::string_view prefix = prefixOf(scheme_);
-	out += std::format("{}mouse-speed={}\n{}stick-speed={}\n{}binoculars-speed={}\n", prefix, speeds.mouse, prefix, speeds.stick, prefix, speeds.binoculars);
+	if (scheme_ != Scheme::Menus) {
+		out += std::format("{}mouse-speed={}\n{}stick-speed={}\n{}binoculars-speed={}\n", prefix, speeds.mouse, prefix, speeds.stick, prefix, speeds.binoculars);
+	}
 	for (const Action action : actions()) {
 		if (!changeable(action)) {
 			continue;
@@ -394,6 +438,19 @@ std::string_view nameOf(Action action, Scheme scheme) {
 	case Action::Center: return "Map: to player";
 	case Action::ZoomOut: return "Map: zoom out";
 	case Action::ZoomIn: return "Map: zoom in";
+	case Action::MenuUp: return "Up";
+	case Action::MenuDown: return "Down";
+	case Action::MenuLeft: return "Left";
+	case Action::MenuRight: return "Right";
+	case Action::MenuCross: return "Cross: choose";
+	case Action::MenuCircle: return "Circle: back";
+	case Action::MenuSquare: return "Square";
+	case Action::MenuTriangle: return "Triangle";
+	case Action::MenuL: return "L";
+	case Action::MenuR: return "R";
+	case Action::MenuStart: return "Start";
+	case Action::MenuSelect: return "Select";
+	case Action::MenuRestart: return "Start over";
 	}
 	return {};
 }
