@@ -159,6 +159,7 @@ struct Person {
 	std::uint16_t flinch = 0;  // what a hit has them do, by the number of a clip, or only stand still
 	float flinched = 0;        // for how long
 	float reels = 0;           // and how long they still do
+	Vector blown{};            // dead, and through the air, by what went off: how fast
 	Mind mind{};
 	bool operator==(const Person &) const = default;
 };

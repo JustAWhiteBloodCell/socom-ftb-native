@@ -353,6 +353,50 @@ const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &
 	return fall == arsenal.falls.end() || fall->path.empty() || one.dying >= fall->seconds ? nullptr : &*fall;
 }
 
+// Whom something that went off has killed, away from it, where the disc's clips of that are known.
+void blow(const Arsenal &arsenal, Person &person, const Vector &at) {
+	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	if (person.stance == Stance::Prone || person.restrained || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known)) {
+		return;
+	}
+	const float x = person.position[0] - at[0], z = person.position[2] - at[2], away = std::hypot(x, z), s = std::sin(person.yaw), c = std::cos(person.yaw);
+	const float alongX = away > 0.01f ? x / away : -s, alongZ = away > 0.01f ? z / away : -c;
+	person.blown = {alongX * rules::kBlownAway, rules::kBlownUp, alongZ * rules::kBlownAway};
+	person.death = kBlown[alongX * s + alongZ * c >= 0 ? 0 : 1];
+	person.dying = 0;
+}
+
+// Through the air, and down. Whether they still were.
+bool flies(const Ground &ground, Person &person) {
+	if (person.health > 0 || person.blown == Vector{}) {
+		person.blown = {};
+		return false;
+	}
+	person.dying += rules::kStep;
+	person.blown[1] -= rules::kGravity * rules::kStep;
+	Vector to = plus(person.position, person.blown, rules::kStep);
+	const auto clear = ground.clear(to);
+	to[0] += clear[0];
+	to[2] += clear[1];
+	const auto under = [&] { return ground.support(to[0], to[2], person.position[1] + rules::kClimb); };
+	auto support = under();
+	if (!support) {
+		to[0] = person.position[0];
+		to[2] = person.position[2];
+		support = under();
+	}
+	person.position = to;
+	if (support) {
+		person.position[1] = std::max(to[1], support->feet);
+	}
+	if (!support || (person.blown[1] <= 0 && support->feet >= to[1])) {
+		person.blown = {};
+		person.death = kBlownDown[person.death == kBlown[0] ? 0 : 1];
+		person.dying = 0;
+	}
+	return true;
+}
+
 void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 	if (falls(arsenal, state.player, state.random) != nullptr) {
 		state.player.dying += rules::kStep;
@@ -361,6 +405,9 @@ void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 		person.reels = person.health > 0 ? std::max(person.reels - rules::kStep, 0.0f) : 0;
 		person.flinched = person.reels > 0 ? person.flinched + rules::kStep : 0;
 		person.flinch = person.reels > 0 ? person.flinch : 0;
+		if (flies(ground, person)) {
+			continue;
+		}
 		const Arsenal::Fall *fall = falls(arsenal, person, state.random);
 		if (fall == nullptr) {
 			continue;
@@ -444,7 +491,11 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 	for (Person &person : state.people) {
 		const Arsenal::Body *body = bodyOf(arsenal, person);
 		if (body != nullptr && there(arsenal, state.player, person)) {
+			const bool lived = person.health > 0;
 			hurtByBlast(ground, grenade, *body, person, one.position, state.random);
+			if (lived && person.health <= 0) {
+				blow(arsenal, person, one.position);
+			}
 		}
 	}
 	hurtByBlast(ground, grenade, arsenal.player, state.player, one.position, state.random);

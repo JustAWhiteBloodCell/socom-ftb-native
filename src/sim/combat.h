@@ -65,6 +65,9 @@ inline constexpr std::array<std::uint16_t, 1> kFallsOfLimb{367};
 inline constexpr std::array<std::uint16_t, 4> kFallsCrouching{370, 371, 372, 384};
 inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 399};
 
+// Blown through the air by what went off, the way they face or not, and then on the ground.
+inline constexpr std::array<std::uint16_t, 2> kBlown{122, 125}, kBlownDown{123, 126};
+
 // Those that hits on heads and limbs have people do who stand.
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 // Of whom a grenade dazzles.

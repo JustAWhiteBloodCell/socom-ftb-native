@@ -226,6 +226,7 @@ behind walls from the player; another one is put 40 units from the player where 
 | In a fight it crouches (stance 2 of 618; clips 8, 75, 76 and 221, pelvis 5 to 6 up) but runs upright (clip 223, pelvis 11 up, stance 2 all the same): of 1071 samples of kind 11 in the third, fourth and eighth mission 18 had another stance, of 592 of kinds 25 and 28 six. Before it notices anybody it stands; clip 72, 0.65 s, is between. That half of them do so at a place, as was read from the routine before, is not what is seen | one-off, scripts not kept |
 | It has a magazine: in the second mission one of 100 rounds, which go down by one a shot and are 100 again at once when none is left; the next shot is 1.6 s later, twice. Its three magazines stay three. Seen at two others: clip 128 (crouching) in the place of its own, and 135 over those of going | one-off, scripts not kept |
 | What makes it throw is unknown, and who in other missions lacks flag 8 | unknown |
+| Grenades: 15 types of the 14 missions' people have a fragmentation grenade (B6A2F3FB or another) in their items, four of them the named ones of the eighth mission; one to three people of each. Of seven enemies that have one, in the second and third mission, put 40 to 110 from the player, five runs lasted 30 s: none had a clip of throwing (143, 157 to 161). Little to go by | one-off, scripts not kept |
 
 ## The teammate
 

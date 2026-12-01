@@ -98,7 +98,7 @@ torso's points over its whole.
 | They are moved by the track of the clip's root, as they face, as far as walls let them: 383, 375, 376 and 377 as far as the track says, 13 to 18 units, and those that go back not, with a wall behind them | one-off, 38 |
 | Killed by the script command, standing and not hit before: 367 20 times, 399 18, 398 12, 394 10, 383 and 368 5 each, 388 never, so they are not as likely as each other then | one-off, 70 |
 | Crouching, hit before and then killed by that command: one of 370 (11), 371 (10), 372 (24) and 384 (15) | one-off, 60 of 60 |
-| Who lies, is in water or killed by something that goes off, and what becomes of the weapon | not looked at |
+| Who lies, is in water, and what becomes of the weapon | not looked at |
 
 In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever they are. Who crouches has one of their four, as likely as each other, and who lies stays so.
 
@@ -154,7 +154,9 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | Mark 141 (no blast, radius 150 and 2 s in its record): no points are lost. The player's picture is all white when it goes off 10 to 90 away before them, for 2.6, 1.9, 1.6 and 1.2 s at 10, 30, 60 and 90; at 120 for 0.3 s; it fades until about 4.4 s; at 160 nothing. Looking away less than half of it | one-off, 12 throws |
 | Enemies: two in cover 60 away, at a guess 30 from it, went through stance 43 and clip 201 and stood in 202, as who gives up, for good; of those put 8 to 50 beside it, all six played 292 (cowering) after 72, lying low for 4 s and more; another gave up | one-off; a second run put most of them where nothing happened, and was not used |
 | Word 1B8 of its ammunition is not 0, of the other grenades 0 but for the stinger's | one-off, static |
-| A death by an M67 plays 125 and then 126, falling and landing backwards | one-off |
+| Who is killed by an M67 goes through the air: in the stance 25, at 95 a second along the ground (92 to 99 of those with room, whatever the distance), away from where it went off as far as can be told, for about 0.4 s, up to 4.5; a fit of five heights gives 232 to 245 a second each second, which is the player's fall, and 44 to 48 upwards at first. Walls stop them, or they go on along them. One that went past a place that was lower or higher had 120, 145 or 357 in the fit. The facing stays | one-off, 10 deaths of one enemy, script not kept |
+| Clip 122 if they go the way they face, then 123 on the ground; 125 backwards, then 126 | one-off, 8 and 2 |
+| In the engine so, for other people, who do not lie and are not restrained; the player falls as by a shot, and so do those that charges, satchels and scripts kill | ours |
 | M7-A3: the cloud is seen some seconds after it goes off and for more than 12 s. An enemy in it plays 270, as who coughs, from 1.6 to 1.9 s after they were there, for 3.6 to 4.4 s, stands, and gives up (43, 201, 202), 5 of 5, at 0 to 70 from where it fell; they lose no points. The player in it lost none and stood as before | one-off, seventh mission |
 | What smoke and the stinger do, how far gas works, whether walls stop fragments, airstrikes and supply drops (called from the binoculars) | unknown |
 

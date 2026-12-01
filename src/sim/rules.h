@@ -166,6 +166,7 @@ inline constexpr std::array<float, 3> kLookedFrom{15.6f, 8.95f, 6};
 inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours
 
 // Grenades.
+inline constexpr float kBlownAway = 95, kBlownUp = 46;
 inline constexpr float kDrop = 98, kFuse = 2.55f, kFuseMore = 0.05f, kLeastBlast = 0.01f;
 struct Throw {
 	float held, speed;

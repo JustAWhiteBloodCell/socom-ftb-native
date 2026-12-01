@@ -408,6 +408,35 @@ void testGrenades() {
 		return sum / 40;
 	};
 	check(lost(15, ground) > 0.99f, "near by it kills");
+	const auto blown = [&](float yaw, bool known, int count) {
+		Arsenal with = arsenal;
+		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1]}) {
+			if (known) {
+				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
+			}
+		}
+		State one = scene(ground, with, 500);
+		one.player.position = {0, 0, -1000};
+		Person weak;
+		weak.type = kEnemy;
+		weak.asleep = false;
+		weak.position = {10, 0, 100};
+		weak.yaw = yaw;
+		weak.parts = with.bodies.at(kEnemy).whole;
+		one.people = {weak};
+		one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
+		float high = 0;
+		for (int i = 0; i < count; ++i) {
+			step(ground, with, one, {});
+			high = std::max(high, one.people[0].position[1]);
+		}
+		check(!known || count < 20 || (high > 4 && high < 5), "up by 4.5");
+		return one.people[0];
+	};
+	check(blown(rules::kHalfTurn / 2, true, 12).death == kBlown[0] && blown(-rules::kHalfTurn / 2, true, 12).death == kBlown[1], "blown away, ahead or backwards");
+	Person down = blown(0.5f, true, 100);
+	check(down.blown == Vector{} && down.death == kBlownDown[0] && std::abs(down.position[0] - 47) < 3 && down.position[1] == 0 && close(down.position[2], 100, 0.5f), "and lies 37 from there: " + std::to_string(down.position[0]));
+	check(blown(0.5f, false, 100).position[0] == 10, "not where the clips are not known");
 	const float near = lost(45, ground), far = lost(90, ground);
 	check(near > far + 0.1f && far > 0.4f, "farther away less: " + std::to_string(near) + " " + std::to_string(far));
 	check(lost(112, ground) == 0, "too far");
