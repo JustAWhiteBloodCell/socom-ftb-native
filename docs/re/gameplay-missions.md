@@ -373,7 +373,8 @@ with the script command and the player was kept alive and put from place to plac
 | The teammate, some 200 away, went down, and then the mission had failed for that | one-off, seen |
 | A drop: the armory opens over the picture 16 to 18 s after the call, though the player was 200 from the target; there is a crate (a node), and a use in ACTN for it | one-off, seen; the crate was not looked at |
 | Nowhere in HEROIN_COMPLEX: all its cells have bit 26, 49,008 of 49,016 | static |
-| How strikes are refused in other ways, whether bought ones add up, and what weather does | unknown |
+| Bought ones are what a mission begins with, 3 of 3; what comes of them afterwards is in [ui-missions.md](ui-missions.md) | one-off |
+| How strikes are refused in other ways, and what weather does | unknown |
 
 In the engine: strikes, not drops. Where those with a path of their own land is within 80 of the target, as even as by chance (ours), and what a bomb does to whom is by the rule of grenades with its own radius (ours).
 All 14 missions have their script fire in it: 86 times from 6.0 s on with kind 1, 18 times from 1.6 s with kind 4, 10 times from 4.6 s with kind 3, and 18 from 4.6 s with kind 2, where the game's first were dead at 5.7 s. The sky is asked of the first map of cells only.
