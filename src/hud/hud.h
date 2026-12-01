@@ -112,6 +112,7 @@ struct State {
 	int closing = 0;       // for how many frames it has been on its way there, or 0
 	std::vector<std::uint32_t> heard;  // sounds its movies have asked for, until who plays them takes them away
 	float spread = kRest;  // of the reticle
+	float pictured = 0;    // how long what is in the hands is still shown over the ammunition
 	bool operator==(const State &) const = default;
 };
 
@@ -138,6 +139,13 @@ public:
 		std::optional<std::array<std::uint8_t, 4>> color;  // in place of its own
 	};
 	[[nodiscard]] static std::vector<Piece> pieces(const State &state);
+	// Where the picture of one of the things carried is, from the eye, and how large. docs/re/ui-hud.md
+	struct Picture {
+		std::size_t item = 0;
+		std::array<float, 3> at{};
+		float scale = 1;
+	};
+	[[nodiscard]] static std::vector<Picture> pictures(const State &state);
 
 private:
 	Hud() = default;

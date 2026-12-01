@@ -120,6 +120,12 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level, bool second = false);
 	// A weapon or grenade alone, by its name.
 	[[nodiscard]] std::expected<Asset, Error> item(const std::string &level, std::uint32_t name);
+	// Something that the player of a mission carries, by the text that it is called by, with what they have on it, as pictures of it show it: each alone and where it is.
+	struct Pictured {
+		Asset asset;
+		formats::node::Matrix place{};
+	};
+	[[nodiscard]] std::expected<std::vector<Pictured>, Error> pictured(const std::string &level, std::uint32_t text);
 	// The same for one of its other characters, by the name of their type.
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
 	// The type of the player's teammate.

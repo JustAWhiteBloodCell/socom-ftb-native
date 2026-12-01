@@ -62,6 +62,8 @@ public:
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();
 
+	// Has pictures of what is carried, where the disc has them. Before prepare.
+	void picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal);
 	// For a renderer, which must not go before what is made.
 	[[nodiscard]] std::expected<void, render::Error> prepare(render::Renderer &renderer);
 	// Before that renderer goes.
@@ -107,6 +109,7 @@ private:
 	std::string failed_;
 	std::map<std::string, std::string> down_, lost_;  // what is said of someone, by their callsign
 	std::map<hud::Hud::Piece::What, Model> models_;
+	std::array<std::vector<Model>, 6> pictures_;  // of the items
 	std::optional<Screen> screen_;
 };
 

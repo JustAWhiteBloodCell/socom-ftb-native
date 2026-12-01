@@ -289,6 +289,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return fail(view.error());
 		}
 		hud = std::move(*view);
+		hud->picture(library, *levelFile, arsenal);
 	}
 	apps::Character character(library, std::move(*person));
 	// With the second weapon, and what can be thrown: only if they are on the disc.

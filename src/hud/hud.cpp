@@ -14,6 +14,7 @@ namespace {
 // Of pages, and of the other views of playing, from the lowest.
 const std::array<std::vector<std::string_view>, 7> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}, {"weaponinfobox", "spinfobox", "weaponselection"}, {"scopes"}, {"scopes", "weaponinfobox"}}};
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
+constexpr float kPictured = 6.25f;  // seconds after the wheel, by what was seen within 0.5
 constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kClick = 0.25f;  // of a second, for each click of a wheel; ours
 // What movies are told that something is new, by what it is.
@@ -342,6 +343,7 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 		}
 	}
 	state.facts = facts;
+	state.pictured = facts.view == View::Wheel ? kPictured : std::max(state.pictured - 1 / kRate, 0.0f);
 	if (state.page == Page::Map) {
 		MapView &map = state.map;
 		map.scale = std::clamp(map.scale + (static_cast<float>(buttons.zoomIn) - static_cast<float>(buttons.zoomOut)) * kZoom / kRate + buttons.wheel * kZoom * kClick, kSmallest, kLargest);
@@ -381,6 +383,26 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 		players[i].act(movie.state, (state.page == Page::Pause || state.page == Page::Team ? buttons.pressed : 0) | (movie.events.empty() ? 0 : static_cast<std::uint32_t>(ui::kEvent)), host);
 		// What it does not listen to.
 		movie.events.clear();
+	}
+	return out;
+}
+
+std::vector<Hud::Picture> Hud::pictures(const State &state) {
+	// In the order of the items: the weapons, cross, circle, square and triangle.
+	static constexpr std::array<Picture, 6> kOnWheel{{{0, {-11.75f, 2.75f, -35}, 0.68f}, {1, {10.5f, 2.75f, -35}, 0.68f}, {2, {0, -6.3f, -35}, 1}, {3, {11.5f, -2.75f, -35}, 1}, {4, {-11.5f, -2.75f, -35}, 1}, {5, {0, 6.5f, -35}, 1}}};
+	static constexpr std::array<float, 3> kInHands{-20, -8.75f, -39};
+	std::vector<Picture> out;
+	if (state.page != Page::Playing) {
+		return out;
+	}
+	for (const Picture &one : kOnWheel) {
+		if (state.facts.view == View::Wheel && state.facts.items[one.item].there) {
+			out.push_back(one);
+		}
+	}
+	const auto held = static_cast<std::size_t>(std::max(state.facts.inHands, 0));
+	if ((state.facts.view == View::Wheel || (state.facts.view == View::Usual && state.pictured > 0)) && held < state.facts.items.size() && state.facts.items[held].there) {
+		out.push_back({held, kInHands, 1});
 	}
 	return out;
 }

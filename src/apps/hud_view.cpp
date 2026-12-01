@@ -440,6 +440,11 @@ void HudView::release() {
 	for (auto &[what, model] : models_) {
 		model.drawable.reset();
 	}
+	for (std::vector<Model> &parts : pictures_) {
+		for (Model &model : parts) {
+			model.drawable.reset();
+		}
+	}
 }
 
 std::expected<void, render::Error> HudView::prepare(render::Renderer &renderer) {
@@ -456,7 +461,28 @@ std::expected<void, render::Error> HudView::prepare(render::Renderer &renderer) 
 		}
 		model.drawable = std::move(*made);
 	}
+	for (std::vector<Model> &parts : pictures_) {
+		for (Model &model : parts) {
+			auto made = Drawable::make(renderer, model.asset);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			model.drawable = std::move(*made);
+		}
+	}
 	return {};
+}
+
+void HudView::picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal) {
+	const std::array<std::uint32_t, 6> texts{arsenal.weapon ? arsenal.weapon->text : 0, arsenal.second ? arsenal.second->text : 0, arsenal.grenades[0].text, arsenal.grenades[1].text, arsenal.medkitText, kBinoculars};
+	for (std::size_t i = 0; i < texts.size(); ++i) {
+		pictures_[i].clear();
+		if (auto parts = texts[i] != 0 ? library.pictured(level, texts[i]) : std::unexpected(assets::Error{})) {
+			for (assets::Library::Pictured &part : *parts) {
+				pictures_[i].push_back({std::move(part.asset), part.place, {}});
+			}
+		}
+	}
 }
 
 void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
@@ -537,6 +563,44 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 	}
 	if (!map) {
 		flatDraws(draws_);
+	}
+	for (const hud::Hud::Picture &picture : map ? std::vector<hud::Hud::Picture>{} : hud::Hud::pictures(state_)) {
+		for (const Model &model : pictures_[picture.item]) {
+			if (!model.drawable) {
+				continue;
+			}
+			std::vector<render::Vertex> flat = model.drawable->vertices;
+			for (render::Vertex &v : flat) {
+				std::array<float, 3> at{};
+				for (std::size_t k = 0; k < 3; ++k) {
+					at[k] = picture.at[k] + picture.scale * (v.position[0] * model.place[k] + v.position[1] * model.place[4 + k] + v.position[2] * model.place[8 + k] + model.place[12 + k]);
+				}
+				const float far = std::max(-at[2], 1.0f);
+				// Not lit.
+				v.position = {at[0] * kAcross / far, -at[1] * kUpward / far, 0};
+				v.color = {255, 255, 255, 255};
+			}
+			// Nothing is behind anything else there, so what faces away is left out here.
+			std::vector<std::uint32_t> seen;
+			std::vector<render::Batch> drawn = model.drawable->batches;
+			const std::vector<std::uint32_t> &order = model.asset.model.indices;
+			for (render::Batch &batch : drawn) {
+				const auto first = static_cast<std::uint32_t>(seen.size());
+				for (std::size_t i = batch.first; i + 2 < batch.first + batch.count && i + 2 < order.size(); i += 3) {
+					const auto &p = flat[order[i]].position, &q = flat[order[i + 1]].position, &r = flat[order[i + 2]].position;
+					if (!batch.material.hideClockwise || (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0) {
+						seen.insert(seen.end(), order.begin() + static_cast<std::ptrdiff_t>(i), order.begin() + static_cast<std::ptrdiff_t>(i) + 3);
+					}
+				}
+				batch.first = first;
+				batch.count = static_cast<std::uint32_t>(seen.size()) - first;
+				batch.material.flat = true;
+				batch.material.writeDepth = false;
+				batch.material.fogged = false;
+				batch.material.hideClockwise = false;
+			}
+			append(flat, seen, drawn);
+		}
 	}
 	if (state_.page == hud::Page::Playing || state_.page == hud::Page::Team) {
 		if (toldFor_ > 0) {

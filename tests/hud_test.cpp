@@ -190,6 +190,37 @@ void testViews() {
 	(void)made->step(state, facts);
 	check(state.movies.size() == 3 && variable("hudWeaponSel_primaryWeaponName") == "ONE" && variable("hudWeaponSel_secAmmoCount") == "3/4" && variable("hudWeaponSel_equip1Name") == "SQUARE" && variable("hudWeaponSel_e2AmmoCount") == "x5", "the wheel");
 	check(variable("hudWeaponSel_e3Enabled") == "1" && variable("hudWeaponSel_current") == "1" && variable("hudWeaponSel_primMode") == "3" && variable("hudWeaponSel_mp") == "0", "and what is in the hands");
+	// Pictures of the items, and of what is in the hands also for a while after.
+	facts.items[3].there = false;
+	(void)made->step(state, facts);
+	const auto pictured = [&] {
+		std::vector<std::size_t> out;
+		for (const Hud::Picture &one : Hud::pictures(state)) {
+			out.push_back(one.item);
+			check(one.at[2] < -30 && one.scale > 0.5f, "before the eye");
+		}
+		return out;
+	};
+	check(pictured() == std::vector<std::size_t>{0, 1, 2, 4, 5, 1}, "what there is, and what is in the hands");
+	facts.view = hud::View::Usual;
+	(void)made->step(state, facts);
+	check(pictured() == std::vector<std::size_t>{1}, "that stays");
+	for (int i = 0; i < 360; ++i) {
+		(void)made->step(state, facts);
+	}
+	check(pictured().size() == 1, "for some 6 s");
+	for (int i = 0; i < 20; ++i) {
+		(void)made->step(state, facts);
+	}
+	check(pictured().empty(), "and goes");
+	facts.inHands = -1;
+	facts.view = hud::View::Wheel;
+	(void)made->step(state, facts);
+	facts.inHands = 99;
+	(void)made->step(state, facts);
+	check(pictured().size() == 5, "nothing that is not there");
+	facts.inHands = 1;
+	facts.items[3].there = true;
 	facts.view = hud::View::Scopes;
 	facts.zoom = 6;
 	facts.range = "12.5m";
