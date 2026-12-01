@@ -19,7 +19,9 @@
 #include "scenery.h"
 #include "sounds.h"
 #include "platform/controls.h"
+#include "platform/controls_page.h"
 #include "platform/window.h"
+#include "user/directories.h"
 #include "render/phases.h"
 #include "formats/names.h"
 #include "sim/action.h"
@@ -47,7 +49,8 @@ const char *const kUsage =
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
 	"  --controls: modern, as it is without, goes with W A S D or the left stick and looks with the mouse or the right one. legacy is as on a PSP.\n"
-	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use. Escape quits.\n"
+	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use, where they and the speeds of looking can be changed. Escape quits.\n"
+	"  What is changed is kept in controls.conf of the data directory, on Linux ~/.local/share/socom-me.\n"
 	"  A tap of the button to act restrains, plants a charge or picks up what is in front of the player; held, it reloads. The one for the mode, held, opens the wheel.\n"
 	"  --overlay starts with the details on, --no-hud is without the HUD, --no-sound keeps quiet, --page map|pause|team|controls shows one in the picture.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
@@ -88,6 +91,17 @@ std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
 // Other things that are drawn as people are: keys among the types.
 constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
 constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
+// How many pixels of the PSP's screen the mouse of an event goes for each of its own.
+float mouseScale(const SDL_Event &event) {
+	int width = 0, height = 0;
+	SDL_Window *window = SDL_GetWindowFromEvent(&event);
+	if (window == nullptr || !SDL_GetWindowSize(window, &width, &height)) {
+		return 1;
+	}
+	const std::int32_t drawn = platform::letterbox({static_cast<std::uint32_t>(std::max(width, 0)), static_cast<std::uint32_t>(std::max(height, 0))}).width;
+	return drawn > 0 ? static_cast<float>(render::kPspScreen.width) / static_cast<float>(drawn) : 1;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -632,7 +646,8 @@ int main(int argc, char **argv) {
 			scenery->cover(*hud);
 		}
 		if (showControls) {
-			scenery->cover(apps::layOut(platform::help(scheme, platform::Device::Keyboard)));
+			platform::Layout usual(scheme);
+			scenery->cover(apps::layOut(platform::ControlsPage(usual).lines(platform::Device::Keyboard)));
 		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts(**device, *renderer, camera, 1, std::nullopt))));
 		}
@@ -657,7 +672,9 @@ int main(int argc, char **argv) {
 	if (!window) {
 		return fail(window.error().message);
 	}
-	auto controls = platform::Controls::create(scheme);
+	const auto kept = user::dataDirectory();
+	const auto controlsFile = kept ? std::optional(*kept / "controls.conf") : std::nullopt;
+	auto controls = platform::Controls::create(controlsFile ? platform::readLayout(*controlsFile, scheme) : platform::Layout(scheme));
 	if (!controls) {
 		return fail(std::string("no gamepads: ") + SDL_GetError());
 	}
@@ -691,8 +708,19 @@ int main(int argc, char **argv) {
 	float speed = 1, owed = 0;
 	// The controls, which the game waits for, and for a while how to see them.
 	bool helping = false, hinted = false;
+	platform::ControlsPage controlsPage(controls->layout());
+	const auto closeControls = [&] {
+		helping = false;
+		if (controlsPage.takeChanged()) {
+			const std::string problem = controlsFile ? platform::writeLayout(*controlsFile, controls->layout()) : "no directory: set XDG_DATA_HOME or HOME, or on Windows LOCALAPPDATA";
+			if (!problem.empty()) {
+				std::fprintf(stderr, "the controls are not kept: %s\n", problem.c_str());
+			}
+		}
+	};
 	constexpr std::uint64_t kHint = 8'000'000'000;
 	apps::HudInput pages;
+	bool wasPlaying = true;
 	std::uint64_t before = SDL_GetTicksNS();
 	const std::uint64_t begun = before;
 	// How many pictures were shown in the last half second.
@@ -703,19 +731,29 @@ int main(int argc, char **argv) {
 		bool again = false;
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
-			controls->handle(event);
+			const auto actions = controls->handle(event);
 			if (event.type == SDL_EVENT_QUIT) {
+				if (helping) {
+					closeControls();
+				}
 				return 0;
 			}
-			for (const platform::Action action : platform::actionsOf(scheme, event)) {
-				if (action == platform::Action::Help || (helping && action == platform::Action::Quit)) {
-					helping = !helping;
-					hinted = true;
-					continue;
+			if (helping) {
+				if (controlsPage.handle(event) == platform::ControlsPage::Result::Closed) {
+					closeControls();
 				}
-				if (!helping) {
-					pages.press(action);
+				continue;
+			}
+			if (hud) {
+				pages.mouse(event, hud->page(), mouseScale(event));
+			}
+			for (const platform::Action action : actions) {
+				if (action == platform::Action::Help) {
+					helping = hinted = true;
+					controlsPage.show(controls->device());
+					break;
 				}
+				pages.press(action);
 				switch (action) {
 				case platform::Action::Quit: return 0;
 				case platform::Action::Overlay: overlay = !overlay; break;
@@ -771,12 +809,16 @@ int main(int argc, char **argv) {
 		// After a long pause, as of a window that is moved, it does not catch up.
 		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
 		before = now;
+		const bool playing = !hud || hud->page() == hud::Page::Playing;
+		wasPlaying = wasPlaying && playing && !helping;
+		controls->steady(state.player.binoculars);
+		controls->aim(playing);
 		controls->capture(!helping && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
 		if (helping) {
 			owed = 0;
 		}
 		if (hud && hud->page() == hud::Page::Playing) {
-			(void)pages.read(controls->held());
+			(void)pages.read(controls->layout(), controls->held());
 			if (pages.takePause()) {
 				hud->show(hud::Page::Pause);
 			} else if (pages.takeMap()) {
@@ -791,6 +833,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
+			wasPlaying = wasPlaying && (!hud || hud->page() == hud::Page::Playing);
 			// The team menu takes the buttons, and the mission goes on. It waits while another page is there.
 			if (hud && hud->page() == hud::Page::Team) {
 				const sim::Input all = controls->read();
@@ -800,7 +843,7 @@ int main(int argc, char **argv) {
 				input.twoSticks = all.twoSticks;
 				input.lookX = all.lookX;
 				input.lookY = all.lookY;
-				menu = pages.read(controls->held());
+				menu = pages.read(controls->layout(), controls->held());
 				advance(input);
 				menu = {};
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
@@ -813,10 +856,14 @@ int main(int argc, char **argv) {
 				continue;
 			}
 			if (!hud || hud->page() == hud::Page::Playing) {
+				// What was pressed on a page is not for what comes after it.
+				if (!std::exchange(wasPlaying, true)) {
+					controls->forget();
+				}
 				advance(controls->read());
 				continue;
 			}
-			look(pages.read(controls->held()));
+			look(pages.read(controls->layout(), controls->held()));
 			const auto choice = hud ? hud->takeChoice() : std::nullopt;
 			if (choice == apps::HudView::Choice::Abort) {
 				return 0;
@@ -886,11 +933,11 @@ int main(int argc, char **argv) {
 			scenery->cover(*hud);
 		}
 		if (helping) {
-			scenery->cover(apps::layOut(platform::help(scheme, controls->device())));
+			scenery->cover(apps::layOut(controlsPage.lines()));
 		} else if (overlay) {
 			scenery->cover(apps::layOut(apps::describe(facts((*window)->device(), *renderer, camera, speed, rate))));
 		} else if (!hinted && now - begun < kHint) {
-			scenery->cover(apps::layOut({platform::hint(scheme, controls->device())}));
+			scenery->cover(apps::layOut({platform::hint(controls->layout(), controls->device())}));
 		}
 		render::lap(measured, "hud");
 		if (auto done = (*window)->present(*renderer, scenery->scene(seen, clear(), fog(), measured)); !done) {

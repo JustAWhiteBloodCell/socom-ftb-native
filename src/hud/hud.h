@@ -42,6 +42,9 @@ struct Buttons {
 	std::uint32_t pressed = 0;  // of ui::Pressed
 	float right = 0, down = 0;
 	bool zoomIn = false, zoomOut = false;
+	// Not of the game: a mouse that drags the map, in pixels of the PSP's screen, and its wheel, up to zoom in.
+	std::array<float, 2> dragged{};
+	float wheel = 0;
 };
 
 // Whom the reticle is on.

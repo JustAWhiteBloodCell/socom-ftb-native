@@ -7,6 +7,7 @@
 #include "../src/apps/hud_input.h"
 #include "../src/apps/overlay.h"
 #include "platform/bindings.h"
+#include "platform/controls_page.h"
 
 using namespace socom;
 using platform::Action;
@@ -109,20 +110,21 @@ void testModern() {
 
 void testTable() {
 	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
+		platform::Layout layout(scheme);
 		std::set<Action> all;
-		for (const platform::Binding &one : platform::bindings(scheme)) {
+		for (const platform::Binding &one : layout.rows()) {
 			all.insert(one.action);
 			check(!platform::nameOf(one.action, scheme).empty() && platform::nameOf(one.action, scheme).size() <= 17 && !platform::nameOf(one.source).empty(), "named");
 		}
 		for (const Device device : {Device::Keyboard, Device::Gamepad}) {
-			const auto lines = platform::help(scheme, device);
+			const auto lines = platform::ControlsPage(layout).lines(device);
 			check(lines.size() <= 28 && std::ranges::all_of(lines, [](const std::string &line) { return line.size() <= 76; }), "the help fits");
 			std::string text;
 			for (const std::string &line : lines) {
 				text += line + "\n";
 				check(std::ranges::all_of(line, [](char c) { return apps::signOf(c) != apps::signOf('\x01'); }), "each letter has its sign: " + line);
 			}
-			for (const platform::Binding &one : platform::bindings(scheme)) {
+			for (const platform::Binding &one : layout.rows()) {
 				if (one.source.device() == device) {
 					check(text.contains(platform::nameOf(one.action, scheme)), "told: " + std::string(platform::nameOf(one.action, scheme)));
 				}
@@ -152,9 +154,9 @@ void testPages() {
 	event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
 	event.gbutton.button = SDL_GAMEPAD_BUTTON_EAST;
 	press();
-	check(pages.takeTeam() && pages.read({}).pressed == ui::kCircle && pages.read({}).pressed == 0, "one button, two things");
-	const auto moved = pages.read(keys({SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_E}));
-	check(moved.right == -1 && moved.down == 1 && moved.zoomIn && !moved.zoomOut && pages.read(keys({SDL_SCANCODE_DOWN})).down == 0, "the map moves");
+	check(pages.takeTeam() && pages.read(Scheme::Modern, {}).pressed == ui::kCircle && pages.read(Scheme::Modern, {}).pressed == 0, "one button, two things");
+	const auto moved = pages.read(Scheme::Modern, keys({SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_E}));
+	check(moved.right == -1 && moved.down == 1 && moved.zoomIn && !moved.zoomOut && pages.read(Scheme::Modern, keys({SDL_SCANCODE_DOWN})).down == 0, "the map moves");
 	event = {};
 	check(platform::actionsOf(Scheme::Modern, event).empty(), "other events");
 }

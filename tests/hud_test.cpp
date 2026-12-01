@@ -225,6 +225,14 @@ void testPages() {
 	check(near(state.map.centre[0], 100 + 457.5f, 1) && near(state.map.centre[1], 200 - 228.8f, 1), "moved");
 	go({.pressed = ui::kSquare});
 	check(near(state.map.centre[0], 100) && near(state.map.centre[1], 200), "back to the player");
+	go({.dragged = {20, -10}});
+	check(near(state.map.centre[0], 0) && near(state.map.centre[1], 250), "dragged with the mouse, so far on the screen");
+	go({.wheel = 2});
+	check(near(state.map.scale, 0.25f), "nearer by the wheel");
+	go({.wheel = -100});
+	check(near(state.map.scale, hud::kSmallest), "farther, at most");
+	state.map.scale = 0.2f;
+	go({.pressed = ui::kSquare});
 	check(variable("pressed") == "none", "the map's movie hears of no buttons");
 	const auto there = Hud::pieces(state);
 	check(there.size() == 2 && there[0].what == Piece::What::MapView && near((*there[1].at)[0], 350) && near((*there[1].at)[1], 152) && near(there[0].turn, 3.14159f + facts.yaw), "signs of the map");

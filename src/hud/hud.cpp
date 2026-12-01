@@ -13,6 +13,7 @@ namespace {
 const std::array<std::vector<std::string_view>, 4> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}}};  // of pages, from the lowest
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
 constexpr float kPan = 183, kZoom = 0.1f;
+constexpr float kClick = 0.25f;  // of a second, for each click of a wheel; ours
 // What movies are told that something is new, by what it is.
 // Units of the reticle for a degree. Frames a second.
 constexpr float kWider = 2, kRate = 60;
@@ -242,9 +243,9 @@ std::expected<std::vector<ui::Draw>, ui::Error> Hud::step(State &state, const Fa
 	state.facts = facts;
 	if (state.page == Page::Map) {
 		MapView &map = state.map;
-		map.scale = std::clamp(map.scale + (static_cast<float>(buttons.zoomIn) - static_cast<float>(buttons.zoomOut)) * kZoom / kRate, kSmallest, kLargest);
-		map.centre[0] += buttons.right * kPan / kRate / map.scale;
-		map.centre[1] += buttons.down * kPan / kRate / map.scale;
+		map.scale = std::clamp(map.scale + (static_cast<float>(buttons.zoomIn) - static_cast<float>(buttons.zoomOut)) * kZoom / kRate + buttons.wheel * kZoom * kClick, kSmallest, kLargest);
+		map.centre[0] += (buttons.right * kPan / kRate - buttons.dragged[0]) / map.scale;
+		map.centre[1] += (buttons.down * kPan / kRate - buttons.dragged[1]) / map.scale;
 		if ((buttons.pressed & ui::kSquare) != 0) {
 			map.centre = facts.at;
 		}

@@ -265,7 +265,7 @@ if(TARGET OpenGL::EGL)
 	target_link_libraries(socom_render PRIVATE OpenGL::EGL)
 endif()
 
-add_library(socom_platform STATIC src/platform/bindings.cpp src/platform/controls.cpp src/platform/letterbox.cpp src/platform/window.cpp
+add_library(socom_platform STATIC src/platform/bindings.cpp src/platform/controls.cpp src/platform/controls_page.cpp src/platform/letterbox.cpp src/platform/window.cpp
 	src/platform/window_vulkan.cpp)
 if(SOCOM_OPENGL)
 	target_sources(socom_platform PRIVATE src/platform/window_gl.cpp)
@@ -327,10 +327,13 @@ add_test(NAME effects COMMAND effects_test)
 add_executable(bindings_test tests/bindings_test.cpp src/apps/hud_input.cpp)
 target_link_libraries(bindings_test PRIVATE socom_play_parts socom_platform)
 add_test(NAME bindings COMMAND bindings_test)
+add_executable(controls_test tests/controls_test.cpp src/apps/hud_input.cpp)
+target_link_libraries(controls_test PRIVATE socom_play_parts socom_platform)
+add_test(NAME controls COMMAND controls_test)
 
 add_executable(socom_play src/apps/socom_play.cpp)
 target_sources(socom_play PRIVATE src/apps/hud_input.cpp src/apps/sounds.cpp)
-target_link_libraries(socom_play PRIVATE socom_audio_output socom_play_parts socom_overrides socom_platform)
+target_link_libraries(socom_play PRIVATE socom_audio_output socom_play_parts socom_overrides socom_platform socom_user)
 # Menus run it.
 add_dependencies(socom_menu socom_play)
 add_executable(sim_run src/apps/sim_run.cpp)

@@ -1,0 +1,449 @@
+// Keys, mouse and a gamepad, through SDL as far as it goes without a desktop, and the player's own bindings.
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "../src/apps/hud_input.h"
+#include "platform/controls.h"
+#include "platform/controls_page.h"
+
+using namespace socom;
+using platform::Action;
+using platform::ControlsPage;
+using platform::Device;
+using platform::Held;
+using platform::Layout;
+using platform::Look;
+using platform::Scheme;
+using platform::Source;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+constexpr Source key(SDL_Scancode code) { return {Source::Kind::Key, code}; }
+constexpr Source click(int button) { return {Source::Kind::MouseButton, button}; }
+constexpr Source pad(SDL_GamepadButton code) { return {Source::Kind::Button, code}; }
+
+SDL_Event keyEvent(SDL_Scancode code, bool down) {
+	SDL_Event out{};
+	out.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+	out.key.scancode = code;
+	out.key.down = down;
+	return out;
+}
+
+SDL_Event clickEvent(Uint8 button, bool down) {
+	SDL_Event out{};
+	out.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+	out.button.button = button;
+	out.button.down = down;
+	return out;
+}
+
+SDL_Event motionEvent(float right, float down, SDL_MouseButtonFlags buttons = 0) {
+	SDL_Event out{};
+	out.type = SDL_EVENT_MOUSE_MOTION;
+	out.motion.xrel = right;
+	out.motion.yrel = down;
+	out.motion.state = buttons;
+	return out;
+}
+
+SDL_Event wheelEvent(float up) {
+	SDL_Event out{};
+	out.type = SDL_EVENT_MOUSE_WHEEL;
+	out.wheel.y = up;
+	return out;
+}
+
+SDL_Event padEvent(SDL_GamepadButton button) {
+	SDL_Event out{};
+	out.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+	out.gbutton.button = static_cast<Uint8>(button);
+	out.gbutton.down = true;
+	return out;
+}
+
+// All that goes the whole way, through SDL's queue.
+void pass(platform::Controls &controls, std::vector<Action> *begun = nullptr) {
+	SDL_Event event;
+	while (SDL_PollEvent(&event)) {
+		const auto actions = controls.handle(event);
+		if (begun != nullptr) {
+			begun->insert(begun->end(), actions.begin(), actions.end());
+		}
+	}
+}
+
+void push(std::initializer_list<SDL_Event> events) {
+	for (SDL_Event event : events) {
+		check(SDL_PushEvent(&event), "pushed");
+	}
+}
+
+bool has(const Layout &layout, Action action, Source source) {
+	return std::ranges::find(layout.rows(), platform::Binding{action, source}) != layout.rows().end();
+}
+
+std::size_t countOf(const Layout &layout, Action action) {
+	return static_cast<std::size_t>(std::ranges::count(layout.rows(), action, &platform::Binding::action));
+}
+
+void testBinding() {
+	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
+		Layout layout(scheme);
+		for (const platform::Binding &row : Layout(scheme).rows()) {
+			if (Layout::changeable(row.action)) {
+				check(layout.bind(row.action, row.source), "what it has can be given again");
+			}
+		}
+		check(std::ranges::is_sorted(layout.rows(), {}, &platform::Binding::action), "in order");
+	}
+	Layout layout(Scheme::Modern);
+	check(layout.bind(Action::Fire, key(SDL_SCANCODE_K)) && has(layout, Action::Fire, key(SDL_SCANCODE_K)) && !has(layout, Action::Fire, key(SDL_SCANCODE_SPACE)) && has(layout, Action::Fire, click(SDL_BUTTON_LEFT)) && has(layout, Action::Fire, pad(SDL_GAMEPAD_BUTTON_SOUTH)),
+		  "a key in place of keys");
+	check(has(layout, Action::Center, key(SDL_SCANCODE_SPACE)), "on pages it is something else");
+	check(layout.bind(Action::Stance, key(SDL_SCANCODE_K)) && !has(layout, Action::Fire, key(SDL_SCANCODE_K)) && countOf(layout, Action::Fire) == 3, "taken from another");
+	check(layout.bind(Action::Save, key(SDL_SCANCODE_RETURN)) && !has(layout, Action::Choose, key(SDL_SCANCODE_RETURN)), "taken from a page, by what is for both");
+	const Layout before = layout;
+	check(!layout.bind(Action::Fire, key(SDL_SCANCODE_F2)) && !layout.bind(Action::Fire, key(SDL_SCANCODE_ESCAPE)) && !layout.bind(Action::Fire, pad(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) && !layout.bind(Action::Help, key(SDL_SCANCODE_K)) && layout == before,
+		  "the way to the page stays");
+	layout.reset(Action::Fire, Device::Keyboard);
+	check(has(layout, Action::Fire, key(SDL_SCANCODE_SPACE)) && countOf(layout, Action::Fire) == 4, "as at first");
+	layout.clear(Action::Fire, Device::Gamepad);
+	layout.clear(Action::Help, Device::Keyboard);
+	check(countOf(layout, Action::Fire) == 2 && has(layout, Action::Help, key(SDL_SCANCODE_F2)), "taken away, but not what stays");
+	Held held;
+	held.keys[SDL_SCANCODE_K] = true;
+	Look look;
+	check(platform::inputOf(layout, held, look) == sim::Input{.stance = true, .twoSticks = true}, "and it is what counts");
+}
+
+void testFile() {
+	const auto directory = std::filesystem::temp_directory_path() / ("socom-controls-" + std::to_string(SDL_rand_bits()));
+	const auto file = directory / "below" / "controls.conf";
+	Layout modern(Scheme::Modern), legacy(Scheme::Legacy);
+	check(platform::readLayout(file, Scheme::Modern) == modern, "no file");
+	check(modern.bind(Action::Fire, {Source::Kind::Trigger, SDL_GAMEPAD_AXIS_LEFT_TRIGGER}) && modern.bind(Action::Map, key(SDL_SCANCODE_COMMA)) && modern.bind(Action::Reload, click(4)), "changed");
+	modern.clear(Action::Stance, Device::Keyboard);
+	modern.speeds = {15, 7, 3};
+	legacy.speeds.stick = 1;
+	check(legacy.bind(Action::StepLeft, key(SDL_SCANCODE_LCTRL)), "the other too");
+	check(platform::writeLayout(file, modern).empty() && platform::writeLayout(file, legacy).empty() && platform::writeLayout(file, modern).empty(), "kept");
+	check(platform::readLayout(file, Scheme::Modern) == modern && platform::readLayout(file, Scheme::Legacy) == legacy, "and read, each its own");
+	std::filesystem::remove_all(directory);
+
+	const auto read = [](const std::string &text) {
+		Layout out(Scheme::Modern);
+		out.read(text);
+		return out;
+	};
+	const Layout usual(Scheme::Modern);
+	for (const std::string bad : {"", "\n\n=", "modern.", "modern.=", "modern.nothing=key4", "modern.help=key4", "modern.quit=", "legacy.fire=key4", "fire=key4", "modern.step-left=key4", "modern.mouse-speed=0", "modern.mouse-speed=41", "modern.mouse-speed=-3",
+							  "modern.mouse-speed=99999999999", "modern.mouse-speed=1x", "modern.stick-speed="}) {
+		check(read(bad) == usual, "left as it is: " + bad);
+	}
+	Layout none = usual;
+	none.clear(Action::Fire, Device::Keyboard);
+	none.clear(Action::Fire, Device::Gamepad);
+	for (const std::string bad : {"", "key", "key0", "key3", "key512", "key-4", "key99999999999999", "mouse0", "mouse9", "mouse33", "button-1", "button64", "button26", "trigger0", "trigger6", "stick0", "key41", "key59", "button8", "K"}) {
+		check(read("modern.fire=" + std::string(bad) + "\r\n") == none, "no source: " + std::string(bad));
+	}
+	const Layout twice = read("modern.fire=key14 key14\nmodern.fire=key15\nmodern.stance=key14 key16");
+	check(has(twice, Action::Fire, key(SDL_SCANCODE_K)) && countOf(twice, Action::Fire) == 1 && has(twice, Action::Stance, key(SDL_SCANCODE_M)) && countOf(twice, Action::Stance) == 1, "the first has it");
+	check(countOf(read("modern.picture=key4"), Action::Left) == 0, "what is told goes before what is not");
+	std::string long_ = "modern.fire=";
+	for (int i = 0; i < 5000; ++i) {
+		long_ += "key" + std::to_string(4 + i % 30) + " ";
+	}
+	check(countOf(read(long_), Action::Fire) <= 8, "no more than a few");
+	// Whatever is in a file, it can be written and read again.
+	Uint64 chance = 1;
+	for (int i = 0; i < 300; ++i) {
+		std::string text = modern.write();
+		for (int n = 0; n < 20; ++n) {
+			text[static_cast<std::size_t>(SDL_rand_r(&chance, static_cast<Sint32>(text.size())))] = static_cast<char>(SDL_rand_r(&chance, 256));
+		}
+		const Layout damaged = read(text);
+		Layout again(Scheme::Modern);
+		again.read(damaged.write());
+		check(has(damaged, Action::Help, key(SDL_SCANCODE_F2)) && again.speeds == damaged.speeds && again.rows().size() == damaged.rows().size(), "damaged, and still whole");
+	}
+}
+
+void testTaps() {
+	auto controls = platform::Controls::create(Scheme::Modern);
+	check(controls.has_value(), "made");
+	if (!controls) {
+		return;
+	}
+	pass(*controls);
+	std::vector<Action> begun;
+	push({keyEvent(SDL_SCANCODE_SPACE, true), keyEvent(SDL_SCANCODE_SPACE, false)});
+	pass(*controls, &begun);
+	check(begun == std::vector{Action::Fire, Action::Center}, "what begins");
+	check(controls->read().fire && !controls->read().fire, "a key that is down and up between two steps, for one");
+	push({keyEvent(SDL_SCANCODE_W, true)});
+	pass(*controls);
+	check(controls->read().stickY == 0 && controls->read().stickY == 0, "held");
+	push({keyEvent(SDL_SCANCODE_W, false)});
+	pass(*controls);
+	check(controls->read().stickY == 128, "and not any more");
+	push({keyEvent(SDL_SCANCODE_SPACE, true), keyEvent(SDL_SCANCODE_SPACE, false)});
+	pass(*controls);
+	controls->forget();
+	check(!controls->read().fire, "forgotten");
+	push({keyEvent(SDL_SCANCODE_W, true)});
+	SDL_Event lost{};
+	lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+	push({lost});
+	pass(*controls);
+	check(controls->read().stickY == 128, "not while another window has the keys");
+}
+
+void testMouse() {
+	SDL_Window *window = SDL_CreateWindow("test", 960, 544, 0);
+	check(window != nullptr, "a window");
+	if (window == nullptr) {
+		return;
+	}
+	SDL_ShowWindow(window);
+	SDL_RaiseWindow(window);
+	SDL_PumpEvents();
+	check(SDL_GetKeyboardFocus() == window, "has the keys, so the mouse can be taken");
+	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
+		auto controls = platform::Controls::create(scheme);
+		pass(*controls);
+		push({motionEvent(100, -50), clickEvent(SDL_BUTTON_LEFT, true)});
+		pass(*controls);
+		const auto before = controls->read();
+		check(!before.fire && before.lookX == 0, "not the player's yet");
+		controls->capture(true);
+		check(SDL_GetWindowRelativeMouseMode(window) == (scheme == Scheme::Modern), "taken, if it is of the scheme");
+		check(!controls->read().fire, "a click from before does not count");
+		push({clickEvent(SDL_BUTTON_LEFT, false), motionEvent(100, -50), clickEvent(SDL_BUTTON_LEFT, true), clickEvent(SDL_BUTTON_LEFT, false)});
+		pass(*controls);
+		const auto input = controls->read();
+		check(scheme == Scheme::Modern ? input.fire && input.lookX == 800 && input.lookY == 400 : input == sim::Input{}, "a short click, and looking");
+		if (scheme == Scheme::Modern) {
+			controls->layout().speeds = {20, 10, 5};
+			push({motionEvent(100, 0)});
+			pass(*controls);
+			check(controls->read().lookX == 1600, "twice as fast");
+			controls->steady(true);
+			push({motionEvent(100, 0)});
+			pass(*controls);
+			check(controls->read().lookX == 800, "half of that with binoculars");
+			controls->aim(false);
+			push({motionEvent(100, 0)});
+			pass(*controls);
+			check(controls->read().lookX == 0, "not while it chooses");
+			controls->aim(true);
+			push({clickEvent(SDL_BUTTON_LEFT, true)});
+			pass(*controls);
+			controls->forget();
+			check(!controls->read().fire && !controls->read().fire, "held from a page, it is not for the player");
+			push({clickEvent(SDL_BUTTON_LEFT, false), clickEvent(SDL_BUTTON_LEFT, true)});
+			pass(*controls);
+			check(controls->read().fire && controls->read().fire, "pressed again, it is");
+		}
+		controls->capture(false);
+		check(!SDL_GetWindowRelativeMouseMode(window), "given back");
+		check(!controls->read().fire, "with what was held");
+	}
+	SDL_DestroyWindow(window);
+}
+
+void testGamepad() {
+	SDL_VirtualJoystickDesc about;
+	SDL_INIT_INTERFACE(&about);
+	about.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+	about.naxes = SDL_GAMEPAD_AXIS_COUNT;
+	about.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+	auto controls = platform::Controls::create(Scheme::Modern);
+	const SDL_JoystickID id = SDL_AttachVirtualJoystick(&about);
+	check(id != 0, std::string("a gamepad that is none: ") + SDL_GetError());
+	SDL_Joystick *joystick = SDL_OpenJoystick(id);
+	if (!controls || joystick == nullptr) {
+		check(false, "opened");
+		return;
+	}
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768);
+	std::vector<Action> begun;
+	const auto update = [&] {
+		SDL_UpdateJoysticks();
+		begun.clear();
+		pass(*controls, &begun);
+	};
+	update();
+	update();
+	check(controls->read() == sim::Input{.twoSticks = true}, "at rest");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+	update();
+	check(begun == std::vector{Action::Fire, Action::Choose} && controls->device() == Device::Gamepad, "a button");
+	check(controls->read().fire && controls->read().fire, "held");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+	update();
+	check(!controls->read().fire, "and not any more");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_NORTH, true);
+	SDL_UpdateJoysticks();
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_NORTH, false);
+	update();
+	check(controls->read().stance && !controls->read().stance, "down and up between two steps");
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 20000);
+	update();
+	check(begun == std::vector{Action::Fire} && controls->read().fire, "a trigger");
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+	update();
+	check(begun.empty() && controls->read().fire, "pulled further, not again");
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768);
+	update();
+	check(!controls->read().fire, "let go");
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, -32768);
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+	update();
+	const auto input = controls->read();
+	check(input.stickY == 0 && input.lookX > 300 && input.lookY == 0, "both sticks");
+	controls->steady(true);
+	const auto slow = controls->read().lookX;
+	check(std::abs(2 * slow - input.lookX) <= 2, "the right one slower with binoculars");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_EAST, true);
+	update();
+	SDL_CloseJoystick(joystick);
+	SDL_DetachVirtualJoystick(id);
+	update();
+	check(controls->read() == sim::Input{.twoSticks = true} && controls->device() == Device::Keyboard, "gone, with all that it held");
+}
+
+void testPage() {
+	Layout layout(Scheme::Modern);
+	ControlsPage page(layout);
+	const auto press = [&](const SDL_Event &event) { return page.handle(event); };
+	const auto down = [&](SDL_Scancode code) { return press(keyEvent(code, true)); };
+	const auto shown = [&](const std::string &text) { return std::ranges::any_of(page.lines(), [&](const std::string &line) { return line.contains(text); }); };
+	check(shown("+Mouse speed") && shown("100%"), "begins with the speed");
+	(void)down(SDL_SCANCODE_RIGHT);
+	(void)down(SDL_SCANCODE_RIGHT);
+	(void)down(SDL_SCANCODE_LEFT);
+	check(layout.speeds.mouse == 11 && shown("110%") && page.takeChanged() && !page.takeChanged(), "faster");
+	for (int i = 0; i < 100; ++i) {
+		(void)down(SDL_SCANCODE_LEFT);
+	}
+	check(layout.speeds.mouse == platform::Speeds::kLeast, "no slower than it goes");
+	(void)down(SDL_SCANCODE_DELETE);
+	check(layout.speeds.mouse == 10, "as at first");
+	const auto to = [&](const std::string &name) {
+		for (int i = 0; i < 80 && !shown("+" + name); ++i) {
+			(void)press(wheelEvent(-1));
+		}
+		check(shown("+" + name), "found: " + name);
+	};
+	to("Fire, throw");
+	(void)down(SDL_SCANCODE_RETURN);
+	check(shown("press it"), "waits");
+	(void)down(SDL_SCANCODE_ESCAPE);
+	check(!shown("press it") && layout == Layout(Scheme::Modern), "or not");
+	(void)page.takeChanged();
+	(void)press(clickEvent(SDL_BUTTON_LEFT, true));
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_WEST));
+	check(shown("press it"), "not of the other device");
+	(void)press(clickEvent(SDL_BUTTON_RIGHT, true));
+	check(has(layout, Action::Fire, click(SDL_BUTTON_RIGHT)) && !has(layout, Action::Lock, click(SDL_BUTTON_RIGHT)) && page.takeChanged(), "a button of the mouse");
+	(void)down(SDL_SCANCODE_RETURN);
+	(void)down(SDL_SCANCODE_UP);
+	check(has(layout, Action::Fire, key(SDL_SCANCODE_UP)) && has(layout, Action::Up, key(SDL_SCANCODE_UP)), "a key that the page itself has");
+	(void)down(SDL_SCANCODE_BACKSPACE);
+	check(countOf(layout, Action::Fire) == 2 && shown("+Fire, throw       -"), "taken away");
+	to("All as at first");
+	(void)down(SDL_SCANCODE_RETURN);
+	check(layout == Layout(Scheme::Modern), "all as at first");
+	to("These controls");
+	(void)down(SDL_SCANCODE_RETURN);
+	check(!shown("press it") && shown("cannot be changed"), "the way here stays");
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
+	check(shown("gamepad"), "the other device, and no more");
+	to("Map  ");
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_SOUTH));
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_EAST));
+	check(has(layout, Action::Map, pad(SDL_GAMEPAD_BUTTON_EAST)) && !has(layout, Action::Circle, pad(SDL_GAMEPAD_BUTTON_EAST)), "a button of the gamepad");
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_NORTH));
+	check(has(layout, Action::Map, pad(SDL_GAMEPAD_BUTTON_BACK)) && !has(layout, Action::Map, pad(SDL_GAMEPAD_BUTTON_EAST)), "as at first");
+	(void)press(padEvent(SDL_GAMEPAD_BUTTON_SOUTH));
+	SDL_Event pulled{};
+	pulled.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+	pulled.gaxis.axis = SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+	pulled.gaxis.value = 5000;
+	(void)press(pulled);
+	check(shown("press it"), "not pulled enough");
+	pulled.gaxis.value = 30000;
+	(void)press(pulled);
+	check(has(layout, Action::Map, {Source::Kind::Trigger, SDL_GAMEPAD_AXIS_LEFT_TRIGGER}), "a trigger");
+	check(press(padEvent(SDL_GAMEPAD_BUTTON_EAST)) == ControlsPage::Result::Closed && down(SDL_SCANCODE_F2) == ControlsPage::Result::Stays && down(SDL_SCANCODE_F2) == ControlsPage::Result::Closed, "closed");
+}
+
+void testPages() {
+	apps::HudInput pages;
+	const Layout layout(Scheme::Modern);
+	const auto read = [&] { return pages.read(layout, {}); };
+	pages.mouse(wheelEvent(1), hud::Page::Playing, 1);
+	pages.mouse(clickEvent(SDL_BUTTON_RIGHT, true), hud::Page::Playing, 1);
+	check(read().pressed == 0 && !pages.takeMap() && !pages.takePause() && !pages.takeTeam(), "nothing while playing");
+	pages.mouse(wheelEvent(-1), hud::Page::Pause, 1);
+	pages.mouse(clickEvent(SDL_BUTTON_LEFT, true), hud::Page::Pause, 1);
+	check(read().pressed == (ui::kDown | ui::kCross) && read().pressed == 0, "the pause menu");
+	pages.mouse(clickEvent(SDL_BUTTON_RIGHT, true), hud::Page::Pause, 1);
+	check(pages.takePause(), "closed");
+	pages.mouse(wheelEvent(2), hud::Page::Map, 1);
+	pages.mouse(motionEvent(30, 10, SDL_BUTTON_LMASK), hud::Page::Map, 0.5f);
+	pages.mouse(motionEvent(30, 10), hud::Page::Map, 0.5f);
+	const auto map = read();
+	check(map.wheel == 2 && map.dragged == std::array{15.f, 5.f} && map.pressed == 0 && read().dragged == std::array{0.f, 0.f}, "the map is dragged and zoomed");
+	pages.mouse(clickEvent(SDL_BUTTON_RIGHT, true), hud::Page::Map, 1);
+	check(pages.takeMap(), "closed");
+	pages.mouse(motionEvent(-20, 5), hud::Page::Team, 1);
+	check(read().pressed == 0, "not far enough");
+	pages.mouse(motionEvent(-20, 5), hud::Page::Team, 1);
+	check(read().pressed == ui::kLeft, "a side of the team menu");
+	pages.mouse(motionEvent(0, 60), hud::Page::Team, 0.5f);
+	check(read().pressed == ui::kDown, "another");
+	pages.mouse(clickEvent(SDL_BUTTON_RIGHT, true), hud::Page::Team, 1);
+	check(pages.takeTeam(), "closed");
+	Held held;
+	held.keys[SDL_SCANCODE_LEFT] = held.keys[SDL_SCANCODE_S] = true;
+	const auto legacy = pages.read(Scheme::Legacy, held);
+	check(legacy.right == 0 && legacy.down == 1, "what is for pages does not also move the map");
+}
+
+}  // namespace
+
+int main() {
+	SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+	if (!SDL_Init(SDL_INIT_VIDEO)) {
+		std::fprintf(stderr, "%s\n", SDL_GetError());
+		return 1;
+	}
+	testBinding();
+	testFile();
+	testTaps();
+	testMouse();
+	testGamepad();
+	testPage();
+	testPages();
+	SDL_Quit();
+	std::printf(failures == 0 ? "ok\n" : "%d failed\n", failures);
+	return failures == 0 ? 0 : 1;
+}

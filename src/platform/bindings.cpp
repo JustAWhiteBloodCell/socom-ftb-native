@@ -1,8 +1,10 @@
 #include "platform/bindings.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <format>
+#include <fstream>
 #include <optional>
 
 #include "sim/rules.h"
@@ -108,20 +110,66 @@ std::vector<Binding> rowsOf(Scheme scheme) {
 	return out;
 }
 
-constexpr int kPulled = 16384;
+// For files, so these stay as they are. In the order of Action.
+constexpr std::array<std::string_view, 37> kFileNames{
+	"move", "forward", "back", "left", "right", "step-left", "step-right", "look", "fire", "lock", "reload", "stance", "look-around", "circle", "mode", "aside",
+	"map", "pause", "help", "hud", "overlay", "picture", "save", "load", "slow", "normal", "fast", "quit",
+	"up", "down", "page-left", "page-right", "choose", "leave", "center", "zoom-out", "zoom-in"};
+static_assert(kFileNames.size() == static_cast<std::size_t>(Action::ZoomIn) + 1);
 
-bool isHeld(const Held &held, const Source &source) {
-	const auto code = static_cast<std::size_t>(source.code);
-	switch (source.kind) {
-	case Source::Kind::Key: return held.keys[code];
-	case Source::Kind::MouseButton: return (held.mouse & SDL_BUTTON_MASK(source.code)) != 0;
-	case Source::Kind::Button: return (held.buttons >> code & 1) != 0;
-	case Source::Kind::Trigger: return held.axes[code] > kPulled;
-	case Source::Kind::MouseMotion:
-	case Source::Kind::Stick: break;
-	}
-	return false;
+// When an action is asked for: while playing, on pages, or in both.
+enum class Used { Playing, Pages, Both };
+Used usedIn(Action action) { return action < Action::Map ? Used::Playing : action < Action::Up ? Used::Both : Used::Pages; }
+bool together(Action a, Action b) { return usedIn(a) == usedIn(b) || usedIn(a) == Used::Both || usedIn(b) == Used::Both; }
+
+// A mouse's buttons stay when a key is given, and the other way round.
+int kindOf(const Source &source) { return source.kind == Source::Kind::Key ? 0 : source.kind == Source::Kind::MouseButton ? 1 : 2; }
+
+// A name for each kind that can be chosen, and how many there are of it.
+struct Named {
+	Source::Kind kind;
+	std::string_view name;
+	int first, end;
+};
+constexpr std::array kKinds{Named{Source::Kind::Key, "key", SDL_SCANCODE_A, SDL_SCANCODE_COUNT}, Named{Source::Kind::MouseButton, "mouse", 1, 9},
+							Named{Source::Kind::Button, "button", 0, SDL_GAMEPAD_BUTTON_COUNT}, Named{Source::Kind::Trigger, "trigger", SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER + 1}};
+
+std::optional<int> numberIn(std::string_view text) {
+	int out = 0;
+	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
+	return error == std::errc() && end == text.data() + text.size() ? std::optional(out) : std::nullopt;
 }
+
+std::optional<Source> sourceIn(std::string_view text) {
+	for (const Named &one : kKinds) {
+		const auto code = text.starts_with(one.name) ? numberIn(text.substr(one.name.size())) : std::nullopt;
+		if (code && *code >= one.first && *code < one.end) {
+			return Source{one.kind, *code};
+		}
+	}
+	return std::nullopt;
+}
+
+std::string_view prefixOf(Scheme scheme) { return scheme == Scheme::Modern ? "modern." : "legacy."; }
+
+constexpr std::size_t kLargestFile = 64 * 1024;
+
+std::string textOf(const std::filesystem::path &file) {
+	std::ifstream in(file, std::ios::binary);
+	std::string text(kLargestFile, '\0');
+	in.read(text.data(), static_cast<std::streamsize>(text.size()));
+	text.resize(static_cast<std::size_t>(in.gcount()));
+	return text;
+}
+
+// What is before the next separator, which goes with it.
+std::string_view next(std::string_view &text, char separator) {
+	const std::string_view out = text.substr(0, text.find(separator));
+	text.remove_prefix(std::min(out.size() + 1, text.size()));
+	return out;
+}
+
+constexpr int kPulled = 16384;
 
 // Of a stick or of two keys, as the PSP reads it.
 std::uint8_t byteOf(int axis, bool low, bool high) {
@@ -145,22 +193,156 @@ std::int16_t take(float &value) {
 	return static_cast<std::int16_t>(whole);
 }
 
-constexpr std::size_t kName = 17, kColumn = 37;
-
-std::string keyOfHelp(Scheme scheme, Device device) {
-	for (const Binding &binding : bindings(scheme)) {
-		if (binding.action == Action::Help && binding.source.device() == device) {
-			return nameOf(binding.source);
-		}
-	}
-	return {};
-}
-
 }  // namespace
 
-std::span<const Binding> bindings(Scheme scheme) {
-	static const std::vector<Binding> modern = rowsOf(Scheme::Modern), legacy = rowsOf(Scheme::Legacy);
-	return scheme == Scheme::Modern ? modern : legacy;
+Layout::Layout(Scheme scheme) : scheme_(scheme), rows_(rowsOf(scheme)) {}
+
+std::vector<Action> Layout::actions() const {
+	std::vector<Action> out;
+	for (const Binding &row : rowsOf(scheme_)) {
+		if (std::ranges::find(out, row.action) == out.end()) {
+			out.push_back(row.action);
+		}
+	}
+	return out;
+}
+
+bool Layout::changeable(Action action) { return action != Action::Move && action != Action::Look && action != Action::Help && action != Action::Quit; }
+
+void Layout::take(Action action, Source source) {
+	std::erase_if(rows_, [&](const Binding &row) { return row.source == source && changeable(row.action) && together(row.action, action); });
+	// Rows are in the order of actions.
+	rows_.insert(std::ranges::upper_bound(rows_, action, {}, &Binding::action), {action, source});
+}
+
+bool Layout::bind(Action action, Source source) {
+	if (!changeable(action) || std::ranges::any_of(rows_, [&](const Binding &row) { return row.source == source && !changeable(row.action); })) {
+		return false;
+	}
+	std::erase_if(rows_, [&](const Binding &row) { return row.action == action && kindOf(row.source) == kindOf(source); });
+	take(action, source);
+	return true;
+}
+
+void Layout::clear(Action action, Device device) {
+	if (changeable(action)) {
+		std::erase_if(rows_, [&](const Binding &row) { return row.action == action && row.source.device() == device; });
+	}
+}
+
+void Layout::reset(Action action, Device device) {
+	if (!changeable(action)) {
+		return;
+	}
+	clear(action, device);
+	for (const Binding &row : rowsOf(scheme_)) {
+		if (row.action == action && row.source.device() == device) {
+			take(action, row.source);
+		}
+	}
+}
+
+std::string Layout::write() const {
+	std::string out;
+	const std::string_view prefix = prefixOf(scheme_);
+	out += std::format("{}mouse-speed={}\n{}stick-speed={}\n{}binoculars-speed={}\n", prefix, speeds.mouse, prefix, speeds.stick, prefix, speeds.binoculars);
+	for (const Action action : actions()) {
+		if (!changeable(action)) {
+			continue;
+		}
+		out += std::format("{}{}=", prefix, kFileNames[static_cast<std::size_t>(action)]);
+		bool first = true;
+		for (const Binding &row : rows_) {
+			const auto kind = std::ranges::find(kKinds, row.source.kind, &Named::kind);
+			if (row.action == action && kind != kKinds.end()) {
+				out += std::format("{}{}{}", first ? "" : " ", kind->name, row.source.code);
+				first = false;
+			}
+		}
+		out += '\n';
+	}
+	return out;
+}
+
+void Layout::read(std::string_view text) {
+	constexpr std::size_t kMostSources = 8;
+	std::vector<std::pair<Action, std::string_view>> found;
+	const std::vector<Action> mine = actions();
+	while (!text.empty()) {
+		std::string_view value = next(text, '\n');
+		if (value.ends_with('\r')) {
+			value.remove_suffix(1);
+		}
+		if (!value.starts_with(prefixOf(scheme_)) || !value.contains('=')) {
+			continue;
+		}
+		value.remove_prefix(prefixOf(scheme_).size());
+		const std::string_view name = next(value, '=');
+		const auto speed = [&](std::string_view of, int &where) {
+			const auto number = name == of ? numberIn(value) : std::nullopt;
+			if (number && *number >= Speeds::kLeast && *number <= Speeds::kMost) {
+				where = *number;
+			}
+		};
+		speed("mouse-speed", speeds.mouse);
+		speed("stick-speed", speeds.stick);
+		speed("binoculars-speed", speeds.binoculars);
+		const auto at = std::ranges::find(kFileNames, name);
+		const auto action = static_cast<Action>(at - kFileNames.begin());
+		if (at != kFileNames.end() && changeable(action) && std::ranges::find(mine, action) != mine.end() && std::ranges::find(found, action, &std::pair<Action, std::string_view>::first) == found.end()) {
+			found.emplace_back(action, value);
+		}
+	}
+	// All of them, before any takes what another has at first.
+	for (const auto &[action, value] : found) {
+		clear(action, Device::Keyboard);
+		clear(action, Device::Gamepad);
+	}
+	std::vector<Binding> taken;
+	for (auto [action, value] : found) {
+		for (std::size_t i = 0; i < kMostSources && !value.empty(); ++i) {
+			const auto source = sourceIn(next(value, ' '));
+			const bool free = source && std::ranges::none_of(rows_, [&](const Binding &row) { return row.source == *source && !changeable(row.action); }) &&
+							  std::ranges::none_of(taken, [&](const Binding &row) { return row.source == *source && together(row.action, action); });
+			if (free) {
+				take(action, *source);
+				taken.push_back({action, *source});
+			}
+		}
+	}
+}
+
+Layout readLayout(const std::filesystem::path &file, Scheme scheme) {
+	Layout out(scheme);
+	out.read(textOf(file));
+	return out;
+}
+
+std::string writeLayout(const std::filesystem::path &file, const Layout &layout) {
+	std::string kept;
+	const std::string old = textOf(file);
+	for (std::string_view text = old; !text.empty();) {
+		const std::string_view line = next(text, '\n');
+		if (!line.empty() && !line.starts_with(prefixOf(layout.scheme()))) {
+			kept += std::string(line) + "\n";
+		}
+	}
+	std::error_code error;
+	std::filesystem::create_directories(file.parent_path(), error);
+	if (error) {
+		return file.parent_path().string() + ": " + error.message();
+	}
+	auto temporary = file;
+	temporary += ".new";
+	{
+		std::ofstream out(temporary, std::ios::binary);
+		out << kept << layout.write();
+		if (!out.flush()) {
+			return "cannot write " + temporary.string();
+		}
+	}
+	std::filesystem::rename(temporary, file, error);
+	return error ? error.message() : std::string();
 }
 
 std::string_view nameOf(Action action, Scheme scheme) {
@@ -214,7 +396,7 @@ std::string nameOf(const Source &source) {
 		const std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(source.code), SDL_KMOD_NONE, false));
 		return name.empty() ? SDL_GetScancodeName(static_cast<SDL_Scancode>(source.code)) : name;
 	}
-	case Source::Kind::MouseButton: return source.code == SDL_BUTTON_LEFT ? "Left mouse" : source.code == SDL_BUTTON_RIGHT ? "Right mouse" : "Middle mouse";
+	case Source::Kind::MouseButton: return source.code == SDL_BUTTON_LEFT ? "Left mouse" : source.code == SDL_BUTTON_RIGHT ? "Right mouse" : source.code == SDL_BUTTON_MIDDLE ? "Middle mouse" : std::format("Mouse {}", source.code);
 	case Source::Kind::MouseMotion: return "Mouse";
 	case Source::Kind::Trigger: return source.code == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? "L trigger" : "R trigger";
 	case Source::Kind::Stick: return source.code == SDL_GAMEPAD_AXIS_LEFTX ? "Left stick" : "Right stick";
@@ -238,38 +420,57 @@ std::string nameOf(const Source &source) {
 	}
 }
 
-std::vector<Action> actionsOf(Scheme scheme, const SDL_Event &event) {
-	Source source{};
-	if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-		source = key(event.key.scancode);
-	} else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-		source = mouse(event.button.button);
-	} else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-		source = button(static_cast<SDL_GamepadButton>(event.gbutton.button));
-	} else {
-		return {};
+std::optional<Source> sourceOf(const SDL_Event &event) {
+	switch (event.type) {
+	case SDL_EVENT_KEY_DOWN: return event.key.repeat ? std::nullopt : std::optional(key(event.key.scancode));
+	case SDL_EVENT_MOUSE_BUTTON_DOWN: return mouse(event.button.button);
+	case SDL_EVENT_GAMEPAD_BUTTON_DOWN: return button(static_cast<SDL_GamepadButton>(event.gbutton.button));
+	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+		if (event.gaxis.value > kPulled && (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
+			return trigger(static_cast<SDL_GamepadAxis>(event.gaxis.axis));
+		}
+		return std::nullopt;
+	default: return std::nullopt;
 	}
+}
+
+std::vector<Action> actionsOf(const Layout &layout, const SDL_Event &event) {
 	std::vector<Action> out;
-	for (const Binding &binding : bindings(scheme)) {
-		if (binding.source == source) {
-			out.push_back(binding.action);
+	if (const auto source = sourceOf(event)) {
+		for (const Binding &binding : layout.rows()) {
+			if (binding.source == *source) {
+				out.push_back(binding.action);
+			}
 		}
 	}
 	return out;
 }
 
-bool isHeld(Scheme scheme, const Held &held, Action action) {
-	return std::ranges::any_of(bindings(scheme), [&](const Binding &binding) { return binding.action == action && isHeld(held, binding.source); });
+bool isHeld(const Held &held, const Source &source) {
+	const auto code = static_cast<std::size_t>(source.code);
+	switch (source.kind) {
+	case Source::Kind::Key: return held.keys[code];
+	case Source::Kind::MouseButton: return (held.mouse & SDL_BUTTON_MASK(source.code)) != 0;
+	case Source::Kind::Button: return (held.buttons >> code & 1) != 0;
+	case Source::Kind::Trigger: return held.axes[code] > kPulled;
+	case Source::Kind::MouseMotion:
+	case Source::Kind::Stick: break;
+	}
+	return false;
 }
 
-void Look::mouse(float right, float down) {
+bool isHeld(const Layout &layout, const Held &held, Action action) {
+	return std::ranges::any_of(layout.rows(), [&](const Binding &binding) { return binding.action == action && isHeld(held, binding.source); });
+}
+
+void Look::mouse(float right, float down, float speed) {
 	constexpr float kEach = 8;
-	x += right * kEach;
-	y -= down * kEach;
+	x += right * kEach * speed;
+	y -= down * kEach * speed;
 }
 
-sim::Input inputOf(Scheme scheme, const Held &held, Look &look) {
-	const auto on = [&](Action action) { return isHeld(scheme, held, action); };
+sim::Input inputOf(const Layout &layout, const Held &held, Look &look, bool binoculars) {
+	const auto on = [&](Action action) { return isHeld(layout, held, action); };
 	sim::Input input;
 	input.mode = on(Action::Mode);
 	// With the wheel they choose, and do not go anywhere.
@@ -284,10 +485,11 @@ sim::Input inputOf(Scheme scheme, const Held &held, Look &look) {
 	input.fire = on(Action::Fire);
 	input.reload = on(Action::Reload);
 	input.circle = on(Action::Circle);
-	if (scheme == Scheme::Modern) {
+	if (layout.scheme() == Scheme::Modern) {
+		const float speed = static_cast<float>(layout.speeds.stick * (binoculars ? layout.speeds.binoculars : 10)) / 100;
 		input.twoSticks = true;
-		look.x += lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTX], kAcross * sim::rules::kStep);
-		look.y -= lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTY], kUpward * sim::rules::kStep);
+		look.x += lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTX], kAcross * sim::rules::kStep) * speed;
+		look.y -= lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTY], kUpward * sim::rules::kStep) * speed;
 		input.lookX = take(look.x);
 		input.lookY = take(look.y);
 	} else {
@@ -296,34 +498,13 @@ sim::Input inputOf(Scheme scheme, const Held &held, Look &look) {
 	return input;
 }
 
-std::vector<std::string> help(Scheme scheme, Device device) {
-	std::vector<std::pair<Action, std::string>> found;
-	for (const Binding &binding : bindings(scheme)) {
-		if (binding.source.device() != device) {
-			continue;
-		}
-		const auto before = std::ranges::find(found, binding.action, &std::pair<Action, std::string>::first);
-		if (before == found.end()) {
-			found.emplace_back(binding.action, nameOf(binding.source));
-		} else if (// Others that do the same are told of as far as there is room.
-				   before->second.size() + nameOf(binding.source).size() + 3 + kName + 1 < kColumn) {
-			before->second += ", " + nameOf(binding.source);
+std::string hint(const Layout &layout, Device device) {
+	for (const Binding &row : layout.rows()) {
+		if (row.action == Action::Help && row.source.device() == device) {
+			return nameOf(row.source) + ": controls";
 		}
 	}
-	std::vector<std::string> lines{std::format("Controls: {}, {}", scheme == Scheme::Modern ? "modern" : "legacy, as on a PSP", device == Device::Keyboard ? "keyboard and mouse" : "gamepad"), ""};
-	const std::size_t rows = (found.size() + 1) / 2;
-	for (std::size_t i = 0; i < rows; ++i) {
-		const auto cell = [&](std::size_t at) { return at < found.size() ? std::format("{:<{}} {}", nameOf(found[at].first, scheme), kName, found[at].second) : std::string(); };
-		lines.push_back(std::format("{:<{}} {}", cell(i), kColumn, cell(i + rows)));
-	}
-	lines.emplace_back();
-	lines.emplace_back("In the wheel: fire, orders, lock, act and stance choose from it.");
-	lines.push_back(keyOfHelp(scheme, device) + " closes this");
-	return lines;
-}
-
-std::string hint(Scheme scheme, Device device) {
-	return keyOfHelp(scheme, device) + ": controls";
+	return {};
 }
 
 }  // namespace socom::platform
