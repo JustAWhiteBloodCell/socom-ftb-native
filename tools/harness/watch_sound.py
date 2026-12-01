@@ -6,6 +6,7 @@
 import math
 import struct
 import sys
+import zlib
 
 from psp import launch
 from watch_ui_common import STATES
@@ -153,7 +154,51 @@ def check_grains(w, claim):
     claim(once and len(once) <= 2, "counting a register stops a loop")
 
 
-CHECKS = {"volume": check_volume, "pan": check_pan, "pitch": check_pitch, "bend": check_bend, "grains": check_grains}
+def check_distance(w, claim):
+    """A shot at a wall in the second mission, whose sound's two distances are changed."""
+    psp, state = w.psp, STATES / "mission2.ppst"
+    psp.load(state)
+    memory, settings = bytes(psp.read(0x08800000, 0x1800000)), set()
+    for text in (b".BUL_PLASTER", b".BUL_STONE"):
+        name, at = struct.pack("<I", zlib.crc32(text)), -1
+        while (at := memory.find(name, at + 1)) >= 0:
+            pointer, = struct.unpack_from("<I", memory, at + 12)
+            if 0x08800000 <= pointer < 0x0A000000 and memory[pointer - 0x08800000 + 1] == 4:
+                settings.add(pointer)
+    claim(len(settings) == 2, "the sounds' settings are found")
+
+    def played(near, far):
+        """The first volume of each sample."""
+        psp.load(state)
+        for pointer in settings:
+            psp.write(pointer + 2, struct.pack("<HH", near, far))
+        out = []
+        for held, us in ((True, 250_000), (False, 200_000), (True, 500_000)):
+            psp.client.call("input.buttons.send", buttons={"cross": held})
+            out += w.run(us)
+        psp.client.call("input.buttons.send", buttons={"cross": False})
+        volumes, voices = {}, {}
+        for _, what, args in out:
+            if what == "SetVolume":
+                volumes[args[0]] = args[1:3]
+            elif what == "SetVoice":
+                voices[args[0]] = args[1]
+            elif what == "SetKeyOn" and args[0] in voices:
+                yield voices[args[0]], volumes.get(args[0], (0, 0))
+
+    without = {sample for sample, _ in played(0, 1)}
+
+    def hit(near, far):
+        return next((left for sample, (left, right) in played(near, far) if sample not in without and left == right), 0)
+
+    full, places = hit(4000, 8000), []
+    for near, far in ((0, 400), (0, 800), (0, 1600), (0, 3200), (100, 400)):
+        got = hit(near, far)
+        places.append(near + (1 - math.sqrt(got / full)) * (far - near) if full else 0)
+        claim(full > 0 and abs(places[-1] - places[0]) <= (far - near) / 127 * 2 + 4, f"{near} to {far}: {got} of {full}, so {places[-1]:.0f} away")
+
+
+CHECKS = {"distance": check_distance, "volume": check_volume, "pan": check_pan, "pitch": check_pitch, "bend": check_bend, "grains": check_grains}
 
 
 def main():

@@ -159,5 +159,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
   a test allows 1 of 255, and of 92 pictures of all missions, 56 had a pixel that was off, at most 349 of 1175040, nearly all by 1; at most six values of a picture, at edges, were off by more than 8, and the worst by 33. The viewer's models and those of the HUD are still done on the CPU.
 - **D56** Sound is not simulation: `audio::Player` runs the disc's sound programs, has its own chance, and nothing reads it back. It mixes at 44,100 Hz in floats with
   the SPU's envelopes, from the loop of the program, which keeps the device about 67 ms ahead, so there is no thread of ours. No device is no error: the program is quiet.
+- **D58** What a mission's scripts ask to be heard is handed out beside the state (`sim::Sounded`, an output of `sim::step`), so there is nothing of it in a save and the state is the same with or without
+  who listens. Shots, steps and reloads are heard from the state (`apps::MissionSounds`).
 - **D57** Music and speech are ATRAC3plus and decoded by libavcodec, the only use of it, behind `audio::StreamDecoder`. `SOCOM_LIBAVCODEC=OFF` builds without: a stream is
   then an error that names the option, and everything else is heard. The AppImage brings one built of Debian's sources with this decoder alone (LGPL), as Debian's own needs dozens of libraries.

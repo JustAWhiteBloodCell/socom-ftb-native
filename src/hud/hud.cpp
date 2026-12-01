@@ -121,6 +121,10 @@ public:
 			const bool side = number == kUpOrder || number == kDownOrder;
 			state_.ordered = side ? all + number - kUpOrder : number == kRightOrder && state_.facts.plants ? all + 2 : which >= 0 && which < all ? which : -1;
 		}
+		constexpr std::size_t kMostHeard = 16;
+		if (command == "sound_Play" && state_.heard.size() < kMostHeard) {
+			state_.heard.push_back(formats::nameHash(argument));
+		}
 		if (command == "hudTcm_TcmClosed") {
 			state_.closed = true;
 		}

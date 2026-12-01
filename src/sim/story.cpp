@@ -45,11 +45,19 @@ float angleOf(const Turned &one) { return one.angle + (one.time > 0 ? one.by * (
 
 class MissionMachine final : public script::Machine {
 public:
-	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground) : story_(&story), state_(&state), skipped_(&skipped), ground_(ground) {}
+	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded)
+		: story_(&story), state_(&state), skipped_(&skipped), ground_(ground), sounded_(sounded) {}
 
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
 		if (command.is(Op::Debug)) {
+			return Done::Yes;
+		}
+		if (command.number == kSound) {
+			sound(script, command);
+			return Done::Yes;
+		}
+		if (command.is(Op::Program) && fades(script, command)) {
 			return Done::Yes;
 		}
 		if (command.is(Op::Active)) {
@@ -184,6 +192,7 @@ public:
 	}
 
 private:
+	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
 
@@ -211,6 +220,50 @@ private:
 			there = state_->turned.insert(there, {usable->node, 0, 0, 0, 0});
 		}
 		*there = {usable->node, std::remainder(angleOf(*there), 2 * rules::kHalfTurn), by, number(kTime), number(kTime)};
+		return true;
+	}
+
+	void hear(const Sounded &one) {
+		if (sounded_ != nullptr && sounded_->size() < kMostSounded) {
+			sounded_->push_back(one);
+		}
+	}
+
+	// docs/re/sound-list.md
+	void sound(const Script &script, const Command &command) {
+		constexpr std::uint32_t kAtObject = 2, kAtPlace = 4, kStops = 0x100, kItself = 0xFA;
+		const std::uint32_t flags = operand(command, 0), symbol = operand(command, 1), object = operand(command, 4) & 0xFF;
+		if (symbol >= script.symbols.size() || script.symbols[symbol] == 0) {
+			return;
+		}
+		Sounded out{script.symbols[symbol], (flags & kStops) != 0, {}};
+		const auto there = [&](std::uint32_t node) {
+			if (const auto found = story_->places.find(node); found != story_->places.end()) {
+				out.at = found->second;
+			}
+		};
+		if ((flags & kAtPlace) != 0) {
+			out.at = Vector{std::bit_cast<float>(operand(command, 5)), std::bit_cast<float>(operand(command, 6)), std::bit_cast<float>(operand(command, 7))};
+			if (!std::ranges::all_of(*out.at, [](float value) { return std::isfinite(value); })) {
+				out.at.reset();
+			}
+		} else if ((flags & kAtObject) != 0 && object == kItself) {
+			// What the script runs for.
+			if (const auto usable = std::ranges::find(story_->usables, self, &formats::Usable::variable); self != 0 && usable != story_->usables.end()) {
+				there(usable->node);
+			}
+		} else if ((flags & kAtObject) != 0 && object < script.objects.size()) {
+			there(script.objects[object]);
+		}
+		hear(out);
+	}
+
+	bool fades(const Script &script, const Command &command) {
+		const std::uint32_t symbol = operand(command, 0), name = symbol < script.symbols.size() ? script.symbols[symbol] : 0;
+		if (name == 0 || (name != formats::nameHash("FadeAllSounds") && name != formats::nameHash("StopAllSounds"))) {
+			return false;
+		}
+		hear({0, true, {}});
 		return true;
 	}
 
@@ -268,6 +321,7 @@ private:
 	State *state_;
 	Skipped *skipped_;
 	const Ground *ground_;
+	std::vector<Sounded> *sounded_;
 };
 
 // Whether a task of killing means someone.
@@ -596,9 +650,9 @@ void begin(const Story &story, State &state) {
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
 
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground) {
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded) {
 	const script::Runner runner(story.program);
-	MissionMachine machine(story, state, skipped, ground);
+	MissionMachine machine(story, state, skipped, ground, sounded);
 	for (Turned &one : state.turned) {
 		one.left = std::max(0.0f, one.left - rules::kStep);
 	}

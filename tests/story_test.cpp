@@ -515,9 +515,47 @@ void testFits() {
 	check(sim::value(state, 100) == 1 && skipped == sim::Skipped{{0x5A, 1}}, "what is not known is counted, a text is not");
 }
 
+void testSounds() {
+	sim::Story story = storyOf();
+	Script &script = story.program.scripts[0];
+	script.symbols[8] = formats::nameHash("FadeAllSounds");
+	script.objects = {900, 901};
+	story.places = {{901, {1, 2, 3}}};
+	constexpr auto kSound = static_cast<Op>(0x21);
+	const auto place = [](float value) { return std::bit_cast<std::uint32_t>(value); };
+	const auto run = [&](const Code &code) {
+		script.blocks = {{10, true, code}};
+		sim::State state, other;
+		sim::begin(story, state);
+		sim::begin(story, other);
+		sim::Skipped skipped;
+		std::vector<sim::Sounded> sounded;
+		sim::step(story, state, skipped, nullptr, &sounded);
+		sim::step(story, other, skipped);
+		check(state == other, "the same state whether anyone listens or not");
+		check(skipped.empty(), "nothing skipped");
+		return sounded;
+	};
+	using Heard = std::vector<sim::Sounded>;
+	check(run(made(kSound, Words{0x80, 5, 0, 0, 0, 0, 0, 0})) == Heard{{105, false, {}}}, "a sound");
+	check(run(made(kSound, Words{0x84, 5, 0, 0, 0, place(4), place(5), place(6)})) == Heard{{105, false, sim::Vector{4, 5, 6}}}, "at a place");
+	check(run(made(kSound, Words{0x84, 5, 0, 0, 0, 0x7FC00000, 0, 0})) == Heard{{105, false, {}}}, "at no place");
+	check(run(made(kSound, Words{0x82, 5, 0, 0, 1, 0, 0, 0})) == Heard{{105, false, sim::Vector{1, 2, 3}}}, "at an object");
+	check(run(made(kSound, Words{0x82, 5, 0, 0, 7, 0, 0, 0}) + made(kSound, Words{0x82, 6, 0, 0, 0xFA, 0, 0, 0})) == Heard{{105, false, {}}, {106, false, {}}}, "at none that is known");
+	check(run(made(kSound, Words{0x100, 5, 0, 0, 0, 0, 0, 0})) == Heard{{105, true, {}}}, "ends one");
+	check(run(made(Op::Program, Words{8, 0, 0, 0})) == Heard{{0, true, {}}}, "ends all");
+	check(run(made(kSound, Words{0x80, 99}) + made(kSound, Words{})).size() <= 1, "symbols that are not there");
+	Code many;
+	for (int i = 0; i < 200; ++i) {
+		many = many + made(kSound, Words{0x80, 5});
+	}
+	check(run(many).size() == sim::kMostSounded, "no more than so many");
+}
+
 }  // namespace
 
 int main() {
+	testSounds();
 	testCharacters();
 	testTold();
 	testObjectives();

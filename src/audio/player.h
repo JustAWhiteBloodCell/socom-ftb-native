@@ -42,7 +42,12 @@ public:
 	// Plays a sound, at a part of its volume and turned by degrees. False if no bank has it, or too many are playing.
 	bool play(std::string_view name, float volume = 1, int pan = 0);
 	// The same by the hash of its name.
-	bool play(std::uint32_t name, float volume = 1, int pan = 0);
+	// tag: for what is done later to it and what it plays; 0 is none.
+	bool play(std::uint32_t name, float volume = 1, int pan = 0, std::uint32_t tag = 0);
+	// Makes what has a tag as loud as that, and turns it.
+	void place(std::uint32_t tag, float volume, int pan);
+	void stop(std::uint32_t tag);
+	[[nodiscard]] bool playing(std::uint32_t tag) const;
 	void stop();
 	// Writes frames of two samples, left and right, from -1 to 1.
 	void mix(std::span<float> out);
@@ -58,14 +63,17 @@ private:
 		const formats::SoundSamples *samples = nullptr;
 		Envelope envelope;
 		double place = 0, pitch = 1, owed = 0;
+		float own = 0;  // volume, before who plays it
+		int pan = 0;
 		float left = 0, right = 0;
 		bool over = false;
 	};
 	struct Running {
 		const formats::SoundBank *bank = nullptr;
 		const formats::BankSound *sound = nullptr;
-		float volume = 1;
+		float volume = 1, part = 1;  // of who asks, and of another sound that plays it
 		int pan = 0, depth = 0;
+		std::uint32_t tag = 0;
 		std::size_t at = 0;
 		std::uint32_t wait = 0;
 		bool waited = false;  // what the grain at hand waits for is in wait
@@ -83,7 +91,8 @@ private:
 	};
 
 	[[nodiscard]] Place find(std::string_view name) const;
-	bool start(Place place, float volume, int pan, int depth);
+	bool start(Place place, float volume, int pan, int depth, float part = 1, std::uint32_t tag = 0);
+	static void turn(Voice &voice, const Running &running);
 	void tick(Running &running);
 	void run(Running &running, const formats::SoundGrain &grain);
 	void choose(Running &running, std::uint32_t value, bool cycle);

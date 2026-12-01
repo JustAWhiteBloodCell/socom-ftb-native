@@ -8,6 +8,7 @@
 #include <random>
 
 #include "audio/output.h"
+#include "formats/names.h"
 #include "formats/sound_list.h"
 
 using namespace socom;
@@ -598,6 +599,8 @@ Bytes listOf() {
 	};
 	out.resize(0x60 + 40 + 16 + 3 * 32 + 64);
 	word(0x00, 4);
+	word(0x60, 50u << 16);
+	word(0x64, 350);
 	word(0x44, 0x60);
 	word(0x48, 2);
 	word(0x4C, 0x88);
@@ -625,7 +628,7 @@ void testList() {
 	using Part = formats::ListedSound::Part;
 	const Bytes good = listOf();
 	const auto list = formats::parseSoundList(good);
-	check(list && list->size() == 4 && list->at(1).kind == Kind::Bank && list->at(2).kind == Kind::Stream && list->at(2).file == 77 && list->at(2).part == Part::Music &&
+	check(list && list->size() == 4 && list->at(1).kind == Kind::Bank && list->at(2).kind == Kind::Stream && list->at(2).file == 77 && list->at(2).part == Part::Music && list->at(1).near == 50 && list->at(1).far == 350 &&
 			  list->at(3).part == Part::Speech && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2},
 		  "a list of sounds" + (list ? std::string() : ": " + list.error().message));
 	for (std::size_t size = 0; size < good.size(); ++size) {
@@ -637,6 +640,81 @@ void testList() {
 		changed[random() % changed.size()] = static_cast<std::byte>(random());
 		(void)formats::parseSoundList(changed);
 	}
+}
+
+// What a mission says of its sounds.
+void testMissionLists() {
+	const auto word = [](Bytes &out, std::size_t at, std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	Bytes banks(0x14 + 2 * 28);
+	word(banks, 0x10, 2);
+	std::memcpy(banks.data() + 0x14, "FX_A2", 5);
+	std::memcpy(banks.data() + 0x30, "HUD", 3);
+	const auto names = formats::parseBankNames(banks);
+	check(names && *names == std::vector<std::string>{"FX_A2", "HUD"}, "names of banks");
+	for (std::size_t size = 0; size < banks.size(); ++size) {
+		check(!formats::parseBankNames(std::span(banks).first(size)), "cut off");
+	}
+	banks[0x15] = std::byte{'/'};
+	check(!formats::parseBankNames(banks), "a name that could be a path");
+	word(banks, 0x10, 0xFFFFFFFF);
+	check(!formats::parseBankNames(banks), "too many");
+
+	Bytes floors(0x28 + 2 * 4 + 2 * 92);
+	word(floors, 0x1C, 0x30);
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		word(floors, 0x28 + 4 * i, 0x30 + 92 * i);
+		for (std::uint32_t k = 0; k < 6; ++k) {
+			word(floors, 0x30 + 92 * i + 4 * k, 100 * i + k);
+		}
+	}
+	const auto steps = formats::parseStepSounds(floors);
+	check(steps && steps->size() == 2 && (*steps)[1].run == 101 && (*steps)[1].sneak == 102 && (*steps)[1].crawl == 103 && (*steps)[1].land == 105, "steps");
+	for (std::size_t size = 0; size < floors.size(); ++size) {
+		check(!formats::parseStepSounds(std::span(floors).first(size)), "cut off");
+	}
+
+	Bytes arms(0x300);
+	word(arms, 0x64, 0x80);
+	word(arms, 0x68, 0x84);
+	word(arms, 0x80, 0x90);
+	word(arms, 0x90 + 0x190, 7);
+	word(arms, 0x90 + 0x19C, 0x2C0);
+	word(arms, 0x2C0 + 0x3C, 9);
+	const auto reloads = formats::parseReloadSounds(arms);
+	check(reloads && reloads->size() == 1 && reloads->at(7) == 9, "reloading");
+	for (std::size_t size = 0; size < 0x300; ++size) {
+		(void)formats::parseReloadSounds(std::span(arms).first(size));
+	}
+	check(!formats::parseReloadSounds(std::span(arms).first(0x2C0)), "cut off");
+}
+
+// Those that are placed, or ended, later.
+void testPlaced() {
+	audio::Player player;
+	player.add(parsed(bankOf({{".A", {{1, 0}}}, {".B", {{1, 0}}}}, {Tone{.lines = 40, .loop = true}})));
+	const auto name = [](std::string_view text) { return formats::nameHash(text); };
+	check(player.play(name(".A"), 1, 0, 5) && player.play(name(".B"), 1, 0, 6) && !player.play(name(".C"), 1, 0, 7), "by its hash");
+	std::vector<float> right;
+	heard(player, 2000);
+	check(player.playing(5) && player.playing(6) && !player.playing(7) && !player.playing(0), "they go on");
+	player.stop(6);
+	player.place(5, 0.5F, 90);
+	const auto left = heard(player, 500, &right);
+	check(near(left[400], 0) && near(right[400], kLevel / 2) && !player.playing(6), "to the right, half as loud, alone");
+	// What it plays is turned with it.
+	audio::Player both;
+	both.add(parsed(bankOf({{".A", {{5, 24}}}, {".B", {{1, 0}}}}, {Tone{.lines = 40, .loop = true}})));
+	both.play(name(".A"), 1, 0, 3);
+	heard(both, 2000);
+	both.place(3, 1, -90);
+	right.clear();
+	check(near(heard(both, 500, &right)[400], kLevel) && near(right[400], 0), "another sound too");
+	both.stop(3);
+	check(both.sounds() == 0, "both end");
 }
 
 // Without a device of the system's.
@@ -678,6 +756,8 @@ int main() {
 	testStreams();
 	testDecoder();
 	testList();
+	testMissionLists();
+	testPlaced();
 	testOutput();
 	if (failures == 0) {
 		std::puts("sound: ok");

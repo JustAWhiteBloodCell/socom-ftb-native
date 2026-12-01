@@ -83,6 +83,7 @@ struct State {
 	std::optional<int> chosen;  // until who asks for it takes it away
 	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, the next two for up and down, or -1 for nothing
 	bool closed = false;          // the team menu, by its movie
+	std::vector<std::uint32_t> heard;  // sounds its movies have asked for, until who plays them takes them away
 	float spread = kRest;  // of the reticle
 	bool operator==(const State &) const = default;
 };

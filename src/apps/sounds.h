@@ -2,6 +2,8 @@
 
 #include <array>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "assets/interface.h"
 #include "audio/output.h"
@@ -13,7 +15,7 @@ namespace socom::apps {
 class Sounds {
 public:
 	// The tree may not go before it.
-	Sounds(vfs::Tree &tree, bool wanted, std::initializer_list<const char *> banks);
+	Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks);
 	Sounds(const Sounds &) = delete;
 	Sounds &operator=(const Sounds &) = delete;
 
@@ -22,7 +24,13 @@ public:
 		float effects = 1, music = 1, speech = 1;
 	};
 	void setVolumes(const Volumes &volumes);
-	void play(std::uint32_t name);
+	using Point = std::array<float, 3>;
+	// at: where it comes from, if from somewhere. part: of its volume.
+	void play(std::uint32_t name, const std::optional<Point> &at = {}, float part = 1);
+	// One sound, whatever of it plays.
+	void end(std::uint32_t name);
+	// Who hears, and what they look at, as a player's yaw.
+	void listen(const Point &ear, float yaw);
 	// Streams get quiet within a second.
 	void fade();
 	void stop();
@@ -38,14 +46,29 @@ private:
 		std::unique_ptr<formats::FileSource> source;
 		std::map<std::uint32_t, formats::ZarEntry> files;  // by the hashes of their names
 	};
-	void play(std::uint32_t name, int depth);
-	std::expected<void, formats::Error> playStream(const formats::ListedSound &sound);
+	// What comes from somewhere and goes on.
+	struct Placed {
+		std::uint32_t tag = 0, name = 0;
+		Point at{};
+		float near = 0, far = 0, part = 1;
+	};
+	struct Heard {
+		float volume = 1;
+		int pan = 0;
+	};
+	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth);
+	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound);
+	[[nodiscard]] Heard heard(const Placed &placed) const;
 
 	std::vector<Archive> archives_;
 	formats::SoundList list_;
 	audio::Player player_;
 	audio::Streams streams_;
 	std::optional<audio::Output> output_;
+	std::vector<Placed> placed_;
+	std::uint32_t tags_ = 0;
+	Point ear_{};
+	float yaw_ = 0;
 	float effects_ = 1;
 	std::uint32_t random_ = 1;
 	std::map<std::string, std::uint32_t> missed_;

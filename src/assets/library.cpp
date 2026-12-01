@@ -380,6 +380,24 @@ std::expected<Library::Effects, Error> Library::effects(const std::string &level
 	return Effects{std::move(*shown), std::move(*names)};
 }
 
+std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) {
+	const auto files = missionFiles(level);
+	if (!files) {
+		return std::unexpected(files.error());
+	}
+	const auto banks = ofType(files->mission, "BANK"), weapons = ofType(files->global, "WEAP"), materials = ofType(files->global, "MATL");
+	if (!banks || !weapons || !materials || banks->empty() || weapons->empty() || materials->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no banks of sounds, weapons or materials"});
+	}
+	auto names = formats::parseBankNames(banks->front());
+	auto steps = formats::parseStepSounds(materials->front());
+	auto reloads = formats::parseReloadSounds(weapons->front());
+	if (!names || !steps || !reloads) {
+		return std::unexpected(!names ? names.error() : !steps ? steps.error() : reloads.error());
+	}
+	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads)};
+}
+
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {
 	std::vector<formats::Usable> out;
 	for (const std::string &file : files()) {

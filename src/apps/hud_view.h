@@ -40,6 +40,8 @@ public:
 	// Of the pause menu, once.
 	[[nodiscard]] std::optional<Choice> takeChoice();
 
+	// The sounds its movies have asked for since.
+	[[nodiscard]] std::vector<std::uint32_t> takeSounds() { return std::exchange(state_.heard, {}); }
 	// Of the team menu, once: whether it is over, and what was chosen in it.
 	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }

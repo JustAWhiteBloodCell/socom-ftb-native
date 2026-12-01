@@ -112,18 +112,43 @@ bool Player::play(std::string_view name, float volume, int pan) {
 	return start(place, volume, pan, 0);
 }
 
-bool Player::play(std::uint32_t name, float volume, int pan) {
+bool Player::play(std::uint32_t name, float volume, int pan, std::uint32_t tag) {
 	for (const auto &bank : banks_) {
 		const auto found = std::ranges::find_if(bank->sounds, [&](const formats::BankSound &sound) { return !sound.name.empty() && formats::nameHash(sound.name) == name; });
 		if (found != bank->sounds.end()) {
-			return start({bank.get(), &*found}, volume, pan, 0);
+			return start({bank.get(), &*found}, volume, pan, 0, 1, tag);
 		}
 	}
 	undo("a sound that is in no bank that is loaded");
 	return false;
 }
 
-bool Player::start(Place place, float volume, int pan, int depth) {
+void Player::place(std::uint32_t tag, float volume, int pan) {
+	for (auto *list : {&sounds_, &fresh_}) {
+		for (Running &running : *list) {
+			if (tag != 0 && running.tag == tag) {
+				running.volume = volume;
+				running.pan = pan;
+				for (Voice &voice : running.voices) {
+					turn(voice, running);
+				}
+			}
+		}
+	}
+}
+
+void Player::stop(std::uint32_t tag) {
+	for (auto *list : {&sounds_, &fresh_}) {
+		std::erase_if(*list, [&](const Running &running) { return tag != 0 && running.tag == tag; });
+	}
+}
+
+bool Player::playing(std::uint32_t tag) const {
+	const auto has = [&](const std::vector<Running> &list) { return std::ranges::contains(list, tag, &Running::tag); };
+	return tag != 0 && (has(sounds_) || has(fresh_));
+}
+
+bool Player::start(Place place, float volume, int pan, int depth, float part, std::uint32_t tag) {
 	if (sounds_.size() + fresh_.size() >= kMostSounds || depth > kDeepest) {
 		return false;
 	}
@@ -133,6 +158,8 @@ bool Player::start(Place place, float volume, int pan, int depth) {
 	running.volume = volume;
 	running.pan = pan;
 	running.depth = depth;
+	running.part = part;
+	running.tag = tag;
 	fresh_.push_back(std::move(running));
 	return true;
 }
@@ -189,19 +216,25 @@ void Player::tone(Running &running, const formats::SoundTone &tone) {
 	if (pan < 0 && pan >= kRandom) {
 		pan = pan == kRandom ? between(0, 359) : own(pan) * 360 / 127;
 	}
-	pan = (pan + running.sound->pan + running.pan) % 360;
-	pan += pan > 180 ? -360 : pan < -180 ? 360 : 0;
-	// What is behind is heard as what is in front.
-	const int folded = pan > 90 ? 180 - pan : pan < -90 ? -180 - pan : pan;
-	const float angle = (45.0F + static_cast<float>(folded) / 2) * std::numbers::pi_v<float> / 180;
-	const float full = running.volume * square(running.sound->volume) * square(volume);
 	Voice voice;
 	voice.tone = &tone;
 	voice.samples = &running.bank->samples[tone.samples];
 	voice.envelope = Envelope(tone.envelope1, tone.envelope2);
+	voice.own = square(running.sound->volume) * square(volume);
+	voice.pan = pan;
+	turn(voice, running);
+	running.voices.push_back(voice);
+}
+
+void Player::turn(Voice &voice, const Running &running) {
+	int pan = (voice.pan + running.sound->pan + running.pan) % 360;
+	pan += pan > 180 ? -360 : pan < -180 ? 360 : 0;
+	// What is behind is heard as what is in front.
+	const int folded = pan > 90 ? 180 - pan : pan < -90 ? -180 - pan : pan;
+	const float angle = (45.0F + static_cast<float>(folded) / 2) * std::numbers::pi_v<float> / 180;
+	const float full = running.volume * running.part * voice.own;
 	voice.left = full * std::cos(angle);
 	voice.right = full * std::sin(angle);
-	running.voices.push_back(voice);
 }
 
 void Player::choose(Running &running, std::uint32_t value, bool cycle) {
@@ -246,7 +279,7 @@ void Player::run(Running &running, const SoundGrain &grain) {
 		if (place.sound == nullptr) {
 			undo("sound " + child.name);
 		} else {
-			start(place, running.volume * square(child.volume), running.pan, running.depth + 1);
+			start(place, running.volume, running.pan, running.depth + 1, running.part * square(child.volume), running.tag);
 		}
 		break;
 	}

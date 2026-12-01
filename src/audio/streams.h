@@ -14,9 +14,11 @@ public:
 	// How loud streams of a group are, those that play as well.
 	void setVolume(std::size_t group, float volume) { volumes_[group % kGroups] = volume; }
 	// Plays a stream, again from where it loops if it does. One that plays already goes on as it is. Its source may not go before it ends or is stopped. What decodes it is made here unless it is given.
-	[[nodiscard]] std::expected<void, formats::Error> play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder = nullptr);
+	[[nodiscard]] std::expected<void, formats::Error> play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder = nullptr, std::uint32_t tag = 0);
 	// All of them get quieter for some samples, and then are gone.
 	void fade(std::size_t samples);
+	// Only those with a tag.
+	void fade(std::size_t samples, std::uint32_t tag);
 	void stop() { playing_.clear(); }
 	// Adds to frames of two samples, left and right.
 	void mix(std::span<float> out);
@@ -31,6 +33,7 @@ private:
 		formats::SoundStream stream;
 		std::unique_ptr<StreamDecoder> decoder;
 		std::size_t group = 0;
+		std::uint32_t tag = 0;
 		std::uint64_t next = 0;        // frame
 		std::uint32_t skip = 0;        // samples that are not heard
 		std::vector<float> decoded;    // pairs

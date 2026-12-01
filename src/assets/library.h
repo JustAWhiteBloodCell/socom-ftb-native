@@ -20,6 +20,7 @@
 #include "formats/mission.h"
 #include "formats/program.h"
 #include "formats/script.h"
+#include "formats/sound_list.h"
 #include "formats/weapon.h"
 #include "formats/zdb.h"
 
@@ -134,6 +135,13 @@ public:
 		std::vector<std::uint32_t> materials;
 	};
 	[[nodiscard]] std::expected<Effects, Error> effects(const std::string &level);
+	// What a mission sounds like: its banks, and what weapons and floors have.
+	struct Sounds {
+		std::vector<std::string> banks;
+		std::vector<formats::StepSounds> steps;  // by the numbers of materials
+		std::map<std::uint32_t, std::uint32_t> reloads;
+	};
+	[[nodiscard]] std::expected<Sounds, Error> sounds(const std::string &level);
 	// Only textures. Those that could not be read are counted.
 	[[nodiscard]] Asset pictures(std::span<const std::uint32_t> hashes);
 	// Where the mission's scripts put someone first, if they say. The name is a hash.

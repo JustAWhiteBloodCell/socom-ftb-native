@@ -88,8 +88,11 @@
 - **O27** Optimizations (`renderer`). `socom_play --bench` on one machine (Iris Pro 580, Vulkan, 300 pictures while turning at the start of three missions), ms a picture, Enhanced: 16.1, 18.9 and 12.7 before, 6.3, 4.7 and 5.1 now,
   of which the program itself takes 0.6 to 1.0 (before, 4.4 to 10.2). What is left is the card's, likely many layers of what is translucent or has holes, at four samples. Options, of which most change pictures: mipmaps, opaque batches from near to far
   (equal depths then fall out otherwise, as the PSP's 16 bits often have them), depths first. Not measured: fights, other cards, the software drivers. The viewer (`socom_assets_view`) still sends its whole model for each picture.
-- **O28** Sound ([re/sound-banks.md](re/sound-banks.md), [re/sound-list.md](re/sound-list.md)): only menus are heard, and nothing in missions or films. The player leaves out the oscillator (kind 4, in
-  184 sounds), kinds 23, 40, 43 and 44, limits, priorities and reverberation, and counts those it meets; of the list, timed sounds and those of three choices. Ours are how a child's volume counts, that the
-  effects' and speech's options count as the music's does, the range of chance, linear filtering between samples, the envelope's rates, which follow the public description of the SPU, a fade of
-  a second, loops of streams in whole frames, that streams go on after a mission where they were, and which settings are music. Streams are read where they are heard, in the program's loop. Nothing was
-  compared with PPSSPP's output by ear or sample. FTB1's banks were not tried, and its list is refused. The minimal libavcodec of the AppImage, and libavcodec on Windows and macOS, are built on GitHub only.
+- **O28** Sound ([re/sound-banks.md](re/sound-banks.md), [re/sound-list.md](re/sound-list.md)): films have none. In missions not: what people say of themselves, jumps, grenades on the ground, planting,
+  hits on people, ambience that is not begun by a script, and where a script's own object is not known its sound is heard as if it were the player's. The player leaves out the oscillator (kind 4, in
+  184 sounds), kinds 23, 40, 43 and 44, limits, priorities and reverberation, and counts those it meets; of the list, timed sounds and those of three choices. Streams come from nowhere. Ours are how a child's
+  volume counts, that the effects' and speech's options count as the music's does (missions use 100 for all, whatever the menus say), the range of chance, linear filtering between samples, the envelope's
+  rates, which follow the public description of the SPU, a fade of a second, loops of streams in whole frames, that streams go on after a mission where they were, which settings are music, how far apart
+  steps are and that others' are heard to 250, and that of an impact's script only what begins at once is heard. A sound that goes on is not saved: after loading, what a script began before is
+  missing. Pages of the HUD do not quiet the mission. Streams are read where they are heard, in the program's loop. Nothing was compared with PPSSPP's output by ear or sample. FTB1's banks were not
+  tried, and its list is refused. The minimal libavcodec of the AppImage, and libavcodec on Windows and macOS, are built on GitHub only.

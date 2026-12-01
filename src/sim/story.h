@@ -42,6 +42,15 @@ void use(const Story &story, State &state, std::size_t usable);
 // How often a step met a command that does nothing here, by its number.
 using Skipped = std::map<std::uint16_t, std::uint64_t>;
 
+// What a step's scripts ask to be heard. Nothing depends on it, so it is beside the state.
+struct Sounded {
+	std::uint32_t name = 0;  // as a hash; 0: all there is
+	bool stops = false;      // rather than begins
+	std::optional<Vector> at;
+	bool operator==(const Sounded &) const = default;
+};
+inline constexpr std::size_t kMostSounded = 32;  // of a step
+
 // Gives a state the variables and scripts of a story that begins. Its people must be there.
 void begin(const Story &story, State &state);
 
@@ -49,7 +58,7 @@ void begin(const Story &story, State &state);
 [[nodiscard]] bool fits(const Story &story, const State &state);
 
 // Goes on by one step: the scripts, and then the objectives. The state must fit. Without a ground it is not known what the player sees.
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr);
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr, std::vector<Sounded> *sounded = nullptr);
 
 enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 [[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);

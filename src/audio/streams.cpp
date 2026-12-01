@@ -12,7 +12,7 @@ constexpr std::size_t kMost = 8;
 
 }  // namespace
 
-std::expected<void, formats::Error> Streams::play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder) {
+std::expected<void, formats::Error> Streams::play(formats::Source &source, const formats::SoundStream &stream, std::size_t group, std::unique_ptr<StreamDecoder> decoder, std::uint32_t tag) {
 	if (std::ranges::any_of(playing_, [&](const Playing &one) { return one.fade == 0 && one.source == &source && one.stream.dataAt == stream.dataAt; })) {
 		return {};
 	}
@@ -31,6 +31,7 @@ std::expected<void, formats::Error> Streams::play(formats::Source &source, const
 	playing.stream = stream;
 	playing.decoder = std::move(decoder);
 	playing.group = group % kGroups;
+	playing.tag = tag;
 	playing.skip = stream.skipped;
 	playing_.push_back(std::move(playing));
 	return {};
@@ -39,6 +40,14 @@ std::expected<void, formats::Error> Streams::play(formats::Source &source, const
 void Streams::fade(std::size_t samples) {
 	for (Playing &playing : playing_) {
 		if (playing.fade == 0 || playing.left > samples) {
+			playing.fade = playing.left = std::max<std::size_t>(samples, 1);
+		}
+	}
+}
+
+void Streams::fade(std::size_t samples, std::uint32_t tag) {
+	for (Playing &playing : playing_) {
+		if (playing.tag == tag && playing.fade == 0) {
 			playing.fade = playing.left = std::max<std::size_t>(samples, 1);
 		}
 	}

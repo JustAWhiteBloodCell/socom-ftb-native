@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <map>
 
 #include "formats/source.h"
@@ -15,11 +16,24 @@ struct ListedSound {
 	Part part = Part::Effects;
 	std::uint32_t file = 0;              // of a stream: the hash of its name in an archive
 	std::vector<std::uint32_t> choices;  // of a choice: the names of others, all as likely
+	float near = 0, far = 0;             // as loud as it is up to there, and not heard from there on
 };
 
 using SoundList = std::map<std::uint32_t, ListedSound>;
 
 // Parses a ZSND entry.
 [[nodiscard]] std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes);
+
+// Parses a BANK entry: the names of the banks of sounds that a mission has.
+[[nodiscard]] std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes);
+
+// What is heard on a material, by its place in a MATL entry. 0: nothing.
+struct StepSounds {
+	std::uint32_t run = 0, sneak = 0, crawl = 0, land = 0;
+};
+[[nodiscard]] std::expected<std::vector<StepSounds>, Error> parseStepSounds(std::span<const std::byte> bytes);
+
+// Of a WEAP entry: what reloading a weapon sounds like, by its name.
+[[nodiscard]] std::expected<std::map<std::uint32_t, std::uint32_t>, Error> parseReloadSounds(std::span<const std::byte> bytes);
 
 }  // namespace socom::formats

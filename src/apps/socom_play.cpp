@@ -12,9 +12,11 @@
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
+#include "mission_sounds.h"
 #include "overlay.h"
 #include "overrides/open.h"
 #include "scenery.h"
+#include "sounds.h"
 #include "platform/controls.h"
 #include "platform/window.h"
 #include "render/phases.h"
@@ -39,14 +41,14 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--page map|pause|team|controls] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people.\n"
 	"  --controls: modern, as it is without, goes with W A S D or the left stick and looks with the mouse or the right one. legacy is as on a PSP.\n"
 	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use. Escape quits.\n"
 	"  A tap of the button to act restrains, plants a charge or picks up what is in front of the player; held, it reloads. The one for the mode, held, opens the wheel.\n"
-	"  --overlay starts with the details on, --no-hud is without the HUD, --page map|pause|team|controls shows one in the picture.\n"
+	"  --overlay starts with the details on, --no-hud is without the HUD, --no-sound keeps quiet, --page map|pause|team|controls shows one in the picture.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  --bench draws N pictures without a window, a step and a turn of 2 degrees each after what --do says, and prints how long their parts take, in ms.\n"
@@ -89,7 +91,7 @@ constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
 int main(int argc, char **argv) {
 	long frames = -1, bench = 0;
 	bool timed = false;
-	bool overlay = false, showHud = true, fullscreen = false, showControls = false;
+	bool overlay = false, showHud = true, wantSound = true, fullscreen = false, showControls = false;
 	auto page = hud::Page::Playing;
 	auto scheme = platform::Scheme::Modern;
 	std::vector<std::pair<int, sim::Input>> script;
@@ -127,6 +129,8 @@ int main(int argc, char **argv) {
 			scheme = which == "modern" ? platform::Scheme::Modern : platform::Scheme::Legacy;
 		} else if (arg == "--no-hud") {
 			showHud = false;
+		} else if (arg == "--no-sound") {
+			wantSound = false;
 		} else if (arg == "--fullscreen") {
 			fullscreen = true;
 		} else if (arg == "--overlay") {
@@ -289,6 +293,23 @@ int main(int argc, char **argv) {
 			std::fprintf(stderr, "no effects: %s\n", shown.error().message.c_str());
 		}
 	}
+	// What is heard, only in a window.
+	std::unique_ptr<apps::Sounds> sounds;
+	std::optional<apps::MissionSounds> heard;
+	if (wantSound && picture.empty() && bench == 0 && !story.program.scripts.empty()) {
+		auto has = library.sounds(*levelFile);
+		auto shown = library.effects(*levelFile);
+		if (has && shown) {
+			std::vector<std::string> banks = has->banks;
+			// Some have no file on this disc.
+			std::erase_if(banks, [&](const std::string &bank) { return library.tree().find("PSP_GAME/USRDIR/RUN/SOUNDS/" + bank + ".BNK") == nullptr; });
+			banks.push_back("ECHO");
+			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
+			heard.emplace(std::move(*has), std::move(*shown), story.program);
+		} else {
+			std::fprintf(stderr, "no sounds: %s\n", (!has ? has.error() : shown.error()).message.c_str());
+		}
+	}
 	const sim::State beginning = state;
 	sim::Skipped skipped;
 	apps::Crowd crowd(library, *levelFile);
@@ -398,6 +419,64 @@ int main(int argc, char **argv) {
 		}
 		effects->step(sim::rules::kStep);
 	};
+	// What is heard of the step.
+	std::vector<sim::Sounded> asked;
+	const auto hear = [&] {
+		if (!sounds) {
+			asked.clear();
+			return;
+		}
+		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
+		sounds->listen(camera.eye, camera.yaw);
+		const auto &own = otherwise() ? armed->asset() : character.asset();
+		for (const sim::Shot &shot : state.shots) {
+			const bool mine = shot.by == sim::kThePlayer;
+			const auto type = mine || shot.by >= state.people.size() ? crowd.types().end() : crowd.types().find(state.people[shot.by].type);
+			if (!mine && type == crowd.types().end()) {
+				continue;
+			}
+			const assets::Asset &asset = mine ? own : type->second.asset();
+			const float away = std::hypot(shot.from[0] - camera.eye[0], shot.from[1] - camera.eye[1], shot.from[2] - camera.eye[2]);
+			if (const auto name = heard->shot(asset.weapon, mine, asset.quiet, away)) {
+				sounds->play(*name, mine ? std::nullopt : std::optional(shot.from));
+			}
+			if (shot.who != sim::kNobody) {
+				continue;
+			}
+			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
+			const float length = std::hypot(way[0], way[1], way[2]), more = length > 1e-3f ? 1 + 1 / length : 1;
+			const sim::Vector beyond{shot.from[0] + way[0] * more, shot.from[1] + way[1] * more, shot.from[2] + way[2] * more};
+			if (const auto struck = ground.struck(shot.from, beyond)) {
+				for (const std::uint32_t name : heard->strike(asset.weapon, struck->material)) {
+					sounds->play(name, shot.to);
+				}
+			}
+		}
+		for (const sim::Vector &where : state.blasts) {
+			for (const std::uint32_t name : heard->blast(arsenal.grenades.front().name)) {
+				sounds->play(name, where);
+			}
+		}
+		for (const apps::MissionSounds::Sound &one : heard->moved(ground, state, own.weapon)) {
+			sounds->play(one.name, one.at, one.part);
+		}
+		for (const sim::Sounded &one : asked) {
+			if (!one.stops) {
+				sounds->play(one.name, one.at);
+			} else if (one.name != 0) {
+				sounds->end(one.name);
+			} else {
+				sounds->fade();
+			}
+		}
+		asked.clear();
+	};
+	const auto quiet = [&] {
+		if (sounds) {
+			sounds->stop();
+			heard->clear();
+		}
+	};
 	const auto advance = [&](sim::Input input) {
 		if (inverted && (input.twoSticks || state.player.freeLook)) {
 			// What the stick or the look does up and down.
@@ -414,7 +493,7 @@ int main(int argc, char **argv) {
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
 		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate);
-		sim::step(story, state, skipped, &ground);
+		sim::step(story, state, skipped, &ground, &asked);
 		const sim::Input moving = sim::going(state.player, input);
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		if (armed) {
@@ -428,6 +507,7 @@ int main(int argc, char **argv) {
 		// As fast as a change of stance takes.
 		const float wanted = sim::eyeHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
+		hear();
 	};
 	const auto fog = [&] {
 		const formats::Fog f = level->fog.value_or(formats::Fog{});
@@ -642,6 +722,7 @@ int main(int argc, char **argv) {
 					const bool whole = loaded && sim::fits(story, *loaded);
 					if (whole) {
 						state = *loaded;
+						quiet();
 						if (effects) {
 							effects->clear();
 						}
@@ -720,6 +801,7 @@ int main(int argc, char **argv) {
 			} else if (choice) {
 				if (choice == apps::HudView::Choice::Restart) {
 					state = beginning;
+					quiet();
 					if (effects) {
 						effects->clear();
 					}
@@ -741,6 +823,12 @@ int main(int argc, char **argv) {
 		if (sim::lost(state)) {
 			std::printf("mission lost\n");
 			return apps::kLost;
+		}
+		if (sounds) {
+			for (const std::uint32_t name : hud ? hud->takeSounds() : std::vector<std::uint32_t>{}) {
+				sounds->play(name);
+			}
+			sounds->step();
 		}
 		render::lap(measured, "step");
 		++pictures;

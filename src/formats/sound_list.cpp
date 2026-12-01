@@ -1,5 +1,7 @@
 #include "formats/sound_list.h"
 
+#include <algorithm>
+
 #include "formats/bytes.h"
 
 namespace socom::formats {
@@ -36,6 +38,8 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 			return std::unexpected(corrupt("settings of a sound"));
 		}
 		ListedSound sound;
+		sound.near = static_cast<float>(le32(bytes, own) >> 16);
+		sound.far = static_cast<float>(le32(bytes, own + 4) & 0xFFFF);
 		switch (le32(bytes, at)) {
 		case kBank: sound.kind = ListedSound::Kind::Bank; break;
 		case kStream:
@@ -69,6 +73,66 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 		default: return std::unexpected(Error{ErrorCode::Unsupported, "list of sounds: a kind that is not known"});
 		}
 		out.insert_or_assign(le32(bytes, at + 4), std::move(sound));
+	}
+	return out;
+}
+
+std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes) {
+	constexpr std::size_t kFirst = 0x14, kBank = 28, kName = 16, kMost = 16;
+	const std::size_t count = bytes.size() < kFirst ? kMost + 1 : le32(bytes, 0x10);
+	if (count > kMost || !within(kFirst, count * kBank, bytes.size())) {
+		return std::unexpected(corrupt("banks of a mission"));
+	}
+	std::vector<std::string> out;
+	for (std::size_t i = 0; i < count; ++i) {
+		std::string name;
+		for (const std::byte b : bytes.subspan(kFirst + i * kBank, kName)) {
+			const char c = std::to_integer<char>(b);
+			if (c == 0) {
+				break;
+			}
+			if ((c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_') {
+				return std::unexpected(corrupt("name of a bank"));
+			}
+			name.push_back(c);
+		}
+		out.push_back(std::move(name));
+	}
+	return out;
+}
+
+std::expected<std::vector<StepSounds>, Error> parseStepSounds(std::span<const std::byte> bytes) {
+	constexpr std::size_t kOffsets = 0x28, kMaterial = 92;
+	const std::size_t begin = bytes.size() < kOffsets ? bytes.size() : le32(bytes, 0x1C);
+	if (begin < kOffsets || begin > bytes.size()) {
+		return std::unexpected(corrupt("materials"));
+	}
+	std::vector<StepSounds> out;
+	// The offsets of the records come right before them.
+	for (std::size_t at = kOffsets; at + 4 <= begin; at += 4) {
+		const std::size_t record = le32(bytes, at);
+		if (!within(record, kMaterial, bytes.size())) {
+			return std::unexpected(corrupt("a material"));
+		}
+		out.push_back({le32(bytes, record + 4), le32(bytes, record + 8), le32(bytes, record + 12), le32(bytes, record + 20)});
+	}
+	return out;
+}
+
+std::expected<std::map<std::uint32_t, std::uint32_t>, Error> parseReloadSounds(std::span<const std::byte> bytes) {
+	constexpr std::size_t kList = 0x64, kNamed = 0x190, kParameters = 0x19C, kReload = 0x3C;
+	const std::size_t begin = bytes.size() < kList + 8 ? bytes.size() + 1 : le32(bytes, kList), end = begin > bytes.size() ? 0 : le32(bytes, kList + 4);
+	if (end < begin || end > bytes.size() || (end - begin) % 4 != 0) {
+		return std::unexpected(corrupt("weapons"));
+	}
+	std::map<std::uint32_t, std::uint32_t> out;
+	for (std::size_t at = begin; at < end; at += 4) {
+		const std::size_t weapon = le32(bytes, at);
+		const std::size_t parameters = within(weapon, kParameters + 4, bytes.size()) ? le32(bytes, weapon + kParameters) : bytes.size();
+		if (!within(parameters, kReload + 4, bytes.size())) {
+			return std::unexpected(corrupt("a weapon"));
+		}
+		out.insert_or_assign(le32(bytes, weapon + kNamed), le32(bytes, parameters + kReload));
 	}
 	return out;
 }
