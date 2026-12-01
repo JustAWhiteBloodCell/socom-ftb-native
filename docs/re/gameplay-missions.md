@@ -181,6 +181,9 @@ From reading the routines that offer the prompt, and where said from trying it. 
 | What brings it about: the number of blows, the time, or chance | unknown |
 | Stance 3 is not only of the restrained: one man stood in it before anything was pressed. `Mission.restrain` takes it for success, so its result is only good with the objective's | one-off |
 
+In the engine four blows make anyone give up who is on the enemies' side and nobody's task of kind 3, once they are up again; that number, whom it holds for, how far it reaches (18 and 22), that the player is free
+at once after a kill, and that nobody is thrown, are ours. Both prompts are offered to the sides too, as restraining is.
+
 **Corrected**: that a second press while they lie restrains them (fourth mission) was not seen again, in three people; there too it was probably the blows before.
 
 ## The sixth mission, as played (the dam)

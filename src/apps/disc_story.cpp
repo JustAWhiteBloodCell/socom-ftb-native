@@ -66,6 +66,9 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 				continue;
 			}
 			sim::State state = from;
+			if (task.kind == 2) {
+				state.people[static_cast<std::size_t>(who - from.people.begin())].surrendered = true;  // as after enough blows
+			}
 			// With what is found under the reticle, or where one picks up.
 			const float right = person ? 0 : task.kind == 5 ? sim::rules::kPickRight : sim::rules::kEyeRight;
 			state.player = sim::start(ground, {x, support->feet + 1, z}, angle + std::asin(right / away)).player;

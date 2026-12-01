@@ -43,10 +43,17 @@ const Vector *placeOf(const Story &story, const State &state, std::size_t number
 	return found == story.places.end() ? nullptr : &found->second;
 }
 
+// Who is to be found is no fighter, whatever side they are put on.
+bool isFighter(const Story &story, const Person &person) {
+	return (person.side & (kFriend | kEnemy)) == kEnemy && std::ranges::none_of(story.mission.tasks, [&](const formats::Mission::Task &task) { return person.group != kNoGroup && task.kind == kRestrain && task.group == person.group; });
+}
+
+bool toBeStruck(const Story &story, const Person &person) { return person.health > 0 && !person.restrained && !person.surrendered && isFighter(story, person); }
+
 bool toBeRestrained(const Story &story, const Person &person) {
 	// Or who surrendered, or a friend with a name, whom a script may wait for.
 	const bool friendly = person.group == kNoGroup && person.name != story.teammate && (person.side & kFriend) != 0;
-	return person.health > 0 && !person.restrained && (friendly || person.surrendered || (person.group != kNoGroup && std::ranges::any_of(story.mission.tasks, [&](const formats::Mission::Task &task) {
+	return person.health > 0 && !person.restrained && !toBeStruck(story, person) && (friendly || person.surrendered || (person.group != kNoGroup && std::ranges::any_of(story.mission.tasks, [&](const formats::Mission::Task &task) {
 			   return (task.kind == kTake || task.kind == kRestrain) && task.group == person.group;
 		   })));
 }
@@ -200,6 +207,27 @@ Offer toPhotograph(const Ground &ground, const Story &story, const State &state)
 	});
 }
 
+// The knife, or the butt of what is held. Who has got away is missed.
+void hit(const Story &story, State &state, std::uint32_t which) {
+	if (which >= state.people.size() || !toBeStruck(story, state.people[which])) {
+		return;
+	}
+	Person &person = state.people[which];
+	const bool stab = state.player.acting == Act::Stab;
+	if (seen(state.player, person.position).away() > (stab ? rules::kStabReach : rules::kStrikeReach)) {
+		return;
+	}
+	if (stab) {
+		person.health = 0;
+		return;
+	}
+	person.reels = std::max(person.reels, rules::kStruck);
+	person.flinch = 0;
+	person.flinched = 0;
+	person.mind.alarmed = true;
+	person.blows = static_cast<std::uint8_t>(std::min<int>(person.blows + 1, rules::kBlowsToGiveUp));
+}
+
 void finish(const Story &story, State &state) {
 	const std::uint32_t which = state.player.actingOn;
 	switch (state.player.acting) {
@@ -210,6 +238,10 @@ void finish(const Story &story, State &state) {
 		break;
 	case Act::Heal:
 		heal(state, which);
+		break;
+	case Act::Strike:
+	case Act::Stab:
+		hit(story, state, which);
 		break;
 	case Act::Charge:
 		if (which < story.mission.tasks.size() && state.charges.size() < kMostCharges) {
@@ -241,6 +273,8 @@ void finish(const Story &story, State &state) {
 float takes(const Ground &ground, const Story &story, const Offer &offer) {
 	switch (offer.act) {
 	case Act::Restrain: return rules::kRestraining;
+	case Act::Strike: return rules::kStriking;
+	case Act::Stab: return rules::kStabbing;
 	case Act::Charge: return rules::kPlanting;
 	case Act::Intel: return rules::kPicking;
 	case Act::Use: return forSatchel(story.usables[offer.which]) ? rules::kMatePlants : isDoor(ground, story.usables[offer.which]) ? rules::kOpening : rules::kPicking;
@@ -278,6 +312,19 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 		if (toBeRestrained(story, person) && std::hypot(at.away(), at.up) <= best && off <= rules::kRestrainAngle) {
 			best = std::hypot(at.away(), at.up);
 			out = {Act::Restrain, static_cast<std::uint32_t>(i)};
+		}
+	}
+	if (out.act != Act::None) {
+		return out;
+	}
+	best = rules::kStrikeReach;
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		const Person &person = state.people[i];
+		const Seen at = seen(player, person.position);
+		const bool near = std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle;
+		if (near && at.away() <= best && toBeStruck(story, person) && (person.mind.alarmed || at.away() <= rules::kStabReach)) {
+			best = at.away();
+			out = {person.mind.alarmed ? Act::Strike : Act::Stab, static_cast<std::uint32_t>(i)};
 		}
 	}
 	if (out.act != Act::None) {
@@ -385,6 +432,11 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 		}
 	}
 	std::erase_if(state.satchels, [](const Satchel &satchel) { return satchel.left <= 0; });
+
+	// Once they are up again.
+	for (Person &person : state.people) {
+		person.surrendered = person.surrendered || (person.blows >= rules::kBlowsToGiveUp && person.reels <= 0 && person.health > 0);
+	}
 
 	const bool open = player.gun.modeHeld >= rules::kModeHeld;
 	const bool tapped = !raw.reload && player.tapHeld > 0 && player.tapHeld <= rules::kTap;

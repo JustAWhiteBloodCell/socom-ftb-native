@@ -114,6 +114,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.flinch);
 		archive(person.flinched);
 		archive(person.reels);
+		archive(person.blows);
 		for (auto &value : person.blown) {
 			archive(value);
 		}
@@ -334,7 +335,7 @@ public:
 			value = good ? static_cast<Hands>(raw) : Hands::First;
 		} else if constexpr (std::is_same_v<T, Act>) {
 			const std::uint64_t raw = number(1);
-			good = good && raw <= static_cast<std::uint64_t>(Act::Heal);
+			good = good && raw <= static_cast<std::uint64_t>(Act::Stab);
 			value = good ? static_cast<Act>(raw) : Act::None;
 		} else if constexpr (std::is_same_v<T, Failure>) {
 			const std::uint64_t raw = number(1);

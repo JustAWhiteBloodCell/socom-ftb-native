@@ -48,7 +48,7 @@ struct Gun {
 inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
 // Something that is done by hand and takes a while.
-enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal };
+enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal, Strike, Stab };
 
 // What is in the hands.
 enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
@@ -159,6 +159,7 @@ struct Person {
 	std::uint16_t flinch = 0;  // what a hit has them do, by the number of a clip, or only stand still
 	float flinched = 0;        // for how long
 	float reels = 0;           // and how long they still do
+	std::uint8_t blows = 0;    // that have struck them down
 	Vector blown{};            // dead, and through the air, by what went off: how fast
 	Mind mind{};
 	bool operator==(const Person &) const = default;

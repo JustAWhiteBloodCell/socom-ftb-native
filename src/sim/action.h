@@ -9,7 +9,7 @@ namespace socom::sim {
 // What can be done by hand, where the player stands and looks. docs/re/gameplay-missions.md
 struct Offer {
 	Act act = Act::None;
-	std::uint32_t which = 0;  // a place in the people, to restrain or heal; else the number of a task; or of what can be used
+	std::uint32_t which = 0;  // a place in the people, to restrain, heal, strike or stab; else the number of a task; or of what can be used
 	bool operator==(const Offer &) const = default;
 };
 [[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);

@@ -111,7 +111,7 @@ void testRestraining() {
 	check(w.offer().act == Act::None, "not the dead");
 	at(0, 20);
 	w.state.people[0].group = kNoGroup;
-	check(w.offer().act == Act::None, "nor who is no task");
+	check(w.offer().act == Act::None, "nor who is no task, from here");
 	at(0, 20);
 	w.state.player.health = 0;
 	check(w.offer().act == Act::None, "nor by the dead");
@@ -130,6 +130,47 @@ void testRestraining() {
 	check(w.offer().act == Act::None, "once");
 	w.run(going, 30);
 	check(w.state.player.position[2] > 10, "and goes on");
+
+	// Someone armed: docs/re/gameplay-missions.md. Unaware they are killed, else struck down until they give up.
+	const auto foe = [&](float z, bool alarmed) {
+		at(0, z);
+		w.state.people[0].group = kNoGroup;
+		w.state.people[0].mind.alarmed = alarmed;
+		return w.offer();
+	};
+	check(foe(15, false) == Offer{Act::Stab, 0} && foe(19, false).act == Act::None && foe(20, true) == Offer{Act::Strike, 0} && foe(23, true).act == Act::None, "near enough");
+	foe(15, false);
+	w.tap();
+	check(w.state.people[0].health == 1 && w.state.player.acting == Act::Stab, "the knife");
+	w.run({}, 20);
+	check(w.state.people[0].health == 0 && w.state.player.acting == Act::None, "kills, soon");
+	foe(15, true);
+	w.tap();
+	w.run({}, 40);
+	check(w.state.people[0].reels == 0, "not yet");
+	w.run({}, 20);
+	check(w.state.people[0].reels > 1 && w.state.people[0].health == 1 && w.state.people[0].blows == 1 && w.offer() == Offer{Act::Strike, 0}, "struck down, unhurt, and again");
+	foe(15, true);
+	w.tap();
+	w.state.people[0].position = {0, 0, 40};
+	w.run({}, 60);
+	check(w.state.people[0].blows == 0 && w.state.people[0].reels == 0, "missed");
+	foe(15, true);
+	w.state.people[0].blows = 3;
+	w.tap();
+	w.run({}, 60);
+	check(w.state.people[0].blows == 4 && !w.state.people[0].surrendered, "enough of them");
+	w.state.people[0].reels = 0;
+	w.run({}, 2);
+	check(w.state.people[0].surrendered && w.offer() == Offer{Act::Restrain, 0}, "gives up once up again, and can be restrained then");
+	foe(15, true);
+	w.state.people[0].group = 0;
+	check(w.offer() == Offer{Act::Restrain, 0}, "who is to be found does not fight");
+	w.of.mission.tasks[0].kind = kTake;
+	check(w.offer() == Offer{Act::Strike, 0}, "who is to be taken does");
+	w.state.people[0].surrendered = true;
+	check(w.offer() == Offer{Act::Restrain, 0}, "until they give up");
+	w.of.mission.tasks[0].kind = kRestrain;
 
 	// Who lies wounded: docs/re/gameplay-missions.md.
 	at(0, 20);
@@ -158,7 +199,7 @@ void testRestraining() {
 	check(w.offer().act == Act::None, "the teammate");
 	w.of.teammate = 0;
 	w.state.people[0].side = kEnemy;
-	check(w.offer().act == Act::None, "no friend");
+	check(w.offer().act != Act::Restrain, "no friend");
 	w.state.people[0].surrendered = true;
 	check(w.offer().act == Act::Restrain, "who surrendered");
 	w.state.people[0].surrendered = false;
