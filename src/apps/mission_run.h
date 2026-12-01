@@ -38,6 +38,7 @@ struct MissionOptions {
 	std::size_t personMesh = 0;
 	std::optional<std::array<float, 4>> at;
 	std::optional<std::uint64_t> seed = 1;
+	bool dynamic = false;  // one that is made up by the seed, in place of the story's
 	render::Settings settings = render::Settings::enhanced();
 	overrides::Choice files;
 };

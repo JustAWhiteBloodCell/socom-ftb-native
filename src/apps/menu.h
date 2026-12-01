@@ -46,6 +46,8 @@ public:
 	const script::State &scripts() const { return scripts_; }
 	// The mission that menus have started, once.
 	std::optional<std::uint32_t> takeStarted() { return std::exchange(started_, std::nullopt); }
+	// Of that: the seed it is made up by, if it is none of the story.
+	std::optional<std::uint64_t> dynamic() const { return dynamic_; }
 	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
 	struct Heard {
 		enum class What : std::uint8_t { Play, FadeAll, StopAll };
@@ -133,6 +135,7 @@ private:
 	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
+	std::optional<std::uint64_t> dynamic_;
 	std::vector<Heard> sounds_;
 	std::vector<Keep> kept_;
 	std::optional<TextEntry> entry_;

@@ -481,7 +481,7 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 }
 
 // Plays a mission in the menus' window until it ends: how it did, or nothing if the window was closed.
-std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result, platform::Window &window) {
+std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result, const std::optional<std::uint64_t> &dynamic, platform::Window &window) {
 	apps::MissionOptions mission;
 	mission.image = options.image;
 	mission.levelText = directory;
@@ -491,6 +491,8 @@ std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(c
 	mission.wantSound = options.sound;
 	mission.result = result.string();
 	mission.frames = options.frames;
+	mission.dynamic = dynamic.has_value();
+	mission.seed = dynamic.value_or(1);
 	// The mission is of what the menus were of.
 	mission.files = options.overrides;
 	const int code = apps::runMission(std::move(mission), &window);
@@ -697,13 +699,19 @@ int main(int argc, char **argv) {
 			sounds.tell();
 			return 0;
 		}
-		const auto place = assets::findMission(tree, **started);
+		auto place = assets::findMission(tree, **started);
+		if (place && menus.program.dynamic() && tree.find(*place + "DYNAMIC.ZDB") == nullptr) {
+			// One has its own beside the story's. Another has none, which is told by who looks for it.
+			constexpr std::string_view kStory = "_SP/";
+			const std::string beside = place->ends_with(kStory) ? place->substr(0, place->size() - kStory.size()) + "_DYN/" : *place;
+			place = tree.find(beside + "DYNAMIC.ZDB") != nullptr ? beside : *place;
+		}
 		// What it hands back, which is of this mission only.
 		const auto result = *directory / "mission.result";
 		std::error_code ignored;
 		std::filesystem::remove(result, ignored);
 		using Over = apps::MenuProgram::Over;
-		const auto over = place ? playMission(*place, settings, *options, volumes(menus), result, **window) : std::unexpected(place.error().message);
+		const auto over = place ? playMission(*place, settings, *options, volumes(menus), result, menus.program.dynamic(), **window) : std::unexpected(place.error().message);
 		if (!over) {
 			std::fprintf(stderr, "%s\n", over.error().c_str());
 		}

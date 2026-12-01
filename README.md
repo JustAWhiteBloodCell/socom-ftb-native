@@ -27,7 +27,7 @@ Last updated 2026-11-30.
 | 🟡 | Shooting | The weapon wheel, frag, stun and gas grenades, medkits, scopes without their frame; no smoke |
 | 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders |
 | 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
-| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again; films play; one profile |
+| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; one profile |
 | 🟡 | Sound | Menus and missions, with music; callouts in part |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)) |

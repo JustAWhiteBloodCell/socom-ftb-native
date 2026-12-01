@@ -86,6 +86,7 @@ private:
 	std::array<std::string, 6> words_;  // of the pause menu
 	std::vector<formats::LineMap> maps_;
 	std::vector<formats::ObjectiveText> objectives_;
+	bool madeUp_ = false;  // which of them are secondary is then chosen each time, and not in the file
 	std::array<std::uint32_t, 4> stars_{};  // textures: primary and secondary, and done
 	std::optional<hud::Hud> hud_;
 	hud::State state_;

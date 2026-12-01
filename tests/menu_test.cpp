@@ -317,11 +317,27 @@ void testMap() {
 		whole.call("game_RegisterList", bad);
 	}
 	check(whole.undone().size() == 5, "lists that cannot be");
-	// The map's, which are made up as they come, are not there.
+	// Where one was won the map has one that is made up, by when it is started. It earns, and unlocks nothing.
 	whole.set("valve_MissionRedeploy", 0.0);
 	whole.call("OpsMap_SetMission", "One 0");
+	whole.step(session, open);
 	whole.call("game_LaunchCurrentMission", "");
-	check(!whole.takeStarted() && whole.undone().contains("game_LaunchCurrentMission"), "one that is not there");
+	const auto seed = whole.dynamic();
+	check(whole.takeStarted() == formats::nameHash("One") && seed.has_value(), "one that is made up");
+	whole.step(session, open);
+	whole.call("game_LaunchCurrentMission", "");
+	check(whole.takeStarted() && whole.dynamic() && whole.dynamic() != seed, "and another the next time");
+	const auto before = ui::toNumber(*whole.get("game_playerCE"));
+	whole.finish(MenuProgram::Over::Won, open, 7);
+	check(whole.get("valve_gv_MissionType") == ui::Value{0.0} && ui::toNumber(*whole.get("game_playerCE")) == std::min(before + 7, 16777215.0), "won");
+	whole.set("valve_MissionRedeploy", 0.0);
+	// A place that is locked has none.
+	apps::Campaign locked = whole.campaign();
+	locked.regions[formats::nameHash("One")] = 0;
+	whole.resume(locked);
+	whole.call("OpsMap_SetMission", "One 0");
+	whole.call("game_LaunchCurrentMission", "");
+	check(!whole.takeStarted() && !whole.dynamic() && whole.undone().contains("game_LaunchCurrentMission"), "one that is not there");
 	whole.step(session, open);
 	check(whole.get("valve_ui_mission_over") == ui::Value{4.0}, "is left at once");
 	program.set("valve_gv_start", 9.0);

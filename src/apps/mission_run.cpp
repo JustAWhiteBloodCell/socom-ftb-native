@@ -117,12 +117,19 @@ int runMission(MissionOptions options, platform::Window *given) {
 	}
 	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
 	assets::Library &library = *owned;
+	library.setDynamic(options.dynamic);
 	const auto levelFile = findFile(library, levelText, true);
 	if (!levelFile) {
 		return fail("no level has \"" + levelText + "\" in its path");
 	}
 	const std::size_t levelIndex = library.entries(*levelFile)->front().index;
-	const auto about = library.mission(*levelFile);
+	auto about = library.mission(*levelFile);
+	if (options.dynamic) {
+		if (!about || !seed) {
+			return fail(!about ? about.error().message : "a dynamic mission is made up by a seed");
+		}
+		about->people = sim::makeUp(std::move(about->people), *seed);
+	}
 	auto scripts = about && seed ? library.scripts(*levelFile) : std::unexpected(assets::Error{});
 	if (about && seed && !scripts) {
 		return fail(scripts.error().message);
@@ -154,7 +161,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		return fail("mesh " + std::to_string(personMesh + 1) + " of \"" + personText + "\" is no character");
 	}
 	sim::Ground ground(*polygons);
-	const sim::Origin origin{opened->disc, *levelFile, opened->fingerprint, overrides::setsOf(*opened)};
+	// What was saved of one made up otherwise is of another mission.
+	const sim::Origin origin{opened->disc, *levelFile + (options.dynamic ? " dynamic " + std::to_string(*seed) : ""), opened->fingerprint, overrides::setsOf(*opened)};
 	if (!at && *placing) {
 		// Over the ground, and falls to it.
 		const formats::Placing &first = **placing;

@@ -101,7 +101,7 @@ Read from the disc's scripts and movies; the engine goes through it with them, a
 | After a loss the movie 00E0DAB1 shows the results with the worst grade, as the game does (seen in pictures of both); then the campaign's lobby, with the mission still to be played | one-off, in the engine |
 
 **Playing again.** With the map's script replaced by one that sets all 14 to 2 (as above), in pictures of the game (one-off): a place on the map then offers another mission, under Dynamic
-Mission, with a name and a command equity of its own, which is one of those that are made up as they come. The missions of the story are in the lobby's page Mission Redeploy (649B7B04): a list of
+Mission, with a name and a command equity of its own, which is one of those that are made up as they come. The engine starts one too, of `DYNAMIC.ZDB` ([gameplay-missions.md](gameplay-missions.md#dynamic-missions)). The missions of the story are in the lobby's page Mission Redeploy (649B7B04): a list of
 the 14, in the order of their places; below a name its overview; then five buttons for the difficulty; then the mission's own lobby, with no command equity.
 
 | Finding | Confidence |

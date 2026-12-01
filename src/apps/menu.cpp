@@ -237,7 +237,8 @@ void MenuProgram::finish(Over how, ui::SessionState &menus, std::optional<std::u
 	const auto number = mission == map_.missions.end() ? map_.numbers.end() : map_.numbers.find(mission->second);
 	const auto set = [&](std::string_view name, std::uint32_t value) { scripts_.set(formats::nameHash(name), value); };
 	set("gv_MissionNum", number == map_.numbers.end() ? 0 : number->second);
-	set("gv_MissionType", 1);  // of the story
+	// Of the story, or not: what the game has for others is not known, only that they unlock nothing.
+	set("gv_MissionType", dynamic_ ? 0 : 1);
 	set("MissionRedeploy", list_.open ? 1 : 0);
 	set("ui_mission_over", static_cast<std::uint32_t>(how));
 	pictures_ = {};
@@ -415,8 +416,16 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 		return;
 	}
 	if (command == "game_LaunchCurrentMission") {
+		dynamic_.reset();
 		if (const formats::MissionCard *mission = card()) {
 			started_ = mission->mission;
+			return;
+		}
+		// Where one was won, another is made up: by when it is started, as what the game goes by is not known.
+		constexpr std::uint32_t kAgain = 2;
+		if (const auto there = map_.missions.find(chosen()); !list_.open && there != map_.missions.end() && status(there->first) == kAgain) {
+			started_ = there->second;
+			dynamic_ = steps_;
 			return;
 		}
 		// Back to the lobby, in the next step.

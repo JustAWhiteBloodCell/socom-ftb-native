@@ -149,6 +149,7 @@ public:
 	[[nodiscard]] Asset pictures(std::span<const std::uint32_t> hashes);
 	// From now on missions are the dynamic ones, where there are such.
 	void setDynamic(bool on) { dynamic_ = on; }
+	[[nodiscard]] bool dynamic() const { return dynamic_; }
 	// Where the mission's scripts put someone first, if they say. The name is a hash.
 	[[nodiscard]] std::expected<std::optional<formats::Placing>, Error> start(const std::string &level, std::uint32_t name = kPlayerName);
 	static constexpr std::uint32_t kPlayerName = 0x98197A65;  // of "player"

@@ -107,7 +107,8 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store 
 	}
 	out->hud_ = std::move(*made);
 	const std::string directory = level.substr(0, level.rfind('/') + 1);
-	for (const char *file : {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}) {
+	out->madeUp_ = library.dynamic();
+	for (const char *file : library.dynamic() ? std::vector{"DYNAMIC.ZDB"} : std::vector{"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}) {
 		const auto entry = entryOf(tree, directory + file, "MSNv");
 		const auto signs = entry ? formats::parseCallsigns(*entry) : std::unexpected(entry.error());
 		for (const formats::Callsign &one : signs ? *signs : std::vector<formats::Callsign>{}) {
@@ -366,7 +367,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 			continue;
 		}
 		const auto text = [&](std::uint32_t hash) { return std::string(texts_->find(hash).value_or(std::string_view{})); };
-		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary, seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
+		facts.objectives.push_back({text(objectives_[i].title), text(objectives_[i].description), objectives_[i].secondary || (madeUp_ && seen.story != nullptr && i < seen.story->mission.objectives.size() && !seen.story->mission.objectives[i].primary), seen.objectives[i] == sim::Standing::Done, objectives_[i].areas,
 									seen.story != nullptr ? objectivePlace(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
 	path_ = seen.path;
