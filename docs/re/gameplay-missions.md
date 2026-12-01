@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26), `watch_gameplay_mission12.py` SOVIET_BASE_SP (26 of 26).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26), `watch_gameplay_mission12.py` SOVIET_BASE_SP (26 of 26), `watch_gameplay_mission13.py` BORDER_TOWN_SP (36 of 36).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -283,6 +283,26 @@ Five primary objectives are active from the start, in any order; the extraction 
 | In a run in which the radar was not done the hostages' and the base's were done all the same: "can be done" holds back objects only | one-off; not seen for the region, which was not done then |
 | Intel: one of fifteen places in use; two charges for a bonus one; a satchel for the last primary one | confirmed |
 | The crosstalk objective stays out. With the valley's, the radar's, the base's and the last one done the level leaves memory | confirmed; that it is these four read |
+
+## The thirteenth mission, as played (BORDER_TOWN_SP)
+
+| Step | Checked before and after |
+|---|---|
+| Informer restrained: the one primary objective at the start, done. Then the four that name it at 84 become active and can be done (charges, capture, evidence, depot) | confirmed |
+| Injured: an objective in the region `InjuredCivs`. Three lie wounded; healed and then restrained, done with the third | confirmed, one by one |
+| Depot: being in a region | confirmed |
+| A man to be taken alive, restrained. Killed, the mission is lost | confirmed; the loss one-off |
+| Papers: two of twelve in the run, one of each of two sets; evidence: a thing and a photo, one of each of two sets | confirmed |
+| Four charges (secondary) | confirmed |
+| Tank: an objective, and can be done, a while after evidence, informer and capture, when the script of one of them has spoken | confirmed that after them; the script read |
+| Kind 7, use 2 and radius 30, and the player is never offered to use it (24 places): the teammate is told to, and the level leaves memory | confirmed |
+
+That photo was only counted from nearer than in other missions (28, in a small room), not from 45.
+
+**A crash of the game's own**: an order to the teammate is given the point the crosshair is at; if that is in no cell of the grid, the search for a place near it starts from cell FFFFFFFF, which has no map, and
+reads address 1C. Done from inside the tank's wall, where no player gets, PPSSPP stops (seven times of seven, read and by breakpoint). An engine has to refuse such a point.
+
+`08D3DC88` is 1 while the screen says what the teammate can be told to do with what the crosshair is at (confirmed for the radar and the tank).
 
 ## What the progress of missions 1 to 4 hangs on
 

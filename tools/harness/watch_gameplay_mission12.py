@@ -8,37 +8,40 @@ import struct
 import sys
 
 from psp import launch
-from watch_gameplay_common import Claims, position, stick
+from watch_gameplay_common import Claims, position, stick, u32
 from watch_gameplay_mission import deploy_next
 from watch_gameplay_mission2 import named_node
 from watch_gameplay_mission5 import DONE, LOCKED, READY, beside
 from watch_gameplay_mission7 import named_regions
 from watch_gameplay_mission8 import Play
 
+ORDER = 0x08D3DC88  # 1 while the screen says what the teammate can be told to do with what the crosshair is at
 FOLDER = "SOVIET_BASE_SP"
 VALLEY, RADAR, ENTRY, BASE, INTEL, TARGET, HOSTAGES, POWER = 0, 1, 2, 3, 4, 5, 7, 8  # objectives
 AFTER_RADAR = (ENTRY, BASE, INTEL, HOSTAGES)  # whose record names the radar's
 
 
-def told(play, task):
+def told(play, task, distances=(16, 12, 20), off=5):
     """Stands around an object, facing it, with the teammate beside, and gives the order at its place in the wheel, until it is done."""
     mission, psp = play.mission, play.psp
     x, y, z = named_node(mission, play.node(task))
-    for away in (16, 12, 20):
+    for away in distances:
         for k in range(8):
             px, pz = x + away * math.sin(k * math.pi / 4), z + away * math.cos(k * math.pi / 4)
             floor = mission.ground(px, pz, y - 8)
-            if floor is None or abs(floor - (y - 8)) > 5 or mission.room(px, pz, floor) < 1.5:
+            if floor is None or abs(floor - (y - 8)) > off or mission.room(px, pz, floor) < 1.5:
                 continue
             mission.go(px, pz, floor, 500_000)
             here = position(psp)
             side = max(((mission.room(here[0] + dx, here[2] + dz, floor), dx, dz) for dx, dz in ((14, 0), (-14, 0), (0, 14), (0, -14))))
             psp.write(mission.object_at(1) + 0x18, struct.pack("<3f", here[0] + side[1], floor + 0.5, here[2] + side[2]))
             mission.face(x, z)
+            if not u32(psp, ORDER):
+                continue
             for button in ("circle", "right", "cross"):
                 mission.tap(**{button: True})
                 psp.run_for(700_000)
-            if play.wait(10, lambda: play.variable(task) == DONE):
+            if play.wait(20, lambda: play.variable(task) == DONE):
                 return True
     return False
 
