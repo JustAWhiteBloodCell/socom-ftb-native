@@ -2,6 +2,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <random>
 #include <string>
 
@@ -574,6 +575,71 @@ void testPatrols() {
 	}
 }
 
+void testSent() {
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; }), halves = gridOf([](std::uint32_t x, std::uint32_t) { return x != 20; });
+	const auto order = [](Person person, float x, float z, float speed) {
+		person.mind.bid = Bid::Going;
+		person.mind.bidTo = {x, z};
+		person.mind.bidSpeed = speed;
+		return person;
+	};
+	const auto go = [&](State &state, int most, const formats::AiGrid &grid, std::uint32_t mate = 0) {
+		int steps = 0;
+		for (; steps < most && state.people[0].mind.bid == Bid::Going; ++steps) {
+			state.shots.clear();
+			think(open, grid, arsenal, state, {}, mate);
+			check(state.shots.empty(), "does not shoot on the way");
+		}
+		return steps;
+	};
+	const auto left = [](const State &state) { return std::hypot(state.people[0].position[0] - state.people[0].mind.bidTo[0], state.people[0].position[2] - state.people[0].mind.bidTo[1]); };
+	for (const float speed : {65.0f, 16.25f}) {
+		State state = scene(open, {order(someone(-105, -105, 180), -105, 5, speed)});
+		const int steps = go(state, 1200, all);
+		check(state.people[0].mind.bid == Bid::Arrived && left(state) <= rules::kBidThere && std::abs(static_cast<float>(steps) / 60 - 105 / speed) < 0.2f, "goes there, as fast as that");
+		const Vector there = state.people[0].position;
+		for (int i = 0; i < 60; ++i) {
+			think(open, all, arsenal, state);
+		}
+		check(state.people[0].position == there && state.people[0].mind.bid == Bid::Arrived, "and stays");
+	}
+	// In front of the player, whom they would else fight, and who is not theirs to fight goes too.
+	State seen = scene(open, {order(someone(5, 105, 180), -105, 105, 65)});
+	seen.people[0].mind.alarmed = true;
+	go(seen, 1200, all);
+	check(seen.people[0].mind.bid == Bid::Arrived && seen.people[0].mind.alarmed, "past the player");
+	State friendly = scene(open, {order(someone(-105, -105, 180, kVillager), -105, 5, 65)});
+	friendly.people[0].side = kFriend;
+	friendly.people[0].group = 3;
+	go(friendly, 1200, all);
+	check(friendly.people[0].mind.bid == Bid::Arrived, "a villager");
+	State apart = scene(open, {order(someone(-105, -105, 180), 105, -105, 65)});
+	check(go(apart, 60, halves) <= 2 && apart.people[0].mind.bid == Bid::NoWay, "no way");
+	State mate = scene(open, {order(someone(-105, -105, 180), -105, 5, 65)});
+	mate.people[0].name = 77;
+	check(go(mate, 60, all, 77) == 1 && mate.people[0].mind.bid == Bid::NoWay, "not the teammate");
+	for (const auto &change : std::vector<std::function<void(Person &)>>{[](Person &p) { p.health = 0; }, [](Person &p) { p.restrained = true; }, [](Person &p) { p.reels = 100; }, [](Person &p) { p.position = {-5000, 0, -5000}; p.mind.bidTo = {-5000, -4900}; }}) {
+		State state = scene(open, {order(someone(-105, -105, 180), -105, 5, 65)});
+		change(state.people[0]);
+		const Vector before = state.people[0].position;
+		go(state, 120, all);
+		check(state.people[0].position == before && state.people[0].mind.bid != Bid::Arrived && (state.people[0].health <= 0 || state.people[0].mind.bid == Bid::Going), "who cannot, or sleeps, stays");
+	}
+	// A route at the speed of the order.
+	const std::vector<formats::Regions::Route> routes{{1, 0, {{-105, -105}, {-105, 95}}}};
+	State along = scene(open, {someone(-105, -105, 180)});
+	along.player.position = {190, 0, 190};  // not seen
+	along.people[0].mind.route = 0;
+	along.people[0].mind.point = 1;
+	along.people[0].mind.bidSpeed = 32.5f;
+	for (int i = 0; i < 120; ++i) {
+		think(open, all, arsenal, along, routes);
+	}
+	check(std::abs(along.people[0].position[2] + 105 - 65) < 8, "along a route");
+}
+
 void testReeling() {
 	const Ground open = flat();
 	const Arsenal arsenal = makeArsenal();
@@ -1126,6 +1192,7 @@ int main() {
 	testRunning();
 	testAwake();
 	testPatrols();
+	testSent();
 	testReeling();
 	testReloading();
 	testDoors();

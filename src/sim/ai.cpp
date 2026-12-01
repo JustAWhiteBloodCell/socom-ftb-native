@@ -388,7 +388,7 @@ void patrol(const Ground &ground, const formats::AiGrid &grid, const Doors &door
 		mind.going = true;
 		mind.plan = rules::kPlans;
 	}
-	go(ground, grid, doors, state, who, {to[0], person.position[1], to[1]}, rules::kTheirWalk);
+	go(ground, grid, doors, state, who, {to[0], person.position[1], to[1]}, mind.bidSpeed > 0 ? mind.bidSpeed : rules::kTheirWalk);
 }
 
 void turn(Person &person) {
@@ -398,6 +398,38 @@ void turn(Person &person) {
 		mind.turning = std::abs(left) > most;
 		person.yaw = std::remainder(person.yaw + std::clamp(left, -most, most), 2 * rules::kHalfTurn);
 	}
+}
+
+// Where a script sends someone. False if it sends them nowhere.
+bool sent(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who) {
+	Person &person = state.people[who];
+	Mind &mind = person.mind;
+	if (mind.bid != Bid::Going || person.health <= 0 || person.restrained || person.surrendered) {
+		return false;
+	}
+	if (person.asleep || person.reels > 0) {
+		mind.going = false;
+		return true;
+	}
+	const float left = std::hypot(mind.bidTo[0] - person.position[0], mind.bidTo[1] - person.position[2]);
+	if (left <= rules::kBidThere) {
+		mind.bid = Bid::Arrived;
+		mind.going = false;
+		mind.plan = 0;
+		return true;
+	}
+	if (left < formats::AiGrid::kCell) {
+		mind.goal = mind.bidTo;
+		mind.going = true;
+		mind.plan = rules::kPlans;
+	}
+	go(ground, grid, doors, state, who, {mind.bidTo[0], person.position[1], mind.bidTo[1]}, mind.bidSpeed);
+	if (!mind.going && mind.opens == 0) {
+		mind.bid = Bid::NoWay;
+	}
+	person.stance = Stance::Standing;
+	turn(person);
+	return true;
 }
 
 // From a satchel that will go off, to where it can be got to.
@@ -648,6 +680,12 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 	std::vector<Shot> shots;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		if (i == mate) {
+			// Who accompanies the player is not sent.
+			Bid &bid = state.people[i].mind.bid;
+			bid = bid == Bid::Going ? Bid::NoWay : bid;
+			continue;
+		}
+		if (sent(ground, grid, shut, state, i)) {
 			continue;
 		}
 		Person &person = state.people[i];

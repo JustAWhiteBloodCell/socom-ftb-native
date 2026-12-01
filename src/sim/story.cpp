@@ -95,6 +95,16 @@ public:
 			}
 			return Done::Yes;
 		}
+		if (command.is(Op::GoTo)) {
+			return goTo(script, command);
+		}
+		if (command.is(Op::Play)) {
+			// How it looks is not here, only how long it takes.
+			const float seconds = std::bit_cast<float>(operand(command, 3));
+			pause = seconds > 0 && seconds < kLongestPlay ? static_cast<std::uint32_t>(std::ceil(seconds / rules::kStep)) : 0;
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
 		if (command.is(Op::Say)) {
 			say(script, command);
 			return Done::Yes;
@@ -214,6 +224,7 @@ public:
 
 private:
 	static constexpr std::uint16_t kSound = 0x21;
+	static constexpr float kLongestPlay = 60;  // seconds
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
 
@@ -277,6 +288,105 @@ private:
 			there(script.objects[object]);
 		}
 		hear(out);
+	}
+
+	// docs/re/gameplay-ai.md: puts someone somewhere, gives them a route, or has them go and waits until they are there.
+	Done goTo(const Script &script, const Command &command) {
+		constexpr std::uint32_t kPut = 0x10000, kAlong = 0x20000, kUnknown = 0x4000, kAround = 0x8000, kPoints = 0x3F;
+		constexpr std::size_t kFirst = 5;
+		const std::uint32_t flags = operand(command, 4);
+		const auto who = target(script, operand(command, 1), operand(command, 2));
+		const float speed = std::bit_cast<float>(operand(command, 3));
+		if (!who) {
+			return Done::Yes;
+		}
+		Person *person = *who == 0 ? nullptr : &state_->people[*who - 1];
+		const auto &regions = story_->regions;
+		if (person == nullptr || !(speed > 0 && speed <= 1) || (flags & kUnknown) != 0) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		Mind &mind = person->mind;
+		if ((flags & kAlong) != 0) {
+			std::size_t number = flags >> 24;
+			for (std::size_t i = 0; i < regions.routes.size(); ++i) {
+				if (regions.routes[i].map == (flags >> 18 & 0x3F) && number-- == 0) {
+					mind.route = static_cast<std::uint32_t>(i);
+					mind.point = 0;
+					mind.back = false;
+					mind.stop = mind.plan = 0;
+					mind.bidSpeed = speed * rules::kBidRun;
+					return Done::Yes;
+				}
+			}
+			return Done::Yes;
+		}
+		if (again) {
+			// Somebody else may have sent them elsewhere.
+			if (mind.bid == Bid::Going && mind.bidBy == ofRun && person->health > 0 && !person->restrained && !person->surrendered) {
+				return Done::NotYet;
+			}
+			if (mind.bidBy == ofRun) {
+				mind.bid = Bid::None;
+				mind.bidSpeed = 0;
+			}
+			return Done::Yes;
+		}
+		const std::size_t points = std::min<std::size_t>(flags >> 2 & kPoints, command.operands.size() < kFirst ? 0 : command.operands.size() - kFirst);
+		if (points == 0 || regions.maps.empty() || person->health <= 0 || person->restrained) {
+			return Done::Yes;
+		}
+		const std::size_t place = points == 1 ? 0 : std::min(static_cast<std::size_t>(chance(state_->random) * static_cast<float>(points)), points - 1);
+		const std::uint32_t cell = command.operands[kFirst + place];
+		const auto middle = [&](std::size_t axis, std::uint32_t at) { return regions.maps.front().low[axis] + (static_cast<float>(at) + 0.5f) * formats::Regions::kCell; };
+		std::array<float, 2> to{middle(0, cell >> 13 & 0x1FFF), middle(2, cell & 0x1FFF)};
+		if ((flags & kAround) != 0) {
+			to = around(*person, to);
+		}
+		if ((flags & kPut) == 0) {
+			mind.bid = Bid::Going;
+			mind.bidTo = to;
+			mind.bidSpeed = speed * rules::kBidRun;
+			mind.bidBy = ofRun;
+			mind.plan = 0;
+			mind.going = false;
+			return Done::NotYet;
+		}
+		if (ground_ == nullptr) {
+			++(*skipped_)[command.number];
+			return Done::Yes;
+		}
+		auto support = ground_->support(to[0], to[1], person->position[1] + rules::kClimb);
+		support = support ? support : ground_->support(to[0], to[1], regions.maps.front().high[1]);
+		if (support) {
+			person->position = {to[0], support->feet, to[1]};
+			mind.going = false;
+			mind.plan = 0;
+		}
+		return Done::Yes;
+	}
+
+	// A cell near a place where nobody is or goes to. Which one is ours.
+	std::array<float, 2> around(const Person &who, const std::array<float, 2> &place) const {
+		constexpr int kRings = 6;
+		for (int ring = 0; ground_ != nullptr && ring <= kRings; ++ring) {
+			for (int x = -ring; x <= ring; ++x) {
+				for (int z = -ring; z <= ring; ++z) {
+					if (std::max(std::abs(x), std::abs(z)) != ring) {
+						continue;
+					}
+					const std::array<float, 2> to{place[0] + static_cast<float>(x) * formats::Regions::kCell, place[1] + static_cast<float>(z) * formats::Regions::kCell};
+					const auto near = [&](float px, float pz) { return std::hypot(px - to[0], pz - to[1]) < formats::Regions::kCell / 2; };
+					const bool taken = std::ranges::any_of(state_->people, [&](const Person &one) {
+						return &one != &who && (near(one.position[0], one.position[2]) || (one.mind.bid == Bid::Going && near(one.mind.bidTo[0], one.mind.bidTo[1])));
+					});
+					if (!taken && ground_->support(to[0], to[1], who.position[1] + rules::kClimb)) {
+						return to;
+					}
+				}
+			}
+		}
+		return place;
 	}
 
 	// docs/re/gameplay-script.md: one of some lines, that the script may wait for.

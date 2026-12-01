@@ -249,6 +249,17 @@ const std::vector<Course> &courses() {
 
 constexpr std::uint32_t kTasksBelow = 10000;
 
+// Who is sent somewhere is there at once: nobody walks here.
+void arrive(const sim::Ground &ground, sim::State &state) {
+	for (sim::Person &person : state.people) {
+		if (person.mind.bid == sim::Bid::Going && person.health > 0) {
+			const auto support = ground.support(person.mind.bidTo[0], person.mind.bidTo[1], person.position[1] + sim::rules::kClimb);
+			person.position = {person.mind.bidTo[0], support ? support->feet : person.position[1], person.mind.bidTo[1]};
+			person.mind.bid = sim::Bid::Arrived;
+		}
+	}
+}
+
 // One course at a time.
 class Walk {
 public:
@@ -344,6 +355,7 @@ public:
 	void wait(int steps) {
 		for (int i = 0; i < steps; ++i) {
 			sim::step(story_, state_, skipped_, &ground_);
+			arrive(ground_, state_);
 		}
 	}
 

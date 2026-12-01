@@ -57,9 +57,10 @@ Operands: 0, the target, a speed, flags, then points. The last word is a cell, `
 | Flags 10005: the character is at the centre of the cell at once | confirmed |
 | Flags 5: it walks to the cell (ends within 0.9 cells of the centre, three directions). Flags 1 and 4 did the same | confirmed; 1 and 4 one-off |
 | Speed is a fraction of 65 units/s: 16.8, 33.4 and 64.9 for 0.25, 0.5 and 1 | confirmed |
-| Flags D, 9 and 11 come with more words, probably more points. One word did not walk | unknown |
+| Flags D, 9 and 11 come with more words, which are more cells: bits 2 on are how many | confirmed static |
 | Flags 20001, 60001, 8020001 and so on name a patrol route (*Patrols*) | confirmed |
 | A cell that cannot be reached is ignored; a character with its own patrol goes back to it | one-off |
+| When a script goes on, several cells, and more flags | [gameplay-script.md](gameplay-script.md), *Sending people* |
 
 A walking GOTO works on a character that is awake and has no orders of its own. The teammate did not obey one, presumably because it follows the player.
 

@@ -133,6 +133,27 @@ Operands: 0, flags and a count, 0, the target, then a symbol of the script in ev
 
 Scripts take a variable for themselves before and give it back after, so that one speaks at a time (read).
 
+## Sending people (84 and 90)
+
+`tools/harness/watch_gameplay_goto.py`, 10 of 10 claims, with Vulkan, one man of the first mission. What the operands of GOTO (84) are begins in [gameplay-ai.md](gameplay-ai.md). 473 uses in the 14 missions.
+
+| Finding | Confidence |
+|---|---|
+| Bits 2 on of the flags are the number of cells after them: 331 orders with 1, 29 with 3, one each with 2 and 4; routes have 0 | confirmed static |
+| Of several cells they go to one, by chance | confirmed, 12 orders of three |
+| The script goes on when they are 3.9 to 5.3 from the middle of the cell | confirmed, five orders |
+| It goes on at once if there is no way there, and after 10000 (put there) and 20000 (a route) | confirmed |
+| It goes on when they die on the way | confirmed |
+| While they sleep they do not go, and the script waits | confirmed |
+| Afterwards they stay there for 4 s at least; with the player put beside them on the way they went on, and took 3 to 4 s longer | one-off |
+| With 8000 they are put, or go, somewhere near the cell rather than in it: 10 to 121 off, those with the same cell side by side on cells of their own, in the fifth and the tenth mission. One with 10000 alone was 0 off. The man of the first mission was not moved by it | one-off; how near, unknown |
+| Command 90 (which plays a clip, by its name the alarm's button; likely) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
+
+In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). What calls that is a script of each directory
+(766D9AA6) that no other calls and that counts who was killed, restrained, alerted and revived, so the program runs it when that happens (read; not watched). The engine does not yet: nobody runs to an alarm in it. In the engine people go as fast as the order says, upright,
+and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 90 takes its time and shows nothing, 8C and SIGNAL do nothing. A later order for someone
+ends the one before it (ours).
+
 ## Parameter 7 of characters
 
 `PARAM` asks for it 39 times on the disc and sets it 46 times. `tools/harness/watch_gameplay_mission_alert.py`, 3 of 3 claims in the eighth mission.

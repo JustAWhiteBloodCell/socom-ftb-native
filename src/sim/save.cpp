@@ -158,6 +158,11 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.opens);
 		archive(person.mind.opening);
 		archive(person.mind.roused);
+		archive(person.mind.bid);
+		archive(person.mind.bidTo[0]);
+		archive(person.mind.bidTo[1]);
+		archive(person.mind.bidSpeed);
+		archive(person.mind.bidBy);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);
@@ -338,6 +343,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Stance::Prone);
 			value = good ? static_cast<Stance>(raw) : Stance::Standing;
+		} else if constexpr (std::is_same_v<T, Bid>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Bid::NoWay);
+			value = good ? static_cast<Bid>(raw) : Bid::None;
 		} else if constexpr (std::is_same_v<T, Hands>) {
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Hands::OtherGrenade);

@@ -840,6 +840,108 @@ void testSays() {
 	check(run(cut).heard.empty() && run(made(Op::Say, {0, 0x20220})).heard.empty() && run(made(Op::Say)).heard.empty(), "odd operands");
 }
 
+void testGoTo() {
+	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
+	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
+	constexpr auto cell = [](std::uint32_t x, std::uint32_t z) { return x << 13 | z; };
+	const auto points = [](std::uint32_t count) { return count << 2; };
+	const std::vector<formats::CollisionPolygon> flat{{{{-900, 0, -900}, {-900, 0, 900}, {900, 0, 900}, {900, 0, -900}}, 12}};
+	const sim::Ground floor(flat);
+	sim::Story story = plot();
+	story.regions.routes = {{1, 0, {{0, 0}}}, {2, 1, {{0, 0}}}, {3, 1, {{5, 5}, {6, 6}}}};
+	const auto begun = [&](const Code &code, const Code &other = {}) {
+		story.program.scripts[0].symbols[9] = formats::nameHash("guard");
+		story.program.scripts[0].blocks = {{10, true, code + set(3, 1)}};
+		story.program.scripts.resize(1);
+		if (!other.empty()) {
+			Script second = story.program.scripts[0];
+			second.name = 2;
+			second.blocks = {{11, true, other + set(4, 1)}};
+			story.program.scripts.push_back(second);
+		}
+		sim::State state;
+		state.people = {someone("guard")};
+		state.people[0].position = {500, 0, 500};
+		sim::begin(story, state);
+		return state;
+	};
+	sim::Skipped skipped;
+	const auto step = [&](sim::State &state, int count = 1) {
+		for (int i = 0; i < count; ++i) {
+			sim::step(story, state, skipped, &floor);
+		}
+	};
+	const auto done = [](const sim::State &state, std::uint32_t variable = 103) { return sim::value(state, variable) == 1; };
+	const Code sent = go(kGo | points(1), {cell(3, 7)});
+	for (const sim::Bid end : {sim::Bid::Arrived, sim::Bid::NoWay}) {
+		sim::State state = begun(sent);
+		step(state, 100);
+		const sim::Mind &mind = state.people[0].mind;
+		check(!done(state) && mind.bid == sim::Bid::Going && mind.bidTo == std::array<float, 2>{35, 75} && mind.bidSpeed == 32.5f, "goes, and is waited for");
+		check(sim::load(sim::save(state, {}), {}) == state, "and can be saved");
+		state.people[0].mind.bid = end;
+		step(state);
+		check(done(state) && mind.bid == sim::Bid::None, "until it is over");
+	}
+	for (const auto &stop : std::vector<std::function<void(sim::Person &)>>{[](sim::Person &p) { p.health = 0; }, [](sim::Person &p) { p.restrained = true; }, [](sim::Person &p) { p.surrendered = true; }}) {
+		sim::State state = begun(sent);
+		step(state, 3);
+		stop(state.people[0]);
+		step(state);
+		check(done(state) && state.people[0].mind.bid == sim::Bid::None, "or it cannot be");
+	}
+	// The later one counts, and who was waiting for the other goes on.
+	sim::State both = begun(sent, made(Op::Wait, {9, bits(1)}) + go(kGo | points(1), {cell(1, 1)}));
+	step(both, 30);
+	check(both.people[0].mind.bidTo == std::array<float, 2>{35, 75}, "the first");
+	step(both, 60);
+	check(both.people[0].mind.bidTo == std::array<float, 2>{15, 15} && both.people[0].mind.bid == sim::Bid::Going && done(both) && !done(both, 104), "the second");
+	both.people[0].mind.bid = sim::Bid::Arrived;
+	step(both);
+	check(done(both, 104), "is there");
+	// What is left of one that was stopped does not count for the next.
+	sim::State left = begun(sent);
+	left.people[0].mind.bid = sim::Bid::Arrived;
+	step(left, 5);
+	check(!done(left) && left.people[0].mind.bid == sim::Bid::Going, "nor does what was before");
+	std::set<float> picked;
+	for (std::uint64_t random = 1; random < 40; ++random) {
+		sim::State state = begun(go(kGo | points(3), {cell(1, 1), cell(2, 1), cell(3, 1)}));
+		state.random = random * 0x9E3779B97F4A7C15;
+		step(state);
+		picked.insert(state.people[0].mind.bidTo[0]);
+	}
+	check(picked == std::set<float>{15, 25, 35}, "one of several");
+	sim::State put = begun(go(kPut | kGo | points(1), {cell(3, 7)}));
+	step(put);
+	check(done(put) && put.people[0].position == sim::Vector{35, 0, 75}, "put there at once");
+	sim::State along = begun(go(1u << 24 | 1u << 18 | kAlong | kGo, {0}, 1));
+	step(along);
+	check(done(along) && along.people[0].mind.route == 2 && along.people[0].mind.bidSpeed == 65, "along a route of a map");
+	sim::State nowhere = begun(go(9u << 24 | kAlong | kGo, {0}));
+	step(nowhere);
+	check(done(nowhere) && nowhere.people[0].mind.route == sim::kNobody, "there is no such route");
+	sim::State many = begun(go(kPut | 0x8000 | kGo | points(1), {cell(3, 7)}));
+	many.people.push_back(someone("other"));
+	many.people[1].position = {35, 0, 75};
+	step(many);
+	check(done(many) && std::hypot(many.people[0].position[0] - 35, many.people[0].position[2] - 75) < 15 && many.people[0].position != many.people[1].position, "put near, where nobody is");
+	for (const auto &[seconds, steps] : {std::pair{0.5f, 30}, {0.0f, 0}, {-1.0f, 0}, {1e9f, 0}, {std::numeric_limits<float>::quiet_NaN(), 0}}) {
+		sim::State state = begun(made(Op::Play, {0, 0, 0, bits(seconds), 0, 0, 0, 0x4040401, 9u << 16 | 1, 0xFFFFFFFF, 0, 1}));
+		int count = 0;
+		for (; count < 100 && !done(state); ++count) {
+			step(state);
+		}
+		check(std::abs(count - steps) <= 2, "a clip takes its time");
+	}
+	for (const Code &odd : {go(kGo | points(1), {}), go(kGo, {cell(1, 1)}), go(kGo | points(60), {}), go(kGo | points(1), {1}, -1), go(kGo | points(1), {1}, std::numeric_limits<float>::quiet_NaN()), go(0x4000 | kGo | points(1), {1}), made(Op::GoTo),
+							go(kGo | points(1), {1}, 1, {10u << 16 | 1, 0xFFFFFFFF}), go(kGo | points(1), {1}, 1, {2, 0}), go(kGo | points(1), {1}, 1, {2, 77})}) {
+		sim::State state = begun(odd);
+		step(state);
+		check(done(state) && state.people[0].mind.bid == sim::Bid::None && state.people[0].position == sim::Vector{500, 0, 500}, "odd operands");
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -847,6 +949,7 @@ int main() {
 	testEarning();
 	testCharacters();
 	testSays();
+	testGoTo();
 	testTold();
 	testObjectives();
 	testEarned();

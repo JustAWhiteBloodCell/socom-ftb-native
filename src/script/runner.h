@@ -20,6 +20,7 @@ struct Thread {
 	std::uint32_t waitsFor = 0;           // a run of a script that has to end first. 0: none
 	std::uint32_t run = 0;                // of which run of the script this is a part
 	std::uint32_t self = 0;               // the variable the run is for, as a task's, or 0
+	std::uint32_t again = 0;              // 1: the next command has been run before and was not yet done
 	bool operator==(const Thread &) const = default;
 };
 
@@ -47,6 +48,8 @@ public:
 	Machine &operator=(const Machine &) = delete;
 	virtual ~Machine() = default;
 
+	bool again = false;         // whether what is run was not yet done the step before
+	std::uint32_t ofRun = 0;    // which run of the script it is a part of
 	std::uint32_t pause = 0;  // steps that the block waits after what was run
 	std::uint32_t self = 0;  // the variable that the script runs for whose command it is, or 0
 

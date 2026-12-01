@@ -105,6 +105,9 @@ struct Player {
 inline constexpr std::size_t kParts = 6, kHead = 0, kTorso = 3;
 inline constexpr std::array<std::size_t, 4> kLimbs{1, 2, 4, 5};
 
+// How it stands with going somewhere for a script, which sees to it when it is over.
+enum class Bid : std::uint8_t { None, Going, Arrived, NoWay };
+
 // What someone who is against the player makes of things.
 struct Mind {
 	float watched = 0;   // how long the player has been in view, to a second
@@ -140,6 +143,10 @@ struct Mind {
 	std::uint32_t opens = 0;        // the node of a door that they are opening, or 0
 	float opening = 0;              // and for how long still
 	bool roused = false;            // has been alarmed, ever
+	Bid bid = Bid::None;            // where a script has them go, and how fast
+	std::array<float, 2> bidTo{};   // along x and z
+	float bidSpeed = 0;
+	std::uint32_t bidBy = 0;        // which run of a script that was
 	bool operator==(const Mind &) const = default;
 };
 

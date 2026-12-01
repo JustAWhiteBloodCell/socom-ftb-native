@@ -20,7 +20,7 @@ constexpr std::size_t kMostThreads = 1024, kMostVariables = 16384;
 constexpr std::uint32_t kMostCommands = 20'000;  // of one block in one step
 constexpr std::uint32_t kLongestWait = 60 * 60 * 24;
 constexpr std::uint32_t kMagic = 0x53435253;  // "SRCS"
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 
 std::optional<std::uint32_t> operand(const Command &command, std::size_t i) {
 	return i < command.operands.size() ? std::optional(command.operands[i]) : std::nullopt;
@@ -185,8 +185,12 @@ private:
 		default:
 			machine_.self = thread_.self;
 			machine_.pause = 0;
+			machine_.again = thread_.again != 0;
+			machine_.ofRun = thread_.run;
+			thread_.again = 0;
 			if (machine_.run(state_, script_, c) == Machine::Done::NotYet) {
 				thread_.at = here;
+				thread_.again = 1;
 				return false;
 			}
 			thread_.wait = std::min(machine_.pause, kLongestWait);
@@ -487,7 +491,7 @@ std::vector<std::byte> write(const State &state) {
 	}
 	put(out, state.threads.size(), 4);
 	for (const Thread &one : state.threads) {
-		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run, one.self}) {
+		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run, one.self, one.again}) {
 			put(out, value, 4);
 		}
 	}
@@ -528,10 +532,10 @@ std::expected<State, std::string> read(std::span<const std::byte> bytes) {
 	good = good && threads <= kMostThreads;
 	for (std::uint32_t i = 0; good && i < threads; ++i) {
 		Thread one;
-		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run, &one.self}) {
+		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run, &one.self, &one.again}) {
 			*value = word();
 		}
-		good = good && one.wait <= kLongestWait && one.run != 0 && one.run <= state.runs && one.waitsFor <= state.runs && one.waitsFor != one.run;
+		good = good && one.wait <= kLongestWait && one.run != 0 && one.run <= state.runs && one.waitsFor <= state.runs && one.waitsFor != one.run && one.again <= 1;
 		state.threads.push_back(one);
 	}
 	if (!good || at != bytes.size()) {

@@ -111,6 +111,8 @@ inline constexpr float kTheirReload = 1.6f;
 inline constexpr float kOpensFrom = 14, kTheirOpening = 1.1f, kTheirOpeningBegins = 0.6f;
 inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
 inline constexpr float kTheirRun = 69;
+// Whom a script sends: how fast at a speed of 1, and how near is there.
+inline constexpr float kBidRun = 65, kBidThere = 5;
 inline constexpr std::int32_t kFightNearest = 5, kFightFarthest = 10;  // cells
 inline constexpr float kFightAhead = 53, kFightOtherwise = 38, kFightStand = 0.75f, kFightShoots = 2.5f, kFightAsks = 10, kFightStands = 0.25f;
 inline constexpr float kFightGivesUp = 4;  // ours: seconds on the way to a place
