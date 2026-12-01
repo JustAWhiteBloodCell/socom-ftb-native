@@ -21,6 +21,7 @@ struct Thread {
 	std::uint32_t run = 0;                // of which run of the script this is a part
 	std::uint32_t self = 0;               // the variable the run is for, as a task's, or 0
 	std::uint32_t again = 0;              // 1: the next command has been run before and was not yet done
+	std::uint32_t who = 0;                // whom the run is for, as who runs it numbers them, or 0
 	bool operator==(const Thread &) const = default;
 };
 
@@ -50,6 +51,12 @@ public:
 
 	bool again = false;         // whether what is run was not yet done the step before
 	std::uint32_t ofRun = 0;    // which run of the script it is a part of
+	std::uint32_t runsFor = 0;  // whom the script runs for, or 0
+	// Scripts to start for someone in the next step, by name. Each can run for several at once.
+	struct Start {
+		std::uint32_t name = 0, who = 0;
+	};
+	std::vector<Start> starts;
 	std::uint32_t pause = 0;  // steps that the block waits after what was run
 	std::uint32_t self = 0;  // the variable that the script runs for whose command it is, or 0
 
@@ -66,7 +73,7 @@ public:
 	// What starts by itself when the program is loaded, and does not run yet.
 	void load(State &state) const;
 	// False if there is no such script. One that runs goes on as it was, docs/re/story.md.
-	bool start(State &state, std::uint32_t name, std::uint32_t self = 0) const;
+	bool start(State &state, std::uint32_t name, std::uint32_t self = 0, std::uint32_t who = 0) const;
 	void stop(State &state, std::uint32_t name) const;
 	// One step of 1/60 s of all that runs.
 	void step(State &state, Machine &machine) const;
@@ -79,7 +86,7 @@ public:
 
 private:
 	friend class Step;
-	void begin(State &state, std::uint32_t script, std::uint32_t self) const;
+	void begin(State &state, std::uint32_t script, std::uint32_t self, std::uint32_t who) const;
 
 	const formats::Program &program_;
 };

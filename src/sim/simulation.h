@@ -262,6 +262,13 @@ struct Called {
 	bool operator==(const Called &) const = default;
 };
 
+// Of the HUD, which scripts set. docs/re/gameplay-script.md
+struct Timer {
+	float left = 0, whole = 0;  // seconds
+	std::uint8_t sort = 0;      // of the three
+	bool operator==(const Timer &) const = default;
+};
+
 // What scripts fire, in the step after.
 struct Fired {
 	std::uint32_t weapon = 0;  // by its name
@@ -291,6 +298,7 @@ struct State {
 	std::vector<Turned> turned;                        // by node
 	std::vector<Switched> switched;                    // by node
 	Called called;
+	Timer timer;
 	std::vector<Fired> fired;
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
 	bool operator==(const State &) const = default;

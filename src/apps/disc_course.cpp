@@ -249,9 +249,22 @@ const std::vector<Course> &courses() {
 
 constexpr std::uint32_t kTasksBelow = 10000;
 
-// Who is sent somewhere is there at once: nobody walks here.
-void arrive(const sim::Ground &ground, sim::State &state) {
+// Who is sent somewhere is there at once, and those on ordered routes walk them: nobody thinks here.
+void arrive(const sim::Ground &ground, const std::vector<formats::Regions::Route> &routes, sim::State &state) {
 	for (sim::Person &person : state.people) {
+		sim::Mind &mind = person.mind;
+		if (mind.bid == sim::Bid::None && mind.bidSpeed > 0 && mind.route < routes.size() && mind.point < routes[mind.route].points.size() && person.health > 0 && !mind.back) {
+			// Along an ordered route, straight from point to point.
+			const auto &to = routes[mind.route].points[mind.point];
+			const float x = to[0] - person.position[0], z = to[1] - person.position[2], left = std::hypot(x, z), far = mind.bidSpeed * sim::rules::kStep;
+			const float part = left <= far ? 1 : far / left;
+			person.position[0] += x * part;
+			person.position[2] += z * part;
+			if (left <= far) {
+				mind.back = mind.point + 1 == routes[mind.route].points.size();
+				mind.point += mind.back ? 0 : 1;
+			}
+		}
 		if (person.mind.bid == sim::Bid::Going && person.health > 0) {
 			const auto support = ground.support(person.mind.bidTo[0], person.mind.bidTo[1], person.position[1] + sim::rules::kClimb);
 			person.position = {person.mind.bidTo[0], support ? support->feet : person.position[1], person.mind.bidTo[1]};
@@ -357,7 +370,7 @@ public:
 	void wait(int steps) {
 		for (int i = 0; i < steps; ++i) {
 			sim::step(story_, state_, skipped_, &ground_);
-			arrive(ground_, state_);
+			arrive(ground_, story_.regions.routes, state_);
 		}
 	}
 

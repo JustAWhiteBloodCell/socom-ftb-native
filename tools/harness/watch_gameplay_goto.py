@@ -23,7 +23,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
 from check_gameplay_script import BLOCK_HEADER, COMMANDS, animations, blocks, commands, entries, locals_of, symbols  # noqa: E402
 
 HOME, FOLDER = (285, 575), "MOUNTAIN_SP"
-PLAY = 0x90
+ROUTE, ENDS = 43, ((323, 577), (338, 548))  # a route of that mission, and its two ends
+PLAY, SIGNAL = 0x90, 0x97
 TOP, THERE = 65.0, 5.5
 
 
@@ -54,10 +55,10 @@ class Sent:
     def order(self, cells, flags, speed=1.0):
         return command(GOTO, 0, 0, *self.bench.selector(), bits(speed), flags, *(x << 13 | z for x, z in cells))
 
-    def timed(self, order, limit=12.0, before=b"", act=None):
+    def timed(self, order, limit=12.0, before=b"", act=None, home=HOME):
         """(seconds until the script goes on, or None; where the man is then). act: a time, and what is done then."""
         psp, bench = self.psp, self.bench
-        head = bench.param(SET, ASLEEP, 0) + bench.goto(*HOME, 0x10005) + before + wait(0.5)
+        head = bench.param(SET, ASLEEP, 0) + bench.goto(*home, 0x10005) + before + wait(0.5)
         low, row = bench.run(SLEEPER, head + order + wait(0.05)), bench.rows[WAIT][3]
         when(psp, row, low + len(head) - len(wait(0.5)), 1_000_000)
         zero = psp.status()["us"]
@@ -101,6 +102,15 @@ def main(disc, directory):
         claims.check(t is not None and 1.5 < t < 2.6 and apart(at, (275, 575)) > 20, f"who dies on the way: it goes on, after {t}")
         t, at = sent.timed(sent.order([(280, 575)], 5), 8, before=sent.bench.param(SET, ASLEEP, 1))
         claims.check(t is None and apart(at, HOME) < 2, f"who sleeps does not go, and is waited for: {t}")
+        route = command(GOTO, 0, 0, *sent.bench.selector(), bits(1.0), ROUTE << 24 | 0x20001, 0)
+        t, at = sent.timed(route, 3, home=ENDS[0])
+        psp.run_for(9_000_000)
+        end = cell_of(characters(psp)[1][SLEEPER][0])
+        psp.run_for(4_000_000)
+        stays = cell_of(characters(psp)[1][SLEEPER][0])
+        claims.check(t < 0.1 and apart(end, ENDS[1]) < 15 and apart(stays, ENDS[1]) < 15, f"a route: the script goes on after {t:.2f}, they walk it once and stay at its end: {tuple(round(v) for v in end)}, {tuple(round(v) for v in stays)}")
+        t, at = sent.timed(command(SIGNAL, 0, 0, 2, *sent.bench.selector(), 0, 0, 0, 0) + route + sent.order([ENDS[0]], 5), 20, home=ENDS[0])
+        claims.check(t is not None and t > 8 and apart(at, ENDS[0]) < THERE, f"a next order waits until then: to the end and back in {t}")
         t = {h: sent.timed(command(PLAY, 0, 0, 0, 0, bits(s), 0, 0, 0, 0x4040401, *sent.bench.selector(), 0, h), 4)[0] for h, s in ((0x33111508, 0.65), (0x967BB33D, 0.65), (0x12345678, 0.65))}
         none = sent.timed(command(PLAY, 0, 0, 0, 0, 0, 0, 0, 0, 0x4040401, *sent.bench.selector(), 0, 0x33111508), 4)[0]
         claims.check(all(abs(v - 0.65) < 0.05 for v in t.values()) and none < 0.1, f"command 90 takes the seconds of its fourth operand, whatever its hash: {t}, with 0 {none}")

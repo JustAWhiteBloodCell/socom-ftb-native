@@ -21,7 +21,7 @@ constexpr std::uint32_t kMostCommands = 20'000;  // of one block in one step
 constexpr std::uint32_t kLongestWait = 60 * 60 * 24;
 constexpr std::uint32_t kThis = 0xFEEE8227;  // CRC-32 of "this"
 constexpr std::uint32_t kMagic = 0x53435253;  // "SRCS"
-constexpr std::uint32_t kVersion = 4;
+constexpr std::uint32_t kVersion = 5;
 
 std::optional<std::uint32_t> operand(const Command &command, std::size_t i) {
 	return i < command.operands.size() ? std::optional(command.operands[i]) : std::nullopt;
@@ -93,6 +93,7 @@ public:
 	std::vector<Thread> called;          // to run from the next step on
 	std::vector<std::uint32_t> stopped;  // numbers of scripts
 	std::vector<std::uint32_t> stoppedBlocks;
+	bool stopsRun = false;               // and the run that it is of
 
 private:
 	// False if the step ends there.
@@ -143,8 +144,13 @@ private:
 		case Op::CallAnimation: return call(c);
 		case Op::StopAnimation:
 			if (const auto name = symbol(script_, operand(c, 0))) {
-				// Its own goes by that name.
-				const auto number = *name == kThis ? std::optional(thread_.script) : find(*name);
+				// Its own goes by that name, and only this run of it.
+				if (*name == kThis) {
+					stopsRun = true;
+					thread_.at = static_cast<std::uint32_t>(block_.commands.size());
+					return true;
+				}
+				const auto number = find(*name);
 				if (number) {
 					stopped.push_back(*number);
 					std::erase_if(called, [&](const Thread &one) { return one.script == *number; });
@@ -189,11 +195,16 @@ private:
 			machine_.pause = 0;
 			machine_.again = thread_.again != 0;
 			machine_.ofRun = thread_.run;
+			machine_.runsFor = thread_.who;
+			machine_.starts.clear();
 			thread_.again = 0;
 			if (machine_.run(state_, script_, c) == Machine::Done::NotYet) {
 				thread_.at = here;
 				thread_.again = 1;
 				return false;
+			}
+			for (const Machine::Start &one : machine_.starts) {
+				startFor(one);
 			}
 			thread_.wait = std::min(machine_.pause, kLongestWait);
 			return thread_.wait == 0;
@@ -326,6 +337,23 @@ private:
 		return thread_.wait == 0;
 	}
 
+	// One that runs for the same goes on as it was.
+	void startFor(const Machine::Start &start) {
+		const auto number = find(start.name);
+		const auto same = [&](const Thread &one) { return number && one.script == *number && one.who == start.who && one.run != 0; };
+		if (!number || std::ranges::any_of(state_.threads, same) || std::ranges::any_of(pending_, same) || std::ranges::any_of(called, same)) {
+			state_.problems += number ? 0u : 1u;
+			return;
+		}
+		const std::uint32_t run = ++state_.runs;
+		const auto &blocks = runner_.program_.scripts[*number].blocks;
+		for (std::uint32_t i = 0; i < blocks.size(); ++i) {
+			if (blocks[i].starts) {
+				called.push_back({*number, i, 0, 0, 0, run, 0, 0, start.who});
+			}
+		}
+	}
+
 	bool call(const Command &c) {
 		constexpr std::uint32_t kWaits = 0x200;
 		const std::uint32_t word = operand(c, 0).value_or(0);
@@ -375,7 +403,7 @@ private:
 	const Block &block_;
 };
 
-void Runner::begin(State &state, std::uint32_t script, std::uint32_t self) const {
+void Runner::begin(State &state, std::uint32_t script, std::uint32_t self, std::uint32_t who) const {
 	if (std::ranges::contains(state.threads, script, &Thread::script)) {
 		return;
 	}
@@ -389,24 +417,24 @@ void Runner::begin(State &state, std::uint32_t script, std::uint32_t self) const
 			++state.problems;
 			break;
 		}
-		state.threads.push_back({script, i, 0, 0, 0, run, self});
+		state.threads.push_back({script, i, 0, 0, 0, run, self, 0, who});
 	}
 }
 
 void Runner::load(State &state) const {
 	for (std::uint32_t i = 0; i < program_.scripts.size(); ++i) {
 		if (program_.scripts[i].starts) {
-			begin(state, i, 0);
+			begin(state, i, 0, 0);
 		}
 	}
 }
 
-bool Runner::start(State &state, std::uint32_t name, std::uint32_t self) const {
+bool Runner::start(State &state, std::uint32_t name, std::uint32_t self, std::uint32_t who) const {
 	const auto found = std::ranges::find(program_.scripts, name, &Script::name);
 	if (found == program_.scripts.end()) {
 		return false;
 	}
-	begin(state, static_cast<std::uint32_t>(found - program_.scripts.begin()), self);
+	begin(state, static_cast<std::uint32_t>(found - program_.scripts.begin()), self, who);
 	return true;
 }
 
@@ -433,7 +461,7 @@ void Runner::step(State &state, Machine &machine) const {
 		}
 		for (std::size_t k = 0; k < state.threads.size(); ++k) {
 			const Thread &other = state.threads[k];
-			const bool mine = k != i && other.run == thread.run && std::ranges::contains(one.stoppedBlocks, other.block);
+			const bool mine = k != i && other.run == thread.run && (one.stopsRun || std::ranges::contains(one.stoppedBlocks, other.block));
 			if (k != i && (mine || std::ranges::contains(one.stopped, other.script))) {
 				ended[k] = true;
 				state.threads[k].run = 0;
@@ -493,7 +521,7 @@ std::vector<std::byte> write(const State &state) {
 	}
 	put(out, state.threads.size(), 4);
 	for (const Thread &one : state.threads) {
-		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run, one.self, one.again}) {
+		for (const std::uint32_t value : {one.script, one.block, one.at, one.wait, one.waitsFor, one.run, one.self, one.again, one.who}) {
 			put(out, value, 4);
 		}
 	}
@@ -534,7 +562,7 @@ std::expected<State, std::string> read(std::span<const std::byte> bytes) {
 	good = good && threads <= kMostThreads;
 	for (std::uint32_t i = 0; good && i < threads; ++i) {
 		Thread one;
-		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run, &one.self, &one.again}) {
+		for (std::uint32_t *value : {&one.script, &one.block, &one.at, &one.wait, &one.waitsFor, &one.run, &one.self, &one.again, &one.who}) {
 			*value = word();
 		}
 		good = good && one.wait <= kLongestWait && one.run != 0 && one.run <= state.runs && one.waitsFor <= state.runs && one.waitsFor != one.run && one.again <= 1;

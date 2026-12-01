@@ -109,6 +109,24 @@ public:
 			++(*skipped_)[command.number];
 			return Done::Yes;
 		}
+		if (command.is(Op::Macro)) {
+			// A script of a name that is written out, for one character.
+			constexpr std::size_t kName = 5, kLongest = 32;
+			const auto whom = target(script, operand(command, 1), operand(command, 2));
+			const std::string name = written(command, 4 * kName, kLongest);
+			if (whom && !name.empty()) {
+				starts.push_back({formats::nameHash(name), static_cast<std::uint32_t>(*whom) + 1});
+			}
+			return Done::Yes;
+		}
+		if (command.is(Op::Timer)) {
+			// docs/re/gameplay-script.md
+			const float left = std::bit_cast<float>(operand(command, 2)), whole = std::bit_cast<float>(operand(command, 3));
+			if (left >= 0 && left <= whole && whole <= kLongestTimer) {
+				state_->timer = {left, whole, static_cast<std::uint8_t>(std::min(operand(command, 1), 2u))};
+			}
+			return Done::Yes;
+		}
 		if (command.is(Op::Fire)) {
 			fire(script, command);
 			return Done::Yes;
@@ -233,6 +251,7 @@ public:
 private:
 	static constexpr std::uint16_t kSound = 0x21;
 	static constexpr float kLongestPlay = 60;  // seconds
+	static constexpr float kLongestTimer = 3600;
 	static constexpr float kFarthestFired = 1000, kAbove = 100;
 	static constexpr std::uint32_t kSurrendered = 6;
 	static constexpr std::uint32_t kClear = 1, kAny = 2;  // what TEAM does, and 0 sets
@@ -316,6 +335,25 @@ private:
 			return Done::Yes;
 		}
 		Mind &mind = person->mind;
+		const bool can = person->health > 0 && !person->restrained && !person->surrendered;
+		if (again && mind.bid != Bid::None) {
+			// Somebody else may have sent them elsewhere.
+			if (mind.bid == Bid::Going && mind.bidBy == ofRun && can) {
+				return Done::NotYet;
+			}
+			if (mind.bidBy == ofRun) {
+				mind.bid = Bid::None;
+				mind.bidSpeed = 0;
+			}
+			return Done::Yes;
+		}
+		if (!can) {
+			return Done::Yes;
+		}
+		// On an ordered route they go to its end first.
+		if (mind.bidSpeed > 0 && mind.bid == Bid::None && mind.route < regions.routes.size() && (flags & kPut) == 0) {
+			return Done::NotYet;
+		}
 		if ((flags & kAlong) != 0) {
 			std::size_t number = flags >> 24;
 			for (std::size_t i = 0; i < regions.routes.size(); ++i) {
@@ -330,19 +368,8 @@ private:
 			}
 			return Done::Yes;
 		}
-		if (again) {
-			// Somebody else may have sent them elsewhere.
-			if (mind.bid == Bid::Going && mind.bidBy == ofRun && person->health > 0 && !person->restrained && !person->surrendered) {
-				return Done::NotYet;
-			}
-			if (mind.bidBy == ofRun) {
-				mind.bid = Bid::None;
-				mind.bidSpeed = 0;
-			}
-			return Done::Yes;
-		}
 		const std::size_t points = std::min<std::size_t>(flags >> 2 & kPoints, command.operands.size() < kFirst ? 0 : command.operands.size() - kFirst);
-		if (points == 0 || regions.maps.empty() || person->health <= 0 || person->restrained) {
+		if (points == 0 || regions.maps.empty()) {
 			return Done::Yes;
 		}
 		const std::size_t place = points == 1 ? 0 : std::min(static_cast<std::size_t>(chance(state_->random) * static_cast<float>(points)), points - 1);
@@ -486,9 +513,13 @@ private:
 	// Whom a command names: 0 is the player, and the people come after.
 	std::optional<std::size_t> target(const Script &script, std::uint32_t word, std::uint32_t index) const {
 		constexpr std::uint32_t kByName = 1, kByIndex = 2, kPlayer = 0x98197A65;  // of "player"
+		constexpr std::uint32_t kRuns = 0, kNoSymbol = 0xFFFF;                    // whom the script runs for
 		const std::uint32_t kind = word & 0xFFFF, symbol = word >> 16;
 		if (kind == kByIndex) {
 			return index <= state_->people.size() ? std::optional<std::size_t>(index) : std::nullopt;
+		}
+		if (kind == kRuns && symbol == kNoSymbol) {
+			return runsFor != 0 && runsFor - 1 <= state_->people.size() ? std::optional<std::size_t>(runsFor - 1) : std::nullopt;
 		}
 		if (kind != kByName || symbol >= script.symbols.size()) {
 			return std::nullopt;
@@ -760,9 +791,10 @@ void use(const Story &story, State &state, std::size_t usable) {
 	if (usable >= story.usables.size()) {
 		return;
 	}
+	constexpr std::uint32_t kByPlayer = 1;  // whom a script of what is used is for
 	const formats::Usable &one = story.usables[usable];
 	const script::Runner runner(story.program);
-	if (one.script == 0 || !runner.start(state.scripts, one.script, one.variable)) {
+	if (one.script == 0 || !runner.start(state.scripts, one.script, one.variable, kByPlayer)) {
 		state.scripts.set(one.variable, 1);
 	}
 }
@@ -907,6 +939,22 @@ std::optional<std::uint32_t> earned(const State &state) {
 	return found == state.scripts.variables.end() ? std::nullopt : std::optional(found->second);
 }
 
+// Ordered routes are walked once, without a stop. Who fights or cannot go on has come to the end of theirs, which is ours.
+void endRoutes(const Story &story, State &state) {
+	for (Person &person : state.people) {
+		Mind &mind = person.mind;
+		if (mind.bidSpeed <= 0 || mind.bid != Bid::None || mind.route >= story.regions.routes.size()) {
+			continue;
+		}
+		mind.stop = 0;
+		if (mind.back || mind.alarmed || person.health <= 0 || person.restrained || person.surrendered) {
+			mind.route = kNobody;
+			mind.bidSpeed = 0;
+			mind.going = mind.back = false;
+		}
+	}
+}
+
 // Has a script of the directory count what has become of people since the step before, docs/re/gameplay-script.md.
 void note(State &state, const script::Runner &runner) {
 	constexpr std::uint32_t kCounts = 0x766D9AA6;  // the script, and the variable that says what happened
@@ -931,6 +979,7 @@ void note(State &state, const script::Runner &runner) {
 void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded) {
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground, sounded);
+	state.timer.left = std::max(0.0f, state.timer.left - rules::kStep);
 	for (Turned &one : state.turned) {
 		one.left = std::max(0.0f, one.left - rules::kStep);
 	}
@@ -938,6 +987,7 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 		person.mind.roused = person.mind.roused || person.mind.alarmed;
 	}
 	state.told.clear();
+	endRoutes(story, state);
 	note(state, runner);
 	runner.step(state.scripts, machine);
 	for (const Mission::Objective &objective : story.mission.objectives) {

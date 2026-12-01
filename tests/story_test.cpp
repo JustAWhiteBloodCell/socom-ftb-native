@@ -891,6 +891,52 @@ void testStrikes() {
 	check(!sim::underSky(under, {5, 0, 5}), "too few cells");
 }
 
+void testMacros() {
+	sim::Story story = storyOf();
+	Script macro = story.program.scripts[0];
+	macro.name = formats::nameHash("RAIDMACRO");
+	macro.starts = false;
+	macro.symbols[6] = 0xFEEE8227;  // itself, by the name "this"
+	const Words who{0xFFFF0000, 0xFFFFFFFF};
+	// Kills whom it runs for, unless that is the second; then waits for ever.
+	macro.blocks = {{10, true, made(Op::Parameter, Words{0, kSet << 16 | 2, 0} + who) + made(Op::StopAnimation, {6})}, {11, true, made(Op::While, {0}, {}) + made(Op::EndWhile, {0})}};
+	macro.blocks[1].commands[0].next = 1;
+	macro.blocks[1].commands[0].end = 1;
+	story.program.scripts.push_back(macro);
+	const auto call = [](const std::string &name, const Words &whom) {
+		Words text(4);
+		for (std::size_t i = 0; i < name.size(); ++i) {
+			text[i / 4] |= static_cast<std::uint32_t>(static_cast<unsigned char>(name[i])) << 8 * (i % 4);
+		}
+		return made(Op::Macro, Words{0} + whom + Words{0, 0} + text);
+	};
+	const auto after = [&](const Code &code, int steps = 3) {
+		story.program.scripts[0].symbols[9] = formats::nameHash("guard");
+		story.program.scripts[0].blocks = {{10, true, code + set(3, 1)}};
+		sim::State state;
+		state.people = {someone("guard"), someone("other"), someone("third")};
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		for (int i = 0; i < steps; ++i) {
+			sim::step(story, state, skipped);
+		}
+		return state;
+	};
+	const sim::State two = after(call("RAIDMACRO", {9u << 16 | 1, 0xFFFFFFFF}) + call("RAIDMACRO", {2, 3}));
+	check(two.people[0].health == 0 && two.people[1].health == 1 && two.people[2].health == 0, "for two at once");
+	check(sim::value(two, 103) == 1 && two.scripts.threads.empty(), "the caller goes on, and each run stops itself");
+	check(after(call("RAIDMACRO", {2, 0})).player.health == 0, "or the player");
+	check(after(call("NOMACRO", {2, 1})).people[0].health == 1 && after(call("", {2, 1})).people[0].health == 1 && after(call("RAIDMACRO", {2, 9})).people[0].health == 1, "what is not there");
+	check(after(made(Op::Macro)).people[0].health == 1 && after(made(Op::Parameter, Words{0, kSet << 16 | 2, 0} + who)).people[0].health == 1, "for nobody");
+	// The state between.
+	sim::State between = after(call("RAIDMACRO", {2, 2}), 1);
+	check(sim::load(sim::save(between, {}), {}) == between, "can be saved");
+	const auto timer = [&](std::uint32_t sort, float left, float whole) { return after(made(Op::Timer, {0, sort, bits(left), bits(whole)}), 1).timer; };
+	check(timer(2, 60, 90) == sim::Timer{60, 90, 2} && timer(9, 1, 1).sort == 2, "a timer");
+	check(after(made(Op::Timer, {0, 1, bits(10), bits(10)}), 61).timer.left < 9.01f, "goes down");
+	check(timer(1, -1, 5) == sim::Timer{} && timer(1, 6, 5) == sim::Timer{} && timer(1, std::numeric_limits<float>::quiet_NaN(), 5) == sim::Timer{} && timer(1, 5, 1e9f) == sim::Timer{}, "odd ones");
+}
+
 void testCounts() {
 	constexpr std::uint32_t kCounts = 0x766D9AA6, kShares = 8;
 	sim::Story story = storyOf();
@@ -1020,6 +1066,26 @@ void testGoTo() {
 	sim::State along = begun(go(1u << 24 | 1u << 18 | kAlong | kGo, {0}, 1));
 	step(along);
 	check(done(along) && along.people[0].mind.route == 2 && along.people[0].mind.bidSpeed == 65, "along a route of a map");
+	// The next order waits until they are at its end.
+	sim::State chain = begun(go(1u << 18 | kAlong | kGo, {0}) + sent);
+	step(chain, 50);
+	check(!done(chain) && chain.people[0].mind.bid == sim::Bid::None && chain.people[0].mind.route == 1, "one after the other");
+	chain.people[0].mind.stop = 2;
+	step(chain);
+	check(chain.people[0].mind.stop == 0, "without a stop");
+	chain.people[0].mind.back = true;  // at the last point
+	step(chain, 2);
+	check(chain.people[0].mind.bid == sim::Bid::Going, "and then goes");
+	sim::State fights = begun(go(1u << 18 | kAlong | kGo, {0}) + sent);
+	step(fights, 5);
+	fights.people[0].mind.alarmed = true;
+	step(fights, 2);
+	check(fights.people[0].mind.bid == sim::Bid::Going, "or fights on it");
+	sim::State dies = begun(go(1u << 18 | kAlong | kGo, {0}) + sent);
+	step(dies, 5);
+	dies.people[0].health = 0;
+	step(dies, 2);
+	check(done(dies), "or dies on it");
 	sim::State nowhere = begun(go(9u << 24 | kAlong | kGo, {0}));
 	step(nowhere);
 	check(done(nowhere) && nowhere.people[0].mind.route == sim::kNobody, "there is no such route");
@@ -1052,6 +1118,7 @@ int main() {
 	testCharacters();
 	testSays();
 	testStrikes();
+	testMacros();
 	testCounts();
 	testGoTo();
 	testTold();

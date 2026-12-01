@@ -221,6 +221,9 @@ void fields(Archive &archive, S &state) {
 	for (auto &value : state.called.place) {
 		archive(value);
 	}
+	archive(state.timer.left);
+	archive(state.timer.whole);
+	archive(state.timer.sort);
 	archive.length(state.fired, kMostFired);
 	for (auto &fired : state.fired) {
 		archive(fired.weapon);

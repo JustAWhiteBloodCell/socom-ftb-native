@@ -135,7 +135,7 @@ Scripts take a variable for themselves before and give it back after, so that on
 
 ## Sending people (84 and 90)
 
-`tools/harness/watch_gameplay_goto.py`, 10 of 10 claims, with Vulkan, one man of the first mission. What the operands of GOTO (84) are begins in [gameplay-ai.md](gameplay-ai.md). 473 uses in the 14 missions.
+`tools/harness/watch_gameplay_goto.py`, 12 of 12 claims, with Vulkan, one man of the first mission. What the operands of GOTO (84) are begins in [gameplay-ai.md](gameplay-ai.md). 473 uses in the 14 missions.
 
 | Finding | Confidence |
 |---|---|
@@ -147,6 +147,8 @@ Scripts take a variable for themselves before and give it back after, so that on
 | While they sleep they do not go, and the script waits | confirmed |
 | Afterwards they stay there for 4 s at least; with the player put beside them on the way they went on, and took 3 to 4 s longer | one-off |
 | With 8000 they are put, or go, somewhere near the cell rather than in it: 10 to 121 off, those with the same cell side by side on cells of their own, in the fifth and the tenth mission. One with 10000 alone was 0 off. The man of the first mission was not moved by it | one-off; how near, unknown |
+| A route (20000) is walked once, from its first point to its last, at the order's speed and without stopping, and they stay there. The script goes on at once | confirmed, one route of 8 points |
+| A next order for them waits until they are at its end | confirmed after SIGNAL 2, a cell; one-off without it, another route. An order to a cell they stood at was over at once and ended the route, without it (one-off) |
 | Command 90 (which plays a clip, by its name the alarm's button; likely) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
 
 In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). SIGNAL 2 given to enemies of the eighth mission 30 from the player as soon as parameter 7 was 4: of ten, seven did not move or hit the player any more for 4 to 10 s (the controls moved up to 224 and hit up
@@ -170,6 +172,21 @@ alarms (read, in three directories). `tools/harness/watch_gameplay_counts.py`, 6
 | When the bits of all are set. With everyone from the fifteenth on dead, 37 at that start, none was | one-off |
 
 In the engine alerted is who has been alarmed for the first time; the bits of all are never set, as when they are is unknown.
+
+## Scripts for one character, and timers
+
+| Finding | Confidence |
+|---|---|
+| MACRO (8A): a target, and a name that is written out from the sixth operand on. Each name is, as CRC-32, the name of a script of the mission: RAIDMACRO, FOLLOWMACRO, HOLDMACRO, OWLMACRO, 37 uses in three missions | confirmed static; live it answers at once, and does nothing where a mission has no such script (one-off) |
+| A target whose word is FFFF0000 names nobody: it is whom the script is for, in these and in what is used | likely: in macros no other character is named, and thirteen of one mission are sent by the same |
+| HUD_TIMER (3E): 0 or 1, a kind (0 to 2), two floats, the same: seconds. 10 uses in four missions: satchels of 10 s (1), how long is left to escape by difficulty (2) and its last minute (0) | read |
+
+In the engine a macro is a run of its own for each character, several at once; `this` in STOP ends one run only (ours). People on an ordered route who are alarmed have come to its end (ours). The timer counts
+down in the state for the HUD to show.
+
+AI commands by name, all 39 found as `ai::` and a name whose CRC-32 is the table's (confirmed static): 7B CINEMA, 7C COMM, 7D FACTORY, 7E DEBUG, 7F DRAIN, 80 EVENT, 81 FIREMODE, 82 AUTOWEPSEL, 83 FIREWEAPON, 84 GOTO, 85 GROUP,
+86 HOLD, 87 INSTATE, 88 INVIEW, 89 LOOKAT, 8A MACRO, 8B MAP, 8C MOVE, 8D PAINT, 8E PARAM, 8F PURSUE, 90 ANIMATE, 91 INRANGE, 92 INREGION, 93 SELECT, 94 SETMODE, 95 SETANIMSET, 96 SETANIMSTATE, 97 SIGNAL, 98 SOUND, 99 STANCE,
+9A STATE, 9B STOPALL, 9C TEAM, 9D VALVE, 9E WAIT, 9F RUNCELLACTION, A0 STACKON, A1 FOLLOWROUTE.
 
 ## Parameter 7 of characters
 
