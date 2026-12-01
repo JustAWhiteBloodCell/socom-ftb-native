@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1.
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn).
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -202,7 +202,25 @@ intel's 1: it is not how many tasks are needed, as the first two need one (confi
 The word D8 of those people is 84000000 for the rebels that were looked at (four) and 40000000 for their enemies (five): one-off. The other mission in this village is another file,
 and was not looked at. The other four objectives, all bonus, stayed at 0.
 
-So **one satchel per mission can be placed by the player, further ones by the teammate** (likely: one mission; in the sixth the only one).
+So **one satchel per mission can be placed by the player, further ones by the teammate** (likely: one mission; in the sixth the only one). Charges are another thing: five in the eighth.
+
+## The eighth mission, as played (OLYMPIC_CAMP_SP)
+
+The guns are the only objective at the start.
+
+| Step | Checked before and after |
+|---|---|
+| Photos and hostages: objectives once the player is in a region (2681D80), and the photos' variables then go from 3 to 0 | confirmed |
+| A photo of each of three nodes, and not before the third. Each is a set of its own, so all sets are needed here | confirmed |
+| Four of the eight hostages **are wounded**: stance 11, health 0. Scripts make them so at the start, with PARAM 15 set to 1, then health to 0; a script that sees health above 0 sets 15 to 0 | confirmed that they are; the script read |
+| **Healing**: beside someone wounded the prompt is action 200. Square gives health 0.75 and they get up (stance not 11); then the prompt is 80, restraining. The prisoner, whom a script sets to full afterwards, has 1.0 | confirmed for five |
+| A hostage's variable is 1 when restrained, the wounded after healing; with all eight the objective is done. By the script 2 if one dies after that | confirmed; the death read |
+| Prisoner: an objective in region 1902680. Then region 2E813C0, and healing them. Restraining is not needed | confirmed |
+| Two things that are no objective to begin with: blowing up one makes it one, the other does it (bonus) | confirmed |
+| Three guns, with a charge each, then the level leaves memory. **Five charges in all were there to plant** | confirmed |
+
+An objective that counts those hostages as characters to be restrained (8 tasks of kind 3, word 98 is 628) has 2 at the start: likely one wounded person counts as dead for it. Its variables say it is not shown, and did not matter.
+A run in another order (guns first, then those two things) left the level before anything else was done: the fifth charge, next to which hostages still were, may have killed one (one-off, cause unknown).
 
 ## What the progress of missions 1 to 4 hangs on
 
