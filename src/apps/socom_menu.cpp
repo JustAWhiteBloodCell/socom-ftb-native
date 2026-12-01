@@ -11,6 +11,7 @@
 #include "film/player.h"
 #include "menu.h"
 #include "menu_input.h"
+#include "mission_run.h"
 #include "overlay.h"
 #include "overrides/open.h"
 #include "platform/controls.h"
@@ -31,7 +32,7 @@ const char *const kUsage =
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape quits. What the menus asked for that is not done yet is told at the end.\n"
 	"  F2 shows all of them, for the device in use. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
 	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
-	"  Start or cross ends a film. --films shows them with --picture too, as many steps as they take.\n"
+	"  Start or cross ends a film. --films shows them with --picture and --press too, as many steps as they take.\n"
 	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
@@ -53,7 +54,7 @@ struct Options {
 	bool fullscreen = false;
 	bool help = false;
 	bool sound = true;
-	bool films = false;  // with --picture, where they are left out otherwise
+	bool films = false;  // with --picture and --press, where they are left out otherwise
 	platform::Scheme scheme = platform::Scheme::Modern;  // of missions
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
@@ -441,55 +442,33 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 	return out.flush() ? 0 : fail(options.picture + ": cannot write");
 }
 
-// Runs the program that plays missions, which is beside this one, until it ends: how the mission did.
-std::expected<apps::MenuProgram::Over, std::string> runMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result) {
-	const char *base = SDL_GetBasePath();
-	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
-#ifdef _WIN32
-	program += ".exe";
-#endif
-	const char *mode = settings == render::Settings::accurate() ? "accurate" : "enhanced";
-	std::vector<std::string> words{program, options.image, directory, "--mode", mode, "--controls", options.scheme == platform::Scheme::Modern ? "modern" : "legacy"};
-	for (const auto &[name, value] : {std::pair{"--volume-effects", volumes.effects}, {"--volume-music", volumes.music}, {"--volume-speech", volumes.speech}}) {
-		words.emplace_back(name);
-		words.push_back(std::to_string(std::lround(value * 100)));
-	}
-	words.emplace_back("--result");
-	words.push_back(result.string());
-	if (!options.sound) {
-		words.emplace_back("--no-sound");
-	}
-	if (options.fullscreen) {
-		words.push_back("--fullscreen");
-	}
+// Plays a mission in the menus' window until it ends: how it did, or nothing if the window was closed.
+std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result, platform::Window &window) {
+	apps::MissionOptions mission;
+	mission.image = options.image;
+	mission.levelText = directory;
+	mission.settings = settings;
+	mission.scheme = options.scheme;
+	mission.volumes = volumes;
+	mission.wantSound = options.sound;
+	mission.result = result.string();
+	mission.frames = options.frames;
 	// The mission is of what the menus were of.
-	std::ranges::move(overrides::arguments(options.overrides), std::back_inserter(words));
-	std::vector<const char *> arguments;
-	for (const std::string &word : words) {
-		arguments.push_back(word.c_str());
-	}
-	arguments.push_back(nullptr);
-	SDL_Process *process = SDL_CreateProcess(arguments.data(), false);
-	if (process == nullptr) {
-		return std::unexpected("cannot run " + program + ": " + SDL_GetError());
-	}
-	int code = 0;
-	const bool ended = SDL_WaitProcess(process, true, &code);
-	SDL_DestroyProcess(process);
-	if (!ended || (code != 0 && code != apps::kWon && code != apps::kLost)) {
-		return std::unexpected("the mission ended with " + std::to_string(code));
-	}
+	mission.files = options.overrides;
+	const int code = apps::runMission(std::move(mission), &window);
 	using Over = apps::MenuProgram::Over;
-	return code == apps::kWon ? Over::Won : code == apps::kLost ? Over::Lost : Over::Left;
+	switch (code) {
+	case 0: return Over::Left;
+	case apps::kWon: return Over::Won;
+	case apps::kLost: return Over::Lost;
+	case apps::kClosed: return std::nullopt;
+	default: return std::unexpected("the mission ended with " + std::to_string(code));
+	}
 }
 
 // Until the player quits, which is nothing, or starts a mission.
-std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, apps::Sounds &sounds) {
+std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, const assets::Screens &screens, render::Settings &settings, Pictures pictures, apps::Sounds &sounds, platform::Window &window) {
 	const Options &options = menus.options;
-	auto window = platform::Window::create("socom-me", {1440, 816}, options.fullscreen);
-	if (!window) {
-		return std::unexpected(window.error().message);
-	}
 	auto controls = platform::Controls::create(options.scheme);
 	if (!controls) {
 		return std::unexpected(std::string("no gamepads: ") + SDL_GetError());
@@ -498,7 +477,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	std::optional<apps::Screen> screen;
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		screen.reset();
-		auto made = render::Renderer::create((*window)->device(), settings);
+		auto made = render::Renderer::create(window.device(), settings);
 		if (!made) {
 			return std::unexpected(made.error());
 		}
@@ -514,9 +493,12 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	if (auto done = remake(); !done) {
 		return std::unexpected(done.error().message);
 	}
-	std::printf("drawn by %s\n", (*window)->device().name().c_str());
+	std::printf("drawn by %s\n", window.device().name().c_str());
 	constexpr std::uint64_t kSecond = 1'000'000'000;
-	menus.program.showFilms();
+	// As with a picture, not where presses are made up.
+	if (options.presses.empty() || options.films) {
+		menus.program.showFilms();
+	}
 	Cinema cinema{pictures.tree};
 	std::vector<ui::Draw> draws;
 	std::uint32_t pressed = 0, held = 0;
@@ -581,7 +563,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
 		const auto cover = apps::layOut(helping ? apps::menuHelp(controls->device()) : std::vector<std::string>{});
-		if (auto done = (*window)->present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
+		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);
 		}
 		std::fflush(stdout);
@@ -644,8 +626,12 @@ int main(int argc, char **argv) {
 	}
 	render::Settings settings = options->settings;
 	apps::Sounds sounds(tree, options->sound, {"UI", "ECHO"});
+	auto window = platform::Window::create("socom-me", {1440, 816}, options->fullscreen);
+	if (!window) {
+		return fail(window.error().message);
+	}
 	for (;;) {
-		const auto started = play(menus, *screens, settings, {tree, *store}, sounds);
+		const auto started = play(menus, *screens, settings, {tree, *store}, sounds, **window);
 		sounds.leave();
 		if (!started) {
 			return fail(started.error());
@@ -661,12 +647,18 @@ int main(int argc, char **argv) {
 		const auto result = *directory / "mission.result";
 		std::error_code ignored;
 		std::filesystem::remove(result, ignored);
-		const auto over = place ? runMission(*place, settings, *options, volumes(menus), result) : std::unexpected(place.error().message);
+		using Over = apps::MenuProgram::Over;
+		const auto over = place ? playMission(*place, settings, *options, volumes(menus), result, **window) : std::unexpected(place.error().message);
 		if (!over) {
 			std::fprintf(stderr, "%s\n", over.error().c_str());
 		}
 		const auto back = apps::readResult(result);
-		menus.finish(over.value_or(apps::MenuProgram::Over::Left), back ? std::optional(back->equity) : std::nullopt);
+		menus.finish(over ? over->value_or(Over::Left) : Over::Left, back ? std::optional(back->equity) : std::nullopt);
 		menus.store();
+		if (over && !*over) {
+			menus.tell();
+			sounds.tell();
+			return 0;
+		}
 	}
 }

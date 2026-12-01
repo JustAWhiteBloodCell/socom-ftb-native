@@ -140,10 +140,10 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 - **D48** Actions by hand are a step of their own (`sim::act`), before the story's, which only asks what is `handled`. What is offered is worked out from the state each time (`sim::offered`), so that a HUD can tell it too. Where things are comes from the
   level's nodes (`Story::places`), by the hashes in the tasks.
 - **D49** A failed mission is in the state as why (`Failure`) and how long until it is over (`lost`), set at the cause, so the time between a cause and what is told of it needs no other field. `sim::failed` and `sim::lost` tell the rest.
-  Of two causes the one that ends it sooner counts. `socom_play` ends with 11, which the menus take as a mission that was left.
+  Of two causes the one that ends it sooner counts. `socom_play` ends with 11. The menus and `socom_play` run a mission by the same function (`apps::runMission`), which the menus give their window: there is one device, and what each draws with is made and gone in turn. A mission that cannot be loaded is told and the menus go on.
 - **D50** Enemies are a step of their own (`sim::think`) after the player's weapon and actions: the shots in the state are then the player's, which they hear, and theirs are added. What one makes of things is in `Person::mind`;
   what they shoot with is the arsenal's, by type. Whether a shot hits is a chance and not a ray, since poses and the player's shape in a stance are not in the simulation; walls count, as without a free line none is fired.
-- **D51** The launcher is a program of its own that runs `socom_menu`, as that runs `socom_play`. It draws with SDL's 2D renderer and its built-in letters and asks
+- **D51** The launcher is a program of its own that runs `socom_menu`. It draws with SDL's 2D renderer and its built-in letters and asks
   for files with SDL's dialogs, so it needs nothing that the engine does not, is the same on Linux, Windows and macOS, and starts and can tell what is wrong where
   the engine's graphics do not. Beginning a new campaign is chosen each time and never kept.
 - **D52** OpenGL can be left out (`SOCOM_OPENGL`, off on macOS), and without EGL it draws only in a window. On Windows names of files are UTF-8, by the programs' manifest.

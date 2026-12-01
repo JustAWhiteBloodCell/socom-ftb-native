@@ -67,6 +67,15 @@ float mouseScale(const SDL_Event &event) {
 	return drawn > 0 ? static_cast<float>(render::kPspScreen.width) / static_cast<float>(drawn) : 1;
 }
 
+// The window may go on after the mission, so it gives back the mouse.
+struct MouseRelease {
+	platform::Controls &controls;
+	explicit MouseRelease(platform::Controls &of) : controls(of) {}
+	MouseRelease(const MouseRelease &) = delete;
+	MouseRelease &operator=(const MouseRelease &) = delete;
+	~MouseRelease() { controls.capture(false); }
+};
+
 }  // namespace
 
 int runMission(MissionOptions options, platform::Window *given) {
@@ -598,6 +607,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (!controls) {
 		return fail(std::string("no gamepads: ") + SDL_GetError());
 	}
+	const MouseRelease mouse(*controls);
 	std::optional<render::Renderer> renderer;
 	std::optional<apps::Scenery> scenery;
 	const apps::HudRelease release(hud);
