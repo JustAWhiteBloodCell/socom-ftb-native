@@ -52,6 +52,12 @@ std::uint32_t operand(const Command &command, std::size_t i) { return i < comman
 
 constexpr std::uint32_t kMostParts = 64, kPart = 15, kFirstPart = 2;  // of OBJECT_MOTION_SI_SCRIPT
 
+// How many actions a Play has to choose from.
+constexpr std::size_t kFirstAction = 11;
+std::size_t actionsOf(const Command &command) {
+	return command.operands.size() > kFirstAction ? std::min<std::size_t>(operand(command, 7) & 0xFF, command.operands.size() - kFirstAction) : 0;
+}
+
 // The name of one of the parts that it moves, or 0.
 std::uint32_t partAt(const Script &script, const Command &command, std::uint32_t part) {
 	const std::size_t word = kFirstPart + std::size_t{kPart} * part, object = word < command.operands.size() ? command.operands[word] >> 8 & 0xFF : script.objects.size();
@@ -196,10 +202,9 @@ public:
 			return goTo(script, command);
 		}
 		if (command.is(Op::Play)) {
-			// How it looks is not here, only how long it takes.
+			act(script, command);
 			const float seconds = std::bit_cast<float>(operand(command, 3));
 			pause = seconds > 0 && seconds < kLongestPlay ? static_cast<std::uint32_t>(std::ceil(seconds / rules::kStep)) : 0;
-			++(*skipped_)[command.number];
 			return Done::Yes;
 		}
 		if (command.is(Op::Macro)) {
@@ -532,6 +537,26 @@ private:
 		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirstPart) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirstPart) >> 16)) : 0;
 		const auto mine = std::ranges::find_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.motion == first; });
 		return mine != state_->moving.end() && static_cast<float>(mine->steps) * rules::kStep < longest ? Done::NotYet : Done::Yes;
+	}
+
+	// One of several actions, by chance. It is for people; what the player does is up to them.
+	void act(const Script &script, const Command &command) {
+		const auto whom = target(script, operand(command, 8), operand(command, 9));
+		const std::size_t count = actionsOf(command);
+		if (!whom || *whom == 0 || count == 0) {
+			++(*skipped_)[command.number];
+			return;
+		}
+		const std::size_t one = count == 1 ? 0 : std::min(static_cast<std::size_t>(chance(state_->random) * static_cast<float>(count)), count - 1);
+		const auto found = story_->acts.find(operand(command, kFirstAction + one));
+		Person &person = state_->people[*whom - 1];
+		if (found == story_->acts.end() || person.health <= 0 || person.restrained || person.surrendered || person.reels > 0) {
+			++(*skipped_)[command.number];
+			return;
+		}
+		person.act = found->second.clip;
+		person.acted = 0;
+		person.acts = found->second.seconds;
 	}
 
 	Done cinema(const Script &script, const Command &command) {
@@ -931,6 +956,20 @@ std::vector<Ground::Turn> turns(const Story &story, const State &state) {
 	return out;
 }
 
+std::set<std::uint32_t> actions(const formats::Program &program) {
+	std::set<std::uint32_t> out;
+	for (const Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			for (const Command &command : block.commands) {
+				for (std::size_t i = 0; command.is(Op::Play) && i < actionsOf(command); ++i) {
+					out.insert(operand(command, kFirstAction + i));
+				}
+			}
+		}
+	}
+	return out;
+}
+
 std::set<std::uint32_t> switchable(const Mission &mission, const formats::Program &program, const std::vector<formats::Usable> &usables) {
 	std::set<std::uint32_t> out = findable(mission);
 	// And those that turn themselves when they are used.
@@ -1247,6 +1286,15 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 	}
 	for (Person &person : state.people) {
 		person.mind.roused = person.mind.roused || person.mind.alarmed;
+		// Who does something else has ended it; so has, if it goes on and on, who is alarmed (ours).
+		if (person.act != 0) {
+			person.acted += rules::kStep;
+			person.acts -= person.acts < kOnAndOn ? rules::kStep : 0;
+			if (person.acts <= 0 || person.health <= 0 || person.restrained || person.surrendered || person.reels > 0 || person.mind.going || (person.acts >= kOnAndOn && person.mind.alarmed)) {
+				person.act = 0;
+				person.acted = person.acts = 0;
+			}
+		}
 	}
 	state.told.clear();
 	endRoutes(story, state);

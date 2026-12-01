@@ -1268,6 +1268,46 @@ void testGoTo() {
 		}
 		check(std::abs(count - steps) <= 2, "a clip takes its time");
 	}
+	// What it is, of one or of several, and when it is over.
+	story.acts = {{1, {77, 0.5f}}, {2, {78, sim::kOnAndOn}}};
+	const auto plays = [&](std::uint32_t count, const Words &actions) {
+		Words words{0, 0, 0, 0, 0, 0, 0, 0x4040400 | count, 9u << 16 | 1, 0xFFFFFFFF, 0};
+		words.insert(words.end(), actions.begin(), actions.end());
+		return made(Op::Play, words);
+	};
+	sim::State once = begun(plays(1, {1}));
+	step(once);
+	check(once.people[0].act == 77 && done(once), "an action is begun, and nobody waits for it");
+	for (int i = 0; i < 40; ++i) {
+		step(once);
+	}
+	check(once.people[0].act == 0 && once.people[0].acts == 0, "and is over");
+	sim::State on = begun(plays(1, {2}));
+	for (int i = 0; i < 400; ++i) {
+		step(on);
+	}
+	check(on.people[0].act == 78 && on.people[0].acted > 6, "one that repeats goes on");
+	for (const auto &change : std::initializer_list<void (*)(sim::Person &)>{[](sim::Person &p) { p.health = 0; }, [](sim::Person &p) { p.reels = 1; }, [](sim::Person &p) { p.mind.alarmed = true; }, [](sim::Person &p) { p.mind.going = true; }, [](sim::Person &p) { p.surrendered = true; }, [](sim::Person &p) { p.restrained = true; }}) {
+		sim::State ends = on;
+		change(ends.people[0]);
+		step(ends);
+		check(ends.people[0].act == 0, "until something else");
+	}
+	std::set<std::uint16_t> chosen;
+	for (std::uint32_t seed = 0; seed < 40; ++seed) {
+		sim::State state = begun(plays(2, {1, 2}));
+		state.random = seed;
+		step(state);
+		chosen.insert(state.people[0].act);
+	}
+	check(chosen == std::set<std::uint16_t>{77, 78}, "one of several, by chance");
+	for (const Code &odd : {plays(1, {}), plays(0, {1}), plays(1, {3}), plays(200, {3, 3}), made(Op::Play)}) {
+		sim::State state = begun(odd);
+		step(state);
+		check(state.people[0].act == 0 && done(state), "nothing to do");
+	}
+	story.program.scripts[0].blocks = {{10, true, plays(9, {1, 2})}};
+	check(sim::actions(story.program) == std::set<std::uint32_t>{1, 2}, "which they are");
 	for (const Code &odd : {go(kGo | points(1), {}), go(kGo, {cell(1, 1)}), go(kGo | points(60), {}), go(kGo | points(1), {1}, -1), go(kGo | points(1), {1}, std::numeric_limits<float>::quiet_NaN()), go(0x4000 | kGo | points(1), {1}), made(Op::GoTo),
 							go(kGo | points(1), {1}, 1, {10u << 16 | 1, 0xFFFFFFFF}), go(kGo | points(1), {1}, 1, {2, 0}), go(kGo | points(1), {1}, 1, {2, 77})}) {
 		sim::State state = begun(odd);

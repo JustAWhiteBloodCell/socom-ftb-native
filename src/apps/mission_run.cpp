@@ -11,6 +11,7 @@
 #include "campaign.h"
 #include "hud_input.h"
 #include "hud_view.h"
+#include "acts.h"
 #include "scenes.h"
 #include "callouts.h"
 #include "mission_music.h"
@@ -232,6 +233,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
 	story.nodes = level->apart;
+	story.acts = apps::acts(library, sim::actions(story.program));
 	sim::begin(story, state);
 	sim::settle(arsenal, state);
 	std::optional<apps::Effects> effects;

@@ -119,6 +119,9 @@ void fields(Archive &archive, S &state) {
 		archive(person.flinch);
 		archive(person.flinched);
 		archive(person.reels);
+		archive(person.act);
+		archive(person.acted);
+		archive(person.acts);
 		archive(person.blows);
 		for (auto &value : person.blown) {
 			archive(value);

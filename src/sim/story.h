@@ -21,8 +21,16 @@ struct Story {
 	std::map<std::uint32_t, Vector> places;  // of the level's nodes, by their hash
 	std::vector<formats::Usable> usables;    // that mean something to it
 	std::uint32_t teammate = 0;  // by the name's hash, or 0
+	struct Act {
+		std::uint16_t clip = 0;  // its number
+		float seconds = 0;       // kOnAndOn: it repeats
+	};
+	std::map<std::uint32_t, Act> acts = {};  // of the actions that scripts have people do, by the hashes of their names
 	std::map<std::uint32_t, formats::Apart> nodes = {};  // of the level that can be shown and hidden, by their hash
 };
+
+// The actions that a program has people do, by the hashes of their names.
+[[nodiscard]] std::set<std::uint32_t> actions(const formats::Program &program);
 
 // The nodes of a level that a mission can show or hide, if they are there.
 [[nodiscard]] std::set<std::uint32_t> switchable(const formats::Mission &mission, const formats::Program &program, const std::vector<formats::Usable> &usables = {});

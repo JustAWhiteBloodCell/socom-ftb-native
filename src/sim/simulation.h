@@ -154,6 +154,8 @@ struct Mind {
 inline constexpr std::uint32_t kFriend = 0x80000000, kEnemy = 0x40000000;
 inline constexpr std::uint32_t kPlayerSide = 0x84100006, kMateSide = 0x84200006;
 
+inline constexpr float kOnAndOn = 1e6f;
+
 // Someone else in the mission.
 struct Person {
 	std::uint32_t name = 0;  // CRC-32 of it
@@ -173,6 +175,9 @@ struct Person {
 	std::uint16_t flinch = 0;  // what a hit has them do, by the number of a clip, or only stand still
 	float flinched = 0;        // for how long
 	float reels = 0;           // and how long they still do
+	std::uint16_t act = 0;     // what a script has them do, by the number of a clip
+	float acted = 0;           // for how long
+	float acts = 0;            // and how long they still do; kOnAndOn until something else
 	std::uint8_t blows = 0;    // that have struck them down
 	Vector blown{};            // dead, and through the air, by what went off: how fast
 	Mind mind{};

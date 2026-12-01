@@ -52,7 +52,7 @@ LocalPose after(const formats::Animations &animations, const formats::Skeleton &
 	const formats::Clip &one = animations.clips[clip];
 	const std::array<Share, 1> shares{{{&one, 1}}};
 	const float end = one.frames > 0 ? endOf(one) : 0;
-	const float place = one.frames > 1 && one.seconds > 0 ? std::min(seconds / (end * one.seconds), end) : end;
+	const float place = one.frames < 2 || one.seconds <= 0 ? end : one.repeats ? std::fmod(seconds / one.seconds, 1.0f) : std::min(seconds / (end * one.seconds), end);
 	return fade(from, localPose(skeleton, shares, place), one.fade > 0 ? ease(std::min(seconds / one.fade, 1.0f)) : 1);
 }
 

@@ -547,7 +547,7 @@ void testMotion() {
 	};
 	formats::Animations all;
 	all.clips = {clip(1, 4, 2, 0, 0.2f, true, 0, 0), clip(2, 4, 4, 0, 0.4f, true, 100, 0), clip(3, 5, 1, 0, 0.5f, false, 200, 10),
-				 clip(4, 4, 1, 10, 9, true, 300, 0), clip(5, 4, 1, 20, 9, true, 400, 0), clip(6, 1, 1, 0, 0, false, 500, 0)};
+				 clip(4, 4, 1, 10, 9, true, 300, 0), clip(5, 4, 1, 20, 9, true, 400, 0), clip(6, 1, 1, 0, 0, false, 500, 0), clip(7, 4, 4, 0, 0, true, 600, 10)};
 	all.blends.assign(3, {9, 9, {{3, 0, 20}, {4, 10, 40}}});
 	const Animation stand{false, 0}, lie{false, 1}, once{false, 2}, backwards{false, 2, true}, walk{true, 0}, shortest{false, 5};
 	check(convert::repeats(all, stand) && convert::repeats(all, walk) && !convert::repeats(all, once) && convert::repeats(all, {true, 2}), "motion: repeats");
@@ -620,6 +620,7 @@ void testMotion() {
 		return height(out);
 	};
 	check(close(later(2, 0), 500) && close(later(2, 0.4f), 0.08f * 500 + 0.92f * 225) && close(later(2, 0.6f), 237.5f) && close(later(2, 5), 240), "motion: after a time");
+	check(close(later(6, 1), 610) && close(later(6, 9), 610) && close(later(6, 400), 600), "motion: over and over");
 	check(close(later(5, 0), 500) && close(later(5, 3), 500), "motion: one frame, after a time");
 
 	// Into a blend: even, in the time given. What is aimed at is mixed, how fast it goes is how fast it is.

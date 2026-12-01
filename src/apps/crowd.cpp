@@ -56,6 +56,9 @@ Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.flinch != 0) {
 		return Pose::Flinching;
 	}
+	if (person.act != 0 && !person.mind.going) {
+		return Pose::Acting;
+	}
 	if (person.mind.going) {
 		return poseOfGoing(person);
 	}
@@ -93,7 +96,7 @@ void PoseChange::step(Pose now, float seconds) {
 }
 
 float PoseChange::share() const {
-	const auto own = [](Pose pose) { return pose == Pose::Dying || pose == Pose::Flinching; };
+	const auto own = [](Pose pose) { return pose == Pose::Dying || pose == Pose::Flinching || pose == Pose::Acting; };
 	if (own(from) || own(to)) {
 		return 1;
 	}
@@ -177,7 +180,7 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	for (const sim::Person &person : people) {
 		const auto found = types_.find(person.type);
 		const Pose pose = poseOf(person, fall_);
-		if (pose == Pose::Standing || pose == Pose::Dying || pose == Pose::Flinching || found == types_.end()) {
+		if (pose == Pose::Standing || pose == Pose::Dying || pose == Pose::Flinching || pose == Pose::Acting || found == types_.end()) {
 			continue;
 		}
 		auto &shown = others_[pose];
@@ -229,6 +232,11 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;
+		if (pose == Pose::Acting) {
+			const Character *from = shownAs(person.type, Pose::Standing);
+			out.push_back({person.type, from->after(at, person.act, person.acted, person.acts)});
+			continue;
+		}
 		if (pose == Pose::Flinching || pose == Pose::Dying) {
 			const Character *low = person.stance == sim::Stance::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
 			const Character *from = low != nullptr ? low : shownAs(person.type, Pose::Standing);

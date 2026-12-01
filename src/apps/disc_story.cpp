@@ -8,6 +8,7 @@
 #include <set>
 #include <string_view>
 
+#include "acts.h"
 #include "disc_course.h"
 #include "assets/library.h"
 #include "formats/names.h"
@@ -187,6 +188,7 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		story.nodes = std::move(*nodes);
+		story.acts = apps::acts(**library, sim::actions(story.program));
 		story.usables = sim::meaningful(story.mission, story.program, *usables);
 		sim::State state;
 		const formats::Mission whole = story.mission;

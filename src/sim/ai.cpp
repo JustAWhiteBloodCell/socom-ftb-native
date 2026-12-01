@@ -722,7 +722,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		Mind &mind = person.mind;
 		const bool against = acts(arsenal, person);
 		// Who has been hit does nothing for a while.
-		if (person.reels > 0 || (!against && !helps(arsenal, person))) {
+		if (person.reels > 0 || (person.act != 0 && mind.alarmed) || (!against && !helps(arsenal, person))) {
 			mind.going = false;
 			continue;
 		}
@@ -780,7 +780,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 				turnTo(person, bearing(person.position, foe->feet));
 			}
 		}
-		if (!mind.alarmed && mind.route < routes.size() && mind.startled <= 0 && mind.watched <= 0) {
+		if (!mind.alarmed && mind.route < routes.size() && mind.startled <= 0 && mind.watched <= 0 && person.act == 0) {
 			patrol(ground, grid, shut, routes[mind.route], state, i);
 		} else if (!mind.alarmed) {
 			mind.going = false;

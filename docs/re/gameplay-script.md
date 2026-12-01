@@ -149,14 +149,30 @@ Scripts take a variable for themselves before and give it back after, so that on
 | With 8000 they are put, or go, somewhere near the cell rather than in it: 10 to 121 off, those with the same cell side by side on cells of their own, in the fifth and the tenth mission. One with 10000 alone was 0 off. The man of the first mission was not moved by it | one-off; how near, unknown |
 | A route (20000) is walked once, from its first point to its last, at the order's speed and without stopping, and they stay there. The script goes on at once | confirmed, one route of 8 points |
 | A next order for them waits until they are at its end | confirmed after SIGNAL 2, a cell; one-off without it, another route. An order to a cell they stood at was over at once and ended the route, without it (one-off) |
-| Command 90 (which plays a clip, by its name the alarm's button; likely) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
+| Command 90 (ANIMATE, below) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
 
 In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). SIGNAL 2 given to enemies of the eighth mission 30 from the player as soon as parameter 7 was 4: of ten, seven did not move or hit the player any more for 4 to 10 s (the controls moved up to 224 and hit up
 to 6 times, one neither), three went on as their controls did, though it answered that it was done. After SIGNAL 3 one began again. Given before, they notice the player all the same (one-off; scripts not kept).
 8C names no one, has the same operands in 178 of 181, and went by at once in a program of ours: unknown.
 See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
-and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 90 takes its time and shows nothing, 8C and SIGNAL do nothing. A later order for someone
+and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 8C and SIGNAL do nothing. A later order for someone
 ends the one before it (ours).
+
+## What they play (90)
+
+`tools/harness/watch_gameplay_animate.py`, 4 of 4 claims, one man of the first mission, 20 looks a second. The words from the twelfth operand on, as many as the low byte of the eighth says, are names of actions
+([animsets.md](animsets.md)): 25 of the 26 on the disc are actions of the ANMS entry, 9 of them have a clip's name too, and whatever kinds have one have the same clip; the 26th is nowhere (one-off, static).
+
+| Finding | Confidence |
+|---|---|
+| The clip of the action is played once, whatever the seconds of the command, which only the script waits for: 213 of 0.8 s for 0.55 s, with 0.65 and with 0; 266 of 3.5 s for 3.2 | confirmed |
+| One that repeats goes on: 322 of 7 s for 9 s, and for 20 in another run (one-off) | confirmed |
+| 266 carries him 11 | confirmed |
+| An action that his kind does not have (204, and 270 and 148) is not played, though its clip is loaded | confirmed for 204, one-off |
+| Of several, one by chance | guess |
+
+In the engine everyone plays them, whatever kind they are, where they stand, and with their body alone; one that repeats ends when they are alarmed, hit, or go somewhere (ours). In VILLAGE_SP1 and VILLAGE_SP2 one person
+each plays 322 from the start; a picture shows one kneeling (one-off).
 
 ## What the program tells scripts
 
