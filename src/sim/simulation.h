@@ -254,6 +254,15 @@ struct Turned {
 	bool operator==(const Turned &) const = default;
 };
 
+// A node of the level that a script has put elsewhere on what it hangs from, or that went along a track.
+struct Placed {
+	std::uint32_t node = 0;
+	Vector at{};
+	std::array<float, 4> turn{0, 0, 0, 1};  // a rotation: x, y, z, w
+	bool operator==(const Placed &) const = default;
+};
+inline constexpr std::size_t kMostPlaced = 64;
+
 // What is called in through the binoculars. docs/re/gameplay-missions.md
 struct Called {
 	std::uint8_t strikes = 1;  // that are left; one is there with nothing bought
@@ -276,6 +285,7 @@ struct Moving {
 	std::uint32_t object = 0;  // by its name
 	std::uint32_t motion = 0;  // of the program
 	std::uint32_t steps = 0;   // until now
+	std::uint32_t node = 0;    // of the level, if it is one
 	bool operator==(const Moving &) const = default;
 };
 inline constexpr std::size_t kMostMoving = 512;
@@ -315,6 +325,7 @@ struct State {
 	std::vector<Told> told;                            // what scripts told in the last step
 	std::vector<std::uint32_t> hidden;                 // marks of places that are not shown, by the CRC-32 of their names
 	std::vector<Turned> turned;                        // by node
+	std::vector<Placed> placed;                        // by node
 	std::vector<Switched> switched;                    // by node
 	Called called;
 	Timer timer;

@@ -23,11 +23,18 @@ struct Step {
 	bool operator==(const Step &) const = default;
 };
 
-// A node that is shown and hidden by itself.
+// Where something is, and its axes.
+struct Frame {
+	std::array<float, 3> at{}, x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1};
+	bool operator==(const Frame &) const = default;
+};
+
+// A node that is shown, hidden or moved by itself.
 struct Apart {
 	std::uint32_t above = 0;  // the nearest of them that it is below, by its hash; 0 is none
 	bool shown = false;       // at first
-	std::array<float, 3> at{}, up{0, 1, 0};  // its place, and its own y
+	Frame frame{}, parent{};      // and that of what is right above it
+	bool alone = true;        // of its name
 	bool operator==(const Apart &) const = default;
 };
 

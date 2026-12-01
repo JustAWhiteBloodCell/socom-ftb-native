@@ -114,7 +114,8 @@ Vector Ground::turned(const Turn &turn, const Vector &point) {
 	const Vector p = sub(point, turn.at);
 	const float s = std::sin(turn.angle), c = std::cos(turn.angle), d = dot(turn.up, p) * (1 - c);
 	const Vector side = cross(turn.up, p);
-	return {turn.at[0] + p[0] * c + side[0] * s + turn.up[0] * d, turn.at[1] + p[1] * c + side[1] * s + turn.up[1] * d, turn.at[2] + p[2] * c + side[2] * s + turn.up[2] * d};
+	const auto along = [&](std::size_t i) { return turn.at[i] + p[i] * c + side[i] * s + turn.up[i] * d + turn.shift[i]; };
+	return {along(0), along(1), along(2)};
 }
 
 void Ground::turn(const std::vector<Turn> &turns) {
@@ -146,7 +147,7 @@ void Ground::turn(const std::vector<Turn> &turns) {
 				corner = turned(one, corner);
 			}
 			Turn axis = one;
-			axis.at = {};
+			axis.at = axis.shift = {};
 			there.normal = turned(axis, there.normal);
 			put(index, there);
 		}

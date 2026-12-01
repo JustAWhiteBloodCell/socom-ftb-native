@@ -195,7 +195,7 @@ void testCharacters() {
 	const auto turn = [](std::uint32_t what, float by, float time) { return made(Op::FromTo, {what, 0, 0, 0, 0, 0, bits(1), 0, bits(std::sin(by / 2)), 0, bits(std::cos(by / 2)), 0, bits(time), 0, 0}); };
 	const auto opened = [&](const Code &code, int steps, int times = 1) {
 		sim::Story door = story;
-		door.nodes.at(501).at = {1, 2, 3};
+		door.nodes.at(501).frame.at = {1, 2, 3};
 		door.usables = {{501, 120, 0, 30, -1, 1}};
 		door.program.scripts[0].starts = false;
 		door.program.scripts[0].blocks = {{10, true, code}};
@@ -980,6 +980,83 @@ void testScenes() {
 	}
 }
 
+void testPlaced() {
+	const std::array<float, 3> kAt{10, 20, 30};
+	constexpr float kQuarter = 1.5707963f;
+	sim::Story story = storyOf();
+	formats::Apart node;
+	node.frame.at = kAt;
+	formats::Apart second = node, inside = node, turned = node;
+	second.alone = false;
+	inside.above = 500;
+	inside.parent.at = kAt;
+	inside.frame.at = {12, 20, 30};
+	// Turned by a quarter about its y: x to -z, z to x.
+	turned.frame.x = {0, 0, -1};
+	turned.frame.z = {1, 0, 0};
+	story.nodes = {{500, node}, {501, second}, {502, inside}, {503, turned}, {formats::partOf(500, 505), inside}};
+	Script &script = story.program.scripts[0];
+	script.starts = true;
+	script.objects = {0, 500, 501, 503, 504, 505};
+	script.motions = 0;
+	formats::Motion track;
+	track.places = {{0, 1, {{{{1, 60, 0, 0}}, {{2, 0, 0, 0}}, {{3, 0, 0, 0}}}}}};
+	story.program.motions = {track};
+	const auto run = [&](const Code &code, int steps) {
+		script.blocks = {{10, true, code}};
+		sim::State state;
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		for (int i = 0; i < steps; ++i) {
+			sim::step(story, state, skipped);
+		}
+		return state;
+	};
+	const auto put = [](Op op, std::uint32_t object, float x, float y, float z) { return made(op, {object << 16 | 1, bits(x), bits(y), bits(z)}); };
+	const auto seen = [&](const sim::State &state, std::uint32_t which, const sim::Vector &point) {
+		for (const auto &turn : sim::turns(story, state)) {
+			if (turn.node == which) {
+				return sim::Ground::turned(turn, point);
+			}
+		}
+		return point;
+	};
+	const std::array<float, 4> turnAboutY{0, std::sin(kQuarter / 2), 0, std::cos(kQuarter / 2)};
+	const auto near = [](const sim::Vector &a, const sim::Vector &b) { return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 1e-3f; };
+	const sim::State placed = run(put(Op::Place, 1, 100, 200, 300), 2);
+	check(placed.placed.size() == 1 && near(seen(placed, 500, {11, 20, 30}), {101, 200, 300}) && near(seen(placed, 502, {11, 20, 30}), {101, 200, 300}), "a node is put elsewhere, with what is below it");
+	check(seen(placed, 503, {1, 2, 3}) == sim::Vector{1, 2, 3}, "and no other");
+	const sim::State about = run(put(Op::Rotate, 1, kQuarter, kQuarter, 0), 2);
+	// About x takes y to z, then about y z to x.
+	check(near(seen(about, 500, {10, 21, 30}), {11, 20, 30}), "turned about x, and then about y");
+	const sim::State back = run(put(Op::Rotate, 3, 0, 0, 0), 2);
+	check(near(seen(back, 503, {10, 20, 29}), {11, 20, 30}), "not from how it is in the level");
+	check(near(seen(run(put(Op::Rotate, 3, 0, kQuarter, 0), 2), 503, {10, 20, 29}), {10, 20, 29}), "as it is there already");
+	Words words(16);
+	words[0] = 1;
+	words[1] = 0xF00000;
+	words[2] = 1u << 8;
+	const Code goes = made(Op::Motion, words);
+	const sim::State on = run(goes, 31), over = run(goes, 90);
+	check(on.placed.size() == 1 && on.placed[0].at[0] > 25 && on.placed[0].at[0] < 32 && on.placed[0].at[1] == 2 && on.placed[0].turn == std::array<float, 4>{0, 0, 0, 1}, "goes along a track");
+	check(over.moving.empty() && near(over.placed[0].at, {61, 2, 3}), "and is left at its end");
+	// A part turns on what it hangs from, and goes with it.
+	Words both(31);
+	both[0] = 2;
+	both[2] = 1u << 8;
+	both[17] = 1u << 16 | 5u << 8;
+	formats::Motion spin;
+	spin.turns = {{0, 1, turnAboutY, {}}};
+	story.program.motions.push_back(spin);
+	const sim::State whole = run(made(Op::Motion, both), 90);
+	check(whole.placed.size() == 2 && near(seen(whole, formats::partOf(500, 505), {13, 20, 30}), {63, 2, 2}) && near(seen(whole, 500, {13, 20, 30}), {64, 2, 3}), "parts of a thing");
+	check(near(seen(whole, 502, {13, 20, 30}), {64, 2, 3}), "and not others of their name");
+	for (const std::uint32_t object : {2u, 4u}) {
+		check(run(put(Op::Place, object, 1, 2, 3), 2).placed.empty(), "one of several, and one that is not there");
+	}
+	check(sim::switchable({}, [&] { script.blocks = {{10, true, goes + put(Op::Place, 3, 0, 0, 0)}}; return story.program; }()) == std::set<std::uint32_t>{500, 503}, "they are kept apart");
+}
+
 void testMacros() {
 	sim::Story story = storyOf();
 	Script macro = story.program.scripts[0];
@@ -1208,6 +1285,7 @@ int main() {
 	testSays();
 	testStrikes();
 	testScenes();
+	testPlaced();
 	testMacros();
 	testCounts();
 	testGoTo();

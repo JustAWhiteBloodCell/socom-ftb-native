@@ -115,7 +115,7 @@ void test(const render::Device &device, const std::string &name) {
 	check(at(draw({.shown = false}), 0.6f, 0) == kBlack, name + "without the character");
 	check(at(draw({.others = {other(3, 0.85f), other(4, 0), other(3, 500)}}), 0.85f, 0) == kRed && rows == 2 * (render::kBodyRows + 2 * render::kMatrixRows), name + "others of a kind that is known, if they can be seen");
 	// Turned by a quarter about an axis at its right edge, out of where it was.
-	const std::vector<sim::Ground::Turn> turns{{7, {0.2f, 0.2f, 0.5f}, {0, 0, 1}, std::numbers::pi_v<float> / 2}};
+	const std::vector<sim::Ground::Turn> turns{{7, {0.2f, 0.2f, 0.5f}, {0, 0, 1}, std::numbers::pi_v<float> / 2, {}}};
 	const Picture turned = draw({.turns = turns});
 	const auto &corner = sim::Ground::turned(turns[0], {0, 0, 0.5f});
 	check(at(turned, corner[0], corner[1]) == kGreen, name + "a node that turns is seen");

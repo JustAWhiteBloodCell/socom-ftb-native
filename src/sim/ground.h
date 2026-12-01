@@ -31,6 +31,7 @@ public:
 		std::uint32_t node = 0;
 		Vector at{}, up{};
 		float angle = 0;
+		Vector shift{};  // then
 		bool operator==(const Turn &) const = default;
 	};
 	void turn(const std::vector<Turn> &turns);

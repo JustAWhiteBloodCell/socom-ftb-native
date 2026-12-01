@@ -51,7 +51,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		Matrix parent;
 		bool shown;
 		bool early;
-		std::uint32_t below;
+		node::Below below;
 	};
 	const auto top = readList(entry, world + 0x50);
 	const auto early = readList(entry, world + kEarlyList);
@@ -61,7 +61,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 	std::vector<Pending> pending;
 	// Backwards, so that they come off in the file's order.
 	for (const std::size_t node : *top | std::views::reverse) {
-		pending.push_back({node, 1, kIdentity, true, std::ranges::contains(*early, node), 0});
+		pending.push_back({node, 1, kIdentity, true, std::ranges::contains(*early, node), {}});
 	}
 	std::set<std::size_t> seen{world};
 	while (!pending.empty()) {
@@ -85,10 +85,18 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 		}
 		const Matrix matrix = multiply(local, now.parent);
 		level.places.try_emplace(le32(entry, now.node + node::kHash), std::array{matrix[12], matrix[13], matrix[14]});
-		const std::uint32_t hash = le32(entry, now.node + node::kHash), below = apart.contains(hash) ? hash : now.below;
-		const bool own = (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(hash), shown = now.shown && (own || apart.contains(hash));
-		if (apart.contains(hash)) {
-			level.apart.try_emplace(hash, Apart{now.below, own, {matrix[12], matrix[13], matrix[14]}, {matrix[4], matrix[5], matrix[6]}});
+		const std::uint32_t hash = le32(entry, now.node + node::kHash);
+		const node::Below below = node::belowOf(apart, hash, now.below);
+		// Nothing that is asked for has the hash 0 or is a whole above another of its name.
+		const bool asked = below.id != now.below.id || (below.id != 0 && below.id == hash);
+		const bool own = (le32(entry, now.node + 0x98) & 1) != 0 && !hide.contains(hash), shown = now.shown && (own || asked);
+		if (asked) {
+			const auto frame = [](const Matrix &m) {
+				const auto row = [&](std::size_t i) { return std::array{m[i], m[i + 1], m[i + 2]}; };
+				return Frame{row(12), row(0), row(4), row(8)};
+			};
+			const auto [there, first] = level.apart.try_emplace(below.id, Apart{now.below.id, own, frame(matrix), frame(now.parent)});
+			there->second.alone = there->second.alone && first;
 		}
 		for (const std::size_t mesh : *meshes) {
 			if (!known.contains(mesh)) {
@@ -98,7 +106,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 				return std::unexpected(corrupt("more objects than nodes"));
 			}
 			if (shown) {
-				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0), below});
+				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0), below.id});
 			} else {
 				++level.hidden;
 			}

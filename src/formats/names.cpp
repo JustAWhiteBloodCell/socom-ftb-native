@@ -3,6 +3,7 @@
 #include <zlib.h>
 
 #include <algorithm>
+#include <array>
 
 namespace socom::formats {
 
@@ -14,6 +15,15 @@ constexpr std::size_t kLongest = 64;
 
 std::uint32_t nameHash(std::string_view name) {
 	return static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(name.data()), name.size()));
+}
+
+std::uint32_t partOf(std::uint32_t whole, std::uint32_t part) {
+	std::array<unsigned char, 8> bytes{};
+	for (std::size_t i = 0; i < 4; ++i) {
+		bytes[i] = static_cast<unsigned char>(whole >> 8 * i);
+		bytes[4 + i] = static_cast<unsigned char>(part >> 8 * i);
+	}
+	return static_cast<std::uint32_t>(crc32_z(0, bytes.data(), bytes.size()));
 }
 
 Names parseNames(std::string_view text) {

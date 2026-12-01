@@ -27,12 +27,12 @@ public:
 	Reader(std::span<const std::byte> entry, const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) : entry_(entry), hide_(hide), apart_(apart), budget_(entry.size()) {}
 
 	// Reads a node and what is below it. ownMatrix: whether the matrix of the first node counts.
-	std::expected<void, Error> readTree(std::size_t first, const Matrix &parent, bool ownMatrix, bool prototypes, std::uint32_t above = 0) {
+	std::expected<void, Error> readTree(std::size_t first, const Matrix &parent, bool ownMatrix, bool prototypes, node::Below above = {}) {
 		struct Pending {
 			std::size_t node;
 			std::size_t depth;
 			Matrix parent;
-			std::uint32_t below;
+			node::Below below;
 		};
 		std::vector<Pending> pending{{first, 0, parent, above}};
 		std::set<std::size_t> seen;
@@ -45,8 +45,9 @@ public:
 			if (!seen.insert(now.node).second || now.depth > kMaxDepth || !spend(node::kSize / 4)) {
 				return std::unexpected(corrupt("node tree"));
 			}
-			const std::uint32_t hash = le32(entry_, now.node + node::kHash), below = apart_.contains(hash) ? hash : now.below;
-			if (hide_.contains(hash) && !apart_.contains(hash)) {
+			const std::uint32_t hash = le32(entry_, now.node + node::kHash);
+			const node::Below below = node::belowOf(apart_, hash, now.below);
+			if (hide_.contains(hash) && below.id == now.below.id && below.id != hash) {
 				continue;
 			}
 			Matrix matrix = now.parent;
@@ -57,7 +58,7 @@ public:
 				}
 				matrix = node::multiply(own, now.parent);
 			}
-			if (auto done = readPolygons(now.node, matrix, below); !done) {
+			if (auto done = readPolygons(now.node, matrix, below.id); !done) {
 				return done;
 			}
 			const std::size_t prototype = prototypes ? le32(entry_, now.node + kPrototype) : 0;

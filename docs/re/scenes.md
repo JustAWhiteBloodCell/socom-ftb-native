@@ -30,6 +30,13 @@ OBJECT_MOTION_SI_SCRIPT (1D): the number of parts, then fifteen words each, the 
 (confirmed static: 277 of 277 commands). 161 have one part, 78 twenty-one. In 35 of 39 files with scenes the object `camera` (3B1CEE05) has one to seven tracks one after the other, of 1.3 to 20 s: the cuts. Scripts
 called `player` and 62CF6A4E (the teammate) have twenty-one, which by their hashes are the parts of a body (`weapon` among them), in space of their own but the first (one-off, read).
 
+The first object of a command is all of a thing. Where it is a node of the level ([levels.md](levels.md)) the others that are there are below it, and their tracks are in the space of their parents
+(one-off: rotors on three helicopters, the parts of an explosion and of a tower; names recur in other things). Boats and people are no nodes of a level. In four levels of multiplayer the parts lie side by side (one-off).
+
+PLACE (15) and ROTATE (16) with a low half of 1 put the object of the high half of the first operand there, on its parent, and turn it by three angles about x, then y, then z, as the level's matrices turn
+(likely: two nodes of VILLAGE_SP1 are put, at a scene's end, to 0.000 degrees and the same place as their tracks end, with the other five orders 0.26 to 18 degrees off for one of them, and with one of WATER_RIG_SP
+0.58 off, near where two axes are the same). A track begins with the matrix of its node in two of two that begin where it is.
+
 START_CINEMA (73) names a script of the same file. Most such scripts turn the HUD off, let the camera go and stop everyone (9B) in one block, in another call the scene and set the variable
 D86F06CD when it is over, and have a block that nothing calls, which turns all that on again and puts the player and the teammate where the mission begins: so the program runs that at the end, or when one
 skips it (read; not watched).
@@ -39,5 +46,7 @@ skips it (read; not watched).
 A scene runs as its scripts do: 13 of the 14 missions begin with one, of 11 to 23 s, at whose end the player and the teammate are where the mission starts (the engine; POPPY_FIELD_SP has none that starts). While one
 is on nobody else does anything. Cross ends it, with what comes at its end (which button does in the game was not watched). The camera looks along its own -z: of the six axes, both ways, the one that has an
 actor nearest the middle of the picture, 24.6 degrees off at the median of 160 moments (the next 63.6); how it leans is left out, and the picture is as wide as usual (ours). Who acts is posed by the
-tracks of the bones' names, and others stand where they are. FADE_SCREEN, letterbox, lights and titles are not shown, and OBJECT_MOTION_SI_SCRIPT moves nothing of the level.
+tracks of the bones' names, and others stand where they are. FADE_SCREEN, letterbox, lights and titles are not shown. Nodes of the level go along tracks, or are put by PLACE and ROTATE, with all that is below them and with what can be walked into, and
+stay where they end; of those whose name there is twice, only parts of a thing that is moved can be told apart, and the others stay (ours). Things that are no nodes (boats, aircraft of strikes) are not there.
+A helicopter's landing at the end of BORDER_TOWN_SP was looked at (one-off).
 Pictures of three missions were looked at (one-off), none beside the game's.

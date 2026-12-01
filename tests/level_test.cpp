@@ -7,6 +7,7 @@
 
 #include "formats/actions.h"
 #include "formats/level.h"
+#include "formats/names.h"
 
 using namespace socom::formats;
 using Bytes = std::vector<std::byte>;
@@ -220,7 +221,13 @@ void testHide() {
 	check(hide({}, 2, 1) && hide({0x999}, 2, 1), "nothing to hide");
 	const auto marked = parseLevel(entry, makeParts(), {}, {0x111});
 	check(marked && *marked && std::ranges::count((*marked)->objects, 0x111u, &Placement::below) == 1 && std::ranges::count((*marked)->objects, 0u, &Placement::below) == 1, "what is below a node that is asked for");
-	check(marked && *marked && (*marked)->apart.size() == 1 && (*marked)->apart.at(0x111).above == 0 && (*marked)->apart.at(0x111).shown && (*marked)->apart.at(0x111).at[0] == 1, "and it itself");
+	check(marked && *marked && (*marked)->apart.size() == 1 && (*marked)->apart.at(0x111).above == 0 && (*marked)->apart.at(0x111).shown && (*marked)->apart.at(0x111).frame.at[0] == 1 && (*marked)->apart.at(0x111).alone && (*marked)->apart.at(0x111).frame.x == std::array<float, 3>{0, 0, 1} && (*marked)->apart.at(0x111).parent == Frame{}, "and it itself");
+	// As a part of what it is below, which must be asked for too.
+	put(entry, kNodes + kNodeSize + 4, 0x222);
+	const std::uint32_t part = partOf(0x111, 0x222);
+	const auto parts = parseLevel(entry, makeParts(), {}, {0x111, part}), lone = parseLevel(entry, makeParts(), {}, {part});
+	check(part != partOf(0x222, 0x111) && parts && *parts && (*parts)->apart.size() == 2 && (*parts)->apart.contains(part) && (*parts)->apart.at(part).above == 0x111 && lone && *lone && (*lone)->apart.empty(), "a part");
+	put(entry, kNodes + kNodeSize + 4, 0);
 	const auto kept = parseLevel(entry, makeParts(), {0x111, 0x333}, {0x111, 0x333});
 	check(kept && *kept && (*kept)->objects.size() == 2 && (*kept)->apart.size() == 2 && !(*kept)->apart.at(0x111).shown && !(*kept)->apart.at(0x333).shown, "those that are asked for are there though they are hidden");
 	const auto level = parseLevel(entry, makeParts(), {0x111});

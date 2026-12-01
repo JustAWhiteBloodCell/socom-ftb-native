@@ -3,12 +3,14 @@
 #include <array>
 #include <bit>
 #include <expected>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "disc/disc.h"
 #include "formats/bytes.h"
+#include "formats/names.h"
 
 // What scene nodes have in common (docs/re/levels.md). Offsets are from the start of the entry.
 namespace socom::formats::node {
@@ -48,6 +50,20 @@ inline Matrix multiply(const Matrix &a, const Matrix &b) {
 		}
 	}
 	return out;
+}
+
+// What a node is of, of those that are asked for by their hashes, or as parts of one by partOf.
+struct Below {
+	std::uint32_t id = 0;     // the nearest one
+	std::uint32_t whole = 0;  // the nearest that is not a part
+};
+
+inline Below belowOf(const std::set<std::uint32_t> &asked, std::uint32_t hash, const Below &above) {
+	if (asked.contains(hash)) {
+		return {hash, hash};
+	}
+	const std::uint32_t part = above.whole != 0 ? partOf(above.whole, hash) : 0;
+	return part != 0 && asked.contains(part) ? Below{part, above.whole} : above;
 }
 
 // A list of offsets, whose begin and end are stored at `at`, which must fit.

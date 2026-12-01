@@ -10,6 +10,9 @@ namespace socom::formats {
 // The hash that the game's files have in a name's place: its CRC-32.
 [[nodiscard]] std::uint32_t nameHash(std::string_view name);
 
+// Ours: what a part of a thing is called that has others of its name beside it, from the thing's hash and its own.
+[[nodiscard]] std::uint32_t partOf(std::uint32_t whole, std::uint32_t part);
+
 // Names by their hash.
 using Names = std::map<std::uint32_t, std::string>;
 

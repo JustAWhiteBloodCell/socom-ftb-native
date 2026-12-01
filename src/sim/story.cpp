@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <ranges>
 #include <set>
 #include <string>
 #include <cmath>
@@ -49,8 +50,98 @@ std::optional<bool> compared(std::uint32_t operation, T a, T b) {
 
 std::uint32_t operand(const Command &command, std::size_t i) { return i < command.operands.size() ? command.operands[i] : 0; }
 
+constexpr std::uint32_t kMostParts = 64, kPart = 15, kFirstPart = 2;  // of OBJECT_MOTION_SI_SCRIPT
+
+// The name of one of the parts that it moves, or 0.
+std::uint32_t partAt(const Script &script, const Command &command, std::uint32_t part) {
+	const std::size_t word = kFirstPart + std::size_t{kPart} * part, object = word < command.operands.size() ? command.operands[word] >> 8 & 0xFF : script.objects.size();
+	return object < script.objects.size() ? script.objects[object] : 0;
+}
+
 // What scripts of a mission do besides their flow.
 float angleOf(const Turned &one) { return one.angle + (one.time > 0 ? one.by * (1 - one.left / one.time) : one.by); }
+
+using Quaternion = std::array<float, 4>;
+
+// What turns by the second and then by the first.
+Quaternion after(const Quaternion &a, const Quaternion &b) {
+	return {a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+			a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
+}
+
+// About x, then y, then z. docs/re/scenes.md
+Quaternion turnOf(const Vector &angles) {
+	Quaternion out{0, 0, 0, 1};
+	for (std::size_t i = 0; i < 3; ++i) {
+		Quaternion one{0, 0, 0, std::cos(angles[i] / 2)};
+		one[i] = std::sin(angles[i] / 2);
+		out = after(one, out);
+	}
+	return out;
+}
+
+Vector turned(const Quaternion &q, const Vector &v) {
+	const Vector t{2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]), 2 * (q[0] * v[1] - q[1] * v[0])};
+	return {v[0] + q[3] * t[0] + q[1] * t[2] - q[2] * t[1], v[1] + q[3] * t[1] + q[2] * t[0] - q[0] * t[2], v[2] + q[3] * t[2] + q[0] * t[1] - q[1] * t[0]};
+}
+
+// A turn, and then a way.
+struct Rigid {
+	Quaternion turn{0, 0, 0, 1};
+	Vector way{};
+};
+
+// The second first.
+Rigid after(const Rigid &a, const Rigid &b) {
+	const Vector way = turned(a.turn, b.way);
+	return {after(a.turn, b.turn), {way[0] + a.way[0], way[1] + a.way[1], way[2] + a.way[2]}};
+}
+
+Rigid inverse(const Rigid &a) {
+	const Quaternion back{-a.turn[0], -a.turn[1], -a.turn[2], a.turn[3]};
+	const Vector way = turned(back, a.way);
+	return {back, {-way[0], -way[1], -way[2]}};
+}
+
+// From what a frame's axes are.
+Rigid rigidOf(const formats::Frame &frame) {
+	const auto &[at, x, y, z] = frame;
+	// The largest part first, so that nothing is divided by little.
+	const std::array<float, 4> parts{1 + x[0] - y[1] - z[2], 1 - x[0] + y[1] - z[2], 1 - x[0] - y[1] + z[2], 1 + x[0] + y[1] + z[2]};
+	std::array<Quaternion, 4> all{{{parts[0], x[1] + y[0], z[0] + x[2], y[2] - z[1]}, {x[1] + y[0], parts[1], y[2] + z[1], z[0] - x[2]}, {z[0] + x[2], y[2] + z[1], parts[2], x[1] - y[0]}, {y[2] - z[1], z[0] - x[2], x[1] - y[0], parts[3]}}};
+	Quaternion &out = all[static_cast<std::size_t>(std::ranges::max_element(parts) - parts.begin())];
+	const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]);
+	for (float &part : out) {
+		part /= length;
+	}
+	return {out, at};
+}
+
+// Whether a node can be put elsewhere: there is only one of its name, and it is not scaled.
+bool movable(const formats::Apart &node) {
+	constexpr float kEven = 0.01f;
+	const auto even = [](const formats::Frame &frame) {
+		return std::ranges::all_of(std::array{frame.x, frame.y, frame.z}, [](const Vector &axis) { return std::abs(std::hypot(axis[0], axis[1], axis[2]) - 1) < kEven; });
+	};
+	return node.alone && even(node.frame) && even(node.parent);
+}
+
+// Where a node is put on what it hangs from, as it is in the level if it was not yet. Nothing if it cannot be.
+Placed *placedOf(const Story &story, State &state, std::uint32_t node) {
+	const auto found = story.nodes.find(node);
+	if (node == 0 || found == story.nodes.end() || !movable(found->second)) {
+		return nullptr;
+	}
+	auto there = std::ranges::lower_bound(state.placed, node, {}, &Placed::node);
+	if (there == state.placed.end() || there->node != node) {
+		if (state.placed.size() >= kMostPlaced) {
+			return nullptr;
+		}
+		const Rigid own = after(inverse(rigidOf(found->second.parent)), rigidOf(found->second.frame));
+		there = state.placed.insert(there, {node, own.way, own.turn});
+	}
+	return &*there;
+}
 
 class MissionMachine final : public script::Machine {
 public:
@@ -415,11 +506,10 @@ private:
 
 	// docs/re/scenes.md: parts of something go along their tracks, until the longest is at its end.
 	Done move(const Script &script, const Command &command) {
-		constexpr std::size_t kPart = 15, kFirst = 2, kMostParts = 64;
-		const std::size_t parts = std::min<std::size_t>(operand(command, 0), kMostParts);
+		const std::size_t parts = std::min(operand(command, 0), kMostParts);
 		float longest = 0;
-		for (std::size_t i = 0; i < parts && kFirst + kPart * i < command.operands.size(); ++i) {
-			const std::uint32_t word = operand(command, kFirst + kPart * i);
+		for (std::size_t i = 0; i < parts && kFirstPart + kPart * i < command.operands.size(); ++i) {
+			const std::uint32_t word = operand(command, kFirstPart + kPart * i);
 			const std::size_t motion = script.motions + (word >> 16), object = word >> 8 & 0xFF;
 			if (motion >= story_->program.motions.size() || object >= script.objects.size()) {
 				continue;
@@ -430,13 +520,16 @@ private:
 			}
 			std::erase_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.object == script.objects[object]; });
 			if (state_->moving.size() < kMostMoving) {
-				state_->moving.push_back({ofRun, script.name, script.objects[object], static_cast<std::uint32_t>(motion), 0});
+				// The first is all of a thing, and the others are of it.
+				const std::uint32_t name = script.objects[object], part = formats::partOf(partAt(script, command, 0), name);
+				const std::uint32_t node = i > 0 && story_->nodes.contains(part) ? part : story_->nodes.contains(name) ? name : 0;
+				state_->moving.push_back({ofRun, script.name, name, static_cast<std::uint32_t>(motion), 0, node});
 			}
 		}
 		if (!again) {
 			return longest > 0 ? Done::NotYet : Done::Yes;
 		}
-		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirst) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirst) >> 16)) : 0;
+		const std::uint32_t first = script.motions + static_cast<std::size_t>(operand(command, kFirstPart) >> 16) < story_->program.motions.size() ? static_cast<std::uint32_t>(script.motions + (operand(command, kFirstPart) >> 16)) : 0;
 		const auto mine = std::ranges::find_if(state_->moving, [&](const Moving &one) { return one.run == ofRun && one.motion == first; });
 		return mine != state_->moving.end() && static_cast<float>(mine->steps) * rules::kStep < longest ? Done::NotYet : Done::Yes;
 	}
@@ -462,9 +555,17 @@ private:
 		const std::uint32_t object = operand(command, 0) >> 16, name = object < script.objects.size() ? script.objects[object] : 0;
 		const Vector to{std::bit_cast<float>(operand(command, 1)), std::bit_cast<float>(operand(command, 2)), std::bit_cast<float>(operand(command, 3))};
 		const auto person = std::ranges::find(state_->people, name, &Person::name);
-		if (name == 0 || (name != kPlayer && person == state_->people.end()) || (operand(command, 0) & 0xFFFF) != kThere || command.operands.size() < 4 ||
-			!std::ranges::all_of(to, [](float value) { return std::abs(value) < kFarthestPut; })) {
+		if (name == 0 || (operand(command, 0) & 0xFFFF) != kThere || command.operands.size() < 4 || !std::ranges::all_of(to, [](float value) { return std::abs(value) < kFarthestPut; })) {
 			return false;
+		}
+		if (name != kPlayer && person == state_->people.end()) {
+			Placed *const node = placedOf(*story_, *state_, name);
+			if (node != nullptr && command.is(Op::Rotate)) {
+				node->turn = turnOf(to);
+			} else if (node != nullptr) {
+				node->at = to;
+			}
+			return node != nullptr;
 		}
 		if (command.is(Op::Rotate)) {
 			const float yaw = std::remainder(to[1] + rules::kHalfTurn, 2 * rules::kHalfTurn);
@@ -798,8 +899,34 @@ std::vector<Ground::Turn> turns(const Story &story, const State &state) {
 	std::vector<Ground::Turn> out;
 	for (const Turned &one : state.turned) {
 		if (const auto node = story.nodes.find(one.node); node != story.nodes.end()) {
-			out.push_back({one.node, node->second.at, node->second.up, angleOf(one)});
+			out.push_back({one.node, node->second.frame.at, node->second.frame.y, angleOf(one), {}});
 		}
+	}
+	// What was put elsewhere takes along what is below it: of each node the way from where it is in the level to where it is now.
+	std::map<std::uint32_t, Rigid> ways;
+	for (const auto &[node, its] : story.nodes) {
+		std::vector<std::uint32_t> line;
+		for (auto at = story.nodes.find(node); at != story.nodes.end() && !ways.contains(at->first) && !std::ranges::contains(line, at->first); at = story.nodes.find(at->second.above)) {
+			line.push_back(at->first);
+		}
+		for (const std::uint32_t one : line | std::views::reverse) {
+			const formats::Apart &of = story.nodes.at(one);
+			const auto above = ways.find(of.above);
+			Rigid way = above != ways.end() ? above->second : Rigid{};
+			const auto put = std::ranges::lower_bound(state.placed, one, {}, &Placed::node);
+			if (put != state.placed.end() && put->node == one) {
+				way = after(after(after(way, rigidOf(of.parent)), Rigid{put->turn, put->at}), inverse(rigidOf(of.frame)));
+			}
+			ways.emplace(one, way);
+		}
+	}
+	for (const auto &[node, way] : ways) {
+		if (way.turn == Quaternion{0, 0, 0, 1} && way.way == Vector{}) {
+			continue;
+		}
+		const float far = std::hypot(way.turn[0], way.turn[1], way.turn[2]);
+		constexpr float kSmall = 1e-6f;
+		out.push_back({node, {}, far > kSmall ? Vector{way.turn[0] / far, way.turn[1] / far, way.turn[2] / far} : Vector{0, 1, 0}, far > kSmall ? 2 * std::atan2(far, way.turn[3]) : 0, way.way});
 	}
 	return out;
 }
@@ -817,8 +944,15 @@ std::set<std::uint32_t> switchable(const Mission &mission, const formats::Progra
 		for (const formats::Block &block : script.blocks) {
 			for (const Command &command : block.commands) {
 				const std::uint32_t object = operand(command, 0) >> 16;
-				if (command.is(Op::Active) && object < script.objects.size() && script.objects[object] != 0) {
+				const bool put = (command.is(Op::Place) || command.is(Op::Rotate)) && (operand(command, 0) & 0xFFFF) == 1;
+				if ((command.is(Op::Active) || put) && object < script.objects.size() && script.objects[object] != 0) {
 					out.insert(script.objects[object]);
+				}
+				for (std::uint32_t part = 0; command.is(Op::Motion) && part < std::min(operand(command, 0), kMostParts); ++part) {
+					const std::uint32_t whole = partAt(script, command, 0), one = partAt(script, command, part);
+					if (whole != 0 && one != 0) {
+						out.insert(part == 0 ? whole : formats::partOf(whole, one));
+					}
 				}
 			}
 		}
@@ -944,6 +1078,7 @@ void begin(const Story &story, State &state) {
 	state.handled.clear();
 	state.switched.clear();
 	state.turned.clear();
+	state.placed.clear();
 	state.charges.clear();
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		const Mission::Task &task = story.mission.tasks[i];
@@ -1025,6 +1160,13 @@ namespace {
 void goOn(const Story &story, State &state) {
 	for (Moving &one : state.moving) {
 		one.steps = std::min(one.steps + 1, kLongestScene);
+		const formats::Motion *const motion = one.motion < story.program.motions.size() ? &story.program.motions[one.motion] : nullptr;
+		Placed *const node = motion != nullptr ? placedOf(story, state, one.node) : nullptr;
+		if (node != nullptr) {
+			const float time = static_cast<float>(one.steps) * rules::kStep;
+			node->at = motion->placeAt(time).value_or(node->at);
+			node->turn = motion->turnAt(time).value_or(node->turn);
+		}
 	}
 	std::erase_if(state.moving, [&](const Moving &one) { return !std::ranges::contains(state.scripts.threads, one.run, &script::Thread::run); });
 	Scene &scene = state.scene;

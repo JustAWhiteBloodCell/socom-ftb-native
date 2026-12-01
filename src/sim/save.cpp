@@ -231,6 +231,7 @@ void fields(Archive &archive, S &state) {
 		archive(moving.object);
 		archive(moving.motion);
 		archive(moving.steps);
+		archive(moving.node);
 	}
 	archive(state.timer.left);
 	archive(state.timer.whole);
@@ -266,6 +267,16 @@ void fields(Archive &archive, S &state) {
 		archive(one.by);
 		archive(one.time);
 		archive(one.left);
+	}
+	archive.length(state.placed, kMostPlaced);
+	for (auto &one : state.placed) {
+		archive(one.node);
+		for (auto &value : one.at) {
+			archive(value);
+		}
+		for (auto &value : one.turn) {
+			archive(value);
+		}
 	}
 	archive.length(state.switched, kMostSwitched);
 	for (auto &one : state.switched) {
