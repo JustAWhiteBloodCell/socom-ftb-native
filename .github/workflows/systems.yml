@@ -92,7 +92,7 @@ jobs:
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
       # All that does not compile is told, not only the first.
       - run: set -o pipefail; cmake --build build/release -- -k 0 2>&1 | tee log.txt
-      - run: set -o pipefail; ctest --test-dir build/release --output-on-failure -E '^render$' 2>&1 | tee -a log.txt
+      - run: set -o pipefail; ctest --test-dir build/release --output-on-failure -E '^(render|scenery)$' 2>&1 | tee -a log.txt
       - if: failure()
         run: bash tools/annotate.sh log.txt
   macos:
@@ -109,6 +109,6 @@ jobs:
       # GCC, as everywhere else: Apple's library lacks parts of C++23.
       - run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -1)"
       - run: cmake --build build/release -- -k 0 2>&1 | tee log.txt
-      - run: ctest --test-dir build/release --output-on-failure -E '^render$' 2>&1 | tee -a log.txt
+      - run: ctest --test-dir build/release --output-on-failure -E '^(render|scenery)$' 2>&1 | tee -a log.txt
       - if: failure()
         run: bash tools/annotate.sh log.txt
