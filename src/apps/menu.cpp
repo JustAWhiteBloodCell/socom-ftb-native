@@ -396,6 +396,10 @@ bool MenuProgram::callEntry(std::string_view command, std::string_view argument)
 }
 
 void MenuProgram::call(std::string_view command, std::string_view argument) {
+	// What follows takes away what was played.
+	if (command == "zanim_Play" && argument == "ResetCampaignData") {
+		keep(Keep::SetAside);
+	}
 	if (command == "zanim_Play" && world_ != nullptr && script::Runner(*world_).start(scripts_, formats::nameHash(argument))) {
 		return;
 	}

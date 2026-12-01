@@ -248,6 +248,18 @@ std::expected<Campaign, std::string> readSaved(const std::filesystem::path &file
 	return *found ? std::expected<Campaign, std::string>(std::move(**found)) : std::unexpected("nothing was saved");
 }
 
+std::expected<Campaign, std::string> backToSaved(const std::filesystem::path &file, const Campaign &now, const std::string &disc) {
+	auto saved = readSaved(file, disc);
+	if (!saved || *saved == now) {
+		return saved;
+	}
+	auto done = writeCampaign(file, now, disc);
+	if (done) {
+		done = setAside(file, true);
+	}
+	return done ? std::move(saved) : std::unexpected(done.error());
+}
+
 std::expected<void, std::string> deleteSaved(const std::filesystem::path &file) {
 	if (auto done = setAside(savedOf(file), true); !done) {
 		return done;

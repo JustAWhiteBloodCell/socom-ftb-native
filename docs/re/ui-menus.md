@@ -82,7 +82,7 @@ The page ProfileData (2C136122) has the name, the difficulty (`valve_ai_difficul
 its fifth operand is 2 to wait, 4 to delete, 5 to save, 6 to load (likely, by the names of the scripts that do it); movies by `game_Memcard`. What `ProfileHandler` and `StoreOptions` do with theirs is not known. The PSP's own dialog then
 lists what is saved and asks; the engine has none.
 
-In the engine there is one profile, which is kept by itself as before, with its name. Saving keeps a copy apart, loading goes back to it, and deleting takes that copy away without asking, leaving one beside it. That is ours.
+In the engine there is one profile, which is kept by itself as before, with its name. Saving keeps a copy apart, loading sets aside what is played now (as `campaign.save.oldN`) and goes back to it, and deleting takes that copy away without asking, leaving one beside it. That is ours.
 
 ## How a movie plays
 

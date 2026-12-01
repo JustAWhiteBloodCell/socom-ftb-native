@@ -48,6 +48,8 @@ struct Campaign {
 // What the player saves, beside what is kept by itself in a file: written, read, and deleted, after which a copy of it is still there. Reading says if there is none.
 [[nodiscard]] std::expected<void, std::string> writeSaved(const std::filesystem::path &file, const Campaign &campaign, const std::string &disc);
 [[nodiscard]] std::expected<Campaign, std::string> readSaved(const std::filesystem::path &file, const std::string &disc);
+// The same as reading, but first what is played now is kept in the file and set aside, so that it is not lost. If that cannot be done nothing is read.
+[[nodiscard]] std::expected<Campaign, std::string> backToSaved(const std::filesystem::path &file, const Campaign &now, const std::string &disc);
 [[nodiscard]] std::expected<void, std::string> deleteSaved(const std::filesystem::path &file);
 
 // What a mission hands back to the menus when it ends, besides how.

@@ -160,6 +160,7 @@ struct Menus {
 		if (!std::exchange(begun, true)) {
 			// As for a new profile.
 			program.call("zanim_Play", "ResetCampaignData");
+			(void)program.takeKept();
 		}
 		program.startMusic();
 		return session.open(state, options.movie);
@@ -216,7 +217,7 @@ struct Menus {
 		for (const auto what : program.takeKept()) {
 			using Keep = apps::MenuProgram::Keep;
 			if (options.list) {
-				std::printf("step %u: %s\n", step, what == Keep::Save ? "save" : what == Keep::Load ? "load" : "delete");
+				std::printf("step %u: %s\n", step, what == Keep::Save ? "save" : what == Keep::Load ? "load" : what == Keep::Delete ? "delete" : "set aside");
 			}
 			if (file.empty()) {
 				continue;
@@ -224,9 +225,14 @@ struct Menus {
 			std::expected<void, std::string> done;
 			if (what == Keep::Save) {
 				done = apps::writeSaved(file, program.campaign(), disc);
+			} else if (what == Keep::SetAside) {
+				done = apps::writeCampaign(file, program.campaign(), disc);
+				if (done) {
+					done = apps::setAside(file, true);
+				}
 			} else if (what == Keep::Delete) {
 				done = apps::deleteSaved(file);
-			} else if (const auto before = apps::readSaved(file, disc)) {
+			} else if (const auto before = apps::backToSaved(file, program.campaign(), disc)) {
 				program.resume(*before);
 			} else {
 				done = std::unexpected(before.error());
@@ -253,6 +259,8 @@ struct Menus {
 		}
 		const auto scripted = options.presses.find(step);
 		auto draws = session.step(state, pressed | (scripted == options.presses.end() ? 0 : scripted->second), program);
+		// Before the scripts that movies started.
+		keepAsked();
 		program.step(session, state);
 		keepAsked();
 		if (const auto over = options.overs.find(step); over != options.overs.end()) {

@@ -61,7 +61,7 @@ public:
 	// What starts the music where the scripts that do are not run.
 	void startMusic();
 	// What menus have asked for of what is kept, in order, for who keeps it.
-	enum class Keep : std::uint8_t { Save, Load, Delete };
+	enum class Keep : std::uint8_t { Save, Load, Delete, SetAside };
 	std::vector<Keep> takeKept() { return std::exchange(kept_, {}); }
 	std::vector<Heard> takeSounds() { return std::exchange(sounds_, {}); }
 	// Pictures of a mission in place of textures of the library, both as hashes.

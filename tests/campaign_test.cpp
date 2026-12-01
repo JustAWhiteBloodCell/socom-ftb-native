@@ -129,6 +129,12 @@ void testFile() {
 	Campaign later = some();
 	later.name = "Later";
 	check(apps::writeSaved(with, some(), kDisc).has_value() && apps::writeCampaign(with, later, kDisc).has_value() && apps::readSaved(with, kDisc) == some() && !apps::readSaved(with, "TEST-00002"), "apart");
+	// Going back to it leaves what was played since, however old the file is.
+	Campaign newest = later;
+	newest.equity = 999;
+	check(apps::backToSaved(with, newest, kDisc) == some() && apps::readCampaign(directory / "with.save.old1", kDisc).value_or(std::nullopt) == std::optional(newest), "set aside before going back");
+	check(apps::backToSaved(with, some(), kDisc) == some() && !std::filesystem::exists(directory / "with.save.old2"), "not where there is nothing to lose");
+	check(apps::writeCampaign(with, later, kDisc).has_value() && !apps::backToSaved(directory / "none.save", later, kDisc) && !std::filesystem::exists(directory / "none.save"), "nothing was saved, so nothing is done");
 	check(apps::deleteSaved(with).has_value() && !apps::readSaved(with, kDisc) && apps::readCampaign(with, kDisc).value_or(std::nullopt) == std::optional(later) && std::filesystem::exists(directory / "with.save.saved.old1"), "deleted, but for a copy");
 	check(apps::writeCampaign(mine, some(), kDisc).has_value() && apps::setAside(mine, false).has_value() && !std::filesystem::exists(directory / "mine.save.old1"), "one of this version stays");
 	check(apps::setAside(mine, true).has_value() && apps::setAside(mine, true).has_value(), "asked for");

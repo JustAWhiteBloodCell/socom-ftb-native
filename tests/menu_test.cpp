@@ -406,6 +406,10 @@ void testEntry() {
 	asks.enter(&scripts, open);
 	asks.call("zanim_Play", "Keep");
 	asks.step(session, open);
+	asks.call("zanim_Play", "ResetCampaignData");
+	check(asks.takeKept().size() == 4, "set aside before a reset");
+	asks.call("zanim_Play", "Keep");
+	asks.step(session, open);
 	check(asks.takeKept() == std::vector{MenuProgram::Keep::Load, MenuProgram::Keep::Save, MenuProgram::Keep::Delete} && asks.undone().contains("script call MemcardHandler 99") && asks.undone().contains("script call MemcardHandler"), "asked by scripts");
 }
 
