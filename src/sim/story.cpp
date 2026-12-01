@@ -21,6 +21,7 @@ using formats::Op;
 using formats::Script;
 
 // Kinds of tasks.
+constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
 constexpr std::uint32_t kScriptTask = 0, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5;
@@ -374,6 +375,13 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 		state.scripts.set(variable, what);
 		(void)runner.start(state.scripts, then, variable);
 	};
+	// For each person that is restrained, besides what their task is worth.
+	constexpr std::uint32_t kRestraining = 5;
+	const auto earn = [&](std::uint32_t points) {
+		if (points > 0) {
+			state.scripts.set(kEquity, value(state, kEquity) + points);
+		}
+	};
 	bool failed = false, done = true, any = false, some = false;
 	for (const std::vector<std::size_t> &set : objective.sets) {
 		bool here = false, all = true, reached = false;
@@ -387,6 +395,7 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 			} else if (value(state, task.variable) == 0 && ((active && can) || task.kind != kBeThere) && doneNow(story, state, number)) {
 				// A place counts only when one is asked to be there, and can.
 				settle(task.variable, 1, task.then);
+				earn(task.points + (task.kind == kRestrain ? kRestraining : 0));
 			}
 			const std::uint32_t now = value(state, task.variable);
 			here = true;
@@ -406,6 +415,7 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 		}
 	} else if (failed || (done && any)) {
 		settle(objective.variable, failed ? 2 : 1, objective.then);
+		earn(failed ? 0 : objective.points);
 	}
 }
 
@@ -675,7 +685,6 @@ void begin(const Story &story, State &state) {
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
 
 std::optional<std::uint32_t> earned(const State &state) {
-	constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
 	const auto found = state.scripts.variables.find(kEquity);
 	return found == state.scripts.variables.end() ? std::nullopt : std::optional(found->second);
 }
