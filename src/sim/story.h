@@ -88,6 +88,8 @@ enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 
 // The command equity that was earned until now, if it is counted. docs/re/ui-missions.md
 [[nodiscard]] std::optional<std::uint32_t> earned(const State &state);
+// And the local influence, which can be less than none.
+[[nodiscard]] std::int32_t influenceEarned(const State &state);
 
 // A region by its number, or nothing.
 [[nodiscard]] const formats::Regions::Region *regionOf(const Story &story, std::uint32_t number);

@@ -61,7 +61,8 @@ struct Mission {
 		std::size_t group = 0;       // of kinds 2 and 3
 		std::vector<std::uint32_t> regions;  // of kind 12, their numbers
 		std::vector<std::size_t> areas;      // of kind 11
-		std::uint32_t points = 0;            // of command equity, when it is done
+		std::uint32_t points = 0;            // of command equity, when it is done, with what its person is worth
+		std::int32_t influence = 0;          // and of local influence
 	};
 	struct Objective {
 		std::uint32_t variable = 0;  // by its name: 1 when it is done, 2 when it has failed
@@ -75,6 +76,7 @@ struct Mission {
 		std::vector<std::size_t> after;  // of the objectives: when they are done it becomes active and can be done
 		std::vector<std::vector<std::size_t>> sets;  // of tasks
 		std::uint32_t points = 0;  // of command equity, when it is done
+		std::int32_t influence = 0;  // and of local influence
 		Amount amount{};  // of its tasks that are there, not counting those to kill in areas and places; 0: all
 	};
 	// Somebody with a name of their own. The first four are the two teams.

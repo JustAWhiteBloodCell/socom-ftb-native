@@ -351,14 +351,16 @@ void testTold() {
 	check(run(340).second.empty() && run(380).second == Words{two}, "and a reason, when it has failed");
 }
 
-// What is done earns once: a task, its objective, and each who is restrained.
+// What is done earns once: a task and its objective.
 void testEarning() {
 	sim::Story story = tasks();
 	for (std::size_t i = 0; i < story.mission.tasks.size(); ++i) {
 		story.mission.tasks[i].points = 10;
+		story.mission.tasks[i].influence = 1;
 	}
 	for (Mission::Objective &one : story.mission.objectives) {
 		one.points = 100;
+		one.influence = -20;
 	}
 	sim::State state;
 	state.player.position = {500, 0, 500};
@@ -374,18 +376,20 @@ void testEarning() {
 	check(earned() == 0 && !sim::earned(state), "nothing at first");
 	state.people[0].health = 0;
 	check(earned() == 0, "nothing for a part");
+	check(sim::influenceEarned(state) == 0, "nor of influence");
 	state.people[1].health = 0;
 	check(earned() == 110 && earned(100) == 110, "a task and its objective, once");
+	check(sim::influenceEarned(state) == -19, "influence the same, also less than none");
 	state.people[2].restrained = true;
-	check(earned() == 125, "and five for who is restrained");
+	check(earned() == 120, "who is restrained is worth what their task is");
 	const auto copy = sim::load(sim::save(state, {}), {});
-	check(copy && sim::earned(*copy) == 125, "saved");
+	check(copy && sim::earned(*copy) == 120 && sim::influenceEarned(*copy) == sim::influenceEarned(state), "saved");
 	sim::State lost = state;
 	lost.people[3].health = 0;
 	for (int i = 0; i < 5; ++i) {
 		sim::step(story, lost, skipped);
 	}
-	check(sim::standing(story, lost, 2) == sim::Standing::Failed && sim::earned(lost) == 125, "nothing for one that fails");
+	check(sim::standing(story, lost, 2) == sim::Standing::Failed && sim::earned(lost) == 120 && sim::influenceEarned(lost) == sim::influenceEarned(state), "nothing for one that fails");
 }
 
 void testObjectives() {

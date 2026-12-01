@@ -83,6 +83,10 @@ private:
 	std::size_t budget_;
 };
 
+// Command equity and local influence in one word.
+std::uint32_t earns(std::uint32_t word) { return word & 0xFFFF; }
+std::int32_t influences(std::uint32_t word) { return static_cast<std::int16_t>(word >> 16); }
+
 Mission::Amount amountOf(std::size_t word) { return {static_cast<std::uint32_t>(word & 0xFFFF), static_cast<std::uint32_t>(word >> 16 & 0xFFFF)}; }
 
 }  // namespace
@@ -175,7 +179,12 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		}
 	}
 	for (const std::size_t at : *tasks) {
-		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x7C), in.word(at + 0x80), in.word(at + 0x50) & 0xFFFF, {}, {}, in.word(at) & 0xFFFF};
+		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x7C), in.word(at + 0x80), in.word(at + 0x50) & 0xFFFF, {}, {}, earns(in.word(at)), influences(in.word(at))};
+		constexpr std::uint32_t kTake = 2, kRestrain = 3;
+		if (task.kind == kTake || task.kind == kRestrain) {
+			task.points += earns(in.word(at + 0x44));
+			task.influence += influences(in.word(at + 0x44));
+		}
 		const auto regions = in.words(at + 0x54);
 		auto own = in.words(at + 0xD8);
 		if (!regions || !own) {
@@ -215,7 +224,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		constexpr std::uint32_t kStarts = 2, kPossible = 4, kNotYet = 0x20;  // of word 98
 		const std::uint32_t flags = in.word(at + 0x44), more = in.word(at + 0x98);
 		const bool fromStart = (more & kStarts) != 0 && (more & kNotYet) == 0 && after.empty();
-		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, fromStart, std::move(after), *sets, in.word(at + 0x80) & 0xFFFF, amountOf(in.word(at))});
+		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, fromStart, std::move(after), *sets, earns(in.word(at + 0x80)), influences(in.word(at + 0x80)), amountOf(in.word(at))});
 		for (const std::vector<std::size_t> &set : *sets) {
 			std::vector<Mission::Single> singles;
 			for (const std::size_t number : set) {

@@ -514,7 +514,7 @@ int takeCourse(std::string_view file, const sim::Story &story, const sim::Ground
 		++bad;
 		std::printf("  it does not end: %s\n", walk.standings().c_str());
 	}
-	std::printf("  %zu steps, %d otherwise; %u of command equity\n", course->steps.size(), bad, sim::earned(state).value_or(0));
+	std::printf("  %zu steps, %d otherwise; %u of command equity, %d of influence\n", course->steps.size(), bad, sim::earned(state).value_or(0), sim::influenceEarned(state));
 	return bad;
 }
 

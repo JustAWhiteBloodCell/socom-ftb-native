@@ -24,7 +24,8 @@ using formats::Op;
 using formats::Script;
 
 // Kinds of tasks.
-constexpr std::uint32_t kEquity = 0xD68ACFE2;  // the game's own variable
+constexpr std::uint32_t kEquity = 0xD68ACFE2, kInfluence = 0x58A49F06;  // the game's own variables
+constexpr std::uint32_t kOfVariables = 0xFFFFFF;                        // what they hold
 constexpr std::uint32_t kScriptTask = 0, kKillOne = 1, kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8, kKill = 11, kBeThere = 12;
 constexpr std::uint32_t kLongestScene = 60 * 180;  // steps, and then it is ended
 constexpr std::uint32_t kSceneOver = 0xD86F06CD;  // a variable that scenes set
@@ -853,11 +854,12 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 		state.scripts.set(variable, what);
 		(void)runner.start(state.scripts, then, variable);
 	};
-	// For each person that is restrained, besides what their task is worth.
-	constexpr std::uint32_t kRestraining = 5;
-	const auto earn = [&](std::uint32_t points) {
-		if (points > 0) {
-			state.scripts.set(kEquity, value(state, kEquity) + points);
+	const auto earn = [&](std::uint32_t points, std::int32_t influence) {
+		if (points != 0) {
+			state.scripts.set(kEquity, (value(state, kEquity) + points) & kOfVariables);
+		}
+		if (influence != 0) {
+			state.scripts.set(kInfluence, (value(state, kInfluence) + static_cast<std::uint32_t>(influence)) & kOfVariables);
 		}
 	};
 	bool failed = false, done = true, any = false, some = false;
@@ -873,7 +875,7 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 			} else if (value(state, task.variable) == 0 && ((active && can) || task.kind != kBeThere) && doneNow(story, state, number)) {
 				// A place counts only when one is asked to be there, and can.
 				settle(task.variable, 1, task.then);
-				earn(task.points + (task.kind == kRestrain ? kRestraining : 0));
+				earn(task.points, task.influence);
 			}
 			const std::uint32_t now = value(state, task.variable);
 			here = true;
@@ -893,7 +895,9 @@ void judge(const Story &story, State &state, const script::Runner &runner, const
 		}
 	} else if (failed || (done && any)) {
 		settle(objective.variable, failed ? 2 : 1, objective.then);
-		earn(failed ? 0 : objective.points);
+		if (!failed) {
+			earn(objective.points, objective.influence);
+		}
 	}
 }
 
@@ -1293,6 +1297,12 @@ void callStrike(const Story &story, State &state, const Vector &place) {
 }
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
+
+std::int32_t influenceEarned(const State &state) {
+	constexpr std::uint32_t kSign = 0x800000;
+	const std::uint32_t now = value(state, kInfluence) & kOfVariables;
+	return static_cast<std::int32_t>(now ^ kSign) - static_cast<std::int32_t>(kSign);
+}
 
 std::optional<std::uint32_t> earned(const State &state) {
 	const auto found = state.scripts.variables.find(kEquity);

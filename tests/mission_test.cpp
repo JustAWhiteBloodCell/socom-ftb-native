@@ -81,7 +81,7 @@ Bytes makeMission() {
 	put(out, kObjective + 0x38, 0xA2);
 	put(out, kObjective + 0x34, 0xA4);
 	put(out, kObjective + 0x7C, 0xA3);
-	put(out, kObjective + 0x80, 0x50050);
+	put(out, kObjective + 0x80, 0xFFFB0050);  // 5 less
 	put(out, kObjective + 0x44, 0x48);
 	put(out, kObjective + 0x98, 0x206);
 	for (std::size_t i = 0; i < 3; ++i) {
@@ -90,6 +90,7 @@ Bytes makeMission() {
 		put(out, task + 0xA4, 0x900 + static_cast<std::uint32_t>(i));
 		put(out, task + 0x74, i == 2 ? 0x55 : 0);
 		put(out, task, 0x70000u + static_cast<std::uint32_t>(i));
+		put(out, task + 0x44, 0x640032);
 		put(out, task + 0x6C, 0x66);
 		put(out, task + 0x7C, 0x990 + static_cast<std::uint32_t>(i));
 		put(out, task + 0x80, 0x9A0 + static_cast<std::uint32_t>(i));
@@ -166,7 +167,8 @@ void testMission() {
 	check(read->singles.size() == 1 && read->singles[0].size() == 2 && read->singles[0][0].group == 1 && read->singles[0][0].kind == 0 && read->singles[0][1].kind == 1, "single people, and no task of another kind");
 	check(read->tasks.size() == 3 && read->tasks[0].kind == 11 && read->tasks[0].variable == 0x900 && read->tasks[0].regions == std::vector<std::uint32_t>{0x777, 0x778} && read->tasks[0].areas == std::vector<std::size_t>{0} &&
 			  read->tasks[0].then == 0x66 && read->tasks[2].script == 0x55 && read->tasks[1].node == 0x991 && read->tasks[2].title == 0x9A2 && read->tasks[2].group == 1, "tasks");
-	check(read->tasks[0].points == 0 && read->tasks[2].points == 2 && read->objectives[0].points == 0x50, "what they earn");
+	check(read->tasks[0].points == 0 && read->tasks[0].influence == 7 && read->tasks[1].points == 0x33 && read->tasks[2].points == 0x34 && read->tasks[2].influence == 0x6B, "what tasks earn, with who is taken or restrained");
+	check(read->objectives[0].points == 0x50 && read->objectives[0].influence == -5, "and objectives");
 	check(read->singles.size() == 1 && read->singles[0][1].task == 2, "and which of them are single people's");
 	const auto flagged = [&](std::uint32_t flags, std::uint32_t more) {
 		Bytes other = good;
