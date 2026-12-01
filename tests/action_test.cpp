@@ -397,6 +397,34 @@ void testUsing() {
 		d.run({}, 710);
 		check(d.state.handled == std::vector<std::uint32_t>{3} && value(d.state, 103) == 1, "and is done");
 	}
+	// Who uses what: docs/re/actions.md.
+	{
+		World d;
+		const formats::CollisionPolygon leaf{{{-20, 0, 30}, {0, 0, 30}, {0, 60, 30}, {-20, 60, 30}}, 12, 8};
+		d.ground = Ground(std::vector{floorOf(2000), leaf});
+		d.of.usables = {{9, 300, 2, 30, -1, 50, false, 0, 8, 0x200000}};
+		d.of.places[9] = {-10, 5, 25};
+		d.of.program.scripts = {{50, false, {300, 310}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x20B}, {}, 0, 0}, {static_cast<std::uint16_t>(formats::Op::Valve), {1, 1, 0x20B}, {}, 0, 0}}}}}};
+		const auto at = [&] {
+			d.restart();
+			d.state.player.position = {-10 - rules::kPickRight, 1, 10};
+			return d.offer();
+		};
+		check(at().act == Act::None && plantable(d.ground, d.of, d.state) == 9, "the teammate's only");
+		d.state.satchels = {{9, {}, rules::kSatchel}};
+		d.run({}, 3);
+		check(d.state.satchels.empty() && value(d.state, 310) == 1 && value(d.state, 300) == 1 && plantable(d.ground, d.of, d.state) == 0, "used, at once");
+		d.of.usables[0].sides = 0x100000;
+		check(at() == Offer{Act::Use, 0} && plantable(d.ground, d.of, d.state) == 0, "the player's only");
+		d.of.mission.tasks.push_back(task(7, 104, 9));
+		d.of.mission.objectives[0].sets.push_back({4});
+		check(at() == Offer{Act::Use, 0}, "one that is to be put out of use");
+		d.of.mission.objectives[0].possible = 400;
+		check(at().act == Act::None, "not before it can be");
+		d.of.mission.objectives[0].possible = 0;
+		d.of.mission.tasks.back().kind = kPickUp;
+		check(at().act != Act::Use, "other tasks have their own way");
+	}
 	// Those that mean something: a script asks at the variable, or they tell of what one asks at.
 	const formats::Script asks{51, true, {310, 320}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::WaitUntil), {0x300, 0}, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x202}, {}, 0, 0}}, 0, 0}}}}};
 	const formats::Usable tells{9, 300, 2, 15, 10, 50}, looked{8, 310, 2, 15, 10, 0}, neither{8, 320, 2, 15, 10, 52};

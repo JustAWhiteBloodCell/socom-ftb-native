@@ -21,7 +21,7 @@ A record is 100 bytes:
 | 24 | Name of a script, in those that are used in way 0 or 2 (3C, low four bits), and none in ways 10, 11 and 13. Using one starts the script with the variable as its own: in 1,003 of the 1,071 of missions for one player the script sets that to 1 itself, those of way 0 to 0 too, as a door would be | confirmed static; that it is started likely: the script of one sets off what its mission waits for, and nothing calls it |
 | 58 | Bit 27: the node starts hidden. The low bits are the record's number in most | confirmed |
 | 5C | Hash of the text that says what is done, or 0 | confirmed static: 1,381 of the 1,411 that are not 0 are of the table of texts (`watch_ui_prompts.py`) |
-| 4C | FFFFFFFF, or what looks like a mask of variants | guess |
+| 4C | Who can use it: a mask of sides, as in word D8 of a character ([people.md](people.md)). 100000 is the player's (84100006), 200000 the teammate's (84200006), FFFFFFFF anyone. Of way 2, 430 have the first, 426 the second; those of way 0, 9 and 11 all the last | confirmed: those of 100000 and 200000 that were tried, 1 and 4, were used by that one only, the 4 not by the player (missions 4, 9, 12, 13 of [gameplay-missions.md](gameplay-missions.md)) |
 | others | Unknown | unknown |
 
 1,338 of the 1,896 hashes name a node of the same directory's level; the rest probably name nodes of other variants.

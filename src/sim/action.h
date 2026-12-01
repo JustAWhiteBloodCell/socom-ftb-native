@@ -14,7 +14,7 @@ struct Offer {
 };
 [[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
 
-// Where the teammate can be told to plant a satchel: the node the crosshair is on, however far, or 0.
+// What the teammate can be told to plant a satchel at, or to use: the node the crosshair is on, however far, or 0.
 [[nodiscard]] std::uint32_t plantable(const Ground &ground, const Story &story, const State &state);
 
 // Whether one of the objectives that a task is of can be done, as its objects can be used only then.

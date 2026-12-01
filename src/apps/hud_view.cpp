@@ -218,7 +218,7 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	}
 	// After those of the list come the sides up and down.
 	const auto place = static_cast<std::size_t>(*which);
-	told_ = place < orders_.size() ? orders_[place] : static_cast<Order>(*which) == Order::Plant ? placeSides_.back() : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
+	told_ = place < orders_.size() ? orders_[place] : static_cast<Order>(*which) == Order::Plant ? state_.facts.sides.back() : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
 	toldFor_ = kTold;
 	return static_cast<Order>(*which);
 }
@@ -352,6 +352,10 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	// What it is about stays while it is open.
 	facts.plants = state_.page == hud::Page::Team ? state_.facts.plants : seen.plants;
 	facts.sides = facts.plants ? placeSides_ : sides_;
+	if (const auto words = facts.plants ? texts_->find(state_.page == hud::Page::Team ? placeText_ : seen.placeText) : std::nullopt) {
+		facts.sides.back() = std::string(*words);
+	}
+	placeText_ = state_.page == hud::Page::Team ? placeText_ : seen.placeText;
 	facts.orders.assign(orders_.begin(), orders_.end());
 	// In the order of Choice.
 	facts.choices = {words_[kResume], words_[kRestart], words_[kAbort], words_[kInvert] + ": " + words_[seen.inverted ? kOn : kOff]};

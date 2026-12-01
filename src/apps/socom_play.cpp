@@ -413,7 +413,10 @@ int main(int argc, char **argv) {
 		const bool ours = !on || mate == state.people.begin() + *on;
 		const hud::Over over = ours ? hud::Over::Nobody : sim::hostile(arsenal, state.people[*on]) ? hud::Over::Enemy : hud::Over::Other;
 		const auto told = objectives();
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, false, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer}); !done) {
+		const std::uint32_t place = mate == state.people.end() ? 0 : sim::plantable(ground, story, state);
+		const auto usable = std::ranges::find(story.usables, place, &formats::Usable::node);
+		const std::uint32_t placeText = place != 0 && usable != story.usables.end() ? usable->text : 0;
+		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, place != 0, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer, placeText}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}
@@ -859,7 +862,7 @@ int main(int argc, char **argv) {
 				menu = {};
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
 				if (order) {
-					sim::tell(ground, state, story.teammate, static_cast<sim::Order>(*order));
+					sim::tell(ground, state, story.teammate, static_cast<sim::Order>(*order), sim::plantable(ground, story, state));
 					if (const auto said = callouts && sounds ? callouts->ordered(state, story.teammate, static_cast<sim::Order>(*order)) : std::nullopt) {
 						sounds->say(said->name, said->at);
 					}

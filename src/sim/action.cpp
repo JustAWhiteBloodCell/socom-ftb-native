@@ -9,7 +9,7 @@ namespace socom::sim {
 
 namespace {
 
-constexpr std::uint32_t kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kDemolish = 8;
+constexpr std::uint32_t kTake = 2, kRestrain = 3, kPickUp = 5, kPhotograph = 6, kPutOut = 7, kDemolish = 8;
 
 // Those of way 11 with the mark are for charges. docs/re/actions.md
 bool forSatchel(const formats::Usable &one) { return one.satchel && one.how == 2; }
@@ -112,6 +112,15 @@ Offer toPlant(const Ground &ground, const Story &story, const State &state) {
 	return {};
 }
 
+// What is used once, by those of some side. A task may be about it; then it has to be possible.
+bool toBeUsed(const Story &story, const State &state, const formats::Usable &one, std::uint32_t side) {
+	if ((one.how != 0 && one.how != 2) || forSatchel(one) || value(state, one.variable) != 0 || (one.sides & side) == 0) {
+		return false;
+	}
+	const auto task = std::ranges::find(story.mission.tasks, one.node, &formats::Mission::Task::node);
+	return task == story.mission.tasks.end() || (task->kind == kPutOut && placeOf(story, state, static_cast<std::size_t>(task - story.mission.tasks.begin())) != nullptr);
+}
+
 // Doors can be used again. What nobody can look at is none.
 bool isDoor(const Ground &ground, const formats::Usable &one) { return one.how == 0 && one.script != 0 && ground.has(one.node); }
 
@@ -131,8 +140,7 @@ Offer toUse(const Ground &ground, const Story &story, const State &state) {
 	for (std::size_t i = 0; i < story.usables.size(); ++i) {
 		const formats::Usable &one = story.usables[i];
 		const auto place = story.places.find(one.node);
-		const bool known = (one.how == 0 || one.how == 2) && !isDoor(ground, one) && !forSatchel(one);
-		if (!known || place == story.places.end() || value(state, one.variable) != 0 || std::ranges::find(story.mission.tasks, one.node, &formats::Mission::Task::node) != story.mission.tasks.end()) {
+		if (isDoor(ground, one) || place == story.places.end() || !toBeUsed(story, state, one, kPlayerSide)) {
 			continue;
 		}
 		const Seen at = seen(state.player, place->second);
@@ -315,7 +323,9 @@ void heal(State &state, std::size_t person) {
 
 std::uint32_t plantable(const Ground &ground, const Story &story, const State &state) {
 	const auto aimed = aimedAt(ground, state.player, rules::kSentFarthest);
-	const auto found = std::ranges::find_if(story.usables, [&](const formats::Usable &one) { return isOn(aimed, one) && takesSatchel(story, state, one); });
+	const auto found = std::ranges::find_if(story.usables, [&](const formats::Usable &one) {
+		return isOn(aimed, one) && (takesSatchel(story, state, one) || (one.how == 2 && one.script != 0 && toBeUsed(story, state, one, kMateSide)));
+	});
 	return found == story.usables.end() ? 0 : found->node;
 }
 
@@ -361,6 +371,13 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 		// Since the step before.
 		if (satchel.left == rules::kSatchel) {
 			begins(story, state, satchel.node);
+			// What the teammate only uses has that done to it now.
+			const auto usable = std::ranges::find(story.usables, satchel.node, &formats::Usable::node);
+			if (usable != story.usables.end() && !forSatchel(*usable)) {
+				satchel.node = 0;
+				satchel.left = 0;
+				continue;
+			}
 		}
 		satchel.left -= rules::kStep;
 		if (satchel.left <= 0) {

@@ -41,6 +41,7 @@ public:
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change
 		sim::Offer offer;       // what can be done here by hand
+		std::uint32_t placeText = 0;  // what else the teammate can do there than plant, by the hash of its words
 	};
 	// One step of 1/60 s.
 	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, const Seen &seen);
@@ -93,6 +94,7 @@ private:
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
 	std::vector<sim::Vector> path_;
 	std::array<std::string, 4> sides_, placeSides_, orders_;  // of the team menu
+	std::uint32_t placeText_ = 0;  // as it opened
 	std::string told_;  // the last order, and for how long it is still shown
 	float toldFor_ = 0;
 	sim::Vector from_{};  // the player
