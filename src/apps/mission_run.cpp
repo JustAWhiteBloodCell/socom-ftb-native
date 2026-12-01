@@ -334,7 +334,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return;
 		}
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
-		const auto aimed = state.player.binoculars ? sim::aimedAt(ground, state.player, 5000) : std::nullopt;
+		const auto aimed = state.player.binoculars || sim::zoomed(state.player) ? sim::aimedAt(ground, state.player, 5000) : std::nullopt;
 		const auto range = aimed ? std::optional(std::hypot(aimed->at[0] - state.player.position[0], aimed->at[1] - state.player.position[1], aimed->at[2] - state.player.position[2])) : std::nullopt;
 		const sim::Offer offer = sim::offered(ground, story, state);
 		const bool photo = state.player.binoculars && offer.act == sim::Act::Photo;

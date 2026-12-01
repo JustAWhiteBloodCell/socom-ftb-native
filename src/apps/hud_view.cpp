@@ -335,9 +335,9 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 					   some(seen.arsenal->grenades[1].text, player.grenades[1]), some(seen.arsenal->medkitText, player.medkits), hud::Item{said(kBinoculars), "", 0, true}};
 		facts.inHands = static_cast<int>(player.hands);
 	}
-	constexpr std::array<int, 4> kTimes{1, 4, 6, 8};
-	facts.view = player.binoculars ? hud::View::Scopes : player.gun.modeHeld >= sim::rules::kModeHeld && !player.chosen ? hud::View::Wheel : hud::View::Usual;
-	facts.zoom = kTimes[std::min<std::size_t>(player.zoom, kTimes.size() - 1)];
+	constexpr std::array<float, 4> kTimes{1, 4, 6, 8};
+	facts.view = player.binoculars ? hud::View::Scopes : sim::zoomed(player) ? hud::View::Sight : player.gun.modeHeld >= sim::rules::kModeHeld && !player.chosen ? hud::View::Wheel : hud::View::Usual;
+	facts.zoom = sim::zoomed(player) ? player.nearer : kTimes[std::min<std::size_t>(player.zoom, kTimes.size() - 1)];
 	facts.photo = seen.photo;
 	facts.range = seen.range ? hud::inMetres(*seen.range) : std::string{};
 	// Of a grenade, how many and what it is called.

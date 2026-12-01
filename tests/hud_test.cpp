@@ -91,7 +91,7 @@ MovieDef team() {
 formats::MovieLibrary library() {
 	auto parsed = formats::parseMovies(built::library({film("spinfobox", kBox), film("actions", {"hudAction_desc1", "hudAction_actionBack1", "hudAction_actionBack2"}),
 													   film("weaponinfobox", {"hudWeaponInfobox_ammocount", "hudWeaponInfobox_firemode"}), film("weaponselection", {"hudWeaponSel_primaryWeaponName", "hudWeaponSel_secAmmoCount", "hudWeaponSel_equip1Name", "hudWeaponSel_e2AmmoCount", "hudWeaponSel_e3Enabled", "hudWeaponSel_current", "hudWeaponSel_primMode", "hudWeaponSel_mp"}),
-													   film("scopes", {"hudScopes_zoomtext", "hudScopes_rangetext", "hudScopes_type", "hudScopes_digicam"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
+													   film("scopes", {"hudScopes_zoomtext", "hudScopes_rangetext", "hudScopes_type", "hudScopes_digicam", "hudScopes_zoomtype"}), film("tacmap", {"hudTacmap_titleText", "hudTacmap_objDescription"}), pause(), team()}, {kFont}));
 	check(parsed.has_value(), "movies");
 	return parsed ? std::move(*parsed) : formats::MovieLibrary{};
 }
@@ -203,6 +203,32 @@ void testViews() {
 	facts.view = hud::View::Wheel;
 	(void)made->step(state, facts);
 	check(state.movies.size() == 1, "not over other pages");
+	Hud::show(state, hud::Page::Playing, facts);
+	facts.view = hud::View::Sight;
+	facts.photo = false;
+	const auto seen = [&](const std::string &name) {
+		const auto &v = state.movies.front().state.variables;
+		const auto found = v.find("kept_" + name);
+		return found == v.end() ? std::string("none") : toText(found->second);
+	};
+	for (const auto &[times, gauge, text] : {std::tuple{1.5f, "0", "x1.5"}, {3.f, "1", "x3.0"}, {4.f, "2", "x4.0"}, {6.f, "3", "x6.0"}, {8.f, "4", "x8.0"}, {2.f, "1", "x2.0"}, {16.f, "1", "x16.0"}}) {
+		facts.zoom = times;
+		Hud::show(state, hud::Page::Playing, facts);
+		(void)made->step(state, facts);
+		check(state.movies.size() == 2 && seen("hudScopes_zoomtext") == text && seen("hudScopes_type") == "0" && seen("hudScopes_zoomtype") == gauge && seen("hudScopes_digicam") == "0", std::string("through a scope, ") + text);
+	}
+	check(Hud::pieces(state).empty(), "with its own reticle");
+	facts.view = hud::View::Scopes;
+	(void)made->step(state, facts);
+	check(seen("hudScopes_type") == "1" && seen("hudScopes_zoomtype") == "0" && !Hud::pieces(state).empty(), "the binoculars are another");
+	facts.view = hud::View::Sight;
+	facts.zoom = 1.5f;
+	(void)made->step(state, facts);
+	facts.zoom = 3;
+	// Told of it, if it can hear.
+	(void)made->step(state, facts);
+	check(state.movies.size() == 2 && state.facts.zoom == 3, "another step");
+	Hud::show(state, hud::Page::Pause, facts);
 	check(hud::inMetres(0) == "0.0m", "metres");
 	const auto white = hud::drawWhite(0.5f);
 	check(white.vertices.size() == 6 && white.vertices[2].x == 9600 && white.vertices[2].y == 5440 && white.color[3] == 127 && hud::drawWhite(5).color[3] == 255, "white over the whole screen");

@@ -48,7 +48,7 @@ struct Buttons {
 };
 
 // What is over the picture while playing: as usual, with the wheel of what is carried, or through the binoculars.
-enum class View { Usual, Wheel, Scopes };
+enum class View { Usual, Wheel, Scopes, Sight };  // the third is the binoculars, the last the scope of a weapon
 
 // What is carried, by the buttons that choose it: L, R, cross, circle, square and triangle.
 struct Item {
@@ -72,7 +72,7 @@ struct Facts {
 	View view = View::Usual;
 	std::array<Item, 6> items;
 	int inHands = 0;     // which of them
-	int zoom = 1;        // how many times, of the binoculars
+	float zoom = 1;      // how many times, of the binoculars or a scope
 	std::string range;   // to what is in the middle of them
 	bool photo = false;  // whether one can be taken
 	float yaw = 0;       // of the player, from +z to +x
@@ -141,7 +141,7 @@ private:
 	Hud() = default;
 	const std::vector<ui::Player> &players(Page page, View view) const;
 
-	std::array<std::vector<ui::Player>, 6> players_;  // of pages, and of the other views of playing
+	std::array<std::vector<ui::Player>, 7> players_;  // of pages, and of the other views of playing
 };
 
 }  // namespace socom::hud

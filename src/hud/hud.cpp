@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <iterator>
 
 #include "formats/names.h"
@@ -11,7 +12,7 @@ namespace socom::hud {
 namespace {
 
 // Of pages, and of the other views of playing, from the lowest.
-const std::array<std::vector<std::string_view>, 6> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}, {"weaponinfobox", "spinfobox", "weaponselection"}, {"scopes"}}};
+const std::array<std::vector<std::string_view>, 7> kMovies{{{"weaponinfobox", "actions", "spinfobox"}, {"tacmap"}, {"pausemenu"}, {"weaponinfobox", "spinfobox", "tcm"}, {"weaponinfobox", "spinfobox", "weaponselection"}, {"scopes"}, {"scopes", "weaponinfobox"}}};
 // Of the map: pixels a second with the stick, and pixels for a unit more or less a second.
 constexpr float kPan = 183, kZoom = 0.1f;
 constexpr float kClick = 0.25f;  // of a second, for each click of a wheel; ours
@@ -23,7 +24,14 @@ constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
 constexpr int kUpOrder = 1, kDownOrder = 2, kRightOrder = 4, kFirstOrder = 5;
 // That the map and the team menu are to close. Ours: they do within this many frames.
 constexpr int kCloseMap = 300, kCloseTeam = 304, kLongestClose = 60;
-enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
+enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kSight = 49, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
+
+// Which gauge of the movie has a mark for so many times. docs/re/ui-hud.md
+int gaugeOf(float times) {
+	constexpr std::array<float, 5> kGauges{1.5f, 3, 4, 6, 8};
+	const auto found = std::ranges::find(kGauges, times);
+	return found == kGauges.end() ? 1 : static_cast<int>(found - kGauges.begin());
+}
 
 class Host final : public ui::Host {
 public:
@@ -177,10 +185,14 @@ private:
 			return f.range;
 		}
 		if (what == "zoomtext") {
-			return "x" + std::to_string(f.zoom) + ".0";
+			return std::format("x{:.1f}", f.zoom);
+		}
+		const bool sight = f.view == View::Sight;
+		if (what == "zoomtype") {
+			return sight ? static_cast<double>(gaugeOf(f.zoom)) : 0.0;
 		}
 		// The binoculars are the first sort, and their zoom is not a gauge's.
-		return what == "type" ? 1.0 : what == "digicam" && f.photo ? 1.0 : 0.0;
+		return what == "type" ? (sight ? 0.0 : 1.0) : what == "digicam" && f.photo ? 1.0 : 0.0;
 	}
 
 	std::optional<ui::Value> team(std::string_view what) const {
@@ -231,6 +243,9 @@ std::vector<int> changes(const Facts &a, const Facts &b) {
 	if (either(&Who::posture)) {
 		out.push_back(kPosture);
 	}
+	if (a.zoom != b.zoom) {
+		out.push_back(kSight);
+	}
 	if (a.ammunition != b.ammunition) {
 		out.push_back(kAmmunition);
 	}
@@ -263,7 +278,7 @@ std::expected<Hud, ui::Error> Hud::make(const formats::MovieLibrary &library, co
 }
 
 const std::vector<ui::Player> &Hud::players(Page page, View view) const {
-	const std::size_t other = page != Page::Playing || view == View::Usual ? 0 : view == View::Wheel ? 4 : 5;
+	const std::size_t other = page != Page::Playing || view == View::Usual ? 0 : view == View::Wheel ? 4 : view == View::Scopes ? 5 : 6;
 	return players_[other != 0 ? other : static_cast<std::size_t>(page)];
 }
 
@@ -377,7 +392,8 @@ std::vector<Hud::Piece> Hud::pieces(const State &state) {
 		});
 		return there;
 	}
-	if (state.page == Page::Pause) {
+	// The scope has its own reticle, and covers the rest.
+	if (state.page == Page::Pause || (state.page == Page::Playing && f.view == View::Sight)) {
 		return {};
 	}
 	const float s = state.spread;
