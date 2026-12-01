@@ -64,6 +64,10 @@ Pose poseOf(const sim::Person &person, bool fall) {
 
 }  // namespace
 
+std::uint32_t clipBefore(std::uint32_t number) {
+	return number == sim::kBlownDown[0] ? sim::kBlown[0] : number == sim::kBlownDown[1] ? sim::kBlown[1] : number == sim::kGetsUp ? sim::kBlownDown[1] : 0;
+}
+
 Pose poseOfGoing(const sim::Person &person) {
 	const sim::Mind &mind = person.mind;
 	if (!mind.placed || !mind.alarmed) {
@@ -101,6 +105,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
 	numbers.insert(sim::kBlown.begin(), sim::kBlown.end());
 	numbers.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
+	numbers.insert({sim::kGetsUp, sim::kStabbedDown, sim::kRises});
 	numbers.insert(sim::kOpensDoor);
 	numbers.insert(sim::kCowers);
 	numbers.insert(sim::kCoughs);
@@ -221,7 +226,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (pose == Pose::Flinching || pose == Pose::Dying) {
 			const Character *low = person.stance == sim::Stance::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
 			const Character *from = low != nullptr ? low : shownAs(person.type, Pose::Standing);
-			out.push_back({person.type, pose == Pose::Dying ? from->after(at, person.death, person.dying) : from->after(at, person.flinch, person.flinched, person.reels)});
+			out.push_back({person.type, pose == Pose::Dying ? from->after(at, person.death, person.dying, std::nullopt, clipBefore(person.death)) : from->after(at, person.flinch, person.flinched, person.reels, clipBefore(person.flinch))});
 			continue;
 		}
 		const Character *shown = shownAs(person.type, pose);

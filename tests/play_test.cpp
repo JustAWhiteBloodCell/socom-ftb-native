@@ -130,6 +130,8 @@ void testChoose() {
 	check(number(0, 0) == 223 && number(0, -30) == 223, "a blow, whatever else");
 	player.acting = sim::Act::Stab;
 	check(number(0, 0) == 222, "and a stab");
+	player.acting = sim::Act::Heal;
+	check(number(0, 0) == 410, "and helping up");
 	player.acting = sim::Act::None;
 	player.backing = true;
 	check(number(36, 36) == 44 && number(50, 20) == 44 && number(50, -20) == 42, "backing, as the simulation says");
@@ -338,6 +340,11 @@ void testGoing() {
 	check(to(0, -50) == Pose::Walking, "or walk");
 }
 
+void testClipsInTurn() {
+	check(apps::clipBefore(sim::kBlownDown[0]) == sim::kBlown[0] && apps::clipBefore(sim::kBlownDown[1]) == sim::kBlown[1] && apps::clipBefore(sim::kGetsUp) == sim::kBlownDown[1], "one after the other");
+	check(apps::clipBefore(sim::kBlown[0]) == 0 && apps::clipBefore(368) == 0, "or from how they stand");
+}
+
 void testCrowd() {
 	sim::Person person;
 	person.position = {100, 0, 0};
@@ -500,6 +507,7 @@ int main() {
 	testCrowd();
 	testPoses();
 	testGoing();
+	testClipsInTurn();
 	testChase();
 	testOverlay();
 	return failures == 0 ? 0 : 1;

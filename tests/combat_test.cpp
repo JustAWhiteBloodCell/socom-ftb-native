@@ -1139,6 +1139,49 @@ void testGas() {
 	check(!state.people[0].surrendered, "nor the dead");
 }
 
+void testThrown() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	const auto struck = [&](bool known, auto change, int steps, auto each) {
+		Arsenal with = arsenal;
+		for (const std::uint16_t clip : {kBlown[1], kBlownDown[1], kGetsUp}) {
+			if (known) {
+				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
+			}
+		}
+		State state = scene(ground, with, 130, kEnemy, 0);
+		Person &person = state.people[0];
+		person.position = {0, 0, 300};
+		person.yaw = rules::kHalfTurn / 2;
+		person.reels = 1.6f;
+		change(person);
+		throwBack(person, {0, 0, 290});
+		for (int i = 0; i < steps; ++i) {
+			step(ground, with, state, {});
+			each(state.people[0]);
+		}
+		return state.people[0];
+	};
+	const auto nothing = [](Person &) {};
+	float high = 0;
+	std::vector<std::uint16_t> seen;
+	const Person up = struck(true, nothing, 240, [&](Person &person) {
+		high = std::max(high, person.position[1]);
+		if (person.flinch != 0 && (seen.empty() || seen.back() != person.flinch)) {
+			seen.push_back(person.flinch);
+		}
+	});
+	check(high > 4 && high < 5 && std::abs(up.position[2] - 337) < 3 && up.position[1] == 0 && up.health == 1, "thrown as far as by a blast, unhurt: " + std::to_string(up.position[2]));
+	check(seen == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp} && up.flinch == 0 && up.reels == 0 && up.blown == Vector{}, "and gets up");
+	const Person turned = struck(true, nothing, 30, nothing);
+	check(std::abs(std::remainder(turned.yaw, 2 * rules::kHalfTurn)) > rules::kHalfTurn / 2 + 0.5f, "turning to where it came from");
+	check(struck(true, nothing, 60, nothing).reels > 1, "for a while");
+	check(struck(false, nothing, 60, nothing).position[2] == 300 && struck(false, nothing, 60, nothing).blown == Vector{}, "not where the clips are not known");
+	check(struck(true, [](Person &person) { person.restrained = true; }, 60, nothing).position[2] == 300, "nor the restrained");
+	const Person dead = struck(true, [](Person &person) { person.health = 0; }, 60, nothing);
+	check(dead.position[2] == 300, "nor the dead");
+}
+
 void testSmoke() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1304,6 +1347,7 @@ int main() {
 	testDazzling();
 	testGas();
 	testSmoke();
+	testThrown();
 	testPath();
 	testFiring();
 	testModes();

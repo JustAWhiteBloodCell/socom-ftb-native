@@ -25,7 +25,7 @@ Last updated 2026-11-30.
 | ✅ | Graphics | Vulkan and OpenGL, accurate or enhanced |
 | ✅ | Movement, camera, collision | Close to the game's, odd on the steepest slopes |
 | 🟡 | Shooting | The weapon wheel, frag, stun, gas and smoke grenades, medkits, scopes without their frame; no stinger |
-| 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders |
+| 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders and is helped up |
 | 🟡 | Missions | Scripts and objectives run; some orders and cutscenes are missing |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; one profile |
 | 🟡 | Sound | Menus and missions, with music; callouts in part |

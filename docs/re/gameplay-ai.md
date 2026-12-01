@@ -21,8 +21,10 @@ more, 6 at most, B set; others by that code, `likely`), the low half a parameter
 |---|---|---|
 | 2 | Health, a float, 1 for the player | confirmed: 0 kills the teammate, a walking enemy and the player, 0.4 does not, and reads back as over 0.39 and not over 0.41 |
 | 5 | 1 when a character does nothing, 0 when it acts; a script's message calls it asleep | confirmed: 1 stops a walking one, 0 does not; far ones start at 1 |
-| 7 | 2 for the teammate, 0 for the others asked | one-off |
-| F, 10, 11, 1B, 1E | Set by scripts, unknown | unknown |
+| 7 | How alarmed someone is, 0, 2 or 4: [gameplay-script.md](gameplay-script.md) | see there |
+| 10 | A float, 800 for all enemies asked and 650 for the teammate. Set to 1 an enemy never noticed the player, at 11 or 60; at 60 with 40 to 200 they noticed (2) but were never alarmed (4), with 400 and more as usual, with 10 they still noticed; 0 is as usual. So it is not simply how far they see. Scripts set 800, 300, 500, 200, 600, 1000, 1 and 0. Not built | one-off, one enemy mostly, by hand |
+| 11 | 4000 for all asked; no effect on noticing seen | one-off |
+| F, 1B, 1E | Set by scripts, unknown | unknown |
 
 Conditions on the player that its parameters lack seem to answer true (one-off): asleep is 0 and is 1. So it is of a character that is not there, by name or index: health equal to 0, to 1 and over 0.5 are all true, asleep too, and no INSTATE is (one-off, the game's own routine, two missions).
 
@@ -300,6 +302,8 @@ In the engine our teammate, told so from four places 20 to 106 from the bridge, 
 | The teammate gets up by clip 323, for about 6 s in the stance 25; the player plays 410, for about 4 s, for 400 too | one-off |
 | That Square held for 6 s does nothing ([gameplay-missions.md](gameplay-missions.md)) is of holding it | likely |
 | Whether the player is so helped, and whether it takes a medkit | not looked at; five times in a row were possible |
+
+In the engine so; a hurt teammate is offered only where nothing else is, and for 4 s the player can do nothing else (both ours).
 
 ## Friends
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/combat.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
@@ -59,8 +60,8 @@ bool toBeRestrained(const Story &story, const Person &person) {
 }
 
 // Whoever of the player's side or of nobody's lies there, however that came: those are the ones that the game offered it for.
-bool toBeHealed(const Story &story, const Person &person) {
-	return person.health <= 0 && person.name != story.teammate && (person.side & kFriend) != 0;
+bool toBeHealed(const Person &person) {
+	return person.health <= 0 && (person.side & kFriend) != 0;
 }
 
 // The first of some kind that is near enough, by how far it is.
@@ -218,9 +219,16 @@ void hit(const Story &story, State &state, std::uint32_t which) {
 		return;
 	}
 	if (stab) {
+		// The two clips are made to be played from one place, the same way.
 		person.health = 0;
+		person.death = kStabbedDown;
+		person.dying = 0;
+		state.player.position[0] = person.position[0];
+		state.player.position[2] = person.position[2];
+		state.player.yaw = std::fmod(person.yaw + 2 * rules::kHalfTurn, 2 * rules::kHalfTurn);
 		return;
 	}
+	throwBack(person, state.player.position);
 	person.reels = std::max(person.reels, rules::kStruck);
 	person.flinch = 0;
 	person.flinched = 0;
@@ -236,13 +244,10 @@ void finish(const Story &story, State &state) {
 			state.people[which].restrained = true;
 		}
 		break;
+	// What these do is done before they are over.
 	case Act::Heal:
-		heal(state, which);
-		break;
 	case Act::Strike:
-	case Act::Stab:
-		hit(story, state, which);
-		break;
+	case Act::Stab: break;
 	case Act::Charge:
 		if (which < story.mission.tasks.size() && state.charges.size() < kMostCharges) {
 			state.charges.push_back({which, rules::kCharge});
@@ -275,6 +280,7 @@ float takes(const Ground &ground, const Story &story, const Offer &offer) {
 	case Act::Restrain: return rules::kRestraining;
 	case Act::Strike: return rules::kStriking;
 	case Act::Stab: return rules::kStabbing;
+	case Act::Heal: return rules::kHealing;
 	case Act::Charge: return rules::kPlanting;
 	case Act::Intel: return rules::kPicking;
 	case Act::Use: return forSatchel(story.usables[offer.which]) ? rules::kMatePlants : isDoor(ground, story.usables[offer.which]) ? rules::kOpening : rules::kPicking;
@@ -333,7 +339,7 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	best = rules::kHealReach;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		const Seen at = seen(player, state.people[i].position);
-		if (toBeHealed(story, state.people[i]) && at.away() <= best && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
+		if (toBeHealed(state.people[i]) && at.away() <= best && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
 			best = at.away();
 			out = {Act::Heal, static_cast<std::uint32_t>(i)};
 		}
@@ -355,16 +361,40 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	if (out.act != Act::None) {
 		return out;
 	}
-	return nearest(story, state, kDemolish, Act::Charge, [](const Seen &at, const Vector &) {
+	out = nearest(story, state, kDemolish, Act::Charge, [](const Seen &at, const Vector &) {
 		return at.ahead > 0 && at.away() <= rules::kChargeReach && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp;
 	});
+	if (out.act != Act::None) {
+		return out;
+	}
+	const auto mate = story.teammate == 0 ? state.people.end() : std::ranges::find(state.people, story.teammate, &Person::name);
+	if (mate != state.people.end() && mate->health > 0 && mate->health < 1) {
+		const Seen at = seen(player, mate->position);
+		if (at.away() <= rules::kHealReach && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
+			return {Act::Heal, static_cast<std::uint32_t>(mate - state.people.begin())};
+		}
+	}
+	return {};
 }
 
 void heal(State &state, std::size_t person) {
 	constexpr std::uint32_t kHealedSoFar = 0xCE55F006;  // the game's own count
-	if (person < state.people.size() && state.people[person].health <= 0) {
-		state.people[person].health = rules::kHealed;
-		state.scripts.set(kHealedSoFar, value(state, kHealedSoFar) + 1);
+	if (person >= state.people.size()) {
+		return;
+	}
+	Person &one = state.people[person];
+	if (one.health > 0) {
+		one.health = std::max(one.health, 1.0f);
+		return;
+	}
+	one.health = rules::kHealed;
+	state.scripts.set(kHealedSoFar, value(state, kHealedSoFar) + 1);
+	if ((one.side & kMateSide) == kMateSide) {
+		// Gets up, and the mission is not lost for it.
+		state.mateDown = 0;
+		one.flinch = kRises;
+		one.flinched = 0;
+		one.reels = rules::kRisen;
 	}
 }
 
@@ -444,9 +474,14 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 	player.heldCircle = raw.circle;
 
 	if (player.acting != Act::None) {
+		const float before = player.actingLeft;
 		player.actingLeft -= rules::kStep;
+		const auto passes = [&](float whole, float at) { return before > whole - at && player.actingLeft <= whole - at; };
+		const bool stabs = player.acting == Act::Stab && passes(rules::kStabbing, rules::kStabbed);
 		if (player.health <= 0) {
 			player.acting = Act::None;
+		} else if (stabs || (player.acting == Act::Strike && passes(rules::kStriking, rules::kStrikes))) {
+			hit(story, state, player.actingOn);
 		} else if (player.actingLeft <= 0) {
 			finish(story, state);
 		}
@@ -458,6 +493,9 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 		player.acting = offer.act;
 		player.actingOn = offer.which;
 		player.actingLeft = takes(ground, story, offer);
+		if (offer.act == Act::Heal) {
+			heal(state, offer.which);
+		}
 		if (player.actingLeft <= 0) {
 			finish(story, state);
 		}

@@ -200,7 +200,7 @@ The engine has the view and the steps, not the frame and the rest.
 | On screen: a ring, the times, a distance, rounds, a scale at the left | seen |
 
 In the engine shots go where the view looks, from the eye; binoculars, dying and what is done by hand end it; a grenade in the hands leaves only the first step (ours).
-With two sticks one looks as far as the mouse or stick says, over the times. The scope's frame is the HUD's and not drawn yet.
+With two sticks one looks as far as the mouse or stick says, over the times. The scope's frame is in [ui-hud.md](ui-hud.md).
 
 ## What is ours
 

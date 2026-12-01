@@ -130,7 +130,7 @@ Between the two the mission also fails if the teammate dies (one-off).
 | The player's death, by the script command, fails it. The level leaves memory 7.75 s later, twice. A health of 0 that is written into memory does nothing | confirmed; the last one-off |
 | On screen: within 1 s a message that it has failed and that the player needs to be taken out. The camera is over the body and looks down. From about 2.5 s it gets dark, at about 5.5 s it is black, under the HUD. Then the screen with the results and the worst grade | one-off |
 | The teammate's death is first told as incapacitated; the mission goes on. The level leaves memory 26.75 s after it, twice, so it fails after about 19 s | confirmed for the first time; likely |
-| Setting the teammate's health to 1 after 10 s changes nothing of that, nor does Square held for 6 s beside them. How they are helped up, if at all, is not known | confirmed |
+| Setting the teammate's health to 1 after 10 s changes nothing of that, nor does Square held for 6 s beside them. A tap of Square helps them up: [gameplay-ai.md](gameplay-ai.md) | confirmed |
 | A hostage's death in the second mission sets its primary objective to 2, which is told within a second. The level leaves memory 13.5 s later, twice, so the mission fails about 6 s after the objective | confirmed for the time |
 | With the software renderer it was 14 to 15 s, with the failure told at 7 to 8 s | one-off |
 | A secondary objective that fails, in the third mission, ends nothing in 32 s | confirmed |
@@ -182,8 +182,8 @@ From reading the routines that offer the prompt, and where said from trying it. 
 | What brings it about: the number of blows, the time, or chance | unknown |
 | Stance 3 is not only of the restrained: one man stood in it before anything was pressed. `Mission.restrain` takes it for success, so its result is only good with the objective's | one-off |
 
-In the engine four blows make anyone give up who is on the enemies' side and nobody's task of kind 3, once they are up again; that number, whom it holds for, how far it reaches (18 and 22), that the player is free
-at once after a kill, and that nobody is thrown, are ours. Both prompts are offered to the sides too, as restraining is.
+In the engine four blows make anyone give up who is on the enemies' side and nobody's task of kind 3, once they are up again; that number, whom it holds for, and how far it reaches (18 and 22)
+are ours; what they look like is in [animations.md](animations.md). Both prompts are offered to the sides too, as restraining is.
 
 **Corrected**: that a second press while they lie restrains them (fourth mission) was not seen again, in three people; there too it was probably the blows before.
 

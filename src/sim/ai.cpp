@@ -439,6 +439,10 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 	if (mate.health <= 0) {
 		return;
 	}
+	if (mate.flinch == kRises && mate.reels > 0) {
+		mind.going = false;
+		return;
+	}
 	mind.wait = std::max(mind.wait - rules::kStep, 0.0f);
 	for (const Shot &shot : theirs) {
 		if (shot.who == kThePlayer || shot.who == who) {

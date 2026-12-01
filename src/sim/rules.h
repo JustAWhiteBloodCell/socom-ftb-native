@@ -154,9 +154,9 @@ inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside wi
 inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
 inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
 // gameplay-missions.md
-inline constexpr float kStabReach = 18, kStabbing = 0.25f, kStrikeReach = 22, kStriking = 0.9f, kStruck = 1.6f;  // the reaches are ours, within what was seen
+inline constexpr float kStabReach = 18, kStabbing = 3.4f, kStabbed = 0.25f, kStrikeReach = 22, kStriking = 1.7f, kStrikes = 0.05f, kStruck = 1.6f;  // the reaches are ours, within what was seen
 inline constexpr std::uint8_t kBlowsToGiveUp = 4;  // ours: what makes them is not known
-inline constexpr float kHealReach = 25, kHealed = 0.75f;  // docs/re/gameplay-missions.md
+inline constexpr float kHealReach = 25, kHealed = 0.75f, kHealing = 4, kRisen = 6.2f;  // docs/re/gameplay-missions.md
 inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kRestraining = 2.8f;
 inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
 inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
@@ -175,6 +175,8 @@ inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp
 
 // Grenades.
 inline constexpr float kBlownAway = 95, kBlownUp = 46;
+// Those struck: how long they lie, how long getting up takes, and how fast they turn in the air.
+inline constexpr float kThrownLies = 0.36f, kGettingUp = 1.8f, kThrownTurns = 2;
 inline constexpr float kDrop = 98, kFuse = 2.55f, kFuseMore = 0.05f, kLeastBlast = 0.01f;
 struct Throw {
 	float held, speed;

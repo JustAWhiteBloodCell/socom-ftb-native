@@ -42,8 +42,8 @@ public:
 	[[nodiscard]] Posed posed(const sim::Player &player) const;
 	// So far, from 0 to 1, from how another of the same asset stands.
 	[[nodiscard]] Posed posed(const sim::Player &player, const Character &from, float share) const;
-	// With a clip by its number, so long after it began, from how they stand now, and back to that if it is over in so long.
-	[[nodiscard]] Posed after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left = std::nullopt) const;
+	// With a clip by its number, so long after it began, from how they stand now or the end of the clip before, and back to how they stand if it is over in so long.
+	[[nodiscard]] Posed after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left = std::nullopt, std::uint32_t before = 0) const;
 	const assets::Asset &asset() const { return asset_; }
 
 	// The end of the barrel of what is held, and which way it points. Nothing without a weapon.

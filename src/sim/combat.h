@@ -69,6 +69,10 @@ inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 39
 
 // Blown through the air by what went off, the way they face or not, and then on the ground.
 inline constexpr std::array<std::uint16_t, 2> kBlown{122, 125}, kBlownDown{123, 126};
+// Who is stabbed, and who is helped up.
+inline constexpr std::uint16_t kStabbedDown = 266, kRises = 323;
+// And up again, for those who live.
+inline constexpr std::uint16_t kGetsUp = 127;
 
 // Those that hits on heads and limbs have people do who stand.
 inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
@@ -76,6 +80,9 @@ inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 // Filling a magazine, standing and crouching.
 inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
 inline constexpr std::uint16_t kCowers = 292;
+// Someone who lives is struck from there: through the air and backwards, and up again. docs/re/animations.md
+void throwBack(Person &person, const Vector &from);
+
 // Whether smoke hangs between two places.
 [[nodiscard]] bool throughSmoke(const State &state, const Vector &from, const Vector &to);
 

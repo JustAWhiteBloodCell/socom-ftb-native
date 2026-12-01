@@ -128,4 +128,4 @@ Eighth mission, three people, the list of the clips (200 of an object) and the p
 | The one struck goes through the air at once, with 125, for 0.4 to 0.8 s and 28 to 53 away, at first as fast as by a blast ([weapons.md](weapons.md)), most of them turning meanwhile; then 126, and 127 to get up, with the stance 16 | one-off, 6 of 6, 4 of them repeats |
 | Enemies with whom the player is within reach play 223 too, time and again (tasks of kind 13) | one-off |
 
-In the engine the player plays 222 and 223 while the simulation has them at it, 0.25 and 0.9 s, which is too short for both; nothing else of this is done.
+In the engine so: the player is put where the one stabbed is and faces as they do, when it takes effect; a blow takes effect at once, and the one struck flies, lies for 0.36 s and gets up for 1.8, turning 2 a second (ours) in the air. The player can do nothing else for 3.4 and 1.7 s. Each of these clips goes on from the last. What is left of it is that enemies strike too.
