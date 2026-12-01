@@ -28,6 +28,33 @@ void check(bool ok, const std::string &what) {
 
 bool close(float a, float b, float by = 1e-2f) { return std::abs(a - b) < by; }
 
+void testOver() {
+	sim::Player player;
+	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}); };
+	check(over(0, -30) == 0, "nothing over going");
+	player.gun.reload = 1;
+	check(over(0, -30) == 135 && over(9, 0) == 135 && over(0, 0) == 0, "reloading while going");
+	check(Character::choose(player, {0, -30}).number == 12, "over what is played anyway");
+	player.second = true;
+	check(over(0, -30) == 140, "of the second weapon");
+	player.gun.reload = 0;
+	player.threw = 1;
+	check(over(0, -30) == 143, "throwing");
+	player.threw = 0;
+	player.swap = 1;
+	check(over(0, -30) == 170, "changing weapons");
+	player.stance = sim::Stance::Crouching;
+	check(over(0, -30) == 170, "crouching too");
+	player.change = 0.1f;
+	check(over(0, -30) == 0, "not while the stance changes");
+	player.change = 0;
+	player.stance = sim::Stance::Prone;
+	check(over(0, -30) == 0, "nor crawling");
+	player.stance = sim::Stance::Standing;
+	player.health = 0;
+	check(over(0, -30) == 0, "nor dead");
+}
+
 void testChoose() {
 	sim::Player player;
 	const auto number = [&](float right, float back) { return Character::choose(player, {right, back}).number; };
@@ -340,6 +367,7 @@ void testOverlay() {
 }  // namespace
 
 int main() {
+	testOver();
 	testChoose();
 	testStanding();
 	testCarried();

@@ -659,6 +659,9 @@ void testMotion() {
 	check(close(middle.nodes[2].turn[2], std::sin(0.3926991f)) && close(middle.nodes[2].turn[3], std::cos(0.3926991f)) && close(middle.nodes[2].position[1], 4),
 		  "fade: halfway");
 	check(!middle.nodes[3].moved && middle.nodes[4].moved && middle.nodes[4].turn[0] == half, "fade: a bone that only one moves");
+	const auto above = convert::over(a, b, 0.5f);
+	check(close(above.nodes[2].turn[2], std::sin(0.3926991f)) && above.nodes[3].moved && above.nodes[4].moved, "over: only what the second moves");
+	check(convert::over(a, {}, 1).nodes.size() == a.nodes.size() && convert::over({}, b, 1).nodes.empty() && convert::over(a, b, 0).nodes[2].position[1] == 0, "over: nothing");
 	check(convert::fade({}, b, 0.5f).nodes[2].position[1] == 8 && convert::fade(a, {}, 0.5f).nodes.empty(), "fade: from and to nothing");
 }
 

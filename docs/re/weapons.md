@@ -54,7 +54,8 @@ other words did nothing to the damage (one-off).
 | Where along the reticle's line a shot starts, and whether what stands beside the player's weapon stops it | unknown |
 
 **Animations** (two short runs, `watch` scripts not kept, so one-off): while one stands still, reloading plays clip 128 crouching and 129 standing, changing weapons 191 crouching, and throwing 157 crouching, by the numbers of
-[animations.md](animations.md). In the reload all 20 bones of the player were in the pose of the clip (within 0.01 at two times). The clips last 1.9, 1.6, 1.0 and 0.4 s, which for the first and third is as long as was measured for the action.
+[animations.md](animations.md). Who goes, standing or crouching, has another clip over those of going, in a slot of its own whose weight is 0: 135 to reload, 143 to throw and 170 to change weapons, which move only the bones of the upper body
+(one-off for each; how the weight is meant is unknown). Prone, going, throwing is 160 as at rest; at rest a tapped throw is 159 standing and 160 prone (one-off). In the reload all 20 bones of the player were in the pose of the clip (within 0.01 at two times). The clips last 1.9, 1.6, 1.0 and 0.4 s, which for the first and third is as long as was measured for the action.
 Those of other stances and of the shotgun are by their names (guess): 136, 137 to 139, 142, 158. 190, by its name one of changing rifles, took the player out of the picture here and is not used. How they are mixed with walking was not watched; firing changed no clip.
 
 **Modes**: left on the pad for up to 0.3 s changes to the other way of firing, when it is let go of; for 0.4 s and more it does not, and the

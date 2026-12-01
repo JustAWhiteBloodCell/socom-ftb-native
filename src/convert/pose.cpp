@@ -192,6 +192,19 @@ LocalPose fade(const LocalPose &from, const LocalPose &to, float share) {
 	return out;
 }
 
+LocalPose over(const LocalPose &first, const LocalPose &second, float share) {
+	LocalPose out = first;
+	for (std::size_t i = 0; i < std::min(first.nodes.size(), second.nodes.size()); ++i) {
+		if (second.nodes[i].moved) {
+			out.nodes[i] = faded(first.nodes[i], second.nodes[i], share);
+		}
+	}
+	if (second.weapon.moved) {
+		out.weapon = faded(first.weapon, second.weapon, share);
+	}
+	return out;
+}
+
 std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose) {
 	const Posed nodes = poseNodes(skeleton, pose);
 	std::vector<Matrix> out;

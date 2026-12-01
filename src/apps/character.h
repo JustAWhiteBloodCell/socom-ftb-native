@@ -18,6 +18,8 @@ public:
 		bool operator==(const Choice &) const = default;
 	};
 	[[nodiscard]] static Choice choose(const sim::Player &player, const std::array<float, 2> &aim);
+	// The clip of the upper body that is played over that, or 0: of who reloads, throws or changes weapons while they go.
+	[[nodiscard]] static std::uint32_t chooseOver(const sim::Player &player, const std::array<float, 2> &aim);
 
 	// What the card poses an asset with: the matrices for its unposed vertices, and where all of it is moved to after them.
 	struct Posed {
@@ -50,6 +52,15 @@ private:
 	assets::Asset asset_;
 	std::vector<convert::Motion> motions_;  // of each piece
 	std::optional<std::uint32_t> only_;
+	// What is played over it.
+	struct Over {
+		std::uint32_t number = 0;
+		std::size_t clip = 0;
+		float since = 0, share = 0;
+		bool ends = false;
+	};
+	[[nodiscard]] convert::LocalPose shown(std::size_t piece) const;
+	Over over_;
 	std::optional<Choice> playing_;
 	std::optional<std::pair<std::size_t, sim::Vector>> barrel_;  // of which piece, and where on it
 };

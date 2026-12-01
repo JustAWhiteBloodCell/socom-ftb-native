@@ -47,6 +47,9 @@ struct LocalPose {
 // Between two poses of one skeleton: share 0 is the first. A node that only one of them moves is as in the second.
 [[nodiscard]] LocalPose fade(const LocalPose &from, const LocalPose &to, float share);
 
+// What a second pose moves in place of that of the first, by a share. docs/re/animations.md
+[[nodiscard]] LocalPose over(const LocalPose &first, const LocalPose &second, float share);
+
 [[nodiscard]] std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose);
 
 // Where the nodes of a skeleton are, in the space of the first one's parent.

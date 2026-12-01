@@ -46,6 +46,13 @@ Character::Character(assets::Library &library, assets::Asset asset, std::optiona
 	}
 }
 
+std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<float, 2> &aim) {
+	if (player.health <= 0 || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
+		return 0;
+	}
+	return player.gun.reload > 0 ? (player.second ? 140 : 135) : player.threw > 0 ? 143 : player.swap > 0 ? 170 : 0;
+}
+
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
 	if (player.health <= 0) {
 		return {player.death != 0 ? player.death : kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
@@ -57,7 +64,6 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	}
 	const Numbers &numbers = kNumbers[stance];
 	if (aim[0] == 0 && aim[1] == 0) {
-		// The game plays these on one who moves too, but how they are mixed then is not known.
 		if (player.gun.reload > 0) {
 			return {(player.second ? kReloadsSecond : kReloads)[stance], false, 0};
 		}
@@ -87,6 +93,20 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 		}
 		playing_ = choice;
 	}
+	// Fades in and out as clips do. One that is begun before another is out takes its place.
+	const std::uint32_t wanted = only_ ? 0 : chooseOver(player, aim);
+	if (wanted != 0 && wanted != over_.number) {
+		if (const auto clip = library_->clipOf(wanted)) {
+			over_ = {wanted, *clip, 0, over_.share, false};
+		}
+	}
+	over_.ends = wanted == 0 && over_.number != 0;
+	over_.since += seconds;
+	const float fade = over_.number != 0 ? std::max(animations.clips[over_.clip].fade, seconds) : 1;
+	over_.share = std::clamp(over_.share + (over_.ends ? -seconds : seconds) / fade, 0.0f, over_.number != 0 ? 1.0f : 0.0f);
+	if (over_.ends && over_.share <= 0) {
+		over_ = {};
+	}
 	const auto length = [](const std::array<float, 2> &v) { return std::hypot(v[0], v[1]); };
 	const float off = std::max(std::abs(player.velocity[0] - aim[0]), std::abs(player.velocity[1] - aim[1]));
 	for (std::size_t i = 0; i < motions_.size(); ++i) {
@@ -94,6 +114,14 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 			convert::step(animations, *asset_.pieces[i].skeleton, motions_[i], {length(player.velocity), length(aim), off}, seconds);
 		}
 	}
+}
+
+convert::LocalPose Character::shown(std::size_t piece) const {
+	const convert::LocalPose &first = motions_[piece].shown;
+	if (over_.share <= 0 || !asset_.pieces[piece].skeleton) {
+		return first;
+	}
+	return convert::over(first, convert::after(library_->animations(), *asset_.pieces[piece].skeleton, {}, over_.clip, over_.since), over_.share);
 }
 
 Character::Posed Character::standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player, std::vector<convert::Matrix> carried) {
@@ -115,7 +143,7 @@ std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) co
 	if (!barrel_) {
 		return std::nullopt;
 	}
-	const convert::Matrix place = formats::node::multiply(assets::carriedPlaces(asset_, motions_.front().shown)[barrel_->first], turned(player.yaw));
+	const convert::Matrix place = formats::node::multiply(assets::carriedPlaces(asset_, shown(0))[barrel_->first], turned(player.yaw));
 	const sim::Vector &p = barrel_->second;
 	Muzzle out;
 	for (std::size_t axis = 0; axis < 3; ++axis) {
@@ -128,9 +156,9 @@ std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) co
 Character::Posed Character::posed(const sim::Player &player) const {
 	std::vector<std::vector<convert::Matrix>> bones;
 	for (std::size_t i = 0; i < motions_.size(); ++i) {
-		bones.push_back(asset_.pieces[i].skeleton ? convert::matrices(*asset_.pieces[i].skeleton, motions_[i].shown) : std::vector<convert::Matrix>{});
+		bones.push_back(asset_.pieces[i].skeleton ? convert::matrices(*asset_.pieces[i].skeleton, shown(i)) : std::vector<convert::Matrix>{});
 	}
-	return standing(asset_, std::move(bones), player, motions_.empty() ? std::vector<convert::Matrix>{} : assets::carriedPlaces(asset_, motions_.front().shown));
+	return standing(asset_, std::move(bones), player, motions_.empty() ? std::vector<convert::Matrix>{} : assets::carriedPlaces(asset_, shown(0)));
 }
 
 Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left) const {
