@@ -198,6 +198,8 @@ private:
 
 	bool dynamic_ = false;
 
+	// What scripts have people say. Without the sounds of the disc there is nothing.
+	std::map<std::uint32_t, formats::Line> lines(const formats::Program &program, const std::string &global);
 	Library(std::unique_ptr<vfs::Tree> tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
 	// What the ACTN entries of the same directory hide. One that cannot be read is left out and counted in refused.
 	[[nodiscard]] std::set<std::uint32_t> hiddenAtStart(const std::string &file, std::map<std::string, int> &refused);

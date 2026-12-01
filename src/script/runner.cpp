@@ -184,11 +184,13 @@ private:
 		}
 		default:
 			machine_.self = thread_.self;
+			machine_.pause = 0;
 			if (machine_.run(state_, script_, c) == Machine::Done::NotYet) {
 				thread_.at = here;
 				return false;
 			}
-			return true;
+			thread_.wait = std::min(machine_.pause, kLongestWait);
+			return thread_.wait == 0;
 		}
 	}
 

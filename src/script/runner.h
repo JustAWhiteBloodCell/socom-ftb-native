@@ -47,6 +47,7 @@ public:
 	Machine &operator=(const Machine &) = delete;
 	virtual ~Machine() = default;
 
+	std::uint32_t pause = 0;  // steps that the block waits after what was run
 	std::uint32_t self = 0;  // the variable that the script runs for whose command it is, or 0
 
 	virtual Done run(State &state, const formats::Script &script, const Command &command) = 0;

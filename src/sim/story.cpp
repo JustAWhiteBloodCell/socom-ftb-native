@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "formats/names.h"
+#include "sim/combat.h"
 #include "sim/action.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -92,6 +93,10 @@ public:
 				std::uint32_t &side = state_->people[*who - 1].side;
 				side = operand(command, 2) == kClear ? side & ~operand(command, 1) : side | operand(command, 1);
 			}
+			return Done::Yes;
+		}
+		if (command.is(Op::Say)) {
+			say(script, command);
 			return Done::Yes;
 		}
 		if (command.is(Op::State) && operand(command, 1) == kSurrendered) {
@@ -272,6 +277,31 @@ private:
 			there(script.objects[object]);
 		}
 		hear(out);
+	}
+
+	// docs/re/gameplay-script.md: one of some lines, that the script may wait for.
+	void say(const Script &script, const Command &command) {
+		constexpr std::uint32_t kWaits = 1, kRadio = 4;
+		const std::uint32_t flags = operand(command, 1);
+		const std::vector<std::uint32_t> names = formats::linesOf(script, command);
+		const auto who = target(script, operand(command, 3), operand(command, 4));
+		const Person *person = who && *who != 0 ? &state_->people[*who - 1] : nullptr;
+		const bool there = who && (person != nullptr ? person->health > 0 && !person->asleep : state_->player.health > 0);
+		if (names.empty() || ((flags & kRadio) == 0 && !there)) {
+			return;
+		}
+		const std::size_t place = names.size() == 1 ? 0 : std::min(static_cast<std::size_t>(chance(state_->random) * static_cast<float>(names.size())), names.size() - 1);
+		const auto line = story_->program.lines.find(names[place]);
+		if (line == story_->program.lines.end()) {
+			++(*skipped_)[command.number];
+			return;
+		}
+		Sounded out{line->second.sound, false, {}};
+		if ((flags & kRadio) == 0) {
+			out.at = person != nullptr ? person->position : state_->player.position;
+		}
+		hear(out);
+		pause = (flags & kWaits) != 0 ? static_cast<std::uint32_t>(std::ceil(line->second.seconds / rules::kStep)) : 0;
 	}
 
 	bool fades(const Script &script, const Command &command) {

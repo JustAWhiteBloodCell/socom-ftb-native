@@ -115,6 +115,24 @@ records, so the starting values (32 entries, 395 records, tags 09, 0B and 8B; co
 | The scripts of a mission run all the time: the code of the mission and level entries is read every frame | confirmed, in PPSSPP |
 | Blocks of one animation run side by side | one-off, trace |
 
+## What people say (98)
+
+`tools/harness/watch_gameplay_speech.py`, 6 of 6 claims, with lines of the first mission in a program of ours. On the disc 2,021 uses, 1,965 different ones.
+
+Operands: 0, flags and a count, 0, the target, then a symbol of the script in every half word, the low one first: names of sounds of the [list](sound-list.md).
+
+| Finding | Confidence |
+|---|---|
+| Bits 8 and 16 on of the second operand are the same, twice the number of lines | confirmed static |
+| 1,891 of the 1,965 name sounds of the list only, streams or sounds of three voices | confirmed static |
+| Bit 1: the script goes on when the line is over, 0.04 to 0.07 s after its length by the file. Without it at once | confirmed, six lines |
+| Bit 4: it is said whether there is a target or not. Without it somebody has to be there: the teammate says it, a number of nobody not. Nor did an enemy that sleeps, far off | confirmed; the enemy one-off. That with 4 it comes over the radio is a guess |
+| Of several lines one is said, by chance | confirmed, four lines 12 times |
+| Of a sound of three voices the third was said, 3 of 3. It is not by the variable `gv_Sidekick`, set to 0, 1 and 2 | one-off |
+| Bit 20 of 2,021, all; bits 0 and 4 with it in 1,973 | confirmed static |
+
+Scripts take a variable for themselves before and give it back after, so that one speaks at a time (read).
+
 ## Parameter 7 of characters
 
 `PARAM` asks for it 39 times on the disc and sets it 46 times. `tools/harness/watch_gameplay_mission_alert.py`, 3 of 3 claims in the eighth mission.

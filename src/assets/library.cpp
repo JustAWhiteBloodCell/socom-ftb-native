@@ -6,7 +6,10 @@
 
 #include "formats/bytes.h"
 #include "formats/actions.h"
+#include "formats/names.h"
 #include "formats/parts.h"
+#include "formats/sound_stream.h"
+#include "formats/zar.h"
 
 namespace socom::assets {
 
@@ -463,6 +466,22 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	return Population{std::move(*people), std::move(*regions)};
 }
 
+namespace {
+
+// The stream that is heard as a sound. Of those in three voices the last, the one that was: what chooses is not known.
+std::optional<std::uint32_t> spoken(const formats::SoundList &list, std::uint32_t name) {
+	const auto found = list.find(name);
+	if (found == list.end()) {
+		return std::nullopt;
+	}
+	if (found->second.kind == formats::ListedSound::Kind::Choice && !found->second.choices.empty()) {
+		return list.contains(found->second.choices.back()) ? std::optional(found->second.choices.back()) : std::nullopt;
+	}
+	return name;
+}
+
+}  // namespace
+
 std::expected<Library::Scripts, Error> Library::scripts(const std::string &level) {
 	const auto own = missionFiles(level);
 	if (!own) {
@@ -517,6 +536,59 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			out.variables.insert(out.variables.end(), variables->begin(), variables->end());
 		}
 	}
+	out.program.lines = lines(out.program, own->global);
+	return out;
+}
+
+std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &program, const std::string &global) {
+	std::map<std::uint32_t, formats::Line> out;
+	for (const formats::Script &script : program.scripts) {
+		for (const formats::Block &block : script.blocks) {
+			for (const formats::Command &command : block.commands) {
+				if (command.is(formats::Op::Say)) {
+					for (const std::uint32_t name : formats::linesOf(script, command)) {
+						out.try_emplace(name);
+					}
+				}
+			}
+		}
+	}
+	const auto entries = out.empty() ? std::unexpected(Error{}) : ofType(global, "ZSND");
+	const auto list = entries && !entries->empty() ? formats::parseSoundList(entries->front()) : std::unexpected(Error{});
+	std::map<std::uint32_t, float> seconds;  // of files
+	for (const char *path : {"PSP_GAME/USRDIR/RUN/SOUNDS/VAGSTORE.ZAR", "PSP_GAME/USRDIR/RUN/SOUNDS/VAGS_ENG.ZAR"}) {
+		const vfs::Entry *file = list ? tree_->find(path) : nullptr;
+		if (file == nullptr) {
+			continue;
+		}
+		formats::FileSource source(*tree_, *file);
+		const auto archive = formats::Zar::open(source);
+		std::set<std::uint32_t> wanted;
+		for (const auto &[name, line] : out) {
+			const auto sound = spoken(*list, name);
+			if (const auto found = sound ? list->find(*sound) : list->end(); found != list->end()) {
+				wanted.insert(found->second.file);
+			}
+		}
+		for (const formats::ZarEntry &entry : archive ? archive->entries() : std::vector<formats::ZarEntry>{}) {
+			const std::uint32_t name = formats::nameHash(entry.name);
+			if (wanted.contains(name) && !seconds.contains(name)) {
+				if (const auto stream = formats::parseSoundStream(source, entry.offset, entry.size)) {
+					const std::uint64_t samples = stream->frames * formats::SoundStream::kFrameSamples;
+					seconds[name] = static_cast<float>(samples - std::min<std::uint64_t>(stream->skipped, samples)) / static_cast<float>(stream->rate);
+				}
+			}
+		}
+	}
+	std::erase_if(out, [&](auto &one) {
+		const auto sound = list ? spoken(*list, one.first) : std::nullopt;
+		if (!sound) {
+			return true;
+		}
+		const auto time = seconds.find(list->at(*sound).file);
+		one.second = {*sound, time == seconds.end() ? 0 : time->second};
+		return false;
+	});
 	return out;
 }
 

@@ -194,4 +194,17 @@ std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parse
 	return out;
 }
 
+std::vector<std::uint32_t> linesOf(const Script &script, const Command &command) {
+	constexpr std::size_t kFirst = 5;
+	const std::size_t count = command.operands.size() < kFirst ? 0 : (command.operands[1] >> 16 & 0xFF) / 2;
+	std::vector<std::uint32_t> out;
+	for (std::size_t i = 0; i < count && kFirst + i / 2 < command.operands.size(); ++i) {
+		const std::uint32_t symbol = command.operands[kFirst + i / 2] >> 16 * (i % 2) & 0xFFFF;
+		if (symbol < script.symbols.size() && script.symbols[symbol] != 0) {
+			out.push_back(script.symbols[symbol]);
+		}
+	}
+	return out;
+}
+
 }  // namespace socom::formats

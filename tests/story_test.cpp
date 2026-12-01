@@ -781,12 +781,72 @@ void testSounds() {
 	check(run(many).size() == sim::kMostSounded, "no more than so many");
 }
 
+void testSays() {
+	constexpr std::uint32_t kPlaces = 5, kWaits = 1, kRadio = 4;
+	const auto say = [](std::uint32_t flags, const Words &lines) {
+		const auto twice = static_cast<std::uint32_t>(2 * lines.size());
+		Words halves((lines.size() + 1) / 2);
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			halves[i / 2] |= lines[i] << 16 * (i % 2);
+		}
+		return made(Op::Say, Words{0, twice << 16 | twice << 8 | 0x20 | flags, 0, 9u << 16 | 1, 0xFFFFFFFF} + halves);
+	};
+	struct Run {
+		std::vector<sim::Sounded> heard;
+		int steps = 0;  // until the script went on
+		sim::Skipped skipped;
+	};
+	const auto run = [&](const Code &code, const std::function<void(sim::State &)> &change = {}, std::uint64_t random = 1) {
+		sim::Story story = plot();
+		story.program.scripts[0].blocks = {{10, true, code + set(3, 1)}};
+		story.program.scripts[0].symbols[9] = formats::nameHash("guard");
+		story.program.lines = {{105, {205, 1}}, {106, {206, 2}}, {107, {207, 0}}};
+		sim::State state;
+		state.random = random;
+		state.people = {someone("guard")};
+		state.people[0].position = {5, 6, 7};
+		state.people[0].asleep = false;
+		if (change) {
+			change(state);
+		}
+		sim::begin(story, state);
+		Run out;
+		for (; out.steps < 300 && sim::value(state, 103) != 1; ++out.steps) {
+			sim::step(story, state, out.skipped, nullptr, &out.heard);
+		}
+		return out;
+	};
+	const auto near = [](int steps, int wanted) { return std::abs(steps - wanted) <= 2; };
+	const Run radio = run(say(kRadio | kWaits, {kPlaces}));
+	check(radio.heard == std::vector<sim::Sounded>{{205, false, {}}} && near(radio.steps, 60), "waits until it is said");
+	check(near(run(say(kRadio, {kPlaces})).steps, 1), "or does not");
+	const Run there = run(say(kWaits, {kPlaces}));
+	check(there.heard == std::vector<sim::Sounded>{{205, false, sim::Vector{5, 6, 7}}} && near(there.steps, 60), "by someone");
+	for (const auto &gone : std::vector<std::function<void(sim::State &)>>{[](sim::State &s) { s.people[0].health = 0; }, [](sim::State &s) { s.people[0].asleep = true; }, [](sim::State &s) { s.people.clear(); }}) {
+		const Run quiet = run(say(kWaits, {kPlaces}), gone);
+		check(quiet.heard.empty() && near(quiet.steps, 1), "who cannot");
+		check(run(say(kRadio | kWaits, {kPlaces}), gone).heard.size() == 1, "unless by radio");
+	}
+	std::set<std::uint32_t> picked;
+	for (std::uint64_t random = 1; random < 40; ++random) {
+		const Run one = run(say(kRadio | kWaits, {kPlaces, kPlaces + 1, kPlaces + 2}), {}, random * 0x9E3779B97F4A7C15);
+		check(one.heard.size() == 1 && near(one.steps, one.heard.empty() || one.heard[0].name == 207 ? 1 : one.heard[0].name == 205 ? 60 : 120), "one of them, for its time");
+		picked.insert(one.heard.empty() ? 0 : one.heard[0].name);
+	}
+	check(picked == std::set<std::uint32_t>{205, 206, 207}, "by chance");
+	const Run unknown = run(say(kRadio | kWaits, {1}));
+	check(unknown.heard.empty() && unknown.skipped.at(0x98) == 1 && near(unknown.steps, 1), "a line that is not there");
+	const Code cut = made(Op::Say, {0, 0xFF0000 | kRadio, 0, 1, 0, 0xFFFFFFFF});
+	check(run(cut).heard.empty() && run(made(Op::Say, {0, 0x20220})).heard.empty() && run(made(Op::Say)).heard.empty(), "odd operands");
+}
+
 }  // namespace
 
 int main() {
 	testSounds();
 	testEarning();
 	testCharacters();
+	testSays();
 	testTold();
 	testObjectives();
 	testEarned();

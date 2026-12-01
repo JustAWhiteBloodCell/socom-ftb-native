@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <map>
 #include <span>
 #include <utility>
 #include <vector>
@@ -18,7 +19,7 @@ using disc::ErrorCode;
 enum class Op : std::uint16_t {
 	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10,
 	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
-	Region = 0x5A, Message = 0x3C, Mark = 0xA9, Valve = 0x63, Debug = 0x7E, Active = 0x14, FromTo = 0x19, InState = 0x87, InView = 0x88, Parameter = 0x8E, InRegion = 0x92, State = 0x9A, Team = 0x9C,
+	Region = 0x5A, Message = 0x3C, Mark = 0xA9, Valve = 0x63, Debug = 0x7E, Active = 0x14, FromTo = 0x19, InState = 0x87, InView = 0x88, Parameter = 0x8E, InRegion = 0x92, Say = 0x98, State = 0x9A, Team = 0x9C,
 };
 
 struct Command {
@@ -45,9 +46,19 @@ struct Script {
 	std::vector<std::uint32_t> objects = {};  // hashes, which operands number too; 0 for none
 };
 
+// What Say names: which sound of the list that is, and how long it takes.
+struct Line {
+	std::uint32_t sound = 0;
+	float seconds = 0;
+};
+
 struct Program {
 	std::vector<Script> scripts;
+	std::map<std::uint32_t, Line> lines = {};  // by the names in the scripts. Not of the entry
 };
+
+// The names that the scripts' Say have, as places among the symbols of a script.
+[[nodiscard]] std::vector<std::uint32_t> linesOf(const Script &script, const Command &command);
 
 [[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
 
