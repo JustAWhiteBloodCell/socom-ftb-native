@@ -167,6 +167,20 @@ From reading the routines that offer the prompt, and where said from trying it. 
 | A charge is another case: the crosshair's object must have one to take, and be nearer than 19.9 (the square below 396) in space. It has nothing to do with the variable | likely. This explains why only some hits nearer than 40 had a prompt, below |
 | Variables: 0 to be used, 1 done, 2 not used in this run, 3 not yet (above), 4 not in this mission | 0, 1 and 3 confirmed in the fifth mission; 2 and 4 likely |
 
+### Beside someone armed
+
+`tools/harness/watch_gameplay_mission_armed.py`, 2 of 2 claims, at the starts of the eighth and the thirteenth mission, with everyone else dead.
+
+| Finding | Confidence |
+|---|---|
+| Someone who has not noticed the player, from about 11: action 40, and Square has them dead 0.2 to 0.3 s later. The player is held to them for about 3.4 s | confirmed for two people, twice; the last one-off |
+| Someone who has had the player beside them for 4 s: action 100. Square strikes them down (stance 16) 0.8 to 1.2 s after the press, for 1.4 to 1.7 s, and takes no health | confirmed for three people; in one run of three one of them was missed |
+| More presses in that time: 100 is offered again, and strikes again. **Nobody was restrained by that**, three people of three; 80 was never offered | one-off per person, against what the fourth mission's capture seemed to show |
+| The man of the thirteenth mission's capture: 100 was pressed four times and missed four times. In that mission's own script he is restrained | one-off; how is not settled |
+| One man was restrained (stance 3) 1.6 s after a single press of 100, without stance 16 | one-off, not seen again |
+
+So when someone armed is restrained and not struck is not known. What was put down to a second press (the fourth mission) may have been another condition.
+
 ## The sixth mission, as played (the dam)
 
 Seven objectives are active from the start and can be done; the extraction can not.
