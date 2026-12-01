@@ -164,7 +164,7 @@ alarms (read, in three directories). `tools/harness/watch_gameplay_counts.py`, 6
 | It runs when someone is killed or alerted: an enemy adds 1 to E8F1E554 and to F5D05373, one whose side has both bits to BD0EB44E, one who notices the player to EDBE53B4 and 1579EA49 | confirmed |
 | Once for all that happens in a frame: six killed 34 ms apart are six, six at once are one | confirmed |
 | Those whom scripts kill at the start are counted: four, of five | one-off |
-| When the bits of all are set. With all 23 enemies of the line-up dead none was | one-off |
+| When the bits of all are set. With everyone from the fifteenth on dead, 37 at that start, none was | one-off |
 
 In the engine alerted is who has been alarmed for the first time; the bits of all are never set, as when they are is unknown.
 
