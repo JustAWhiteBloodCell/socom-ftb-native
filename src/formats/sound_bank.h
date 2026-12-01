@@ -38,6 +38,7 @@ struct SoundGrain {
 
 struct BankSound {
 	std::string name;  // with its first character, as ".SLIDE". Empty in a bank without names
+	std::uint32_t hash = 0;  // of its name; of a bank without names the list of sounds has it
 	std::uint8_t volume = 0, group = 0;
 	std::int16_t pan = 0;
 	std::vector<SoundGrain> grains;

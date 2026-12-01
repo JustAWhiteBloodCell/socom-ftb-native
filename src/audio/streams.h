@@ -24,6 +24,7 @@ public:
 	void mix(std::span<float> out);
 
 	[[nodiscard]] std::size_t playing() const { return playing_.size(); }
+	[[nodiscard]] bool playing(std::uint32_t tag) const;
 	// Frames that could not be read or decoded, which were silent.
 	[[nodiscard]] std::uint32_t problems() const { return problems_; }
 

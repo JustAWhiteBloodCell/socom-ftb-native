@@ -5,6 +5,7 @@
 #include <map>
 
 #include "formats/bytes.h"
+#include "formats/names.h"
 
 namespace socom::formats {
 
@@ -245,6 +246,7 @@ std::expected<SoundBank, Error> parseSoundBank(std::span<const std::byte> bytes)
 				return std::unexpected(corrupt("a name of no sound"));
 			}
 			reader.bank.sounds[index].name = name;
+			reader.bank.sounds[index].hash = nameHash(name);
 		}
 	}
 	return std::move(reader.bank);

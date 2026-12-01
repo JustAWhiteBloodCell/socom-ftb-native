@@ -550,6 +550,7 @@ void testStreams() {
 	MemorySource other(streamOf(6, 2, 100, std::pair{2 * 2048u, 5 * 2048u - 1}));
 	playing(streams, other);
 	check(frames(streams, 3)[2] == 4, "over each other");
+	check(streams.playing(0u) && !streams.playing(7u), "by their tags");
 	streams.fade(4096);
 	const auto fading = frames(streams, 3);
 	check(fading[0] < 6 && fading[0] > 0 && fading[2] == 0 && streams.playing() == 0, "fades");
@@ -696,6 +697,61 @@ void testMissionLists() {
 	check(!formats::parseReloadSounds(std::span(arms).first(0x2C0)), "cut off");
 }
 
+// Which sound of a bank is which, and what people say.
+void testPlaces() {
+	const auto word = [](Bytes &out, std::size_t at, std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	Bytes list(0x60 + 0x70);
+	word(list, 8, 0x60);
+	word(list, 0x60, 0x70);  // one bank
+	word(list, 0x64, 0x74);
+	word(list, 0x70, 0x78);
+	word(list, 0x78, 0x90);  // of two sounds
+	word(list, 0x7C, 0x98);
+	word(list, 0x88, 77);
+	word(list, 0x90, 0xA0);
+	word(list, 0x94, 0xB0);
+	word(list, 0xA0, 11);
+	word(list, 0xAC, 4);
+	word(list, 0xB0, 12);
+	word(list, 0xBC, 2);
+	const auto banks = formats::parseBankSounds(list);
+	check(banks && banks->size() == 1 && banks->at(77) == std::map<std::uint32_t, std::uint32_t>{{4, 11}, {2, 12}}, "places of sounds");
+	for (std::size_t size = 0; size < 0xC0; ++size) {
+		check(!formats::parseBankSounds(std::span(list).first(size)), "cut off at " + std::to_string(size));
+	}
+	std::mt19937 random(4);
+	for (int i = 0; i < 4000; ++i) {
+		Bytes changed = list;
+		changed[random() % changed.size()] = static_cast<std::byte>(random());
+		(void)formats::parseBankSounds(changed);
+	}
+
+	Bytes people(0x40 + 0x4D4);
+	word(people, 0x24, 0x30);
+	word(people, 0x28, 0x34);
+	word(people, 0x30, 0x40);
+	word(people, 0x40, 5);
+	word(people, 0x40 + 0xC4, 99);
+	const auto voices = formats::parseVoices(people);
+	check(voices && voices->size() == 1 && voices->at(5).death() == 99, "what they say");
+	for (std::size_t size = 0; size < people.size(); ++size) {
+		check(!formats::parseVoices(std::span(people).first(size)), "cut off");
+	}
+	// A bank without names takes them from there.
+	auto bank = formats::parseSoundBank(bankOf({{"", {{1, 0}}}}, {kLong}));
+	check(bank && bank->sounds[0].hash == 0, "no name");
+	if (bank) {
+		bank->sounds[0].hash = 11;
+		audio::Player player;
+		player.add(std::make_shared<const SoundBank>(std::move(*bank)));
+		check(player.play(11) && !player.play(0u), "by the hash it was given");
+	}
+}
+
 // Those that are placed, or ended, later.
 void testPlaced() {
 	audio::Player player;
@@ -761,6 +817,7 @@ int main() {
 	testDecoder();
 	testList();
 	testMissionLists();
+	testPlaces();
 	testPlaced();
 	testOutput();
 	if (failures == 0) {

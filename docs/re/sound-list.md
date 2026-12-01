@@ -47,4 +47,18 @@ parameters is its reloading (36 of 53 name a sound). Scripts of impacts and blas
 **Banks**: a BANK entry has their number at 10 (up to 4) and names every 28 bytes from 14 on: effects, speech, HUD and the level's (static, 542). Some name no file. The menus' is `UI`, which is
 what is in RAM there (confirmed one-off).
 
+**Sounds of banks by their places**: the table at 8 of the list begins and ends (0 and 4) a list of offsets, one for each of 38 banks. One has the same two words for its sounds and at 10 the hash of
+the bank's name; a sound is 16 bytes: its hash, 0, the bank's, and its place in the bank. 2,658 of 2,888 sounds of banks that have names are at that place (one-off; what the others are is not known). That
+gives the sounds of `P1A_CHAR` (16), which has no file. `P1A_W.BNK` is what RAM holds in the first three missions, and not `P1A_B` or `_L` (one-off).
+
+**What people say** is in their record of CHAR ([characters.md](characters.md)), 84 hashes from 20 to 16C, one for each thing that happens (static one-off, 294 characters: every one is of the list or 0;
+characters of the player's side have 45 of them, others 18 or fewer). Known are only:
+
+| What | Sound | Confidence |
+|---|---|---|
+| An enemy is killed | C4 and CC, which are the same: the twelfth of the bank of characters | one-off, three of three enemies killed by the script command in the second mission; which of the two is a guess |
+| The player is hit | the first of that bank, 4EDC31B0, which is in no character's list | one-off, at each hit of some seconds under fire |
+
+Two of the voices of streams heard there, COM_0457 as the player died and PM4B_034, were in no character's list of that mission.
+
 The music is played at 5C5C of 8000 while its option is at 85: 85 squared is 7225, and 5C5C 7216 (confirmed one-off).

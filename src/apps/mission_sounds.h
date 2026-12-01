@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <span>
 #include <optional>
 #include <vector>
 
@@ -27,8 +28,11 @@ public:
 	[[nodiscard]] std::vector<std::uint32_t> strike(std::uint32_t weapon, std::uint32_t material) const;
 	[[nodiscard]] std::vector<std::uint32_t> blast(std::uint32_t weapon) const;
 
-	// Since the step before: steps, landing and reloading. weapon: in the player's hands.
-	[[nodiscard]] std::vector<Sound> moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon);
+	// Where a shot ends in someone.
+	[[nodiscard]] static std::uint32_t intoBody();
+
+	// Since the step before: steps, landing, reloading, pain and death, throwing, what is thrown, and planting. weapon: in the player's hands.
+	[[nodiscard]] std::vector<Sound> moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon, std::span<const std::uint32_t> thrown = {});
 	// Forgets the step before, as of a state that is loaded.
 	void clear();
 
@@ -38,6 +42,14 @@ private:
 		float gone = 0;
 		bool known = false;
 	};
+	// What is thrown and was there before.
+	struct Flying {
+		sim::Vector at{};
+		float up = 0;
+	};
+	[[nodiscard]] std::uint32_t death(std::uint32_t type) const;
+	// What something thrown sounds like on a material.
+	[[nodiscard]] std::uint32_t bounce(std::uint32_t weapon, std::uint32_t material) const;
 	[[nodiscard]] std::vector<std::uint32_t> ofScript(std::uint32_t weapon, std::uint32_t sort, std::uint32_t material) const;
 	[[nodiscard]] const formats::StepSounds *under(const sim::Ground &ground, const sim::Vector &feet) const;
 	// The sound of a step, if one is done.
@@ -50,6 +62,12 @@ private:
 	std::vector<Walker> people_;
 	bool grounded_ = true;
 	float reload_ = 0;
+	float health_ = 0;
+	bool aiming_ = false;
+	sim::Act act_ = sim::Act::None;
+	std::vector<float> alive_;  // the health of people
+	std::vector<Flying> flying_;
+	bool known_ = false;
 };
 
 }  // namespace socom::apps

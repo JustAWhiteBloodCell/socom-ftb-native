@@ -3,6 +3,7 @@
 #include <string>
 
 #include "apps/mission_sounds.h"
+#include "formats/names.h"
 
 using namespace socom;
 using apps::MissionSounds;
@@ -36,8 +37,8 @@ formats::Command made(formats::Op op, std::vector<std::uint32_t> operands) {
 MissionSounds sounds() {
 	assets::Library::Effects effects;
 	effects.weapons.effects = {{0, 600, 0x149, 11, 0},  {0, 100, 0x14A, 12, 0},    {100, 300, 0x14A, 13, 0}, {0, 600, 0x144, 14, 0},
-							   {0, 1000, 0x80, 20, 500}, {0, 1000, 0x80, 21, 501}, {0, 1000, 0xC0, 22, 0}};
-	effects.weapons.weapons = {{1, {0, 1, 2, 3, 4, 5, 6}}, {2, {}}};
+							   {0, 1000, 0x80, 20, 500}, {0, 1000, 0x80, 21, 501}, {0, 1000, 0xC0, 22, 0}, {0, 1000, 0x200, 55, 500}};
+	effects.weapons.weapons = {{1, {0, 1, 2, 3, 4, 5, 6, 7}}, {2, {}}};
 	effects.materials = {500, 501, 502};
 	formats::Program program;
 	// 20 is heard at once. 21 calls 22, which calls itself; what depends on something, or is only called, is not heard.
@@ -47,6 +48,9 @@ MissionSounds sounds() {
 	assets::Library::Sounds about;
 	about.steps = {{31, 32, 33, 34}, {41, 42, 43, 44}};
 	about.reloads = {{1, 51}};
+	about.voices[81].sounds[41] = 61;
+	about.voices[82].sounds[41] = 62;
+	about.player = 81;
 	return {about, effects, program};
 }
 
@@ -128,11 +132,68 @@ void testMoved() {
 	check(walk(0, 1).empty(), "quiet after a state is loaded");
 }
 
+void testHurt() {
+	MissionSounds s = sounds();
+	const std::vector<formats::CollisionPolygon> floor{floorOf(-500, 0, 0), floorOf(0, 500, 1)};
+	const sim::Ground ground(floor);
+	const std::array<std::uint32_t, 2> thrown{1, 2};
+	sim::State state;
+	state.player.grounded = true;
+	state.player.position = {-100, 0, 0};
+	sim::Person one;
+	one.type = 82;
+	one.position = {-50, 0, 0};
+	one.asleep = false;
+	state.people = {one, one};
+	const auto heard = [&] {
+		Names out;
+		for (const auto &sound : s.moved(ground, state, 1, thrown)) {
+			out.push_back(sound.name);
+		}
+		return out;
+	};
+	check(heard().empty(), "nobody is hurt at the beginning");
+	state.player.health = 0.5f;
+	check(heard() == Names{0x4EDC31B0} && heard().empty(), "the player is hit, once");
+	state.player.health = 0.8f;
+	check(heard().empty(), "and helped");
+	state.people[1].health = 0;
+	check(heard() == Names{62} && heard().empty(), "another dies, once");
+	state.player.throwing = 0.1f;
+	check(heard() == Names{formats::nameHash(".GREN_PIN_PULL1")} && heard().empty(), "a throw begins");
+	state.player.throwing = 0;
+	state.thrown = {{0, {-100, 3, 0}, {1, -20, 0}, 3}};
+	check(heard() == Names{formats::nameHash(".THROW_OBJECT")}, "thrown");
+	state.thrown[0].velocity[1] = 10;
+	check(heard() == Names{55}, "bounces on what it has a sound for");
+	state.thrown[0].velocity[1] = -5;
+	check(heard().empty(), "falls");
+	state.thrown[0].position[0] = 100;
+	state.thrown[0].velocity[1] = 5;
+	check(heard().empty(), "and on what it has none for");
+	state.thrown[0].sort = 9;
+	state.thrown[0].velocity[1] = -5;
+	(void)heard();
+	state.thrown[0].velocity[1] = 5;
+	check(heard().empty(), "of a sort that is not there");
+	state.thrown.clear();
+	check(heard().empty(), "gone");
+	state.player.acting = sim::Act::Charge;
+	check(heard() == Names{formats::nameHash(".PLACE_CHARGE")} && heard().empty(), "plants, once");
+	state.player.health = 0;
+	check(heard() == Names{61}, "the player dies");
+	state.player.health = 1;
+	s.clear();
+	state.people[0].health = 0;
+	check(heard().empty(), "not what was before a state is loaded");
+}
+
 }  // namespace
 
 int main() {
 	testWeapons();
 	testMoved();
+	testHurt();
 	if (failures == 0) {
 		std::puts("sound_mission: ok");
 	}

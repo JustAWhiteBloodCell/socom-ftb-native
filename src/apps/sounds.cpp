@@ -4,8 +4,10 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <sstream>
 
 #include "formats/names.h"
+#include "formats/zdb.h"
 
 namespace socom::apps {
 
@@ -21,6 +23,34 @@ float loudness(float option) {
 	return part * part;
 }
 
+// The bank of characters is of one of three files; it was the last in the first three missions.
+std::string fileOf(const vfs::Tree &tree, const std::string &bank) {
+	constexpr std::string_view kPeople = "_CHAR";
+	const auto there = [&](const std::string &name) { return tree.find("PSP_GAME/USRDIR/RUN/SOUNDS/" + name + ".BNK") != nullptr; };
+	const std::string other = bank.ends_with(kPeople) ? bank.substr(0, bank.size() - kPeople.size()) + "_W" : bank;
+	return !there(bank) && there(other) ? other : bank;
+}
+
+// Which sound is where in banks that do not say it.
+std::expected<formats::BankSounds, formats::Error> soundsOfBanks(vfs::Tree &tree) {
+	constexpr const char *kFile = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
+	const vfs::Entry *file = tree.find(kFile);
+	if (file == nullptr) {
+		return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, std::string("no file ") + kFile});
+	}
+	formats::FileSource source(tree, *file);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(zdb.error());
+	}
+	const auto entry = std::ranges::find(zdb->entries(), "ZSND", &formats::ZdbEntry::typeName);
+	if (entry == zdb->entries().end()) {
+		return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, std::string(kFile) + ": no list of sounds"});
+	}
+	const auto bytes = zdb->load(*entry);
+	return bytes ? formats::parseBankSounds(*bytes) : std::unexpected(bytes.error());
+}
+
 }  // namespace
 
 Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks) {
@@ -33,17 +63,30 @@ Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &ban
 		return;
 	}
 	output_.emplace(std::move(*output));
-	for (const std::string &name : banks) {
-		if (auto bank = assets::loadSoundBank(tree, name)) {
-			player_.add(std::make_shared<const formats::SoundBank>(std::move(*bank)));
-		} else {
-			std::fprintf(stderr, "%s\n", bank.error().message.c_str());
-		}
-	}
 	if (auto list = assets::loadSoundList(tree)) {
 		list_ = std::move(*list);
 	} else {
 		std::fprintf(stderr, "%s\n", list.error().message.c_str());
+	}
+	if (auto sounds = soundsOfBanks(tree)) {
+		bankSounds_ = std::move(*sounds);
+	} else {
+		std::fprintf(stderr, "%s\n", sounds.error().message.c_str());
+	}
+	for (const std::string &name : banks) {
+		if (auto bank = assets::loadSoundBank(tree, fileOf(tree, name))) {
+			// Those without names of their own.
+			if (const auto found = bankSounds_.find(formats::nameHash(name)); found != bankSounds_.end()) {
+				for (const auto &[place, sound] : found->second) {
+					if (place < bank->sounds.size() && bank->sounds[place].hash == 0) {
+						bank->sounds[place].hash = sound;
+					}
+				}
+			}
+			player_.add(std::make_shared<const formats::SoundBank>(std::move(*bank)));
+		} else {
+			std::fprintf(stderr, "%s\n", bank.error().message.c_str());
+		}
 	}
 	for (const char *path : kArchives) {
 		const vfs::Entry *file = tree.find(path);
@@ -132,7 +175,52 @@ std::expected<void, formats::Error> Sounds::playStream(std::uint32_t name, const
 	return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, "a stream whose file is in no archive"});
 }
 
+void Sounds::keep(std::uint32_t name, const std::optional<Point> &at) {
+	const std::uint32_t before = tags_;
+	play(name, at);
+	constexpr std::size_t kMostKept = 64;
+	std::erase_if(kept_, [&](const Kept &one) { return one.tag != 0 ? !player_.playing(one.tag) : !streams_.playing(one.name); });
+	const bool stream = streams_.playing(name);
+	if (kept_.size() < kMostKept && (stream || tags_ != before) && !(stream && std::ranges::contains(kept_, name, &Kept::name))) {
+		kept_.push_back({name, at, stream ? 0 : tags_});
+	}
+}
+
+std::string Sounds::going() const {
+	std::ostringstream out;
+	for (const Kept &one : kept_) {
+		if (one.tag != 0 ? player_.playing(one.tag) : streams_.playing(one.name)) {
+			out << one.name;
+			for (std::size_t i = 0; one.at && i < 3; ++i) {
+				out << ' ' << (*one.at)[i];
+			}
+			out << '\n';
+		}
+	}
+	return out.str();
+}
+
+void Sounds::resume(std::string_view going) {
+	std::istringstream lines{std::string(going)};
+	constexpr int kMostLines = 64;
+	std::string text;
+	for (int i = 0; i < kMostLines && std::getline(lines, text); ++i) {
+		std::istringstream line(text);
+		std::uint32_t name = 0;
+		Point at{};
+		if (!(line >> name)) {
+			return;
+		}
+		const bool placed = static_cast<bool>(line >> at[0] >> at[1] >> at[2]);
+		if (placed && !std::ranges::all_of(at, [](float value) { return std::isfinite(value); })) {
+			return;
+		}
+		keep(name, placed ? std::optional(at) : std::nullopt);
+	}
+}
+
 void Sounds::end(std::uint32_t name) {
+	std::erase_if(kept_, [&](const Kept &one) { return one.name == name; });
 	streams_.fade(audio::kRate, name);
 	for (const Placed &placed : placed_) {
 		if (placed.name == name) {
@@ -141,9 +229,13 @@ void Sounds::end(std::uint32_t name) {
 	}
 }
 
-void Sounds::fade() { streams_.fade(audio::kRate); }
+void Sounds::fade() {
+	std::erase_if(kept_, [](const Kept &one) { return one.tag == 0; });
+	streams_.fade(audio::kRate);
+}
 
 void Sounds::stop() {
+	kept_.clear();
 	streams_.stop();
 	leave();
 }

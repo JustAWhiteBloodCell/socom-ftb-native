@@ -3,16 +3,21 @@
 #include <algorithm>
 #include <cmath>
 
+#include "formats/names.h"
+
 namespace socom::apps {
 
 namespace {
 
 // Sorts of a weapon's effects that are sounds.
-constexpr std::uint32_t kOwn = 0x149, kOthers = 0x14A, kQuiet = 0x144;
+constexpr std::uint32_t kOwn = 0x149, kOthers = 0x14A, kQuiet = 0x144, kBounce = 0x200;
+// Seen when the player is hit, as the first of the bank of characters.
+constexpr std::uint32_t kPain = 0x4EDC31B0;
 constexpr std::uint16_t kSound = 0x21;
 constexpr int kDeepest = 3;
 // Ours: how far apart steps are, what is a jump from one place to another, and where others are heard.
 constexpr float kStride = 26, kCrawl = 14, kLeap = 20, kHearSteps = 250;
+constexpr float kFast = 3;  // up, after it came down
 constexpr float kAbove = 6, kBelow = 6;  // of the feet, to find what they are on
 
 // The sounds that a script begins with, and those it calls.
@@ -86,6 +91,27 @@ std::vector<std::uint32_t> MissionSounds::ofScript(std::uint32_t weapon, std::ui
 	return {};
 }
 
+std::uint32_t MissionSounds::intoBody() { return formats::nameHash(".BUL_INTO_BODY"); }
+
+std::uint32_t MissionSounds::death(std::uint32_t type) const {
+	const auto found = about_.voices.find(type);
+	return found == about_.voices.end() ? 0 : found->second.death();
+}
+
+std::uint32_t MissionSounds::bounce(std::uint32_t weapon, std::uint32_t material) const {
+	const auto found = std::ranges::find(effects_.weapons.weapons, weapon, &formats::WeaponEffects::Weapon::name);
+	if (found == effects_.weapons.weapons.end() || material >= effects_.materials.size()) {
+		return 0;
+	}
+	for (const std::size_t i : found->effects) {
+		const formats::WeaponEffect &effect = effects_.weapons.effects[i];
+		if (effect.sort == kBounce && effect.material == effects_.materials[material]) {
+			return effect.script;
+		}
+	}
+	return 0;
+}
+
 std::vector<std::uint32_t> MissionSounds::strike(std::uint32_t weapon, std::uint32_t material) const {
 	return material < effects_.materials.size() ? ofScript(weapon, formats::kEffectImpact, effects_.materials[material]) : std::vector<std::uint32_t>{};
 }
@@ -110,7 +136,7 @@ std::uint32_t MissionSounds::walk(Walker &walker, const sim::Ground &ground, con
 	return steps == nullptr ? 0 : stance == sim::Stance::Prone ? steps->crawl : stance == sim::Stance::Crouching ? steps->sneak : steps->run;
 }
 
-std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon) {
+std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon, std::span<const std::uint32_t> thrown) {
 	std::vector<Sound> out;
 	const auto add = [&](std::uint32_t name, const std::optional<sim::Vector> &at) {
 		if (name != 0) {
@@ -131,6 +157,46 @@ std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground
 		add(found == about_.reloads.end() ? 0 : found->second, {});
 	}
 	reload_ = player.gun.reload;
+	// The player is hit, throws and plants.
+	const bool aiming = player.throwing > 0, planting = player.acting == sim::Act::Charge && act_ != sim::Act::Charge;
+	if (known_ && player.health < health_) {
+		add(player.health > 0 ? kPain : death(about_.player), {});
+	}
+	if (known_ && aiming && !aiming_) {
+		add(formats::nameHash(".GREN_PIN_PULL1"), {});
+	}
+	if (known_ && state.thrown.size() > flying_.size()) {
+		add(formats::nameHash(".THROW_OBJECT"), {});
+	}
+	if (known_ && planting) {
+		add(formats::nameHash(".PLACE_CHARGE"), {});
+	}
+	health_ = player.health;
+	aiming_ = aiming;
+	act_ = player.acting;
+	// Others die.
+	alive_.resize(state.people.size(), 0);
+	for (std::size_t i = 0; i < alive_.size(); ++i) {
+		if (known_ && alive_[i] > 0 && state.people[i].health <= 0) {
+			add(death(state.people[i].type), state.people[i].position);
+		}
+		alive_[i] = state.people[i].health;
+	}
+	// What came down goes up again. Those that went off are gone from the list, so no more than the places that both have are compared.
+	if (state.thrown.size() == flying_.size()) {
+		for (std::size_t i = 0; i < flying_.size(); ++i) {
+			const sim::Thrown &one = state.thrown[i];
+			if (flying_[i].up < 0 && one.velocity[1] > kFast && one.sort < thrown.size()) {
+				const auto struck = ground.struck({one.position[0], one.position[1] + kAbove, one.position[2]}, {one.position[0], one.position[1] - kBelow, one.position[2]});
+				add(struck ? bounce(thrown[one.sort], struck->material) : 0, one.position);
+			}
+		}
+	}
+	flying_.clear();
+	for (const sim::Thrown &one : state.thrown) {
+		flying_.push_back({one.position, one.velocity[1]});
+	}
+	known_ = true;
 	people_.resize(state.people.size());
 	for (std::size_t i = 0; i < people_.size(); ++i) {
 		const sim::Person &person = state.people[i];
@@ -148,6 +214,11 @@ void MissionSounds::clear() {
 	people_.clear();
 	grounded_ = true;
 	reload_ = 0;
+	known_ = false;
+	aiming_ = false;
+	act_ = sim::Act::None;
+	alive_.clear();
+	flying_.clear();
 }
 
 }  // namespace socom::apps

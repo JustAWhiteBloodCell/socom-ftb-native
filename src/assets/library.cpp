@@ -386,16 +386,19 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 		return std::unexpected(files.error());
 	}
 	const auto banks = ofType(files->mission, "BANK"), weapons = ofType(files->global, "WEAP"), materials = ofType(files->global, "MATL");
-	if (!banks || !weapons || !materials || banks->empty() || weapons->empty() || materials->empty()) {
-		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no banks of sounds, weapons or materials"});
+	const auto people = ofType(files->mission, "CHAR");
+	if (!banks || !weapons || !materials || !people || banks->empty() || weapons->empty() || materials->empty() || people->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no banks of sounds, weapons, materials or characters"});
 	}
 	auto names = formats::parseBankNames(banks->front());
 	auto steps = formats::parseStepSounds(materials->front());
 	auto reloads = formats::parseReloadSounds(weapons->front());
-	if (!names || !steps || !reloads) {
-		return std::unexpected(!names ? names.error() : !steps ? steps.error() : reloads.error());
+	auto voices = formats::parseVoices(people->front());
+	const auto types = formats::parseCharacters(people->front());
+	if (!names || !steps || !reloads || !voices || !types) {
+		return std::unexpected(!names ? names.error() : !steps ? steps.error() : !reloads ? reloads.error() : !voices ? voices.error() : types.error());
 	}
-	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads)};
+	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name};
 }
 
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {

@@ -140,6 +140,8 @@ public:
 		std::vector<std::string> banks;
 		std::vector<formats::StepSounds> steps;  // by the numbers of materials
 		std::map<std::uint32_t, std::uint32_t> reloads;
+		std::map<std::uint32_t, formats::Voice> voices;  // by types of character
+		std::uint32_t player = 0;                        // theirs
 	};
 	[[nodiscard]] std::expected<Sounds, Error> sounds(const std::string &level);
 	// Only textures. Those that could not be read are counted.

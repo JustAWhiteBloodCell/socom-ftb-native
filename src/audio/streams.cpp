@@ -53,6 +53,10 @@ void Streams::fade(std::size_t samples, std::uint32_t tag) {
 	}
 }
 
+bool Streams::playing(std::uint32_t tag) const {
+	return std::ranges::any_of(playing_, [&](const Playing &one) { return one.tag == tag && one.fade == 0; });
+}
+
 void Streams::decode(Playing &playing) {
 	playing.decoded.clear();
 	playing.at = 0;

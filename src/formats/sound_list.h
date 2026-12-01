@@ -24,6 +24,17 @@ using SoundList = std::map<std::uint32_t, ListedSound>;
 // Parses a ZSND entry.
 [[nodiscard]] std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes);
 
+// Of a ZSND entry: the sounds of each bank by their places, for banks that have no names. Banks and sounds are hashes of names.
+using BankSounds = std::map<std::uint32_t, std::map<std::uint32_t, std::uint32_t>>;
+[[nodiscard]] std::expected<BankSounds, Error> parseBankSounds(std::span<const std::byte> bytes);
+
+// Of a CHAR entry: what its characters say, by their names.
+struct Voice {
+	std::array<std::uint32_t, 84> sounds{};  // by what happens, of which little is known
+	[[nodiscard]] std::uint32_t death() const { return sounds[41]; }
+};
+[[nodiscard]] std::expected<std::map<std::uint32_t, Voice>, Error> parseVoices(std::span<const std::byte> bytes);
+
 // Parses a BANK entry: the names of the banks of sounds that a mission has.
 [[nodiscard]] std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes);
 

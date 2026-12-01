@@ -314,8 +314,6 @@ int main(int argc, char **argv) {
 		auto shown = library.effects(*levelFile);
 		if (has && shown) {
 			std::vector<std::string> banks = has->banks;
-			// Some have no file on this disc.
-			std::erase_if(banks, [&](const std::string &bank) { return library.tree().find("PSP_GAME/USRDIR/RUN/SOUNDS/" + bank + ".BNK") == nullptr; });
 			banks.push_back("ECHO");
 			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
 			sounds->setVolumes(volumes);
@@ -447,6 +445,7 @@ int main(int argc, char **argv) {
 		const apps::Chase camera = apps::Chase::behind(ground, state.player, height);
 		sounds->listen(camera.eye, camera.yaw);
 		const auto &own = otherwise() ? armed->asset() : character.asset();
+		const std::array<std::uint32_t, 2> thrown{arsenal.grenades[0].name, arsenal.grenades[1].name};
 		for (const sim::Shot &shot : state.shots) {
 			const bool mine = shot.by == sim::kThePlayer;
 			const auto type = mine || shot.by >= state.people.size() ? crowd.types().end() : crowd.types().find(state.people[shot.by].type);
@@ -459,6 +458,7 @@ int main(int argc, char **argv) {
 				sounds->play(*name, mine ? std::nullopt : std::optional(shot.from));
 			}
 			if (shot.who != sim::kNobody) {
+				sounds->play(apps::MissionSounds::intoBody(), shot.to);
 				continue;
 			}
 			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
@@ -475,12 +475,12 @@ int main(int argc, char **argv) {
 				sounds->play(name, where);
 			}
 		}
-		for (const apps::MissionSounds::Sound &one : heard->moved(ground, state, own.weapon)) {
+		for (const apps::MissionSounds::Sound &one : heard->moved(ground, state, own.weapon, thrown)) {
 			sounds->play(one.name, one.at, one.part);
 		}
 		for (const sim::Sounded &one : asked) {
 			if (!one.stops) {
-				sounds->play(one.name, one.at);
+				sounds->keep(one.name, one.at);
 			} else if (one.name != 0) {
 				sounds->end(one.name);
 			} else {
@@ -686,6 +686,7 @@ int main(int argc, char **argv) {
 	}
 	// Where states are saved: one, beside the cache and not on the disc.
 	const auto saved = *directory / "quick.save";
+	const auto heardSaved = *directory / "quick.sounds";
 	advance({});
 	float speed = 1, owed = 0;
 	// The controls, which the game waits for, and for a while how to see them.
@@ -731,6 +732,8 @@ int main(int argc, char **argv) {
 					std::ofstream out(saved, std::ios::binary);
 					out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 					std::printf("%s\n", out.flush() ? "saved" : "could not save");
+					// What goes on sounding is beside it, as nothing depends on it.
+					std::ofstream(heardSaved, std::ios::binary) << (sounds ? sounds->going() : "");
 					break;
 				}
 				case platform::Action::Load: {
@@ -741,6 +744,10 @@ int main(int argc, char **argv) {
 					if (whole) {
 						state = *loaded;
 						quiet();
+						if (sounds) {
+							std::ifstream sounding(heardSaved, std::ios::binary);
+							sounds->resume(std::string{std::istreambuf_iterator<char>(sounding), std::istreambuf_iterator<char>()});
+						}
 						if (effects) {
 							effects->clear();
 						}

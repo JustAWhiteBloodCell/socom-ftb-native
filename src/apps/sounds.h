@@ -29,6 +29,11 @@ public:
 	using Point = std::array<float, 3>;
 	// at: where it comes from, if from somewhere. part: of its volume.
 	void play(std::uint32_t name, const std::optional<Point> &at = {}, float part = 1);
+	// One that goes on, so that it is begun again after loading.
+	void keep(std::uint32_t name, const std::optional<Point> &at);
+	// What was begun with keep and plays still, and all of that again.
+	[[nodiscard]] std::string going() const;
+	void resume(std::string_view going);
 	// One sound, whatever of it plays.
 	void end(std::uint32_t name);
 	// Who hears, and what they look at, as a player's yaw.
@@ -64,9 +69,16 @@ private:
 
 	std::vector<Archive> archives_;
 	formats::SoundList list_;
+	formats::BankSounds bankSounds_;
 	audio::Player player_;
 	audio::Streams streams_;
 	std::optional<audio::Output> output_;
+	struct Kept {
+		std::uint32_t name = 0;
+		std::optional<Point> at;
+		std::uint32_t tag = 0;  // or 0, of a stream
+	};
+	std::vector<Kept> kept_;
 	std::vector<Placed> placed_;
 	std::uint32_t tags_ = 0;
 	Point ear_{};

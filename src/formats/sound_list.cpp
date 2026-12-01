@@ -78,6 +78,65 @@ std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes)
 	return out;
 }
 
+std::expected<BankSounds, Error> parseBankSounds(std::span<const std::byte> bytes) {
+	constexpr std::size_t kTable = 8, kList = 20, kSound = 16;
+	const auto words = [&](std::size_t at, std::size_t begin, std::size_t end) -> std::expected<std::pair<std::size_t, std::size_t>, Error> {
+		if (!within(at, end + 4, bytes.size())) {
+			return std::unexpected(corrupt("sounds of banks"));
+		}
+		const std::size_t from = le32(bytes, at + begin), to = le32(bytes, at + end);
+		if (to < from || (to - from) % 4 != 0 || to > bytes.size()) {
+			return std::unexpected(corrupt("sounds of banks"));
+		}
+		return std::pair{from, to};
+	};
+	if (bytes.size() < kHeader) {
+		return std::unexpected(corrupt("shorter than its header"));
+	}
+	const auto lists = words(le32(bytes, kTable), 0, 4);
+	if (!lists) {
+		return std::unexpected(lists.error());
+	}
+	BankSounds out;
+	for (std::size_t k = lists->first; k < lists->second; k += 4) {
+		const std::size_t list = le32(bytes, k);
+		const auto own = words(list, 0, 4);
+		if (!own || !within(list, kList, bytes.size())) {
+			return std::unexpected(corrupt("sounds of a bank"));
+		}
+		auto &bank = out[le32(bytes, list + 16)];
+		for (std::size_t m = own->first; m < own->second; m += 4) {
+			const std::size_t at = le32(bytes, m);
+			if (!within(at, kSound, bytes.size())) {
+				return std::unexpected(corrupt("a sound of a bank"));
+			}
+			bank.insert_or_assign(le32(bytes, at + 12), le32(bytes, at));
+		}
+	}
+	return out;
+}
+
+std::expected<std::map<std::uint32_t, Voice>, Error> parseVoices(std::span<const std::byte> bytes) {
+	constexpr std::size_t kTypes = 0x24, kType = 0x4D4, kSounds = 0x20;
+	const std::size_t begin = bytes.size() < kTypes + 8 ? bytes.size() + 1 : le32(bytes, kTypes), end = begin > bytes.size() ? 0 : le32(bytes, kTypes + 4);
+	if (end < begin || end > bytes.size() || (end - begin) % 4 != 0) {
+		return std::unexpected(corrupt("characters"));
+	}
+	std::map<std::uint32_t, Voice> out;
+	for (std::size_t k = begin; k < end; k += 4) {
+		const std::size_t at = le32(bytes, k);
+		if (!within(at, kType, bytes.size())) {
+			return std::unexpected(corrupt("a character"));
+		}
+		Voice voice;
+		for (std::size_t i = 0; i < voice.sounds.size(); ++i) {
+			voice.sounds[i] = le32(bytes, at + kSounds + 4 * i);
+		}
+		out.insert_or_assign(le32(bytes, at), voice);
+	}
+	return out;
+}
+
 std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes) {
 	constexpr std::size_t kFirst = 0x14, kBank = 28, kName = 16, kMost = 16;
 	const std::size_t count = bytes.size() < kFirst ? kMost + 1 : le32(bytes, 0x10);
