@@ -45,24 +45,24 @@ def main(disc, directory, state, next_state=None):
             if index not in mission.members(play.all_tasks(GUNS)[0]):
                 mission.kill(index)
                 psp.run_for(30_000)
-        task = play.all_tasks(POWER)[0]
-        claims.check(play.value(POWER) == 0 and beside(mission, play.node(task), (14, 20, 26), 8), "its object can be used")
-        mission.tap(square=True)
-        claims.check(play.wait(15, lambda: play.variable(task) == DONE) and play.wait(8, lambda: play.value(POWER) == 1), "Square does it")
-
+        # Before the power, as an ambush follows it that would kill the teammate meanwhile.
         task = play.all_tasks(INTEL)[0]
         if beside(mission, play.node(task), (12, 16, 22), 8):
             mission.tap(square=True)
         claims.check(play.wait(8, lambda: play.value(INTEL) == 1), "intel taken with Square (bonus)")
         task = play.all_tasks(PHOTO)[0]
-        mission.photograph(named_node(mission, play.node(task)), lambda: play.variable(task) == DONE)
+        any(mission.photograph(named_node(mission, play.node(task)), lambda: play.variable(task) == DONE, d) for d in (45, 28, 60))
         claims.check(play.wait(5, lambda: play.value(PHOTO) == 1), "a photo (bonus)")
-
-        claims.check(play.active(GUNS) == 0 and play.enter(regions["skytop"], lambda: play.active(GUNS) == 1, 15) is False, "the guns are not yet an objective, also not on the top")
         if beside(mission, DOOR, (14, 20, 26), 8, most=20):
             mission.tap(square=True)
         claims.check(play.wait(40, lambda: play.value(CIVILIAN) == 1), "a door can be used on the way, which helps them (bonus)")
-        claims.check(play.enter(regions["RaidEnd"]), "two other regions first: the one that ends an ambush")
+        task = play.all_tasks(POWER)[0]
+        claims.check(play.value(POWER) == 0 and beside(mission, play.node(task), (14, 20, 26), 8), "its object can be used")
+        mission.tap(square=True)
+        claims.check(play.wait(15, lambda: play.variable(task) == DONE) and play.wait(8, lambda: play.value(POWER) == 1), "Square does it")
+
+        claims.check(play.active(GUNS) == 0 and play.enter(regions["skytop"], lambda: play.active(GUNS) == 1, 15) is False, "the guns are not yet an objective, also not on the top")
+        claims.check(play.enter(regions["RaidEnd"]), "two other regions first: one that ends an ambush")
         raiders = [i for k in range(12) if (i := play.index(f"raid_Dyn_{k}")) is not None]
         for _ in range(8):  # they come in waves, and would kill the teammate
             for index in raiders:

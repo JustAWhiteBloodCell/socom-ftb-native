@@ -2,7 +2,7 @@
 
 FTB2. Static: `tools/re/check_gameplay_missions.py`, all 30 MSNd entries, no exceptions. Live:
 `tools/harness/watch_gameplay_mission.py`, 19 of 19 claims, plays the first campaign mission from its start to its end and
-saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26), `watch_gameplay_mission12.py` SOVIET_BASE_SP (26 of 26), `watch_gameplay_mission13.py` BORDER_TOWN_SP (36 of 36).
+saves a state in the second; `watch_gameplay_mission2.py` (24 to 25, as many as the run has items) `watch_gameplay_mission3.py` (15 of 15) `watch_gameplay_mission4.py` (16 of 16) and `watch_gameplay_mission5.py` (18 of 18, with nothing drawn) play the next four, and `watch_gameplay_mission6.py` (24 of 24, twice, with nothing drawn) the one that the menus offer first after them; three campaign missions are open then (one-off). `watch_gameplay_mission7.py` (27 of 27, twice, with nothing drawn) plays the one they offer after that, VILLAGE_SP1, and `watch_gameplay_mission8.py` the next, OLYMPIC_CAMP_SP (42 of 42, with nothing drawn), and `watch_gameplay_mission9.py` WATER_RIG_SP (27 of 27), `watch_gameplay_mission10.py` VILLAGE_SP2 (24 of 24), `watch_gameplay_mission11.py` FORT_SP (26 of 26), `watch_gameplay_mission12.py` SOVIET_BASE_SP (26 of 26), `watch_gameplay_mission13.py` BORDER_TOWN_SP (36 of 36), `watch_gameplay_mission14.py` RIVERBED_SP (24 of 24), the last.
 Little-endian, offsets from the start of the entry. `one-off` means seen by hand with no script kept, and is at most `likely`.
 
 ## MSNd: the entry
@@ -234,7 +234,7 @@ A run in another order (guns first, then those two things) left the level before
 | After it a countdown, told on screen: 600, 330, 270 or 210 s for the four difficulties, the last 60 of them in another phase | read; 330 one-off on screen |
 | Guns: an objective on the top (`skytop`), but only after `RaidEnd` and then `civhelp1` | confirmed, also that before those the top does nothing |
 | The five people there dead, and two charges: done with the second charge, not before. In a run where it was not yet an objective it was done the same | confirmed; the last one-off |
-| Intel, a photo, and a door that is used to let someone out: bonus, each | confirmed |
+| Intel, a photo, and a door that is used to let someone out: bonus, each, before the power | confirmed |
 | With the guns the level leaves memory. The countdown stops | confirmed that it leaves; the stop read |
 
 Three objectives of kind 12 have the same region, none is ever done, and scripts show one after the other: they are what is told next, as "go there" (likely).
@@ -304,6 +304,29 @@ reads address 1C. Done from inside the tank's wall, where no player gets, PPSSPP
 
 `08D3DC88` is 1 while the screen says what the teammate can be told to do with what the crosshair is at (confirmed for the radar and the tank).
 
+## The fourteenth mission, as played (RIVERBED_SP)
+
+The last that the menus offer.
+
+| Step | Checked before and after |
+|---|---|
+| Clearing: four sets of people, done with the last of the last | confirmed, set by set |
+| Guns: an objective in region `r_ShipReveal`. Three charges, done with the third | confirmed |
+| Vehicles: an objective in `r_AtVehicles`, and their variables then go from 3 to 0. One satchel by the player, the other by the teammate | confirmed, as in missions 7 and 11 |
+| A photo and a charge (bonus) | confirmed |
+| The man: with all else done the mission goes on for him. Beside him, unhurt, nothing happens in 8 s | confirmed |
+| With health 0.9 he surrenders (a script waits for less than 0.95 and orders STATE 6), and a script sets his health to 0.01 | confirmed; 0.95 read |
+| Restrained then: his objective is done, and the level leaves memory. By the script his death does it too | confirmed; the death read |
+
+His stance after surrendering is 42, the one that people in the eighth mission had for 2 s while being restrained, before 3.
+
+## All fourteen
+
+The menus offer them in this order: MOUNTAIN, POPPY_FIELD, HEROIN_COMPLEX, VILLA, AIRPORT, DAM, VILLAGE_SP1, OLYMPIC_CAMP, WATER_RIG, VILLAGE_SP2, FORT, SOVIET_BASE, BORDER_TOWN, RIVERBED
+(one-off: the first three by their folders in the scripts; after the sixth, three were open, and the first on offer was taken each time). Each was played to its end from what its files say.
+How each ends: by an extraction (kind 12) where one has bit 3 at 44, else with the last primary objective. Played were the commands and the buttons that the objectives need; people were killed
+with the script command and the player was kept alive and put from place to place, so nothing here says how hard or how long they are.
+
 ## What the progress of missions 1 to 4 hangs on
 
 Read from the scripts that set an objective's variable or its activating one, and from those that call them (one-off, a listing not kept).
@@ -367,4 +390,4 @@ Not measured: whether walls block restraining or photos, the farthest photo, and
 ## Not known
 
 Secondary, bonus and crosstalk objectives; what chooses the places and groups of a run; `CHAR`, `AIMm` and the other sections; how the
-results are counted; every other mission.
+results are counted; what a mission is like for a player who walks and shoots.

@@ -31,6 +31,17 @@ def order_charge(play):
     play.wait(7)  # they plant it, and it goes off 5 s later
 
 
+def by_teammate(play, task, away):
+    """Orders the teammate to plant until the thing is done; how often it took. Where they are put they cannot always get to it."""
+    for n in range(1, 6):
+        if beside(play.mission, play.node(task), (14, 20, 28, 36, 46), 8, low=-45, most=40):
+            order_charge(play)
+        play.enter(away)
+        if play.wait(15, lambda: play.variable(task) == DONE):
+            return n
+    return 0
+
+
 def main(disc, directory, state, next_state=None):
     claims = Claims()
     with launch(disc, stopped=True) as psp:
@@ -81,12 +92,7 @@ def main(disc, directory, state, next_state=None):
             mission.tap(square=True)
             play.wait(6)
             play.enter(away)
-            told = 0
-            while not play.wait(15, lambda: play.variable(task) == DONE) and told < 5:
-                told += 1  # it may take more than one: where the teammate is put they cannot always get to it
-                if beside(mission, play.node(task), (14, 20, 28, 36, 46), 8, low=-45, most=40):
-                    order_charge(play)
-                play.enter(away)
+            told = 0 if play.wait(15, lambda: play.variable(task) == DONE) else by_teammate(play, task, away)
             if told:
                 print(f"      {name}: Square did not do it (on screen, the player has none left), the teammate was told to, {told} times")
             claims.check(play.wait(10, lambda: play.value(objective) == 1) and bool(told) == (objective == RADAR), f"{name}: done{' by the teammate' if told else ''}")
