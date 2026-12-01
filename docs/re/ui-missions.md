@@ -69,19 +69,19 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
-**Choosing.** In the first mission's lobby with no command equity; one run in PPSSPP, the script not kept (one-off, all of this):
+**Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 13 of 13, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |
 |---|---|
 | The movie 55376E21 sets `valve_ArmorySelIdx`: 1 the primary, 2 the secondary, 3, 4 and 9 equipment, 5 and 6 attachments of the primary, 7 of the secondary, 10 binoculars, 11 air strikes, 12 supply drops; `valve_ArmorySelDir` 0 and 1 go to the item before and after | static; that right is the next confirmed by what is shown |
 | Cross takes a slot, right and left change what is in it, round and round; cross again confirms, where it costs nothing | one-off |
 | The player has 12 primaries, 6 secondaries, 11 things for each of the three places of equipment, and 8 for the first attachment, one of which is empty | one-off |
-| They come in the order of the records in the WEAP entry of `GLOBAL.ZDB`, with the attachment's empty place among them | primaries, secondaries: all of them; equipment not looked at |
+| They come in the order of the records in the WEAP entry of `GLOBAL.ZDB`, with the attachment's empty place among them | confirmed for primaries, secondaries and equipment; attachments one-off |
 | With another primary both attachments are empty at first, and back with the first one they stay so | one-off |
 | The three places share one list, which begins for each with what is there | one-off |
-| **What an item costs** is word 4 of its WEAP record: 0 to 2800 for 24 of 24 that were seen | one-off, static against what is shown |
-| **What is offered** to a new profile's player are the items whose word 8 is 0: 12 of 12 of the class PRIMARY, 6 of 6 SECONDARY, and no others; the rest have 200, 400 or 600 there, as the steps of local influence | one-off, all primaries and secondaries of the disc; that it is influence is likely |
-| Equipment: classes 55A51DAB and 97FACB6C, and the two of the third list that belong to it, again with 0 in word 8, in the order of the records and round, but for two charges whose word 1A8 is FE503176 and 1C02A7EE. So 11 of 11 | one-off; what leaves those two out is a guess |
+| **What an item costs** is word 4 of its WEAP record: 0 to 2800, 27 of 27 compared with what is shown, 12 of them not 0, and 24 of 24 with attachments in the run before | confirmed |
+| **What is offered** to a new profile's player are the items whose word 8 is 0: 12 of 12 of the class PRIMARY, 6 of 6 SECONDARY, and no others; the rest have 200, 400 or 600 there, as the steps of local influence | confirmed; that it is influence is likely |
+| Equipment: classes 55A51DAB and 97FACB6C, and the two of the third list that belong to it, again with 0 in word 8, in the order of the records and round, but for two charges whose word 1A8 is FE503176 and 1C02A7EE. So 11 of 11 | confirmed for the nine of the classes, with control; the other two one-off; what leaves those two out is a guess |
 | Attachments: those that the weapon has a point for ([characters.md](characters.md)), in the order of their list, with the empty one first: 8 of 8 for the player's rifle in the first place | one-off, one weapon; which are of the first and which of the second place is not read yet |
 | One that costs something can only be bought; whether it stays bought, and what is locked, is unknown. Two of equipment say that they are | one-off |
 | An air strike costs 200 and a supply drop 100; one of each is there | one-off |
