@@ -11,6 +11,8 @@ namespace {
 // Enough for a late frame, and little to be late by.
 constexpr int kQueuedFrames = kRate / 15;
 constexpr std::size_t kPieceFrames = 256;
+// SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, whose cast older compilers take for one of ours.
+constexpr SDL_AudioDeviceID kDefaultDevice = 0xFFFFFFFF;
 constexpr int kFrameBytes = 2 * static_cast<int>(sizeof(float));
 
 }  // namespace
@@ -25,7 +27,7 @@ std::expected<Output, std::string> Output::create() {
 		return std::unexpected(SDL_GetError());
 	}
 	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(kRate)};
-	SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+	SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(kDefaultDevice, &spec, nullptr, nullptr);
 	if (stream == nullptr) {
 		std::string why = SDL_GetError();
 		SDL_QuitSubSystem(SDL_INIT_AUDIO);
