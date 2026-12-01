@@ -9,10 +9,14 @@
 #include "hud/hud.h"
 #include "hud/messages.h"
 #include "screen.h"
+#include "sim/action.h"
 #include "sim/combat.h"
 #include "sim/story.h"
 
 namespace socom::apps {
+
+// The hash of the text that says what is offered, or 0. docs/re/ui-hud.md
+[[nodiscard]] std::uint32_t offerText(const sim::Story &story, const sim::State &state, const sim::Offer &offer);
 
 // The HUD of a mission over its picture. Only looks at the state.
 class HudView {
@@ -33,6 +37,7 @@ public:
 		std::span<const sim::Standing> objectives;
 		hud::Buttons buttons;
 		bool inverted = false;  // of what the pause menu can change
+		sim::Offer offer;       // what can be done here by hand
 	};
 	// One step of 1/60 s.
 	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, const Seen &seen);

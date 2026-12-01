@@ -22,6 +22,10 @@ constexpr std::uint32_t kMapCone = 0x7340144E;
 constexpr std::array<std::uint32_t, 6> kWords{0xD654FC27, 0x89454A61, 0x47ECEE94, 0x6CD710EB, 0x9382A2FB, 0xC4964DF8};
 // That the mission has failed; that a teammate is struck down, and that someone has to be taken out, for each who can be: by the hashes of their key names.
 constexpr std::uint32_t kBinoculars = 0xB7252F71;
+// What is offered: to restrain, to plant a charge (the game has words of its own for that, this is ours), and to open and shut a door.
+constexpr std::uint32_t kRestrainText = 0x5D720EE2, kChargeText = 0x3589549D, kOpenDoor = 0x60F4D031, kShutDoor = 0xE771543F;
+// Of objects whose record has no words, by the way they are used.
+constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 7> kByWay{{{2, 0xE198E1AA}, {3, 0x1BBCAAF1}, {5, 0xC57037C9}, {6, 0xFA116CB9}, {7, 0x2C9FEE67}, {8, 0x3FA80912}, {9, 0x033D9C2C}}};
 constexpr std::uint32_t kFailed = 0x7C03F1A4, kObjectiveDone = 0x14CA16F4, kObjectiveFailed = 0x894FC493;
 // Of the team menu: its sides, and the orders in the order of Order.
 constexpr std::array<std::uint32_t, 4> kSides{0x42E823E4, 0x7B46DC1C, 0xEC661835, 0x23A60958}, kPlaceSides{0x5D720EE2, 0xD51C07DD, 0x5C89E2A5, 0x1EBBBE6F}, kOrders{0x2F708A17, 0x2B26FC41, 0x301D1885, 0x3CACEB09};
@@ -266,6 +270,33 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	return static_cast<Order>(*which);
 }
 
+std::uint32_t offerText(const sim::Story &story, const sim::State &state, const sim::Offer &offer) {
+	const auto ofObject = [&](const formats::Usable &one) -> std::uint32_t {
+		if (one.how == 0) {
+			return sim::value(state, one.variable) == 0 ? kOpenDoor : kShutDoor;
+		}
+		if (one.text != 0) {
+			return one.text;
+		}
+		const auto found = std::ranges::find(kByWay, one.how, &std::pair<std::uint32_t, std::uint32_t>::first);
+		return found == kByWay.end() ? 0 : found->second;
+	};
+	switch (offer.act) {
+	case sim::Act::Restrain: return kRestrainText;
+	case sim::Act::Charge: return kChargeText;
+	case sim::Act::Use: return offer.which < story.usables.size() ? ofObject(story.usables[offer.which]) : 0;
+	case sim::Act::Intel:
+		if (offer.which < story.mission.tasks.size()) {
+			const auto object = std::ranges::find(story.usables, story.mission.tasks[offer.which].node, &formats::Usable::node);
+			return object == story.usables.end() ? 0 : ofObject(*object);
+		}
+		return 0;
+	case sim::Act::None:
+	case sim::Act::Photo: return 0;
+	}
+	return 0;
+}
+
 std::expected<void, std::string> HudView::step(const sim::State &state, const Seen &seen) {
 	const sim::Person *mate = seen.mate;
 	const auto name = [&](std::uint32_t type) {
@@ -301,6 +332,11 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	if (const bool second = player.hands == sim::Hands::OtherGrenade; second || player.hands == sim::Hands::Grenade) {
 		const hud::Item &item = facts.items[second ? 3 : 2];
 		facts.ammunition = item.there ? item.count + " " + item.name : facts.ammunition;
+	}
+	if (const std::uint32_t text = seen.story != nullptr && state.player.acting == sim::Act::None ? offerText(*seen.story, state, seen.offer) : 0; text != 0) {
+		if (const auto words = texts_->find(text)) {
+			facts.actions[0] = "{Sq} " + std::string(*words);
+		}
 	}
 	facts.at = {state.player.position[0], state.player.position[2]};
 	facts.mission = mission_;

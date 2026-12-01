@@ -250,10 +250,11 @@ void testActions() {
 	put(one, 0x28 + 0x14, 7);
 	put(one, 0x28 + 0x24, 8);
 	put(one, 0x28 + 0x3C, 0x401F2);
+	put(one, 0x28 + 0x5C, 9);
 	const auto usables = parseUsables(one);
-	check(usables && *usables == std::vector<Usable>{{1, 7, 2, 0, 0, 8, true}}, "what can be used");
+	check(usables && *usables == std::vector<Usable>{{1, 7, 2, 0, 0, 8, true, 9}}, "what can be used");
 	put(one, 0x28 + 0x3C, 0x1F2);
-	check(parseUsables(one) == std::vector<Usable>{{1, 7, 2, 0, 0, 8, false}}, "without a satchel");
+	check(parseUsables(one) == std::vector<Usable>{{1, 7, 2, 0, 0, 8, false, 9}}, "without a satchel");
 	const auto hidden = parseHiddenAtStart(good);
 	check(hidden && *hidden == std::set<std::uint32_t>{1, 4}, "hidden at start");
 	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {

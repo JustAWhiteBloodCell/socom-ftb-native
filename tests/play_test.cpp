@@ -8,6 +8,7 @@
 #include "apps/character.h"
 #include "apps/chase.h"
 #include "apps/crowd.h"
+#include "apps/hud_view.h"
 #include "apps/overlay.h"
 #include "sim/rules.h"
 
@@ -27,6 +28,25 @@ void check(bool ok, const std::string &what) {
 }
 
 bool close(float a, float b, float by = 1e-2f) { return std::abs(a - b) < by; }
+
+void testOffer() {
+	sim::Story story;
+	story.usables = {{1, 11, 0}, {2, 12, 2, 0, 0, 0, true, 77}, {3, 13, 7}, {4, 14, 15}};
+	story.mission.tasks.resize(3);
+	story.mission.tasks[0].node = 2;
+	story.mission.tasks[1].node = 99;
+	sim::State state;
+	using sim::Act;
+	const auto text = [&](Act act, std::uint32_t which) { return apps::offerText(story, state, {act, which}); };
+	check(text(Act::None, 0) == 0 && text(Act::Photo, 0) == 0, "nothing");
+	check(text(Act::Restrain, 5) == 0x5D720EE2 && text(Act::Charge, 0) == 0x3589549D, "people and charges");
+	check(text(Act::Use, 0) == 0x60F4D031, "a door that is shut");
+	state.scripts.set(11, 1);
+	check(text(Act::Use, 0) == 0xE771543F, "and open");
+	check(text(Act::Use, 1) == 77 && text(Act::Use, 2) == 0x2C9FEE67, "by the record, or by how it is used");
+	check(text(Act::Use, 3) == 0 && text(Act::Use, 4) == 0, "ways without words, and what is not there");
+	check(text(Act::Intel, 0) == 77 && text(Act::Intel, 1) == 0 && text(Act::Intel, 3) == 0, "a task's object, if it has one");
+}
 
 void testTumbling() {
 	sim::Thrown one;
@@ -386,6 +406,7 @@ void testOverlay() {
 
 int main() {
 	testOver();
+	testOffer();
 	testTumbling();
 	testChoose();
 	testStanding();

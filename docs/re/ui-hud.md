@@ -123,6 +123,21 @@ Circle opens it, over the picture. Pictures of one run, and the movie run by the
 
 The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which nothing opens yet. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
 
+## What can be done here
+
+`tools/harness/watch_ui_prompts.py`, 5 of 5, in the third mission. The movie `actions` gets two texts, `hudAction_desc1` and `_desc2`, and `hudAction_actionBack1` and `2` as 1 where there is one (confirmed as
+far as the first). The numbers of actions are those of 08D3D44C ([gameplay-missions.md](gameplay-missions.md)).
+
+| Finding | Confidence |
+|---|---|
+| The text is the square's sign, a space and the words | confirmed for two |
+| Restraining: words that are those of the text 5D720EE2 | confirmed |
+| A charge: words of the program, which the table does not have. Revival, climbing and others are the program's too | confirmed for a charge; the rest read |
+| An object that is used, way 0: 60F4D031 where its variable is 0, else E771543F. Other ways: the text of its record (5C, [actions.md](actions.md)), or by the way: 2 E198E1AA, 3 1BBCAAF1, 5 C57037C9, 6 FA116CB9, 7 2C9FEE67, 8 3FA80912, 9 033D9C2C | read; the satchel's is what was seen on the screen |
+| What goes into the second line | unknown |
+
+The engine says 3589549D for a charge, which is ours.
+
 ## The wheel, and the binoculars
 
 | Finding | Confidence |
