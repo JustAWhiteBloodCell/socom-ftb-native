@@ -26,6 +26,7 @@
 #include "formats/names.h"
 #include "sim/action.h"
 #include "sim/ai.h"
+#include "sim/ai_doors.h"
 #include "sim/combat.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -475,7 +476,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		sim::step(ground, state, input);
 		sim::step(ground, arsenal, state, input);
 		sim::act(ground, story, state, input);
-		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate);
+		sim::openDoors(story, state);
+		sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
 		sim::step(story, state, skipped, &ground, &asked);
 		const sim::Input moving = sim::going(state.player, input);
 		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);

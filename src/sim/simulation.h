@@ -133,6 +133,8 @@ struct Mind {
 	float planting = 0;             // how long until it is, once there
 	bool fled = false;              // has run from one
 	std::uint16_t fired = 0;        // rounds of their magazine
+	std::uint32_t opens = 0;        // the node of a door that they are opening, or 0
+	float opening = 0;              // and for how long still
 	bool operator==(const Mind &) const = default;
 };
 

@@ -5,11 +5,14 @@
 #include <functional>
 
 #include "sim/ai_way.h"
+#include "sim/ai_doors.h"
 #include "sim/rules.h"
 
 namespace socom::sim {
 
 namespace {
+
+using Doors = std::span<const std::uint32_t>;  // the nodes of those that are shut
 
 Vector over(const Vector &feet, float up) { return {feet[0], feet[1] + up, feet[2]}; }
 float between(const Vector &a, const Vector &b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
@@ -239,8 +242,36 @@ bool taken(const State &state, std::size_t who, const Vector &at) {
 	return false;
 }
 
+// A door that is shut before them: they stand and open it, unless another does.
+bool meets(const Ground &ground, const Doors &doors, const State &state, Person &person) {
+	if (doors.empty()) {
+		return false;
+	}
+	Mind &mind = person.mind;
+	const float x = mind.goal[0] - person.position[0], z = mind.goal[1] - person.position[2], left = std::hypot(x, z);
+	// The next point of the way may be nearer than the door.
+	const float part = rules::kOpensFrom / std::max(left, 1e-3f);
+	const Vector from = over(person.position, rules::kTheirMuzzle);
+	const auto struck = ground.struck(from, {from[0] + x * part, from[1], from[2] + z * part});
+	if (!struck || struck->node == 0 || !std::ranges::contains(doors, struck->node)) {
+		return false;
+	}
+	const bool another = std::ranges::contains(state.people, struck->node, [](const Person &one) { return one.mind.opens; });
+	if (!another) {
+		mind.opens = struck->node;
+		mind.opening = rules::kTheirOpening;
+		turnTo(person, std::atan2(x, z));
+		if (person.flinch == 0) {
+			person.flinch = kOpensDoor;
+			person.flinched = 0;
+			person.reels = std::max(person.reels, rules::kTheirOpening);
+		}
+	}
+	return true;
+}
+
 // Goes to a place, over the grid.
-void go(const Ground &ground, const formats::AiGrid &grid, State &state, std::size_t who, const Vector &aim, float speed) {
+void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
 	mind.speed = speed;
@@ -252,7 +283,10 @@ void go(const Ground &ground, const formats::AiGrid &grid, State &state, std::si
 		mind.going = way.has_value();
 		mind.goal = way.value_or(std::array<float, 2>{});
 	}
-	if (!mind.going || left() < 1e-3f) {
+	if (!mind.going || left() < 1e-3f || mind.opens != 0) {
+		return;
+	}
+	if (meets(ground, doors, state, person)) {
 		return;
 	}
 	const float far = std::min(speed * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
@@ -270,7 +304,7 @@ void go(const Ground &ground, const formats::AiGrid &grid, State &state, std::si
 }
 
 // From place to place, and stands for a while at each. Who sees one to fight.
-void fight(const Ground &ground, const formats::AiGrid &grid, const Foe &foe, State &state, std::size_t who) {
+void fight(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const Foe &foe, State &state, std::size_t who) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
 	mind.stay = std::max(mind.stay - rules::kStep, 0.0f);
@@ -281,7 +315,7 @@ void fight(const Ground &ground, const formats::AiGrid &grid, const Foe &foe, St
 			// As fast as that way is for who looks at their foe.
 			const std::array<float, 2> &to = mind.going ? mind.goal : mind.place;
 			const float off = apart(std::atan2(to[0] - person.position[0], to[1] - person.position[2]), person.yaw);
-			go(ground, grid, state, who, {mind.place[0], person.position[1], mind.place[1]}, off < rules::kHalfTurn / 4 ? rules::kFightAhead : rules::kFightOtherwise);
+			go(ground, grid, doors, state, who, {mind.place[0], person.position[1], mind.place[1]}, off < rules::kHalfTurn / 4 ? rules::kFightAhead : rules::kFightOtherwise);
 		}
 		if (arrived || !mind.going) {
 			mind.placed = mind.going = false;
@@ -309,7 +343,7 @@ void fight(const Ground &ground, const formats::AiGrid &grid, const Foe &foe, St
 }
 
 // To and fro between the points of a route, and stands for a while at each.
-void patrol(const Ground &ground, const formats::AiGrid &grid, const formats::Regions::Route &route, State &state, std::size_t who) {
+void patrol(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const formats::Regions::Route &route, State &state, std::size_t who) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
 	if (mind.stop > 0) {
@@ -337,7 +371,7 @@ void patrol(const Ground &ground, const formats::AiGrid &grid, const formats::Re
 		mind.going = true;
 		mind.plan = rules::kPlans;
 	}
-	go(ground, grid, state, who, {to[0], person.position[1], to[1]}, rules::kTheirWalk);
+	go(ground, grid, doors, state, who, {to[0], person.position[1], to[1]}, rules::kTheirWalk);
 }
 
 void turn(Person &person) {
@@ -381,7 +415,7 @@ bool aims(const Person &person, const Foe &foe) { return apart(bearing(person.po
 // The teammate: stays near the player, and shoots at those who fight once one of them has hit either. In their mind placed is whether they
 // follow, place where they go to, counted whether they ever have, stay how long the player has had another stance, and alarmed whether they
 // have had to shoot back. theirs: the shots of enemies in this step, to which the teammate's are added.
-void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::size_t who, std::vector<Shot> &theirs) {
+void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const Arsenal &arsenal, State &state, std::size_t who, std::vector<Shot> &theirs) {
 	Person &mate = state.people[who];
 	Mind &mind = mate.mind;
 	const Player &player = state.player;
@@ -448,7 +482,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 		if (std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentThere) {
 			mind.sent = mind.going = false;
 		} else {
-			go(ground, grid, state, who, to, rules::kSentRuns);
+			go(ground, grid, doors, state, who, to, rules::kSentRuns);
 			// Nobody can get there, when the way has just been looked for; or no nearer, where the last cell of it ends.
 			const bool end = std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentNear && std::hypot(mind.goal[0] - mate.position[0], mind.goal[1] - mate.position[2]) < rules::kThere;
 			mind.sent = !end && (mind.going || mind.plan < rules::kPlans);
@@ -474,11 +508,11 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Arsenal 
 			mind.placed = mind.going = false;
 		} else {
 			const float fast = left <= rules::kMateWalks ? std::clamp(rules::kMateFaster * speed, rules::kSpeeds[0].forward / 4, rules::kMateRuns) : rules::kMateRuns;
-			go(ground, grid, state, who, {mind.place[0], player.position[1], mind.place[1]}, fast);
+			go(ground, grid, doors, state, who, {mind.place[0], player.position[1], mind.place[1]}, fast);
 			// Where nobody can get to, as behind a wall: to the player then, when the way has just been looked for.
 			if (!mind.going && mind.plan >= rules::kPlans && away > rules::kMateFollows) {
 				mind.plan = 0;
-				go(ground, grid, state, who, player.position, away > rules::kMateWalks ? rules::kMateRuns : std::max(fast, rules::kMateRuns / 2));
+				go(ground, grid, doors, state, who, player.position, away > rules::kMateWalks ? rules::kMateRuns : std::max(fast, rules::kMateRuns / 2));
 			} else if (!mind.going && away <= rules::kMateFollows) {
 				mind.placed = false;
 			}
@@ -585,7 +619,7 @@ float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f)
 
 float aimingTime(float distance) { return line(distance, 45, 90, 0.15f, 1.5f); }
 
-void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName) {
+void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName, std::span<const std::uint32_t> shut) {
 	const auto named = mateName == 0 ? state.people.end() : std::ranges::find(state.people, mateName, &Person::name);
 	const auto mate = static_cast<std::size_t>(named - state.people.begin());
 	wake(arsenal, state);
@@ -637,11 +671,11 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		if (mind.alarmed) {
 			// Who does not see the player goes to them.
 			if (gun && sees) {
-				fight(ground, grid, *foe, state, i);
+				fight(ground, grid, shut, *foe, state, i);
 			} else if (against && gun && away > rules::kNearEnough) {
 				mind.placed = false;
 				mind.stay = 0;
-				go(ground, grid, state, i, state.player.position, rules::kTheirRun);
+				go(ground, grid, shut, state, i, state.player.position, rules::kTheirRun);
 			} else {
 				mind.going = false;
 			}
@@ -650,7 +684,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 			}
 		}
 		if (!mind.alarmed && mind.route < routes.size() && mind.startled <= 0 && mind.watched <= 0) {
-			patrol(ground, grid, routes[mind.route], state, i);
+			patrol(ground, grid, shut, routes[mind.route], state, i);
 		} else if (!mind.alarmed) {
 			mind.going = false;
 		}
@@ -667,7 +701,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 	}
 	if (mate < state.people.size()) {
-		accompany(ground, grid, arsenal, state, mate, shots);
+		accompany(ground, grid, shut, arsenal, state, mate, shots);
 	}
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
 }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/ai_doors.h"
 #include "sim/rules.h"
 
 namespace socom::apps {
@@ -100,6 +101,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
 	numbers.insert(sim::kBlown.begin(), sim::kBlown.end());
 	numbers.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
+	numbers.insert(sim::kOpensDoor);
 	numbers.insert(sim::kCowers);
 	numbers.insert(sim::kCoughs);
 	numbers.insert(sim::kTheirReloads.begin(), sim::kTheirReloads.end());

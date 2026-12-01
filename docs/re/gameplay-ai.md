@@ -351,6 +351,19 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
+### Doors
+
+Third mission, guards who fight put 30 from a shut door, the player beyond it; script not kept (one-off). Static: the cells of 36 of 44 doors of the third and fourth mission are kind 1, so ways lead through them.
+
+| Finding | Confidence |
+|---|---|
+| They open it: 13 from it they stop with a task of kind 10, go back to 18, play clip 213 (0.8 s) from 0.5 s on, and the door begins to turn 0.1 s after that; 1.1 to 1.2 s after they came they go on | one-off, 2 of 2 that went to one |
+| Two more stayed where they were, and one went another way | one-off |
+| Whether those who walk a route, friends and the teammate do so too, and whether they ever shut one | not looked at |
+
+In the engine whoever goes over the grid does so, the teammate too, 14 before a door (they do not go back), where the disc's script of the door is begun 0.6 s later; others wait meanwhile. With a guard on one side of each shut door of the
+14 missions and the player on the other, 88 that had a way, 85 were opened and 80 gone through within 10 s (one-off, a program that was not kept). Sides are not told apart but for doors that neither can use.
+
 ## What the engine does of this
 
 `src/sim/ai.cpp`. In a fight they run to a cell 5 to 10 cells away with a clear line to the player by 40 a second, stand 0.75 s, and so on; every 10 s one in four of them stands for 2.5 s instead. They shoot only standing. Awake are the 8 with most points, and only they can be hit; patrols follow the routes, at 9.7 a second with stops of 2 to 3 s:

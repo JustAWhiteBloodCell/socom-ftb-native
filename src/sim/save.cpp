@@ -150,6 +150,8 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.planting);
 		archive(person.mind.fled);
 		archive(person.mind.fired);
+		archive(person.mind.opens);
+		archive(person.mind.opening);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

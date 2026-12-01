@@ -107,6 +107,8 @@ inline constexpr std::array<float, 3> kMiddles{13.5f, 9, 4};
 inline constexpr float kTheirEyes = 18.5f, kTheirMuzzle = 16;
 inline constexpr float kForgets = 20, kFight = 300, kAims = 10 * 0.0174533f;
 inline constexpr float kTheirReload = 1.6f;
+// Doors in their way: from how far, for how long they stand there, and when it begins to turn.
+inline constexpr float kOpensFrom = 14, kTheirOpening = 1.1f, kTheirOpeningBegins = 0.6f;
 inline constexpr int kTheirBurst = 3, kTheirBurstMore = 3;
 inline constexpr float kTheirRun = 69;
 inline constexpr std::int32_t kFightNearest = 5, kFightFarthest = 10;  // cells

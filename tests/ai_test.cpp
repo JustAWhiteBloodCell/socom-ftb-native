@@ -7,6 +7,7 @@
 
 #include "formats/ai_grid.h"
 #include "sim/ai.h"
+#include "sim/ai_doors.h"
 #include "sim/ai_way.h"
 #include "sim/rules.h"
 #include "sim/save.h"
@@ -616,6 +617,66 @@ void testReloading() {
 	check(state.people[0].reels > 0 || state.people[0].stance == Stance::Standing, "and stands again after the fight");
 }
 
+void testDoors() {
+	constexpr std::uint32_t kNode = 77, kOther = 78, kVariable = 300;
+	const auto with = [](std::uint32_t node) {
+		return Ground(std::vector<formats::CollisionPolygon>{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12},
+															 {{{500, 0, 50}, {-500, 0, 50}, {-500, 200, 50}, {500, 200, 50}}, 12, node}, {{{-500, 0, 50}, {500, 0, 50}, {500, 200, 50}, {-500, 200, 50}}, 12, node}});
+	};
+	const Ground ground = with(kNode);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	Story story;
+	story.usables = {{.node = kNode, .variable = kVariable, .how = 0, .script = 5}, {.node = kOther, .variable = 301, .how = 0, .script = 5}, {.node = kNode, .variable = 302, .how = 2, .script = 5}};
+	State state = scene(ground, {someone(0, 120, 180), someone(5, 125, 180)});
+	for (Person &one : state.people) {
+		one.mind.alarmed = true;
+	}
+	check(shutDoors(ground, story, state) == std::vector<std::uint32_t>{kNode}, "doors that are there and shut");
+	const auto run = [&](State &on, int steps) {
+		for (int i = 0; i < steps; ++i) {
+			on.shots.clear();
+			on.player.health = 1;
+			openDoors(story, on);
+			think(ground, all, arsenal, on, {}, 0, shutDoors(ground, story, on));
+		}
+	};
+	int steps = 0;
+	while (steps < 300 && state.people[0].mind.opens == 0 && state.people[1].mind.opens == 0) {
+		run(state, 1);
+		++steps;
+	}
+	const std::size_t who = state.people[0].mind.opens != 0 ? 0 : 1;
+	const float from = state.people[who].position[2] - 50;
+	check(steps < 300 && from > 8 && from < rules::kOpensFrom + 1, "stops before a door: " + std::to_string(from));
+	check(state.people[who].flinch == kOpensDoor && state.people[who].reels > 1 && state.people[1 - who].mind.opens == 0, "one of them opens it");
+	const Vector stood = state.people[who].position;
+	run(state, 30);
+	check(value(state, kVariable) == 0 && state.people[who].position == stood, "not at once");
+	run(state, 10);
+	check(value(state, kVariable) == 1 && state.people[who].mind.opens == kNode && shutDoors(ground, story, state).empty(), "then it is open");
+	run(state, 40);
+	check(state.people[who].mind.opens == 0, "and they are done");
+	for (Person &one : state.people) {
+		one.reels = 0;
+	}
+	run(state, 60);
+	check(state.people[who].position[2] < stood[2] - 5, "and go on");
+	state.people[who].mind.opens = kNode;
+	state.people[who].mind.opening = 1;
+	state.people[who].health = 0;
+	run(state, 1);
+	check(state.people[who].mind.opens == 0, "nor do the dead");
+	const Ground wall = with(kOther);
+	State other = scene(wall, {someone(0, 120, 180)});
+	other.people[0].mind.alarmed = true;
+	for (int i = 0; i < 300; ++i) {
+		other.player.health = 1;
+		think(wall, all, arsenal, other, {}, 0, std::array{kNode});
+		check(other.people[0].mind.opens == 0, "nothing else is a door");
+	}
+}
+
 void testMate() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground open = flat();
@@ -1033,6 +1094,7 @@ int main() {
 	testPatrols();
 	testReeling();
 	testReloading();
+	testDoors();
 	testMate();
 	testFriends();
 	testSight();
