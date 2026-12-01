@@ -203,7 +203,7 @@ void testRestraining() {
 	check(w.state.player.acting == Act::None, "the player is busy for 4 s");
 	heal(w.state, 0);
 	heal(w.state, 9);
-	check(value(w.state, 0xCE55F006) == 1 && w.state.people[0].health == 1, "once");
+	check(value(w.state, 0xCE55F006) == 1 && w.state.people[0].health == 0.75f, "once");
 
 	// The teammate: docs/re/gameplay-ai.md, helping them up.
 	at(0, 20);

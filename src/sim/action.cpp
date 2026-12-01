@@ -383,13 +383,14 @@ void heal(State &state, std::size_t person) {
 		return;
 	}
 	Person &one = state.people[person];
+	const bool mate = (one.side & kMateSide) == kMateSide;
 	if (one.health > 0) {
-		one.health = std::max(one.health, 1.0f);
+		one.health = mate ? std::max(one.health, 1.0f) : one.health;
 		return;
 	}
 	one.health = rules::kHealed;
 	state.scripts.set(kHealedSoFar, value(state, kHealedSoFar) + 1);
-	if ((one.side & kMateSide) == kMateSide) {
+	if (mate) {
 		// Gets up, and the mission is not lost for it.
 		state.mateDown = 0;
 		one.flinch = kRises;
