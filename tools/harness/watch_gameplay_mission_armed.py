@@ -8,13 +8,13 @@ import pathlib
 import sys
 
 import watch_gameplay_collision as collision
-from psp import launch
+from psp import HarnessError, launch
 from watch_gameplay_common import Claims, position, stick, u32
 from watch_gameplay_mission5 import ACTION, SHOWN, unhurt
 from watch_gameplay_mission8 import Play
 
-KILL, STRIKE = 0x40, 0x100  # values of ACTION
-STRUCK, RESTRAINED = 16, 3  # stances
+KILL, RESTRAIN, STRIKE = 0x40, 0x80, 0x100  # values of ACTION
+STRUCK = 16  # a stance
 STEP = 100_000
 
 
@@ -48,56 +48,76 @@ def meet(play, state, who, alarmed):
     return None
 
 
-def after(play, who, again):
-    """[(seconds, stance, health)] of them after a press, and perhaps more presses while they are struck down; and what was offered then."""
-    psp, out, offered = play.psp, [], set()
+def after(play, who):
+    """[(seconds, stance, health)] of them after a press."""
+    out = []
     play.mission.tap(square=True)
     for n in range(1, 46):
-        psp.run_for(STEP)
+        play.psp.run_for(STEP)
         unhurt(play.mission)
-        stance = play.mission.stance(who)
-        out.append((n * STEP / 1e6, stance, play.health(who)))
-        if stance == STRUCK and again and n % 3 == 0:
-            play.mission.ahead(who)
-            psp.run_for(STEP)
-            if u32(psp, SHOWN) == 1:
-                offered.add(hex(u32(psp, ACTION)))
-            play.mission.tap(square=True)
-    return out, offered
+        out.append((n * STEP / 1e6, play.mission.stance(who), play.health(who)))
+    return out
+
+
+def wear_down(play, who):
+    """Has Mission.restrain press Square until it is done. What was offered at each press and their stance then, and whether it was done."""
+    psp, mission, presses = play.psp, play.mission, []
+    tap = mission.tap
+
+    def watched(**button):
+        presses.append((u32(psp, ACTION) if u32(psp, SHOWN) == 1 else 0, mission.stance(who)))
+        tap(**button)
+
+    mission.tap = watched
+    try:
+        done = mission.restrain(who)
+    except HarnessError:  # no script waits any more: the mission has failed
+        done = False
+    mission.tap = tap
+    return presses, done
 
 
 def main(disc, directory, eighth, thirteenth):
     claims = Claims()
-    killed, struck, held = [], [], {}
+    killed, struck, worn = [], [], []
     with launch(disc, stopped=True) as psp:
         psp.run_for(1_000_000)
-        for folder, state, people, task in (("OLYMPIC_CAMP_SP", eighth, (15, 16, 25), None), ("BORDER_TOWN_SP", thirteenth, (6,), 6)):
-            psp.load(state)
+        psp.load(eighth)
+        stick(psp)
+        psp.run_for(500_000)
+        play = Play(psp, directory, "OLYMPIC_CAMP_SP")
+        for who in (15, 16, 25):
+            if meet(play, eighth, who, False) == KILL:
+                killed.append(next((t for t, _, health in after(play, who) if health == 0), None))
+            if meet(play, eighth, who, True) == STRIKE:
+                seen = after(play, who)
+                down = [t for t, stance, _ in seen if stance == STRUCK]
+                if down:
+                    struck.append((round(down[-1] - down[0], 1), seen[-1][2]))
+        psp.load(thirteenth)
+        stick(psp)
+        psp.run_for(500_000)
+        play = Play(psp, directory, "BORDER_TOWN_SP")
+        capture = 4
+        for n in range(4):
+            psp.load(thirteenth)
             stick(psp)
-            psp.run_for(500_000)
-            play = Play(psp, directory, folder)
-            for who in people:
-                if who != task and meet(play, state, who, False) == KILL:
-                    seen, _ = after(play, who, False)
-                    dead = next((t for t, _, health in seen if health == 0), None)
-                    print(f"      {folder} {who}, not alarmed: dead after {dead}")
-                    killed.append(dead)
-                for again in (False, True, True, True) if who == task else (False, True):
-                    offered = meet(play, state, who, True)
-                    if offered != STRIKE:
-                        print(f"      {folder} {who}, alarmed: {offered}")
-                        continue
-                    seen, while_down = after(play, who, again)
-                    down = [t for t, stance, _ in seen if stance == STRUCK]
-                    end = any(stance == RESTRAINED for _, stance, _ in seen)
-                    print(f"      {folder} {who}, alarmed{', and pressed again' if again else ''}: struck from {down[0] if down else None} to {down[-1] if down else None}, restrained {end}, offered in between {sorted(while_down)}")
-                    if again and down:
-                        held[folder, who] = held.get((folder, who), False) or end
-                    elif down:
-                        struck.append((down[-1] - down[0], end, seen[-1][2]))
+            psp.run_for(400_000 + 150_000 * n)
+            for index in range(7, max(play.mission.indices.values()) + 1):
+                play.mission.kill(index)
+            psp.run_for(300_000)
+            before = play.value(capture)
+            presses, done = wear_down(play, 6)
+            now = play.value(capture) if done else None
+            first = next((i for i, (action, _) in enumerate(presses) if action == RESTRAIN), None)
+            blows = sum(action == STRIKE for action, _ in presses[:first])
+            print(f"      the man of the capture: {len(presses)} presses, {blows} of them of 100, the first of 80 is number {None if first is None else first + 1}, done {done}, the objective {before} and then {now}")
+            worn.append((len(presses), blows, first, done, before, now))
     claims.check(len(killed) >= 2 and all(t is not None and t <= 0.6 for t in killed), f"unaware ones: action 40, dead after {killed} s")
-    claims.check(len(struck) >= 2 and all(1.0 <= t <= 2.0 and not end and health == 1 for t, end, health in struck), f"alarmed ones: action 100, struck down for {[round(t, 1) for t, _, _ in struck]} s, unhurt, and not restrained by that")
-    print(f"  reported: restrained by presses while struck down, by person: {held}")
+    claims.check(len(struck) >= 2 and all(1.0 <= t <= 2.0 and health == 1 for t, health in struck), f"alarmed ones: action 100, struck down for {[t for t, _ in struck]} s, unhurt")
+    done = [one for one in worn if one[3]]
+    claims.check(len(done) >= 3 and all(blows >= 2 and first is not None and first == presses - 1 and (before, now) == (0, 1) for presses, blows, first, _, before, now in done),
+                 f"the man of a capture is offered for restraining (80) only after {[one[1] for one in done]} presses of 100, and the first press of that does it and the objective ({len(done)} of {len(worn)} tries)")
     return claims.done()
 
 

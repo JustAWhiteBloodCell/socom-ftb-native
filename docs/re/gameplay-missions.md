@@ -169,17 +169,19 @@ From reading the routines that offer the prompt, and where said from trying it. 
 
 ### Beside someone armed
 
-`tools/harness/watch_gameplay_mission_armed.py`, 2 of 2 claims, at the starts of the eighth and the thirteenth mission, with everyone else dead.
+`tools/harness/watch_gameplay_mission_armed.py`, 3 of 3 claims, at the starts of the eighth and the thirteenth mission, with other enemies dead.
 
 | Finding | Confidence |
 |---|---|
-| Someone who has not noticed the player, from about 11: action 40, and Square has them dead 0.2 to 0.3 s later. The player is held to them for about 3.4 s | confirmed for two people, twice; the last one-off |
-| Someone who has had the player beside them for 4 s: action 100. Square strikes them down (stance 16) 0.8 to 1.2 s after the press, for 1.4 to 1.7 s, and takes no health | confirmed for three people; in one run of three one of them was missed |
-| More presses in that time: 100 is offered again, and strikes again. **Nobody was restrained by that**, three people of three; 80 was never offered | one-off per person, against what the fourth mission's capture seemed to show |
-| The man of the thirteenth mission's capture: 100 was pressed four times and missed four times. In that mission's own script he is restrained | one-off; how is not settled |
-| One man was restrained (stance 3) 1.6 s after a single press of 100, without stance 16 | one-off, not seen again |
+| Someone who has not noticed the player, from about 11: action 40, and Square has them dead 0.2 to 0.3 s later. The player is held to them for about 3.4 s | confirmed for two people; the last one-off |
+| Someone who has had the player beside them for 4 s: action 100. Square strikes them down (stance 16) 0.8 to 1.2 s after the press, for 1.4 to 1.7 s, and takes no health | confirmed for three people |
+| **Struck down again and again they give up**: the man of the thirteenth mission's capture is offered for restraining (80) after 5 to 6 presses while 100 was offered, never before, and the first press of 80 restrains him and does the objective | confirmed, 4 of 4 starts that differ by 150 ms. All took 21 presses, as the routine that presses has a rhythm of its own: presses that were not offered may have counted, so the number of blows is **not** known |
+| Giving up is stance 43, and 80 is offered when they stand again | one-off: two of three runs showed 43; 4.7 s from it to the press in those |
+| Two people of no task gave up too, after four blows each | one-off; in some twenty further tries nobody did, as the player was felled or the blows went on missing, so it is open whether all can |
+| What brings it about: the number of blows, the time, or chance | unknown |
+| Stance 3 is not only of the restrained: one man stood in it before anything was pressed. `Mission.restrain` takes it for success, so its result is only good with the objective's | one-off |
 
-So when someone armed is restrained and not struck is not known. What was put down to a second press (the fourth mission) may have been another condition.
+**Corrected**: that a second press while they lie restrains them (fourth mission) was not seen again, in three people; there too it was probably the blows before.
 
 ## The sixth mission, as played (the dam)
 
