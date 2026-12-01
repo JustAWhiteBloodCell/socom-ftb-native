@@ -171,7 +171,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		}
 	}
 	for (const std::size_t at : *tasks) {
-		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x7C), in.word(at + 0x80), in.word(at + 0x50) & 0xFFFF, {}, {}};
+		Mission::Task task{in.word(at + 0x78) & 31, in.word(at + 0xA4), in.word(at + 0x74), in.word(at + 0x6C), in.word(at + 0x7C), in.word(at + 0x80), in.word(at + 0x50) & 0xFFFF, {}, {}, in.word(at) & 0xFFFF};
 		const auto regions = in.words(at + 0x54);
 		auto own = in.words(at + 0xD8);
 		if (!regions || !own) {
@@ -211,7 +211,7 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 		constexpr std::uint32_t kStarts = 2, kPossible = 4, kNotYet = 0x20;  // of word 98
 		const std::uint32_t flags = in.word(at + 0x44), more = in.word(at + 0x98);
 		const bool fromStart = (more & kStarts) != 0 && (more & kNotYet) == 0 && after.empty();
-		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, fromStart, std::move(after), *sets});
+		out.objectives.push_back({in.word(at + 0x30), in.word(at + 0x38), in.word(at + 0x7C), in.word(at + 0x34), (more & kPossible) != 0, (flags & (kSecondary | kBonus)) == 0, (flags & kLast) != 0, fromStart, std::move(after), *sets, in.word(at + 0x80) & 0xFFFF});
 		for (const std::vector<std::size_t> &set : *sets) {
 			std::vector<Mission::Single> singles;
 			for (const std::size_t number : set) {
