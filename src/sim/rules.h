@@ -180,6 +180,8 @@ inline constexpr float kScopeTurn = 0.434f, kScopePitch = 27.1f * 0.0174533f, kS
 inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp = 10 * 0.0174533f, kPhotoDepth = 12;  // the range and depth are ours
 
 // Grenades.
+// A stinger: from how near, and how fast away.
+inline constexpr float kStings = 32, kStungAway = 33;
 inline constexpr float kBlownAway = 95, kBlownUp = 46;
 // Those struck: how long they lie, how long getting up takes, and how fast they turn in the air.
 inline constexpr float kThrownLies = 0.36f, kGettingUp = 1.8f, kThrownTurns = 2;

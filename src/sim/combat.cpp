@@ -597,6 +597,16 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 		}
 		return;
 	}
+	if (grenade.knocks) {
+		const Vector from{one.position[0], one.position[1] + 1, one.position[2]};
+		for (Person &person : state.people) {
+			const Vector chest = chestOf(person);
+			if (person.health > 0 && there(arsenal, state.player, person) && length(minus(chest, from)) <= rules::kStings && ground.open(from, chest) >= 1) {
+				throwBack(person, one.position, rules::kStungAway);
+			}
+		}
+		return;
+	}
 	if (grenade.dazzles) {
 		dazzle(ground, arsenal, state, grenade, one.position);
 		return;
@@ -729,10 +739,10 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 
 }  // namespace
 
-void throwBack(Person &person, const Vector &from) {
+void throwBack(Person &person, const Vector &from, float speed) {
 	const float x = person.position[0] - from[0], z = person.position[2] - from[2], away = std::hypot(x, z);
 	if (person.health > 0 && away > 0.01f) {
-		person.blown = {x / away * rules::kBlownAway, rules::kBlownUp, z / away * rules::kBlownAway};
+		person.blown = {x / away * speed, rules::kBlownUp, z / away * speed};
 	}
 }
 
@@ -756,7 +766,9 @@ float chance(std::uint64_t &random) {
 
 namespace {
 
-// The stinger has next to no blast, and what it does was not looked at.
+// The stinger: next to no blast.
+bool knocksDown(const formats::Ammunition &one) { return one.blast > 0 && one.blast <= rules::kLeastBlast && one.radius > 0 && !one.dazzles; }
+
 bool leaksGas(const formats::Ammunition &one) { return one.blast <= 0 && one.radius > 0 && !one.dazzles; }
 
 // One with neither blast nor radius, and which goes off at some time, is smoke.
@@ -767,7 +779,7 @@ bool givesSmoke(const formats::Ammunition &one) { return one.blast <= 0 && one.r
 Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition) {
 	constexpr std::uint32_t kMedkit = 0xB713A3C2;
 	if (thing.sort == formats::kGrenade) {
-		return ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaksGas(ammunition) || givesSmoke(ammunition) ? Use::Grenade : Use::None;
+		return ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaksGas(ammunition) || givesSmoke(ammunition) || knocksDown(ammunition) ? Use::Grenade : Use::None;
 	}
 	if (thing.sort == formats::kEquipment) {
 		return thing.name == kMedkit ? Use::Medkit : Use::None;
@@ -820,7 +832,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			// A place on the wheel each, whether it is of use or not.
 			const bool leaks = use == Use::Grenade && leaksGas(ammunition), smokes = use == Use::Grenade && givesSmoke(ammunition);
 			if (grenades < out.grenades.size() && use == Use::Grenade) {
-				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaks, smokes};
+				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaks, smokes, knocksDown(ammunition)};
 			}
 			++grenades;
 		} else if (use == Use::Medkit) {

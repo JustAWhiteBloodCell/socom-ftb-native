@@ -4,6 +4,7 @@
 
 #include "formats/characters.h"
 #include "formats/weapon.h"
+#include "sim/rules.h"
 #include "sim/simulation.h"
 
 namespace socom::sim {
@@ -36,6 +37,7 @@ struct Arsenal {
 		bool dazzles = false;    // instead
 		bool gas = false;        // or leaves a cloud of it
 		bool smoke = false;      // or of smoke
+		bool knocks = false;     // or knocks people down, and hurts nobody
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -86,7 +88,7 @@ inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
 inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
 inline constexpr std::uint16_t kCowers = 292;
 // Someone who lives is struck from there: through the air and backwards, and up again. docs/re/animations.md
-void throwBack(Person &person, const Vector &from);
+void throwBack(Person &person, const Vector &from, float speed = rules::kBlownAway);
 
 // Whether smoke hangs between two places.
 [[nodiscard]] bool throughSmoke(const State &state, const Vector &from, const Vector &to);

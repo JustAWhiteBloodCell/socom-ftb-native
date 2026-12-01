@@ -392,7 +392,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			effects->blast(arsenal.grenades.front().name, where, eye);
 		}
 		for (const sim::Thrown &one : apps::wentOff(flying)) {
-			if (one.sort < arsenal.grenades.size() && (arsenal.grenades[one.sort].dazzles || arsenal.grenades[one.sort].gas || arsenal.grenades[one.sort].smoke)) {
+			if (one.sort < arsenal.grenades.size() && (arsenal.grenades[one.sort].dazzles || arsenal.grenades[one.sort].gas || arsenal.grenades[one.sort].smoke || arsenal.grenades[one.sort].knocks)) {
 				effects->blast(arsenal.grenades[one.sort].name, one.position, eye);
 			}
 		}

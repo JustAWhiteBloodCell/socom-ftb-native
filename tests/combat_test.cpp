@@ -1021,7 +1021,7 @@ void testArsenal() {
 		check(second(0, 150, true).dazzles && !second(0, 150, true).gas && second(0, 150, true).count == 2 && close(second(0, 150, true).fuse, 2.05f), "one that dazzles");
 		check(second(0, 150, false).gas && !second(0, 150, false).dazzles, "one of gas");
 		check(second(0, 0, false).smoke && !second(0, 0, false).gas && second(0, 0, false).count == 2 && !second(0, 150, false).smoke, "one of smoke");
-		check(second(0.001f, 110, false).count == 0, "not a stinger");
+		check(second(0.001f, 110, false).knocks && second(0.001f, 110, false).count == 2 && !second(0.001f, 110, false).gas && !second(0.5f, 110, false).knocks && !second(0, 110, false).knocks, "a stinger");
 	}
 	check(close(made.player.whole[kTorso], 4) && close(made.player.armour[0], 7), "the player's body");
 	characters.types[0].items = {20, 1, 2};
@@ -1211,6 +1211,30 @@ void testThrown() {
 	check(dead.position[2] == 300, "nor the dead");
 }
 
+void testStinger() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.grenades[1] = {9, 0.1f, 110, 2, 0, 2.5f, false, false, false, true};
+	for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
+		arsenal.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
+	}
+	const auto after = [&](float z, const Ground &on, int steps) {
+		State state = scene(on, arsenal, 130, kEnemy, 0);
+		state.people[0].position = {0, 0, z};
+		state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
+		for (int i = 0; i < steps; ++i) {
+			step(on, arsenal, state, {});
+		}
+		check(state.blasts.empty() && state.player.health == 1 && state.people[0].health == 1, "hurts nobody");
+		return state.people[0];
+	};
+	check(after(320, ground, 60).position[2] > 330 && after(320, ground, 60).position[2] < 336, "knocked down, 13 away");
+	check(after(320, ground, 30).reels > 1 && after(320, ground, 240).reels == 0, "and up again");
+	check(after(280, ground, 60).position[2] < 270, "to either side");
+	check(after(345, ground, 60).position[2] == 345, "not from far");
+	check(after(320, flat({wall(310, 0, 100)}), 60).position[2] == 320, "nor through a wall");
+}
+
 void testSmoke() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
@@ -1376,6 +1400,7 @@ int main() {
 	testDazzling();
 	testGas();
 	testSmoke();
+	testStinger();
 	testThrown();
 	testPath();
 	testFiring();
