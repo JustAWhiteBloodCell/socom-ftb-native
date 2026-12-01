@@ -177,7 +177,7 @@ void testViews() {
 	}
 	State state;
 	Facts facts = someFacts();
-	facts.items = {hud::Item{"ONE", "1/2", 3, true}, {"TWO", "3/4", 1, true}, {"CROSS", "x5", 0, true}, {"CIRCLE", "x6", 0, true}, {"SQUARE", "x7", 0, true}, {"TRIANGLE", "", 0, true}};
+	facts.items = {hud::Item{"ONE", "1/2", 3, true}, {"TWO", "3/4", 1, true}, {"CROSS", "x5", 0, true}, {"CIRCLE", "x6", 0, false}, {"SQUARE", "x7", 0, true}, {"TRIANGLE", "", 0, true}};
 	facts.inHands = 1;
 	(void)made->step(state, facts);
 	const auto variable = [&](const std::string &name) {
@@ -204,6 +204,8 @@ void testViews() {
 	(void)made->step(state, facts);
 	check(state.movies.size() == 1, "not over other pages");
 	check(hud::inMetres(0) == "0.0m", "metres");
+	const auto white = hud::drawWhite(0.5f);
+	check(white.vertices.size() == 6 && white.vertices[2].x == 9600 && white.vertices[2].y == 5440 && white.color[3] == 127 && hud::drawWhite(5).color[3] == 255, "white over the whole screen");
 	const auto first = hud::drawStep(100, 50, 20, 0, false), last = hud::drawStep(100, 50, 20, 1, true), far = hud::drawStep(100, 50, 500, 0, false);
 	check(first.vertices.size() == 24 && last.vertices.size() == 6 && last.color[0] == 255 && last.color[1] == 0 && first.color[1] > 100, "squares of a throw");
 	check(far.vertices[0].x > first.vertices[0].x && std::isfinite(hud::drawStep(0, 0, 0, 0, false).vertices[0].x), "smaller when they are far");

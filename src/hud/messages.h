@@ -26,6 +26,9 @@ void pass(std::vector<Message> &messages, float seconds, std::span<const std::st
 // How far that is, as the binoculars tell it.
 [[nodiscard]] std::string inMetres(float away);
 
+// The whole screen, by how white it is before the player's eyes.
+[[nodiscard]] ui::Draw drawWhite(float share);
+
 // A square of where a grenade would fly, at a pixel and so far from the eye. along: 0 to 1 of its way; the last one is full and red.
 [[nodiscard]] ui::Draw drawStep(float x, float y, float away, float along, bool last);
 

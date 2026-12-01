@@ -152,8 +152,8 @@ private:
 	std::optional<ui::Value> wheel(std::string_view what) const {
 		const Facts &f = state_.facts;
 		constexpr std::array<std::array<std::string_view, 2>, 6> kNames{{{"primaryWeaponName", "primAmmoCount"}, {"secondaryWeaponName", "secAmmoCount"}, {"equip2Name", "e2AmmoCount"}, {"equip3Name", "e3AmmoCount"}, {"equip1Name", "e1AmmoCount"}, {"digiCamName", ""}}};
-		// Of these only the three in the middle are known.
-		constexpr std::array<std::string_view, 6> kEnabled{"e0Enabled", "e4Enabled", "e2Enabled", "e3Enabled", "e1Enabled", "e5Enabled"};
+		// Of these only cross is known.
+		constexpr std::array<std::string_view, 6> kEnabled{"e0Enabled", "e4Enabled", "e3Enabled", "e2Enabled", "e1Enabled", "e5Enabled"};
 		for (std::size_t i = 0; i < kNames.size(); ++i) {
 			if (what == kNames[i][0]) {
 				return f.items[i].name;

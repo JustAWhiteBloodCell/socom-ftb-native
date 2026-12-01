@@ -152,7 +152,7 @@ The engine says 3589549D for a charge, which is ours.
 |---|---|
 | Holding Left shows the movie `weaponselection` (CRC-32 155C8379 of its name with `.swf`): four boxes round the middle and two above, for L, R, square, cross, circle and triangle | one-off, pictures |
 | It asks for `hudWeaponSel_primaryWeaponName`, `_primAmmoCount`, `_primMode`, the same of the second (`secondary`, `sec`), `_equip1Name` to 3 with `_e1AmmoCount` to 3 (square, cross, circle), `_digiCamName` (triangle), `_e0Enabled` to 5, `_current` (0 the first, 1 the second), `_mp` | from the movie; places and `_current` by the engine's picture of it, which has the game's texts in the game's places, one mission |
-| Which of `_e0`, `_e4` and `_e5Enabled` is of what | unknown |
+| `_e3Enabled` is of the box of cross; which the others are of | one-off, by the engine's picture; unknown |
 | What a weapon and the rest are called is the text 198 of their record ([characters.md](characters.md)); the binoculars' is B7252F71 | one-off, six |
 | Through the binoculars `scopes` (4A07A81E) alone: `hudScopes_type` (1 is the binoculars), `_zoomtext`, `_rangetext`, `_digicam` (1 makes its light green and the text for photos bright) | by the engine's picture of it, against the game's; one-off |
 | The pictures in the boxes, and that of what was chosen over the ammunition, are no movie's | not looked for; the engine has neither |

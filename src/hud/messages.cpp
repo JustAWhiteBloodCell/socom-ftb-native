@@ -61,6 +61,11 @@ std::vector<ui::Draw> drawMessages(const formats::MovieLibrary &library, std::sp
 	return out;
 }
 
+ui::Draw drawWhite(float share) {
+	constexpr float kWide = 480 * 20, kHigh = 272 * 20;
+	return {std::nullopt, formats::Color{255, 255, 255, static_cast<std::uint8_t>(std::clamp(share, 0.0f, 1.0f) * 255)}, {{0, 0, 0, 0}, {kWide, 0, 0, 0}, {kWide, kHigh, 0, 0}, {0, 0, 0, 0}, {kWide, kHigh, 0, 0}, {0, kHigh, 0, 0}}};
+}
+
 ui::Draw drawStep(float x, float y, float away, float along, bool last) {
 	// By eye, after pictures of it.
 	constexpr float kHalf = 0.9f, kScale = 377, kThick = 0.2f, kUnits = 20;

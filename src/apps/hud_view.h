@@ -93,6 +93,7 @@ private:
 	std::vector<hud::Message> messages_;
 	std::vector<std::pair<std::string, sim::Vector>> marks_;
 	std::vector<sim::Vector> path_;
+	float dazzle_ = 0;  // of the player
 	std::array<std::string, 4> sides_, placeSides_, orders_;  // of the team menu
 	std::uint32_t placeText_ = 0;  // as it opened
 	std::string told_;  // the last order, and for how long it is still shown

@@ -368,6 +368,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 									seen.story != nullptr ? objectivePlace(*seen.story, state, i, objectives_[i]) : std::nullopt});
 	}
 	path_ = seen.path;
+	dazzle_ = state.player.dazzle;
 	marks_.clear();
 	from_ = state.player.position;
 	for (const formats::Regions::Place &place : seen.story != nullptr ? seen.story->regions.places : kNoPlaces) {
@@ -523,6 +524,10 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 			batch.material.hideClockwise = false;
 		}
 		append(flat, model.asset.model.indices, drawn);
+	}
+	// Under the HUD, which stays to be read.
+	if ((state_.page == hud::Page::Playing || state_.page == hud::Page::Team) && dazzle_ > 0) {
+		flatDraws({hud::drawWhite(dazzle_)});
 	}
 	if (!map) {
 		flatDraws(draws_);
