@@ -149,7 +149,10 @@ Scripts take a variable for themselves before and give it back after, so that on
 | With 8000 they are put, or go, somewhere near the cell rather than in it: 10 to 121 off, those with the same cell side by side on cells of their own, in the fifth and the tenth mission. One with 10000 alone was 0 off. The man of the first mission was not moved by it | one-off; how near, unknown |
 | Command 90 (which plays a clip, by its name the alarm's button; likely) takes the seconds of its fourth operand, 0.65 in 183 of 237, whatever the clip | confirmed, three hashes |
 
-In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
+In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). SIGNAL 2 given to enemies of the eighth mission 30 from the player as soon as parameter 7 was 4: of ten, seven did not move or hit the player any more for 4 to 10 s (the controls moved up to 224 and hit up
+to 6 times, one neither), three went on as their controls did, though it answered that it was done. After SIGNAL 3 one began again. Given before, they notice the player all the same (one-off; scripts not kept).
+8C names no one, has the same operands in 178 of 181, and went by at once in a program of ours: unknown.
+See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
 and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 90 takes its time and shows nothing, 8C and SIGNAL do nothing. A later order for someone
 ends the one before it (ours).
 
@@ -180,6 +183,7 @@ In the engine alerted is who has been alarmed for the first time; the bits of al
 | Setting it to 0 does not lower a 4: half a second later it is 4 again | confirmed for two |
 | Set to 2 to 6 on one asleep or just woken, unaware, it is 0 again when next asked and nobody moves; 1 stays | one-off, one man |
 | Of the player, whatever is asked is true | one-off |
+| One went from 4 to 3 ten seconds after, perhaps as the player had died | one-off |
 | What 2 stands for, and what setting it is for: scripts set 2 (20 times), 0, 3, 4 and 1 | unknown |
 
 In the engine it is 4 for who has ever been alarmed, 2 for who was startled or is turning to look, and 0 otherwise: the 2 is a guess. Setting it does nothing.
