@@ -14,7 +14,7 @@ class Controls {
 public:
 	[[nodiscard]] static std::optional<Controls> create(Layout layout);
 	Controls(Controls &&other) noexcept
-		: gamepad_(std::exchange(other.gamepad_, nullptr)), layout_(std::move(other.layout_)), device_(other.device_), look_(other.look_), captured_(std::exchange(other.captured_, nullptr)), now_(other.now_), tapped_(other.tapped_), past_(other.past_), binoculars_(other.binoculars_), aims_(other.aims_) {}
+		: gamepad_(std::exchange(other.gamepad_, nullptr)), layout_(std::move(other.layout_)), device_(other.device_), look_(other.look_), captured_(std::exchange(other.captured_, nullptr)), now_(other.now_), tapped_(other.tapped_), past_(other.past_), aims_(other.aims_), slower_(other.slower_) {}
 	Controls &operator=(Controls &&) = delete;
 	~Controls();
 
@@ -27,8 +27,8 @@ public:
 	[[nodiscard]] sim::Input read();
 	// What went down until now, as on a page, is not for the player: buttons have to go up before they count again.
 	void forget();
-	// Whether the player looks through binoculars, which has a speed of its own.
-	void steady(bool binoculars) { binoculars_ = binoculars; }
+	// Binoculars have a speed of their own, and the nearer they bring things the slower.
+	void steady(const sim::Player &player);
 	// Whether the mouse's motion turns the player.
 	void aim(bool with) { aims_ = with; }
 	[[nodiscard]] Layout &layout() { return layout_; }
@@ -44,7 +44,8 @@ private:
 	SDL_Window *captured_ = nullptr;  // whose mouse is the player's
 	Held now_, tapped_;  // by the events, and what went down since the last step
 	Held past_;          // what is down from before forgetting: buttons of the mouse and of the gamepad
-	bool binoculars_ = false, aims_ = true;
+	bool aims_ = true;
+	float slower_ = 1;
 };
 
 }  // namespace socom::platform

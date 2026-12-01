@@ -15,6 +15,7 @@ namespace {
 
 constexpr Source key(SDL_Scancode code) { return {Source::Kind::Key, code}; }
 constexpr Source mouse(int button) { return {Source::Kind::MouseButton, button}; }
+constexpr Source wheel(int way) { return {Source::Kind::Wheel, way}; }
 constexpr Source button(SDL_GamepadButton code) { return {Source::Kind::Button, code}; }
 constexpr Source trigger(SDL_GamepadAxis code) { return {Source::Kind::Trigger, code}; }
 constexpr Source stick(SDL_GamepadAxis code) { return {Source::Kind::Stick, code}; }
@@ -63,6 +64,12 @@ constexpr std::array kRows{
 	Row{Action::Mode, button(SDL_GAMEPAD_BUTTON_DPAD_LEFT)},
 	Row{Action::Aside, key(SDL_SCANCODE_Q), kModern},
 	Row{Action::Aside, button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)},
+	Row{Action::Nearer, wheel(1), kModern},
+	Row{Action::Nearer, key(SDL_SCANCODE_PAGEUP)},
+	Row{Action::Nearer, button(SDL_GAMEPAD_BUTTON_DPAD_UP)},
+	Row{Action::Farther, wheel(2), kModern},
+	Row{Action::Farther, key(SDL_SCANCODE_PAGEDOWN)},
+	Row{Action::Farther, button(SDL_GAMEPAD_BUTTON_DPAD_DOWN)},
 	Row{Action::Map, key(SDL_SCANCODE_TAB)},
 	Row{Action::Map, button(SDL_GAMEPAD_BUTTON_BACK)},
 	Row{Action::Pause, key(SDL_SCANCODE_P)},
@@ -111,8 +118,8 @@ std::vector<Binding> rowsOf(Scheme scheme) {
 }
 
 // For files, so these stay as they are. In the order of Action.
-constexpr std::array<std::string_view, 37> kFileNames{
-	"move", "forward", "back", "left", "right", "step-left", "step-right", "look", "fire", "lock", "reload", "stance", "look-around", "circle", "mode", "aside",
+constexpr std::array<std::string_view, 39> kFileNames{
+	"move", "forward", "back", "left", "right", "step-left", "step-right", "look", "fire", "lock", "reload", "stance", "look-around", "circle", "mode", "aside", "nearer", "farther",
 	"map", "pause", "help", "hud", "overlay", "picture", "save", "load", "slow", "normal", "fast", "quit",
 	"up", "down", "page-left", "page-right", "choose", "leave", "center", "zoom-out", "zoom-in"};
 static_assert(kFileNames.size() == static_cast<std::size_t>(Action::ZoomIn) + 1);
@@ -122,8 +129,8 @@ enum class Used { Playing, Pages, Both };
 Used usedIn(Action action) { return action < Action::Map ? Used::Playing : action < Action::Up ? Used::Both : Used::Pages; }
 bool together(Action a, Action b) { return usedIn(a) == usedIn(b) || usedIn(a) == Used::Both || usedIn(b) == Used::Both; }
 
-// A mouse's buttons stay when a key is given, and the other way round.
-int kindOf(const Source &source) { return source.kind == Source::Kind::Key ? 0 : source.kind == Source::Kind::MouseButton ? 1 : 2; }
+// What a mouse has stays when a key is given, and the other way round.
+int kindOf(const Source &source) { return source.kind == Source::Kind::Key ? 0 : source.kind == Source::Kind::MouseButton || source.kind == Source::Kind::Wheel ? 1 : 2; }
 
 // A name for each kind that can be chosen, and how many there are of it.
 struct Named {
@@ -131,7 +138,7 @@ struct Named {
 	std::string_view name;
 	int first, end;
 };
-constexpr std::array kKinds{Named{Source::Kind::Key, "key", SDL_SCANCODE_A, SDL_SCANCODE_COUNT}, Named{Source::Kind::MouseButton, "mouse", 1, 9},
+constexpr std::array kKinds{Named{Source::Kind::Key, "key", SDL_SCANCODE_A, SDL_SCANCODE_COUNT}, Named{Source::Kind::MouseButton, "mouse", 1, 9}, Named{Source::Kind::Wheel, "wheel", 1, 3},
 							Named{Source::Kind::Button, "button", 0, SDL_GAMEPAD_BUTTON_COUNT}, Named{Source::Kind::Trigger, "trigger", SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER + 1}};
 
 std::optional<int> numberIn(std::string_view text) {
@@ -364,6 +371,8 @@ std::string_view nameOf(Action action, Scheme scheme) {
 	case Action::Circle: return "Orders, photo";
 	case Action::Mode: return "Mode, hold: wheel";
 	case Action::Aside: return modern ? "Wheel: rifle" : "Step aside";
+	case Action::Nearer: return "Binoculars: in";
+	case Action::Farther: return "Binoculars: out";
 	case Action::Map: return "Map";
 	case Action::Pause: return "Pause";
 	case Action::Help: return "These controls";
@@ -398,6 +407,7 @@ std::string nameOf(const Source &source) {
 	}
 	case Source::Kind::MouseButton: return source.code == SDL_BUTTON_LEFT ? "Left mouse" : source.code == SDL_BUTTON_RIGHT ? "Right mouse" : source.code == SDL_BUTTON_MIDDLE ? "Middle mouse" : std::format("Mouse {}", source.code);
 	case Source::Kind::MouseMotion: return "Mouse";
+	case Source::Kind::Wheel: return source.code == 1 ? "Wheel up" : "Wheel down";
 	case Source::Kind::Trigger: return source.code == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? "L trigger" : "R trigger";
 	case Source::Kind::Stick: return source.code == SDL_GAMEPAD_AXIS_LEFTX ? "Left stick" : "Right stick";
 	case Source::Kind::Button: break;
@@ -424,6 +434,7 @@ std::optional<Source> sourceOf(const SDL_Event &event) {
 	switch (event.type) {
 	case SDL_EVENT_KEY_DOWN: return event.key.repeat ? std::nullopt : std::optional(key(event.key.scancode));
 	case SDL_EVENT_MOUSE_BUTTON_DOWN: return mouse(event.button.button);
+	case SDL_EVENT_MOUSE_WHEEL: return event.wheel.y == 0 ? std::nullopt : std::optional(wheel(event.wheel.y > 0 ? 1 : 2));
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN: return button(static_cast<SDL_GamepadButton>(event.gbutton.button));
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 		if (event.gaxis.value > kPulled && (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
@@ -451,6 +462,7 @@ bool isHeld(const Held &held, const Source &source) {
 	switch (source.kind) {
 	case Source::Kind::Key: return held.keys[code];
 	case Source::Kind::MouseButton: return (held.mouse & SDL_BUTTON_MASK(source.code)) != 0;
+	case Source::Kind::Wheel: return (held.wheel >> code & 1) != 0;
 	case Source::Kind::Button: return (held.buttons >> code & 1) != 0;
 	case Source::Kind::Trigger: return held.axes[code] > kPulled;
 	case Source::Kind::MouseMotion:
@@ -469,7 +481,7 @@ void Look::mouse(float right, float down, float speed) {
 	y -= down * kEach * speed;
 }
 
-sim::Input inputOf(const Layout &layout, const Held &held, Look &look, bool binoculars) {
+sim::Input inputOf(const Layout &layout, const Held &held, Look &look, float slower) {
 	const auto on = [&](Action action) { return isHeld(layout, held, action); };
 	sim::Input input;
 	input.mode = on(Action::Mode);
@@ -485,8 +497,10 @@ sim::Input inputOf(const Layout &layout, const Held &held, Look &look, bool bino
 	input.fire = on(Action::Fire);
 	input.reload = on(Action::Reload);
 	input.circle = on(Action::Circle);
+	input.zoomIn = on(Action::Nearer);
+	input.zoomOut = on(Action::Farther);
 	if (layout.scheme() == Scheme::Modern) {
-		const float speed = static_cast<float>(layout.speeds.stick * (binoculars ? layout.speeds.binoculars : 10)) / 100;
+		const float speed = static_cast<float>(layout.speeds.stick) / 10 * slower;
 		input.twoSticks = true;
 		look.x += lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTX], kAcross * sim::rules::kStep) * speed;
 		look.y -= lookRate(held.axes[SDL_GAMEPAD_AXIS_RIGHTY], kUpward * sim::rules::kStep) * speed;

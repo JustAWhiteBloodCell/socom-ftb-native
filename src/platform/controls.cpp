@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "sim/rules.h"
+
 namespace socom::platform {
 
 namespace {
@@ -17,6 +19,7 @@ void put(Held &held, const Source &source, bool on) {
 		}
 		break;
 	case Source::Kind::MouseButton: held.mouse = on ? held.mouse | SDL_BUTTON_MASK(source.code) : held.mouse & ~SDL_BUTTON_MASK(source.code); break;
+	case Source::Kind::Wheel: held.wheel = on ? held.wheel | 1u << code : held.wheel & ~(1u << code); break;
 	case Source::Kind::Button: held.buttons = on ? held.buttons | std::uint64_t{1} << code : held.buttons & ~(std::uint64_t{1} << code); break;
 	case Source::Kind::Trigger: held.axes[code] = on ? kAll : std::int16_t{0}; break;
 	case Source::Kind::MouseMotion:
@@ -59,10 +62,11 @@ std::vector<Action> Controls::handle(const SDL_Event &event) {
 		break;
 	case SDL_EVENT_MOUSE_MOTION:
 		if (captured_ != nullptr && aims_) {
-			look_.mouse(event.motion.xrel, event.motion.yrel, static_cast<float>(layout_.speeds.mouse * (binoculars_ ? layout_.speeds.binoculars : 10)) / 100);
+			look_.mouse(event.motion.xrel, event.motion.yrel, static_cast<float>(layout_.speeds.mouse) / 10 * slower_);
 		}
 		break;
 	case SDL_EVENT_KEY_DOWN:
+	case SDL_EVENT_MOUSE_WHEEL:
 	case SDL_EVENT_MOUSE_BUTTON_DOWN: device_ = Device::Keyboard; break;
 	case SDL_EVENT_KEY_UP: put(now_, {Source::Kind::Key, event.key.scancode}, false); break;
 	case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -107,9 +111,11 @@ std::vector<Action> Controls::handle(const SDL_Event &event) {
 	if (!source) {
 		return {};
 	}
-	// A click that gives the mouse to the window, or is on a page, is not for the player.
-	if (source->kind != Source::Kind::MouseButton || captured_ != nullptr) {
-		if (source->kind != Source::Kind::Trigger) {
+	// What the mouse does before it is the window's, or on a page, is not for the player.
+	const bool ofMouse = source->kind == Source::Kind::MouseButton || source->kind == Source::Kind::Wheel;
+	if (!ofMouse || captured_ != nullptr) {
+		// A trigger has its axis, and a wheel does not stay turned.
+		if (source->kind != Source::Kind::Trigger && source->kind != Source::Kind::Wheel) {
 			put(now_, *source, true);
 		}
 		put(tapped_, *source, true);
@@ -128,6 +134,7 @@ sim::Input Controls::read() {
 	for (std::size_t i = 0; i < all.keys.size(); ++i) {
 		all.keys[i] = all.keys[i] || tapped_.keys[i];
 	}
+	all.wheel = tapped_.wheel;
 	past_.mouse &= now_.mouse;
 	past_.buttons &= now_.buttons;
 	all.mouse = (all.mouse & ~past_.mouse) | tapped_.mouse;
@@ -136,7 +143,13 @@ sim::Input Controls::read() {
 		all.axes[axis] = std::max(all.axes[axis], tapped_.axes[axis]);
 	}
 	tapped_ = {};
-	return inputOf(layout_, all, look_, binoculars_);
+	return inputOf(layout_, all, look_, slower_);
+}
+
+void Controls::steady(const sim::Player &player) {
+	using sim::rules::kZooms;
+	const auto &here = kZooms[std::min<std::size_t>(player.zoom, kZooms.size() - 1)];
+	slower_ = player.binoculars ? static_cast<float>(layout_.speeds.binoculars) / 10 * kZooms[0][1] / here[1] : 1;
 }
 
 void Controls::forget() {
@@ -160,7 +173,7 @@ void Controls::capture(bool on) {
 	}
 	captured_ = wanted;
 	// A button that is down from before, as from a click on a page, is not for the player.
-	now_.mouse = tapped_.mouse = 0;
+	now_.mouse = tapped_.mouse = tapped_.wheel = 0;
 	look_ = {};
 }
 

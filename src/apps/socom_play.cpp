@@ -822,7 +822,7 @@ int main(int argc, char **argv) {
 		before = now;
 		const bool playing = !hud || hud->page() == hud::Page::Playing;
 		wasPlaying = wasPlaying && playing && !helping;
-		controls->steady(state.player.binoculars);
+		controls->steady(state.player);
 		controls->aim(playing);
 		controls->capture(!helping && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
 		if (helping) {

@@ -21,18 +21,18 @@ enum class Device : std::uint8_t { Keyboard, Gamepad };
 
 // All that keys and buttons can do in a mission.
 enum class Action : std::uint8_t {
-	Move, Forward, Back, Left, Right, StepLeft, StepRight, Look, Fire, Lock, Reload, Stance, LookAround, Circle, Mode, Aside,
+	Move, Forward, Back, Left, Right, StepLeft, StepRight, Look, Fire, Lock, Reload, Stance, LookAround, Circle, Mode, Aside, Nearer, Farther,
 	Map, Pause, Help, Hud, Overlay, Picture, Save, Load, Slow, Normal, Fast, Quit,
 	Up, Down, PageLeft, PageRight, Choose, Leave, Center, ZoomOut, ZoomIn,
 };
 
 struct Source {
-	// Of an axis, the half above its middle: a trigger. A stick is its first axis.
-	enum class Kind : std::uint8_t { Key, MouseButton, MouseMotion, Button, Trigger, Stick };
+	// Of an axis, the half above its middle: a trigger. A stick is its first axis. Of the wheel, 1 is up and 2 down.
+	enum class Kind : std::uint8_t { Key, MouseButton, MouseMotion, Wheel, Button, Trigger, Stick };
 	Kind kind;
 	int code = 0;
 	bool operator==(const Source &) const = default;
-	[[nodiscard]] Device device() const { return kind <= Kind::MouseMotion ? Device::Keyboard : Device::Gamepad; }
+	[[nodiscard]] Device device() const { return kind <= Kind::Wheel ? Device::Keyboard : Device::Gamepad; }
 };
 
 struct Binding {
@@ -97,10 +97,11 @@ private:
 // What the event's key or button does when it goes down. Nothing for other events.
 [[nodiscard]] std::vector<Action> actionsOf(const Layout &layout, const SDL_Event &event);
 
-// What is held.
+// What is held, or turned.
 struct Held {
 	std::array<bool, SDL_SCANCODE_COUNT> keys{};
 	std::uint32_t mouse = 0;  // as SDL_GetMouseState says
+	std::uint32_t wheel = 0;  // turned: a bit for each way
 	std::uint64_t buttons = 0;  // a bit for each of SDL_GamepadButton
 	std::array<std::int16_t, SDL_GAMEPAD_AXIS_COUNT> axes{};
 };
@@ -113,8 +114,8 @@ struct Look {
 	void mouse(float right, float down, float speed = 1);
 };
 
-// What one step of the simulation is given. Takes whole hundredths of the look.
-[[nodiscard]] sim::Input inputOf(const Layout &layout, const Held &held, Look &look, bool binoculars = false);
+// What one step of the simulation is given. Takes whole hundredths of the look. slower: what sticks look by, of the player's speed.
+[[nodiscard]] sim::Input inputOf(const Layout &layout, const Held &held, Look &look, float slower = 1);
 
 // Tells how to see what all keys and buttons do.
 [[nodiscard]] std::string hint(const Layout &layout, Device device);

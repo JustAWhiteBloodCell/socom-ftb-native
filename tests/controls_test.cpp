@@ -160,7 +160,7 @@ void testFile() {
 	Layout none = usual;
 	none.clear(Action::Fire, Device::Keyboard);
 	none.clear(Action::Fire, Device::Gamepad);
-	for (const std::string bad : {"", "key", "key0", "key3", "key512", "key-4", "key99999999999999", "mouse0", "mouse9", "mouse33", "button-1", "button64", "button26", "trigger0", "trigger6", "stick0", "key41", "key59", "button8", "K"}) {
+	for (const std::string bad : {"", "key", "key0", "key3", "key512", "key-4", "key99999999999999", "mouse0", "mouse9", "mouse33", "button-1", "button64", "button26", "trigger0", "trigger6", "stick0", "wheel0", "wheel3", "key41", "key59", "button8", "K"}) {
 		check(read("modern.fire=" + std::string(bad) + "\r\n") == none, "no source: " + std::string(bad));
 	}
 	const Layout twice = read("modern.fire=key14 key14\nmodern.fire=key15\nmodern.stance=key14 key16");
@@ -228,10 +228,10 @@ void testMouse() {
 	for (const Scheme scheme : {Scheme::Modern, Scheme::Legacy}) {
 		auto controls = platform::Controls::create(scheme);
 		pass(*controls);
-		push({motionEvent(100, -50), clickEvent(SDL_BUTTON_LEFT, true)});
+		push({motionEvent(100, -50), clickEvent(SDL_BUTTON_LEFT, true), wheelEvent(1)});
 		pass(*controls);
 		const auto before = controls->read();
-		check(!before.fire && before.lookX == 0, "not the player's yet");
+		check(!before.fire && before.lookX == 0 && !before.zoomIn, "not the player's yet");
 		controls->capture(true);
 		check(SDL_GetWindowRelativeMouseMode(window) == (scheme == Scheme::Modern), "taken, if it is of the scheme");
 		check(!controls->read().fire, "a click from before does not count");
@@ -244,10 +244,23 @@ void testMouse() {
 			push({motionEvent(100, 0)});
 			pass(*controls);
 			check(controls->read().lookX == 1600, "twice as fast");
-			controls->steady(true);
+			sim::Player player;
+			player.binoculars = true;
+			controls->steady(player);
 			push({motionEvent(100, 0)});
 			pass(*controls);
 			check(controls->read().lookX == 800, "half of that with binoculars");
+			player.zoom = 3;
+			controls->steady(player);
+			push({motionEvent(100, 0), wheelEvent(1)});
+			pass(*controls);
+			const auto near = controls->read();
+			check(near.lookX > 90 && near.lookX < 105 && near.zoomIn && !near.zoomOut, "slower the nearer, and the wheel zooms");
+			push({wheelEvent(-1)});
+			pass(*controls);
+			check(controls->read().zoomOut && !controls->read().zoomOut, "for one step");
+			player.zoom = 99;
+			controls->steady(player);
 			controls->aim(false);
 			push({motionEvent(100, 0)});
 			pass(*controls);
@@ -319,9 +332,14 @@ void testGamepad() {
 	update();
 	const auto input = controls->read();
 	check(input.stickY == 0 && input.lookX > 300 && input.lookY == 0, "both sticks");
-	controls->steady(true);
+	sim::Player player;
+	player.binoculars = true;
+	controls->steady(player);
 	const auto slow = controls->read().lookX;
 	check(std::abs(2 * slow - input.lookX) <= 2, "the right one slower with binoculars");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+	update();
+	check(controls->read().zoomIn && !controls->read().zoomOut, "the pad zooms");
 	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_EAST, true);
 	update();
 	SDL_CloseJoystick(joystick);
@@ -347,9 +365,9 @@ void testPage() {
 	check(layout.speeds.mouse == platform::Speeds::kLeast, "no slower than it goes");
 	(void)down(SDL_SCANCODE_DELETE);
 	check(layout.speeds.mouse == 10, "as at first");
-	const auto to = [&](const std::string &name) {
+	const auto to = [&](const std::string &name, SDL_Event step = wheelEvent(-1)) {
 		for (int i = 0; i < 80 && !shown("+" + name); ++i) {
-			(void)press(wheelEvent(-1));
+			(void)press(step);
 		}
 		check(shown("+" + name), "found: " + name);
 	};
@@ -369,6 +387,9 @@ void testPage() {
 	check(has(layout, Action::Fire, key(SDL_SCANCODE_UP)) && has(layout, Action::Up, key(SDL_SCANCODE_UP)), "a key that the page itself has");
 	(void)down(SDL_SCANCODE_BACKSPACE);
 	check(countOf(layout, Action::Fire) == 2 && shown("+Fire, throw       -"), "taken away");
+	(void)down(SDL_SCANCODE_RETURN);
+	(void)press(wheelEvent(1));
+	check(has(layout, Action::Fire, {Source::Kind::Wheel, 1}) && !has(layout, Action::Nearer, {Source::Kind::Wheel, 1}), "the wheel, while it waits");
 	to("All as at first");
 	(void)down(SDL_SCANCODE_RETURN);
 	check(layout == Layout(Scheme::Modern), "all as at first");
@@ -377,7 +398,7 @@ void testPage() {
 	check(!shown("press it") && shown("cannot be changed"), "the way here stays");
 	(void)press(padEvent(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
 	check(shown("gamepad"), "the other device, and no more");
-	to("Map  ");
+	to("Map  ", padEvent(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
 	(void)press(padEvent(SDL_GAMEPAD_BUTTON_SOUTH));
 	(void)press(padEvent(SDL_GAMEPAD_BUTTON_EAST));
 	check(has(layout, Action::Map, pad(SDL_GAMEPAD_BUTTON_EAST)) && !has(layout, Action::Circle, pad(SDL_GAMEPAD_BUTTON_EAST)), "a button of the gamepad");
