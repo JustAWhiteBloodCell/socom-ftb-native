@@ -87,8 +87,8 @@ bool linksWork() {
 std::unique_ptr<vfs::Tree> disc() {
 	auto out = std::make_unique<MemoryTree>();
 	out->add("UMD_DATA.BIN", "TEST-00001|rest");
-	out->add("GAME/RUN/A.ZDB", "disc a");
-	out->add("GAME/RUN/B.ZDB", "disc b");
+	out->add("GAME/RUN/A.BIN", "disc a");
+	out->add("GAME/RUN/B.BIN", "disc b");
 	return out;
 }
 
@@ -120,25 +120,25 @@ void replacing() {
 	Scratch scratch;
 	{
 		Overlay none = over(scratch);
-		check(textOf(none, "game/run/a.zdb") == "disc a" && none.rows().empty() && none.fingerprint() == cache::Digest{}, "nothing without sets");
+		check(textOf(none, "game/run/a.bin") == "disc a" && none.rows().empty() && none.fingerprint() == cache::Digest{}, "nothing without sets");
 	}
-	scratch.write("10-first/game/Run/a.zdb", "mine");
-	scratch.write("10-first/game/Run/New/C.ZDB", "added");
+	scratch.write("10-first/game/Run/a.bin", "mine");
+	scratch.write("10-first/game/Run/New/C.BIN", "added");
 	scratch.write("10-first/_notes.txt", "not an override");
 	scratch.write("10-first/UMD_DATA.BIN", "TEST-99999|");
-	scratch.write("_off/GAME/RUN/B.ZDB", "off");
+	scratch.write("_off/GAME/RUN/B.BIN", "off");
 	Overlay one = over(scratch);
-	check(textOf(one, "GAME/RUN/A.ZDB") == "mine" && textOf(one, "GAME/RUN/B.ZDB") == "disc b", "a file is replaced, whatever its case, and no other");
-	check(one.find("GAME/RUN/A.ZDB")->path == "GAME/RUN/A.ZDB", "it is spelled as the disc does");
-	check(textOf(one, "GAME/RUN/NEW/C.ZDB") == "added" && one.find("game/run/new/c.zdb")->path == "GAME/RUN/New/C.ZDB", "a file is added, in a new directory");
+	check(textOf(one, "GAME/RUN/A.BIN") == "mine" && textOf(one, "GAME/RUN/B.BIN") == "disc b", "a file is replaced, whatever its case, and no other");
+	check(one.find("GAME/RUN/A.BIN")->path == "GAME/RUN/A.BIN", "it is spelled as the disc does");
+	check(textOf(one, "GAME/RUN/NEW/C.BIN") == "added" && one.find("game/run/new/c.bin")->path == "GAME/RUN/New/C.BIN", "a file is added, in a new directory");
 	check(one.find("game/run/new") != nullptr && one.find("game/run/new")->directory, "which is in the tree");
 	check(textOf(one, "UMD_DATA.BIN") == "TEST-00001|rest" && has(one, Row::What::Unused, "10-first", "UMD_DATA.BIN"), "the disc's ID is the disc's");
 	check(one.find("_notes.txt") == nullptr && one.rows().size() == 4, "names with _ are no overrides");
-	check(has(one, Row::What::Replaced, "10-first", "GAME/RUN/A.ZDB") && has(one, Row::What::Added, "10-first", "GAME/RUN/New/C.ZDB") && has(one, Row::What::Off, "_off"), "rows");
+	check(has(one, Row::What::Replaced, "10-first", "GAME/RUN/A.BIN") && has(one, Row::What::Added, "10-first", "GAME/RUN/New/C.BIN") && has(one, Row::What::Off, "_off"), "rows");
 
-	scratch.write("20-second/GAME/RUN/A.ZDB", "later");
+	scratch.write("20-second/GAME/RUN/A.BIN", "later");
 	Overlay two = over(scratch);
-	check(textOf(two, "GAME/RUN/A.ZDB") == "later" && has(two, Row::What::Shadowed, "10-first", "GAME/RUN/A.ZDB") && has(two, Row::What::Replaced, "20-second", "GAME/RUN/A.ZDB"), "the later set wins");
+	check(textOf(two, "GAME/RUN/A.BIN") == "later" && has(two, Row::What::Shadowed, "10-first", "GAME/RUN/A.BIN") && has(two, Row::What::Replaced, "20-second", "GAME/RUN/A.BIN"), "the later set wins");
 	check(one.fingerprint() != two.fingerprint(), "other content, another fingerprint");
 	fs::rename(scratch.path() / "20-second", scratch.path() / "30-renamed");
 	check(over(scratch).fingerprint() == two.fingerprint(), "the name of a set does not count");
@@ -147,15 +147,15 @@ void replacing() {
 void refusing() {
 	const auto refused = [](const std::string &what, const std::function<void(const Scratch &)> &make) {
 		Scratch scratch;
-		scratch.write("bad/GAME/RUN/A.ZDB", "bad");
-		scratch.write("good/GAME/RUN/B.ZDB", "good");
+		scratch.write("bad/GAME/RUN/A.BIN", "bad");
+		scratch.write("good/GAME/RUN/B.BIN", "good");
 		make(scratch);
 		Overlay overlay = over(scratch);
-		check(has(overlay, Row::What::Refused, "bad") && textOf(overlay, "GAME/RUN/A.ZDB") == "disc a", what + " refuses the whole set");
-		check(textOf(overlay, "GAME/RUN/B.ZDB") == "good", what + " leaves the others");
+		check(has(overlay, Row::What::Refused, "bad") && textOf(overlay, "GAME/RUN/A.BIN") == "disc a", what + " refuses the whole set");
+		check(textOf(overlay, "GAME/RUN/B.BIN") == "good", what + " leaves the others");
 	};
 	if (linksWork()) {
-		refused("a link to a file", [](const Scratch &s) { fs::create_symlink(s.path() / "good/GAME/RUN/B.ZDB", s.path() / "bad/GAME/LINK"); });
+		refused("a link to a file", [](const Scratch &s) { fs::create_symlink(s.path() / "good/GAME/RUN/B.BIN", s.path() / "bad/GAME/LINK"); });
 		refused("a link to a directory", [](const Scratch &s) { fs::create_directory_symlink(s.path() / "good", s.path() / "bad/GAME/LINK"); });
 	}
 #ifdef _WIN32
@@ -171,15 +171,15 @@ void refusing() {
 	const Scratch names;
 	names.write("a", "");
 	if (!fs::exists(names.path() / "A")) {
-		refused("a name twice", [](const Scratch &s) { s.write("bad/GAME/RUN/a.zdb", "again"); });
-		refused("a directory twice", [](const Scratch &s) { s.write("bad/game/OTHER.ZDB", "again"); });
+		refused("a name twice", [](const Scratch &s) { s.write("bad/GAME/RUN/a.bin", "again"); });
+		refused("a directory twice", [](const Scratch &s) { s.write("bad/game/OTHER.BIN", "again"); });
 	}
-	refused("a name no disc has", [](const Scratch &s) { s.write("bad/GAME/RUN/\xC3\xA4.ZDB", "x"); });
+	refused("a name no disc has", [](const Scratch &s) { s.write("bad/GAME/RUN/\xC3\xA4.BIN", "x"); });
 	refused("a file over a directory", [](const Scratch &s) {
 		fs::remove_all(s.path() / "bad/GAME/RUN");
 		s.write("bad/GAME/RUN", "x");
 	});
-	refused("an entry of an archive that is no ZDB", [](const Scratch &s) { s.write("bad/GAME/RUN/B.ZDB/ONE.AAAA", "x"); });
+	refused("an entry of an archive that is no ZDB", [](const Scratch &s) { s.write("bad/GAME/RUN/B.BIN/ONE.AAAA", "x"); });
 
 	Scratch scratch;
 	const bool links = linksWork();
@@ -211,21 +211,21 @@ void limits() {
 
 void changing() {
 	Scratch scratch;
-	scratch.write("set/GAME/RUN/A.ZDB", "before");
+	scratch.write("set/GAME/RUN/A.BIN", "before");
 	Overlay overlay = over(scratch);
-	const vfs::Entry file = *overlay.find("GAME/RUN/A.ZDB");
+	const vfs::Entry file = *overlay.find("GAME/RUN/A.BIN");
 	std::vector<std::byte> bytes(3);
 	check(overlay.read(file, 3, bytes) && bytes[0] == std::byte{'o'}, "a part is read");
 	check(!overlay.read(file, 4, bytes) && !overlay.read(file, ~std::uint64_t{0}, bytes), "not beyond the end");
-	fs::remove(scratch.path() / "set/GAME/RUN/A.ZDB");
+	fs::remove(scratch.path() / "set/GAME/RUN/A.BIN");
 	check(!overlay.read(file, 0, bytes), "a file that is gone");
 	if (linksWork()) {
 		scratch.write("elsewhere", "before");
-		fs::create_symlink(scratch.path() / "elsewhere", scratch.path() / "set/GAME/RUN/A.ZDB");
+		fs::create_symlink(scratch.path() / "elsewhere", scratch.path() / "set/GAME/RUN/A.BIN");
 		check(!overlay.read(file, 0, bytes), "a link in its place");
-		fs::remove(scratch.path() / "set/GAME/RUN/A.ZDB");
+		fs::remove(scratch.path() / "set/GAME/RUN/A.BIN");
 	}
-	scratch.write("set/GAME/RUN/A.ZDB", "after it all");
+	scratch.write("set/GAME/RUN/A.BIN", "after it all");
 	check(!overlay.read(file, 0, bytes), "another file in its place");
 }
 
@@ -239,11 +239,11 @@ void id() {
 
 void opening() {
 	Scratch scratch;
-	scratch.write("TEST-00001/a/GAME/RUN/A.ZDB", "mine");
-	scratch.write("TEST-00001/_off/GAME/RUN/B.ZDB", "off");
+	scratch.write("TEST-00001/a/GAME/RUN/A.BIN", "mine");
+	scratch.write("TEST-00001/_off/GAME/RUN/B.BIN", "off");
 	const overrides::Choice asked{.directory = scratch.path()};
 	const auto usual = std::optional(scratch.path());
-	const auto sizeOf = [](const overrides::Opened &opened) { return opened.tree->find("GAME/RUN/A.ZDB")->size; };
+	const auto sizeOf = [](const overrides::Opened &opened) { return opened.tree->find("GAME/RUN/A.BIN")->size; };
 	const auto mine = overrides::open(disc(), {}, usual), also = overrides::open(disc(), asked, std::nullopt);
 	check(mine && also && sizeOf(*mine) == 4 && sizeOf(*also) == 4 && mine->fingerprint == also->fingerprint && mine->fingerprint != cache::Digest{}, "the usual folder, and one that is asked for");
 	check(mine && mine->disc == "TEST-00001" && overrides::setsOf(*mine) == "a" && overrides::describe(*mine).size() == 3, "what is told");
@@ -254,7 +254,7 @@ void opening() {
 	check(overrides::open(disc(), {}, scratch.path() / "none").has_value(), "the usual folder need not be there");
 	check(!overrides::open(disc(), {.directory = scratch.path() / "none"}, usual), "one that is asked for has to be");
 	// A set that has a directory where the disc has a file.
-	scratch.write("TEST-00001/a/GAME/RUN/B.ZDB/ONE.AAAA", "x");
+	scratch.write("TEST-00001/a/GAME/RUN/B.BIN/ONE.AAAA", "x");
 	const auto kept = overrides::open(disc(), {}, usual);
 	check(kept && sizeOf(*kept) == 6 && overrides::setsOf(*kept).empty() && overrides::describe(*kept).size() == 3, "a refused set is told, and the disc stays");
 	check(!overrides::open(disc(), {.strict = true}, usual), "strictly, it ends");
@@ -328,7 +328,7 @@ std::unique_ptr<vfs::Tree> discWithArchive() {
 	out->add("GAME/RUN/TWICE.ZDB", zdbOf({{"same", "TEXT", "x"}, {"SAME", "TEXT", "y"}}));
 	out->add("GAME/RUN/S.ZAR", "sounds");
 	out->add("GAME/RUN/C.ZDB", "no ZDB");
-	out->add("GAME/RUN/D.ZDB", zdbOf({{"island_x.src", "ISLE", "one"}, {"island_x.src", "UI__", "two"}, {"island_x.src", "AIMi", "three"}}));
+	out->add("GAME/RUN/D.ZDB", zdbOf({{"island_x.src", "PART", "one"}, {"island_x.src", "UI__", "two"}, {"island_x.src", "GRID", "three"}, {"odd", "MSNd", "not one"}}));
 	return out;
 }
 
@@ -379,11 +379,11 @@ void entries() {
 	{
 		// Entries of one name and several types, as the disc's levels have.
 		Scratch alone;
-		alone.write("s/GAME/RUN/D.ZDB/island_x.src.ISLE", "x");
-		alone.write("s/GAME/RUN/D.ZDB/_archive.txt", "remove island_x.src.AIMi\n");
+		alone.write("s/GAME/RUN/D.ZDB/island_x.src.PART", "x");
+		alone.write("s/GAME/RUN/D.ZDB/_archive.txt", "remove island_x.src.GRID\n");
 		Overlay overlay = overArchive(alone);
-		check(entriesOf(overlay, "GAME/RUN/D.ZDB") == std::vector<std::string>{"island_x.src.ISLE=x", "island_x.src.UI__=two"} && overlay.rows().size() == 2 &&
-				  has(overlay, Row::What::Removed, "s", "GAME/RUN/D.ZDB/island_x.src.AIMi") && has(overlay, Row::What::Replaced, "s", "GAME/RUN/D.ZDB/island_x.src.ISLE"),
+		check(entriesOf(overlay, "GAME/RUN/D.ZDB") == std::vector<std::string>{"island_x.src.PART=x", "island_x.src.UI__=two", "odd.MSNd=not one"} && overlay.rows().size() == 2 &&
+				  has(overlay, Row::What::Removed, "s", "GAME/RUN/D.ZDB/island_x.src.GRID") && has(overlay, Row::What::Replaced, "s", "GAME/RUN/D.ZDB/island_x.src.PART"),
 			  "one name of several types");
 	}
 	Scratch scratch;
@@ -437,6 +437,32 @@ void refusingEntries() {
 	refused("a line that is no removal", "GAME/RUN/A.ZDB/_archive.txt", "delete first.TEXT\n");
 	refused("removing what the set has", "GAME/RUN/A.ZDB/_archive.txt", "remove first.TEXT\n");
 	refused("an entry of no ZDB", "GAME/RUN/C.ZDB/x.TEXT", "x");
+	refused("an entry that its reader does not take", "GAME/RUN/A.ZDB/new.MSNd", "x");
+	refused("a whole ZDB that is none", "GAME/RUN/TWICE.ZDB", "x");
+	std::string broken = zdbOf({{"new", "TEXT", "abc"}});
+	broken[broken.rfind("abc") + 2] = 'X';
+	refused("a whole ZDB with an entry that is not as its CRC says", "GAME/RUN/TWICE.ZDB", broken);
+	refused("a whole ZDB with an entry that its reader does not take", "GAME/RUN/TWICE.ZDB", zdbOf({{"new", "MSNd", "x"}}));
+
+	{
+		Scratch odd;
+		odd.write("s/GAME/RUN/D.ZDB/odd.MSNd", "nor this");
+		odd.write("t/GAME/RUN/TWICE.ZDB", zdbOf({{"same", "TEXT", "z"}}));
+		odd.write("t/GAME/RUN/C.ZDB", zdbOf({{"new", "TEXT", "z"}}));
+		Overlay overlay = overArchive(odd);
+		check(has(overlay, Row::What::Replaced, "s", "GAME/RUN/D.ZDB/odd.MSNd") && has(overlay, Row::What::Replaced, "t", "GAME/RUN/TWICE.ZDB"), "what its readers do not take is taken where what it replaces was not either");
+	}
+	Scratch scratch;
+	scratch.write("s/GAME/RUN/A.ZDB/new.TEXT", "x");
+	scratch.write("s/GAME/RUN/S.ZAR", "x");
+	scratch.write("s/GAME/RUN/TWICE.ZDB", zdbOf({{"new", "TEXT", "abc"}}));
+	const Overlay overlay = overArchive(scratch);
+	const auto why = [&](const std::string &path) {
+		const auto row = std::ranges::find(overlay.rows(), path, &Row::path);
+		return row == overlay.rows().end() ? "none" : row->why;
+	};
+	check(why("GAME/RUN/A.ZDB/new.TEXT") == why("GAME/RUN/S.ZAR") && !why("GAME/RUN/S.ZAR").empty() && why("GAME/RUN/S.ZAR") != "none" && why("GAME/RUN/TWICE.ZDB").empty(),
+		  "what nothing reads is told to be unchecked, and a whole ZDB is checked");
 }
 
 }  // namespace

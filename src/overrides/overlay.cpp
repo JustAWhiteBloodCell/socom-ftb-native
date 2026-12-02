@@ -3,6 +3,10 @@
 #include <zlib.h>
 
 #include <algorithm>
+#include <functional>
+
+#include "formats/zdb.h"
+#include "overrides/parsed.h"
 
 namespace socom::overrides {
 
@@ -22,6 +26,63 @@ std::expected<std::vector<std::byte>, Error> whole(const std::filesystem::path &
 	}
 	return out;
 }
+
+// A reader as a parser reads it.
+class Over final : public formats::Source {
+public:
+	Over(const Reader &read, std::uint64_t size) : read_(read), size_(size) {}
+	std::uint64_t size() const override { return size_; }
+	std::expected<void, Error> read(std::uint64_t offset, std::span<std::byte> out) override {
+		if (offset > size_ || out.size() > size_ - offset) {
+			return std::unexpected(Error{ErrorCode::OutOfRange, "read past the end"});
+		}
+		return read_(offset, out);
+	}
+
+private:
+	const Reader &read_;
+	std::uint64_t size_;
+};
+
+// Whether a ZDB has an entry of this key that its readers do not take either. What is no worse than what it replaces is not
+// refused: the disc has entries of a type that are not of the form that the engine reads, where it does not read them.
+using Excused = std::function<bool(const std::string &key)>;
+Excused failingIn(const Reader &read, std::uint64_t size) {
+	return [&read, size](const std::string &key) {
+		Over source(read, size);
+		const auto zdb = formats::Zdb::open(source);
+		if (!zdb) {
+			return false;
+		}
+		const auto found = std::ranges::find_if(zdb->entries(), [&](const formats::ZdbEntry &e) { return !e.dependency && keyOf(EntryName{e.name, e.type}) == key; });
+		const auto data = found != zdb->entries().end() ? zdb->load(*found) : std::unexpected(Error{});
+		return data && !parse(found->typeName(), *data);
+	};
+}
+
+// What the readers say of the entries of a whole ZDB, after their CRCs.
+std::expected<void, std::string> parseAll(const Reader &read, std::uint64_t size, const Excused &excused) {
+	Over source(read, size);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(zdb.error().message);
+	}
+	for (const formats::ZdbEntry &entry : zdb->entries()) {
+		if (entry.dependency) {
+			continue;
+		}
+		const auto data = zdb->load(entry);
+		if (!data) {
+			return std::unexpected(data.error().message);
+		}
+		if (auto done = parse(entry.typeName(), *data); !done && !(excused && excused(keyOf(EntryName{entry.name, entry.type})))) {
+			return std::unexpected(entry.name + "." + std::string(entry.typeName()) + ": " + done.error());
+		}
+	}
+	return {};
+}
+
+constexpr std::string_view kUnchecked = "unchecked, as nothing reads it";
 
 }  // namespace
 
@@ -142,9 +203,20 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			if (!data) {
 				return std::unexpected(data.error().message);
 			}
+			const std::string_view type(name->type.data(), name->type.size());
+			if (auto read = parse(type, *data); !read) {
+				const Reader base = baseOf(files, archive);
+				const auto taken = files.find(archive);
+				if (!failingIn(base, taken != files.end() ? taken->second.item.stamp.size : disc_->find(archive)->size)(keyOf(*name))) {
+					return std::unexpected(path + ": " + read.error());
+				}
+			}
 			const auto crc = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(data->data()), data->size()));
 			if (auto done = add({*name, set.name, item, crc, path}); !done) {
 				return done;
+			}
+			if (!parsable(type)) {
+				rows.back().why = kUnchecked;
 			}
 			continue;
 		}
@@ -173,12 +245,23 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			parts.erase(mine);
 			archives.erase(key);
 		}
+		// A whole ZDB is read as its entries are, before anything uses it; other files only when they are used.
+		const Reader whole = [&](std::uint64_t offset, std::span<std::byte> out) { return readItem(root_, set.name, item, offset, out); };
+		if (key.ends_with(".zdb")) {
+			const auto taken = files.find(key);
+			const vfs::Entry *before = taken != files.end() ? nullptr : disc_->find(key);
+			const Reader old = taken != files.end() || before != nullptr ? baseOf(files, key) : Reader{};
+			const Excused excused = old ? failingIn(old, taken != files.end() ? taken->second.item.stamp.size : before->size) : Excused{};
+			if (auto read = parseAll(whole, item.stamp.size, excused); !read) {
+				return std::unexpected(item.path + ": " + read.error());
+			}
+		}
 		// What the disc does not have is added, whichever set has it first.
 		const bool added = disc_->find(key) == nullptr;
 		path = found != entries.end() ? found->second.path : path;
 		entries.insert_or_assign(key, vfs::Entry{path, false, 0, item.stamp.size});
 		files.insert_or_assign(key, Taken{set.name, item});
-		rows.push_back({added ? Row::What::Added : Row::What::Replaced, set.name, path, {}});
+		rows.push_back({added ? Row::What::Added : Row::What::Replaced, set.name, path, key.ends_with(".zdb") ? std::string{} : std::string(kUnchecked)});
 	}
 	for (const std::string &archive : touched) {
 		const Reader base = baseOf(files, archive);

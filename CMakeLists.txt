@@ -40,7 +40,7 @@ add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
-add_library(socom_overrides STATIC src/overrides/archive.cpp src/overrides/folder.cpp src/overrides/open.cpp src/overrides/overlay.cpp)
+add_library(socom_overrides STATIC src/overrides/archive.cpp src/overrides/folder.cpp src/overrides/parsed.cpp src/overrides/open.cpp src/overrides/overlay.cpp)
 if(WIN32)
 	target_sources(socom_overrides PRIVATE src/overrides/files_windows.cpp)
 else()
@@ -48,7 +48,7 @@ else()
 endif()
 target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache PRIVATE socom_formats socom_user ZLIB::ZLIB)
 add_executable(disc_overrides src/apps/disc_overrides.cpp)
-target_link_libraries(disc_overrides PRIVATE socom_overrides)
+target_link_libraries(disc_overrides PRIVATE socom_overrides socom_formats)
 
 add_executable(disc_containers src/apps/disc_containers.cpp)
 target_link_libraries(disc_containers PRIVATE socom_formats ZLIB::ZLIB)

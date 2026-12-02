@@ -12,7 +12,7 @@ struct Row {
 	What what;
 	std::string set;
 	std::string path;  // as on the disc where it has it, and an entry of an archive below it. Empty for a set
-	std::string why;   // of a set that is refused
+	std::string why;   // of a set that is refused, or that a file is not read before it is used
 };
 
 // The files of a disc with the overrides of a folder in place of some.
