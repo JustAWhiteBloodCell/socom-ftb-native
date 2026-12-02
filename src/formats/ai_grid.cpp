@@ -51,6 +51,11 @@ std::uint8_t AiGrid::Map::kindAt(std::int64_t x, std::int64_t z) const {
 	return index ? kinds[*index] : kNoKind;
 }
 
+std::optional<std::uint8_t> AiGrid::Map::shadeAt(std::int64_t x, std::int64_t z) const {
+	const auto index = indexOf(x, z);
+	return index ? std::optional(shades[*index]) : std::nullopt;
+}
+
 bool AiGrid::Map::roofedAt(std::int64_t x, std::int64_t z) const {
 	const auto index = indexOf(x, z);
 	return !index || roofed[*index];
@@ -111,6 +116,7 @@ std::expected<AiGrid, disc::Error> parseAiGrid(std::span<const std::byte> entry)
 			map.cells.push_back((word & 0xFF) == 0xFF ? AiGrid::kBlocked : static_cast<std::uint8_t>(word >> 27));
 			map.kinds.push_back(static_cast<std::uint8_t>(word >> 10 & 15));
 			map.roofed.push_back((word >> 26 & 1) != 0);
+			map.shades.push_back(static_cast<std::uint8_t>(word >> 20 & 3));
 		}
 		out.maps.push_back(std::move(map));
 	}

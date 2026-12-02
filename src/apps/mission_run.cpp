@@ -31,6 +31,7 @@
 #include "sim/ai.h"
 #include "sim/ai_doors.h"
 #include "sim/combat.h"
+#include "sim/concealment.h"
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
@@ -191,6 +192,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 		at = {corner[0], corner[1] + 20, corner[2], 0};
 	}
 	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
+	const auto concealment = library.concealment(*levelFile);
+	if (!concealment || concealment->characters.empty()) {
+		return fail(!concealment ? concealment.error().message : *levelFile + ": no characters, so nothing of how hidden they are");
+	}
+	sim::Hiding hiding{concealment->level, concealment->characters.front().second, {concealment->characters.begin(), concealment->characters.end()}};
 	formats::AiGrid ways;
 	if (auto grid = library.ways(*levelFile)) {
 		ways = std::move(*grid);
@@ -541,6 +547,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::act(ground, story, state, input);
 			sim::openDoors(story, state);
 			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
+			sim::hide(hiding, ways, state, sim::rules::kStep);
 		}
 		sim::step(story, state, skipped, &ground, &asked);
 		if (passed) {

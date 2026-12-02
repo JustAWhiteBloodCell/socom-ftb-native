@@ -520,6 +520,27 @@ std::expected<formats::AiGrid, Error> Library::ways(const std::string &level) {
 	return formats::parseAiGrid(entries->front());
 }
 
+std::expected<Library::Concealment, Error> Library::concealment(const std::string &level) {
+	const auto files = missionFiles(level);
+	const auto all = files ? characters(*files) : std::unexpected(files.error());
+	const auto settings = files ? ofType(files->mission, "MISN") : std::unexpected(files.error());
+	if (!all || !settings) {
+		return std::unexpected(!all ? all.error() : settings.error());
+	}
+	if (settings->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no MISN entry"});
+	}
+	const auto own = formats::parseConcealment(settings->front());
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	Concealment out{*own, {}};
+	for (const formats::Characters::Type &type : all->types) {
+		out.characters.emplace_back(type.name, type.concealment);
+	}
+	return out;
+}
+
 std::expected<Library::Population, Error> Library::mission(const std::string &level) {
 	const auto files = missionFiles(level);
 	if (!files) {

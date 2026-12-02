@@ -15,6 +15,15 @@ constexpr std::uint32_t kMagic = 0x53434F53;  // "SOCS"
 constexpr std::size_t kMostText = 256;
 constexpr float kFarthest = 1e6f;  // what a number in a state can be
 
+template <typename Archive, typename C>
+void archiveConcealment(Archive &archive, C &concealment) {
+	archive(concealment.shown);
+	archive(concealment.mapped[0]);
+	archive(concealment.mapped[1]);
+	archive(concealment.feet);
+	archive(concealment.known);
+}
+
 // Every field of a state, in order: for saving and for loading.
 template <typename Archive, typename S>
 void fields(Archive &archive, S &state) {
@@ -96,6 +105,7 @@ void fields(Archive &archive, S &state) {
 	archive(p.nearer);
 	archive(p.climb);
 	archive(p.climbing);
+	archiveConcealment(archive, p.concealment);
 	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {
 		archive(person.name);
@@ -126,6 +136,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.acted);
 		archive(person.acts);
 		archive(person.blows);
+		archiveConcealment(archive, person.concealment);
 		for (auto &value : person.blown) {
 			archive(value);
 		}

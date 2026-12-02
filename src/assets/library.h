@@ -174,6 +174,12 @@ public:
 	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
 	// Where in a level people can go.
 	[[nodiscard]] std::expected<formats::AiGrid, Error> ways(const std::string &level);
+	// What a mission's characters and its level give to how well they are hidden: the level's part, and each character's by its name, the player's first.
+	struct Concealment {
+		float level = 0;
+		std::vector<std::pair<std::uint32_t, float>> characters;
+	};
+	[[nodiscard]] std::expected<Concealment, Error> concealment(const std::string &level);
 	// What runs in a mission: the scripts of its files, and variables with the values they start with.
 	struct Scripts {
 		formats::Program program;

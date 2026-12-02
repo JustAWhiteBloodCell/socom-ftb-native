@@ -30,7 +30,7 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | | Concealment, 1 unless something takes of it, fell to 0.96 running and 0.92 crawling, and back within half a second (one run, second mission); 0 beside enemies who noticed the player | one-off |
 | | It goes to the sum of eight parts, at most 1 and at least 0 (below, [Concealment](#concealment)) | confirmed |
 | | The movie is given at least 0.25: the icon is the same from 0 to 0.25 | confirmed, the first mission, seven values |
-| | The engine leaves the bar empty | |
+| | The engine fills it for the player and the teammate from its own concealment (below) | |
 | Names | The callsigns of the mission's MSNv entry (below) | confirmed for the two |
 | Weapon | weaponinfobox: `ammocount`, a text `n/m`, rounds and reserve. `firemode` is 1 for single shots and 3 for bursts, the bit's number in [weapons.md](weapons.md) plus one; so 4 would be automatic (guess) | `n/m` confirmed. Mode: one-off, three changes, by the shape drawn |
 | Reticle | A dot, and four ticks at distance s up, down, left, right, at z -298 (one unit is 1.27 pixels) | confirmed |
@@ -235,5 +235,14 @@ Each part is a factor from 0 to 1, made into a number between two limits; concea
 At the start, standing still, that is 0.3 + 0.2347 + 0 + 0.2 - 0.15 + 0.1 + 0 + 0.116 = 0.8007, and the game had 0.8006 (confirmed). What the HUD shows follows it
 down at once and up by 0.25 a second (read; up seen as 2 to 3 frames of the icon each quarter of a second after running stopped).
 Nothing of a person's state of noticing is in these parts; a 0 seen beside enemies who noticed the player (one-off, earlier) was not looked into.
+
+**Darkness against the game**: in the first mission the player was put at 20 places within 150 of the start and stood there, with all parts but light set to
+nothing; 18 times the game's factor was that of the cells of its AIMi entry as above, through the light byte (within its rounding); the other two places had
+no cell, and there the game kept the darkness of the place before (likely; one-off, `.harness` probe).
+
+**In the engine** (`sim::hide`, every step after the AI, for the player and everyone alive): all eight parts as above, with the speed of the player in all
+three directions and of others while they go; the level's switch for bit 26 and a darkness for all are not known for other levels, so the map's is used
+everywhere, as in the first mission; where the map has no cell, the last place that had one counts; how often the game works it out again is not known,
+the engine does each step. Its sum was compared with the game's at the first mission's start only.
 
 What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes (in the first scene there is none but for what is said), other messages, damage and hit marks, target lock marks, timers.

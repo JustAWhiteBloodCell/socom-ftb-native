@@ -316,7 +316,10 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		return found == names_.end() ? std::string{} : found->second;
 	};
 	hud::Facts facts;
-	facts.player = {name(playerType_), state.player.health, static_cast<int>(state.player.stance), hud::kNotKnown};
+	// The movie is given at least a quarter, docs/re/ui-hud.md.
+	constexpr float kLeastShown = 0.25f;
+	const auto shown = [&](const sim::Concealment &of) { return std::max(of.shown, kLeastShown); };
+	facts.player = {name(playerType_), state.player.health, static_cast<int>(state.player.stance), shown(state.player.concealment)};
 	if (seen.arsenal != nullptr && seen.arsenal->weapon) {
 		const sim::Gun &gun = state.player.gun;
 		const auto stance = static_cast<std::size_t>(state.player.stance);
@@ -390,7 +393,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	if (mate != nullptr) {
 		// Their icon is whether they go, after the player or where they were sent, rather than stay.
 		const bool away = mate->mind.stays && !mate->mind.sent && mate->mind.plants == 0;
-		facts.mate = {name(mate->type), mate->health, away ? 0 : 1, hud::kNotKnown};
+		facts.mate = {name(mate->type), mate->health, away ? 0 : 1, shown(mate->concealment)};
 		facts.toMate = {mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
 	}
 	auto drawn = hud_->step(state_, facts, seen.buttons);

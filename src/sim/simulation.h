@@ -54,6 +54,15 @@ enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal,
 // What is in the hands.
 enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
 
+// How well someone is hidden, as shown, and the last place on the AI's map, which counts where they stand on none. docs/re/ui-hud.md
+struct Concealment {
+	float shown = 1;
+	std::array<float, 2> mapped{};  // x and z
+	float feet = 0;                 // and how high
+	bool known = false;
+	bool operator==(const Concealment &) const = default;
+};
+
 struct Player {
 	Vector position{};          // of the feet
 	std::array<float, 2> velocity{};  // to the right and back, in the player's own frame
@@ -101,6 +110,7 @@ struct Player {
 	std::uint8_t heldScope = 0;        // in the step before: a bit for in and one for out
 	float nearer = 0;                  // how many times the step brings things nearer
 	float climb = 0, climbing = 0;     // how far shots have turned the view up, and what is still to come
+	Concealment concealment{};
 	bool operator==(const Player &) const = default;
 };
 
@@ -185,6 +195,7 @@ struct Person {
 	Vector blown{};            // dead, and through the air, by what went off: how fast
 	Mind mind{};
 	std::uint8_t noted = 0;    // what of them scripts have been told of: that they are dead, restrained, alarmed
+	Concealment concealment{};
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;

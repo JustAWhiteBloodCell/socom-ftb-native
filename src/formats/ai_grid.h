@@ -26,11 +26,14 @@ struct AiGrid {
 		std::vector<std::uint8_t> cells;  // the clearance, 0 to 31, or kBlocked
 		std::vector<std::uint8_t> kinds;  // 0 to 15
 		std::vector<bool> roofed;         // what is called from the air does not come there
+		std::vector<std::uint8_t> shades;  // how dark it is, 0 to 3, docs/re/ui-hud.md
 		// Of a cell; blocked, and of the kind where nobody goes, where there is none.
 		[[nodiscard]] std::uint8_t at(std::int64_t x, std::int64_t z) const;
 		[[nodiscard]] std::uint8_t kindAt(std::int64_t x, std::int64_t z) const;
 		// So is where there is no cell.
 		[[nodiscard]] bool roofedAt(std::int64_t x, std::int64_t z) const;
+		// None where there is no cell.
+		[[nodiscard]] std::optional<std::uint8_t> shadeAt(std::int64_t x, std::int64_t z) const;
 
 	private:
 		[[nodiscard]] std::optional<std::size_t> indexOf(std::int64_t x, std::int64_t z) const;
