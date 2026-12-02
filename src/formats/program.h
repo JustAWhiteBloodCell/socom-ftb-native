@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -67,6 +68,11 @@ struct Program {
 [[nodiscard]] std::vector<std::uint32_t> linesOf(const Script &script, const Command &command);
 
 [[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
+
+// The blocks that run at all, by their script's name and their place in it: those that start with a script that starts by itself or that a
+// block that runs calls; the last of those that wait of one that such a block shows as a scene, which runs as the scene ends; and those that a
+// block that runs calls by their name. A script that nothing reaches so does not run, though it is there (docs/re/story.md).
+[[nodiscard]] std::set<std::pair<std::uint32_t, std::size_t>> reached(const Program &program);
 
 // A VALV entry: names of variables and the values they start with.
 [[nodiscard]] std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parseVariables(std::span<const std::byte> entry);

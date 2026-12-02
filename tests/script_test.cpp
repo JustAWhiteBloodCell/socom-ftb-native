@@ -564,8 +564,40 @@ void testSave() {
 
 }  // namespace
 
+// Which scripts run at all: as in the game, a script that nothing calls does not, though it is there.
+void testReached() {
+	using formats::Block, formats::Command, formats::Op, formats::Script;
+	const auto command = [](Op op, std::uint32_t operand) {
+		Command out;
+		out.number = static_cast<std::uint16_t>(op);
+		out.operands = {operand};
+		return out;
+	};
+	const auto script = [](std::uint32_t name, bool starts, std::vector<Block> blocks, std::vector<std::uint32_t> symbols) {
+		Script out{name, starts, std::move(symbols), std::move(blocks)};
+		return out;
+	};
+	const auto block = [](bool starts, std::vector<Command> commands, std::uint32_t name = 0) { return Block{name, starts, std::move(commands)}; };
+	formats::Program program;
+	program.scripts = {
+		// Starts by itself, calls the second and shows the third as a scene.
+		script(0x10, true, {block(true, {command(Op::CallAnimation, 1u << 24), command(Op::Cinema, 2)})}, {0x10, 0x20, 0x30}),
+		// Called: its block that waits does not run, but for the one it calls by name.
+		script(0x20, false, {block(true, {command(Op::CallSequence, 1)}), block(false, {}, 0x77), block(false, {})}, {0x20, 0x77}),
+		// A scene: its last block that waits runs as it ends.
+		script(0x30, false, {block(true, {}), block(false, {}), block(false, {})}, {0x30}),
+		// Nothing calls it, and what only it calls does not run either.
+		script(0x50, false, {block(true, {command(Op::CallAnimation, 1u << 24)})}, {0x50, 0x60}),
+		script(0x60, false, {block(true, {})}, {0x60}),
+	};
+	const std::set<std::pair<std::uint32_t, std::size_t>> run{{0x10, 0}, {0x20, 0}, {0x20, 1}, {0x30, 0}, {0x30, 2}};
+	check(formats::reached(program) == run, "what starts, what it calls, its sequences called by name, and the end of a scene; not what nothing reaches");
+	check(formats::reached({}).empty(), "of nothing");
+}
+
 int main() {
 	testParse();
+	testReached();
 	testValves();
 	testConditions();
 	testFlow();

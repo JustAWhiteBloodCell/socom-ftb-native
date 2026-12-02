@@ -103,6 +103,10 @@ The symbol `player` is placed once, with a position and a rotation, in 13 of the
 POPPY_FIELD_SP's insertion scripts does; it may begin with a scene of its own (guess). A character looks along its own -z, so the heading is the turn plus half a circle. Live: in the first
 mission the player faced that way and had gone straight ahead from that place (confirmed for that mission). The height is a little off the ground.
 
+Only a placing in a block that runs counts ([story.md](story.md), *What runs at all*): with none, the game began the first mission's player at
+-354.1, -21.2, -134.4, near a place in the insertion's file (-354.2, -19.8, -134.3 at 137AC of Z1A_INS.ZDB), likely where its scene leaves them
+(one-off, two runs); the engine does not do that yet.
+
 ## Wrong turns
 
 - Mounts were first taken as 120 bytes: the first of each entry fitted and no other.

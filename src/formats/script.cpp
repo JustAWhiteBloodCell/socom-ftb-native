@@ -29,7 +29,7 @@ std::optional<std::array<float, 3>> vector(std::span<const std::byte> bytes, std
 
 }  // namespace
 
-std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::byte> entry, std::uint32_t name) {
+std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::byte> entry, std::uint32_t name, const std::function<bool(std::uint32_t, std::size_t)> &counts) {
 	if (entry.size() < kHeader) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
@@ -61,6 +61,10 @@ std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::by
 			return std::unexpected(corrupt("animation"));
 		}
 		budget -= length;
+		// The low byte of its first word says which of its symbols is its name.
+		const std::size_t named = le32(entry, animation) & 0xFF, entryNumber = named < ownCount ? le16(entry, own + 2 * named) : symbolCount;
+		const std::uint32_t scriptName = entryNumber < symbolCount ? le32(entry, symbols + 4 * entryNumber) : 0;
+		std::size_t blockNumber = 0;
 		// Which object of the script has the name.
 		std::optional<std::size_t> wanted;
 		for (std::size_t i = 0; i < objectCount && !wanted; ++i) {
@@ -73,6 +77,11 @@ std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::by
 			const std::size_t size = node::fits(entry, block, kBlock) ? le32(entry, block + 0xC) : 0;
 			if (size < kBlock || size > code + length - block) {
 				return std::unexpected(corrupt("block"));
+			}
+			// Of a block that does not run, nothing counts.
+			if (counts && !counts(scriptName, blockNumber++)) {
+				block += size;
+				continue;
 			}
 			for (std::size_t at = block + kBlock; at < block + size;) {
 				const std::size_t words = block + size - at >= 4 ? le16(entry, at + 2) >> 4 : 0;

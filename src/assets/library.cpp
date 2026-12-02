@@ -900,6 +900,13 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 }
 
 std::expected<std::optional<formats::Placing>, Error> Library::start(const std::string &level, std::uint32_t name) {
+	// Of the scripts of the insertion only those that the mission's reach: the game runs no other (docs/re/story.md).
+	const auto all = scripts(level);
+	if (!all) {
+		return std::unexpected(all.error());
+	}
+	const auto run = formats::reached(all->program);
+	const auto counts = [&](std::uint32_t script, std::size_t block) { return run.contains({script, block}); };
 	for (const std::string &file : files()) {
 		if (directoryOf(file) != directoryOf(level) || !file.ends_with("_INS.ZDB")) {
 			continue;
@@ -909,7 +916,7 @@ std::expected<std::optional<formats::Placing>, Error> Library::start(const std::
 			return std::unexpected(scripts.error());
 		}
 		for (const auto &script : *scripts) {
-			const auto placing = formats::findPlacing(script, name);
+			const auto placing = formats::findPlacing(script, name, counts);
 			if (!placing || *placing) {
 				return placing;
 			}

@@ -15,6 +15,16 @@ that ran were theirs, besides the scenes of `*_INS`).
 | 4 | The low half byte. 1: it starts with the mission. 2: when it is called. 3 is unknown (328) | confirmed for 1: 58 of 58 had started; of the others over 90 % had not |
 | 4 of a block | 104: waits for CALL_SEQUENCE. 102: starts with its script; 2, in 28, is taken for the same | confirmed for 102: 148 of 148. 104: 6 of 9 in scripts that had started had not, and the 3 that had are called (one-off) |
 
+**What runs at all.** A script with 2 in word 4 runs only when a script that runs reaches it: by CALL_ANIMATION (32), or by CINEMA (73), which
+shows it as a scene. Of a script so reached the blocks with 102 run; one with 104 runs when a block of its script calls it by name with
+CALL_SEQUENCE, and the last of them when the scene it is ends (as the engine has it, [scenes.md](scenes.md)). The first mission's insertion goes so: a
+script of the mission that starts by itself calls the insertion's first script, whose CINEMA shows the second; the player is placed in that one's
+block of 104. A script added to the end of the entry that nothing calls did not run in the game: its state stayed at 1 while all six of the disc's had
+started (`.harness/gp/grow1.py`, not kept: a copy of the ISO with the entry compiled by `socom_mission`, booted, the scripts' first words read in memory).
+Called with CALL_ANIMATION from where the place was, a copy of the second script, whose place is in a block of 104, did not place the player either
+(the action-table session's runs, both with the player at -354.1, -21.2, -134.4). Confirmed for the uncalled script, one-off for the called copy; the
+rule for scenes and CALL_SEQUENCE is read from the engine's runner and these runs, likely.
+
 In memory, the high byte of a script's word 0 is 1 before it starts, 4 while it runs and 5 when it has ended, and word 8 the seconds since it
 began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has ended, and word 8 is the address of the command it is at (confirmed by the comparison).
 
@@ -66,6 +76,8 @@ below it, and what is collided with. What an animation does with itself (F9, FA)
 ## Wrong turns
 
 - Only scripts with 1 in word 4 were started at first. Four more ran in the game: those of tasks.
+- The player's start was taken from whichever script of the insertion placed them, whether it ran or not; a script that nothing calls was so
+  taken by the engine and not by the game.
 - `END_WHILE` was made to go on at once. A snapshot of the game had 14 blocks standing at their `WHILE`.
 - A script that is called while it runs was started a second time by one of the two runners there were, and the call was ignored by the other. Both were guesses.
 - Ten seconds without an active objective were taken to end every mission. The third would end before its hostages are found.

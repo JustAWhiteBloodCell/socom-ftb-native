@@ -212,4 +212,67 @@ std::vector<std::uint32_t> linesOf(const Script &script, const Command &command)
 	return out;
 }
 
+std::set<std::pair<std::uint32_t, std::size_t>> reached(const Program &program) {
+	std::set<std::pair<std::size_t, std::size_t>> blocks;  // by the script's place
+	std::set<std::size_t> scripts, scenes;
+	std::vector<std::pair<std::size_t, std::size_t>> next;
+	const auto add = [&](std::size_t script, std::size_t block) {
+		if (blocks.insert({script, block}).second) {
+			next.emplace_back(script, block);
+		}
+	};
+	const auto reach = [&](std::uint32_t name, bool scene) {
+		for (std::size_t i = 0; i < program.scripts.size() && name != 0; ++i) {
+			const auto &own = program.scripts[i].blocks;
+			if (program.scripts[i].name != name) {
+				continue;
+			}
+			const bool fresh = scripts.insert(i).second;
+			for (std::size_t b = 0; fresh && b < own.size(); ++b) {
+				if (own[b].starts) {
+					add(i, b);
+				}
+			}
+			if (scene && scenes.insert(i).second) {
+				for (std::size_t b = own.size(); b-- > 0;) {
+					if (!own[b].starts) {
+						add(i, b);
+						break;
+					}
+				}
+			}
+		}
+	};
+	for (const Script &script : program.scripts) {
+		if (script.starts) {
+			reach(script.name, false);
+		}
+	}
+	while (!next.empty()) {
+		const auto [at, number] = next.back();
+		next.pop_back();
+		const Script &script = program.scripts[at];
+		const auto symbol = [&](std::uint32_t n) { return n < script.symbols.size() ? script.symbols[n] : 0; };
+		for (const Command &command : script.blocks[number].commands) {
+			constexpr std::uint32_t kNameByte = 24;
+			if (command.operands.empty()) {
+				continue;
+			}
+			if (command.is(Op::CallAnimation) || command.is(Op::Cinema)) {
+				reach(symbol(command.is(Op::Cinema) ? command.operands[0] : command.operands[0] >> kNameByte), command.is(Op::Cinema));
+			} else if (command.is(Op::CallSequence)) {
+				const auto found = std::ranges::find(script.blocks, symbol(command.operands[0]), &Block::name);
+				if (found != script.blocks.end() && found->name != 0) {
+					add(at, static_cast<std::size_t>(found - script.blocks.begin()));
+				}
+			}
+		}
+	}
+	std::set<std::pair<std::uint32_t, std::size_t>> out;
+	for (const auto &[script, block] : blocks) {
+		out.insert({program.scripts[script].name, block});
+	}
+	return out;
+}
+
 }  // namespace socom::formats

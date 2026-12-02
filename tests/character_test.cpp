@@ -367,6 +367,11 @@ void testScript() {
 	check(other && *other && (*other)->position[0] == 7 && close((*other)->heading, 4 - 3.14159265f), "another, with a heading of no more than half a turn");
 	const auto none = formats::findPlacing(makeScript(), 0x3333);
 	check(none && !*none, "nobody");
+	// Its script is named by its own first symbol, which is the entry's third; the turn is in its second block.
+	const auto run = formats::findPlacing(makeScript(), kName, [](std::uint32_t script, std::size_t) { return script == 0x2222; });
+	const auto notRun = formats::findPlacing(makeScript(), kName, [](std::uint32_t script, std::size_t) { return script != 0x2222; });
+	const auto firstOnly = formats::findPlacing(makeScript(), kName, [](std::uint32_t, std::size_t block) { return block == 0; });
+	check(run && *run && notRun && !*notRun && firstOnly && !*firstOnly, "only of a script and blocks that run");
 	Bytes half = makeScript();
 	put(half, 0x26C + 0x1C, 0x00500017);
 	check(formats::findPlacing(half, kName).has_value(), "another command");
