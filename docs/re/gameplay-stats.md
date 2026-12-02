@@ -58,7 +58,9 @@ called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were
 | **Stealth**: 50, and 4 for each stealthy close-quarters kill (742), 3 for each stealth kill (76E), 2 for each close-quarters kill (740), less 1 for each of 76C and 25 for each alarm, from 0 to 100. Alarms are the mission's variable 52C32394, which scripts count | the sum confirmed by seven cases of the counters (742 3: 59; 740 5: 57; 76E 5: 62; 76C 0: 50; 76C 60: 0); alarms read |
 | What 76C counts: 3 at the end of the first mission's run (which killed by scripts), 6 more as the man of the fourth mission was restrained | one-off |
 | **Teamwork**: 90 with no team command, one more for each (5: 95), up to 100 (30: 100); with any shot of the player's counted (74A over 0) it was 40 less, whatever else was written | seen, eight cases |
-| **Accuracy**: 100 with no shot; with shots 25, whether 746 or 770, 79E or 7B0 said 0, half or all of them were hits: the routine goes through the list of characters, so hits are kept with them and not in those counters | seen, eleven cases; where hits are kept not known |
+| **Accuracy**: 100 with no shot; with shots 25, whether 746 or 770, 79E or 7B0 said 0, half or all of them were hits | seen, eleven cases |
+| 748 takes from it: 3 made it 10, 5, 8 and 10 made it 0 (with 10 or 20 shots), so some 5 for each | seen, five cases; what 748 counts not known |
+| Every character has a block of these counters of its own, at 73C of its object as the player's is; for accuracy the routine goes through the list of characters, takes those of a side and reads their 73C, 73E, 748, 74A and 74E. So the hits that raise it are likely counted on who is hit | read; not followed |
 | **Overall**: of the other four, as 10 % of accuracy, 5 % of stealth, 20 % of teamwork and 65 to 67 % of the objectives', within 1 in nine cases | likely; the objectives' number was 70 in all, so its weight is not settled |
 | How the objectives' number is worked out (70 for that run: 5 primary, 0 of 1 crosstalk) | not known |
 
