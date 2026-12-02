@@ -95,6 +95,9 @@ std::vector<Callouts::Said> Callouts::heard(const sim::Ground &ground, const sim
 			}
 		} else if (same && alive && points < before.points) {
 			say(person, Voice::kHurt, 1, out);
+		} else if (same && !before.alive && alive) {
+			// Healed. The program asks for 44 too, at once; which of the two is heard is not known, and this one is ours.
+			say(person, Voice::kHealed, 1, out);
 		}
 		if (same && alive && hostile(person)) {
 			if (alarmed && !before.alarmed) {

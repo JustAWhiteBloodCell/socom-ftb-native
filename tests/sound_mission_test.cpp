@@ -279,11 +279,16 @@ void testCallouts() {
 	check(heard() == (Names{200 + Voice::kDeath, 100 + Voice::kTargetDown}), "one is killed");
 	state.people[0].health = 0;
 	check(heard().empty(), "a death soon after another is not heard");
+	state.people[1].health = 0.75f;
+	check(heard() == Names{200 + Voice::kHealed}, "who is healed says so");
+	state.people[1].health = 0;
+	(void)wait(200);
 	check(!s.ordered(state, kMate, sim::Order::MoveTo), "who is dead answers nothing");
 	state.people[0].health = 1;
 	const auto answer = s.ordered(state, kMate, sim::Order::MoveTo);
 	check(answer && answer->name == 100 + Voice::kReplyMove && answer->at == mate.position, "goes there");
 	check(s.ordered(state, kMate, sim::Order::Cover).has_value() && !s.ordered(state, kMate, sim::Order::HoldFire) && !s.ordered(state, 0, sim::Order::MoveTo), "other orders, and nobody");
+	check(wait(1) == Names{100 + Voice::kHealed}, "the teammate too, back on their feet");
 	// Sent somewhere, there.
 	state.people[0].mind.sent = true;
 	state.people[0].mind.place = {500, 500};
