@@ -198,6 +198,7 @@ the colour of Dynamic Mission, and the page says of it:
 | Its terrain is that of the place's mission of the story (Derelict Urban, Urban, Dry Riverbed) | one-off, three |
 | Its command equity is its own: 200, 240 and 140, where the missions of the story there have 430, 875 and 520. Rescue's record earns 20 | seen; what it adds up is not known |
 | In its lobby the title is that name, Mission Details that overview, with the same terrain and equity, and the briefing shows the same line | one-off |
+| The equity that the map gives a mission of the story is in no word of the MINl entry. It is the sum of what all its objectives and tasks earn in its MSNd for 5 of 13 (Dark Heart 875, Steel Trap 560, Force Multiplier 450, Unacceptable Losses 425, Dragon's Den 415), and 10 to 80 more than the game's for the others (Eagle's Nest 450 for 430); neither the most of each set of tasks nor as many as an objective needs fits all. So what it adds up is not known | the game's numbers one-off, a picture each; the sums static, from `socom_mission decompile`; which mission is at which place by its name |
 | While its lobby is open, no record of its objectives is in RAM (their title keys are found only in the table of texts), so the menus name it before the mission is loaded | one-off |
 
 **In the engine** the menus read each place's `DYNAMIC.ZDB` beside its story (`assets::loadOffers`) and make the mission up there as it will be played (`sim::makeUp`), by a seed of the place and
