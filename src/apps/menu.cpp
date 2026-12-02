@@ -8,6 +8,7 @@
 
 #include "armory.h"
 #include "formats/names.h"
+#include "sim/people.h"
 #include "sim/tally.h"
 
 namespace socom::apps {
@@ -15,6 +16,9 @@ namespace socom::apps {
 namespace {
 
 constexpr std::size_t kMostValues = 4096, kMostUndone = 512, kMostSounds = 16;
+
+// Of a mission made up at a place: what the game goes by is not known (ours).
+std::uint64_t seedOf(std::uint32_t madeUp, std::uint32_t place) { return std::uint64_t{madeUp} << 32 | place; }
 
 // Variables that are the program's begin with one of these and _, docs/re/ui-menus.md.
 constexpr std::array<std::string_view, 20> kPrefixes{"valve", "uivar", "game", "system", "popup", "MissionInfo", "OpsMap", "armory", "PauseMenu", "IngameHelp",
@@ -483,11 +487,12 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 			started_ = mission->mission;
 			return;
 		}
-		// Where one was won, another is made up: by when it is started, as what the game goes by is not known.
+		// Where one was won, another is made up: the one that the map told of, and the next time another.
 		constexpr std::uint32_t kAgain = 2;
 		if (const auto there = map_.missions.find(chosen()); !list_.open && there != map_.missions.end() && status(there->first) == kAgain) {
 			started_ = there->second;
-			dynamic_ = steps_;
+			dynamic_ = seedOf(madeUp_, there->first);
+			++madeUp_;
 			return;
 		}
 		// Back to the lobby, in the next step.
@@ -653,9 +658,45 @@ const formats::Intel *MenuProgram::intel() const {
 	return out;
 }
 
+std::optional<MenuProgram::Offered> MenuProgram::offered() const {
+	constexpr std::uint32_t kAgain = 2;
+	const auto there = map_.missions.find(chosen());
+	if (list_.open || there == map_.missions.end() || status(there->first) != kAgain || worlds_.offers == nullptr) {
+		return std::nullopt;
+	}
+	const auto offer = worlds_.offers->find(there->second);
+	if (offer == worlds_.offers->end()) {
+		return std::nullopt;
+	}
+	const std::uint64_t seed = seedOf(madeUp_, there->first);
+	return Offered{&offer->second, sim::makeUp(offer->second.all, seed), seed};
+}
+
 std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
 	const formats::MissionCard *mission = card();
-	if (mission == nullptr || worlds_.texts == nullptr) {
+	if (worlds_.texts == nullptr) {
+		return std::nullopt;
+	}
+	// A mission made up where one was won is named by its first primary objective, and told of by the descriptions of those, each after a dash;
+	// its terrain is that of the story's mission there. docs/re/ui-missions.md
+	if (const auto made = mission == nullptr ? offered() : std::nullopt) {
+		const auto textOf = [&](std::uint32_t hash) { return std::string(hash == 0 ? std::string_view{} : worlds_.texts->find(hash).value_or(std::string_view{})); };
+		std::string name, told;
+		for (std::size_t i = 0; i < made->made.objectives.size() && i < made->offer->told.size(); ++i) {
+			const formats::Mission::Objective &one = made->made.objectives[i];
+			if (!one.primary || one.last || !one.fromStart) {
+				continue;
+			}
+			name = name.empty() ? textOf(made->offer->told[i].title) : name;
+			told += (told.empty() ? "-" : "\n-") + textOf(made->offer->told[i].description);
+		}
+		const auto cards = worlds_.missions == nullptr ? std::span<const formats::MissionCard>{} : std::span(*worlds_.missions);
+		const auto story = std::ranges::find(cards, map_.missions.at(chosen()), &formats::MissionCard::mission);
+		const std::string terrain = story != cards.end() ? textOf(story->terrain) : std::string();
+		const std::string out = what == "Name" ? name : what == "Description" || what == "LongDescription" ? told : what == "Terrain" ? terrain : std::string();
+		return out.empty() ? std::nullopt : std::optional(ui::Value{out});
+	}
+	if (mission == nullptr) {
 		return std::nullopt;
 	}
 	const formats::Intel *known = intel();

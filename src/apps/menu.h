@@ -27,6 +27,7 @@ struct Worlds {
 	const std::map<std::uint32_t, assets::Team> *teams = nullptr;  // by missions
 	const std::vector<assets::Variable> *variables = nullptr;
 	const assets::Armory *armory = nullptr;
+	const std::map<std::uint32_t, assets::Offer> *offers = nullptr;  // by missions of the story
 };
 
 // What menus get from the program: variables, time and scripts. There is no network behind it, and one profile, so
@@ -177,6 +178,14 @@ private:
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
 	std::optional<std::uint64_t> dynamic_;
+	std::uint32_t madeUp_ = 0;  // missions that were made up and started, so that the next one is another
+	// What a place where the mission was won offers now, as it is told, made up by the seed that it is started with: none elsewhere.
+	struct Offered {
+		const assets::Offer *offer = nullptr;
+		formats::Mission made;
+		std::uint64_t seed = 0;
+	};
+	std::optional<Offered> offered() const;
 	std::vector<Heard> sounds_;
 	std::vector<Keep> kept_;
 	std::optional<TextEntry> entry_;

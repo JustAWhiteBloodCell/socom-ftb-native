@@ -8,6 +8,8 @@
 #include "cache/store.h"
 #include "convert/texture.h"
 #include "formats/characters.h"
+#include "formats/map_lines.h"
+#include "formats/mission.h"
 #include "formats/mission_list.h"
 #include "formats/movie.h"
 #include "formats/program.h"
@@ -68,6 +70,15 @@ struct Variable {
 
 // The teams of the story's missions, by the hash of the mission's name.
 [[nodiscard]] std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree);
+
+// What a place offers once its mission is won: all that a mission made up there can have, its DYNAMIC.ZDB beside the story's, and what is
+// told of its objectives. docs/re/ui-missions.md
+struct Offer {
+	formats::Mission all;
+	std::vector<formats::ObjectiveText> told;  // by the objectives' numbers
+};
+// By the missions of the story, of those places that have one.
+[[nodiscard]] std::expected<std::map<std::uint32_t, Offer>, Error> loadOffers(vfs::Tree &tree);
 
 // All that can be carried: what it is and costs, and which attachments go where.
 struct Armory {

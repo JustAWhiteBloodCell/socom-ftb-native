@@ -363,6 +363,27 @@ void testMap() {
 	whole.step(session, open);
 	whole.call("game_LaunchCurrentMission", "");
 	check(whole.takeStarted() && whole.dynamic() && whole.dynamic() != seed, "and another the next time");
+	// What the map and the lobby tell of one: its first primary objective's title, the descriptions of those after dashes, and the place's terrain.
+	formats::Mission all2;
+	all2.tasks.resize(1);
+	all2.tasks[0].kind = 3;
+	all2.objectives.resize(2);
+	all2.objectives[0].primary = all2.objectives[0].fromStart = true;
+	all2.objectives[0].sets = {{0}};
+	all2.objectives[1].primary = all2.objectives[1].last = true;
+	std::vector<formats::ObjectiveText> said(2);
+	said[0].title = 0xA4;
+	said[0].description = 0xA5;
+	said[1].title = 0xA6;
+	const std::map<std::uint32_t, assets::Offer> offers{{formats::nameHash("One"), {all2, said}}};
+	MenuProgram offering({&scripts, nullptr, &cards, texts ? &*texts : nullptr, &teams, &variables, nullptr, &offers});
+	offering.resume(all);
+	offering.call("OpsMap_SetMission", "One 0");
+	const auto told = [&](const char *what) { const auto value = offering.get(std::string("MissionInfo_") + what); return value ? ui::toText(*value) : std::string(); };
+	check(told("Name") == "WHAT" && told("Description") == "-DO" && told("LongDescription") == "-DO" && told("Terrain") == "LAND", "a made-up one is told of");
+	offering.step(session, open);
+	offering.call("game_LaunchCurrentMission", "");
+	check(offering.takeStarted() == formats::nameHash("One") && offering.dynamic(), "and started");
 	const auto before = ui::toNumber(*whole.get("game_playerCE"));
 	whole.finish(MenuProgram::Over::Won, open, apps::MissionResult{7, 1, 0});
 	check(whole.get("valve_gv_MissionType") == ui::Value{0.0} && ui::toNumber(*whole.get("game_playerCE")) == std::min(before + 7, 16777215.0), "won");

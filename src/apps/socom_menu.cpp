@@ -806,13 +806,14 @@ int main(int argc, char **argv) {
 	const auto teams = assets::loadTeams(tree);
 	const auto armory = assets::loadArmory(tree);
 	const auto variables = assets::loadVariables(tree);
-	if (!variables) {
-		return fail(variables.error().message);
+	const auto offers = assets::loadOffers(tree);
+	if (!variables || !offers) {
+		return fail((!variables ? variables.error() : offers.error()).message);
 	}
 	if (!scripts || !films || !missions || !teams || !armory) {
 		return fail((!scripts ? scripts.error() : !films ? films.error() : !missions ? missions.error() : !teams ? teams.error() : armory.error()).message);
 	}
-	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts, &*teams, &*variables, &*armory}, *options);
+	Menus menus(*screens, *texts, {&*scripts, &*films, &*missions, &*texts, &*teams, &*variables, &*armory, &*offers}, *options);
 	if (!menus.start()) {
 		return fail("no movie " + options->movie);
 	}

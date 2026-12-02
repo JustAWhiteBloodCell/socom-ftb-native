@@ -105,6 +105,29 @@ std::expected<std::map<std::uint32_t, Team>, Error> loadTeams(vfs::Tree &tree) {
 	return out;
 }
 
+std::expected<std::map<std::uint32_t, Offer>, Error> loadOffers(vfs::Tree &tree) {
+	std::map<std::uint32_t, Offer> out;
+	for (const auto &[key, file] : tree.entries()) {
+		if (!ofMission(key)) {
+			continue;
+		}
+		const std::string beside = file.path.substr(0, file.path.rfind('/') + 1) + "DYNAMIC.ZDB";
+		if (tree.find(beside) == nullptr) {
+			continue;
+		}
+		const auto story = firstOf(tree, file, "MSNd");
+		const auto made = entryOf(tree, beside, "MSNd");
+		auto mission = story ? formats::missionOf(*story) : std::unexpected(story.error());
+		auto all = made ? formats::parseMission(*made) : std::unexpected(made.error());
+		auto told = made ? formats::parseObjectiveTexts(*made) : std::unexpected(made.error());
+		if (!mission || !all || !told) {
+			return std::unexpected(!mission ? mission.error() : !all ? all.error() : told.error());
+		}
+		out.insert_or_assign(*mission, Offer{std::move(*all), std::move(*told)});
+	}
+	return out;
+}
+
 std::expected<Armory, Error> loadArmory(vfs::Tree &tree) {
 	const auto entry = entryOf(tree, "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB", "WEAP");
 	auto weapons = entry ? formats::parseWeapons(*entry) : std::unexpected(entry.error());
