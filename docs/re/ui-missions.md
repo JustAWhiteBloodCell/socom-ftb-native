@@ -171,7 +171,7 @@ Read from the disc's scripts and movies; the engine goes through it with them, a
 
 **In the engine** a won mission hands back, with its equity, what the page shows: the counters and grades of `sim::Tally` ([gameplay-stats.md](gameplay-stats.md)), and how many primary,
 secondary and bonus objectives are done (a failed one not, ours). The menus give them to the page by those names. Rocket and grenade kills, enemies captured and crosstalk
-objectives are 0 and 0/0, as they are not counted, and the accuracy grade is 100, the game's for no shots, until how it is made is known (ours). `disc_story course` prints what the page would show after each mission's course; for the first mission (MOUNTAIN_SP)
+objectives are 0 and 0/0, as they are not counted (ours). `disc_story course` prints what the page would show after each mission's course; for the first mission (MOUNTAIN_SP)
 that is 5 primary objectives and nothing else counted, grades 50, 100, 90, 70 and 75, where the game's page after its run of that mission said the same but a
 stealth grade of C (likely 47, by what 76C counts, which the engine does not). `socom_menu --over STEP:won --result FILE` draws the page with those numbers, laid out
 as the game's (by eye, one picture each); no mission was played by hand to it.

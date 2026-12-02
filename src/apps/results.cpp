@@ -6,8 +6,7 @@
 
 namespace socom::apps {
 
-// Rocket and grenade kills, captures and crosstalk objectives are not counted,
-// and accuracy is the game's grade for no shots until how it is made is known: ours.
+// Rocket and grenade kills, captures and crosstalk objectives are not counted: ours.
 Statistics statistics(const sim::Story &story, const sim::State &state) {
 	const sim::Tally &t = state.tally;
 	std::array<std::uint16_t, 3> done{};  // primary, secondary and bonus objectives
@@ -19,7 +18,7 @@ Statistics statistics(const sim::Story &story, const sim::State &state) {
 	}
 	Statistics out;
 	out.counts = {t.headShots, t.cqbKills, t.stealthCqbKills, 0, t.stealthKills, t.kills, 0, t.commands, done[0], done[1], done[2]};
-	const int stealth = sim::stealthGrade(state), accuracy = Statistics::kBest, teamwork = sim::teamworkGrade(state), objectives = sim::objectivesGrade(story, state);
+	const int stealth = sim::stealthGrade(state), accuracy = sim::accuracyGrade(state), teamwork = sim::teamworkGrade(state), objectives = sim::objectivesGrade(story, state);
 	const auto grade = [](int value) { return static_cast<std::uint8_t>(std::clamp(value, 0, int{Statistics::kBest})); };
 	out.grades = {grade(stealth), grade(accuracy), grade(teamwork), grade(objectives), grade(sim::overallGrade(accuracy, stealth, teamwork, objectives))};
 	return out;

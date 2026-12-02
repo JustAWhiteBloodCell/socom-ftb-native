@@ -279,8 +279,10 @@ void testStatistics() {
 	const apps::Statistics shown = apps::statistics(story, state);
 	check(shown.counts == std::array<std::uint16_t, 11>{2, 0, 0, 0, 0, 4, 0, 5, 1, 1, 1}, "counts, and objectives done, a failed one not");
 	check(shown.crosstalk == std::array<std::uint16_t, 2>{0, 0}, "no crosstalk");
-	// Stealth 50; accuracy ours; teamwork 95; objectives all primary ones (a failed one counts) and the one secondary: 93.
+	// Stealth 50; accuracy 100, as nobody fired; teamwork 95; objectives all primary ones (a failed one counts) and the one secondary: 93.
 	check(shown.grades == std::array<std::uint8_t, 5>{50, 100, 95, 93, 91}, "grades");
+	state.tally.shots = 6;
+	check(apps::statistics(story, state).grades[1] == 33, "accuracy, as sim works it out, once the player has fired");
 }
 
 int main() {
