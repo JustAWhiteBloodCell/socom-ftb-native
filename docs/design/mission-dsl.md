@@ -1,6 +1,6 @@
 # A language for missions
 
-Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9)**. Built: of step 1, ZANM (`tools/re/check_dsl_zanm.py`: R1 and the move test on all 241 entries). M-5 is taken as recommended: the language uses our own words, and the specs keep what they quote. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
+Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9)**. Built: of step 1, ZANM (`tools/re/check_dsl_zanm.py`: R1 and the move test on all 241 entries) and MSNd (`tools/re/check_dsl_msnd.py`, all 30; its layout in section 3). M-5 is taken as recommended: the language uses our own words, and the specs keep what they quote. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
 
     disc  --decompile-->  quarry.mission  --compile-->  overrides/UCUS-98645/mission-quarry/  -->  engine
             + names            (you edit)                 disc-format entries
@@ -210,6 +210,15 @@ The move test: compile with a harmless extra record or command in front, decompi
 offset, so such words are also looked at for values that always lie inside the entry. What remains is `likely`, and R4 is the judge.
 
 **What works at which stage**: the *engine* reads only the words it has specs for, so its missions can be edited freely early on. The *game* reads all, so for PPSSPP only R4 counts. The tool says for each compiled entry which of the two it vouches for.
+
+**What the writers found** (layouts beyond the specs, in our words; confirmed in the sense of rule 4, as the checkers pass on every entry):
+
+- ZANM: in [gameplay-script.md](../re/gameplay-script.md), *All of an entry*.
+- MSNd: every byte from 90 on is a record of a section or the data of a vector. Section 0 has records of 8C bytes with vectors at 30, 40, 50 and 60 (0 to 2 records);
+  the vectors of the others are at 48, 60 and 84 of an objective, 04, 54, BC and D8 of a task, 10 of an area, 30 of a group, 04 of a line-up and 04, 14 and 24 of a kind.
+  Those at 60 of an objective and 10 of an area hold vectors, and their size, like a section's, counts what those hold too. A section's data follows its records,
+  record by record, each record's vectors in the order of their places, but a task's in the order BC, 54, 04, D8; the data of the vectors that a vector holds follows
+  their list at once. An empty vector begins where the next data would. Words kept as they are that equal a place in the entry: 5 of 274,362, by chance (likely).
 
 **Files that compiling may write**, into the set `mission-NAME` that it owns (it overwrites no set that it did not make):
 mission `MSNd AIMm CHAR ZANM VALV ZRDR`, scenes `ZANM`, common `ACTN UNIV ZANM`, level `ZANM`, and by key in `STATES.ZDB` LOCZ and `LIBMISSI.ZDB` MINl. The last two are shared by all missions, which is why overrides.md makes them directories.
