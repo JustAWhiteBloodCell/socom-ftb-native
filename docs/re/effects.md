@@ -97,6 +97,25 @@ Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, 
 | A shot that goes on strikes the wall behind them too | one-off |
 | The ticks of the reticle are red while it is on an enemy, whether or not anybody shoots ([ui-hud.md](ui-hud.md)), and nothing else on screen marks a hit | one-off, 6 views |
 
+## Script commands of light and blur
+
+The game keeps a table of its script commands, each with the CRC-32 of its name, its number and what it does; so the names are the game's
+own: 23 is `LIGHT`, 24 `BLUR3D`, 40 `FIRE_WEAPON` (confirmed: the CRC-32 of each name is in the record of that number, read in memory in a
+mission). Operands are counted from 0, the words after the command's first.
+
+**BLUR3D (24)**, 7 operands, read in the game's code:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Flags in its low byte: 1 sets the blur's amount from operand 1, 2 its color from operand 3 |
+| 1 | The amount, a float |
+| 3 | The color, four bytes |
+| 4 | Low half: how many keys a list of colors over time has; high half: where that list is, from the command's start |
+| 6 | Seconds it lasts; the command is over when they have gone by |
+
+All 756 on the disc are seven zeros: none sets anything, and each is over at once (read; that they change nothing on screen was not
+looked at).
+
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
