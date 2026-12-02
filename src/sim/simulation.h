@@ -52,7 +52,7 @@ inline constexpr std::uint8_t kEndless = 255;  // of a burst
 enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal, Strike, Stab };
 
 // What is in the hands.
-enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade };
+enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade, Launcher };
 
 // How well someone is hidden, as shown, and the last place on the AI's map, which counts where they stand on none. docs/re/ui-hud.md
 struct Concealment {
@@ -89,6 +89,7 @@ struct Player {
 	bool chosen = false;  // something, since the wheel was opened
 	std::array<std::uint8_t, 2> grenades{};
 	std::uint8_t medkits = 0;
+	std::uint8_t rockets = 0;    // of a launcher that is carried as equipment
 	Act acting = Act::None;
 	std::uint32_t actingOn = 0;  // a place in the people or a number of a task
 	float actingLeft = 0;
@@ -254,8 +255,8 @@ struct Thrown {
 	bool operator==(const Thrown &) const = default;
 };
 inline constexpr std::size_t kMostThrown = 16;
-// The sort of something thrown: one of the two grenades, and then what the two weapons fire.
-inline constexpr std::uint8_t kFired = 2;
+// The sort of something thrown: one of the two grenades, then what the two weapons fire, then what a launcher of equipment does.
+inline constexpr std::uint8_t kFired = 2, kRocket = 4;
 
 // A shot of the step that was. It is also what can be heard.
 struct Shot {

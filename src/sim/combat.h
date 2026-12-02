@@ -39,6 +39,7 @@ struct Arsenal {
 		bool smoke = false;      // or of smoke
 		bool knocks = false;     // or knocks people down, and hurts nobody
 		float speed = 0;         // of a round that goes off at what it meets
+		float drop = rules::kDrop;  // how fast it falls
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -50,7 +51,7 @@ struct Arsenal {
 	std::optional<formats::Firearm> weapon, second;  // the player's
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
-	std::array<Grenade, 2> rounds{};                 // of the two weapons, where they fire what goes off
+	std::array<Grenade, 3> rounds{};                 // of the two weapons, where they fire what goes off, and of a launcher among the equipment
 	std::map<std::uint32_t, Grenade> carried{};      // all that can be thrown, by name, for who else throws
 	std::map<std::uint32_t, Grenade> bombs{};        // what scripts can fire, by name
 	std::uint8_t medkits = 0;
@@ -64,7 +65,7 @@ struct Arsenal {
 [[nodiscard]] float chance(std::uint64_t &random);
 
 // What one thing of the player's is to a mission. What is nothing is carried for no use yet: what is laid or fired at a distance and goes off.
-enum class Use : std::uint8_t { None, Gun, Grenade, Medkit };
+enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher };
 [[nodiscard]] Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition);
 
 // Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.

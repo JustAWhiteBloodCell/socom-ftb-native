@@ -556,6 +556,47 @@ void testThrowFrom() {
 	check(made.carried.empty(), "nothing that does not go off");
 }
 
+// A launcher among the equipment: chosen by square on the wheel, fired at once, then the weapon again.
+void testRockets() {
+	const Ground ground = flat({wall(200, 0, 100)});
+	Arsenal arsenal = makeArsenal();
+	arsenal.rounds[2] = {75, 500, 150, 2};
+	arsenal.rounds[2].speed = 1500;
+	arsenal.rounds[2].drop = rules::kRocketDrop;
+	State state = scene(ground, arsenal, 900);
+	state.people.clear();
+	check(state.player.rockets == 2, "carried");
+	const auto wheel = [&](auto press) {
+		Input input;
+		input.mode = true;
+		run(ground, arsenal, state, input, static_cast<int>(rules::kModeHeld / rules::kStep) + 2);
+		press(input);
+		run(ground, arsenal, state, input, 1);
+		run(ground, arsenal, state, {}, static_cast<int>(rules::kSwap / rules::kStep) + 2);
+	};
+	wheel([](Input &input) { input.reload = true; });
+	check(state.player.hands == Hands::Launcher, "square chooses it");
+	const auto rounds = state.player.gun.rounds;
+	run(ground, arsenal, state, press(), 1);
+	check(state.thrown.size() == 1 && state.thrown[0].sort == kRocket && state.player.rockets == 1 && state.player.gun.rounds == rounds, "a press fires one");
+	check(load(save(state, {}), {}) == state, "saved");
+	int steps = 0;
+	for (; steps < 60 && state.blasts.empty(); ++steps) {
+		run(ground, arsenal, state, {}, 1);
+	}
+	check(steps < 25 && state.blasts.size() == 1 && state.blasts[0][2] > 185, "and goes off at the wall: " + std::to_string(steps) + " " + (state.blasts.empty() ? std::string("none") : std::to_string(state.blasts[0][2]) + " " + std::to_string(state.blasts[0][1])));
+	run(ground, arsenal, state, {}, 5);
+	run(ground, arsenal, state, press(), 1);
+	check(state.player.rockets == 0 && state.player.hands == Hands::First, "after the last the weapon again");
+	wheel([](Input &input) { input.reload = true; });
+	check(state.player.hands == Hands::First, "none left to choose");
+	formats::Firearm at4 = rifle();
+	at4.sort = formats::kEquipment;
+	formats::Ammunition rocket{0, 0, 5, 150};
+	rocket.speed = 1500;
+	check(useOf(at4, rocket) == Use::Launcher, "a launcher among the equipment");
+}
+
 // What a launcher fires goes off at what it meets.
 void testRounds() {
 	Arsenal arsenal = makeArsenal();
@@ -1549,6 +1590,7 @@ int main() {
 	testSmoke();
 	testKnocked();
 	testThrowFrom();
+	testRockets();
 	testRounds();
 	testStinger();
 	testThrown();

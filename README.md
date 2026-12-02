@@ -24,7 +24,7 @@ Last updated 2026-11-30.
 | ✅ | Disc, models, textures, levels, animation | Read from the ISO or CSO |
 | ✅ | Graphics | Vulkan and OpenGL, accurate or enhanced |
 | ✅ | Movement, camera, collision | Close to the game's, odd on the steepest slopes |
-| 🟡 | Shooting | The weapon wheel, all grenades, medkits, scopes, one launcher; no rockets or mines |
+| 🟡 | Shooting | The weapon wheel, all grenades, medkits, scopes, launchers and rockets; no mines |
 | 🟡 | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders and is helped up; no Deploy |
 | 🟡 | Missions | Scripts and objectives run, cutscenes in part; some orders are missing |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory; one profile |

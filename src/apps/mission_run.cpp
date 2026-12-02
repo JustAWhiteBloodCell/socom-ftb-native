@@ -61,7 +61,7 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 
 // Other things that are drawn as people are: keys among the types.
 constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
-constexpr std::array<std::uint32_t, 4> kGrenades{0xFFFFFFF0, 0xFFFFFFF1, 0xFFFFFFF2, 0xFFFFFFF3};  // and what the two weapons fire
+constexpr std::array<std::uint32_t, 5> kGrenades{0xFFFFFFF0, 0xFFFFFFF1, 0xFFFFFFF2, 0xFFFFFFF3, 0xFFFFFFF4};  // and what the two weapons and a launcher fire
 // How many pixels of the PSP's screen the mouse of an event goes for each of its own.
 float mouseScale(const SDL_Event &event) {
 	int width = 0, height = 0;

@@ -186,7 +186,8 @@ inline constexpr float kPhotoRange = 120, kPhotoAside = 7 * 0.0174533f, kPhotoUp
 // Grenades.
 // A stinger: from how near, and how fast away.
 inline constexpr float kStings = 32, kStungAway = 33;
-inline constexpr float kFastestRound = 5000, kRoundFlies = 10;  // ours: what is faster is a bullet, and how long one flies
+inline constexpr float kFastestRound = 5000, kRoundFlies = 10;
+inline constexpr float kRocketDrop = 180;  // a rocket falls faster than other rounds  // ours: what is faster is a bullet, and how long one flies
 inline constexpr float kBlownAway = 95, kBlownUp = 46;
 // Those struck: how long they lie, how long getting up takes, and how fast they turn in the air.
 inline constexpr float kThrownLies = 0.36f, kGettingUp = 1.8f, kThrownTurns = 2;

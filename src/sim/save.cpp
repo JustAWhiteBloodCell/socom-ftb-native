@@ -77,6 +77,7 @@ void fields(Archive &archive, S &state) {
 		archive(value);
 	}
 	archive(p.medkits);
+	archive(p.rockets);
 	archive(p.acting);
 	archive(p.actingOn);
 	archive(p.actingLeft);
@@ -430,7 +431,7 @@ public:
 			value = good ? static_cast<Bid>(raw) : Bid::None;
 		} else if constexpr (std::is_same_v<T, Hands>) {
 			const std::uint64_t raw = number(1);
-			good = good && raw <= static_cast<std::uint64_t>(Hands::OtherGrenade);
+			good = good && raw <= static_cast<std::uint64_t>(Hands::Launcher);
 			value = good ? static_cast<Hands>(raw) : Hands::First;
 		} else if constexpr (std::is_same_v<T, Act>) {
 			const std::uint64_t raw = number(1);

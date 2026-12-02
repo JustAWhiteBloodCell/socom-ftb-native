@@ -739,7 +739,7 @@ void fly(const Ground &ground, const Arsenal &arsenal, State &state) {
 		}
 		one.left -= rules::kStep;
 		if (what->speed > 0) {
-			one.velocity[1] -= rules::kDrop * rules::kStep;
+			one.velocity[1] -= what->drop * rules::kStep;
 			const Vector to = plus(one.position, one.velocity, rules::kStep);
 			const float part = firstOn(ground, arsenal, state, one.position, to).part;
 			const float far = std::max(length(minus(to, one.position)), 0.05f);
@@ -788,6 +788,28 @@ void throwOne(const Arsenal &arsenal, State &state) {
 	}
 }
 
+// docs/re/weapons.md: from where the player looks, along the reticle. After the last, the weapon that was in the hands.
+void fireRocket(const Ground &ground, const Arsenal &arsenal, State &state) {
+	Player &player = state.player;
+	(void)ground;
+	if (player.rockets == 0 || state.thrown.size() >= kMostThrown) {
+		return;
+	}
+	const Vector eye = eyeOf(player, eyeHeight(player)), way = facingOf(player), from = plus(eye, way, eyeBack(player));
+	Thrown one;
+	one.sort = kRocket;
+	one.position = from;
+	one.velocity = scaled(way, arsenal.rounds[2].speed);
+	one.left = rules::kRoundFlies;
+	state.thrown.push_back(one);
+	state.shots.push_back({from, plus(from, way, 1), kNobody, kThePlayer});
+	--player.rockets;
+	if (player.rockets == 0) {
+		player.hands = player.second ? Hands::Second : Hands::First;
+		player.swap = rules::kSwap;
+	}
+}
+
 // What is pressed while the wheel is open.
 void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 	if (input.reload && player.medkits > 0 && player.health < 1) {
@@ -805,7 +827,10 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 		return;
 	}
 	Hands wanted = player.hands;
-	if (input.strafe && arsenal.weapon) {
+	if (input.reload && player.rockets > 0 && arsenal.rounds[2].speed > 0) {
+		// docs/re/weapons.md: square, where a medkit would be.
+		wanted = Hands::Launcher;
+	} else if (input.strafe && arsenal.weapon) {
 		wanted = Hands::First;
 	} else if (input.lock && arsenal.second) {
 		wanted = Hands::Second;
@@ -898,7 +923,7 @@ Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition) 
 		return ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaksGas(ammunition) || givesSmoke(ammunition) || knocksDown(ammunition) ? Use::Grenade : Use::None;
 	}
 	if (thing.sort == formats::kEquipment) {
-		return thing.name == kMedkit ? Use::Medkit : Use::None;
+		return thing.name == kMedkit ? Use::Medkit : firesRounds(ammunition) ? Use::Launcher : Use::None;
 	}
 	return thing.interval > 0 && (firesRounds(ammunition) || (ammunition.damage > 0 && ammunition.radius <= 0)) ? Use::Gun : Use::None;
 }
@@ -961,6 +986,15 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 				out.grenades[grenades].count = static_cast<std::uint8_t>(std::min(all, 255));
 			}
 			++grenades;
+		} else if (use == Use::Launcher && out.rounds[2].speed <= 0) {
+			Arsenal::Grenade &round = out.rounds[2];
+			round.name = found->name;
+			round.points = rules::kDamage * rules::kFragment * ammunition.blast * found->damage;
+			round.radius = ammunition.radius;
+			round.speed = ammunition.speed;
+			round.drop = rules::kRocketDrop;
+			round.count = static_cast<std::uint8_t>(std::min(all, 255));
+			round.text = found->text;
 		} else if (use == Use::Medkit) {
 			out.medkits = static_cast<std::uint8_t>(std::min(all, 255));
 			out.medkitText = found->text;
@@ -1012,6 +1046,7 @@ void arm(const Arsenal &arsenal, State &state) {
 	player.other = loaded(arsenal.second);
 	player.grenades = {arsenal.grenades[0].count, arsenal.grenades[1].count};
 	player.medkits = arsenal.medkits;
+	player.rockets = arsenal.rounds[2].speed > 0 ? arsenal.rounds[2].count : std::uint8_t{0};
 	player.parts = arsenal.player.whole;
 	player.armour = arsenal.player.armour;
 	for (Person &person : state.people) {
@@ -1127,6 +1162,13 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		} else if (released && player.throwing > 0) {
 			throwOne(arsenal, state);
 			player.throwing = 0;
+		}
+		return;
+	}
+	if (player.hands == Hands::Launcher) {
+		gun.burst = 0;
+		if (player.swap <= 0 && !open && pressed) {
+			fireRocket(ground, arsenal, state);
 		}
 		return;
 	}
