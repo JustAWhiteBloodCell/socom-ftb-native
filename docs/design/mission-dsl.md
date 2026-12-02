@@ -1,6 +1,6 @@
 # A language for missions
 
-Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9)**. Built: of step 1, ZANM (`tools/re/check_dsl_zanm.py`: R1 and the move test on all 241 entries) and MSNd (`tools/re/check_dsl_msnd.py`, all 30; its layout in section 3). M-5 is taken as recommended: the language uses our own words, and the specs keep what they quote. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
+Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9)**. Built: of step 1, ZANM (`tools/re/check_dsl_zanm.py`: R1 and the move test on all 241 entries) MSNd (`tools/re/check_dsl_msnd.py`, all 30) and AIMm (`tools/re/check_dsl_aimm.py`, all 135 that are read; a map cannot be added yet); the layouts are in section 3. M-5 is taken as recommended: the language uses our own words, and the specs keep what they quote. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
 
     disc  --decompile-->  quarry.mission  --compile-->  overrides/UCUS-98645/mission-quarry/  -->  engine
             + names            (you edit)                 disc-format entries
@@ -219,6 +219,12 @@ offset, so such words are also looked at for values that always lie inside the e
   Those at 60 of an objective and 10 of an area hold vectors, and their size, like a section's, counts what those hold too. A section's data follows its records,
   record by record, each record's vectors in the order of their places, but a task's in the order BC, 54, 04, D8; the data of the vectors that a vector holds follows
   their list at once. An empty vector begins where the next data would. Words kept as they are that equal a place in the entry: 5 of 274,362, by chance (likely).
+- AIMm, of the 135 entries with the boxes of their maps at 48 (the other two, of 120 bytes in archives of the menus, nothing reads): word 0 is the place of the list of maps,
+  4 that of a tree or 0, and 18, 28 and 38 are vectors (items of 8 bytes, the boxes of the maps, 24 bytes of each; the first and last unknown). The list holds the number of maps,
+  a vector at 4, and the place of each map's record, of 168 bytes, with vectors at 20, 30, 40, 50, 64, 84, 94, C4 and D4; the items of those at 84 (20 bytes) and C4 (18 bytes)
+  hold a vector at 10 and 0. With those, every byte is a part (the writer keeps the order of the parts as it finds it). The tree (in 102 entries)
+  lies between the header's data and the list; its nodes are not read, but none of its words could be a place after it and nothing but word 4 points into it,
+  so it is kept whole and where it is, and so is all before it: a map cannot be added until the tree is read (guess that it would have to change).
 
 **Files that compiling may write**, into the set `mission-NAME` that it owns (it overwrites no set that it did not make):
 mission `MSNd AIMm CHAR ZANM VALV ZRDR`, scenes `ZANM`, common `ACTN UNIV ZANM`, level `ZANM`, and by key in `STATES.ZDB` LOCZ and `LIBMISSI.ZDB` MINl. The last two are shared by all missions, which is why overrides.md makes them directories.
