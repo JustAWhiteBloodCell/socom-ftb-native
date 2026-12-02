@@ -22,7 +22,7 @@ constexpr float kClick = 0.25f;  // of a second, for each click of a wheel; ours
 constexpr float kWider = 2, kRate = 60;
 // Of the teammate's sign: from distances on the ground to units of the dial, and how near and far it is at most.
 constexpr float kScale = 23.f / 300, kNearest = 30, kFarthest = 300;
-constexpr int kUpOrder = 1, kDownOrder = 2, kRightOrder = 4, kFirstOrder = 5;
+constexpr int kUpOrder = 1, kDownOrder = 2, kRightOrder = 4, kFirstOrder = 5, kFirstRight = 13, kLastRight = 20;  // docs/re/ui-hud.md
 // That the map and the team menu are to close. Ours: they do within this many frames.
 constexpr int kCloseMap = 300, kCloseTeam = 304, kLongestClose = 60;
 enum Event { kActions = 39, kPosture = 41, kAmmunition = 43, kSight = 49, kList = 50, kHidden = 100, kFireMode = 101, kHealth = 120 };
@@ -149,7 +149,9 @@ public:
 			const int number = static_cast<int>(std::clamp(ui::toNumber(ui::Value(std::string(argument))), 0.0, 100.0)), which = number - kFirstOrder, all = static_cast<int>(state_.facts.orders.size());
 			const bool side = number == kUpOrder || number == kDownOrder;
 			state_.closing = std::max(state_.closing, 1);
-			state_.ordered = side ? all + number - kUpOrder : number == kRightOrder && state_.facts.plants ? all + 2 : which >= 0 && which < all ? which : -1;
+			const int right = number - kFirstRight;
+			const bool carried = !state_.facts.plants && number >= kFirstRight && number <= kLastRight && right < static_cast<int>(state_.facts.carried.size());
+			state_.ordered = side ? all + number - kUpOrder : number == kRightOrder && state_.facts.plants ? all + 2 : carried ? all + 3 + right : which >= 0 && which < all ? which : -1;
 		}
 		constexpr std::size_t kMostHeard = 16;
 		if (command == "sound_Play" && state_.heard.size() < kMostHeard) {
@@ -231,6 +233,14 @@ private:
 				return i < f.orders.size() && !f.plants ? f.orders[i] : std::string{};
 			}
 		}
+		for (std::size_t i = 0; i < 8; ++i) {
+			if (what == "rightSub" + std::to_string(i + 1) + "String") {
+				return i < f.carried.size() && !f.plants ? f.carried[i] : std::string{};
+			}
+		}
+		if (what == "RightMenuCount") {
+			return f.plants ? 0.0 : static_cast<double>(f.carried.size());
+		}
 		if (what == "LeftMenuCount") {
 			return f.plants ? 0.0 : static_cast<double>(f.orders.size());
 		}
@@ -244,8 +254,8 @@ private:
 		if (f.plants) {
 			return what == "0Enabled" || what == "4Enabled" ? 1.0 : 0.0;
 		}
-		// Its middle, up, down, and the side with the orders. The other is not known.
-		return what == "0Enabled" || what == "1Enabled" || what == "2Enabled" || what == "3Enabled" ? 1.0 : 0.0;
+		// Its middle, up, down, the side with the orders, and the right where there is something to throw.
+		return what == "0Enabled" || what == "1Enabled" || what == "2Enabled" || what == "3Enabled" || (what == "4Enabled" && !f.carried.empty()) ? 1.0 : 0.0;
 	}
 
 	State &state_;

@@ -281,7 +281,8 @@ Circle opens the menu. Left twice leads into the left list, down along it, cross
 | That point is three floats at 46C of the player | confirmed as far as it went there |
 | Cover target (Down): it stays and turns to that point, off by 3 to 7 degrees; a task of kind 2 | confirmed, six points |
 | Deploy (Right twice): a list of what it carries, here a flashbang, a stinger and an M7-A3. It throws at once, for the second one it came a few steps forward first (a task of kind 26), then it follows again | one-off, pictures |
-| Where it throws, and what an object offers in that list; for places of satchels see Planting | not measured |
+| Deploy in the first mission, from a state of ours with an AT-4 bought (influence written in the emulator): a flashbang went off 2.8 s after the order, near the point under the crosshairs (46C of the player, 123 away), and dazzled the player; the list read FLASHBANG, STINGER, M7-A3 | one-off, pictures; where it lands was not measured more closely |
+| What an object offers in that list; for places of satchels see Planting | not measured |
 
 ### Planting
 

@@ -197,6 +197,7 @@ struct Person {
 	Mind mind{};
 	std::uint8_t noted = 0;    // what of them scripts have been told of: that they are dead, restrained, alarmed
 	Concealment concealment{};
+	std::uint8_t deployed = 0;  // what of their body's throws they have thrown, a bit each
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;

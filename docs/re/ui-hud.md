@@ -132,7 +132,7 @@ Circle opens it, over the picture. Pictures of one run, and the movie run by the
 | The left list: 2F708A17, 2B26FC41, 301D1885, 3CACEB09 of the texts. Up 42E823E4, down 7B46DC1C, right 23A60958, left nearly EC661835, which has a colon | one-off |
 | What was ordered is then shown at 85, 47, in font 0, FEFE7F, alpha 249 | one-off; how long is unknown, the engine's 3 s are ours |
 
-The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which opens in place of it when the player looks at one. Right, what is thrown, cannot be chosen. The mission goes on while it is open; that the game's does is likely.
+The engine's menu has up, down and the left list, and the one for places of satchels ([gameplay-ai.md](gameplay-ai.md#planting)), which opens in place of it when the player looks at one. Right lists what the teammate can throw: the movie numbers that list from 13 (`NUM_RIGHT_WING_START`) to 20, as it does the left one from 5, so the n-th is told as 12 + n (read from the movie; that it is so in the game is likely). The engine lists the grenades of the teammate's items with the texts of their weapons, in the order of the items, where the game showed other words in capitals and another order. The mission goes on while it is open; that the game's does is likely.
 
 ## What can be done here
 

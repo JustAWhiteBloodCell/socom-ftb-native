@@ -75,16 +75,20 @@ MovieDef pause() {
 
 // Cross chooses the third order, circle leaves.
 MovieDef team() {
-	MovieDef m = film("tcm", {"hudTcm_topString", "hudTcm_rightString", "hudTcm_leftSub1String", "hudTcm_leftSub3String", "hudTcm_leftSub4String", "hudTcm_LeftMenuCount", "hudTcm_RightMenuCount", "hudTcm_0Enabled", "hudTcm_1Enabled", "hudTcm_enableSubmenu", "hudTcm_3Enabled", "hudTcm_4Enabled", "hudTcm_rightSub1String"});
-	Code go(m.strings), other(m.strings), unknown(m.strings), leave(m.strings);
+	MovieDef m = film("tcm", {"hudTcm_topString", "hudTcm_rightString", "hudTcm_leftSub1String", "hudTcm_leftSub3String", "hudTcm_leftSub4String", "hudTcm_LeftMenuCount", "hudTcm_RightMenuCount", "hudTcm_0Enabled", "hudTcm_1Enabled", "hudTcm_enableSubmenu", "hudTcm_3Enabled", "hudTcm_4Enabled", "hudTcm_rightSub1String", "hudTcm_rightSub2String"});
+	Code go(m.strings), other(m.strings), unknown(m.strings), leave(m.strings), thrown(m.strings), beyond(m.strings);
 	go.url("FSCommand:hudTcm_TcmCommandSelected", "7").end();
 	other.url("FSCommand:hudTcm_TcmCommandSelected", "1").end();
 	unknown.url("FSCommand:hudTcm_TcmCommandSelected", "4").end();
 	leave.url("FSCommand:hudTcm_TcmClosed", "").end();
+	thrown.url("FSCommand:hudTcm_TcmCommandSelected", "14").end();
+	beyond.url("FSCommand:hudTcm_TcmCommandSelected", "15").end();
 	m.buttons[0].second.push_back({0x10, go.bytes});
 	m.buttons[0].second.push_back({0x100, other.bytes});
 	m.buttons[0].second.push_back({0x400, unknown.bytes});
 	m.buttons[0].second.push_back({0x8, leave.bytes});
+	m.buttons[0].second.push_back({0x200, thrown.bytes});
+	m.buttons[0].second.push_back({0x20, beyond.bytes});
 	return m;
 }
 
@@ -389,7 +393,25 @@ void testPages() {
 	state.ordered.reset();
 	go({.pressed = ui::kDown});
 	check(state.ordered == 5, "which tells the teammate to plant it");
+	state.ordered.reset();
+	state.closing = 0;
+	go({.pressed = ui::kRight});
+	check(state.ordered == -1, "nothing to throw there");
 	facts.plants = false;
+	// The right list: what the teammate can throw, from 13 on.
+	facts.carried = {"X", "Y"};
+	Hud::show(state, hud::Page::Team, facts);
+	go({});
+	check(ofTeam("RightMenuCount") == "2" && ofTeam("rightSub2String") == "Y" && ofTeam("4Enabled") == "1", "what the teammate can throw");
+	state.ordered.reset();
+	state.closing = 0;
+	go({.pressed = ui::kRight});
+	check(state.ordered == 3 + 3 + 1, "the second of it");
+	state.ordered.reset();
+	state.closing = 0;
+	go({.pressed = ui::kSquare});
+	check(state.ordered == -1, "not one that is not there");
+	facts.carried.clear();
 	// Pages are told to close, and say when they have. One that says nothing is over after a while.
 	for (const auto &[page, event] : {std::pair{hud::Page::Map, "300"}, {hud::Page::Team, "304"}}) {
 		Hud::show(state, page, facts);

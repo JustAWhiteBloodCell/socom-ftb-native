@@ -650,6 +650,25 @@ void settle(const Arsenal &arsenal, State &state) {
 	}
 }
 
+std::optional<Thrown> deploy(const Ground &ground, const Arsenal &arsenal, State &state, std::uint32_t mate, std::size_t which) {
+	constexpr float kAhead = 300;
+	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
+	const auto found = who == state.people.end() ? arsenal.bodies.end() : arsenal.bodies.find(who->type);
+	const Arsenal::Body *body = found == arsenal.bodies.end() ? nullptr : &found->second;
+	if (body == nullptr || who->health <= 0 || who->restrained || which >= body->throws.size() || (who->deployed >> which & 1) != 0) {
+		return std::nullopt;
+	}
+	const Player &player = state.player;
+	const auto aimed = aimedAt(ground, player, kAhead);
+	const Vector eye = eyeOf(player, eyeHeight(player));
+	const Vector to = aimed ? aimed->at : Vector{eye[0] + std::sin(player.yaw) * kAhead, eye[1], eye[2] + std::cos(player.yaw) * kAhead};
+	const auto one = throwFrom(arsenal, state, *who, body->throws[which], to);
+	if (one) {
+		who->deployed = static_cast<std::uint8_t>(who->deployed | 1u << which);
+	}
+	return one;
+}
+
 void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, std::uint32_t place) {
 	const auto who = mate == 0 ? state.people.end() : std::ranges::find(state.people, mate, &Person::name);
 	if (who == state.people.end() || who->health <= 0) {

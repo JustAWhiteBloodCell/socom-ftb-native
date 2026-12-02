@@ -953,6 +953,21 @@ void testMate() {
 	run(state, 90, 30);
 	check(state.people[0].mind.going && state.people[0].stance == Stance::Standing, "upright to go");
 
+	// Deploy: what it can throw, each once, where the player looks.
+	{
+		Arsenal throws = arsenal;
+		throws.bodies[kMate].throws = {91, 92};
+		throws.carried[91] = {91, 98, 110, 0};
+		throws.carried[92] = {92, 98, 110, 0};
+		State thrown = begin();
+		check(!deploy(open, throws, thrown, kName, 2) && !deploy(open, throws, thrown, 99, 0) && thrown.thrown.empty(), "not what it does not carry, nor by someone else");
+		const auto one = deploy(open, throws, thrown, kName, 1);
+		check(one && thrown.thrown.size() == 1 && thrown.thrown[0].item == 92 && one->velocity[2] > 0 && thrown.people[0].deployed == 2, "the second, ahead");
+		check(!deploy(open, throws, thrown, kName, 1) && thrown.thrown.size() == 1, "once");
+		thrown.people[0].health = 0;
+		check(!deploy(open, throws, thrown, kName, 0), "not by the dead");
+	}
+
 	// Orders.
 	state = begin();
 	state.people[0].mind.counted = true;

@@ -59,9 +59,11 @@ public:
 	// The sounds its movies have asked for since.
 	[[nodiscard]] std::vector<std::uint32_t> takeSounds() { return std::exchange(state_.heard, {}); }
 	// Of a page, once: whether it is over. And of the team menu, what was chosen in it.
-	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
+	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant, Deploy };
 	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();
+	// Of Deploy, the place of what is to be thrown among what the teammate carries.
+	[[nodiscard]] std::size_t deployed() const { return deployed_; }
 
 	// Has pictures of what is carried, where the disc has them. Before prepare.
 	void picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal);
@@ -102,6 +104,7 @@ private:
 	float dazzle_ = 0;  // of the player
 	std::array<std::string, 4> sides_, placeSides_, orders_;  // of the team menu
 	std::uint32_t placeText_ = 0;  // as it opened
+	std::size_t deployed_ = 0;
 	std::string told_;  // the last order, and for how long it is still shown
 	float toldFor_ = 0;
 	sim::Vector from_{};  // the player

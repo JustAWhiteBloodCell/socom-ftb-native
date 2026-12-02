@@ -925,7 +925,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 				advance(input);
 				menu = {};
 				const auto order = hud ? hud->takeOrder() : std::nullopt;
-				if (order) {
+				if (order == apps::HudView::Order::Deploy) {
+					(void)sim::deploy(ground, arsenal, state, story.teammate, hud->deployed());
+				} else if (order) {
 					sim::tell(ground, state, story.teammate, static_cast<sim::Order>(*order), sim::plantable(ground, story, state));
 					if (const auto said = callouts && sounds ? callouts->ordered(state, story.teammate, static_cast<sim::Order>(*order)) : std::nullopt) {
 						sounds->say(said->name, said->at);

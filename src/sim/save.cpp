@@ -182,6 +182,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.bidSpeed);
 		archive(person.mind.bidBy);
 		archive(person.noted);
+		archive(person.deployed);
 	}
 	archive.scripts(state.scripts);
 	archive(state.done);

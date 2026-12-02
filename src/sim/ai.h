@@ -25,6 +25,9 @@ void settle(const Arsenal &arsenal, State &state);
 enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant };
 // The last three are about what the crosshair is on; where that is nothing, nothing is told. place: the node of where a satchel can go (plantable in action.h).
 void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, std::uint32_t place = 0);
+// docs/re/gameplay-ai.md: Deploy. The teammate throws the one of what it can (Arsenal::Body::throws) by its place, each once (ours),
+// at once, to where the player's crosshairs are or 300 ahead of them. What it threw, if it did.
+std::optional<Thrown> deploy(const Ground &ground, const Arsenal &arsenal, State &state, std::uint32_t mate, std::size_t which);
 
 // Seconds that the player has to be in view until they are noticed, and then until the first shot.
 [[nodiscard]] float noticingTime(float distance);

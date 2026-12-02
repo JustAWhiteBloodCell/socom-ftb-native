@@ -87,6 +87,7 @@ struct Facts {
 	std::array<std::string, 4> sides;   // of the team menu: up, down, left, right
 	bool plants = false;                // whether it is the menu for a place where a satchel can go, of which only the right can be chosen
 	std::vector<std::string> orders;    // of its left list
+	std::vector<std::string> carried;   // of its right one: what the teammate can throw
 	std::optional<std::array<float, 2>> toMate;  // x and z from the player
 	bool operator==(const Facts &) const = default;
 };
@@ -109,7 +110,7 @@ struct State {
 	int selected = -1;  // of the objectives; -1: none yet
 	int choice = 0;     // of the pause menu
 	std::optional<int> chosen;  // until who asks for it takes it away
-	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, the next two for up and down, or -1 for nothing
+	std::optional<int> ordered;  // in the team menu, the same: a place in the orders, the next three for up, down and planting, then those of the right list; or -1 for nothing
 	bool closed = false;   // the page has come to its end, until who asks for it takes it away
 	int closing = 0;       // for how many frames it has been on its way there, or 0
 	std::vector<std::uint32_t> heard;  // sounds its movies have asked for, until who plays them takes them away

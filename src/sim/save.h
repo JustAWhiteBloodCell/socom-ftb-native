@@ -10,7 +10,7 @@
 namespace socom::sim {
 
 // A saved state says which game and level it is of. Any change to what is saved needs a new version.
-inline constexpr std::uint32_t kSaveVersion = 54;
+inline constexpr std::uint32_t kSaveVersion = 55;
 
 struct Origin {
 	std::string disc;   // its ID

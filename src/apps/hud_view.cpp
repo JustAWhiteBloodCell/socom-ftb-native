@@ -219,6 +219,12 @@ std::optional<HudView::Order> HudView::takeOrder() {
 	}
 	// After those of the list come the sides up and down.
 	const auto place = static_cast<std::size_t>(*which);
+	if (place >= orders_.size() + 3) {
+		deployed_ = place - orders_.size() - 3;
+		told_ = deployed_ < state_.facts.carried.size() ? state_.facts.carried[deployed_] : std::string{};
+		toldFor_ = kTold;
+		return Order::Deploy;
+	}
 	told_ = place < orders_.size() ? orders_[place] : static_cast<Order>(*which) == Order::Plant ? state_.facts.sides.back() : sides_[std::min(place - orders_.size(), sides_.size() - 1)];
 	toldFor_ = kTold;
 	return static_cast<Order>(*which);
@@ -364,6 +370,22 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	// What it is about stays while it is open.
 	facts.plants = state_.page == hud::Page::Team ? state_.facts.plants : seen.plants;
 	facts.sides = facts.plants ? placeSides_ : sides_;
+	// What the teammate has not thrown yet, as it opened.
+	if (state_.page == hud::Page::Team) {
+		facts.carried = state_.facts.carried;
+	} else if (const auto found = seen.arsenal != nullptr && seen.mate != nullptr ? seen.arsenal->bodies.find(seen.mate->type) : decltype(seen.arsenal->bodies.end()){}; seen.arsenal != nullptr && seen.mate != nullptr && found != seen.arsenal->bodies.end()) {
+		const sim::Arsenal::Body *body = &found->second;
+		for (std::size_t i = 0; i < body->throws.size(); ++i) {
+			const auto thrown = seen.arsenal->carried.find(body->throws[i]);
+			if ((seen.mate->deployed >> i & 1) == 0 && thrown != seen.arsenal->carried.end()) {
+				facts.carried.push_back(std::string(texts_->find(thrown->second.text).value_or(std::string_view{})));
+			}
+		}
+	}
+	// A launcher shows one in it and how many more.
+	if (player.hands == sim::Hands::Launcher && player.rockets > 0) {
+		facts.ammunition = "1/" + std::to_string(player.rockets - 1);
+	}
 	if (const auto words = facts.plants ? texts_->find(state_.page == hud::Page::Team ? placeText_ : seen.placeText) : std::nullopt) {
 		facts.sides.back() = std::string(*words);
 	}

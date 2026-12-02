@@ -25,6 +25,7 @@ struct Arsenal {
 		std::array<float, kParts> whole{}, armour{};
 		bool hostile = false;  // if their side is
 		std::optional<Gun> gun{};
+		std::vector<std::uint32_t> throws{};  // grenades among their items, by name, at most eight
 		bool operator==(const Body &) const = default;
 	};
 	struct Grenade {

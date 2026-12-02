@@ -948,7 +948,16 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 				gun = {rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage, found->effective, found->farthest, found->interval, found->rounds};
 			}
 		}
-		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty(), gun});
+		std::vector<std::uint32_t> throws;
+		for (const std::uint32_t item : type.items) {
+			const auto found = std::ranges::find(firearms.weapons, item, &formats::Firearm::name);
+			constexpr std::size_t kMostThrows = 8;
+			if (found != firearms.weapons.end() && found->sort == formats::kGrenade && found->ammunition < firearms.ammunition.size() &&
+				useOf(*found, firearms.ammunition[found->ammunition]) == Use::Grenade && throws.size() < kMostThrows && !std::ranges::contains(throws, item)) {
+				throws.push_back(item);
+			}
+		}
+		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty(), gun, std::move(throws)});
 	}
 	if (characters.types.empty()) {
 		return out;
