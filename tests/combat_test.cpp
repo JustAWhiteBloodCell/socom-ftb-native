@@ -562,7 +562,6 @@ void testRockets() {
 	Arsenal arsenal = makeArsenal();
 	arsenal.rounds[2] = {75, 500, 150, 2};
 	arsenal.rounds[2].speed = 1500;
-	arsenal.rounds[2].drop = rules::kRocketDrop;
 	State state = scene(ground, arsenal, 900);
 	state.people.clear();
 	check(state.player.rockets == 2, "carried");
@@ -580,6 +579,12 @@ void testRockets() {
 	run(ground, arsenal, state, press(), 1);
 	check(state.thrown.size() == 1 && state.thrown[0].sort == kRocket && state.player.rockets == 1 && state.player.gun.rounds == rounds, "a press fires one");
 	check(load(save(state, {}), {}) == state, "saved");
+	{
+		State later = state;
+		const float up = later.thrown[0].velocity[1], ahead = std::hypot(later.thrown[0].velocity[0], later.thrown[0].velocity[2]);
+		run(ground, arsenal, later, {}, 6);
+		check(!later.thrown.empty() && close(up - later.thrown[0].velocity[1], rules::kDrop * 6 * rules::kStep) && close(std::hypot(later.thrown[0].velocity[0], later.thrown[0].velocity[2]), ahead), "falling as other rounds, and as fast ahead");
+	}
 	int steps = 0;
 	for (; steps < 60 && state.blasts.empty(); ++steps) {
 		run(ground, arsenal, state, {}, 1);

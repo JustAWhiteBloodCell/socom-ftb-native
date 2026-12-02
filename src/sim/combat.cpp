@@ -1002,7 +1002,6 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			round.points = rules::kDamage * rules::kFragment * ammunition.blast * found->damage;
 			round.radius = ammunition.radius;
 			round.speed = ammunition.speed;
-			round.drop = rules::kRocketDrop;
 			round.count = static_cast<std::uint8_t>(std::min(all, 255));
 			round.text = found->text;
 		} else if (use == Use::Medkit) {
