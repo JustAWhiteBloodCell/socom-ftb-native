@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 
+#include "dsl/aimm.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
@@ -274,9 +275,77 @@ void missions() {
 	check(taken == 0, "a mission cut short is refused, and corrupt bytes read without harm");
 }
 
+// A made-up entry of maps: the head's vectors, a tree, two maps, one with routes whose items hold points.
+dsl::Aimm madeUpMaps() {
+	dsl::Aimm out;
+	out.head.assign(18, 0);
+	out.head[2] = 0x12345678;
+	out.headVectors[0x28] = {{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, {}};
+	out.headVectors[0x38] = {{0xAA, 0xBB}, {}};
+	out.treeAt = 0x48 + 4 * 18;
+	out.tree = {std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}, std::byte{5}, std::byte{6}};
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		dsl::AimmMap map;
+		map.words.assign(0x168 / 4, i + 1);
+		for (const std::uint32_t field : {0x20u, 0x30u, 0x40u, 0x50u, 0x64u, 0x84u, 0x94u, 0xC4u, 0xD4u}) {
+			std::fill_n(map.words.begin() + field / 4, 4, 0u);
+		}
+		map.vectors[0x50] = {{0x101, 0x102}, {}};
+		if (i == 0) {
+			std::vector<std::uint32_t> routes(2 * 8, 7);
+			std::fill_n(routes.begin() + 4, 4, 0u);
+			std::fill_n(routes.begin() + 12, 4, 0u);
+			map.vectors[0x84] = {routes, {{0x11, 0x12, 0x13}, {}}};
+		}
+		for (const std::uint32_t field : {0x20u, 0x30u, 0x40u, 0x50u, 0x64u, 0x84u, 0x94u, 0xC4u, 0xD4u}) {
+			(void)map.vectors[field];  // every vector is there, if empty
+		}
+		out.maps.push_back(map);
+	}
+	(void)out.headVectors[0x18];
+	return out;
+}
+
+void maps() {
+	const auto bytes = dsl::writeAimm(madeUpMaps());
+	check(bytes.has_value(), "a made-up entry of maps is written");
+	if (!bytes) {
+		return;
+	}
+	const auto read = dsl::readAimm(*bytes);
+	check(read && *read == madeUpMaps(), "and read as it was made");
+	const dsl::Pin pin{"SP.ZDB", "made.up", "AIMm", std::string(64, '0')};
+	const std::string text = read ? dsl::decompileAimm(*read, "TEST-00001", "GAME/RUN/X", pin) : "";
+	dsl::Messages messages;
+	const auto again = dsl::compileAimm(dsl::read("a.mission", text, messages), messages);
+	const auto through = again ? dsl::writeAimm(*again) : std::unexpected(std::string());
+	check(!messages.failed() && through && *through == *bytes, "through source to the same bytes:\n" + text);
+
+	auto moved = madeUpMaps();
+	moved.headVectors[0x38].words.push_back(0xCC);
+	check(!dsl::writeAimm(moved), "the head's vectors may not grow while there is a tree after them");
+	auto grown = madeUpMaps();
+	grown.maps[1].vectors[0x50].words.push_back(0x103);
+	const auto bigger = dsl::writeAimm(grown);
+	check(bigger && bigger->size() == bytes->size() + 4 && dsl::readAimm(*bigger) == grown, "a map's vectors may grow");
+
+	for (std::size_t size = 0; size < bytes->size(); ++size) {
+		(void)dsl::readAimm(std::span(*bytes).first(size));
+	}
+	for (std::size_t at = 0; at < bytes->size(); ++at) {
+		auto broken = *bytes;
+		broken[at] = std::byte{0xFF};
+		if (const auto part = dsl::readAimm(broken)) {
+			(void)dsl::writeAimm(*part);
+		}
+	}
+	check(true, "maps cut short or corrupt read without harm");
+}
+
 }  // namespace
 
 int main() {
+	maps();
 	missions();
 	variables();
 	roundTrip();

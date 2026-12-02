@@ -1,11 +1,12 @@
 // Reads every ZANM entry of a disc into the mission language's parts and writes it anew, then the same through source: its
-// scripts decompiled, read back and compiled on it as their base; and every VALV entry through source. The bytes must be the
-// disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
+// scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd and AIMm entry through source. The bytes
+// must be the disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
 #include <algorithm>
 #include <cstdio>
 #include <map>
 
 #include "cache/sha256.h"
+#include "dsl/aimm.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
@@ -37,6 +38,38 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "AIMm" && !entry.dependency) {
+				// Maps of a mission: written anew, and through source; the tree stays where it is.
+				++counts["AIMm entries"];
+				const auto data = zdb->load(entry);
+				const auto aimm = data ? dsl::readAimm(*data) : std::unexpected(data.error().message);
+				if (!aimm) {
+					++counts["AIMm of another form"];
+					continue;
+				}
+				const auto written = dsl::writeAimm(*aimm);
+				if (!written || *written != *data) {
+					std::size_t first = 0;
+					while (written && first < std::min(written->size(), data->size()) && (*written)[first] == (*data)[first]) {
+						++first;
+					}
+					std::printf("%s %s: AIMm not written as it was, from %zX of %zX (%zX)\n", file.path.c_str(), entry.name.c_str(), first, data->size(), written ? written->size() : 0);
+					++counts["not the same"];
+					continue;
+				}
+				const std::string folder = file.path.substr(0, file.path.rfind('/'));
+				const std::string text = dsl::decompileAimm(*aimm, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "AIMm", cache::toHex(cache::sha256(*data))});
+				dsl::Messages messages;
+				const auto again = dsl::compileAimm(dsl::read(entry.name + ".mission", text, messages), messages);
+				const auto through = again ? dsl::writeAimm(*again) : std::unexpected(std::string("not compiled"));
+				if (!through || *through != *data) {
+					std::printf("%s %s: AIMm not the same through source\n", file.path.c_str(), entry.name.c_str());
+					++counts["not the same through source"];
+				} else {
+					++counts["AIMm the same through source"];
+				}
+				continue;
+			}
 			if (entry.typeName() == "MSNd" && !entry.dependency) {
 				// Missions: written anew, and through source, where every word of them is.
 				++counts["MSNd entries"];
