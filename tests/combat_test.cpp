@@ -1283,6 +1283,7 @@ void testKnocked() {
 		}
 		State state = scene(ground, with, 300, kEnemy, 0);
 		state.people.clear();
+		state.player.armour = {};
 		state.player.position = {0, 0, 0};
 		state.player.yaw = 0;
 		change(state.player);
@@ -1307,7 +1308,8 @@ void testKnocked() {
 				}
 			}
 		}
-		check(state.player.health == 1 && state.player.flinch == 0 && state.player.grounded, "unhurt, and up again");
+		check(state.player.flinch == 0 && state.player.grounded && state.player.health > 0, "up again");
+		check(!with.grenades[1].knocks || state.player.health == 1, "unhurt by a stinger");
 		check(std::hypot(state.player.position[0], state.player.position[2]) > 10, "and goes on");
 		return out;
 	};
@@ -1318,6 +1320,11 @@ void testKnocked() {
 	check(go(true, -20, nothing).clips == std::vector<std::uint16_t>{kBlown[0], kBlownDown[0], kGetsUp[0]}, "ahead");
 	check(go(true, 45, nothing).down == 0 && go(false, 20, nothing).down == 0, "not from so far, nor without clips");
 	check(go(true, 20, [](Player &player) { player.stance = player.next = Stance::Prone; }).down == 0, "nor who lies");
+	// By a blast, which they live through: away from it too.
+	arsenal.grenades[1] = {2, 1, 110, 1};
+	arsenal.player = arsenal.bodies[kEnemy];
+	const auto blown = go(true, 20, nothing);
+	check(blown.down > 140 && blown.gone > 25 && blown.gone < 45 && blown.clips.size() == 3, "and away from a blast: " + std::to_string(blown.gone));
 }
 
 void testStinger() {

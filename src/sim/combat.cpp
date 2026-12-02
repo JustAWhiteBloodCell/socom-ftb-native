@@ -352,13 +352,40 @@ void hurtBody(const Arsenal::Body &body, Someone &person, std::size_t part, floa
 // Of shots that do not kill.
 bool harmless(const Arsenal &arsenal, const Player &player) { return (player.second ? arsenal.secondDamage : arsenal.damage) < rules::kLeastHarm; }
 
-// How many fragments reach someone, and where.
+// docs/re/weapons.md: up and down again, so fast away from where it went off. Those who lie are ours.
+void knockDown(const Arsenal &arsenal, Player &player, const Vector &from, float speed) {
+	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	if (player.health <= 0 || player.stance == Stance::Prone || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known)) {
+		return;
+	}
+	const float along = (player.position[0] - from[0]) * std::sin(player.yaw) + (player.position[2] - from[2]) * std::cos(player.yaw);
+	player.flinch = kBlown[along >= 0 ? 0 : 1];
+	player.flinched = 0;
+	player.reels = rules::kThrownLies + rules::kGettingUp;
+	// Into their own frame, to the right and back (simulation.cpp).
+	const float x = player.position[0] - from[0], z = player.position[2] - from[2], away = std::hypot(x, z);
+	const float wx = away > 0.01f ? x / away * speed : 0, wz = away > 0.01f ? z / away * speed : 0, s = std::sin(player.yaw), c = std::cos(player.yaw);
+	player.velocity = {-c * wx + s * wz, -s * wx - c * wz};
+	player.fall = rules::kBlownUp;
+	player.grounded = false;
+	// What they were at is over.
+	player.acting = Act::None;
+	player.throwing = player.swap = 0;
+	player.gun.reload = 0;
+	player.binoculars = false;
+	player.lockedOn = kNobody;
+	player.scope = 0;
+	player.nearer = 0;
+	player.climb = player.climbing = 0;
+}
+
+// How many fragments reach someone, and where. Gives how many.
 template <typename Someone>
-void hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Arsenal::Body &body, Someone &person, const Vector &at, std::uint64_t &random) {
+int hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Arsenal::Body &body, Someone &person, const Vector &at, std::uint64_t &random) {
 	const Vector chest{person.position[0], person.position[1] + rules::kChest, person.position[2]}, from{at[0], at[1] + 1, at[2]};
 	const float away = length(minus(chest, from));
 	if (away > grenade.radius || person.health <= 0 || ground.open(from, chest) < 1) {
-		return;
+		return 0;
 	}
 	const int count = static_cast<int>(std::lround(fragmentsAt(away)));
 	constexpr std::array<std::size_t, 5> kOthers{0, 1, 2, 4, 5};
@@ -367,6 +394,7 @@ void hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Ar
 		const std::size_t part = which < rules::kTorsoShare ? kTorso : kOthers[std::min<std::size_t>(static_cast<std::size_t>((which - rules::kTorsoShare) / (1 - rules::kTorsoShare) * 5), 4)];
 		hurtBody(body, person, part, grenade.points * (std::is_same_v<Someone, Player> ? rules::kToPlayer : 1));
 	}
+	return count;
 }
 
 // What killed someone shows in the parts: all limbs go with the torso, and only one if it was that.
@@ -524,30 +552,6 @@ void getUp(Player &player) {
 	}
 }
 
-// docs/re/weapons.md: up and down again, where they are. Those who lie are ours.
-void knockDown(const Arsenal &arsenal, Player &player, const Vector &from) {
-	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
-	if (player.health <= 0 || player.stance == Stance::Prone || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known)) {
-		return;
-	}
-	const float along = (player.position[0] - from[0]) * std::sin(player.yaw) + (player.position[2] - from[2]) * std::cos(player.yaw);
-	player.flinch = kBlown[along >= 0 ? 0 : 1];
-	player.flinched = 0;
-	player.reels = rules::kThrownLies + rules::kGettingUp;
-	player.velocity = {};
-	player.fall = rules::kBlownUp;
-	player.grounded = false;
-	// What they were at is over.
-	player.acting = Act::None;
-	player.throwing = player.swap = 0;
-	player.gun.reload = 0;
-	player.binoculars = false;
-	player.lockedOn = kNobody;
-	player.scope = 0;
-	player.nearer = 0;
-	player.climb = player.climbing = 0;
-}
-
 void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 	getUp(state.player);
 	if (falls(arsenal, state.player, state.random) != nullptr) {
@@ -638,13 +642,18 @@ void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Ars
 		const Arsenal::Body *body = bodyOf(arsenal, person);
 		if (body != nullptr && there(arsenal, state.player, person)) {
 			const bool lived = person.health > 0;
-			hurtByBlast(ground, grenade, *body, person, at, state.random);
+			const int struck = hurtByBlast(ground, grenade, *body, person, at, state.random);
 			if (lived && person.health <= 0) {
 				blow(arsenal, person, at);
+			} else if (struck > 0) {
+				// docs/re/weapons.md: who lives is knocked down too.
+				throwBack(person, at);
 			}
 		}
 	}
-	hurtByBlast(ground, grenade, arsenal.player, state.player, at, state.random);
+	if (hurtByBlast(ground, grenade, arsenal.player, state.player, at, state.random) > 0) {
+		knockDown(arsenal, state.player, at, rules::kBlownAway);
+	}
 }
 
 // What something thrown is, or none.
@@ -674,7 +683,7 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 		}
 		const Vector own{state.player.position[0], state.player.position[1] + eyeHeight(state.player) / 2, state.player.position[2]};
 		if (length(minus(own, from)) <= rules::kStings && ground.open(from, own) >= 1) {
-			knockDown(arsenal, state.player, one.position);
+			knockDown(arsenal, state.player, one.position, 0);
 		}
 		return;
 	}
