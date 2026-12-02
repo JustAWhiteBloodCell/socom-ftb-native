@@ -10,10 +10,22 @@ A vector is 20 bytes: begin, end, end of its room, bytes in all, and its own off
 
 | Offset | Meaning | Confidence |
 |---|---|---|
-| 24 | Vector of characters, 4D4 bytes each | confirmed |
+| 24 | Vector of characters, 4D4 bytes each (a table of their places; *All of an entry*) | confirmed |
 | 38 | Vector of gear, 24 bytes each | confirmed |
 | 4C | Another vector | unknown |
 | 60, 64 | Mounts and how many, 128 bytes each | confirmed |
+
+### All of an entry
+
+`tools/re/check_dsl_char.py`, all 137 entries and their 5,881 characters (confirmed); what the mission language's writer needs, not yet all of it:
+
+| Where | Meaning |
+|---|---|
+| 24, 38, 4C | Each a vector whose data is a table of places, one for each record, and the records right after it: characters of 4D4 bytes, gear of 24 bytes, and records of 10 bytes (unknown). Its end and room are those of the table; its size counts the table and the records |
+| A character's 2C4, 2D8, 2EC, 300, 314, 32C, 340 | Vectors: begin, end, room, size (the end less the begin), and the vector's own place |
+| A character's 4B8 | A vector whose own place is at 4CC, a word later; its size is more than its words in 5,209 (deep, unknown) |
+| A character's 4D0 | The character's own place |
+| A character's 368 | In 4,419 begin, end and room are the end of the character, and the size and the next word 0 (unknown) |
 
 A character:
 
