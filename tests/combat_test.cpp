@@ -403,6 +403,7 @@ void testGrenades() {
 			one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
 			step(on, arsenal, one, {});
 			check(one.blasts.size() == 1 && one.thrown.empty(), "it goes off");
+			check(one.tally.blastKills == (one.people[0].health <= 0 ? 1 : 0) && one.tally.kills == one.tally.blastKills, "the player's grenade kill is counted");
 			sum += 1 - one.people[0].health;
 		}
 		return sum / 40;
@@ -424,6 +425,7 @@ void testGrenades() {
 		one.fired = {{weapon, {0, 0, 100}}};
 		step(ground, bombs, one, {});
 		check((one.people[0].health <= 0) == dead && one.fired.empty() && one.blasts.size() == (weapon == 55 ? 1u : 0u), "a bomb");
+		check(one.tally.blastKills == 0, "a strike's is not the player's grenade or rocket");
 	}
 	const auto blown = [&](float yaw, bool known, int count) {
 		Arsenal with = arsenal;

@@ -34,7 +34,7 @@ void testShots() {
 	auto before = alive(state);
 	state.shots = {{{}, {}, kNobody, kThePlayer}, {{}, {}, 1, kThePlayer}, {{}, {}, 2, 0}};
 	count(state, before);
-	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
 	// Who is no enemy, hit.
 	State innocent = three();
 	innocent.people[1].side = 0;

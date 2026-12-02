@@ -637,7 +637,8 @@ void gas(const Ground &ground, const Arsenal &arsenal, State &state) {
 	std::erase_if(state.clouds, [](const Cloud &cloud) { return cloud.left <= 0; });
 }
 
-void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Arsenal::Grenade &grenade, const Vector &at) {
+// own: the player's, whose kills count for the results.
+void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Arsenal::Grenade &grenade, const Vector &at, bool own = false) {
 	state.blasts.push_back(at);
 	for (Person &person : state.people) {
 		const Arsenal::Body *body = bodyOf(arsenal, person);
@@ -646,6 +647,12 @@ void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Ars
 			const int struck = hurtByBlast(ground, grenade, *body, person, at, state.random);
 			if (lived && person.health <= 0) {
 				blow(arsenal, person, at);
+				// docs/re/gameplay-stats.md: the game counts them by weapon; that they are kills as well is ours.
+				if (own) {
+					for (std::uint16_t *counter : {&state.tally.blastKills, &state.tally.kills}) {
+						*counter = static_cast<std::uint16_t>(std::min<int>(*counter + 1, UINT16_MAX));
+					}
+				}
 			} else if (struck > 0) {
 				// docs/re/weapons.md: who lives is knocked down too.
 				throwBack(person, at);
@@ -696,7 +703,7 @@ void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thr
 		dazzle(ground, arsenal, state, grenade, one.position);
 		return;
 	}
-	burst(ground, arsenal, state, grenade, one.position);
+	burst(ground, arsenal, state, grenade, one.position, one.item == 0);
 }
 
 // One step of what was thrown.

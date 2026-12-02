@@ -324,6 +324,7 @@ struct Tally {
 	std::uint16_t innocentHits = 0;                   // of the player's shots, those that hit someone who is no enemy
 	std::uint16_t captured = 0;                       // enemies the player restrained
 	std::uint16_t noticed = 0;                        // enemies who have been alarmed
+	std::uint16_t blastKills = 0;                     // by the player's grenades and rockets
 	bool operator==(const Tally &) const = default;
 };
 
