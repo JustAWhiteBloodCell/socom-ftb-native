@@ -188,6 +188,18 @@ the 14, in the order of their places; below a name its overview; then five butto
 | It sets `valve_MissionRedeploy` to 1, and `valve_ai_difficulty` to 0, 3, 6 or 7 | confirmed, static |
 | What `MissionInfo_LastDifficulty` is | not looked into; the engine gives none |
 
+**A made-up mission on the map** (all 14 set to 2 by the map's script replaced, as above; `.harness` probes, texts read from the draws, one-off at three places): the place is drawn in
+the colour of Dynamic Mission, and the page says of it:
+
+| Finding | Confidence |
+|---|---|
+| Its name is the title of a primary objective of the place's `DYNAMIC.ZDB` MSNd: "Neutralize Leader" (where Shift Change was), "Sabotage Missiles" (Dark Heart's), "Rescue Hostages" (Border Town's) | the last by its text, whose key is word 0C of the objective's record ([gameplay-missions.md](gameplay-missions.md)); the others one-off by name |
+| Its overview is that objective's description, word 18 of the record, after a dash: "-Rescue all hostages." | one-off |
+| Its terrain is that of the place's mission of the story (Derelict Urban, Urban, Dry Riverbed) | one-off, three |
+| Its command equity is its own: 200, 240 and 140, where the missions of the story there have 430, 875 and 520. Rescue's record earns 20 | seen; what it adds up is not known |
+| In its lobby the title is that name, Mission Details that overview, with the same terrain and equity, and the briefing shows the same line | one-off |
+| While its lobby is open, no record of its objectives is in RAM (their title keys are found only in the table of texts), so the menus name it before the mission is loaded | one-off |
+
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).
 
