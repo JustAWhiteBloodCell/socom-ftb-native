@@ -181,6 +181,12 @@ which the draws change (a frame earlier or later fits half as many); the others 
 `compass` has `player` (the cone), and a group with `plate` (the dial), the player's sign and the others'; `reticule` has one group for each kind of weapon, `XM8_auto_burst` for the rifle, with a dot and four
 ticks (names by CRC-32; those not known are hashes in the checker). 9 of 9 pieces are there, the dial at its place (confirmed, static).
 
+| Finding | Confidence |
+|---|---|
+| `reticule` has six groups: `XM8_auto_burst` (511A939C), C27AAAAB and 6D69DAC0 with one mesh each, A526C8B4 with two empty groups, and 21136A7D and B350BD23 with the four ticks but no mesh for the dot. Their names were not found as text | static, read |
+| Drawn in the engine in place of the dot, 6D69DAC0 is a red sign of "no" (a circle with a bar); C27AAAAB shows nothing that could be seen | one-off, pictures |
+| With an AT-4 or an RPG-7 in the hands the game shows a yellow bracket "[ ^ ]" instead of the dot and ticks. It is none of these meshes; by its yellow it is likely drawn by a movie of the HUD | the bracket seen in pictures; where it comes from a guess |
+
 ## MSNv
 
 Words 0 and 4: begin (14) and end of records of 1BC bytes. A record has a name (32 bytes), at 20 the text of a callsign and at 24 the type of the mission's CHAR entry that it is of (all 73
