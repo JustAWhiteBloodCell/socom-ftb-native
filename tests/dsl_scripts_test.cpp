@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <string>
 
 #include "dsl/actions.h"
 #include "dsl/aimm.h"
+#include "dsl/universe.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
@@ -364,9 +366,46 @@ void actions() {
 	}
 }
 
+void universe() {
+	// Made up: words 0 to 3, three lights, an ambient color, and at 180 the place of an object with the fog.
+	std::vector<std::byte> entry(0x200 + 0x1BC);
+	for (std::size_t i = 0; i < entry.size(); ++i) {
+		entry[i] = static_cast<std::byte>(i * 7);
+	}
+	const auto real = [&](std::size_t at, float value) { put(entry, at, std::bit_cast<std::uint32_t>(value)); };
+	for (std::size_t i = 0; i < 3; ++i) {
+		real(0x40 + 0x10 * i, -1.5f * static_cast<float>(i));
+		real(0x70 + 0x10 * i, 0.25f);
+	}
+	real(0xA0, 0.1f);
+	put(entry, 0x180, 0x200);
+	real(0x200 + 0x1B4, 30);
+	real(0x200 + 0x1AC, 400);
+	real(0x200 + 0x1B8, 400);
+	real(0x200 + 0x1B0, 500);
+	const dsl::Pin pin{"LEVEL.ZDB", "made.up", "UNIV", std::string(64, '0')};
+	const auto text = dsl::decompileUniverse(entry, "TEST-00001", "GAME/RUN/X", pin);
+	check(text && text->contains("light 2 toward (-1.5, ") && text->contains("fog from 30 to 400 color (") && text->contains(" far 500\n"), "lights and fog as source:\n" + text.value_or(""));
+	dsl::Messages messages;
+	const auto again = text ? dsl::compileUniverse(dsl::read("u.mission", *text, messages), entry, messages) : std::nullopt;
+	check(!messages.failed() && again && *again == entry, "laid over its base, the same bytes");
+	std::string edited = text.value_or("");
+	edited.replace(edited.find("fog from 30"), 11, "fog from 20");
+	dsl::Messages told;
+	const auto other = dsl::compileUniverse(dsl::read("u.mission", edited, told), entry, told);
+	check(other && std::bit_cast<float>(get(*other, 0x200 + 0x1B4)) == 20.0f && std::equal(other->begin(), other->begin() + 0x200 + 0x1B4, entry.begin()), "an edit changes its word and nothing else");
+	for (const std::string bad : {"fog from 500 to 400 color (1, 1, 1) far 500\n", "light 4 toward (1, 1, 1) color (1, 1, 1)\n", "ambient (1, 1)\n", "sky blue\n"}) {
+		dsl::Messages wrong;
+		check(!dsl::compileUniverse(dsl::read("u.mission", bad, wrong), entry, wrong), "an error: " + bad);
+	}
+	dsl::Messages short_;
+	check(!dsl::compileUniverse(dsl::read("u.mission", "ambient (1, 1, 1)\n", short_), std::span(entry).first(0x50), short_), "a base too short for its lights");
+}
+
 }  // namespace
 
 int main() {
+	universe();
 	actions();
 	maps();
 	missions();

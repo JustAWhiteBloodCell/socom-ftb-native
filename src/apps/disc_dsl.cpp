@@ -1,5 +1,5 @@
 // Reads every ZANM entry of a disc into the mission language's parts and writes it anew, then the same through source: its
-// scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd, AIMm and ACTN entry through source. The bytes
+// scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd, AIMm, ACTN and UNIV entry through source. The bytes
 // must be the disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
 #include <algorithm>
 #include <cstdio>
@@ -8,6 +8,7 @@
 #include "cache/sha256.h"
 #include "dsl/actions.h"
 #include "dsl/aimm.h"
+#include "dsl/universe.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
@@ -39,6 +40,29 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "UNIV" && !entry.dependency) {
+				++counts["UNIV entries"];
+				const auto data = zdb->load(entry);
+				const std::string folder = file.path.substr(0, file.path.rfind('/'));
+				const auto text = data ? dsl::decompileUniverse(*data, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "UNIV", cache::toHex(cache::sha256(*data))})
+									   : std::unexpected(data.error().message);
+				dsl::Messages messages;
+				const auto again = text ? dsl::compileUniverse(dsl::read(entry.name + ".mission", *text, messages), *data, messages) : std::nullopt;
+				// Laid over the base: the same, and also over an entry with those words cleared.
+				auto cleared = data ? *data : std::vector<std::byte>{};
+				if (cleared.size() >= 0xAC) {
+					std::fill(cleared.begin() + 0x40, cleared.begin() + 0xAC, std::byte{0x77});
+				}
+				const auto over = text && data ? dsl::compileUniverse(dsl::read(entry.name + ".mission", *text, messages), cleared, messages) : std::nullopt;
+				const bool restored = over && std::equal(over->begin() + 0x40, over->begin() + 0x4C, data->begin() + 0x40) && std::equal(over->begin() + 0xA0, over->begin() + 0xAC, data->begin() + 0xA0);
+				if (!again || *again != *data || !restored) {
+					std::printf("%s %s: UNIV not the same through source%s%s\n", file.path.c_str(), entry.name.c_str(), messages.all().empty() ? "" : ": ", messages.all().empty() ? "" : messages.all().front().text.c_str());
+					++counts["not the same through source"];
+				} else {
+					++counts["UNIV the same through source"];
+				}
+				continue;
+			}
 			if (entry.typeName() == "ACTN" && !entry.dependency) {
 				++counts["ACTN entries"];
 				const auto data = zdb->load(entry);

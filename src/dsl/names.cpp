@@ -10,11 +10,11 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"action", "active", "after", "again", "and", "area", "at", "base", "bytes", "call", "called", "card", "carries", "cells", "chance", "civilian", "else", "elseif", "eliminate", "every", "facing",
-	"first", "flags", "form", "from", "game", "ground", "group", "head", "height", "hide", "if", "in", "in_region", "include", "kind", "like", "lineup", "list", "main", "map", "marker",
+	"action", "active", "after", "again", "ambient", "and", "area", "at", "base", "bytes", "call", "called", "card", "carries", "cells", "chance", "civilian", "color", "else", "elseif", "eliminate", "every", "facing",
+	"far", "first", "flags", "fog", "form", "from", "game", "ground", "group", "head", "height", "hide", "if", "in", "in_region", "include", "kind", "light", "like", "lineup", "list", "main", "map", "marker",
 	"mission", "mode", "names", "needs", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pin", "player", "points", "primary", "raw", "reach",
 	"record", "region", "restrain", "script", "secondary", "section", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "symbols", "tag", "task", "teammate", "text", "then",
-	"title", "tree", "until", "variable", "wait", "way", "wears", "while", "with", "words", "x",
+	"title", "to", "toward", "tree", "until", "variable", "wait", "way", "wears", "while", "with", "words", "x",
 };
 
 // Forms whose words say where a source comes from, and are no names.
