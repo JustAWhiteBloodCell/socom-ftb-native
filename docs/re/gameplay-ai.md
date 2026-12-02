@@ -378,6 +378,8 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
 | In the engine who goes steps aside, to their right first, round who stands in the way (ours; they stopped before). Where walls are less than 8 away on both sides there is no room for that, and they go through who stands or comes the other way, but not through one who goes their way ahead of them (ours; how the game has them pass there was not looked at) | ours |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
+| Its goal is a cell of a level's first map. In the villa (seventh mission), of whose second map 218 walkable cells lie over nothing walkable of the first and 665 over walkable ones, six goals of the first kind had no path, given in either map's cells, both for a guard on the first map only and for one where both maps have cells; goals over both had one, given in the first map's cells | one-off, 24 goals, two guards; that the chase of one who fights never uses other maps is not known |
+| The other maps of the 14 missions' levels are floors of buildings, bridges and towers over the first: of their walkable cells many lie over walkable cells of the first at about the same height | static, read |
 
 ### Doors
 
