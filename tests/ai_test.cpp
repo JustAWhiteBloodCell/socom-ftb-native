@@ -203,6 +203,15 @@ void testTurning() {
 
 void testShooting() {
 	const Ground open = flat();
+	{
+		// SIGNAL 2: nothing of their own, neither noticing nor shooting nor going, until it is taken back.
+		State held = scene(open, {someone(0, 30, 180)});
+		held.people[0].mind.held = true;
+		const Vector there = held.people[0].position;
+		check(until(open, held, 300, [](const State &s) { return !s.shots.empty() || s.people[0].mind.alarmed; }) < 0 && held.people[0].position == there, "held, they do nothing");
+		held.people[0].mind.held = false;
+		check(until(open, held, 60, [](const State &s) { return !s.shots.empty(); }) > 0, "let go, they shoot");
+	}
 	const auto first = [&](float away) {
 		State state = scene(open, {someone(0, away, 180)});
 		return until(open, state, 400, [](const State &s) { return !s.shots.empty(); });

@@ -231,6 +231,10 @@ void testCharacters() {
 	check(!run(wake + made(Op::State, Words{0, 8} + guard)).people[0].surrendered, "another state");
 	check(!run(wake + parameter(kSet, kHealth, bits(0), guard) + surrender(guard)).people[0].surrendered, "the dead do not");
 	check(run(surrender(player) + surrender(nobody)) .people == run({}).people, "nor others");
+	// SIGNAL: 2 holds someone, 3 lets them go.
+	const auto signal = [](std::uint32_t value, const Words &who) { return made(Op::Signal, Words{0, value} + who + Words{0, 0, 0, 0}); };
+	check(run(signal(2, guard)).people[0].mind.held && !run(signal(2, guard) + signal(3, guard)).people[0].mind.held, "SIGNAL 2 holds, and 3 lets go");
+	check(run(signal(4, guard)).people == run({}).people && run(signal(2, player) + signal(2, nobody)).people == run({}).people, "but no other value, nor the player or nobody");
 	check(!truth(surrendered) && sim::value(run(wake + surrender(guard) + when(surrendered, set(3, 1))), 103) == 1 && sim::value(run(surrender(guard) + when(surrendered, set(3, 1))), 103) != 1, "it is asked for");
 	check(sim::value(run(wake + surrender(guard) + parameter(kSet, kHealth, bits(0), guard) + when(surrendered, set(3, 1))), 103) != 1, "and not of the dead");
 }

@@ -188,7 +188,7 @@ four enemies of the eighth mission 30 from the player, alarmed or not, each run 
 | Orders go on under it: GOTO and ANIMATE are what follow it in the scripts of alarms, and a route after it was walked (above) | confirmed for the route |
 | The ten of the first look, of whom three went on: given as parameter 7 became 4, perhaps before the program had them fight; not looked at again | one-off, not settled |
 See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
-and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 8C does nothing, nor SIGNAL yet. A later order for someone
+and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 8C does nothing. Who is held by SIGNAL 2 neither notices, nor turns, goes or shoots of their own, but finishes a turn they were given (ours). A later order for someone
 ends the one before it (ours).
 
 ## What they play (90)

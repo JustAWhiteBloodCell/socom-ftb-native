@@ -752,6 +752,12 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 		Person &person = state.people[i];
 		Mind &mind = person.mind;
+		// docs/re/gameplay-script.md: SIGNAL 2. They finish turning where they were turned to; whether they notice meanwhile is ours: they do not.
+		if (mind.held) {
+			mind.going = false;
+			turn(person);
+			continue;
+		}
 		const bool against = acts(arsenal, person);
 		// Who has been hit does nothing for a while.
 		if (person.reels > 0 || (person.act != 0 && mind.alarmed) || (!against && !helps(arsenal, person))) {

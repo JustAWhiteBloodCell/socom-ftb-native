@@ -161,6 +161,7 @@ struct Mind {
 	std::array<float, 2> bidTo{};   // along x and z
 	float bidSpeed = 0;
 	std::uint32_t bidBy = 0;        // which run of a script that was
+	bool held = false;              // by SIGNAL 2 until SIGNAL 3: they do nothing of their own, but what they are ordered to
 	bool operator==(const Mind &) const = default;
 };
 

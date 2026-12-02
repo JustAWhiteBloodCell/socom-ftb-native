@@ -251,6 +251,9 @@ public:
 			fire(script, command);
 			return Done::Yes;
 		}
+		if (command.is(Op::Signal) && signal(script, command)) {
+			return Done::Yes;
+		}
 		if (command.is(Op::Say)) {
 			say(script, command);
 			return Done::Yes;
@@ -530,6 +533,18 @@ private:
 			}
 		}
 		return false;
+	}
+
+	// docs/re/gameplay-script.md: 2 has someone do nothing of their own, 3 gives that back. Other values are not known.
+	bool signal(const Script &script, const Command &command) {
+		constexpr std::uint32_t kHold = 2, kFree = 3;
+		const std::uint32_t value = operand(command, 1);
+		const auto whom = target(script, operand(command, 2), operand(command, 3));
+		if ((value != kHold && value != kFree) || !whom || *whom == 0) {
+			return false;
+		}
+		state_->people[*whom - 1].mind.held = value == kHold;
+		return true;
 	}
 
 	// docs/re/gameplay-ai.md: puts someone somewhere, gives them a route, or has them go and waits until they are there.

@@ -181,6 +181,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.bidTo[1]);
 		archive(person.mind.bidSpeed);
 		archive(person.mind.bidBy);
+		archive(person.mind.held);
 		archive(person.noted);
 		archive(person.deployed);
 	}
