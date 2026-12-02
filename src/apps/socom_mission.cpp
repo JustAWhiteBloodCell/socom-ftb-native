@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <set>
 #include <fstream>
@@ -12,10 +13,12 @@
 #include "dsl/known.h"
 #include "dsl/project.h"
 #include "dsl/scripts.h"
+#include "dsl/texts.h"
 #include "dsl/variables.h"
 #include "formats/zdb.h"
 #include "overrides/open.h"
 #include "overrides/parsed.h"
+#include "overrides/tables.h"
 #include "user/directories.h"
 
 using namespace socom;
@@ -219,7 +222,7 @@ struct Origin {
 	dsl::Pin pin;
 };
 
-std::optional<Origin> originOf(const dsl::Mission &mission, dsl::Messages &messages) {
+std::optional<Origin> originOf(const dsl::Mission &mission, dsl::Messages &messages, bool pinned) {
 	Origin out;
 	for (const dsl::Form &form : mission.forms) {
 		const auto &items = form.items;
@@ -231,8 +234,8 @@ std::optional<Origin> originOf(const dsl::Mission &mission, dsl::Messages &messa
 			out.pin = {items[1].text, items[2].text, items[3].text, items[4].text};
 		}
 	}
-	if (out.game.empty() || out.base.empty() || out.pin.hash.empty()) {
-		messages.error({}, "a source says its game, its base and its pin, as the decompiler writes them");
+	if (out.game.empty() || (pinned && (out.base.empty() || out.pin.hash.empty()))) {
+		messages.error({}, pinned ? "a source of an entry says its game, its base and its pin, as the decompiler writes them" : "a source says its game");
 		return std::nullopt;
 	}
 	return out;
@@ -256,9 +259,13 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 	}
 	dsl::Messages messages;
 	const dsl::Mission mission = dsl::read(file, messages);
-	const auto origin = messages.failed() ? std::nullopt : originOf(mission, messages);
+	const bool pinned = dsl::ofAnEntry(mission);
+	const auto origin = messages.failed() ? std::nullopt : originOf(mission, messages, pinned);
 	std::optional<dsl::Set> out;
-	if (origin) {
+	if (origin && !pinned) {
+		out = dsl::Set{};
+	}
+	if (origin && pinned) {
 		const vfs::Entry *archive = disc->tree->find(origin->base + "/" + origin->pin.file);
 		const auto found = archive == nullptr ? std::unexpected(origin->base + "/" + origin->pin.file + ": not on the disc") : entriesOf(*disc->tree, *archive, origin->pin.type);
 		const auto one = found ? std::ranges::find(*found, origin->pin.entry, [](const Found &f) { return f.entry.name; }) : std::vector<Found>::const_iterator{};
@@ -294,6 +301,32 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 				}
 			}
 		}
+	}
+	// Texts go into the table of texts by key, beside whatever else it is given.
+	if (const auto texts = dsl::textsOf(mission, messages); out && !texts.empty() && !messages.failed()) {
+		const std::string states = "PSP_GAME/USRDIR/RUN/STATES.ZDB";
+		const vfs::Entry *archive = disc->tree->find(states);
+		const auto tables = archive == nullptr ? std::unexpected(states + ": not on the disc") : entriesOf(*disc->tree, *archive, "LOCZ");
+		if (!tables || tables->size() != 1) {
+			messages.error({}, !tables ? tables.error() : states + " has not one table of texts");
+		} else {
+			std::map<std::uint32_t, std::string> keys(texts.begin(), texts.end());
+			const auto made = overrides::putKeys("LOCZ", tables->front().data, keys);
+			const auto read = made ? overrides::parse("LOCZ", *made) : std::unexpected(made.error());
+			if (!read) {
+				messages.error({}, "the texts do not go into the table: " + read.error());
+			}
+			for (const auto &[key, text] : texts) {
+				std::array<char, 16> name{};
+				std::snprintf(name.data(), name.size(), "%08X.txt", key);
+				std::vector<std::byte> bytes;
+				std::ranges::transform(text, std::back_inserter(bytes), [](char c) { return static_cast<std::byte>(c); });
+				out->files.emplace(states + "/" + dsl::entryFile(tables->front().entry.name, "LOCZ") + "/" + name.data(), std::move(bytes));
+			}
+		}
+	}
+	if (out && out->compiled.empty()) {
+		out->compiled = "socom_mission " + std::to_string(dsl::kToolVersion) + "\nsource " + file.filename().string() + "\n";
 	}
 	tell(messages, mission);
 	return messages.failed() ? std::nullopt : out;

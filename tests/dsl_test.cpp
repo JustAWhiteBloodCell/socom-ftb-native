@@ -5,6 +5,8 @@
 #include <random>
 
 #include "dsl/source.h"
+#include "dsl/texts.h"
+#include "formats/names.h"
 
 using namespace socom;
 namespace fs = std::filesystem;
@@ -259,9 +261,29 @@ void includes() {
 	check(loop.failed(), "a file that includes itself");
 }
 
+void texts() {
+	const Read read = readText(kExample);
+	dsl::Messages messages;
+	const auto texts = dsl::textsOf(read.mission, messages);
+	check(!messages.failed() && texts.size() == 3 && texts.at(formats::nameHash("QUARRY_TITLE")) == "Quiet Quarry" && dsl::ofAnEntry(read.mission), "the example's texts, by the CRC-32 of their keys");
+	const Read alone = readText("socom-mission 1\ngame TEST-00001\ntext #12345678 \"by hash\"\ntext KEY \"by name\"\n");
+	dsl::Messages told;
+	const auto only = dsl::textsOf(alone.mission, told);
+	check(!alone.messages.failed() && !told.failed() && only.size() == 2 && only.at(0x12345678) == "by hash" && only.at(formats::nameHash("KEY")) == "by name" && !dsl::ofAnEntry(alone.mission),
+		  "a source of texts alone needs no entry");
+	const Read twice = readText("text #12345678 \"a\"\ntext #12345678 \"b\"\n");
+	dsl::Messages again;
+	(void)dsl::textsOf(twice.mission, again);
+	check(again.failed(), "a key's text twice is an error");
+	dsl::Messages bad;
+	(void)dsl::textsOf(readText("text KEY 12\n").mission, bad);
+	check(bad.failed(), "a text in quotes");
+}
+
 }  // namespace
 
 int main() {
+	texts();
 	example();
 	slips();
 	words();
