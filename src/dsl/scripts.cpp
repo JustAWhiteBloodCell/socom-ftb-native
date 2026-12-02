@@ -71,6 +71,10 @@ constexpr std::uint16_t kAlign = 0x01, kLoop = 0x10, kBreak = 0x31, kMark = 0xA9
 constexpr std::size_t kMarkName = 8;
 // EXPRESSION's parentheses.
 constexpr std::uint32_t kOpen = 4, kClose = 5;
+// UI_COMMAND (44, docs/re/ui-scripts.md): asks the program for something by the symbol in its first operand; what follows depends on
+// it. HUD_TIMER (3E, docs/re/gameplay-script.md, read): 0 or 1, a kind, then seconds twice. STATE (9A, docs/re/gameplay-ai.md): 0, a
+// state, the target or two zeros, then words that depend on the state.
+constexpr std::uint16_t kAsk = 0x44, kTimer = 0x3E, kState = 0x9A;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -290,6 +294,15 @@ private:
 		return std::pair{text, w.size() - first - (*end / 4 + 1)};
 	}
 
+	// with [0x... ...], of words as they are.
+	static std::string with(std::span<const std::uint32_t> words) {
+		std::string out = " with [";
+		for (std::size_t i = 0; i < words.size(); ++i) {
+			out += (i == 0 ? "0x" : " 0x") + hex(words[i], 8);
+		}
+		return out + "]";
+	}
+
 	// A target of two words, as its name or self.
 	std::optional<std::string> target(std::uint32_t first, std::uint32_t second) const {
 		if (second != kFound) {
@@ -409,6 +422,17 @@ private:
 			return "say " + lines + "] by " + *who + ((flags & kSayWaits) != 0 ? " and wait" : "") + ((flags & kSayAnyhow) != 0 ? " anyhow" : "") +
 				   ((flags & kSayUsual) == 0 ? " unusual" : "") + (rest != 0 ? " bits 0x" + hex(rest, 2) : "");
 		}
+		case kState: {
+			if (w.size() < 4 || w[0] != 0) {
+				return std::nullopt;
+			}
+			const auto who = w[2] == 0 && w[3] == 0 ? std::optional(std::string("nobody")) : target(w[2], w[3]);
+			if (!who) {
+				return std::nullopt;
+			}
+			const bool more = std::any_of(w.begin() + 4, w.end(), [](std::uint32_t x) { return x != 0; });
+			return "set state 0x" + hex(w[1], 8) + " of " + *who + (more ? with(std::span(w).subspan(4)) : " zeros " + std::to_string(w.size() - 4));
+		}
 		case kInRegion: {
 			const auto who = w.size() == 8 && w[0] == 0 && w[1] == 0 && w[2] == 0 && w[4] == 0 && w[7] == kRegionTail ? target(w[5], w[6]) : std::nullopt;
 			return who ? std::optional(*who + " in region 0x" + hex(w[3], 8)) : std::nullopt;
@@ -448,6 +472,14 @@ private:
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kAsk: {
+			const auto named = plain && !w.empty() ? symbolName(w[0]) : std::nullopt;
+			return named ? std::optional("ask " + *named + (w.size() > 1 ? with(std::span(w).subspan(1)) : "")) : std::nullopt;
+		}
+		case kTimer: {
+			const auto seconds = plain && w.size() == 4 && w[2] == w[3] ? shortest(w[2]) : std::nullopt;
+			return seconds ? std::optional("timer " + std::to_string(w[1]) + " for " + *seconds + "s" + (w[0] != 0 ? with(std::span(w).first(1)) : "")) : std::nullopt;
+		}
 		case kAlign:
 			return command.flags == 0 && !command.conditions && std::ranges::all_of(w, [](std::uint32_t x) { return x == 0; }) ? std::optional("align " + std::to_string(w.size()))
 																											   : std::nullopt;
@@ -1019,6 +1051,20 @@ private:
 		out.push_back({kCallScript, kStructure, {first, with[0], with[1], with[2]}, std::nullopt});
 	}
 
+	// with [W ...] at the end of a line: its words, and the line without it.
+	std::vector<std::uint32_t> withWords(const std::vector<Item> &items, std::size_t &end) {
+		std::vector<std::uint32_t> out;
+		if (end >= 2 && items[end - 2].is("with") && items[end - 1].kind == Item::Kind::List) {
+			for (const auto &element : items[end - 1].elements) {
+				for (const Item &item : element) {
+					out.push_back(number(item).value_or(0));
+				}
+			}
+			end -= 2;
+		}
+		return out;
+	}
+
 	// A target: a symbol of the script, or self.
 	std::array<std::uint32_t, 2> target(const Item &item) {
 		if (item.is("self")) {
@@ -1170,6 +1216,31 @@ private:
 			out.push_back(std::move(command));
 			return true;
 		}
+		// ask NAME [with [...]]
+		if (items[0].is("ask") && items.size() >= 2) {
+			std::size_t end = items.size();
+			const auto more = withWords(items, end);
+			if (end != 2) {
+				messages_.error(items[0].place, "ask NAME, then with [...]");
+				return true;
+			}
+			Command command{kAsk, kStructure, {symbolNumber(items[1])}, std::nullopt};
+			command.words.insert(command.words.end(), more.begin(), more.end());
+			out.push_back(std::move(command));
+			return true;
+		}
+		// timer KIND for 10s [with [W]]
+		if (items[0].is("timer") && items.size() >= 4) {
+			std::size_t end = items.size();
+			const auto more = withWords(items, end);
+			if (end != 4 || !items[2].is("for") || more.size() > 1) {
+				messages_.error(items[0].place, "timer KIND for 10s");
+				return true;
+			}
+			const std::uint32_t time = seconds(items[3], "s").value_or(0);
+			out.push_back({kTimer, kStructure, {more.empty() ? 0 : more[0], number(items[1]).value_or(0), time, time}, std::nullopt});
+			return true;
+		}
 		// align N, break, loop forever, loop N times, begin, end
 		if (items[0].is("align") && items.size() == 2) {
 			out.push_back({kAlign, 0, std::vector<std::uint32_t>(number(items[1], 64).value_or(0), 0), std::nullopt});
@@ -1268,6 +1339,24 @@ private:
 			for (std::size_t i = 0; i <= lines.size(); i += 2) {
 				command.words.push_back((i < lines.size() ? lines[i] : 0) | (i + 1 < lines.size() ? lines[i + 1] << 16 : 0));
 			}
+			out.push_back(std::move(command));
+			return true;
+		}
+		// set state S of WHO|nobody with [...] | zeros N
+		if (items.size() >= 5 && items[0].is("set") && items[1].is("state") && items[3].is("of")) {
+			std::size_t end = items.size();
+			auto more = withWords(items, end);
+			if (end == 7 && items[5].is("zeros")) {
+				more.assign(number(items[6], 64).value_or(0), 0);
+				end = 5;
+			}
+			if (end != 5) {
+				messages_.error(items[0].place, "set state S of WHO, then with [...] or zeros N");
+				return true;
+			}
+			const auto who = items[4].is("nobody") ? std::array<std::uint32_t, 2>{0, 0} : target(items[4]);
+			Command command{kState, 0, {0, number(items[2]).value_or(0), who[0], who[1]}, std::nullopt};
+			command.words.insert(command.words.end(), more.begin(), more.end());
 			out.push_back(std::move(command));
 			return true;
 		}

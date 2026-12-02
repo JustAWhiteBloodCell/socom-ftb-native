@@ -294,6 +294,10 @@ void scriptWords() {
 		{0x07, 2, {0}, std::nullopt},
 		{0xA9, 2, {0x6B72614D, 0x31, 0, 0, 0, 0, 0, 0, 1}, std::nullopt},
 		{0x15, 2, {0x02F90040, f(1.0F), f(2.0F), f(3.0F)}, std::nullopt},
+		{0x44, 2, {1, 7, 8}, std::nullopt},
+		{0x3E, 2, {1, 2, f(10.0F), f(10.0F)}, std::nullopt},
+		{0x9A, 0, {0, 0x30000, 0x00020001, 0xFFFFFFFF, 0, 0, 0}, std::nullopt},
+		{0x9A, 0, {0, 0x8, 0, 0, 0, 5}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -313,7 +317,8 @@ void scriptWords() {
 										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n", "\t\tparticles {\n",
 										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n", "\t\tanimate beta with [gamma] for 0.65s\n",
 										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n", "\t\talign 2\n", "\t\t\tloop forever\n\t\t\tbreak\n",
-										"\t\t\tbegin\n\t\t\tfalse\n\t\t\tend\n", "\t\thide mark \"Mark1\" room 6\n", "\t\tplace object 0x02F9 at (1, 2, 3) form 64\n"}) {
+										"\t\t\tbegin\n\t\t\tfalse\n\t\t\tend\n", "\t\thide mark \"Mark1\" room 6\n", "\t\tplace object 0x02F9 at (1, 2, 3) form 64\n", "\t\task beta with [0x00000007 0x00000008]\n",
+										"\t\ttimer 2 for 10s with [0x00000001]\n", "\t\tset state 0x00030000 of gamma zeros 3\n", "\t\tset state 0x00000008 of nobody with [0x00000000 0x00000005]\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
