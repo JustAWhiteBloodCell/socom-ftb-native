@@ -62,6 +62,40 @@ int teamworkGrade(const State &state) {
 	return std::clamp(kBase + state.tally.commands - (state.tally.shots > 0 ? kHasFired : 0), 0, 100);
 }
 
+int objectivesGrade(int primaryDone, int primary, int secondaryDone, int secondary) {
+	constexpr std::int64_t kPrimary = 70, kSecondary = 23;
+	// One fraction, so that the sum is rounded down once, as the game's is.
+	std::int64_t over = 0, under = 1;
+	if (primary > 0 && secondary > 0) {
+		over = kPrimary * primaryDone * secondary + kSecondary * secondaryDone * primary;
+		under = static_cast<std::int64_t>(primary) * secondary;
+	} else if (primary > 0) {
+		over = kPrimary * primaryDone;
+		under = primary;
+	} else if (secondary > 0) {
+		over = kSecondary * secondaryDone;
+		under = secondary;
+	}
+	return static_cast<int>(std::clamp<std::int64_t>(over / under, 0, 100));
+}
+
+int objectivesGrade(const Story &story, const State &state) {
+	int primaryDone = 0, primary = 0, secondaryDone = 0, secondary = 0;
+	for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
+		const auto &objective = story.mission.objectives[i];
+		if (objective.variable == 0 || objective.bonus) {
+			continue;
+		}
+		const Standing now = standing(story, state, i);
+		const bool done = now == Standing::Done || now == Standing::Failed;
+		(objective.primary ? primary : secondary) += 1;
+		(objective.primary ? primaryDone : secondaryDone) += done ? 1 : 0;
+	}
+	return objectivesGrade(primaryDone, primary, secondaryDone, secondary);
+}
+
+int overallGrade(int accuracy, int stealth, int teamwork, int objectives) { return (5 * accuracy + 5 * stealth + 25 * teamwork + 65 * objectives) / 100; }
+
 char letterOf(int grade) { return grade >= 75 ? 'A' : grade >= 50 ? 'B' : grade >= 25 ? 'C' : 'D'; }
 
 }  // namespace socom::sim

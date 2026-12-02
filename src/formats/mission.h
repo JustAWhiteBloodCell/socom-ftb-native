@@ -78,6 +78,7 @@ struct Mission {
 		std::uint32_t points = 0;  // of command equity, when it is done
 		std::int32_t influence = 0;  // and of local influence
 		Amount amount{};  // of its tasks that are there, not counting those to kill in areas and places; 0: all
+		bool bonus = false;  // neither primary nor secondary. docs/re/gameplay-stats.md
 	};
 	// Somebody with a name of their own. The first four are the two teams.
 	struct Named {

@@ -252,12 +252,13 @@ Mission makeUp(Mission all, std::uint64_t seed) {
 		Mission::Objective &objective = all.objectives[i];
 		if (roles[i] == Role::None) {
 			objective.variable = objective.active = objective.possible = objective.then = 0;
-			objective.primary = objective.last = objective.fromStart = objective.possibleFromStart = false;
+			objective.primary = objective.last = objective.fromStart = objective.possibleFromStart = objective.bonus = false;
 			objective.sets.clear();
 			objective.after.clear();
 			continue;
 		}
 		objective.primary = roles[i] == Role::Primary || roles[i] == Role::WayOut;
+		objective.bonus = roles[i] == Role::Bonus;
 		objective.fromStart = roles[i] == Role::Primary || roles[i] == Role::Secondary;
 		objective.possibleFromStart = roles[i] != Role::WayOut;
 		if (roles[i] == Role::Primary) {

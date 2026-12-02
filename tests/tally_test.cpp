@@ -55,6 +55,29 @@ void testShots() {
 	check(state.tally.shots == 65535, "16 bits, as the game keeps them");
 }
 
+void testObjectives() {
+	Story story;
+	const auto add = [&](std::uint32_t variable, bool primary, bool bonus) {
+		formats::Mission::Objective one;
+		one.variable = variable;
+		one.primary = primary;
+		one.bonus = bonus;
+		story.mission.objectives.push_back(one);
+	};
+	add(10, true, false);
+	add(11, true, false);
+	add(12, false, false);
+	add(13, false, true);
+	add(0, false, false);  // not in this run
+	State state;
+	state.scripts.set(10, 1);
+	state.scripts.set(11, 2);
+	state.scripts.set(13, 1);
+	check(objectivesGrade(story, state) == 70, "done and failed primary ones, no secondary one, and a bonus one that does not count");
+	state.scripts.set(12, 1);
+	check(objectivesGrade(story, state) == 93, "and the secondary one");
+}
+
 void testCommands() {
 	State state;
 	Person mate;
@@ -93,6 +116,11 @@ void testGrades() {
 	state.tally.commands = 5;
 	state.tally.shots = 1;
 	check(teamworkGrade(state) == 55, "40 less once the player has fired");
+	// As measured at the end of the first mission: 5 primary, 4 secondary.
+	check(objectivesGrade(5, 5, 0, 4) == 70 && objectivesGrade(5, 5, 1, 4) == 75 && objectivesGrade(5, 5, 2, 4) == 81 && objectivesGrade(5, 5, 3, 4) == 87 && objectivesGrade(5, 5, 4, 4) == 93, "secondary ones");
+	check(objectivesGrade(4, 5, 0, 4) == 56 && objectivesGrade(3, 5, 0, 4) == 42 && objectivesGrade(4, 5, 1, 4) == 61, "primary ones");
+	check(objectivesGrade(2, 2, 0, 0) == 70 && objectivesGrade(0, 0, 1, 2) == 11 && objectivesGrade(0, 0, 0, 0) == 0, "without one or the other kind");
+	check(overallGrade(100, 47, 90, 70) == 75 && overallGrade(25, 47, 50, 70) == 61 && overallGrade(100, 0, 90, 70) == 73 && overallGrade(100, 47, 90, 93) == 90 && overallGrade(100, 47, 90, 42) == 57, "overall, as the game's");
 	check(letterOf(100) == 'A' && letterOf(75) == 'A' && letterOf(74) == 'B' && letterOf(50) == 'B' && letterOf(49) == 'C' && letterOf(25) == 'C' && letterOf(24) == 'D' && letterOf(0) == 'D', "letters");
 }
 
@@ -102,6 +130,7 @@ int main() {
 	testShots();
 	testCommands();
 	testGrades();
+	testObjectives();
 	if (failures == 0) {
 		std::printf("tally: ok\n");
 	}

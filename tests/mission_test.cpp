@@ -181,6 +181,7 @@ void testMission() {
 	check(o.amount.least == 3 && o.amount.more == 4, "how many are there");
 	check(o.variable == 0xA1 && o.active == 0xA2 && o.then == 0xA3 && o.possible == 0xA4 && o.possibleFromStart && o.primary && o.last && !o.fromStart && o.after == std::vector<std::size_t>{0} && o.sets == std::vector<std::vector<std::size_t>>{{0}, {1, 2}}, "objectives");
 	check(!flagged(1, 0x206).primary && !flagged(0x10, 0x206).primary && !flagged(0x40, 0x206).last, "their flags");
+	check(flagged(0x10, 0x206).bonus && !flagged(1, 0x206).bonus && !o.bonus, "a bonus one");
 	check(flagged(8, 0x202).fromStart && !flagged(8, 0x202).possibleFromStart && !flagged(0, 0x204).fromStart && flagged(0, 0x204).possibleFromStart && !flagged(0, 0x22E).fromStart && flagged(0, 0x20E).fromStart, "and when they are active");
 	Bytes byName = good;
 	putVector(byName, kObjective + 0x84, {0xA8});
