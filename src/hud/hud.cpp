@@ -66,6 +66,9 @@ public:
 		if (name == "armory_maTotal1") {
 			return number(f.allStrikes);
 		}
+		if (name == "armory_maTotal2") {
+			return number(f.allDrops);
+		}
 		// Its code sets it when the bar is full, which is never seen, as one is called then.
 		if (name == "valve_asCooldown") {
 			return number(f.calling < 0 ? 1 : 0);
@@ -201,6 +204,12 @@ private:
 		if (what == "binocgauge") {
 			return static_cast<double>(std::clamp(f.calling, 0.0f, 1.0f));
 		}
+		if (what == "sdCurrentAmmo") {
+			return static_cast<double>(f.drops);
+		}
+		if (what == "SDgauge") {
+			return static_cast<double>(std::clamp(f.dropping, 0.0f, 1.0f));
+		}
 		const bool sight = f.view == View::Sight;
 		if (what == "zoomtype") {
 			return sight ? static_cast<double>(gaugeOf(f.zoom)) : 0.0;
@@ -257,7 +266,7 @@ std::vector<int> changes(const Facts &a, const Facts &b) {
 	if (either(&Who::posture)) {
 		out.push_back(kPosture);
 	}
-	if (a.zoom != b.zoom || a.strikes != b.strikes || a.calling != b.calling) {
+	if (a.zoom != b.zoom || a.strikes != b.strikes || a.calling != b.calling || a.drops != b.drops || a.dropping != b.dropping) {
 		out.push_back(kSight);
 	}
 	if (a.ammunition != b.ammunition) {

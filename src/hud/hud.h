@@ -77,6 +77,8 @@ struct Facts {
 	bool photo = false;  // whether one can be taken
 	int strikes = 0, allStrikes = 0;  // that can be called, and could at first
 	float calling = 0;   // how far the button for one has been held, of 1; below 0 until it can be again
+	int drops = 0, allDrops = 0;  // supply drops, the same
+	float dropping = 0;
 	float yaw = 0;       // of the player, from +z to +x
 	std::array<float, 2> at{};  // x and z of the player
 	std::string mission;

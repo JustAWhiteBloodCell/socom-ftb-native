@@ -1316,6 +1316,40 @@ void skipScene(const Story &story, State &state) {
 
 namespace {
 
+constexpr std::uint32_t kCrate = 0x3C5470BE;  // the node of a drop's crate in every level: animated_supplycrate
+
+// A drop's crate falls, and the armory opens when it is down. docs/re/gameplay-missions.md
+void fall(const Story &story, State &state) {
+	Called &called = state.called;
+	if (called.dropping < 0) {
+		return;
+	}
+	called.dropping += rules::kStep;
+	const float now = called.dropping;
+	const bool shown = now >= rules::kCrateShown && now < rules::kCrateLands;
+	const auto there = std::ranges::lower_bound(state.switched, kCrate, {}, &Switched::node);
+	if (story.nodes.contains(kCrate)) {
+		if (there != state.switched.end() && there->node == kCrate) {
+			there->shown = shown;
+		} else if (state.switched.size() < kMostSwitched) {
+			state.switched.insert(there, {kCrate, shown});
+		}
+	}
+	const auto &way = rules::kCrateWay;
+	const auto next = std::ranges::find_if(way, [&](const auto &knot) { return knot[0] > now; });
+	Placed *const node = shown && next != way.begin() && next != way.end() ? placedOf(story, state, kCrate) : nullptr;
+	if (node != nullptr) {
+		const auto &a = *(next - 1), &b = *next;
+		const float t = (now - a[0]) / (b[0] - a[0]), aside = a[1] + (b[1] - a[1]) * t, up = a[2] + (b[2] - a[2]) * t;
+		const Vector world{called.dropAt[0] - aside, called.dropAt[1] + up, called.dropAt[2] + aside};
+		node->at = after(inverse(rigidOf(story.nodes.at(kCrate).parent)), Rigid{{0, 0, 0, 1}, world}).way;
+	}
+	if (now >= rules::kCrateLands) {
+		called.dropping = -1;
+		called.supplying = true;
+	}
+}
+
 // Scenes go on, and are over when the last of their script is.
 void goOn(const Story &story, State &state) {
 	for (Moving &one : state.moving) {
@@ -1329,6 +1363,7 @@ void goOn(const Story &story, State &state) {
 		}
 	}
 	std::erase_if(state.moving, [&](const Moving &one) { return !std::ranges::contains(state.scripts.threads, one.run, &script::Thread::run); });
+	fall(story, state);
 	Scene &scene = state.scene;
 	if (scene.script == 0) {
 		return;
@@ -1353,6 +1388,13 @@ void callStrike(const Story &story, State &state, const Vector &place) {
 		(void)script::Runner(story.program).start(state.scripts, *name);
 	}
 }
+
+void callDrop(State &state, const Vector &place) {
+	state.called.dropping = 0;
+	state.called.dropAt = place;
+}
+
+void leaveDrop(State &state) { state.called.supplying = false; }
 
 bool fits(const Story &story, const State &state) { return script::Runner(story.program).fits(state.scripts); }
 

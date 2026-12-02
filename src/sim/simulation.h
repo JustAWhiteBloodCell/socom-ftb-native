@@ -290,6 +290,12 @@ struct Called {
 	std::uint8_t strikes = 1;  // that are left; one is there with nothing bought
 	float held = 0;            // for how long the button has been; below 0 until it can be again
 	Vector place{};            // of the last one
+	// Supply drops, the same way with their own button: how many, how long it is held, and since when one comes, below 0 while none does.
+	std::uint8_t drops = 1;
+	float dropHeld = 0;
+	float dropping = -1;
+	Vector dropAt{};
+	bool supplying = false;  // its armory is open, and the mission stands still until it is left
 	bool operator==(const Called &) const = default;
 };
 

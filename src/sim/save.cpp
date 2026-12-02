@@ -228,6 +228,13 @@ void fields(Archive &archive, S &state) {
 	for (auto &value : state.called.place) {
 		archive(value);
 	}
+	archive(state.called.drops);
+	archive(state.called.dropHeld);
+	archive(state.called.dropping);
+	for (auto &value : state.called.dropAt) {
+		archive(value);
+	}
+	archive(state.called.supplying);
 	archive(state.scene.script);
 	archive(state.scene.steps);
 	archive(state.scene.ends);

@@ -354,7 +354,7 @@ with the script command and the player was kept alive and put from place to plac
 
 ## Air strikes and supply drops
 
-`tools/harness/watch_gameplay_mission_called.py`, 8 of 8 claims in the fifth mission. Through the binoculars ([weapons.md](weapons.md)), where each has a bar and says how many there are and were.
+`tools/harness/watch_gameplay_mission_called.py`, 12 of 12 claims in the fifth mission. Through the binoculars ([weapons.md](weapons.md)), where each has a bar and says how many there are and were.
 
 | Finding | Confidence |
 |---|---|
@@ -371,12 +371,17 @@ with the script command and the player was kept alive and put from place to plac
 | Enemies put round the target, dead of kind 1: 6 of 7 at 60, 7 of 8 at 120, 4 of 8 at 180, 0 of 6 at 240, 0 of 5 at 320, between 6.2 and 8 s after the call | confirmed |
 | Kind 2, with enemies on uneven ground: some of those at 60 to 240 from 5.7 s on, more at 8.1 s, none at 320 | one-off |
 | The teammate, some 200 away, went down, and then the mission had failed for that | one-off, seen |
-| A drop: the armory opens over the picture 16 to 18 s after the call, though the player was 200 from the target; there is a crate (a node), and a use in ACTN for it | one-off, seen; the crate was not looked at |
+| A drop: the armory opens over the picture 16 to 18 s after the call, though the player was 200 from the target; there is a crate (a node), and a use in ACTN for it | one-off, seen |
+| **A drop has its own bar and time**: called, the drop's goes back to -16.9 and the strike's stays as it was | confirmed |
+| The crate, the node `animated_supplycrate` that every level has, is shown 9 s after the call, high over the target, falls onto it, and is hidden again 17 s after, when the armory opens. Of one fall, as far aside (to -x and +z) and above where it lands: 335 and 803 at 9 s, 248 and 598 at 10.5, 153 and 525 at 12, 72 and 306 at 14, 21 and 95 at 16 | the times and the fall confirmed; the way it comes from one-off |
+| Every mission has one script for it, CA4279A3, which calls the crate's; what it does there was not followed | static |
+| While the armory is open the mission stands still: one who walked before did not move any more, nor anyone else. Up and down choose in it, and Circle asks whether to leave the drop, with Yes and No; Yes goes back to the mission | the first confirmed; the rest one-off, seen |
+| What choosing there gives, whether rounds are filled up, and whether a drop can be called again | unknown |
 | Nowhere in HEROIN_COMPLEX: all its cells have bit 26, 49,008 of 49,016 | static |
 | Bought ones are what a mission begins with, 3 of 3; what comes of them afterwards is in [ui-missions.md](ui-missions.md) | one-off |
 | How strikes are refused in other ways, and what weather does | unknown |
 
-In the engine: strikes, not drops. Where those with a path of their own land is within 80 of the target, as even as by chance (ours), and what a bomb does to whom is by the rule of grenades with its own radius (ours).
+In the engine a drop is Square held through the binoculars, with one at the start (none can be bought yet), its own bar, and the crate falling between the times above, in a straight line from each to the next (ours); then the mission stands still until Circle leaves the armory, which is not shown and asks nothing (ours), and nothing is chosen there. Its script is not run. Where those with a path of their own land is within 80 of the target, as even as by chance (ours), and what a bomb does to whom is by the rule of grenades with its own radius (ours).
 All 14 missions have their script fire in it: 86 times from 6.0 s on with kind 1, 18 times from 1.6 s with kind 4, 10 times from 4.6 s with kind 3, and 18 from 4.6 s with kind 2, where the game's first were dead at 5.7 s. The sky is asked of the first map of cells only.
 
 ## Dynamic missions

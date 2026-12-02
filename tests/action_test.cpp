@@ -611,6 +611,43 @@ void testCalling() {
 	check(w.state.called.strikes == 1 && w.state.called.held == 0, "nor without the binoculars");
 }
 
+void testDropping() {
+	World w;
+	w.of.regions.skies = {{{-2000, -2000}, 400, 400, std::vector<bool>(160'000, true)}};
+	Input open, square;
+	open.mode = square.reload = true;
+	const auto look = [&] {
+		w.restart();
+		w.run(open, 25);
+		Input triangle = open;
+		triangle.stance = true;
+		w.run(triangle, 2);
+		w.run({}, 2);
+		w.state.player.pitch = -0.1f;
+	};
+	look();
+	w.run(square, 100);
+	check(w.state.called.dropHeld > 1.6f && w.state.called.dropHeld < 1.7f && w.state.called.held == 0, "square fills the drop's bar, and not the strike's");
+	w.run(square, 82);
+	check(w.state.called.drops == 0 && w.state.called.strikes == 1 && w.state.called.dropHeld < -16.9f && !w.state.player.binoculars, "called");
+	check(w.state.called.dropping >= 0 && w.state.called.dropAt[2] > 50 && !w.state.called.supplying, "it comes to where one looks");
+	w.run({}, 9 * 60);
+	check(w.state.called.dropping > 9 && !w.state.called.supplying, "on the way");
+	w.run({}, 8 * 60);
+	check(w.state.called.supplying && w.state.called.dropping < 0, "it lands, and its armory is open");
+	sim::leaveDrop(w.state);
+	check(!w.state.called.supplying, "until it is left");
+	look();
+	w.state.called.drops = 0;
+	w.run(square, 200);
+	check(w.state.called.drops == 0 && w.state.called.dropHeld == 0, "there is no other");
+	look();
+	w.state.called.drops = 1;
+	w.of.regions.skies[0].open.assign(160'000, false);
+	w.run(square, 200);
+	check(w.state.called.drops == 1, "nor under a roof");
+}
+
 void testPhotos() {
 	World w;
 	Input open;
@@ -748,6 +785,7 @@ int main() {
 	testCharges();
 	testUsing();
 	testCalling();
+	testDropping();
 	testPhotos();
 	testRuns();
 	return failures == 0 ? 0 : 1;

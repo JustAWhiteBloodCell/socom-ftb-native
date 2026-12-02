@@ -43,6 +43,7 @@ public:
 		sim::Offer offer;       // what can be done here by hand
 		int strikes = 0;        // that could be called at first
 		std::uint32_t placeText = 0;  // what else the teammate can do there than plant, by the hash of its words
+		int drops = 1;                // supply drops that could be called at first
 	};
 	// One step of 1/60 s.
 	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, const Seen &seen);

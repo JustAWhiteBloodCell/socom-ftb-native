@@ -433,25 +433,32 @@ std::set<std::uint32_t> gone(const Story &story, const State &state) {
 	return out;
 }
 
-// Through the binoculars, for as long as the button is held.
-void call(const Ground &ground, const Story &story, State &state, bool held) {
+// Through the binoculars, for as long as the button is held: a strike, or a drop, each with its own bar and time.
+void call(const Ground &ground, const Story &story, State &state, bool held, bool drop) {
 	Called &called = state.called;
 	Player &player = state.player;
-	if (called.held < 0) {
-		called.held = std::min(called.held + rules::kStep, 0.0f);
+	float &bar = drop ? called.dropHeld : called.held;
+	if (bar < 0) {
+		bar = std::min(bar + rules::kStep, 0.0f);
 		return;
 	}
-	const auto aimed = held && player.binoculars && player.health > 0 && called.strikes > 0 && strikeOf(story) ? aimedAt(ground, player, rules::kCallReach) : std::nullopt;
+	const bool left = drop ? called.drops > 0 && called.dropping < 0 && !called.supplying : called.strikes > 0 && strikeOf(story).has_value();
+	const auto aimed = held && player.binoculars && player.health > 0 && left ? aimedAt(ground, player, rules::kCallReach) : std::nullopt;
 	if (!aimed || !underSky(story, aimed->at)) {
-		called.held = 0;
+		bar = 0;
 		return;
 	}
-	called.held += rules::kStep;
-	if (called.held >= rules::kCalling) {
-		--called.strikes;
-		called.held = -rules::kCallsAgain;
+	bar += rules::kStep;
+	if (bar >= rules::kCalling) {
+		bar = -rules::kCallsAgain;
 		player.binoculars = player.freeLook = false;
-		callStrike(story, state, aimed->at);
+		if (drop) {
+			--called.drops;
+			callDrop(state, aimed->at);
+		} else {
+			--called.strikes;
+			callStrike(story, state, aimed->at);
+		}
 	}
 }
 
@@ -496,7 +503,8 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 	const bool circle = raw.circle && !player.heldCircle && !open;
 	player.heldCircle = raw.circle;
 
-	call(ground, story, state, raw.fire && !open);
+	call(ground, story, state, raw.fire && !open, false);
+	call(ground, story, state, raw.reload && !open, true);
 	if (player.acting != Act::None) {
 		const float before = player.actingLeft;
 		player.actingLeft -= rules::kStep;

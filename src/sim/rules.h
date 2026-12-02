@@ -168,6 +168,10 @@ inline constexpr float kReachUp = 20;  // ours
 inline constexpr float kDoorReach = 40.5f, kOpening = 0.7f;
 // A strike: how long the button is held, how long until it can be again, how far one looks, and how far those land round the place whose way the engine does not have.
 inline constexpr float kCalling = 3, kCallsAgain = 17, kCallReach = 4000, kScattered = 80;  // the last two are ours
+// A drop's crate: when it is shown and when it lands after the call, and where it is on the way, as far aside (to -x and +z) and above
+// where it lands, at some times since the call. Between those it goes straight, which is ours.
+inline constexpr float kCrateShown = 9, kCrateLands = 17;
+inline constexpr std::array<std::array<float, 3>, 6> kCrateWay{{{9, 335, 803}, {10.5f, 248, 598}, {12, 153, 525}, {14, 72, 306}, {16, 21, 95}, {17, 0, 0}}};
 inline constexpr float kTap = 0.17f;   // a longer press is none
 // Of the binoculars: how much wider things look than a screen, across, at 1, 4, 6 and 8 times, and upright; and where one looks from, over the feet by stance.
 inline constexpr std::array<std::array<float, 2>, 4> kZooms{{{1.5881f, 2.8025f}, {6.5314f, 11.5259f}, {9.8105f, 17.3125f}, {13.0872f, 23.0947f}}};

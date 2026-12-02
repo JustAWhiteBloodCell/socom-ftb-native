@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check how air strikes and supply drops are called through the binoculars (docs/re/gameplay-missions.md).
+"""Check how air strikes and supply drops are called through the binoculars, and what comes of a drop (docs/re/gameplay-missions.md).
 
 Takes an FTB2 ISO, its extracted files, the start of the fifth mission, and how many places to try a call at (30 if not given).
 """
@@ -20,6 +20,7 @@ from watch_gameplay_mission5 import unhurt
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "re"))
 import check_ai_grid as grid  # noqa: E402
+from check_gameplay_collision import nodes as grid_nodes, word as level_word, worlds as grid_worlds  # noqa: E402
 from check_gameplay_zrdr import entries  # noqa: E402
 
 FOLDER = "AIRPORT_SP"
@@ -30,6 +31,7 @@ DROP, DROP_BAR = 8, 12  # more in the words for a drop
 TABLE, ROW, FIRE = 0x09B94640, 20, 0x40
 ROOFED, FLOOR = 1 << 26, 1
 HEALTH_AT = 0xA48
+CRATE, SHOWN, LOCAL = 0x3C5470BE, 0x98, 0x10  # the node of a drop's crate: animated_supplycrate; where a node says if it is shown, and its matrix
 
 
 class Glass:
@@ -147,6 +149,39 @@ def killed(glass, claims):
     claims.check(near[0] >= 0.7 * near[1] and by[240][0] <= 2 and by[320][0] == 0, f"enemies put round the target, and dead of them, by how far off: {by}")
 
 
+def dropped(glass, claims):
+    """A drop: its own bar, and its crate, which falls to the target; when it is down nobody moves."""
+    psp, mission = glass.psp, glass.mission
+    entry, base = mission.level[1], mission.level[2]
+    crate = next(node for root in grid_worlds(entry) for node, _ in grid_nodes(entry, root) if level_word(entry, node + 4) == CRATE)
+    glass.again()
+    glass.look()
+    target = glass.target()
+    buttons(psp, square=True)
+    psp.run_for(3_080_000)
+    buttons(psp, square=False)
+    psp.run_for(100_000)
+    claims.check(-17.1 < f32(psp, HELD + DROP) < -16.5 and f32(psp, HELD) == 0, f"a drop has its own time, {f32(psp, HELD + DROP):.1f}; the strike's is {f32(psp, HELD):.1f}")
+    begun, seen, moved = psp.status()["us"], [], []
+    people = sorted(mission.indices.values())
+    before = {i: mission.where(i) for i in people}
+    while psp.status()["us"] - begun < 21_000_000:
+        psp.run_for(250_000)
+        at = struct.unpack("<3f", psp.read(base + crate + LOCAL + 48, 12))
+        seen.append(((psp.status()["us"] - begun) / 1e6, u32(psp, base + crate + SHOWN) & 1, at))
+        now = {i: mission.where(i) for i in people}
+        moved.append((seen[-1][0], sum(math.dist(before[i], now[i]) > 1 for i in people)))
+        before = now
+    shown = [t for t, on, _ in seen if on]
+    high = max((at[1] for _, on, at in seen if on), default=0)
+    last = next((at for _, on, at in reversed(seen) if on), None)
+    off = math.hypot(last[0] - target[0], last[2] - target[1]) if last and target else 1e9
+    claims.check(shown and 8.5 < shown[0] < 9.6 and 16.2 < shown[-1] < 17.4, f"the crate is shown from {shown[0] if shown else 0:.1f} to {shown[-1] if shown else 0:.1f} s after the call")
+    claims.check(high > 600 and off < 60, f"it falls from {high:.0f} up to {off:.0f} from the target")
+    still = [n for t, n in moved if t > (shown[-1] if shown else 99) + 0.6]
+    claims.check(still and not any(still), f"once it is down nobody moves, in {len(still)} looks")
+
+
 def refused(glass, claims, count):
     psp, rng, seen = glass.psp, random.Random(1), []
     for index in glass.enemies:
@@ -198,6 +233,7 @@ def main(disc, directory, state, count=30):
         _, begun = time_of_call(glass, claims)
         shots(glass, claims, begun)
         killed(glass, claims)
+        dropped(glass, claims)
         glass.again()
         refused(glass, claims, count)
     return claims.done()

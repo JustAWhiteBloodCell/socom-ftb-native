@@ -63,6 +63,9 @@ inline constexpr std::size_t kMostSounded = 32;  // of a step
 [[nodiscard]] std::optional<std::uint32_t> strikeOf(const Story &story);
 [[nodiscard]] bool underSky(const Story &story, const Vector &place);
 void callStrike(const Story &story, State &state, const Vector &place);
+// A supply drop to a place: its crate falls there, and when it lands its armory opens, until it is left.
+void callDrop(State &state, const Vector &place);
+void leaveDrop(State &state);
 
 // Ends the scene that is shown, if there is one, as it would end by itself.
 void skipScene(const Story &story, State &state);

@@ -342,6 +342,9 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	facts.strikes = state.called.strikes;
 	facts.allStrikes = seen.strikes;
 	facts.calling = state.called.held / sim::rules::kCalling;
+	facts.drops = state.called.drops;
+	facts.allDrops = seen.drops;
+	facts.dropping = state.called.dropHeld / sim::rules::kCalling;
 	facts.range = seen.range ? hud::inMetres(*seen.range) : std::string{};
 	// Of a grenade, how many and what it is called.
 	if (const bool second = player.hands == sim::Hands::OtherGrenade; second || player.hands == sim::Hands::Grenade) {
