@@ -85,6 +85,19 @@ Nobody says the same again for a while, whoever said it: 15 s for 14, 20 s for 1
 
 The music is played at 5C5C of 8000 while its option is at 85: 85 squared is 7225, and 5C5C 7216 (confirmed one-off).
 
+## Ambience
+
+Static, read: no checker yet.
+
+| Finding | Confidence |
+|---|---|
+| GLOBAL.ZDB has an entry `_ambientpallete.rdr` of type APAL: records of 24 bytes, the hash of a sound, 0, another hash, 0, 0, a float (0.05 to 0.35). 27 are filled: `~OUTDOOR_AMB`, `~INDOOR_AMB` (twice), `~DIST_BATTLE`, `~OFFICE_AMB`, `~WRHSE_AMB`, `~CLIFF_AMB`, `~VILLAGE_AMB`, `~POPFIELD_AMB`, `~HANGAR_AMB`, `~MOUNTAIN_AMB`, `~WIND_AMB`, `~DAM_AMB`, `~CAVE_AMB` and others of rooms; then empty ones | read |
+| Those sounds are in the banks whose names begin with `A_` (the level's, as `A_P3A`, loaded as `P3A`), with the level's loops of its own (`~PLANE_BY`, `~ALARM`) and `~HEART_SLOW`, `_MED`, `_FAST` | read; the bank in RAM one-off |
+| No script names a sound of the palette; loops of a mission's own things (generators, waterfalls, a turbine) are named by its scripts | static, all ZDB files of the 14 missions |
+| What the second hash is, what chooses the palette's record, and when the heartbeats play | unknown: neither the levels' files nor the path grid's unread bits (14 to 25) hold its hashes or its numbers |
+| Each level's parameters have `reverb` with `indoor` and `outdoor`, each `Depth` and `Seconds`, and `FoliageSound` = `.MOVING_THRU_FO` | read |
+| The game calls none of the PSP's sound library's voice functions in a mission (sceSasSetVoice, sceSasCore: no call in 20 s and in 2 s): it mixes its samples itself, so where one starts is not yet watched | one-off |
+
 ## Music of missions
 
 A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes each: the hash of a sequence, 0, and 1.0 (static one-off, all 166 such entries: 139 have none, the others 1 or 2 and then 1 to 3).
