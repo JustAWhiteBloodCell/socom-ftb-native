@@ -10,6 +10,7 @@
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
+#include "dsl/zrdr.h"
 #include "formats/names.h"
 
 using namespace socom;
@@ -480,9 +481,82 @@ void characters() {
 	}
 }
 
+
+dsl::ZrdrNode leaf(std::uint16_t type, std::uint32_t value) {
+	dsl::ZrdrNode node;
+	node.type = type;
+	(type & 0x7F) == 3 ? node.string = value : node.value = value;
+	return node;
+}
+
+// A made-up tree: strings in the order of first use but one that no node names, a type with a flag, a float, a negative
+// number, a list in a list and an empty one.
+dsl::Zrdr madeUpZrdr() {
+	dsl::Zrdr out;
+	out.head.assign(14, 0);
+	out.head[5] = 1;
+	out.strings = {"first", "unused", "second"};
+	out.top.type = 0x84;
+	dsl::ZrdrNode inner;
+	inner.children = {leaf(3, 2), leaf(2, std::bit_cast<std::uint32_t>(1.5F)), leaf(0x81, static_cast<std::uint32_t>(-7))};
+	dsl::ZrdrNode empty;
+	out.top.children = {leaf(3, 0), inner, empty, leaf(3, 0)};
+	return out;
+}
+
+void settings() {
+	const auto made = madeUpZrdr();
+	const auto bytes = dsl::writeZrdr(made);
+	const auto read = dsl::readZrdr(bytes);
+	check(read && *read == made, "a made-up ZRDR is read as it was made: " + (read ? std::string() : read.error()));
+	const dsl::Pin pin{"SP.ZDB", "made.rdr", "ZRDR", std::string(64, '0')};
+	const std::string text = dsl::decompileZrdr(made, "TEST-00001", "GAME/RUN/X", pin);
+	check(text.contains("tree 132 {") && text.contains("comment \"unused\"") && text.contains("1.5\n") && text.contains("-7 as 129") && !text.contains("strings ["),
+		  "the tree as source:\n" + text);
+	dsl::Messages messages;
+	const auto again = dsl::compileZrdr(dsl::read("z.mission", text, messages), messages);
+	check(!messages.failed() && again && dsl::writeZrdr(*again) == bytes, "a ZRDR through source to the same bytes" + (messages.all().empty() ? std::string() : ": " + messages.all().front().text) + (again && !(*again == made) ? std::string(" (other parts)") : std::string()));
+	auto other = made;
+	other.strings = {"second", "first", "unused"};
+	for (auto *node : {&other.top.children[0], &other.top.children[3]}) {
+		node->string = 1;
+	}
+	other.top.children[1].children[0].string = 0;
+	const std::string table = dsl::decompileZrdr(other, "TEST-00001", "GAME/RUN/X", pin);
+	dsl::Messages told;
+	const auto ordered = dsl::compileZrdr(dsl::read("z.mission", table, told), told);
+	check(table.contains("strings [") && ordered && dsl::writeZrdr(*ordered) == dsl::writeZrdr(other), "strings in an order of their own are said and kept:\n" + table);
+	std::string longer = text;
+	for (auto at = longer.find("\"first\""); at != std::string::npos; at = longer.find("\"first\"", at)) {
+		longer.replace(at, 7, "\"first and more\"");
+	}
+	dsl::Messages moved;
+	const auto grown = dsl::compileZrdr(dsl::read("z.mission", longer, moved), moved);
+	const auto back = grown ? dsl::readZrdr(dsl::writeZrdr(*grown)) : std::unexpected(std::string());
+	check(back && back->strings[0] == "first and more" && back->top == made.top, "a longer string: the tree moves and reads back as it was");
+	for (const auto &[what, from, to] : {std::tuple{"two nodes on a line", "\t\"second\"", "\t\"second\" 4"}, std::tuple{"a type of another kind", "-7 as 129", "-7 as 130"},
+										 std::tuple{"a head too short", "head [0x00000000 ", "head ["}}) {
+		std::string broken = text;
+		broken.replace(broken.find(from), std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compileZrdr(dsl::read("z.mission", broken, bad), bad), std::string(what) + " is an error");
+	}
+	for (std::size_t size = 0; size < bytes.size(); ++size) {
+		check(!dsl::readZrdr(std::span(bytes).first(size)), "a ZRDR cut short at " + std::to_string(size) + " is an error");
+	}
+	for (std::size_t at = 0; at < bytes.size(); ++at) {
+		auto broken = bytes;
+		broken[at] = std::byte{0xFF};
+		if (const auto part = dsl::readZrdr(broken)) {
+			(void)dsl::writeZrdr(*part);
+		}
+	}
+}
+
 }  // namespace
 
 int main() {
+	settings();
 	characters();
 	universe();
 	actions();

@@ -10,12 +10,12 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"_", "action", "active", "after", "again", "ambient", "and", "area", "at", "base", "bonus", "bytes", "call", "called", "card", "carries", "cells", "chance",
-	"character", "civilian", "color", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "form", "from", "game",
+	"_", "action", "active", "after", "again", "ambient", "and", "area", "as", "at", "base", "bonus", "bytes", "call", "called", "card", "carries", "cells", "chance",
+	"character", "civilian", "color", "comment", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "form", "from", "game",
 	"gear", "ground", "group", "head", "height", "hide", "if", "in", "in_region", "include", "items", "kind", "light", "like", "lineup", "list", "main", "map",
 	"marker", "mission", "mode", "mounts", "name", "names", "needs", "node", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pick", "pin",
 	"player", "points", "primary", "rank", "raw", "reach", "record", "region", "rest", "restrain", "room", "script", "secondary", "section", "sequence", "set",
-	"settings", "show", "size", "socom", "start", "starts", "state", "symbols", "tag", "tail", "task", "tasks", "teammate", "text", "then", "title", "to",
+	"settings", "show", "size", "socom", "start", "starts", "state", "strings", "symbols", "tag", "tail", "task", "tasks", "teammate", "text", "then", "title", "to",
 	"toward", "tree", "type", "until", "variable", "wait", "way", "wears", "while", "with", "words", "worth", "x",
 };
 

@@ -30,6 +30,21 @@ and strings one byte further match no entry.
 Lists that are records alternate a string key and a list with its value or values. Some keys are written as comments.
 A whole number can be stored as an integer where the game uses a float (gravity), so a reader must accept both.
 
+## All of an entry
+
+What a writer must keep to give back the same bytes. Static: `tools/re/check_dsl_zrdr.py` writes every entry anew from its
+strings and its tree with every place worked out again, and all 176 come out byte for byte (R1); with the first string made
+longer, all 176 read back the same but for it (the move test). `disc_dsl` does the same through the mission language's
+source. Confirmed, by those runs.
+
+- The zeros after the strings fill up to a multiple of 16; the top's children start there.
+- A list's children are placed when the list is reached, going node by node and depth first, each list's children as one
+  run of nodes. So the runs come in the order of a walk of the tree that visits a node before what is below it.
+- A list with no children points where the next run would go: the end of what is placed so far (3,005 of 3,005).
+- The strings are each once in the table (no two the same text), and in 175 of 176 entries in the order their nodes first
+  name them on that walk, with the strings no node names among them where they stand; one entry has an order of its own.
+- The words from 20 to 3C of the head are zero in all; 1C is 1 in some and 2A2A2A01 in others, meaning unknown.
+
 ## The dynamics entry
 
 In `AUX_ZRDR.ZDB`. The game keeps a table at 08D60020 with converted values. 18 fields equal the entry's (confirmed); that

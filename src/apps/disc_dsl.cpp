@@ -1,5 +1,5 @@
 // Reads every ZANM entry of a disc into the mission language's parts and writes it anew, then the same through source: its
-// scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd, AIMm, ACTN, UNIV and CHAR entry through source. The bytes
+// scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd, AIMm, ACTN, UNIV, CHAR and ZRDR entry through source. The bytes
 // must be the disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
 #include <algorithm>
 #include <cstdio>
@@ -14,6 +14,7 @@
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
+#include "dsl/zrdr.h"
 #include "formats/zdb.h"
 
 using namespace socom;
@@ -42,6 +43,28 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "ZRDR" && !entry.dependency) {
+				++counts["ZRDR entries"];
+				const auto data = zdb->load(entry);
+				const auto read = data ? dsl::readZrdr(*data) : std::unexpected(data.error().message);
+				if (!read || dsl::writeZrdr(*read) != *data) {
+					std::printf("%s %s: ZRDR %s\n", file.path.c_str(), entry.name.c_str(), read ? "not written as it was" : read.error().c_str());
+					++counts["not the same"];
+					continue;
+				}
+				const std::string folder = file.path.substr(0, file.path.rfind('/'));
+				const std::string text = dsl::decompileZrdr(*read, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "ZRDR", cache::toHex(cache::sha256(*data))});
+				dsl::Messages messages;
+				const auto again = dsl::compileZrdr(dsl::read(entry.name + ".mission", text, messages), messages);
+				if (!again || dsl::writeZrdr(*again) != *data) {
+					std::printf("%s %s: ZRDR not the same through source%s%s\n", file.path.c_str(), entry.name.c_str(), messages.all().empty() ? "" : ": ",
+								messages.all().empty() ? "" : messages.all().front().text.c_str());
+					++counts["not the same through source"];
+				} else {
+					++counts["ZRDR the same through source"];
+				}
+				continue;
+			}
 			if (entry.typeName() == "CHAR" && !entry.dependency) {
 				++counts["CHAR entries"];
 				const auto data = zdb->load(entry);
