@@ -54,6 +54,8 @@ std::uint32_t DropPage::variable(std::string_view name) const {
 	return found == variables_.end() ? 0 : static_cast<std::uint32_t>(std::max(ui::toNumber(found->second), 0.0));
 }
 
+std::optional<std::size_t> DropPage::turning() const { return variable("ArmoryAvailable") == 0 ? std::nullopt : placeOf(variable("ArmorySelIdx")); }
+
 bool DropPage::free(std::uint32_t name) const {
 	const auto choice = choiceOf(armory_, name);
 	return !choice || choice->cost == 0 || kept_.bought.contains(name);

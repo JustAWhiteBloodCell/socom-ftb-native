@@ -87,8 +87,7 @@ turn: it plays a clip, which was not identified. Whether it turns as a whole, an
 | Strikes, drops and binoculars are pictures of the movie, not models | one-off |
 
 In the engine `socom_menu` draws them so while the armory's movie is open (`apps::slotView`, `apps::flatten`), the primary with the loadout's attachments on it,
-by the disc's models and points; the chosen slot turns from when it is chosen. Not the secondary's attachment, whose place was not seen, nor in the supply drop's
-armory. Compared with the game's by eye in one picture.
+by the disc's models and points; the chosen slot turns from when it is chosen. The supply drop's armory draws them the same (`apps::ArmoryModels`, in the HUD). Not the secondary's attachment, whose place was not seen. Compared with the game's by eye in one picture.
 
 **Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 41 of 41, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
@@ -138,7 +137,7 @@ and the movies drawn (`.harness` probe; the state `ui-drop.ppst`):
 In the engine the HUD plays that movie over the picture while the drop is open, answered for the player's loadout (`apps::DropPage`), with `valve_sectionFocus` at 1
 as the lobby sets it; it offers only what costs nothing or was bought, as choosing the rest was not measured, and buys nothing. Circle where nothing is being chosen
 (`valve_ArmoryAvailable` at 1) asks the question with the popup, and Yes leaves: the player then has the new loadout with full loads (`sim::rearm`), the body as it was.
-The models of the items are not drawn. It is given the armory's own texts as the lobby is, which its code compares with: without them the buttons' line said Confirm Selection.
+It is given the armory's own texts as the lobby is, which its code compares with: without them the buttons' line said Confirm Selection.
 
 **In the engine** the player chooses by these rules, and buys (seen in the real movies; `tests/armory_test.cpp`). Rocket launchers are offered in the places of equipment, as the game does, since a mission fires them; one at most, as a mission here fires only the first (ours). Left out, as a mission here does nothing with it: grenade launchers on rifles, what is laid, the class of the laser, the thermal scope, the two of the third
 list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes cannot be

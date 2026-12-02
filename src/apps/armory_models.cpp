@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "armory.h"
+
 namespace socom::apps {
 
 std::optional<SlotView> slotView(std::size_t place) {
@@ -57,6 +59,50 @@ void flatten(const Drawable &drawable, const assets::Asset &asset, const formats
 		batch.material.hideClockwise = false;
 		batches.push_back(batch);
 	}
+}
+
+void ArmoryModels::load(assets::Library &library, const std::string &level, const assets::Armory &armory, const assets::Loadout &loadout, render::Renderer &renderer) {
+	pieces_ = {};
+	loaded_ = true;
+	level_ = level;
+	loadout_ = loadout;
+	const auto &items = loadout.items;
+	for (std::size_t i = 0; i < pieces_.size(); ++i) {
+		const auto choice = choiceOf(armory, items[i]);
+		if (!choice || choice->text == 0 || !slotView(i)) {
+			continue;
+		}
+		// A weapon with what is on it.
+		const std::vector<std::uint32_t> on = i == 0 ? std::vector<std::uint32_t>{items[5], items[6]} : i == 1 ? std::vector<std::uint32_t>{items[7]} : std::vector<std::uint32_t>{};
+		auto parts = library.pictured(level, choice->text, on);
+		if (!parts) {
+			continue;
+		}
+		for (assets::Library::Pictured &part : *parts) {
+			if (auto made = Drawable::make(renderer, part.asset)) {
+				pieces_[i].push_back({std::move(part.asset), part.place, std::move(*made)});
+			}
+		}
+	}
+}
+
+Screen::Models ArmoryModels::draw(std::optional<std::size_t> chosen, double now) {
+	constexpr double kTurn = 1;  // radians a second
+	if (chosen != spun_) {
+		spun_ = chosen;
+		since_ = now;
+	}
+	Screen::Models out;
+	for (std::size_t i = 0; i < pieces_.size(); ++i) {
+		const auto view = slotView(i);
+		const float turn = chosen == i ? static_cast<float>(-kTurn * (now - since_)) : 0;
+		for (const Piece &piece : pieces_[i]) {
+			if (view && piece.drawable) {
+				flatten(*piece.drawable, piece.asset, piece.place, *view, turn, out.vertices, out.indices, out.batches);
+			}
+		}
+	}
+	return out;
 }
 
 }  // namespace socom::apps

@@ -32,6 +32,9 @@ public:
 	[[nodiscard]] bool leaves() const { return variable("ArmoryAvailable") == 1; }
 
 	[[nodiscard]] const assets::Loadout &loadout() const { return kept_.loadout; }
+	[[nodiscard]] const assets::Armory &armory() const { return armory_; }
+	// The place whose model turns: the one that is chosen, unless it is being changed.
+	[[nodiscard]] std::optional<std::size_t> turning() const;
 	// What it asked for that is not done here, as names, with how often.
 	[[nodiscard]] const std::map<std::string, std::uint32_t> &undone() const { return undone_; }
 

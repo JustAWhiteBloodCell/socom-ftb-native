@@ -401,84 +401,31 @@ struct Pictures {
 	assets::Library *library = nullptr;
 	const assets::Armory *armory = nullptr;
 	apps::MenuProgram::Pictures shown{};
-	// The models of the armory's items, by the places of a loadout, and what they are of.
-	struct Piece {
-		assets::Asset asset;
-		formats::node::Matrix place{};
-		std::optional<apps::Drawable> drawable;
-	};
-	std::array<std::vector<Piece>, 8> pieces{};
-	std::optional<apps::MenuProgram::Shown> modelled{};
-	std::optional<std::size_t> spun{};
-	double since = 0;  // when that place was chosen, in the menus' seconds
+	apps::ArmoryModels models_{};
 
 	// Before the renderer goes.
 	void forget() {
 		shown = {};
-		pieces = {};
-		modelled.reset();
-	}
-
-	void load(const apps::MenuProgram::Shown &of, render::Renderer &renderer) {
-		pieces = {};
-		modelled = of;
-		const auto directory = assets::findMission(tree, of.mission);
-		if (!directory) {
-			std::fprintf(stderr, "the armory's models: %s\n", directory.error().message.c_str());
-			return;
-		}
-		const std::string level = *directory + "SP.ZDB";
-		const auto &items = of.loadout.items;
-		for (std::size_t i = 0; i < pieces.size(); ++i) {
-			const auto choice = apps::choiceOf(*armory, items[i]);
-			if (!choice || choice->text == 0 || !apps::slotView(i)) {
-				continue;
-			}
-			// A weapon with what is on it.
-			const std::vector<std::uint32_t> on = i == 0 ? std::vector<std::uint32_t>{items[5], items[6]} : i == 1 ? std::vector<std::uint32_t>{items[7]} : std::vector<std::uint32_t>{};
-			auto parts = library->pictured(level, choice->text, on);
-			if (!parts) {
-				continue;
-			}
-			for (assets::Library::Pictured &part : *parts) {
-				auto made = apps::Drawable::make(renderer, part.asset);
-				if (made) {
-					pieces[i].push_back({std::move(part.asset), part.place, std::move(*made)});
-				}
-			}
-		}
+		models_.forget();
 	}
 
 	// What is drawn over the movies: the items' models, while the armory is there. docs/re/ui-missions.md
 	apps::Screen::Models models(const apps::MenuProgram &program, const ui::SessionState &state, render::Renderer &renderer) {
 		constexpr std::uint32_t kArmory = 0x55376E21;
-		constexpr double kTurn = 1;  // radians a second
-		apps::Screen::Models out;
 		const auto of = program.shown();
 		const bool there = std::ranges::any_of(state.open, [](const ui::OpenMovie &one) { return one.hash == kArmory && !one.hidden && !one.closing; });
 		if (!there || !of || library == nullptr || armory == nullptr) {
-			spun.reset();
-			return out;
+			return {};
 		}
-		if (!modelled || modelled->mission != of->mission || modelled->loadout != of->loadout) {
-			load(*of, renderer);
+		const auto directory = assets::findMission(tree, of->mission);
+		if (!directory) {
+			return {};
 		}
-		const double now = ui::toNumber(program.get("game_time").value_or(ui::Value{0.0}));
-		const std::optional<std::size_t> turning = of->changing ? std::nullopt : of->chosen;
-		if (turning != spun) {
-			spun = turning;
-			since = now;
+		const std::string level = *directory + "SP.ZDB";
+		if (!models_.of(level, of->loadout)) {
+			models_.load(*library, level, *armory, of->loadout, renderer);
 		}
-		for (std::size_t i = 0; i < pieces.size(); ++i) {
-			const auto view = apps::slotView(i);
-			const float turn = turning == i ? static_cast<float>(-kTurn * (now - since)) : 0;
-			for (const Piece &piece : pieces[i]) {
-				if (view && piece.drawable) {
-					apps::flatten(*piece.drawable, piece.asset, piece.place, *view, turn, out.vertices, out.indices, out.batches);
-				}
-			}
-		}
-		return out;
+		return models_.draw(of->changing ? std::nullopt : of->chosen, ui::toNumber(program.get("game_time").value_or(ui::Value{0.0})));
 	}
 
 	void show(const apps::MenuProgram &program, render::Renderer &renderer, apps::Screen &screen) {

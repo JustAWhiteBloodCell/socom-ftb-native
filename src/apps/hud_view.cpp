@@ -439,6 +439,7 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		return std::unexpected(drawn.error().message);
 	}
 	draws_ = std::move(*drawn);
+	++steps_;
 	if (drop_ && dropSession_) {
 		std::uint32_t pressed = seen.buttons.pressed;
 		const bool asking = std::ranges::any_of(dropState_.open, &ui::OpenMovie::popup);
@@ -507,6 +508,8 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 
 void HudView::release() {
 	screen_.reset();
+	dropModels_.forget();
+	renderer_ = nullptr;
 	for (auto &[what, model] : models_) {
 		model.drawable.reset();
 	}
@@ -519,6 +522,7 @@ void HudView::release() {
 
 std::expected<void, render::Error> HudView::prepare(render::Renderer &renderer) {
 	release();
+	renderer_ = &renderer;
 	auto screen = Screen::make(renderer, screens_);
 	if (!screen) {
 		return std::unexpected(screen.error());
@@ -544,6 +548,8 @@ std::expected<void, render::Error> HudView::prepare(render::Renderer &renderer) 
 }
 
 void HudView::picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal) {
+	library_ = &library;
+	level_ = level;
 	const std::array<std::uint32_t, 6> texts{arsenal.weapon ? arsenal.weapon->text : 0, arsenal.second ? arsenal.second->text : 0, arsenal.grenades[0].text, arsenal.grenades[1].text, arsenal.medkitText, kBinoculars};
 	for (std::size_t i = 0; i < texts.size(); ++i) {
 		pictures_[i].clear();
@@ -638,6 +644,14 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 	}
 	if (!map) {
 		flatDraws(draws_);
+	}
+	// The models of the items in the supply drop's armory, as in the lobby's.
+	if (drop_ && library_ != nullptr && renderer_ != nullptr) {
+		if (!dropModels_.of(level_, drop_->loadout())) {
+			dropModels_.load(*library_, level_, drop_->armory(), drop_->loadout(), *renderer_);
+		}
+		const Screen::Models drawn = dropModels_.draw(drop_->turning(), static_cast<double>(steps_) / 60);
+		append(drawn.vertices, drawn.indices, drawn.batches);
 	}
 	for (const hud::Hud::Picture &picture : map ? std::vector<hud::Hud::Picture>{} : hud::Hud::pictures(state_)) {
 		for (const Model &model : pictures_[picture.item]) {

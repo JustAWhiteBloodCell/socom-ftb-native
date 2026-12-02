@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 
+#include "armory_models.h"
 #include "assets/library.h"
 #include "drawable.h"
 #include "drop_page.h"
@@ -107,6 +108,11 @@ private:
 	std::optional<DropPage> drop_;
 	std::optional<assets::Loadout> dropped_;
 	bool leaving_ = false;  // it was asked whether to leave the drop
+	ArmoryModels dropModels_;  // of what is shown there
+	assets::Library *library_ = nullptr;  // for them, and the level they are of
+	std::string level_;
+	render::Renderer *renderer_ = nullptr;
+	std::uint64_t steps_ = 0;
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
