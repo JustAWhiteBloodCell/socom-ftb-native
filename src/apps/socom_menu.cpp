@@ -150,6 +150,8 @@ struct Menus {
 	std::filesystem::path file;  // of the campaign, if it is kept
 	std::string disc;
 	apps::Campaign written;
+	bool asks = false;            // before deleting: not where presses are made up
+	std::optional<std::string> deleting;  // the name of the saved profile, while it is asked whether to delete it
 	static constexpr std::uint32_t kLongestEmpty = 180;
 
 	bool start() {
@@ -231,6 +233,11 @@ struct Menus {
 				if (done) {
 					done = apps::setAside(file, true);
 				}
+			} else if (what == Keep::Delete && asks) {
+				// The PSP's dialog lists what is saved and asks; with nothing saved there is nothing to ask.
+				if (const auto saved = apps::readSaved(file, disc)) {
+					deleting = saved->name;
+				}
 			} else if (what == Keep::Delete) {
 				done = apps::deleteSaved(file);
 			} else if (const auto before = apps::backToSaved(file, program.campaign(), disc)) {
@@ -243,6 +250,16 @@ struct Menus {
 			}
 			store();
 		}
+	}
+
+	// The answer to what was asked before deleting.
+	void deleteIf(bool yes) {
+		if (yes && !file.empty()) {
+			if (const auto done = apps::deleteSaved(file); !done) {
+				std::fprintf(stderr, "%s: %s\n", file.string().c_str(), done.error().c_str());
+			}
+		}
+		deleting.reset();
 	}
 
 	void finish(apps::MenuProgram::Over how, const std::optional<apps::MissionResult> &back = std::nullopt) {
@@ -563,6 +580,8 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 	bool helping = false;
 	platform::ControlsPage page(controls->layout());
 	apps::Leaving leaving = leavingOf(menus);
+	menus.asks = options.presses.empty() && options.overs.empty() && options.frames < 0;
+	std::optional<apps::Leaving> deleting;
 	const auto closePage = [&] {
 		helping = false;
 		if (page.takeChanged()) {
@@ -597,6 +616,14 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 				}
 				continue;
 			}
+			if (deleting && deleting->open()) {
+				const bool yes = deleting->handle(event, apps::clickedAt(event));
+				if (!deleting->open()) {
+					menus.deleteIf(yes);
+					deleting.reset();
+				}
+				continue;
+			}
 			for (const platform::Action action : actions) {
 				switch (action) {
 				case platform::Action::Quit:
@@ -618,7 +645,11 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 			}
 		}
 		const std::uint32_t down = apps::menuHeld(controls->layout(), controls->held());
-		const bool covered = helping || leaving.open();
+		if (menus.deleting && !deleting) {
+			deleting.emplace(true, apps::deletingSaved(*menus.deleting));
+			(void)deleting->press(false);
+		}
+		const bool covered = helping || leaving.open() || deleting.has_value();
 		past = covered ? down : past & down;
 		if (again) {
 			if (auto done = remake(); !done) {
@@ -645,7 +676,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		hear(menus, sounds);
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
-		const auto cover = apps::layOut(helping ? page.lines() : leaving.lines());
+		const auto cover = apps::layOut(helping ? page.lines() : leaving.open() || !deleting ? leaving.lines() : deleting->lines());
 		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
 			return std::unexpected(done.error().message);
 		}

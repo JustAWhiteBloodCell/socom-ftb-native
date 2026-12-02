@@ -614,6 +614,13 @@ void testLeaving() {
 	(void)asked.press(false);
 	check(!asked.handle(click, last) && !asked.open(), "quitting: a click on no");
 
+	// Before the saved profile is deleted: its name, cut to what fits, and one without.
+	const auto deleting = apps::deletingSaved(std::string(90, 'W'));
+	check(deleting.size() == 3 && deleting[1] == std::string(40, 'W') && apps::deletingSaved("")[1] == "(without a name)" && apps::deletingSaved("Bravo")[1] == "Bravo", "deleting: the profile's name");
+	Leaving deleteAsked(true, deleting);
+	check(deleteAsked.press(false) == Quit::Asks && std::ranges::all_of(deleteAsked.lines(), [](const std::string &line) { return line.size() <= 76; }), "deleting: asked, and fits");
+	check(!deleteAsked.handle(keyEvent(SDL_SCANCODE_ESCAPE, true), std::nullopt) && !deleteAsked.open(), "deleting: no");
+
 	// In a window of another shape than the PSP's.
 	SDL_Window *window = SDL_CreateWindow("test", 960, 744, 0);
 	SDL_Event there = click;

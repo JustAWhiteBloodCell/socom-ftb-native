@@ -73,6 +73,11 @@ bool Leaving::handle(const SDL_Event &event, std::optional<std::array<float, 2>>
 	return answer == Answer::Yes;
 }
 
+std::vector<std::string> deletingSaved(const std::string &name) {
+	constexpr std::size_t kLongest = 40;
+	return {"Delete the saved profile?", name.empty() ? std::string("(without a name)") : name.substr(0, kLongest), "What is played now stays."};
+}
+
 std::optional<std::array<float, 2>> clickedAt(const SDL_Event &event) {
 	int width = 0, height = 0;
 	SDL_Window *window = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? SDL_GetWindowFromEvent(&event) : nullptr;

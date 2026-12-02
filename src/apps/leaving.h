@@ -29,6 +29,9 @@ private:
 	std::vector<std::string> what_;
 };
 
+// What is asked before the saved profile is deleted, as the PSP's dialog asks: a profile of that name. Ours in its words.
+[[nodiscard]] std::vector<std::string> deletingSaved(const std::string &name);
+
 // Where a click was in its window, in pixels of the PSP's screen.
 [[nodiscard]] std::optional<std::array<float, 2>> clickedAt(const SDL_Event &event);
 

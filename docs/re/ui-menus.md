@@ -79,10 +79,17 @@ presses `skb_ExecuteKey`, and at the end tells `skb_WriteUIVar` and `skb_Term` (
 The keys' other texts are 3AC5D241, 11397B9D, 157FBC74, F760A310, 4C4DFF23, 6D1F9F8B, B5DC58FD, 0BFB82C2 and 2CECEE18 of the table.
 
 The page ProfileData (2C136122) has the name, the difficulty (`valve_ai_difficulty`), resetting the campaign (the script `ResetCampaignData`, after a question), loading, deleting and saving. Scripts ask the program by `MemcardHandler`:
-its fifth operand is 2 to wait, 4 to delete, 5 to save, 6 to load (likely, by the names of the scripts that do it); movies by `game_Memcard`. What `ProfileHandler` and `StoreOptions` do with theirs is not known. The PSP's own dialog then
-lists what is saved and asks; the engine has none.
+its fifth operand is 2 to wait, 4 to delete, 5 to save, 6 to load (likely, by the names of the scripts that do it); movies by `game_Memcard`. What `ProfileHandler` and `StoreOptions` do with theirs is not known.
 
-In the engine there is one profile, which is kept by itself as before, with its name. Saving keeps a copy apart, loading sets aside what is played now (as `campaign.save.oldN`) and goes back to it, and deleting takes that copy away without asking, leaving one beside it. That is ours.
+**The game keeps one profile on a memory stick**, in one save of a fixed name (`SOCOMFT2.BIN` in `UCUS98645`), and there is no list of several. Through the PSP's
+save dialog (confirmed, one run each from ProfileData with one save there, `.harness` probe breaking on `sceUtilitySavedataInitStart`): Load Profile asks for the
+autoload of that save (mode 0), which loads with no list and says so; Save asks for the sizes first (mode 8), then saves and says so; Delete Game Data opens the
+PSP's list for deleting (mode 7), showing that one save with the profile's name and how far it is; cross on it asks whether to go on, with No chosen first,
+and Yes deletes it and says it is done, circle going back.
+
+In the engine the profile is kept by itself as before, with its name. Saving keeps a copy apart, loading sets aside what is played now (as `campaign.save.oldN`)
+and goes back to it, and deleting asks first, in its own words, whether to delete that copy of that name (with nothing saved nothing is asked), leaving one
+beside it. Runs whose presses are made up do not ask. That is ours.
 
 ## How a movie plays
 
