@@ -44,7 +44,7 @@ movie of saving waits for `game_MemcardIsDone` to be other than 0; the engine sa
 
 **The lobby** has four pages. "lobby": they are visited, the briefing is scrolled, and 653 of 653 frames are the same draws. The engine opens the lobby for the first mission by itself, as the question
 about saving on the way there is not the same in both. Briefing, intel, its caption, the list and the player's armory are the engine's own texts; **command equity and how many air strikes and supply drops there are come from
-PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the soldier of the armory, who is drawn by other means.
+PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the soldier of the team screen, who is drawn by other means (below).
 
 | Page | Finding | Confidence |
 |---|---|---|
