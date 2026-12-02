@@ -25,6 +25,12 @@ Called with CALL_ANIMATION from where the place was, a copy of the second script
 (the action-table session's runs, both with the player at -354.1, -21.2, -134.4). Confirmed for the uncalled script, one-off for the called copy; the
 rule for scenes and CALL_SEQUENCE is read from the engine's runner and these runs, likely.
 
+A script added to an entry is not started by a call either, wherever it is called from: with `call` to it at the start of the second script's
+first block (which ran, as the script it calls first ended) or where the place was, its state stayed at 1 (`.harness/gp/grow4.py`, `grow5.py`, not
+kept; one-off each). The game has it all the same: the entry's list of scripts in memory had seven, as the header's words at 40 and 44 (made
+places, with 48 as the end of their room) say. What else a call goes by, which an added script lacks, is not known (O34); until then an added script
+runs in the engine when called, and not in the game.
+
 In memory, the high byte of a script's word 0 is 1 before it starts, 4 while it runs and 5 when it has ended, and word 8 the seconds since it
 began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has ended, and word 8 is the address of the command it is at (confirmed by the comparison).
 
