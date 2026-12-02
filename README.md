@@ -27,7 +27,7 @@ Last updated 2026-11-30.
 | 🟡 | Shooting | The weapon wheel, all grenades, medkits, scopes, launchers and rockets, charges at tasks; no Claymores |
 | ✅ | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders, throws when told and is helped up |
 | ✅ | Missions | All 14 and dynamic ones run to their end, with cutscenes, air strikes and supply drops |
-| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory; one profile |
+| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory, with models; supply drops; the profile as the game keeps it |
 | ✅ | Sound | Menus and missions: music, voices, ambience by place, steps and landings |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)) |
