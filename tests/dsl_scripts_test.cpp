@@ -161,6 +161,22 @@ void throughSource() {
 			  moreBack->scripts[0].blocks == base.scripts[0].blocks && moreBack->scripts[0].lists == base.scripts[0].lists && moreBack->scripts[0].places == base.scripts[0].places &&
 			  moreBack->scripts[2].blocks.size() == 1,
 		  "a new script like another, named by its own symbol: " + (growing.all().empty() ? std::string() : growing.all().front().text));
+	// A call that the base did not make gets a link, so that the game knows it: one more in the caller's table, after its lists.
+	std::string calling = grown;
+	calling.insert(calling.find("\t\top 0x99 flags 3"), "\t\tcall fresh\n");
+	const auto own = calling.find("\tsymbols [#11111111 second_one #33333333]");
+	calling.insert(own + std::string_view("\tsymbols [#11111111 second_one #33333333").size(), " fresh");
+	dsl::Messages linking;
+	const auto linked = dsl::compile(dsl::read("made.mission", calling, linking), base, linking);
+	const auto linkedBack = linked ? dsl::readZanm(dsl::writeZanm(*linked)) : std::unexpected(dsl::ZanmError{"not compiled"});
+	if (linkedBack) {
+		const auto &script = linkedBack->scripts[0];
+		const std::size_t links = std::to_integer<std::size_t>(script.record[0x3F]), at = script.places.at(0x58) - 2 * script.symbols.size();
+		check(links == 1 && at + 12 == script.lists.size() && std::to_integer<int>(script.lists[at]) == 3 && std::to_integer<int>(script.lists[at + 1]) == 0,
+			  "a call to a new script gets a link in its caller: " + std::to_string(links));
+	} else {
+		check(false, "a call to a new script compiles: " + (linking.all().empty() ? std::string() : linking.all().front().text));
+	}
 	for (const auto &[what, like] : {std::pair{"a new script like one that is not", "\nscript other like @5 {\n\tsymbols [#11111111]\n}\n"},
 									 std::pair{"a new script whose name is none of its symbols", "\nscript other like @0 {\n\tsymbols [#11111111]\n}\n"}}) {
 		dsl::Messages wrong;

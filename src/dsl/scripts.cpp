@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 #include "formats/names.h"
 
@@ -82,6 +83,11 @@ constexpr std::uint16_t kAsk = 0x44, kTimer = 0x3E, kState = 0x9A;
 constexpr std::uint16_t kRotate = 0x19, kTracks = 0x1D;
 constexpr std::uint32_t kRelative = 0x61, kOwnTarget = 0xFA, kPart = 0xF00000;
 constexpr std::size_t kRotateWords = 15, kPartWords = 15;
+// A script's links (docs/re/story.md, A call goes by the caller's links): as many as the byte at 3F of its record, at the place in 58, 12
+// bytes each, the number of one of its symbols, a kind, then zeros. A call (32) or a stop (33) of a script does something only where
+// the caller has a link of kind 0 to that symbol, as the game takes them when it loads the entry.
+constexpr std::uint32_t kLinksAt = 0x58;
+constexpr std::size_t kLinkCount = 0x3F, kLink = 12;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -130,6 +136,70 @@ template <typename Table>
 std::optional<std::uint32_t> valueOf(const Table &table, std::string_view word) {
 	const auto found = std::ranges::find(table, word, &Table::value_type::second);
 	return found != table.end() ? std::optional(found->first) : std::nullopt;
+}
+
+// The symbols, by their numbers in the script, that its calls and stops of scripts name.
+void namedScripts(const std::vector<Command> &commands, std::set<std::uint32_t> &out) {
+	for (const Command &command : commands) {
+		if (command.number == 0x32 && !command.words.empty()) {
+			out.insert(command.words[0] >> 24);
+		} else if (command.number == 0x33 && command.words.size() == 1) {
+			out.insert(command.words[0]);
+		}
+		if (command.conditions) {
+			namedScripts(*command.conditions, out);
+		}
+	}
+}
+
+std::set<std::uint32_t> namedScripts(const Script &script) {
+	std::set<std::uint32_t> out;
+	for (const Block &block : script.blocks) {
+		namedScripts(block.commands, out);
+	}
+	return out;
+}
+
+// Gives the script a link of kind 0 to each symbol in wanted that it has none to: its table, grown, at the end of its lists.
+// An error if it would be too long.
+std::optional<std::string> link(Script &script, const std::set<std::uint32_t> &wanted) {
+	const std::size_t symbols = 2 * script.symbols.size();
+	const auto table = script.places.find(kLinksAt);
+	const std::size_t count = script.record.size() > kLinkCount ? std::to_integer<std::size_t>(script.record[kLinkCount]) : 0;
+	std::vector<std::byte> links;
+	if (count != 0) {
+		if (table == script.places.end() || table->second < symbols || table->second - symbols + kLink * count > script.lists.size()) {
+			return "its links are not in its lists";
+		}
+		const auto from = script.lists.begin() + static_cast<std::ptrdiff_t>(table->second - symbols);
+		links.assign(from, from + static_cast<std::ptrdiff_t>(kLink * count));
+	}
+	std::vector<std::uint32_t> missing;
+	for (const std::uint32_t symbol : wanted) {
+		bool found = false;
+		for (std::size_t i = 0; i < count; ++i) {
+			found = found || (std::to_integer<std::uint32_t>(links[kLink * i]) == symbol && std::to_integer<std::uint32_t>(links[kLink * i + 1]) == 0);
+		}
+		if (!found) {
+			missing.push_back(symbol);
+		}
+	}
+	if (missing.empty()) {
+		return std::nullopt;
+	}
+	if (count + missing.size() > 0xFF || script.record.size() <= kLinkCount || std::ranges::any_of(missing, [](std::uint32_t symbol) { return symbol > 0xFF; })) {
+		return "too many links, or a symbol beyond the 256th";
+	}
+	for (const std::uint32_t symbol : missing) {
+		std::vector<std::byte> one(kLink, std::byte{0});
+		one[0] = static_cast<std::byte>(symbol);
+		links.insert(links.end(), one.begin(), one.end());
+	}
+	// The table goes after the lists as they were; what was there before stays, and nothing points into it.
+	script.places[kLinksAt] = static_cast<std::uint32_t>(symbols + script.lists.size());
+	script.lists.insert(script.lists.end(), links.begin(), links.end());
+	script.record[kLinkCount] = static_cast<std::byte>(count + missing.size());
+	return std::nullopt;
 }
 
 // As few digits as read back to the same float, without an exponent, which the language has no way to write.
@@ -842,6 +912,20 @@ public:
 				continue;
 			}
 			messages_.error(form.place, "not a part of a source of scripts");
+		}
+		// Calls and stops that the base's script did not make get their links, so that the game knows them; those it made stay as they
+		// are, also the few without a link on the disc.
+		for (std::size_t i = 0; i < out.scripts.size(); ++i) {
+			const auto before = i < base.scripts.size() ? namedScripts(base.scripts[i]) : std::set<std::uint32_t>{};
+			std::set<std::uint32_t> added;
+			for (const std::uint32_t symbol : namedScripts(out.scripts[i])) {
+				if (!before.contains(symbol)) {
+					added.insert(symbol);
+				}
+			}
+			if (const auto wrong = added.empty() ? std::nullopt : link(out.scripts[i], added)) {
+				messages_.error({}, "script @" + std::to_string(i) + ": " + *wrong);
+			}
 		}
 		if (!listed || scripts != base.scripts.size()) {
 			messages_.error({}, "a source of scripts has the entry's symbols and all its scripts");
