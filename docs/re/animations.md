@@ -117,6 +117,14 @@ one it fades from at 10, its rotation at 20 and the one it fades from at 30 (con
 
 Not watched: when the game changes, for other characters and other actions, and what the fields 40 to 54 say.
 
+## A launcher in the hands
+
+| Finding | Confidence |
+|---|---|
+| With an AT-4 in the hands, standing still is clip 176 and crouching 175; it is 175 as soon as it is chosen, crouching. Going with it is not one of the clips (a blend). Holding the stance button did not lay the player down with it | one-off, the first mission, a state of ours with an AT-4 bought |
+| Played by the engine on the player's skeleton, 176 leaves nothing to be seen (in a picture of ours); why was not looked into | one-off |
+| Where the launcher is while the rifle is in the hands, and the rifle while the launcher is, was not looked at | not known |
+
 ## Beside someone armed
 
 Eighth mission, three people, the list of the clips (200 of an object) and the places every 0.03 s after Square; script not kept (one-off).
