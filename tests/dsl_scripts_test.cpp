@@ -328,6 +328,8 @@ void scriptWords() {
 		{0x9A, 0, {0, 0x8, 0, 0, 0, 5}, std::nullopt},
 		{0x19, 1, {0x00FA0061, 0, 0, 0, 0, 0, f(1.0F), 0, f(-0.5F), 0, f(0.5F), 0, f(0.2F), 0, 0}, std::nullopt},
 		particlesTracks(),
+		{0x24, 2, std::vector<std::uint32_t>(7, 0), std::nullopt},
+		{0x40, 0, {0x00010103, 0x0201, f(-1.0F), 9, f(1.0F), f(2.0F), f(3.0F), f(-0.0F), 0, f(-1.0F)}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -349,7 +351,8 @@ void scriptWords() {
 										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n", "\t\talign 2\n", "\t\t\tloop forever\n\t\t\tbreak\n",
 										"\t\t\tbegin\n\t\t\tfalse\n\t\t\tend\n", "\t\thide mark \"Mark1\" room 6\n", "\t\tplace object 0x02F9 at (1, 2, 3) form 64\n", "\t\task beta with [0x00000007 0x00000008]\n",
 										"\t\ttimer 2 for 10s with [0x00000001]\n", "\t\tset state 0x00030000 of gamma zeros 3\n", "\t\tset state 0x00000008 of nobody with [0x00000000 0x00000005]\n",
-										"\t\trotate this from (0, 0, 0, 1) to (0, -0.5, 0, 0.5) in 0.2s relative\n", "\t\tfollow tracks [(3, object 1), (4, object 0)]\n"}) {
+										"\t\trotate this from (0, 0, 0, 1) to (0, -0.5, 0, 0.5) in 0.2s relative\n", "\t\tfollow tracks [(3, object 1), (4, object 0)]\n", "\t\tblur\n",
+										"\t\tfire beta from object 1 at object 2 toward (-0, 0, -1) value -1 plus (1, 2, 3) around self bits 0x00000100 with [0x00000009]\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;

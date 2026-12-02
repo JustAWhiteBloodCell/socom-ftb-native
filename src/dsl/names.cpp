@@ -10,18 +10,19 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"_", "action", "active", "after", "again", "align", "along", "ambient", "and", "animate", "anyhow", "area", "areas", "as", "ask", "at", "base",
-	"begin", "bits", "bonus", "bottom", "box", "break", "by", "bytes", "call", "called", "capture", "card", "carries", "cells", "chance", "character",
-	"civilian", "collect", "color", "colors", "comment", "concealment", "copy", "demolish", "destroy", "doable", "earns", "effect", "eliminate", "else",
-	"elseif", "end", "every", "facing", "false", "far", "first", "flags", "fog", "follow", "follows", "for", "forever", "form", "from", "game", "gear",
-	"go", "ground", "group", "groups", "has", "head", "height", "hide", "hold", "if", "in", "in_region", "include", "items", "kill", "kind", "light",
-	"like", "lineup", "list", "loop", "main", "map", "mark", "marker", "message", "mission", "mode", "model", "mounts", "name", "names", "near",
-	"needs", "nobody", "node", "not", "note", "object", "objective", "objectives", "of", "on", "one", "op", "or", "out", "own", "param", "particles",
-	"photograph", "pick", "pin", "place", "player", "plus", "points", "primary", "put", "rank", "raw", "reach", "record", "region", "regions",
-	"relative", "release", "rest", "restrain", "room", "rotate", "say", "script", "secondary", "section", "sees", "self", "sequence", "set", "settings",
-	"show", "size", "sizes", "socom", "sound", "speed", "start", "starts", "state", "stop", "strings", "symbols", "tag", "tail", "task", "tasks",
-	"team", "teammate", "text", "textures", "then", "this", "timer", "times", "title", "to", "top", "toward", "tracks", "tree", "turn", "type", "until",
-	"unusual", "up", "variable", "wait", "way", "wears", "while", "with", "words", "worth", "x", "zeros",
+	"_", "action", "active", "after", "again", "align", "along", "ambient", "and", "animate", "anyhow", "area", "areas", "around", "as", "ask", "at",
+	"base", "begin", "bits", "blur", "bonus", "bottom", "box", "break", "by", "bytes", "call", "called", "capture", "card", "carries", "cells",
+	"chance", "character", "civilian", "collect", "color", "colors", "comment", "concealment", "copy", "demolish", "destroy", "doable", "earns",
+	"effect", "eliminate", "else", "elseif", "end", "every", "facing", "false", "far", "fire", "first", "flags", "fog", "follow", "follows", "for",
+	"forever", "form", "from", "game", "gear", "go", "ground", "group", "groups", "has", "head", "height", "hide", "hold", "if", "in", "in_region",
+	"include", "items", "kill", "kind", "light", "like", "lineup", "list", "loop", "main", "map", "mark", "marker", "message", "mission", "mode",
+	"model", "mounts", "name", "names", "near", "needs", "nobody", "node", "not", "note", "object", "objective", "objectives", "of", "on", "one", "op",
+	"or", "out", "own", "param", "particles", "photograph", "pick", "pin", "place", "player", "plus", "points", "primary", "put", "rank", "raw",
+	"reach", "record", "region", "regions", "relative", "release", "rest", "restrain", "room", "rotate", "say", "script", "secondary", "section",
+	"sees", "self", "sequence", "set", "settings", "show", "size", "sizes", "socom", "sound", "speed", "start", "starts", "state", "stop", "strings",
+	"symbols", "tag", "tail", "task", "tasks", "team", "teammate", "text", "textures", "then", "this", "timer", "times", "title", "to", "top", "toward",
+	"tracks", "tree", "turn", "type", "until", "unusual", "up", "value", "variable", "wait", "way", "wears", "while", "with", "words", "worth", "x",
+	"zeros",
 };
 
 // Forms whose words say where a source comes from, and are no names.

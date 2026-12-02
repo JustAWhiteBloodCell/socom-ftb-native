@@ -84,13 +84,14 @@ public:
 	}
 
 private:
-	// A minus is a sign where a value is expected, which is after a symbol other than a closing one, and not after a word or number.
+	// A minus is a sign where a value is expected: after a word or a symbol other than a closing one, and not after a number. The language
+	// has no minus between values (value -1).
 	static bool numberMayFollow(const std::vector<Token> &before) {
 		if (before.empty()) {
 			return true;
 		}
 		const Token &last = before.back();
-		return last.kind == Token::Kind::Line || (last.kind == Token::Kind::Symbol && last.text != ")" && last.text != "]");
+		return last.kind == Token::Kind::Line || last.kind == Token::Kind::Word || (last.kind == Token::Kind::Symbol && last.text != ")" && last.text != "]");
 	}
 
 	Place here() const { return {file_, line_, column_}; }

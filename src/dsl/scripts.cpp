@@ -88,6 +88,12 @@ constexpr std::size_t kRotateWords = 15, kPartWords = 15;
 // the caller has a link of kind 0 to that symbol, as the game takes them when it loads the entry.
 constexpr std::uint32_t kLinksAt = 0x58;
 constexpr std::size_t kLinkCount = 0x3F, kLink = 12;
+// BLUR3D (24, docs/re/effects.md): seven operands; all zeros set nothing, as all on the disc are. FIRE_WEAPON (40, effects.md, read in
+// the game's handler): flags in the low byte of operand 0 (1 adds operands 4 to 6 to where it is fired from, 2 the place of whom the
+// script runs for) and the symbol that names the weapon in its third byte; in operand 1 the object it is fired from and, in the second
+// byte, the one at; a float in 2 for what is fired; 3 not read; 7 to 9 an offset from the target, or the way it is fired.
+constexpr std::uint16_t kBlur = 0x24, kFire = 0x40;
+constexpr std::uint32_t kFirePlus = 0x1, kFireAroundSelf = 0x2;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -502,6 +508,31 @@ private:
 			}
 			return text + " speed " + *speed + ((flags & kGoNear) != 0 ? " near" : "") + ((flags & kGoPut) != 0 ? " put" : "") + (rest != 0 ? " bits 0x" + hex(rest, 8) : "");
 		}
+		case kFire: {
+			if (w.size() != 10 || (w[1] >> 16) != 0) {
+				return std::nullopt;
+			}
+			const auto weapon = symbolName((w[0] >> 16) & 0xFF);
+			std::array<std::optional<std::string>, 7> f{shortest(w[2]), shortest(w[4]), shortest(w[5]), shortest(w[6]), shortest(w[7]), shortest(w[8]), shortest(w[9])};
+			if (!weapon || std::ranges::any_of(f, [](const auto &x) { return !x.has_value(); }) || ((w[0] & kFirePlus) == 0 && (w[4] != 0 || w[5] != 0 || w[6] != 0))) {
+				return std::nullopt;
+			}
+			std::string text = "fire " + *weapon + " from object " + std::to_string(w[1] & 0xFF);
+			if (((w[1] >> 8) & 0xFF) != 0) {
+				text += " at object " + std::to_string((w[1] >> 8) & 0xFF);
+			}
+			text += " toward (" + *f[4] + ", " + *f[5] + ", " + *f[6] + ") value " + *f[0];
+			if ((w[0] & kFirePlus) != 0) {
+				text += " plus (" + *f[1] + ", " + *f[2] + ", " + *f[3] + ")";
+			}
+			if ((w[0] & kFireAroundSelf) != 0) {
+				text += " around self";
+			}
+			if (const std::uint32_t rest = w[0] & ~(0x00FF0000u | kFirePlus | kFireAroundSelf); rest != 0) {
+				text += " bits 0x" + hex(rest, 8);
+			}
+			return text + (w[3] != 0 ? with(std::span(w).subspan(3, 1)) : "");
+		}
 		case kSay: {
 			const std::uint32_t twice = (w[1] >> 8) & 0xFF;
 			// The lines end with a half word of zero.
@@ -579,6 +610,7 @@ private:
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kBlur: return plain && w.size() == 7 && std::ranges::all_of(w, [](std::uint32_t x) { return x == 0; }) ? std::optional(std::string("blur")) : std::nullopt;
 		case kTracks: {
 			if (command.flags != 0 || command.conditions || w.empty() || w.size() != 1 + kPartWords * w[0]) {
 				return std::nullopt;
@@ -1406,6 +1438,64 @@ private:
 				command.words.insert(command.words.end(), words.begin(), words.end());
 			}
 			out.push_back(std::move(command));
+			return true;
+		}
+		// blur
+		if (items.size() == 1 && items[0].is("blur")) {
+			out.push_back({kBlur, kStructure, std::vector<std::uint32_t>(7, 0), std::nullopt});
+			return true;
+		}
+		// fire WEAPON from object N [at object M] toward (X, Y, Z) value V [plus (X, Y, Z)] [around self] [bits B] [with [W]]
+		if (items[0].is("fire") && items.size() >= 9) {
+			std::size_t end = items.size();
+			const auto more = withWords(items, end);
+			std::vector<std::uint32_t> w(10, 0);
+			w[0] = (symbolNumber(items[1]) & 0xFF) << 16;
+			std::size_t next = 2;
+			const auto three = [&](const Item &item, std::size_t first) {
+				if (item.kind != Item::Kind::Tuple || item.elements.size() != 3 || std::ranges::any_of(item.elements, [](const auto &e) { return e.size() != 1; })) {
+					messages_.error(item.place, "three numbers, as (0, 0, -1)");
+					return;
+				}
+				for (std::size_t i = 0; i < 3; ++i) {
+					w[first + i] = real(item.elements[i][0]).value_or(0);
+				}
+			};
+			if (!(items[next].is("from") && items[next + 1].is("object"))) {
+				messages_.error(items[0].place, "fire WEAPON from object N toward (X, Y, Z) value V");
+				return true;
+			}
+			w[1] = number(items[next + 2], 0xFF).value_or(0);
+			next += 3;
+			if (next + 2 < end && items[next].is("at") && items[next + 1].is("object")) {
+				w[1] |= number(items[next + 2], 0xFF).value_or(0) << 8;
+				next += 3;
+			}
+			if (next + 3 >= end || !items[next].is("toward") || !items[next + 2].is("value")) {
+				messages_.error(items[0].place, "fire WEAPON from object N toward (X, Y, Z) value V");
+				return true;
+			}
+			three(items[next + 1], 7);
+			w[2] = real(items[next + 3]).value_or(0);
+			next += 4;
+			while (next < end) {
+				if (next + 1 < end && items[next].is("plus")) {
+					w[0] |= kFirePlus;
+					three(items[next + 1], 4);
+					next += 2;
+				} else if (next + 1 < end && items[next].is("around") && items[next + 1].is("self")) {
+					w[0] |= kFireAroundSelf;
+					next += 2;
+				} else if (next + 1 < end && items[next].is("bits")) {
+					w[0] |= number(items[next + 1]).value_or(0) & ~(0x00FF0000u | kFirePlus | kFireAroundSelf);
+					next += 2;
+				} else {
+					messages_.error(items[next].place, "then plus (X, Y, Z), around self, bits B, or with [W]");
+					return true;
+				}
+			}
+			w[3] = more.empty() ? 0 : more[0];
+			out.push_back({kFire, 0, w, std::nullopt});
 			return true;
 		}
 		// ask NAME [with [...]]
