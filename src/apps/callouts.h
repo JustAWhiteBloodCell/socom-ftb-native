@@ -44,6 +44,7 @@ private:
 	std::array<std::optional<std::uint64_t>, std::tuple_size_v<decltype(Voice::sounds)>> said_;  // in which step
 	std::vector<Known> known_;
 	std::vector<std::uint32_t> shouted_;  // groups of those who have told of the player's side
+	sim::Act acting_ = sim::Act::None;  // the player's, in the step before
 	std::uint64_t steps_ = 0;
 	std::size_t next_ = 0;
 	std::uint32_t random_ = 1;

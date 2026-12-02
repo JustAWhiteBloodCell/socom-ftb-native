@@ -289,6 +289,10 @@ void testCallouts() {
 	check(answer && answer->name == 100 + Voice::kReplyMove && answer->at == mate.position, "goes there");
 	check(s.ordered(state, kMate, sim::Order::Cover).has_value() && !s.ordered(state, kMate, sim::Order::HoldFire) && !s.ordered(state, 0, sim::Order::MoveTo), "other orders, and nobody");
 	check(wait(1) == Names{100 + Voice::kHealed}, "the teammate too, back on their feet");
+	state.player.acting = sim::Act::Restrain;
+	state.player.actingOn = 1;
+	check(wait(1) == Names{200 + Voice::kRestrained} && wait(5).empty(), "who is restrained says so, once");
+	state.player.acting = sim::Act::None;
 	// Sent somewhere, there.
 	state.people[0].mind.sent = true;
 	state.people[0].mind.place = {500, 500};

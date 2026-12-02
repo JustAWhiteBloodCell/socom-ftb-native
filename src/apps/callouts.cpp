@@ -118,6 +118,11 @@ std::vector<Callouts::Said> Callouts::heard(const sim::Ground &ground, const sim
 		before.alarmed = alarmed;
 		before.startled = startled;
 	}
+	// Who the player begins to restrain says so.
+	if (state.player.acting == sim::Act::Restrain && acting_ != sim::Act::Restrain && state.player.actingOn < state.people.size()) {
+		say(state.people[state.player.actingOn], Voice::kRestrained, 1, out);
+	}
+	acting_ = state.player.acting;
 	if (!there) {
 		return out;
 	}
@@ -166,6 +171,7 @@ void Callouts::clear() {
 	known_.clear();
 	shouted_.clear();
 	said_ = {};
+	acting_ = sim::Act::None;
 }
 
 }  // namespace socom::apps
