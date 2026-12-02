@@ -256,13 +256,13 @@ void testBuying() {
 // A supply drop's armory: the player's loadout, changed only to what costs nothing, and what the movie is told.
 void testDrop() {
 	const assets::Armory armory = stock();
-	const auto texts = formats::Texts::parse(built::texts({{0xA0 + kRifle, "RIFLE"}, {0xA0 + kDear, "DEAR"}, {0xA0 + kFamed, "FAMED"}}));
+	const auto texts = formats::Texts::parse(built::texts({{0xA0 + kRifle, "RIFLE"}, {0xA0 + kDear, "DEAR"}, {0xA0 + kFamed, "FAMED"}, {0x736624D4, "NEEDED"}}));
 	if (!texts) {
 		return check(false, "texts");
 	}
 	apps::DropPage page(armory, *texts, {given(), 270, 200, "FINE", {}});
 	const auto text = [&](std::string_view name) { const auto got = page.get(name); return got ? ui::toText(*got) : std::string("none"); };
-	check(text("armory_primaryWeaponName") == "RIFLE" && text("game_playerCE") == "270" && text("game_playerLI") == "FINE" && text("armory_type") == "3", "what is shown");
+	check(text("armory_primaryWeaponName") == "RIFLE" && text("game_playerCE") == "270" && text("game_playerLI") == "FINE" && text("armory_type") == "3" && text("armory_requiredString") == "NEEDED", "what is shown");
 	check(text("valve_UiCharSet") == "1" && text("valve_Other") == "0" && text("other") == "none", "the player's, and kept");
 	const auto go = [&](double way) {
 		page.set("valve_ArmorySelIdx", 1.0);

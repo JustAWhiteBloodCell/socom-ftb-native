@@ -1,5 +1,7 @@
 #include "drop_page.h"
 
+#include <array>
+#include <string_view>
 #include <utility>
 
 #include "armory.h"
@@ -16,6 +18,12 @@ DropPage::DropPage(const assets::Armory &armory, const formats::Texts &texts, Ke
 	constexpr double kInMission = 3;  // armory_type_sp_ingame
 	values_ = {{"armory_type", kInMission}, {"armory_type_sp_ui", 1.0}, {"armory_type_mp_ui", 2.0}, {"armory_type_sp_ingame", kInMission}, {"armory_type_mp_ingame", 4.0},
 			   {"game_playerCE", static_cast<double>(kept_.equity)}, {"game_playerLI", kept_.influenceWord}};
+	// Texts of the armory's own, as the lobby has them; its code compares with them.
+	constexpr std::array<std::pair<std::string_view, std::uint32_t>, 4> kTexts{
+		{{"armory_lockedString", 0x23094FAC}, {"armory_requiredString", 0x736624D4}, {"armory_itemBuyPromptString", 0xD4BD1E86}, {"armory_itemInsufficientCEString", 0x3A436F31}}};
+	for (const auto &[name, text] : kTexts) {
+		values_.insert_or_assign(std::string(name), std::string(texts_.find(text).value_or(std::string_view{})));
+	}
 	// The player's, and kept as it is.
 	// The player's, kept as it is, and the part of the page that has the buttons, as the lobby's movie sets it.
 	variables_ = {{"valve_UiCharSet", 1.0}, {"valve_DoNotResetArmory", 1.0}, {"valve_ArmoryAvailable", 1.0}, {"valve_sectionFocus", 1.0}};
