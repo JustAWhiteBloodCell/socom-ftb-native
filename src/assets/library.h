@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -140,6 +141,8 @@ public:
 	[[nodiscard]] std::expected<std::vector<Pictured>, Error> pictured(const std::string &level, std::uint32_t text, std::span<const std::uint32_t> on);
 	// The same for one of its other characters, by the name of their type.
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
+	// One of its characters by their place in its CHAR entry, the player first, with these weapons and attachments in place of theirs (as a loadout has them).
+	[[nodiscard]] std::expected<Asset, Error> dressed(const std::string &level, std::size_t place, std::span<const std::uint32_t> items);
 	// The type of the player's teammate.
 	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level);
 	// Who is in a mission and what they can take, and what weapons do.

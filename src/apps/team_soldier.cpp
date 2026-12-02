@@ -44,16 +44,14 @@ std::optional<std::size_t> TeamSoldier::place(std::uint32_t who, std::size_t cha
 	return who - kPlayer;
 }
 
-void TeamSoldier::load(assets::Library &library, const std::string &level, std::uint32_t who, render::Renderer &renderer) {
+void TeamSoldier::load(assets::Library &library, const std::string &level, std::uint32_t who, std::span<const std::uint32_t> items, render::Renderer &renderer) {
 	*this = {};
 	loaded_ = true;
 	level_ = level;
 	who_ = who;
-	// The player as the mission dresses them; another by their type, the characters' order being the CHAR entry's.
+	items_.assign(items.begin(), items.end());
+	// The characters' order is the CHAR entry's.
 	const auto person = [&]() -> std::expected<assets::Asset, assets::Error> {
-		if (who == kPlayer) {
-			return library.player(level);
-		}
 		const auto arms = library.arms(level);
 		if (!arms) {
 			return std::unexpected(arms.error());
@@ -63,7 +61,7 @@ void TeamSoldier::load(assets::Library &library, const std::string &level, std::
 		if (!at) {
 			return std::unexpected(assets::Error{assets::ErrorCode::OutOfRange, level + ": no such character for the team screen"});
 		}
-		return library.person(level, types[*at].name);
+		return library.dressed(level, *at, items.empty() ? std::span<const std::uint32_t>(types[*at].items) : items);
 	};
 	auto asset = person();
 	if (!asset) {

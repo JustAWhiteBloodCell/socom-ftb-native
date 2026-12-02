@@ -152,6 +152,9 @@ void testBuying() {
 	program.call("armory_Confirm", "1");
 	check(program.get("game_playerCE") == ui::Value{20.0} && armoryText("primCost").empty() && armoryText("statusPrim").empty() && armoryText("currentItemCost") == "0", "bought");
 	check(program.items() == Names{kDear, kPistol, kMedkit, kBang, kSmoke, kEmpty, kEmpty, kEmpty}, "and taken along");
+	// What the team screen's soldier wears: the player's as chosen, the others' as the mission gives.
+	check(program.loadout(1) != nullptr && program.loadout(1)->items[0] == kDear, "the player wears what was bought");
+	check(program.loadout(2) != nullptr && program.loadout(2)->items[0] != kDear && program.loadout(5) == nullptr, "the others what they have");
 	program.call("armory_Confirm", "1");
 	check(program.get("game_playerCE") == ui::Value{20.0}, "once");
 	go(1, 5, 1);

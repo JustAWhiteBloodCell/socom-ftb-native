@@ -77,7 +77,8 @@ turn: it plays a clip. The only clip in use on that screen is number 2, which fo
 With the teammate's entries chosen (Cross into the list, then down) the movie 0xE43267D2 sets `valve_UiCharSet` to theirs, 2 more than `valve_gv_Sidekick`, calls
 `armory_UpdateArmory` and `teamsummary_RenderBuddy`, and the teammate is drawn in the player's place, with the same root and projection; back on the player it sets 1 and
 calls `teamsummary_RenderPlayer` (calls static, from the movie; the place one-off, `.harness` probe, and the teammate seen in its picture).
-The engine draws so whom `valve_UiCharSet` names, 1 to 4, of the mission's characters in their order, dressed as the mission gives them, playing clip 2, while that variable is 1;
+A primary bought in the armory is in the player's hands there afterwards (one-off: SFCR-HW in place of M16A2, pictures of a `.harness` probe).
+The engine draws so whom `valve_UiCharSet` names, 1 to 4, of the mission's characters in their order, with what the armory shows for them (the player's as chosen), playing clip 2, while that variable is 1;
 not lit, nothing behind anything, half a turn about y so that its front faces the eye, which it does in a picture beside the game's (by eye, the player and the teammate).
 The screen for choosing another teammate (movie 0x78CEB8F4, `teamsummary_RenderBuddy1` to `3`) is not drawn.
 

@@ -339,6 +339,20 @@ std::expected<Asset, Error> Library::person(const std::string &level, std::uint3
 	return dress(level, *files, *all, *found);
 }
 
+std::expected<Asset, Error> Library::dressed(const std::string &level, std::size_t place, std::span<const std::uint32_t> items) {
+	const auto files = missionFiles(level);
+	const auto all = files ? characters(*files) : std::unexpected(files.error());
+	if (!all) {
+		return std::unexpected(all.error());
+	}
+	if (place >= all->types.size()) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, files->mission + ": no character in that place"});
+	}
+	formats::Characters::Type type = all->types[place];
+	type.items.assign(items.begin(), items.end());
+	return dress(level, *files, *all, type);
+}
+
 std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std::string &level, std::uint32_t text) {
 	const auto files = missionFiles(level);
 	const auto all = files ? characters(*files) : std::unexpected(files.error());

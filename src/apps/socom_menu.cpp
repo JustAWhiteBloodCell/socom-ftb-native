@@ -429,9 +429,12 @@ struct Pictures {
 			if (const auto mission = program.chosenMission()) {
 				if (const auto directory = assets::findMission(tree, *mission)) {
 					const std::string level = *directory + "SP.ZDB";
+					// Dressed as the armory shows them.
 					const auto one = static_cast<std::uint32_t>(who);
-					if (!soldier_.of(level, one)) {
-						soldier_.load(*library, level, one, renderer);
+					const assets::Loadout *has = program.loadout(one);
+					const std::span<const std::uint32_t> items = has == nullptr ? std::span<const std::uint32_t>{} : std::span<const std::uint32_t>(has->items);
+					if (!soldier_.of(level, one, items)) {
+						soldier_.load(*library, level, one, items, renderer);
 					}
 					return soldier_.draw(ui::toNumber(program.get("game_time").value_or(ui::Value{0.0})));
 				}

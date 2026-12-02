@@ -93,6 +93,8 @@ public:
 		bool operator==(const Shown &) const = default;
 	};
 	[[nodiscard]] std::optional<Shown> shown() const;
+	// What one of the team in the mission that is chosen has, from 1: the player's as chosen in the armory.
+	[[nodiscard]] const assets::Loadout *loadout(std::uint32_t who) const;
 	// The mission that is chosen, if one is.
 	[[nodiscard]] std::optional<std::uint32_t> chosenMission() const;
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
@@ -141,8 +143,6 @@ private:
 	// One more or less, if that is what was asked, and how many there are.
 	bool changeStrikes(std::uint32_t who);
 	void showLoadout(const assets::Loadout &has);
-	// Of one of the team in the mission that is chosen, from 1.
-	const assets::Loadout *loadout(std::uint32_t who) const;
 	// Of what is not bought.
 	std::uint32_t costOf(std::uint32_t name) const;
 	std::string textOf(std::uint32_t hash) const;

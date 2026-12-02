@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -22,8 +24,11 @@ public:
 	// Which of the mission's characters that is, of so many; none if no such one.
 	[[nodiscard]] static std::optional<std::size_t> place(std::uint32_t who, std::size_t characters);
 	// level: a file of the mission. Nothing is drawn if that one cannot be made.
-	void load(assets::Library &library, const std::string &level, std::uint32_t who, render::Renderer &renderer);
-	[[nodiscard]] bool of(const std::string &level, std::uint32_t who) const { return loaded_ && level_ == level && who_ == who; }
+	// items: what they have, as a loadout has it; none for what the mission gives them.
+	void load(assets::Library &library, const std::string &level, std::uint32_t who, std::span<const std::uint32_t> items, render::Renderer &renderer);
+	[[nodiscard]] bool of(const std::string &level, std::uint32_t who, std::span<const std::uint32_t> items) const {
+		return loaded_ && level_ == level && who_ == who && std::ranges::equal(items_, items);
+	}
 	// At so many seconds now: the clip goes on by what has passed since the last time.
 	[[nodiscard]] Screen::Models draw(double now);
 	// Before the renderer goes.
@@ -38,6 +43,7 @@ private:
 	bool loaded_ = false;
 	std::string level_;
 	std::uint32_t who_ = 0;
+	std::vector<std::uint32_t> items_;
 	std::optional<Character> character_;
 	std::vector<convert::Unposed> unposed_;
 	std::optional<Drawable> drawable_;
