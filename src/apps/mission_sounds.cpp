@@ -1,6 +1,7 @@
 #include "mission_sounds.h"
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 #include "formats/names.h"
@@ -201,7 +202,20 @@ std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground
 	return out;
 }
 
+MissionSounds::Change MissionSounds::ambience(const sim::Ground &ground, const sim::State &state) {
+	constexpr float kAbove = 1;
+	const sim::Vector &at = state.player.position;
+	const auto under = ground.support(at[0], at[2], at[1] + kAbove);
+	const std::size_t number = under ? under->ambience : 0;
+	const std::uint32_t loop = number > 0 && number < about_.ambience.size() ? about_.ambience[number] : 0;
+	if (loop == 0 || loop == ambience_) {
+		return {};
+	}
+	return {std::exchange(ambience_, loop), loop};
+}
+
 void MissionSounds::clear() {
+	ambience_ = 0;
 	player_ = {};
 	people_.clear();
 	grounded_ = true;

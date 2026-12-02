@@ -12,6 +12,7 @@ struct CollisionPolygon {
 	std::vector<std::array<float, 3>> corners;  // 3 to 8, in the world
 	std::uint32_t material = 0;
 	std::uint32_t below = 0;  // which of the nodes that were asked for it is of, or is below, by its hash; 0 is none
+	std::uint8_t ambience = 0;  // the record of the ambient palette that plays over it, or 0. docs/re/sound-list.md
 };
 
 // Reads the polygons of a level's nodes, those of nodes that stand for another one included. None if no part has a

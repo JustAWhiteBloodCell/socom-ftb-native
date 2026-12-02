@@ -112,7 +112,7 @@ private:
 			if (!spend(kPolygon + kCorner * count)) {
 				return std::unexpected(corrupt("polygons shared by nodes"));
 			}
-			CollisionPolygon out{{}, word >> 10 & 0x3F, below};
+			CollisionPolygon out{{}, word >> 10 & 0x3F, below, static_cast<std::uint8_t>(word >> 27)};
 			for (std::size_t i = 0; i < count; ++i) {
 				std::array<float, 3> own{}, placed{};
 				for (std::size_t k = 0; k < 3; ++k) {

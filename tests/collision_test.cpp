@@ -80,7 +80,7 @@ Bytes makeEntry() {
 	list(out, kBelow + 0x60, kLists + 20, 1);
 	put(out, kB + 0x88, kPrototype);
 	// A triangle of material 12, and four corners of material 63 with other bits set around them.
-	put(out, kFirst + 0xC, 3 << 2 | 12 << 10);
+	put(out, kFirst + 0xC, 3 << 2 | 12 << 10 | 5u << 27);
 	put(out, kFirst + 0x14, kFirst + 0x20);
 	put(out, kSecond + 0xC, 0xFFFF0003 | 4 << 2 | 63 << 10);
 	put(out, kSecond + 0x14, kSecond + 0x20);
@@ -102,6 +102,7 @@ void testRead() {
 	}
 	using Corner = std::array<float, 3>;
 	const auto &a = (*polygons)[0], &b = (*polygons)[1];
+	check(a.ambience == 5 && b.ambience == 31, "the record of the ambient palette, in the top five bits");
 	check(a.material == 12 && a.corners == std::vector<Corner>{{10, 1000, 0}, {11, 1002, 3}, {14, 1005, 6}}, "a node's polygon");
 	// 3 along the prototype's x, which B turns to z. Its z turns to -x.
 	check(b.material == 63 && b.corners == std::vector<Corner>{{20, 1000, 3}, {20, 1000, 4}, {19, 1000, 4}, {19, 1000, 3}}, "a prototype's polygon");

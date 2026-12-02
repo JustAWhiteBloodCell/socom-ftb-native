@@ -26,7 +26,7 @@ between list and polygons look like another (`guess`).
 |---|---|---|
 | 00 | Class marker, one value | likely |
 | 04, 08 | Unknown; 04 looks like a set of bits, 08 may say which word of it | unknown |
-| 0C | Bits 2 to 9: number of corners, 3 to 8. Bits 10 to 15: material. Rest unknown | corners confirmed |
+| 0C | Bits 2 to 9: number of corners, 3 to 8. Bits 10 to 15: material. Bits 27 to 31: the record of the ambient palette that plays over it, 0 for none ([sound-list.md](sound-list.md)). Rest unknown | corners confirmed; the palette's bits confirmed |
 | 10 | Unknown; a bit is set at run time | unknown |
 | 14 | Offset of the corners: the next multiple of 16 after offset 18 of the polygon | confirmed |
 

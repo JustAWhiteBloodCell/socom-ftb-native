@@ -64,7 +64,7 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 	for (const formats::CollisionPolygon &polygon : polygons) {
 		// Some are not flat, so each is taken as triangles.
 		for (std::size_t i = 2; i < polygon.corners.size(); ++i) {
-			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material, polygon.below};
+			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material, polygon.below, false, polygon.ambience};
 			const auto &c = triangle.corners;
 			triangle.normal = cross(sub(c[1], c[0]), sub(c[2], c[0]));
 			const float length = std::sqrt(dot(triangle.normal, triangle.normal));
@@ -203,7 +203,7 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 			if (feet > highest || (found && (feet < found->feet - kSame || (feet < found->feet + kSame && (found->face || !face))))) {
 				return;
 			}
-			found = Support{feet, {(x - point[0]) / r, (y - point[1]) / r, (z - point[2]) / r}, face};
+			found = Support{feet, {(x - point[0]) / r, (y - point[1]) / r, (z - point[2]) / r}, face, triangle.ambience};
 		};
 		const auto &c = triangle.corners;
 		const Vector &n = triangle.normal;

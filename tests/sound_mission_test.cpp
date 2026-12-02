@@ -322,6 +322,33 @@ void testCallouts() {
 }
 
 // A track, then silence; silence, then a track; and what has none.
+void testAmbience() {
+	// Three floors side by side: of record 1, of none, of record 2.
+	std::vector<formats::CollisionPolygon> floors = {floorOf(-300, -100, 0), floorOf(-100, 100, 0), floorOf(100, 300, 0)};
+	floors[0].ambience = 1;
+	floors[2].ambience = 2;
+	const sim::Ground ground(floors);
+	assets::Library::Sounds about;
+	about.ambience = {0, 701, 702};
+	MissionSounds s(about, {}, {});
+	sim::State state;
+	const auto at = [&](float x) {
+		state.player.position = {x, 0, 0};
+		return s.ambience(ground, state);
+	};
+	using Change = MissionSounds::Change;
+	check(at(-200) == Change{0, 701} && at(-150) == Change{}, "the loop of the floor, once");
+	check(at(0) == Change{}, "a floor of none keeps it");
+	check(at(200) == Change{701, 702}, "another ends it");
+	check(at(1000) == Change{}, "nor does nothing under the feet");
+	s.clear();
+	check(at(200) == Change{0, 702}, "begun again after loading");
+	about.ambience = {};
+	MissionSounds none(about, {}, {});
+	state.player.position = {200, 0, 0};
+	check(none.ambience(ground, state) == Change{}, "without a palette, nothing");
+}
+
 void testMusic() {
 	using Sequence = apps::MissionMusic::Sequence;
 	apps::MissionMusic m({Sequence{{0, 16}, {1, 0}}, Sequence{{0, 16}, {2, 0}}, Sequence{}, Sequence{{0, 5}}}, {Sequence{{3, 0}, {0, 30}}});
@@ -387,6 +414,7 @@ int main() {
 	testMoved();
 	testHurt();
 	testCallouts();
+	testAmbience();
 	testMusic();
 	if (failures == 0) {
 		std::puts("sound_mission: ok");

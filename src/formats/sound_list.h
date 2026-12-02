@@ -57,6 +57,10 @@ struct Music {
 // Of a BANK entry.
 [[nodiscard]] std::expected<Music, Error> parseMusic(std::span<const std::byte> bytes);
 
+// Of the APAL entry of GLOBAL.ZDB: the loop of each record of the ambient palette by its number, as polygons of levels name it, 0 for none.
+// docs/re/sound-list.md
+[[nodiscard]] std::expected<std::vector<std::uint32_t>, Error> parseAmbience(std::span<const std::byte> bytes);
+
 // What is heard on a material, by its place in a MATL entry. 0: nothing.
 struct StepSounds {
 	std::uint32_t run = 0, sneak = 0, crawl = 0, land = 0;

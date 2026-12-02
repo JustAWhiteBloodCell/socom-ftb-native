@@ -731,6 +731,16 @@ void testList() {
 	}
 	word(music, 0x10, 0xFFFFFFFF);
 	check(!formats::parseMusic(music), "too much of it");
+	// The ambient palette: a word, then records of 24 bytes.
+	Bytes palette(4 + 3 * 24 + 8);
+	word(palette, 4, 0);
+	word(palette, 4 + 24, 801);
+	word(palette, 4 + 48, 802);
+	const auto parsedPalette = formats::parseAmbience(palette);
+	check(parsedPalette && *parsedPalette == std::vector<std::uint32_t>{0, 801, 802}, "the ambient palette, whole records only");
+	check(!formats::parseAmbience(std::span(palette).first(27)) && formats::parseAmbience(std::span(palette).first(28)), "too short for one record");
+	Bytes big(4 + 40 * 24);
+	check(formats::parseAmbience(big)->size() == 32, "as many as five bits can name");
 	std::mt19937 random(9);
 	for (int i = 0; i < 4000; ++i) {
 		Bytes changed = good;

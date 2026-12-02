@@ -95,10 +95,14 @@ Static, read: no checker yet.
 | Those sounds are in the banks whose names begin with `A_` (the level's, as `A_P3A`, loaded as `P3A`), with the level's loops of its own (`~PLANE_BY`, `~ALARM`) and `~HEART_SLOW`, `_MED`, `_FAST` | read; the bank in RAM one-off |
 | No script names a sound of the palette; loops of a mission's own things (generators, waterfalls, a turbine) are named by its scripts | static, all ZDB files of the 14 missions |
 | **One record of the palette is on at a time**: in RAM the palette's fifth word holds an object of the loop that plays, and is 0 in the others. At the starts of all 14 missions one is on: the mountain's at the dam and the fort, the outdoor one at the twelve others | confirmed, `tools/harness/watch_sound_ambience.py`, 3 of 3 claims |
-| **It goes with the place**: at the dam the mountain's at 12 of 14 places, the warehouse's inside one building, the mountain's under another roof. So it is neither the level alone nor the grid's roof bit | confirmed for the change; what the zones are is unknown |
-| Nothing reads the palette while one walks or stands (two watches of 5 s and of 1.5 s at each of the airport's places): what is on is set elsewhere | one-off |
-| Bits of text of the level's authoring in VCOMMON files name `AmbientSoun(d)` and `ReverbDepth`, which suggests that zones are nodes or volumes with those attributes | read; not followed |
-| What the second hash is, and when the heartbeats play | unknown |
+| **It goes with the floor**: the record that is on is the one whose number the polygon under the player's feet has in the top five bits of its word 0C ([gameplay-collision.md](gameplay-collision.md)), counting the palette's records from its first word on: 1 is `~OUTDOOR_AMB`, 5 `~WRHSE_AMB`, 15 `~HANGAR_AMB`, 16 `~MOUNTAIN_AMB`. 13 of 13 places of the dam with a number, of two numbers | confirmed, `tools/harness/watch_sound_ambience.py`, 5 of 5 claims |
+| A floor of 0 keeps the loop that was on | one-off, a roofed place of the dam |
+| How it was found: watched writes to the palette in RAM as the player was put into a building; the code that writes asks, in each frame, an object of the player's surroundings for the number, which is read from that polygon | one-off |
+| Numbers in the levels' polygons (statically): the airport 1, 4 and 15; the dam 5, 11, 16 and 25; the fort 16 and 19; the mountain 1, 6 and 8 | static |
+| What the second hash is, what the float of a record does, and when the heartbeats play | unknown |
+
+In the engine the loop of the floor under the player plays where it comes from nowhere, as loud as its bank has it (ours), from the start and again after loading; another
+floor's ends it and begins its own, and a floor of 0 or one whose record has no sound keeps it.
 | Each level's parameters have `reverb` with `indoor` and `outdoor`, each `Depth` and `Seconds`, and `FoliageSound` = `.MOVING_THRU_FO` | read |
 | The game calls none of the PSP's sound library's voice functions in a mission (sceSasSetVoice, sceSasCore: no call in 20 s and in 2 s): it mixes its samples itself, so where one starts is not yet watched | one-off |
 

@@ -42,6 +42,7 @@ public:
 		float feet = 0;
 		Vector normal{};    // of what it touches
 		bool face = false;  // touches a face, not an edge or a corner
+		std::uint8_t ambience = 0;  // of what it rests on
 	};
 	// The highest place at x and z with feet no higher than that. Water is looked through, if there is anything below.
 	[[nodiscard]] std::optional<Support> support(float x, float z, float highest) const;
@@ -73,6 +74,7 @@ private:
 		std::uint32_t material;
 		std::uint32_t below = 0;
 		bool gone = false;
+		std::uint8_t ambience = 0;
 	};
 	using Cell = std::pair<std::int32_t, std::int32_t>;
 

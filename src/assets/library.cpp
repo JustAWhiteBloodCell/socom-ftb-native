@@ -468,7 +468,7 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 		return std::unexpected(files.error());
 	}
 	const auto banks = ofType(files->mission, "BANK"), weapons = ofType(files->global, "WEAP"), materials = ofType(files->global, "MATL");
-	const auto people = ofType(files->mission, "CHAR");
+	const auto people = ofType(files->mission, "CHAR"), palettes = ofType(files->global, "APAL");
 	if (!banks || !weapons || !materials || !people || banks->empty() || weapons->empty() || materials->empty() || people->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no banks of sounds, weapons, materials or characters"});
 	}
@@ -481,7 +481,12 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 	if (!names || !steps || !reloads || !voices || !types || !music) {
 		return std::unexpected(!names ? names.error() : !steps ? steps.error() : !reloads ? reloads.error() : !voices ? voices.error() : !types ? types.error() : music.error());
 	}
-	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name, std::move(*music)};
+	// Without a palette there is no ambience, and the rest is as it was.
+	auto ambience = palettes && !palettes->empty() ? formats::parseAmbience(palettes->front()) : std::expected<std::vector<std::uint32_t>, formats::Error>{};
+	if (!ambience) {
+		return std::unexpected(ambience.error());
+	}
+	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name, std::move(*music), std::move(*ambience)};
 }
 
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {

@@ -180,6 +180,19 @@ std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const st
 	return out;
 }
 
+std::expected<std::vector<std::uint32_t>, Error> parseAmbience(std::span<const std::byte> bytes) {
+	// A word, then records of 24 bytes whose first word is the sound; polygons have five bits for the number.
+	constexpr std::size_t kFirst = 4, kRecord = 24, kMost = 32;
+	if (bytes.size() < kFirst + kRecord) {
+		return std::unexpected(corrupt("the ambient palette is too short"));
+	}
+	std::vector<std::uint32_t> out;
+	for (std::size_t at = kFirst; at + kRecord <= bytes.size() && out.size() < kMost; at += kRecord) {
+		out.push_back(le32(bytes, at));
+	}
+	return out;
+}
+
 std::expected<Music, Error> parseMusic(std::span<const std::byte> bytes) {
 	constexpr std::size_t kOffset = 8, kEntry = 12, kMost = 16;
 	const std::size_t at = bytes.size() < kOffset + 4 ? bytes.size() : le32(bytes, kOffset);

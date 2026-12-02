@@ -489,6 +489,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 		for (const apps::MissionSounds::Sound &one : heard->moved(ground, state, own.weapon, thrown)) {
 			sounds->play(one.name, one.at, one.part);
 		}
+		if (const auto change = heard->ambience(ground, state); change.begins != 0) {
+			if (change.ends != 0) {
+				sounds->end(change.ends);
+			}
+			sounds->play(change.begins);
+		}
 		for (const apps::Callouts::Said &one : callouts->heard(ground, state, story.teammate)) {
 			sounds->say(one.name, one.at);
 		}

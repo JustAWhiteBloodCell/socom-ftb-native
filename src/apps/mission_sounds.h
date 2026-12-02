@@ -33,6 +33,13 @@ public:
 
 	// Since the step before: steps, landing, reloading, the player's pain and death, throwing, what is thrown, and planting. weapon: in the player's hands.
 	[[nodiscard]] std::vector<Sound> moved(const sim::Ground &ground, const sim::State &state, std::uint32_t weapon, std::span<const std::uint32_t> thrown = {});
+	// The ambient loop: of the palette's record that the polygon under the player's feet names; one of 0 keeps the one there was.
+	// What ends and what begins, if it changes. docs/re/sound-list.md
+	struct Change {
+		std::uint32_t ends = 0, begins = 0;
+		bool operator==(const Change &) const = default;
+	};
+	[[nodiscard]] Change ambience(const sim::Ground &ground, const sim::State &state);
 	// Forgets the step before, as of a state that is loaded.
 	void clear();
 
@@ -56,6 +63,7 @@ private:
 	std::uint32_t walk(Walker &walker, const sim::Ground &ground, const sim::Vector &feet, sim::Stance stance) const;
 
 	assets::Library::Sounds about_;
+	std::uint32_t ambience_ = 0;  // the loop that plays
 	assets::Library::Effects effects_;
 	std::map<std::uint32_t, std::vector<std::uint32_t>> scripts_;  // the sounds of those that effects name
 	Walker player_;
