@@ -658,6 +658,15 @@ const formats::Intel *MenuProgram::intel() const {
 	return out;
 }
 
+const formats::MissionCard *MenuProgram::storyAt(std::uint32_t place) const {
+	const auto there = map_.missions.find(place);
+	if (there == map_.missions.end() || worlds_.missions == nullptr) {
+		return nullptr;
+	}
+	const auto found = std::ranges::find(*worlds_.missions, there->second, &formats::MissionCard::mission);
+	return found == worlds_.missions->end() ? nullptr : &*found;
+}
+
 std::optional<MenuProgram::Offered> MenuProgram::offered() const {
 	constexpr std::uint32_t kAgain = 2;
 	const auto there = map_.missions.find(chosen());
@@ -690,9 +699,8 @@ std::optional<ui::Value> MenuProgram::getInfo(std::string_view what) const {
 			name = name.empty() ? textOf(made->offer->told[i].title) : name;
 			told += (told.empty() ? "-" : "\n-") + textOf(made->offer->told[i].description);
 		}
-		const auto cards = worlds_.missions == nullptr ? std::span<const formats::MissionCard>{} : std::span(*worlds_.missions);
-		const auto story = std::ranges::find(cards, map_.missions.at(chosen()), &formats::MissionCard::mission);
-		const std::string terrain = story != cards.end() ? textOf(story->terrain) : std::string();
+		const formats::MissionCard *story = storyAt(chosen());
+		const std::string terrain = story != nullptr ? textOf(story->terrain) : std::string();
 		const std::string out = what == "Name" ? name : what == "Description" || what == "LongDescription" ? told : what == "Terrain" ? terrain : std::string();
 		return out.empty() ? std::nullopt : std::optional(ui::Value{out});
 	}
@@ -881,7 +889,8 @@ bool MenuProgram::callInfo(std::string_view command, std::string_view argument) 
 		return true;
 	}
 	const bool map = command == "MissionInfo_SetMapTexture";
-	const formats::MissionCard *mission = card();
+	// A mission made up where one was won has the picture of the story's mission there. docs/re/ui-missions.md
+	const formats::MissionCard *mission = card() != nullptr || !map || !offered() ? card() : storyAt(chosen());
 	if ((!map && command != "MissionInfo_SetIntelTexture") || mission == nullptr) {
 		return false;
 	}

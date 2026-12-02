@@ -381,6 +381,8 @@ void testMap() {
 	offering.call("OpsMap_SetMission", "One 0");
 	const auto told = [&](const char *what) { const auto value = offering.get(std::string("MissionInfo_") + what); return value ? ui::toText(*value) : std::string(); };
 	check(told("Name") == "WHAT" && told("Description") == "-DO" && told("LongDescription") == "-DO" && told("Terrain") == "LAND", "a made-up one is told of");
+	offering.call("MissionInfo_SetMapTexture", "mission_briefing.dds");
+	check(offering.pictures().shown.size() == 1 && offering.pictures().shown.begin()->second == 0x77, "with the picture of the story's mission there");
 	offering.step(session, open);
 	offering.call("game_LaunchCurrentMission", "");
 	check(offering.takeStarted() == formats::nameHash("One") && offering.dynamic(), "and started");

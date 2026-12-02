@@ -198,13 +198,13 @@ the colour of Dynamic Mission, and the page says of it:
 | Its terrain is that of the place's mission of the story (Derelict Urban, Urban, Dry Riverbed) | one-off, three |
 | Its command equity is its own: 200, 240 and 140, where the missions of the story there have 430, 875 and 520. Rescue's record earns 20 | seen; what it adds up is not known |
 | In its lobby the title is that name, Mission Details that overview, with the same terrain and equity, and the briefing shows the same line | one-off |
+| Its lobby's picture is that of the story's mission at the place (Border Town's, by eye) | one-off |
 | The equity that the map gives a mission of the story is in no word of the MINl entry. It is the sum of what all its objectives and tasks earn in its MSNd for 5 of 13 (Dark Heart 875, Steel Trap 560, Force Multiplier 450, Unacceptable Losses 425, Dragon's Den 415), and 10 to 80 more than the game's for the others (Eagle's Nest 450 for 430); neither the most of each set of tasks nor as many as an objective needs fits all. So what it adds up is not known | the game's numbers one-off, a picture each; the sums static, from `socom_mission decompile`; which mission is at which place by its name |
 | While its lobby is open, no record of its objectives is in RAM (their title keys are found only in the table of texts), so the menus name it before the mission is loaded | one-off |
 
 **In the engine** the menus read each place's `DYNAMIC.ZDB` beside its story (`assets::loadOffers`) and make the mission up there as it will be played (`sim::makeUp`), by a seed of the place and
 how many made-up missions were started before, so that the next one is another (ours: what the game goes by is not known). The map and the lobby give its name, overview (also as the briefing),
-and terrain as above; with two primary objectives the name is the first's and the overview has a line for each (ours, not seen). No equity and no picture, as for the story's missions on the map
-and as not looked at in the lobby. Seen in the engine's pictures of the map and the lobby after the first mission was won.
+and terrain as above; with two primary objectives the name is the first's and the overview has a line for each (ours, not seen). The lobby's picture is the story mission's there. No equity, as for the story's missions on the map. Seen in the engine's pictures of the map and the lobby after the first mission was won.
 
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).

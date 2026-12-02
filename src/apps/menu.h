@@ -186,6 +186,8 @@ private:
 		std::uint64_t seed = 0;
 	};
 	std::optional<Offered> offered() const;
+	// The card of the story's mission at a place, whether or not it was won.
+	const formats::MissionCard *storyAt(std::uint32_t place) const;
 	std::vector<Heard> sounds_;
 	std::vector<Keep> kept_;
 	std::optional<TextEntry> entry_;
