@@ -56,6 +56,8 @@ public:
 	std::uint8_t strikes() const { return strikes_; }
 	// And supply drops.
 	std::uint8_t drops() const { return drops_; }
+	// What the player's influence is called.
+	std::string influenceText() const;
 	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
 	struct Heard {
 		enum class What : std::uint8_t { Play, FadeAll, StopAll };
@@ -132,8 +134,6 @@ private:
 	// Of what is not bought.
 	std::uint32_t costOf(std::uint32_t name) const;
 	std::string textOf(std::uint32_t hash) const;
-	// What the player's influence is called.
-	std::string influenceText() const;
 	void setInfluence(std::int32_t influence);
 	bool callInfo(std::string_view command, std::string_view argument);
 	// Of the mission at a place: 0 locked, 1 story, 2 again.

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../src/apps/drop_page.h"
 #include "../src/apps/menu.h"
 #include "formats/names.h"
 #include "movie_builder.h"
@@ -252,7 +253,37 @@ void testBuying() {
 
 }  // namespace
 
+// A supply drop's armory: the player's loadout, changed only to what costs nothing, and what the movie is told.
+void testDrop() {
+	const assets::Armory armory = stock();
+	const auto texts = formats::Texts::parse(built::texts({{0xA0 + kRifle, "RIFLE"}, {0xA0 + kDear, "DEAR"}, {0xA0 + kFamed, "FAMED"}}));
+	if (!texts) {
+		return check(false, "texts");
+	}
+	apps::DropPage page(armory, *texts, {given(), 270, 200, "FINE", {}});
+	const auto text = [&](std::string_view name) { const auto got = page.get(name); return got ? ui::toText(*got) : std::string("none"); };
+	check(text("armory_primaryWeaponName") == "RIFLE" && text("game_playerCE") == "270" && text("game_playerLI") == "FINE" && text("armory_type") == "3", "what is shown");
+	check(text("valve_UiCharSet") == "1" && text("valve_Other") == "0" && text("other") == "none", "the player's, and kept");
+	const auto go = [&](double way) {
+		page.set("valve_ArmorySelIdx", 1.0);
+		page.set("valve_ArmorySelDir", way);
+		page.call("armory_UpdateArmory", "");
+		return page.loadout().items[0];
+	};
+	check(go(1) == kFamed && text("armory_primaryWeaponName") == "FAMED", "what costs nothing is passed over to");
+	check(go(1) == kRifle && go(0) == kFamed, "round and round");
+	apps::DropPage bought(armory, *texts, {given(), 0, 0, "", {kDear}});
+	bought.set("valve_ArmorySelIdx", 1.0);
+	bought.set("valve_ArmorySelDir", 1.0);
+	bought.call("armory_UpdateArmory", "");
+	check(bought.loadout().items[0] == kDear, "what was bought is free");
+	page.call("armory_Confirm", "1");
+	page.call("armory_Attach3DNode", "1 3DNodePrim");
+	check(page.loadout().items[0] == kFamed && page.undone().size() == 1, "nothing is bought here, and what is not done is told");
+}
+
 int main() {
+	testDrop();
 	testOffered();
 	testChanged();
 	testBuying();

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +44,11 @@ struct MissionOptions {
 	std::vector<std::uint32_t> items;  // that the player takes, by names; none: what the mission gives
 	std::uint8_t strikes = 1;  // that can be called at most
 	std::uint8_t drops = 1;    // supply drops, the same
+	// What a supply drop's armory shows and offers: the player's command equity, influence and its word, and what was bought.
+	std::uint32_t equity = 0;
+	std::int32_t influence = 0;
+	std::string influenceWord;
+	std::set<std::uint32_t> bought;
 	bool dynamic = false;  // one that is made up by the seed, in place of the story's
 	render::Settings settings = render::Settings::enhanced();
 	overrides::Choice files;

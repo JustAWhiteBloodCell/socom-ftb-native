@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 
 #include "sim/combat.h"
 
@@ -111,6 +112,38 @@ std::optional<Choice> choiceOf(const assets::Armory &armory, std::uint32_t name)
 	}
 	const auto extra = std::ranges::find(armory.firearms.attachments, name, &formats::Attachment::name);
 	return extra == armory.firearms.attachments.end() ? std::nullopt : std::optional(Choice{extra->text, extra->cost, 0});
+}
+
+std::vector<std::pair<std::string, ui::Value>> shownOf(const assets::Armory &armory, const formats::Texts &texts, const assets::Loadout &has,
+													  const std::set<std::uint32_t> &bought, std::uint32_t equity, std::optional<std::size_t> now) {
+	constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
+	struct Shown {
+		std::string_view name, cost, status, count;
+	};
+	constexpr std::array<Shown, 8> kShown{{{"armory_primaryWeaponName", "armory_primCost", "armory_statusPrim", ""}, {"armory_secondaryWeaponName", "armory_secCost", "armory_statusSec", ""},
+		{"armory_equipName1", "armory_eqCost1", "armory_statusEq1", "armory_quantityEq1"}, {"armory_equipName2", "armory_eqCost2", "armory_statusEq2", "armory_quantityEq2"}, {"armory_equipName3", "armory_eqCost3", "armory_statusEq3", "armory_quantityEq3"},
+		{"armory_primAttachName1", "armory_primAttachCost1", "armory_statusAtt1", ""}, {"armory_primAttachName2", "armory_primAttachCost2", "armory_statusAtt2", ""}, {"armory_secAttachName", "armory_secAttachCost", "armory_statusAtt3", ""}}};
+	const auto textOf = [&](std::uint32_t hash) { return std::string(texts.find(hash).value_or(std::string_view{})); };
+	std::vector<std::pair<std::string, ui::Value>> out;
+	const auto put = [&](std::string_view name, ui::Value value) { out.emplace_back(std::string(name), std::move(value)); };
+	for (std::size_t i = 0; i < kShown.size() && i < has.items.size(); ++i) {
+		const auto choice = choiceOf(armory, has.items[i]);
+		const std::uint32_t cost = choice && !bought.contains(has.items[i]) ? choice->cost : 0;
+		// Too much for the player has a space before it, as the game writes it.
+		const std::string costs = cost == 0 ? std::string{} : (cost > equity ? " " : "") + textOf(kCost) + std::to_string(cost);
+		put(kShown[i].name, choice ? textOf(choice->text) : std::string{});
+		put(kShown[i].cost, costs);
+		put(kShown[i].status, cost == 0 ? std::string{} : textOf(kLocked));
+		if (!kShown[i].count.empty()) {
+			put(kShown[i].count, choice ? "x " + std::to_string(choice->count) : std::string{});
+		}
+		if (now == i) {
+			put("armory_currentItemCost", static_cast<double>(cost));
+			put("armory_currentItemName", choice ? textOf(choice->text) : std::string{});
+			put("armory_currentItemCostHelp", costs);
+		}
+	}
+	return out;
 }
 
 }  // namespace socom::apps

@@ -52,6 +52,10 @@ public:
 	bool open(SessionState &state, std::uint32_t hash) const;
 	// Gone from the next frame on.
 	void close(SessionState &state, std::uint32_t hash) const;
+	// What the program asks itself, as movies ask with system_PopupInit: Yes or No over all, with No chosen first. False if the library has no popup.
+	bool askYesNo(SessionState &state, std::uint32_t text) const;
+	// Once it is answered: whether it was yes, and none while it is still asked, or nothing was.
+	[[nodiscard]] static std::optional<bool> answered(const SessionState &state);
 	// One frame of all movies, and what is seen of it. Each is drawn before its own code runs and after that of those below it, as in the game.
 	[[nodiscard]] std::expected<std::vector<Draw>, Error> step(SessionState &state, std::uint32_t pressed, Outside &outside) const;
 	[[nodiscard]] std::vector<std::byte> save(const SessionState &state) const;

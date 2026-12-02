@@ -248,6 +248,32 @@ void Session::close(SessionState &state, std::uint32_t hash) const {
 	std::erase_if(state.open, [&](const OpenMovie &one) { return one.hash == hash; });
 }
 
+bool Session::askYesNo(SessionState &state, std::uint32_t text) const {
+	if (find(kPopupMovie) == nullptr || state.open.size() >= kMostOpen) {
+		return false;
+	}
+	const auto textOf = [&](std::uint32_t hash) { return std::string(texts_ == nullptr ? std::string_view{} : texts_->find(hash).value_or(std::string_view{})); };
+	std::erase_if(state.open, [](const OpenMovie &one) { return one.hash == kPopupMovie; });
+	state.popup = {{"popup_NumButtons", 2.0}, {"popup_Button1Text", textOf(kYes)}, {"popup_Button2Text", textOf(kNo)}, {"popup_Selection", 1.0}, {"popup_LastButton", -1.0},
+				   {"popup_DisplayText", textOf(text)}};
+	OpenMovie made;
+	made.hash = kPopupMovie;
+	made.popup = true;
+	state.open.push_back(std::move(made));
+	return true;
+}
+
+std::optional<bool> Session::answered(const SessionState &state) {
+	if (std::ranges::any_of(state.open, [](const OpenMovie &one) { return one.hash == kPopupMovie; })) {
+		return std::nullopt;
+	}
+	const auto last = state.popup.find("popup_LastButton");
+	if (last == state.popup.end() || toNumber(last->second) < 0) {
+		return std::nullopt;
+	}
+	return toNumber(last->second) == 0;
+}
+
 bool Session::open(SessionState &state, std::uint32_t hash) const {
 	if (find(hash) == nullptr || state.open.size() >= kMostOpen) {
 		return false;

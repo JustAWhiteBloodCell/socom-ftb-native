@@ -3,9 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/interface.h"
+#include "formats/texts.h"
+#include "ui/player.h"
 
 namespace socom::apps {
 
@@ -27,5 +32,9 @@ struct Choice {
 };
 // Of a name. None if there is no such thing.
 [[nodiscard]] std::optional<Choice> choiceOf(const assets::Armory &armory, std::uint32_t name);
+
+// What the armory's movie shows of a loadout, by the names of its variables. What was bought costs nothing; now is the place that is chosen.
+[[nodiscard]] std::vector<std::pair<std::string, ui::Value>> shownOf(const assets::Armory &armory, const formats::Texts &texts, const assets::Loadout &has,
+																	 const std::set<std::uint32_t> &bought, std::uint32_t equity, std::optional<std::size_t> now);
 
 }  // namespace socom::apps

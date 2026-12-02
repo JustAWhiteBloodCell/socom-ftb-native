@@ -234,12 +234,20 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 	}
 	sim::Arsenal arsenal;
+	// What the player carries, for a supply drop's armory to change.
+	assets::Loadout loadout;
 	if (const auto arms = library.arms(*levelFile)) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms);
 		arsenal.falls = apps::falls(library);
+		if (!arms->characters.types.empty()) {
+			const auto &items = arms->characters.types.front().items;
+			std::copy_n(items.begin(), std::min(items.size(), loadout.items.size()), loadout.items.begin());
+		}
 	} else if (arms.error().code != assets::ErrorCode::Unsupported) {
 		return fail(arms.error().message);
 	}
+	auto armoryLoaded = assets::loadArmory(library.tree());
+	const assets::Armory *armory = armoryLoaded ? &*armoryLoaded : nullptr;
 	sim::arm(arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
 	state.random = seed.value_or(0);
@@ -531,8 +539,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const bool passed = state.scene.script != 0 && (put || bench > 0);
 		const sim::Player kept = state.player;
 		if (state.called.supplying) {
-			// The mission stands still while the drop's armory is open. Circle leaves it, without the game's question, which is ours.
-			if (input.circle && !before.circle) {
+			// The mission stands still while the drop's armory is open. Without a HUD to show it, Circle leaves it, which is ours.
+			if (!hud && input.circle && !before.circle) {
 				sim::leaveDrop(state);
 			}
 			return;
@@ -642,6 +650,13 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		if (hud && page != hud::Page::Playing) {
 			hud->show(page);
+			for (int k = 0; k < 30; ++k) {
+				look({});
+			}
+		}
+		// A drop that came shows its armory.
+		if (hud && state.called.supplying && armory) {
+			hud->openDrop(*armory, {loadout, options.equity, options.influence, options.influenceWord, options.bought});
 			for (int k = 0; k < 30; ++k) {
 				look({});
 			}
@@ -935,6 +950,26 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				if (hud && (hud->takeClosed() || state.player.health <= 0)) {
 					hud->show(hud::Page::Playing);
+				}
+				continue;
+			}
+			if (hud && hud->page() == hud::Page::Playing && state.called.supplying && armory) {
+				// The drop's armory, over the mission until it is left, docs/re/ui-missions.md.
+				if (!hud->dropOpen()) {
+					hud->openDrop(*armory, {loadout, options.equity, options.influence, options.influenceWord, options.bought});
+				}
+				look(pages.read(controls->layout(), controls->held()));
+				if (const auto dropped = hud->takeDropped()) {
+					if (*dropped != loadout) {
+						loadout = *dropped;
+						library.setItems({loadout.items.begin(), loadout.items.end()});
+						if (const auto arms = library.arms(*levelFile)) {
+							arsenal = sim::arsenal(arms->characters, arms->firearms);
+							arsenal.falls = apps::falls(library);
+							sim::rearm(arsenal, state);
+						}
+					}
+					sim::leaveDrop(state);
 				}
 				continue;
 			}

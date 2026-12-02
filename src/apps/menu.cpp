@@ -36,7 +36,7 @@ constexpr std::array<std::pair<std::int32_t, std::uint32_t>, 6> kEarnedInfluence
 constexpr std::uint32_t kMostEarnedInfluence = 0x708248FB;
 
 // Texts of the armory, and what its movie has them in.
-constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
+constexpr std::uint32_t kLocked = 0x23094FAC;
 constexpr std::array<std::pair<std::string_view, std::uint32_t>, 4> kArmoryTexts{
 	{{"armory_lockedString", kLocked}, {"armory_requiredString", 0x736624D4}, {"armory_itemBuyPromptString", 0xD4BD1E86}, {"armory_itemInsufficientCEString", 0x3A436F31}}};
 
@@ -670,30 +670,11 @@ std::string MenuProgram::influenceText() const {
 
 // Shows what one of the team has, docs/re/ui-missions.md.
 void MenuProgram::showLoadout(const assets::Loadout &has) {
-	struct Shown {
-		std::string_view name, cost, status, count;
-	};
-	constexpr std::array<Shown, 8> kShown{{{"armory_primaryWeaponName", "armory_primCost", "armory_statusPrim", ""}, {"armory_secondaryWeaponName", "armory_secCost", "armory_statusSec", ""},
-		{"armory_equipName1", "armory_eqCost1", "armory_statusEq1", "armory_quantityEq1"}, {"armory_equipName2", "armory_eqCost2", "armory_statusEq2", "armory_quantityEq2"}, {"armory_equipName3", "armory_eqCost3", "armory_statusEq3", "armory_quantityEq3"},
-		{"armory_primAttachName1", "armory_primAttachCost1", "armory_statusAtt1", ""}, {"armory_primAttachName2", "armory_primAttachCost2", "armory_statusAtt2", ""}, {"armory_secAttachName", "armory_secAttachCost", "armory_statusAtt3", ""}}};
-	const auto put = [&](std::string_view name, ui::Value value) { values_.insert_or_assign(std::string(name), std::move(value)); };
-	const auto now = placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx")));
-	for (std::size_t i = 0; i < kShown.size(); ++i) {
-		const auto choice = worlds_.armory != nullptr ? choiceOf(*worlds_.armory, has.items[i]) : std::nullopt;
-		const std::uint32_t cost = costOf(has.items[i]);
-		// Too much for the player has a space before it, as the game writes it.
-		const std::string costs = cost == 0 ? std::string{} : (cost > equity_ ? " " : "") + textOf(kCost) + std::to_string(cost);
-		put(kShown[i].name, choice ? textOf(choice->text) : std::string{});
-		put(kShown[i].cost, costs);
-		put(kShown[i].status, cost == 0 ? std::string{} : textOf(kLocked));
-		if (!kShown[i].count.empty()) {
-			put(kShown[i].count, choice ? "x " + std::to_string(choice->count) : std::string{});
-		}
-		if (now == i) {
-			put("armory_currentItemCost", static_cast<double>(cost));
-			put("armory_currentItemName", choice ? textOf(choice->text) : std::string{});
-			put("armory_currentItemCostHelp", costs);
-		}
+	if (worlds_.armory == nullptr || worlds_.texts == nullptr) {
+		return;
+	}
+	for (auto &[name, value] : shownOf(*worlds_.armory, *worlds_.texts, has, bought_, equity_, placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx"))))) {
+		values_.insert_or_assign(std::move(name), std::move(value));
 	}
 }
 

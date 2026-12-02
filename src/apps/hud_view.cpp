@@ -91,6 +91,21 @@ std::optional<Place> middle(const std::vector<Place> &places) {
 
 }  // namespace
 
+void HudView::openDrop(const assets::Armory &armory, DropPage::Kept kept) {
+	if (!texts_ || drop_) {
+		return;
+	}
+	dropSession_.emplace(screens_.library, &*texts_);
+	dropState_ = {};
+	leaving_ = false;
+	drop_.emplace(armory, *texts_, std::move(kept));
+	if (!dropSession_->open(dropState_, DropPage::kMovie)) {
+		// Without its movie the drop is left at once, with nothing changed.
+		dropped_ = drop_->loadout();
+		drop_.reset();
+	}
+}
+
 std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store store, assets::Library &library, const std::string &level) {
 	vfs::Tree &tree = library.tree();
 	std::unique_ptr<HudView> out(new HudView());
@@ -418,11 +433,37 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		facts.mate = {name(mate->type), mate->health, away ? 0 : 1, shown(mate->concealment)};
 		facts.toMate = {mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
 	}
-	auto drawn = hud_->step(state_, facts, seen.buttons);
+	// The drop's armory has the buttons, and is all that is drawn.
+	auto drawn = hud_->step(state_, facts, drop_ ? hud::Buttons{} : seen.buttons);
 	if (!drawn) {
 		return std::unexpected(drawn.error().message);
 	}
 	draws_ = std::move(*drawn);
+	if (drop_ && dropSession_) {
+		std::uint32_t pressed = seen.buttons.pressed;
+		const bool asking = std::ranges::any_of(dropState_.open, &ui::OpenMovie::popup);
+		// Circle where nothing is being chosen asks whether to leave, which the program does, docs/re/ui-missions.md.
+		if (!asking && (pressed & ui::kCircle) != 0 && drop_->leaves() && dropSession_->askYesNo(dropState_, DropPage::kLeave)) {
+			pressed &= ~std::uint32_t{ui::kCircle};
+			leaving_ = true;
+		}
+		auto over = dropSession_->step(dropState_, pressed, *drop_);
+		if (!over) {
+			return std::unexpected(over.error().message);
+		}
+		draws_ = std::move(*over);
+		if (const auto yes = leaving_ ? ui::Session::answered(dropState_) : std::nullopt) {
+			leaving_ = false;
+			if (*yes) {
+				dropSession_->close(dropState_, DropPage::kMovie);
+			}
+		}
+		if (std::ranges::none_of(dropState_.open, [](const ui::OpenMovie &one) { return one.hash == DropPage::kMovie && !one.closing; })) {
+			dropped_ = drop_->loadout();
+			drop_.reset();
+			dropState_ = {};
+		}
+	}
 	scene_ = state.scene.script != 0;
 	if (state_.page == hud::Page::Playing || state_.page == hud::Page::Team) {
 		std::vector<hud::Message> said;

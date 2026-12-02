@@ -237,6 +237,22 @@ void testPopups() {
 		check(run.outside.calls == std::vector<std::string>{"a_heard "}, "which then have the buttons again");
 	}
 	{
+		// What the program asks itself.
+		Run run(load({film(ui::movieHash("a"), 0xFF0000FF, {{ui::kCircle, ask("a_heard", "")}}),
+					  film(kPopup, 0xFF00FF00, {{ui::kCircle, [](Code &c) { c.push("popup_Selection").push(1).op(0x1D).url("FSCommand:popup_Close", ""); }},
+												{ui::kCross, [](Code &c) { c.push("popup_Selection").push(0).op(0x1D).url("FSCommand:popup_Close", ""); }}})}));
+		run.session.open(run.state, "a");
+		check(!ui::Session::answered(run.state) && run.session.askYesNo(run.state, 0xBF260190), "asked");
+		check(run.open() == "ap" && toText(run.state.popup.at("popup_DisplayText")) == "AYE" && toText(run.state.popup.at("popup_Selection")) == "1" && !ui::Session::answered(run.state), "with No first");
+		run.step(ui::kCircle);
+		check(ui::Session::answered(run.state) == false && run.outside.calls.empty(), "no");
+		check(run.session.askYesNo(run.state, 0xBF260190), "again");
+		run.step(ui::kCross);
+		check(ui::Session::answered(run.state) == true, "yes");
+		Run without(two(ask("a_heard", "")));
+		check(!without.session.askYesNo(without.state, 0xBF260190) && without.state.open.empty(), "not without a popup");
+	}
+	{
 		Run run(withPopup("OK"));
 		run.session.open(run.state, "a");
 		run.step(ui::kCross);

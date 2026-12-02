@@ -5,6 +5,7 @@
 
 #include "assets/library.h"
 #include "drawable.h"
+#include "drop_page.h"
 #include "formats/map_lines.h"
 #include "hud/hud.h"
 #include "hud/messages.h"
@@ -65,6 +66,12 @@ public:
 	// Of Deploy, the place of what is to be thrown among what the teammate carries.
 	[[nodiscard]] std::size_t deployed() const { return deployed_; }
 
+	// The armory of a supply drop, over all else from the next step until it is left. armory must not go before it.
+	void openDrop(const assets::Armory &armory, DropPage::Kept kept);
+	[[nodiscard]] bool dropOpen() const { return drop_.has_value(); }
+	// Once it is left: what the player has chosen.
+	[[nodiscard]] std::optional<assets::Loadout> takeDropped() { return std::exchange(dropped_, std::nullopt); }
+
 	// Has pictures of what is carried, where the disc has them. Before prepare.
 	void picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal);
 	// For a renderer, which must not go before what is made.
@@ -95,6 +102,11 @@ private:
 	bool madeUp_ = false;  // which of them are secondary is then chosen each time, and not in the file
 	std::array<std::uint32_t, 4> stars_{};  // textures: primary and secondary, and done
 	std::optional<hud::Hud> hud_;
+	std::optional<ui::Session> dropSession_;
+	ui::SessionState dropState_;
+	std::optional<DropPage> drop_;
+	std::optional<assets::Loadout> dropped_;
+	bool leaving_ = false;  // it was asked whether to leave the drop
 	hud::State state_;
 	std::vector<ui::Draw> draws_;
 	std::vector<hud::Message> messages_;
