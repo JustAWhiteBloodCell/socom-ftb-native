@@ -121,8 +121,10 @@ Not watched: when the game changes, for other characters and other actions, and 
 
 | Finding | Confidence |
 |---|---|
-| With an AT-4 in the hands, standing still is clip 176 and crouching 175; it is 175 as soon as it is chosen, crouching. Going with it is not one of the clips (a blend). Holding the stance button did not lay the player down with it | one-off, the first mission, a state of ours with an AT-4 bought |
-| Played by the engine on the player's skeleton, 176 leaves nothing to be seen (in a picture of ours); why was not looked into | one-off |
+| With an AT-4 in the hands the game played clip 175 as soon as it was chosen, and 176 after the stance button was pressed; going with it is not one of the clips (a blend) | one-off, the first mission, a state of ours with an AT-4 bought |
+| Both are in `AUX_GZAN.ZDB` with the rifle's clips. 175 is one frame (2 s); 176 has 26 frames (2.6 s) in which the bone 7EE3A92F, at 5.5 over the root in the standing clips, comes down to 1.7: a going down, not a stillness. The root bone 89ED856D is at x 2.14, z -5.05 in both, where the rifle's standing clip 8 has -0.46 and 7.68 | static, read by the engine's parser |
+| So that 176 is "standing still with a launcher", as read before, is likely wrong; what the stance button did with it in the game is not known | |
+| Played by the engine on the player's skeleton, 176 sinks the player down and towards the camera, out of the picture, as its root and that bone say | one-off, three pictures |
 | Where the launcher is while the rifle is in the hands, and the rifle while the launcher is, was not looked at | not known |
 
 ## Beside someone armed
