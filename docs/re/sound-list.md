@@ -61,6 +61,9 @@ parameters is its reloading (36 of 53 name a sound). Scripts of impacts and blas
 | While one walks the level's bank plays `~PLANE_DIST` and `~PLANE_BY` now and then, which no script names | one-off |
 | **Landing is the material's jumping sound** (at 10 of its MATL record; `.DIRT_JUMP` on dirt), with `.PACK`, once, as the player comes down from 8, 15, 30 and 60 above the ground; from 3, nothing; the falling sound (at 14) was not heard | confirmed, `watch_sound_steps.py` 4 of 4 claims |
 | From 120 the player comes down with health 0.01 and `.BONE_BRK_1` | one-off |
+| **The foliage sound is not on the disc**: each level's `FoliageSound` names `.MOVING_THRU_FO`, which no bank has as a name and no list or bank table has as a hash (all 41 banks, GLOBAL.ZDB); the nearest is `~LEAVES` | static |
+| Grenades: of two throws of the second mission one was heard as `.GREN_STONE` some 0.8 s after it left the hand, once, the other as nothing of the level's bank; the engine plays the material's sound at each bounce, which is not settled | one-off, two |
+| Who goes down to the ground at a throw (the teammate) is heard as `.JUMP_TO_PRONE`, then the material's jumping sound | one-off |
 
 In the engine landing on the ground is heard as the material's jumping sound (the falling one before), whatever the height; a step is heard every 0.30 s of moving, or 0.78 s crawling, and its material's sound alone (ours: without `.PACK` and the sneaking one, and from the first moment of moving).
 
