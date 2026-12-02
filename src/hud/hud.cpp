@@ -457,6 +457,13 @@ std::vector<Hud::Piece> Hud::pieces(const State &state) {
 	if (f.toMate) {
 		out.push_back({What::Mate, blip(*f.toMate, f.yaw), {}, 0, kBlue});
 	}
+	// What launches rockets has a reticle of its own, docs/re/ui-hud.md: it is the square's, where the wheel has it.
+	constexpr int kLaunching = 4;
+	constexpr float kLarger = 5;
+	if (f.inHands == kLaunching) {
+		out.push_back({What::Launcher, {}, {}, 0, std::array<std::uint8_t, 4>{0xE0, 0xE0, 0xE0, 255}, kLarger});
+		return out;
+	}
 	out.push_back({What::Dot, {}, {}, 0, {}});
 	out.push_back({What::Up, {0, s}, {}, 0, ticks});
 	out.push_back({What::Down, {0, -s}, {}, 0, ticks});

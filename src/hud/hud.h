@@ -134,12 +134,13 @@ public:
 
 	// A piece of the HUD that is a model: which, where and in what color.
 	struct Piece {
-		enum class What { View, Dial, Player, Mate, Dot, Up, Down, Left, Right, MapView, MapPlayer, MapMate };
+		enum class What { View, Dial, Player, Mate, Dot, Up, Down, Left, Right, MapView, MapPlayer, MapMate, Launcher };
 		What what = What::Dial;
 		std::array<float, 2> shift{};  // from where the disc has it
 		std::optional<std::array<float, 2>> at;  // a pixel instead, of the screen
 		float turn = 0;                // about its middle, from x to y
 		std::optional<std::array<std::uint8_t, 4>> color;  // in place of its own
+		float scale = 1;
 	};
 	[[nodiscard]] static std::vector<Piece> pieces(const State &state);
 	// Where the picture of one of the things carried is, from the eye, and how large. docs/re/ui-hud.md

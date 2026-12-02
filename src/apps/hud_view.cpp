@@ -16,6 +16,8 @@ using What = hud::Hud::Piece::What;
 
 constexpr std::string_view kMovies = "PSP_GAME/USRDIR/RUN/FLASH.ZDB", kModels = "PSP_GAME/USRDIR/RUN/KEYSTONE.ZDB";
 // Where the pieces are in the scene of the HUD. Some names are not known, only their hashes. docs/re/ui-hud.md
+// The group of the reticle that rockets are aimed with, docs/re/ui-hud.md.
+constexpr std::uint32_t kLauncherGroup = 0xC27AAAAB;
 constexpr std::uint32_t kDialGroup = 0xE521309C, kPlayerSign = 0x9D1E069E, kMateSign = 0xFE851903, kDot = 0xCA825A56, kUp = 0xBA3DB7DD, kDown = 0x2702F26B, kLeft = 0xDB760438, kRight = 0x266F33F0;
 constexpr std::uint32_t kMapCone = 0x7340144E;
 // Texts of the pause menu, by the hashes of their key names.
@@ -188,7 +190,7 @@ std::expected<std::unique_ptr<HudView>, std::string> HudView::open(cache::Store 
 	const std::vector<std::pair<What, std::vector<std::uint32_t>>> wanted{
 		{What::Dial, {compass, kDialGroup, formats::nameHash("plate")}}, {What::View, {compass, formats::nameHash("player")}}, {What::Player, {compass, kDialGroup, kPlayerSign}}, {What::Mate, {compass, kDialGroup, kMateSign}},
 		{What::Dot, {reticule, rifle, kDot}}, {What::Up, {reticule, rifle, kUp}}, {What::Down, {reticule, rifle, kDown}},
-		{What::Left, {reticule, rifle, kLeft}}, {What::Right, {reticule, rifle, kRight}},
+		{What::Left, {reticule, rifle, kLeft}}, {What::Right, {reticule, rifle, kRight}}, {What::Launcher, {reticule, kLauncherGroup}},
 		{What::MapView, {tacmap, kMapCone}}, {What::MapPlayer, {tacmap, kPlayerSign}}, {What::MapMate, {tacmap, kMateSign}}};
 	for (const auto &[what, path] : wanted) {
 		const formats::SceneNode *node = formats::findNode(*scene, path);
@@ -624,7 +626,7 @@ void HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint3
 		}
 		const float c = std::cos(piece.turn), s = std::sin(piece.turn);
 		for (render::Vertex &v : flat) {
-			const float x = c * v.position[0] - s * v.position[1] + base[0], y = s * v.position[0] + c * v.position[1] + base[1];
+			const float x = piece.scale * (c * v.position[0] - s * v.position[1]) + base[0], y = piece.scale * (s * v.position[0] + c * v.position[1]) + base[1];
 			const float far = kEye - (v.position[2] + model.place[14]);
 			v.position = {x * kAcross / far, -y * kUpward / far, 0};
 			v.color = piece.color.value_or(v.color);

@@ -265,6 +265,16 @@ void testViews() {
 	facts.view = hud::View::Scopes;
 	(void)made->step(state, facts);
 	check(seen("hudScopes_type") == "1" && seen("hudScopes_zoomtype") == "0" && !Hud::pieces(state).empty(), "the binoculars are another");
+	{
+		// A launcher in the hands, chosen by square: its bracket in place of the dot and ticks, five times as large.
+		hud::State launching = state;
+		launching.facts.view = hud::View::Usual;
+		launching.facts.inHands = 4;
+		const auto shown = Hud::pieces(launching);
+		const bool bracket = std::ranges::any_of(shown, [](const auto &one) { return one.what == hud::Hud::Piece::What::Launcher && one.scale == 5; });
+		const bool dot = std::ranges::any_of(shown, [](const auto &one) { return one.what == hud::Hud::Piece::What::Dot || one.what == hud::Hud::Piece::What::Up; });
+		check(bracket && !dot, "a launcher's reticle");
+	}
 	facts.view = hud::View::Sight;
 	facts.zoom = 1.5f;
 	(void)made->step(state, facts);

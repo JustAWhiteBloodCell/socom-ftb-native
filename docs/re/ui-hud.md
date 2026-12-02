@@ -184,8 +184,12 @@ ticks (names by CRC-32; those not known are hashes in the checker). 9 of 9 piece
 | Finding | Confidence |
 |---|---|
 | `reticule` has six groups: `XM8_auto_burst` (511A939C), C27AAAAB and 6D69DAC0 with one mesh each, A526C8B4 with two empty groups, and 21136A7D and B350BD23 with the four ticks but no mesh for the dot. Their names were not found as text | static, read |
-| Drawn in the engine in place of the dot, 6D69DAC0 is a red sign of "no" (a circle with a bar); C27AAAAB shows nothing that could be seen | one-off, pictures |
-| With an AT-4 or an RPG-7 in the hands the game shows a yellow bracket "[ ^ ]" instead of the dot and ticks. It is none of these meshes; by its yellow it is likely drawn by a movie of the HUD | the bracket seen in pictures; where it comes from a guess |
+| Drawn in the engine in place of the dot, 6D69DAC0 is a red sign of "no" (a circle with a bar); C27AAAAB, drawn at its own size, showed nothing that could be seen: it is small (below) | one-off, pictures |
+
+**A launcher's reticle**: with the AT-4 chosen by square (the first mission, a state of the engine session's), the dot and ticks are gone and one draw is at the
+reticle's place, (0, 0, -298), scaled five times and colored E0E0E0, with a texture among those of `HUD.mb` (the display list, one-off). It is the mesh of the
+group C27AAAAB of `reticule`, the yellow "[ ^ ]": the engine draws that mesh so, and its picture has the bracket where the game's is and as wide, about 51 pixels
+(one picture each, by eye). That it is chosen by what is in the hands, and so the RPG-7's too, is likely; the RPG-7 was not looked at.
 
 ## MSNv
 
