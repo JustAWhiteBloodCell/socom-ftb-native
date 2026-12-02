@@ -678,6 +678,11 @@ void MenuProgram::showLoadout(const assets::Loadout &has) {
 	}
 }
 
+std::optional<std::uint32_t> MenuProgram::chosenMission() const {
+	const formats::MissionCard *mission = card();
+	return mission != nullptr ? std::optional(mission->mission) : std::nullopt;
+}
+
 std::optional<MenuProgram::Shown> MenuProgram::shown() const {
 	const formats::MissionCard *mission = card();
 	const assets::Loadout *has = loadout(scripts_.variable(formats::nameHash("UiCharSet")));

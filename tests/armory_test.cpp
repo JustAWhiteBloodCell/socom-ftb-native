@@ -1,11 +1,13 @@
 // What can be chosen for a mission, and buying it.
 #include "../src/apps/armory.h"
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 
 #include "../src/apps/armory_models.h"
 #include "../src/apps/drop_page.h"
+#include "../src/apps/team_soldier.h"
 #include "../src/apps/menu.h"
 #include "formats/names.h"
 #include "movie_builder.h"
@@ -291,7 +293,30 @@ void testSlots() {
 	check(!apps::slotView(7) && !apps::slotView(8), "none where it was not seen");
 }
 
+// The team screen's soldier: where a point comes, and a vertex moved by its bones.
+void testSoldier() {
+	using apps::TeamSoldier;
+	const auto near = [](float a, float b) { return std::abs(a - b) < 1e-4f; };
+	const auto root = TeamSoldier::onScreen({-5, -10, -40});
+	check(root && near((*root)[0], -5 * 1.571045f / 40) && near((*root)[1], 10 * 2.7724f / 40), "the root, left and low, y down");
+	check(!TeamSoldier::onScreen({0, 0, 1}) && !TeamSoldier::onScreen({0, 0, 0}), "nothing behind the eye");
+	convert::Unposed v;
+	v.position = {1, 2, 3};
+	check(TeamSoldier::skinned(v, {}) == std::array<float, 3>{1, 2, 3}, "without weights as it is");
+	convert::Matrix moved = formats::node::kIdentity;
+	moved[12] = 10;
+	v.weights[0] = 0.5f;
+	v.bones[0] = 1;
+	v.weights[1] = 0.5f;
+	v.bones[1] = 0;
+	const auto at = TeamSoldier::skinned(v, {formats::node::kIdentity, moved});
+	check(near(at[0], 6) && near(at[1], 2) && near(at[2], 3), "half by each of two bones");
+	v.bones[0] = 9;
+	check(near(TeamSoldier::skinned(v, {formats::node::kIdentity})[0], 0.5f), "not by a bone that is not there");
+}
+
 int main() {
+	testSoldier();
 	testSlots();
 	testDrop();
 	testOffered();

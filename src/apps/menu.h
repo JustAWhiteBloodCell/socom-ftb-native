@@ -92,6 +92,8 @@ public:
 		bool operator==(const Shown &) const = default;
 	};
 	[[nodiscard]] std::optional<Shown> shown() const;
+	// The mission that is chosen, if one is.
+	[[nodiscard]] std::optional<std::uint32_t> chosenMission() const;
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
 	// back: what it handed back, if that is known. What was earned counts when the mission is won, and not when it was played again.

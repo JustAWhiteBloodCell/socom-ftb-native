@@ -10,6 +10,7 @@
 
 #include "armory.h"
 #include "armory_models.h"
+#include "team_soldier.h"
 #include "assets/library.h"
 #include "film/player.h"
 #include "leaving.h"
@@ -402,18 +403,38 @@ struct Pictures {
 	const assets::Armory *armory = nullptr;
 	apps::MenuProgram::Pictures shown{};
 	apps::ArmoryModels models_{};
+	apps::TeamSoldier soldier_{};
 
 	// Before the renderer goes.
 	void forget() {
 		shown = {};
 		models_.forget();
+		soldier_.forget();
 	}
 
 	// What is drawn over the movies: the items' models, while the armory is there. docs/re/ui-missions.md
 	apps::Screen::Models models(const apps::MenuProgram &program, const ui::SessionState &state, render::Renderer &renderer) {
 		constexpr std::uint32_t kArmory = 0x55376E21;
 		const auto of = program.shown();
-		const bool there = std::ranges::any_of(state.open, [](const ui::OpenMovie &one) { return one.hash == kArmory && !one.hidden && !one.closing; });
+		const auto open = [&](std::uint32_t hash) { return std::ranges::any_of(state.open, [&](const ui::OpenMovie &one) { return one.hash == hash && !one.hidden && !one.closing; }); };
+		const bool there = open(kArmory);
+		// The team screen draws the soldier as the armory draws items, once its movie says it is ready, and while the player is the one chosen. docs/re/ui-missions.md
+		constexpr std::uint32_t kTeam = 0xE43267D2, kPlayer = 1;
+		const auto team = std::ranges::find_if(state.open, [&](const ui::OpenMovie &one) { return one.hash == kTeam && !one.hidden && !one.closing; });
+		const auto ready = team == state.open.end() ? std::nullopt : std::optional(team->state.variables.find("local_isRenderReady"));
+		const bool soldier = ready && *ready != team->state.variables.end() && ui::toNumber((*ready)->second) == 1;
+		if (!there && soldier && library != nullptr && ui::toNumber(program.get("valve_UiCharSet").value_or(ui::Value{0.0})) == kPlayer) {
+			if (const auto mission = program.chosenMission()) {
+				if (const auto directory = assets::findMission(tree, *mission)) {
+					const std::string level = *directory + "SP.ZDB";
+					if (!soldier_.of(level)) {
+						soldier_.load(*library, level, renderer);
+					}
+					return soldier_.draw(ui::toNumber(program.get("game_time").value_or(ui::Value{0.0})));
+				}
+			}
+			return {};
+		}
 		if (!there || !of || library == nullptr || armory == nullptr) {
 			return {};
 		}

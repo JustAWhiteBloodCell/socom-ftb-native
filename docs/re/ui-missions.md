@@ -72,7 +72,9 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 **The soldier on the team screen** (`ui-team.ppst`, frames read from the display list, one-off): the movie calls `teamsummary_SetRenderTarget myRenderTarget` and
 `teamsummary_RenderPlayer`; after the movies the character is drawn with the HUD's projection (1.571 and 2.772), its root at (-5, -10, -40) from the eye
 with no turn of its own, so that it faces the viewer; its rigid pieces move from frame to frame, a second apart by up to 0.3 in place and some degrees in
-turn: it plays a clip, which was not identified. Whether it turns as a whole, and whether it is lit, was not looked at.
+turn: it plays a clip. The only clip in use on that screen is number 2, which four objects point to (likely it; read from RAM, one-off). The movie asks for the player with
+`valve_UiCharSet` 1 and `teamsummary_RenderPlayer`, then sets `local_isRenderReady` to 1 (read). Whether it turns as a whole, and whether it is lit, was not looked at.
+The engine draws the mission's player so, playing clip 2, while that variable is 1 and the player is the one chosen; not lit, nothing behind anything, half a turn about y so that its front faces the eye, which it does in a picture beside the game's (by eye). The buddy (`teamsummary_RenderBuddy`) is not drawn.
 
 **The models of the items** in the armory (the first mission's lobby, `ui-armory.ppst`; frames read from the display list, `.harness` probes; one-off unless said):
 
