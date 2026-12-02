@@ -34,7 +34,13 @@ void testShots() {
 	auto before = alive(state);
 	state.shots = {{{}, {}, kNobody, kThePlayer}, {{}, {}, 1, kThePlayer}, {{}, {}, 2, 0}};
 	count(state, before);
-	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	// Who is no enemy, hit.
+	State innocent = three();
+	innocent.people[1].side = 0;
+	innocent.shots = {{{}, {}, 1, kThePlayer}, {{}, {}, 0, kThePlayer}};
+	count(innocent, alive(innocent));
+	check(innocent.tally.innocentHits == 1 && innocent.tally.hits == 2, "a hit on who is no enemy");
 	// The teammate's, when it is known who that is.
 	State side = three();
 	const auto living = alive(side);
@@ -136,6 +142,9 @@ void testGrades() {
 	aimed.tally.headShots = 2;
 	aimed.tally.mateHeadShots = 3;
 	check(accuracyGrade(aimed) == 45, "4 for each kill through the head, of either");
+	aimed.tally.innocentHits = 5;
+	check(accuracyGrade(aimed) == 20, "5 less for each hit on who is no enemy");
+	aimed.tally.innocentHits = 0;
 	aimed.tally.headShots = 30;
 	check(accuracyGrade(aimed) == 100, "not over 100");
 	check(letterOf(100) == 'A' && letterOf(75) == 'A' && letterOf(74) == 'B' && letterOf(50) == 'B' && letterOf(49) == 'C' && letterOf(25) == 'C' && letterOf(24) == 'D' && letterOf(0) == 'D', "letters");

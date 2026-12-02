@@ -42,6 +42,10 @@ void count(State &state, const std::vector<bool> &before, std::uint32_t mate) {
 		}
 		add(state.tally.hits);
 		const Person &person = state.people[shot.who];
+		// docs/re/gameplay-stats.md: hostages and the like, each hit; whether the teammate is one of them is not known, and it is not.
+		if ((person.side & kEnemy) == 0 && shot.who != mate) {
+			add(state.tally.innocentHits);
+		}
 		const bool killed = shot.who < before.size() && before[shot.who] && person.health <= 0;
 		if (!killed) {
 			continue;
@@ -72,12 +76,12 @@ int teamworkGrade(const State &state) {
 }
 
 int accuracyGrade(const State &state) {
-	constexpr int kBase = 25, kPerHead = 4;
+	constexpr int kBase = 25, kPerHead = 4, kPerInnocent = 5;
 	const Tally &t = state.tally;
 	if (t.shots == 0 && t.mateShots == 0) {
 		return 100;
 	}
-	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots), 0, 100);
+	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots) - kPerInnocent * t.innocentHits, 0, 100);
 }
 
 int objectivesGrade(int primaryDone, int primary, int secondaryDone, int secondary) {
