@@ -232,6 +232,17 @@ void places() {
 	}
 }
 
+// A PARTICLE_SOURCE of 56 fixed words, two colors and two sizes after them, with their places in 51 and 52.
+Command particles() {
+	Command out{0x1E, 2, std::vector<std::uint32_t>(56, 7), std::nullopt};
+	out.words[51] = (4 * 57) << 16 | 0x11;
+	out.words[52] = 0x22220000 | (4 * 67);
+	for (const float value : {0.0F, 1.0F, 0.5F, 0.25F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F, 0.0F, 2.0F, 1.0F, 3.0F}) {
+		out.words.push_back(std::bit_cast<std::uint32_t>(value));
+	}
+	return out;
+}
+
 // Commands by their words: variables set and compared, waits, chances, joins, what is shown, calls and stops.
 void scriptWords() {
 	dsl::Zanm made = madeUp();
@@ -267,6 +278,7 @@ void scriptWords() {
 		{0x21, 2, {0x82, 1, 0, 0, 0xFA, 0, 0, 0}, std::nullopt},
 		{0x21, 2, {0x10C, 2, 0, 0, 0, f(1.0F), f(-2.0F), f(0.5F)}, std::nullopt},
 		{0x21, 2, {0x880, 0, 0, 0, 0, 0, 0, 0}, std::nullopt},
+		particles(),
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -283,7 +295,8 @@ void scriptWords() {
 										"\t\tcall beta\n", "\t\twait until every 10f {\n\t\t\tgamma <= 4\n", "\t\tset param 2 of beta = 0.5\n",
 										"\t\t\tparam 7 of self == 4\n\t\t\tgamma in region 0x00001234\n\t\t\talpha in state 0x16\n\t\t\tself sees gamma\n\t\t\tfalse\n",
 										"\t\thold beta\n", "\t\trelease self words 4\n", "\t\tsound beta at this\n",
-										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n"}) {
+										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n", "\t\tparticles {\n",
+										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;

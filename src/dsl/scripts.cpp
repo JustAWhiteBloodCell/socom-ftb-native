@@ -48,6 +48,11 @@ constexpr std::uint32_t kHold = 2, kRelease = 3, kSignalWords = 8;
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
 constexpr std::uint32_t kSoundBegins = 0x80, kSoundEnds = 0x100, kAtObject = 0x2, kAtPlace = 0x4, kAtEffect = 0x8, kOwnObject = 0xFA;
+// PARTICLE_SOURCE (docs/re/effects.md): a fixed part of at least 54 operands, then its colors of five floats each (a time, red,
+// green, blue, alpha) and its sizes of two (a time, a factor), to its end. Where they begin, in bytes from the command, is in the
+// high half of operand 51 and the low half of 52; the writer works those out.
+constexpr std::uint16_t kParticles = 0x1E;
+constexpr std::size_t kParticleFixed = 54, kColor = 5, kSize = 2, kColorsAt = 51, kSizesAt = 52;
 // EXPRESSION's joins.
 constexpr std::array<std::pair<std::uint32_t, std::string_view>, 3> kJoins{{{1, "not"}, {2, "and"}, {3, "or"}}};
 constexpr std::uint32_t kObjectsAt = 0x44, kObjectCount = 0x3A, kObjectSize = 8;
@@ -184,6 +189,57 @@ private:
 
 	// A symbol of the script by its number there.
 	std::optional<std::string> symbolName(std::uint32_t number) const { return number < own_.size() ? std::optional(name(own_[number])) : std::nullopt; }
+
+	// The parts of a PARTICLE_SOURCE: its fixed words with the places of its lists as zeros, and the lists, as floats; or nothing.
+	struct Particles {
+		std::vector<std::uint32_t> words;
+		std::vector<std::vector<std::string>> colors, sizes;
+	};
+	static std::optional<Particles> particles(const Command &command) {
+		const auto &w = command.words;
+		if (command.number != kParticles || command.flags != kStructure || command.conditions || w.size() < kParticleFixed) {
+			return std::nullopt;
+		}
+		const std::size_t colors = (w[kColorsAt] >> 16) / 4, sizes = (w[kSizesAt] & 0xFFFF) / 4;
+		// From the command's first byte, its header being a word: an operand's place is one less.
+		const std::size_t colorAt = colors == 0 ? w.size() : colors - 1, sizeAt = sizes == 0 ? w.size() : sizes - 1;
+		if ((colors != 0 && (w[kColorsAt] >> 16) % 4 != 0) || (sizes != 0 && (w[kSizesAt] & 0xFFFF) % 4 != 0) || colorAt < kParticleFixed || sizeAt < kParticleFixed ||
+			(colors != 0 && sizes != 0 && sizeAt < colorAt) || (colors != 0 && (std::min(sizeAt, w.size()) - colorAt) % kColor != 0) || (sizes != 0 && (w.size() - sizeAt) % kSize != 0) ||
+			(colors != 0 && sizes != 0 && colorAt + (sizeAt - colorAt) != sizeAt)) {
+			return std::nullopt;
+		}
+		Particles out;
+		const std::size_t fixedEnd = std::min(colorAt, sizeAt);
+		out.words.assign(w.begin(), w.begin() + static_cast<std::ptrdiff_t>(fixedEnd));
+		out.words[kColorsAt] &= 0xFFFF;
+		out.words[kSizesAt] &= 0xFFFF0000;
+		const auto floats = [&](std::size_t from, std::size_t to, std::size_t each, std::vector<std::vector<std::string>> &into) {
+			for (std::size_t at = from; at < to; at += each) {
+				std::vector<std::string> one;
+				for (std::size_t i = 0; i < each; ++i) {
+					const auto value = shortest(w[at + i]);
+					if (!value) {
+						return false;
+					}
+					one.push_back(*value);
+				}
+				into.push_back(std::move(one));
+			}
+			return true;
+		};
+		// The lists follow each other to the end, colors first.
+		const bool colorsFirst = colorAt <= sizeAt;
+		if (colors != 0 && sizes != 0 && !colorsFirst) {
+			return std::nullopt;
+		}
+		if ((colors != 0 && !floats(colorAt, sizes != 0 ? sizeAt : w.size(), kColor, out.colors)) || (sizes != 0 && !floats(sizeAt, w.size(), kSize, out.sizes))) {
+			return std::nullopt;
+		}
+		if (colors == 0 && sizes == 0 && fixedEnd != w.size()) {
+			return std::nullopt;
+		}
+		return out;
+	}
 
 	// A target of two words, as its name or self.
 	std::optional<std::string> target(std::uint32_t first, std::uint32_t second) const {
@@ -443,6 +499,28 @@ private:
 				const bool until = command.number == kWaitUntil && command.flags == kStructure && w.size() == 2 && (w[0] & 0xFFFF00FF) == 0 && w[1] == 0;
 				line(depth, (until ? "wait until every " + std::to_string((w[0] >> 8) & 0xFF) + "f" : op(command)) + " {");
 				conditions(depth + 1, command);
+				line(depth, "}");
+			} else if (const auto parts = particles(command)) {
+				line(depth, "particles {");
+				std::string fixed = "words [";
+				for (std::size_t i = 0; i < parts->words.size(); ++i) {
+					fixed += (i == 0 ? "0x" : i % 8 == 0 ? "\n" + std::string(static_cast<std::size_t>(depth + 2), '\t') + "0x" : " 0x") + hex(parts->words[i], 8);
+				}
+				line(depth + 1, fixed + "]");
+				for (const auto &[what, list] : {std::pair{"colors", &parts->colors}, std::pair{"sizes", &parts->sizes}}) {
+					if (list->empty()) {
+						continue;
+					}
+					std::string text = std::string(what) + " [";
+					for (std::size_t i = 0; i < list->size(); ++i) {
+						text += (i == 0 ? "(" : ", (");
+						for (std::size_t k = 0; k < (*list)[i].size(); ++k) {
+							text += (k == 0 ? "" : ", ") + (*list)[i][k];
+						}
+						text += ")";
+					}
+					line(depth + 1, text + "]");
+				}
 				line(depth, "}");
 			} else {
 				line(depth, words(command).value_or(op(command)));
@@ -878,6 +956,56 @@ private:
 		out.push_back(std::move(command));
 	}
 
+	// particles { words [...] colors [(T, R, G, B, A), ...] sizes [(T, K), ...] }: the places of the lists worked out.
+	void particles(const Item &block, std::vector<Command> &out) {
+		Command command{kParticles, kStructure, {}, std::nullopt};
+		std::vector<std::uint32_t> colors, sizes;
+		bool fixed = false;
+		for (const Form &form : block.forms) {
+			const auto &items = form.items;
+			if (items.size() == 2 && items[0].is("words") && items[1].kind == Item::Kind::List && !fixed) {
+				fixed = true;
+				for (const auto &element : items[1].elements) {
+					for (const Item &item : element) {
+						command.words.push_back(number(item).value_or(0));
+					}
+				}
+				continue;
+			}
+			const bool color = items.size() == 2 && items[0].is("colors"), size = items.size() == 2 && items[0].is("sizes");
+			if ((color || size) && items[1].kind == Item::Kind::List) {
+				auto &into = color ? colors : sizes;
+				for (const auto &element : items[1].elements) {
+					if (element.size() != 1 || element[0].kind != Item::Kind::Tuple || element[0].elements.size() != (color ? kColor : kSize)) {
+						messages_.error(items[1].place, color ? "colors [(TIME, RED, GREEN, BLUE, ALPHA), ...]" : "sizes [(TIME, FACTOR), ...]");
+						break;
+					}
+					for (const auto &value : element[0].elements) {
+						into.push_back(value.size() == 1 ? real(value[0]).value_or(0) : 0);
+					}
+				}
+				continue;
+			}
+			messages_.error(form.place, "particles: words [...], then colors [...] and sizes [...]");
+		}
+		if (command.words.size() < kParticleFixed) {
+			messages_.error(block.place, "particles have " + std::to_string(kParticleFixed) + " words at least");
+			return;
+		}
+		// Places in bytes from the command, whose header is a word.
+		command.words[kColorsAt] &= 0xFFFF;
+		command.words[kSizesAt] &= 0xFFFF0000;
+		if (!colors.empty()) {
+			command.words[kColorsAt] |= static_cast<std::uint32_t>(4 * (command.words.size() + 1)) << 16;
+		}
+		command.words.insert(command.words.end(), colors.begin(), colors.end());
+		if (!sizes.empty()) {
+			command.words[kSizesAt] |= static_cast<std::uint32_t>(4 * (command.words.size() + 1));
+		}
+		command.words.insert(command.words.end(), sizes.begin(), sizes.end());
+		out.push_back(std::move(command));
+	}
+
 	// The commands with words of their own; false if the line is none of them.
 	bool worded(const std::vector<Item> &items, std::vector<Command> &out) {
 		if (aiWorded(items, out)) {
@@ -975,6 +1103,10 @@ private:
 				messages_.error(items[3].place, "how often, in frames, as 10f");
 			}
 			out.push_back({kWaitUntil, kStructure, {often.value_or(0) << 8, 0}, commands(items[4].forms)});
+			return;
+		}
+		if (items.size() == 2 && items[0].is("particles") && items[1].kind == Item::Kind::Block) {
+			particles(items[1], out);
 			return;
 		}
 		if (worded(items, out)) {
