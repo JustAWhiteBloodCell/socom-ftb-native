@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "formats/bytes.h"
+#include "formats/zar.h"
 #include "formats/zdb.h"
 
 namespace socom::overrides {
@@ -13,6 +14,9 @@ namespace {
 constexpr std::size_t kHeader = 0xC8, kRecord = 0x58, kName = 64;
 constexpr std::uint64_t kMostEntry = std::uint64_t{64} << 20;  // the disc's largest is 5 MiB
 constexpr std::uint32_t kNewDependency = 0xFFFFFFFF;            // the size word of a DEP_ that the disc does not have (guess)
+// docs/re/zar.md: the header before the names, an entry of the table, what data and the table's end are aligned to, and gaps.
+constexpr std::uint64_t kZarHeader = 0x64, kZarRecord = 16, kZarAlign = 0x800;
+constexpr std::byte kZarGap{0xAF};
 
 bool plain(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; }
 
@@ -47,7 +51,10 @@ private:
 
 }  // namespace
 
-std::expected<EntryName, std::string> entryName(std::string_view file) {
+namespace {
+
+// A file's name as the bytes it stands for.
+std::expected<std::string, std::string> decoded(std::string_view file) {
 	const std::string spelled(file);
 	std::string decoded;
 	for (std::size_t i = 0; i < file.size(); ++i) {
@@ -71,6 +78,18 @@ std::expected<EntryName, std::string> entryName(std::string_view file) {
 		decoded += static_cast<char>(c);
 		i += 2;
 	}
+	return decoded;
+}
+
+}  // namespace
+
+std::expected<EntryName, std::string> entryName(std::string_view file) {
+	const std::string spelled(file);
+	const auto made = decoded(file);
+	if (!made) {
+		return std::unexpected(made.error());
+	}
+	const std::string &decoded = *made;
 	if (decoded.size() < 6 || decoded.size() - 5 >= kName || decoded[decoded.size() - 5] != '.') {
 		return std::unexpected(spelled + ": not NAME.TYPE, with a name of 1 to 63 bytes and a type of 4");
 	}
@@ -220,6 +239,116 @@ std::expected<void, Error> Composed::read(const Reader &base, const ItemReader &
 			continue;
 		}
 		auto done = piece->override ? items(piece->override->set, *piece->override->item, from - piece->at, into) : base(piece->from + (from - piece->at), into);
+		if (!done) {
+			return done;
+		}
+	}
+	return {};
+}
+
+std::expected<ZarName, std::string> zarName(std::string_view file) {
+	const std::size_t mark = file.find('#');
+	std::uint32_t nth = 1;
+	if (mark != std::string_view::npos) {
+		const std::string_view digits = file.substr(mark + 1);
+		if (digits.empty() || digits.size() > 6 || !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; }) || digits[0] == '0') {
+			return std::unexpected(std::string(file) + ": #N after a name is the Nth of that name, from 2");
+		}
+		nth = static_cast<std::uint32_t>(std::stoul(std::string(digits)));
+		if (nth < 2) {
+			return std::unexpected(std::string(file) + ": the first of a name is written without #1");
+		}
+	}
+	auto name = decoded(file.substr(0, mark));
+	if (!name) {
+		return std::unexpected(name.error());
+	}
+	if (name->empty() || name->size() >= kName) {
+		return std::unexpected(std::string(file) + ": a name of 1 to 63 bytes");
+	}
+	return ZarName{std::move(*name), nth};
+}
+
+std::string keyOf(const ZarName &entry) {
+	std::string out = entry.name + "#" + std::to_string(entry.nth);
+	std::ranges::transform(out, out.begin(), lower);
+	return out;
+}
+
+std::expected<ComposedZar, std::string> ComposedZar::compose(const Reader &base, std::uint64_t size, const ZarOverrides &overrides) {
+	ReaderSource source(base, size);
+	const auto zar = formats::Zar::open(source);
+	if (!zar) {
+		return std::unexpected("not a ZAR that can be read: " + zar.error().message);
+	}
+	const auto &entries = zar->entries();
+	std::vector<std::byte> header(kZarHeader);
+	if (auto done = base(0, header); !done) {
+		return std::unexpected(done.error().message);
+	}
+	const std::uint64_t strings = formats::le32(header, 0x08), count = formats::le32(header, 0x04);
+	const std::uint64_t table = kZarHeader + strings, start = rounded(table + count * kZarRecord, kZarAlign);
+	if (start > size || count != entries.size() + 1) {
+		return std::unexpected("not a ZAR that can be read: its table");
+	}
+	ComposedZar out;
+	out.head_.resize(static_cast<std::size_t>(start));
+	if (auto done = base(0, out.head_); !done) {
+		return std::unexpected(done.error().message);
+	}
+	std::map<std::string, std::uint32_t> seen;  // how many of a name so far
+	std::set<std::string> known;
+	std::uint64_t shift = 0;
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		const formats::ZarEntry &entry = entries[i];
+		const std::string key = keyOf(ZarName{entry.name, ++seen[keyOf(ZarName{entry.name, 1})]});
+		known.insert(key);
+		const std::uint64_t room = (i + 1 < entries.size() ? entries[i + 1].offset : size) - entry.offset;
+		Piece piece{entry.offset + shift, entry.size, entry.offset, std::nullopt};
+		if (const auto found = overrides.find(key); found != overrides.end()) {
+			if (found->second.item.stamp.size > kMostEntry) {
+				return std::unexpected(found->second.path + ": more than 64 MiB");
+			}
+			piece.size = static_cast<std::uint32_t>(found->second.item.stamp.size);
+			piece.override = found->second;
+			if (piece.size > room) {
+				shift += rounded(piece.size - room, kZarAlign);
+			}
+		}
+		if (piece.at - start > 0xFFFFFFFF) {
+			return std::unexpected("more than a ZAR can hold");
+		}
+		put32(out.head_, static_cast<std::size_t>(table + (i + 1) * kZarRecord + 4), static_cast<std::uint32_t>(piece.at - start));
+		put32(out.head_, static_cast<std::size_t>(table + (i + 1) * kZarRecord + 8), piece.size);
+		out.pieces_.push_back(std::move(piece));
+	}
+	for (const auto &[key, one] : overrides) {
+		if (!known.contains(key)) {
+			return std::unexpected(one.path + ": the archive has no such entry; entries of a ZAR can be replaced only (open question 2)");
+		}
+	}
+	out.size_ = size + shift;
+	return out;
+}
+
+std::expected<void, Error> ComposedZar::read(const Reader &base, const ItemReader &items, std::uint64_t offset, std::span<std::byte> out) const {
+	if (offset > size_ || out.size() > size_ - offset) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, "read past the end of a ZAR that overrides make"});
+	}
+	const std::uint64_t end = offset + out.size();
+	std::ranges::fill(out, kZarGap);
+	if (offset < head_.size()) {
+		const auto part = std::span(head_).subspan(static_cast<std::size_t>(offset), static_cast<std::size_t>(std::min<std::uint64_t>(end, head_.size()) - offset));
+		std::ranges::copy(part, out.begin());
+	}
+	const auto first = std::ranges::lower_bound(pieces_, offset, {}, [](const Piece &p) { return p.at + p.size; });
+	for (auto piece = first; piece != pieces_.end() && piece->at < end; ++piece) {
+		const std::uint64_t from = std::max(offset, piece->at), to = std::min(end, piece->at + piece->size);
+		if (from >= to) {
+			continue;
+		}
+		const auto into = out.subspan(static_cast<std::size_t>(from - offset), static_cast<std::size_t>(to - from));
+		auto done = piece->override ? items(piece->override->set, piece->override->item, from - piece->at, into) : base(piece->from + (from - piece->at), into);
 		if (!done) {
 			return done;
 		}

@@ -38,6 +38,8 @@ private:
 	using Files = std::map<std::string, Taken>;              // by key
 	using Parts = std::map<std::string, EntryOverrides>;     // by the key of the archive
 	using Archives = std::map<std::string, Composed>;        // the same
+	using ZarParts = std::map<std::string, ZarOverrides>;    // the same, of ZARs
+	using ZarArchives = std::map<std::string, ComposedZar>;  // the same
 	// A table that sets add keys to: its entry, where it is, and by key the file of the set that has it, with its row's path.
 	struct Table {
 		EntryName entry;
@@ -59,6 +61,8 @@ private:
 	Files files_;
 	Parts parts_;
 	Archives archives_;
+	ZarParts zarParts_;
+	ZarArchives zarArchives_;
 	Tables tables_;
 	std::vector<Row> rows_;
 };

@@ -9,6 +9,7 @@
 
 #include "dsl/project.h"
 #include "formats/zdb.h"
+#include "overrides/archive.h"
 #include "overrides/open.h"
 #include "overrides/parsed.h"
 #include "overrides/tables.h"
@@ -27,7 +28,20 @@ int parseDisc(const char *image) {
 	}
 	std::map<std::string, std::pair<int, int>> counts;  // read, failed
 	std::map<std::string, std::pair<int, int>> tables;  // the same, other
+	int zars = 0, zarsOther = 0;
 	for (const auto &[key, file] : opened->tree->entries()) {
+		// A ZAR made anew with nothing in place of its entries is the disc's, byte for byte.
+		if (!file.directory && key.ends_with(".zar")) {
+			const overrides::Reader base = [&](std::uint64_t offset, std::span<std::byte> out) { return opened->tree->read(file, offset, out); };
+			const auto made = overrides::ComposedZar::compose(base, file.size, {});
+			std::vector<std::byte> disc(file.size), again(made ? made->size() : 0);
+			const bool same = made && base(0, disc) && made->read(base, {}, 0, again) && again == disc;
+			++(same ? zars : zarsOther);
+			if (!same) {
+				std::printf("not made again the same: %s%s\n", file.path.c_str(), made ? "" : (": " + made.error()).c_str());
+			}
+			continue;
+		}
 		if (file.directory || !key.ends_with(".zdb")) {
 			continue;
 		}
@@ -68,7 +82,8 @@ int parseDisc(const char *image) {
 		std::printf("%s as a table: %d written back the same, %d not\n", type.c_str(), count.first, count.second);
 		other += count.second;
 	}
-	return other == 0 ? 0 : 1;
+	std::printf("ZAR made again: %d the same, %d not\n", zars, zarsOther);
+	return other == 0 && zarsOther == 0 ? 0 : 1;
 }
 
 // The disc's file that a row's path is, or is an entry below. Null for a file that the disc does not have.

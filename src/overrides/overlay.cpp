@@ -178,9 +178,12 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 	Files files = files_;
 	Parts parts = parts_;
 	Archives archives = archives_;
+	ZarParts zarParts = zarParts_;
+	ZarArchives zarArchives = zarArchives_;
 	Tables tables = tables_;
 	std::vector<Row> rows = rows_;
 	std::set<std::string> touched;  // archives that this set has entries of
+	std::set<std::string> touchedZars;  // the same, of ZARs
 	const auto shadow = [&](const std::string &by, const std::string &path) {
 		for (Row &row : rows) {
 			if (row.set == by && vfs::keyOf(row.path) == vfs::keyOf(path) && (row.what == Row::What::Replaced || row.what == Row::What::Added || row.what == Row::What::Removed)) {
@@ -203,6 +206,28 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		}
 		if (below != std::string::npos) {
 			const std::string archive = key.substr(0, below), file = item.path.substr(below + 1), path = entries.at(archive).path + "/" + file;
+			if (archive.ends_with(".zar")) {
+				// Sounds: replaced only, as whether the game finds one by its name or its place is not known (section 2, ZAR).
+				if (file.contains('/') || vfs::keyOf(file) == kRemoved) {
+					return std::unexpected(path + ": entries of a ZAR can be replaced only, and have nothing inside them");
+				}
+				const auto name = zarName(file);
+				if (!name) {
+					return std::unexpected(path + ": " + name.error());
+				}
+				ZarOverrides &mine = zarParts[archive];
+				const std::string entry = keyOf(*name);
+				if (const auto before = mine.find(entry); before != mine.end()) {
+					if (before->second.set == set.name) {
+						return std::unexpected(path + ": the set has this entry twice");
+					}
+					shadow(before->second.set, before->second.path);
+				}
+				mine.insert_or_assign(entry, ZarOverride{*name, set.name, item, path});
+				rows.push_back({Row::What::Replaced, set.name, path, std::string(kUnchecked)});
+				touchedZars.insert(archive);
+				continue;
+			}
 			if (file.contains('/')) {
 				// A key of a table: NAME.LOCZ/9A3B11C0.txt
 				const std::string directory = file.substr(0, file.find('/')), keyFile = file.substr(file.find('/') + 1);
@@ -232,7 +257,7 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 				continue;
 			}
 			if (!archive.ends_with(".zdb")) {
-				return std::unexpected(path + ": single entries can be overridden of a ZDB only");
+				return std::unexpected(path + ": single entries can be overridden of a ZDB or a ZAR only");
 			}
 			EntryOverrides &mine = parts[archive];
 			const auto add = [&](EntryOverride one) -> std::expected<void, std::string> {
@@ -328,6 +353,13 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			parts.erase(mine);
 			archives.erase(key);
 		}
+		if (const auto mine = zarParts.find(key); mine != zarParts.end()) {
+			for (const auto &[entry, one] : mine->second) {
+				shadow(one.set, one.path);
+			}
+			zarParts.erase(mine);
+			zarArchives.erase(key);
+		}
 		if (const auto mine = tables.find(key); mine != tables.end()) {
 			for (const auto &[entry, table] : mine->second) {
 				for (const auto &[number, taken] : table.keys) {
@@ -380,10 +412,22 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		entries.at(archive).size = made->size();
 		archives.insert_or_assign(archive, std::move(*made));
 	}
+	for (const std::string &archive : touchedZars) {
+		const auto taken = files.find(archive);
+		const std::uint64_t size = taken != files.end() ? taken->second.item.stamp.size : disc_->find(archive)->size;
+		auto made = ComposedZar::compose(baseOf(files, archive), size, zarParts[archive]);
+		if (!made) {
+			return std::unexpected(entries.at(archive).path + ": " + made.error());
+		}
+		entries.at(archive).size = made->size();
+		zarArchives.insert_or_assign(archive, std::move(*made));
+	}
 	entries_ = std::move(entries);
 	files_ = std::move(files);
 	parts_ = std::move(parts);
 	archives_ = std::move(archives);
+	zarParts_ = std::move(zarParts);
+	zarArchives_ = std::move(zarArchives);
 	tables_ = std::move(tables);
 	rows_ = std::move(rows);
 	return {};
@@ -395,6 +439,10 @@ std::expected<void, Error> Overlay::read(const vfs::Entry &file, std::uint64_t o
 	}
 	const std::string key = vfs::keyOf(file.path);
 	if (const auto made = archives_.find(key); made != archives_.end()) {
+		const auto items = [&](const std::string &set, const Item &item, std::uint64_t at, std::span<std::byte> into) { return readItem(root_, set, item, at, into); };
+		return made->second.read(baseOf(files_, key), items, offset, out);
+	}
+	if (const auto made = zarArchives_.find(key); made != zarArchives_.end()) {
 		const auto items = [&](const std::string &set, const Item &item, std::uint64_t at, std::span<std::byte> into) { return readItem(root_, set, item, at, into); };
 		return made->second.read(baseOf(files_, key), items, offset, out);
 	}
@@ -436,6 +484,14 @@ cache::Digest Overlay::fingerprint() const {
 				number(key);
 				digest(taken.first.item.digest);
 			}
+		}
+	}
+	for (const auto &[archive, mine] : zarParts_) {
+		for (const auto &[entry, one] : mine) {
+			number(~std::uint64_t{2});
+			text(archive);
+			text(entry);
+			digest(one.item.digest);
 		}
 	}
 	return all.empty() ? cache::Digest{} : cache::sha256(all);

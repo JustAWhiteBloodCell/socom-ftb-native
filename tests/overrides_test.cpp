@@ -13,6 +13,7 @@
 
 #include "dsl/minl.h"
 #include "formats/texts.h"
+#include "formats/zar.h"
 #include "formats/zdb.h"
 #include "overrides/open.h"
 
@@ -657,6 +658,133 @@ void missionList() {
 	refused("a key named as a text", "22222222.txt", "x");
 }
 
+// A ZAR as docs/re/zar.md has it: the header, the names, the root and an entry of 16 bytes for each, data from the next 800 on,
+// each at a multiple of 128 (or of 2048 where wide says so) with AF between, the last padded to 128.
+std::string zarOf(const std::vector<std::pair<std::string, std::string>> &entries, bool wide = false) {
+	const auto word = [](std::string &out, std::size_t at, std::uint32_t value) {
+		for (std::size_t i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<char>(value >> (8 * i));
+		}
+	};
+	constexpr std::uint32_t kAddress = 0x1000;  // where the names were in the tool that wrote it
+	std::string names;
+	std::vector<std::uint32_t> at;
+	for (const auto &[name, data] : entries) {
+		at.push_back(static_cast<std::uint32_t>(names.size()));
+		names += name + '\0';
+	}
+	std::string head(0x64, '\0');
+	word(head, 0x04, static_cast<std::uint32_t>(entries.size() + 1));
+	word(head, 0x08, static_cast<std::uint32_t>(names.size()));
+	word(head, 0x0C, kAddress);
+	word(head, 0x10, 0x800);
+	word(head, 0x60, 0x20002);
+	std::string table(16 * (entries.size() + 1), '\0');
+	word(table, 12, static_cast<std::uint32_t>(entries.size()));
+	std::string data;
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		const std::size_t step = wide ? 2048 : 128;
+		data.resize((data.size() + step - 1) / step * step, '\xAF');
+		word(table, 16 * (i + 1), kAddress + at[i]);
+		word(table, 16 * (i + 1) + 4, static_cast<std::uint32_t>(data.size()));
+		word(table, 16 * (i + 1) + 8, static_cast<std::uint32_t>(entries[i].second.size()));
+		data += entries[i].second;
+	}
+	data.resize((data.size() + 127) / 128 * 128, '\xAF');
+	std::string out = head + names + table;
+	out.resize((out.size() + 0x7FF) / 0x800 * 0x800, '\0');
+	return out + data;
+}
+
+// The entries of a ZAR of the overlay, as name=data.
+std::vector<std::string> zarEntriesOf(Overlay &overlay, const std::string &path) {
+	const vfs::Entry *file = overlay.find(path);
+	if (file == nullptr) {
+		return {"none"};
+	}
+	formats::FileSource source(overlay, *file);
+	const auto zar = formats::Zar::open(source);
+	if (!zar) {
+		return {"error: " + zar.error().message};
+	}
+	std::vector<std::string> out;
+	for (const formats::ZarEntry &entry : zar->entries()) {
+		std::string data(entry.size, '\0');
+		if (!source.read(entry.offset, std::as_writable_bytes(std::span(data)))) {
+			return {"error"};
+		}
+		out.push_back(entry.name + "=" + data);
+	}
+	return out;
+}
+
+void zarEntries() {
+	const std::string big(300, 'B');
+	const auto disc = [&] {
+		auto out = std::make_unique<MemoryTree>();
+		out->add("UMD_DATA.BIN", "TEST-00001|rest");
+		out->add("GAME/SND/V.ZAR", zarOf({{"hello", "one"}, {"same", "first"}, {"Same", "second"}, {"last", "end"}}));
+		out->add("GAME/SND/W.ZAR", zarOf({{"a", "one"}, {"b", "two"}}, true));
+		return out;
+	};
+	const auto over = [&](const Scratch &scratch) {
+		auto folder = overrides::readFolder(scratch.path());
+		check(folder.has_value(), "the folder is read");
+		return Overlay::over(disc(), folder ? std::move(*folder) : overrides::Folder{});
+	};
+	{
+		Scratch scratch;
+		scratch.write("s/GAME/SND/V.ZAR/hello", "HI");
+		scratch.write("s/GAME/SND/V.ZAR/SAME#2", big);
+		Overlay overlay = over(scratch);
+		check(zarEntriesOf(overlay, "GAME/SND/V.ZAR") == std::vector<std::string>{"hello=HI", "same=first", "Same=" + big, "last=end"},
+			  "entries of a ZAR are replaced by name, the second of a name by #2, whatever its case");
+		check(has(overlay, Row::What::Replaced, "s", "GAME/SND/V.ZAR/SAME#2"), "and listed");
+		const vfs::Entry *file = overlay.find("GAME/SND/V.ZAR");
+		const std::string original = zarOf({{"hello", "one"}, {"same", "first"}, {"Same", "second"}, {"last", "end"}});
+		check(file != nullptr && file->size == original.size() + 2048, "one that grows past its room moves those after it on by 2048");
+		formats::FileSource source(overlay, *file);
+		const auto zar = formats::Zar::open(source);
+		check(zar && zar->entries()[3].offset == 0x800 + 3 * 128 + 2048 && zar->entries()[1].offset == 0x800 + 128, "and the others keep their places");
+		std::string gap(2, '\0');
+		check(source.read(0x800 + 2, std::as_writable_bytes(std::span(gap))) && gap == "\xAF\xAF", "room that data does not fill is AF");
+	}
+	{
+		Scratch scratch;
+		scratch.write("s/GAME/SND/W.ZAR/b", big);
+		Overlay overlay = over(scratch);
+		const vfs::Entry *file = overlay.find("GAME/SND/W.ZAR");
+		formats::FileSource source(overlay, *file);
+		const auto zar = formats::Zar::open(source);
+		check(zar && zar->entries()[1].offset % 2048 == 0 && zarEntriesOf(overlay, "GAME/SND/W.ZAR")[1] == "b=" + big, "an entry at a multiple of 2048 stays at one");
+	}
+	{
+		Scratch scratch;
+		Overlay overlay = over(scratch);
+		Scratch none;
+		none.write("s/GAME/SND/V.ZAR/hello", "one");
+		Overlay same = over(none);
+		const auto bytes = [](Overlay &o) {
+			const vfs::Entry *file = o.find("GAME/SND/V.ZAR");
+			std::string out(file->size, '\0');
+			check(o.read(*file, 0, std::as_writable_bytes(std::span(out))).has_value(), "a ZAR is read");
+			return out;
+		};
+		check(bytes(same) == bytes(overlay), "an entry replaced by the same data gives the disc's bytes");
+	}
+	const auto refused = [&](const std::string &what, const std::string &path) {
+		Scratch scratch;
+		scratch.write("bad/" + path, "x");
+		Overlay overlay = over(scratch);
+		check(has(overlay, Row::What::Refused, "bad"), what + " is refused");
+	};
+	refused("an entry that the ZAR does not have", "GAME/SND/V.ZAR/new");
+	refused("a third of a name that is there twice", "GAME/SND/V.ZAR/same#3");
+	refused("#1", "GAME/SND/V.ZAR/same#1");
+	refused("removing", "GAME/SND/V.ZAR/_archive.txt");
+	refused("an entry inside an entry", "GAME/SND/V.ZAR/hello/x");
+}
+
 }  // namespace
 
 int main() {
@@ -672,5 +800,6 @@ int main() {
 	names();
 	entries();
 	refusingEntries();
+	zarEntries();
 	return failures == 0 ? 0 : 1;
 }

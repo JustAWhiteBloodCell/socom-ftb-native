@@ -66,4 +66,49 @@ private:
 	std::set<std::string> had_;
 };
 
+// An entry of a ZAR, by the name of a file: NAME, with %XX for a byte that a file name should not have, and #N for the Nth of
+// that name where the archive has it more than once (section 2, ZAR).
+struct ZarName {
+	std::string name;
+	std::uint32_t nth = 1;
+	bool operator==(const ZarName &) const = default;
+};
+[[nodiscard]] std::expected<ZarName, std::string> zarName(std::string_view file);
+// Without case, as entries are compared.
+[[nodiscard]] std::string keyOf(const ZarName &entry);
+
+// What a set has for an entry of a ZAR. Only replacing: whether the game finds a sound by its name or its place is not known.
+struct ZarOverride {
+	ZarName entry;
+	std::string set;
+	Item item;
+	std::string path;  // of the archive and the entry, as the set spells it
+	bool operator==(const ZarOverride &) const = default;
+};
+using ZarOverrides = std::map<std::string, ZarOverride>;  // by keyOf
+
+// A ZAR made anew from another with some of its entries' data replaced. Each entry stays where the base has it, but for those
+// after one that grows past its room, which move on by whole 2048 bytes: so every entry keeps the alignment it had. Room
+// that data does not fill is AF, as the discs have it.
+class ComposedZar {
+public:
+	// base: the archive without these, of size bytes. Fails with why, if it is no ZAR, an entry is not in it, or it does not fit.
+	[[nodiscard]] static std::expected<ComposedZar, std::string> compose(const Reader &base, std::uint64_t size, const ZarOverrides &overrides);
+
+	[[nodiscard]] std::uint64_t size() const { return size_; }
+	[[nodiscard]] std::expected<void, Error> read(const Reader &base, const ItemReader &items, std::uint64_t offset, std::span<std::byte> out) const;
+
+private:
+	struct Piece {
+		std::uint64_t at = 0;
+		std::uint32_t size = 0;
+		std::uint64_t from = 0;                // in the base, if it is the base's
+		std::optional<ZarOverride> override;  // else
+	};
+
+	std::vector<std::byte> head_;  // header, strings and table, up to the data
+	std::vector<Piece> pieces_;    // in order
+	std::uint64_t size_ = 0;
+};
+
 }  // namespace socom::overrides
