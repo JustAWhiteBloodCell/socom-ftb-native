@@ -248,7 +248,12 @@ void finish(const Story &story, State &state) {
 	switch (state.player.acting) {
 	case Act::Restrain:
 		if (which < state.people.size() && state.people[which].health > 0) {
-			state.people[which].restrained = true;
+			Person &person = state.people[which];
+			// docs/re/gameplay-stats.md: one more captured, of enemies (likely).
+			if (!person.restrained && (person.side & kEnemy) != 0 && (person.side & kFriend) == 0) {
+				state.tally.captured = static_cast<std::uint16_t>(std::min<int>(state.tally.captured + 1, UINT16_MAX));
+			}
+			person.restrained = true;
 		}
 		break;
 	// What these do is done before they are over.

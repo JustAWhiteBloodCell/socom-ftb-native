@@ -130,6 +130,7 @@ void testRestraining() {
 	check(!w.state.people[0].restrained, "not yet");
 	w.run({}, 75);
 	check(w.state.people[0].restrained && w.state.player.acting == Act::None && value(w.state, 100) == 1, "after 2.8 s, and the task is done");
+	check(w.state.tally.captured == ((w.state.people[0].side & kEnemy) != 0 && (w.state.people[0].side & kFriend) == 0 ? 1 : 0), "counted as captured if an enemy");
 	check(w.offer().act == Act::None, "once");
 	w.run(going, 30);
 	check(w.state.player.position[2] > 10, "and goes on");

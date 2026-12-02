@@ -32,6 +32,7 @@ loading screen):
 | 754 | rose as 74C did while an enemy shot at the player, and by 1 as a man of the fourth mission was restrained (who had shot 3 times) | one-off |
 | 766 | team commands: one more for each order given through the team's menu, 2 for 2 | one-off |
 | 76A, 76C, 774 | rose as the man of the fourth mission was restrained (76C by 6, the others by 1) | one-off |
+| EnemiesCaptured is worked out by code that also reads 774, not given as one counter; that 774 is the number of enemies restrained is likely, from the one capture | read, one-off |
 | 76E | StealthKills: 1 as the player shot dead an enemy who faced away and had not noticed the player | read; one-off |
 | 770, 79E, 7B0 | rose by 3, 2 and 1 with that kill | one-off |
 | 7A6 | 2253 at the end of the first mission's run | one-off |
@@ -75,4 +76,4 @@ as stealthy close-quarters kills (that they count as kills and as close-quarters
 the grades out as above, without what 76C counts (nothing is taken for it, ours), `objectivesGrade` from the mission's objectives (bonus ones, now
 told apart in `formats::Mission`, left out; with no secondary ones the primary ones give 70 at most, and with no primary ones the secondary ones 23, which
 is ours), `accuracyGrade` of the player's and the teammate's shots and kills through the head, less 5 for each of the player's hits on someone who
-is no enemy (`Tally::innocentHits`; the teammate is not counted as one, ours; what 73E counts is not known, so it is not, ours), `overallGrade` of the four, and `letterOf` makes letters. Nothing shows any of it yet.
+is no enemy (`Tally::innocentHits`; the teammate is not counted as one, ours; what 73E counts is not known, so it is not, ours), `overallGrade` of the four, and `letterOf` makes letters. `Tally::captured` counts enemies the player restrains (likely). Nothing shows any of it yet.
