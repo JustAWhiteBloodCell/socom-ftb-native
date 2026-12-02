@@ -320,6 +320,7 @@ struct Tally {
 	std::uint16_t stealthKills = 0;              // of who had not noticed
 	std::uint16_t commands = 0;                  // orders to the team
 	std::uint16_t cqbKills = 0, stealthCqbKills = 0;  // in close quarters, and of those of who had not noticed
+	std::uint16_t mateShots = 0, mateHeadShots = 0;   // the teammate's shots, and its kills through the head
 	bool operator==(const Tally &) const = default;
 };
 

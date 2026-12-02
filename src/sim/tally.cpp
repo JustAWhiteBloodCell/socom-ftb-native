@@ -23,8 +23,16 @@ std::vector<bool> alive(const State &state) {
 	return out;
 }
 
-void count(State &state, const std::vector<bool> &before) {
+void count(State &state, const std::vector<bool> &before, std::uint32_t mate) {
 	for (const Shot &shot : state.shots) {
+		if (shot.by == mate && mate != kNobody) {
+			add(state.tally.mateShots);
+			const bool killed = shot.who < state.people.size() && shot.who < before.size() && before[shot.who] && state.people[shot.who].health <= 0;
+			if (killed && state.people[shot.who].parts[kHead] <= 0) {
+				add(state.tally.mateHeadShots);
+			}
+			continue;
+		}
 		if (shot.by != kThePlayer) {
 			continue;
 		}
@@ -59,7 +67,17 @@ int stealthGrade(const State &state) {
 
 int teamworkGrade(const State &state) {
 	constexpr int kBase = 90, kHasFired = 40;
-	return std::clamp(kBase + state.tally.commands - (state.tally.shots > 0 ? kHasFired : 0), 0, 100);
+	const bool fired = state.tally.shots > 0 || state.tally.mateShots > 0;
+	return std::clamp(kBase + state.tally.commands - (fired ? kHasFired : 0), 0, 100);
+}
+
+int accuracyGrade(const State &state) {
+	constexpr int kBase = 25, kPerHead = 4;
+	const Tally &t = state.tally;
+	if (t.shots == 0 && t.mateShots == 0) {
+		return 100;
+	}
+	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots), 0, 100);
 }
 
 int objectivesGrade(int primaryDone, int primary, int secondaryDone, int secondary) {

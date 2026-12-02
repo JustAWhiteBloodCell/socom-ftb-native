@@ -34,7 +34,15 @@ void testShots() {
 	auto before = alive(state);
 	state.shots = {{{}, {}, kNobody, kThePlayer}, {{}, {}, 1, kThePlayer}, {{}, {}, 2, 0}};
 	count(state, before);
-	check(state.tally == Tally{2, 1, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	// The teammate's, when it is known who that is.
+	State side = three();
+	const auto living = alive(side);
+	side.people[0].health = 0;
+	side.people[0].parts[kHead] = 0;
+	side.shots = {{{}, {}, 0, 2}, {{}, {}, kNobody, 2}};
+	count(side, living, 2);
+	check(side.tally.mateShots == 2 && side.tally.mateHeadShots == 1 && side.tally.shots == 0 && side.tally.kills == 0, "the teammate's shots and kills through the head, apart");
 	// A kill through the head of one who had not noticed.
 	before = alive(state);
 	state.people[0].health = 0;
@@ -121,6 +129,15 @@ void testGrades() {
 	check(objectivesGrade(4, 5, 0, 4) == 56 && objectivesGrade(3, 5, 0, 4) == 42 && objectivesGrade(4, 5, 1, 4) == 61, "primary ones");
 	check(objectivesGrade(2, 2, 0, 0) == 70 && objectivesGrade(0, 0, 1, 2) == 11 && objectivesGrade(0, 0, 0, 0) == 0, "without one or the other kind");
 	check(overallGrade(100, 47, 90, 70) == 75 && overallGrade(25, 47, 50, 70) == 61 && overallGrade(100, 0, 90, 70) == 73 && overallGrade(100, 47, 90, 93) == 90 && overallGrade(100, 47, 90, 42) == 57, "overall, as the game's");
+	State aimed;
+	check(accuracyGrade(aimed) == 100, "100 without a shot");
+	aimed.tally.mateShots = 3;
+	check(accuracyGrade(aimed) == 25 && teamworkGrade(aimed) == 50, "25 once the side has fired, the teammate too, and teamwork 40 less");
+	aimed.tally.headShots = 2;
+	aimed.tally.mateHeadShots = 3;
+	check(accuracyGrade(aimed) == 45, "4 for each kill through the head, of either");
+	aimed.tally.headShots = 30;
+	check(accuracyGrade(aimed) == 100, "not over 100");
 	check(letterOf(100) == 'A' && letterOf(75) == 'A' && letterOf(74) == 'B' && letterOf(50) == 'B' && letterOf(49) == 'C' && letterOf(25) == 'C' && letterOf(24) == 'D' && letterOf(0) == 'D', "letters");
 }
 
