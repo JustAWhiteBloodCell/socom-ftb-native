@@ -249,6 +249,12 @@ void fields(Archive &archive, S &state) {
 		archive(value);
 	}
 	archive(state.called.supplying);
+	archive(state.tally.shots);
+	archive(state.tally.hits);
+	archive(state.tally.kills);
+	archive(state.tally.headShots);
+	archive(state.tally.stealthKills);
+	archive(state.tally.commands);
 	archive(state.scene.script);
 	archive(state.scene.steps);
 	archive(state.scene.ends);

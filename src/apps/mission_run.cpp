@@ -36,6 +36,7 @@
 #include "sim/rules.h"
 #include "sim/save.h"
 #include "sim/story.h"
+#include "sim/tally.h"
 
 
 namespace socom::apps {
@@ -561,7 +562,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			}
 		} else {
 			sim::step(ground, state, input);
+			const std::vector<bool> living = sim::alive(state);
 			sim::step(ground, arsenal, state, input);
+			sim::count(state, living);
 			sim::act(ground, story, state, input);
 			sim::openDoors(story, state);
 			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));

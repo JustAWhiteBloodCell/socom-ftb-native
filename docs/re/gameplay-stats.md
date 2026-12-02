@@ -44,4 +44,10 @@ screen at 02 and 03, the page from 04 on.
 
 ## Not known
 
-What adds to each of those that are only read, where those of rockets, grenades, accuracy, alarms and objectives are, and how a grade is made of them. The engine counts none of them yet.
+What adds to each of those that are only read, where those of rockets, grenades, accuracy, alarms and objectives are, and how a grade is made of them.
+
+## In the engine
+
+`State::tally` counts, 16-bit and saved with the state: the player's shots and hits (`sim::count`, from the shots of each step), kills by them, of those
+the ones where the head was hit through and those of someone who had never noticed anything (ours: also not one who had been alarmed before and had
+forgotten), and orders to the team (`sim::tell`; one that has nothing under the crosshair to be about does not count, which is ours). Nothing shows them yet.

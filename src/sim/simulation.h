@@ -313,6 +313,15 @@ struct Called {
 	bool operator==(const Called &) const = default;
 };
 
+// What a mission counts for its results, 16-bit as the game keeps them. docs/re/gameplay-stats.md
+struct Tally {
+	std::uint16_t shots = 0, hits = 0;           // of the player's
+	std::uint16_t kills = 0, headShots = 0;      // by the player's shots, and of those by the head
+	std::uint16_t stealthKills = 0;              // of who had not noticed
+	std::uint16_t commands = 0;                  // orders to the team
+	bool operator==(const Tally &) const = default;
+};
+
 // Of the HUD, which scripts set. docs/re/gameplay-script.md
 struct Timer {
 	float left = 0, whole = 0;  // seconds
@@ -386,6 +395,7 @@ struct State {
 	Fade fade;
 	std::vector<Switched> switched;                    // by node
 	Called called;
+	Tally tally;
 	Timer timer;
 	Scene scene;
 	std::vector<Moving> moving;

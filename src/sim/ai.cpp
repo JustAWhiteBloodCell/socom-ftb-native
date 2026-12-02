@@ -675,6 +675,11 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, s
 		return;
 	}
 	Mind &mind = who->mind;
+	// docs/re/gameplay-stats.md: each order to the team counts; one that has nothing to be about is none, which is ours.
+	const auto counted = [&] { state.tally.commands = static_cast<std::uint16_t>(std::min<int>(state.tally.commands + 1, UINT16_MAX)); };
+	if (order != Order::MoveTo && order != Order::Plant && order != Order::Cover) {
+		counted();
+	}
 	switch (order) {
 	case Order::FireAtWill: mind.freely = true; break;
 	case Order::HoldFire:
@@ -704,6 +709,7 @@ void tell(const Ground &ground, State &state, std::uint32_t mate, Order order, s
 		if (order == Order::Plant && (place == 0 || std::ranges::contains(state.satchels, place, &Satchel::node))) {
 			return;
 		}
+		counted();
 		// Goes on following after planting, if that was so.
 		mind.stays = mind.stays || order != Order::Plant;
 		mind.sent = false;
