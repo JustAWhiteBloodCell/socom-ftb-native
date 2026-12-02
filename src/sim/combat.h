@@ -113,6 +113,9 @@ void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint6
 
 // Gives the player of a state that begins full magazines, and everyone there their parts and armour.
 void arm(const Arsenal &arsenal, State &state);
+// Gives the player what a new arsenal has, with full loads, from a supply drop: the body stays as it is, and the first weapon is in the hands.
+// docs/re/ui-missions.md
+void rearm(const Arsenal &arsenal, State &state);
 
 // Goes on by one step: the player's weapon, and what it hits. After the step that moves the player.
 void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input);

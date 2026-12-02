@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -1064,6 +1065,26 @@ void arm(const Arsenal &arsenal, State &state) {
 			person.armour = body->armour;
 		}
 	}
+}
+
+void rearm(const Arsenal &arsenal, State &state) {
+	Player &player = state.player;
+	const auto parts = player.parts, armour = player.armour;
+	std::vector<std::pair<std::array<float, kParts>, std::array<float, kParts>>> others;
+	for (const Person &person : state.people) {
+		others.emplace_back(person.parts, person.armour);
+	}
+	arm(arsenal, state);
+	player.parts = parts;
+	player.armour = armour;
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		std::tie(state.people[i].parts, state.people[i].armour) = others[i];
+	}
+	player.hands = Hands::First;
+	player.second = false;
+	player.swap = player.throwing = 0;
+	player.scope = 0;
+	player.nearer = 0;
 }
 
 float Arsenal::Gun::pointsAt(float distance) const {

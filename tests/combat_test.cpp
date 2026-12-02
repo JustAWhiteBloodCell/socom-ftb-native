@@ -1582,7 +1582,32 @@ void testFalls() {
 
 }  // namespace
 
+// From a supply drop: what the new arsenal has, full, and the body as it was.
+void testRearm() {
+	const Ground ground = flat({});
+	Arsenal arsenal = makeArsenal();
+	State state = scene(ground, arsenal, 900);
+	state.player.gun.rounds = 3;
+	state.player.gun.reserve = 0;
+	state.player.grenades = {0, 0};
+	state.player.parts[0] = 1;
+	state.player.hands = Hands::Grenade;
+	state.player.second = true;
+	if (!state.people.empty()) {
+		state.people[0].parts[1] = 2;
+	}
+	Arsenal other = arsenal;
+	other.rounds[2] = {75, 500, 150, 2};
+	other.rounds[2].speed = 1500;
+	rearm(other, state);
+	State fresh = scene(ground, other, 900);
+	check(state.player.gun == fresh.player.gun && state.player.grenades == fresh.player.grenades && state.player.rockets == 2, "full loads of the new");
+	check(state.player.parts[0] == 1 && (state.people.empty() || state.people[0].parts[1] == 2), "the body as it was");
+	check(state.player.hands == Hands::First && !state.player.second, "the first weapon in the hands");
+}
+
 int main() {
+	testRearm();
 	testFalls();
 	testFlinches();
 	testDazzling();
