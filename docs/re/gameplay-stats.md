@@ -61,8 +61,8 @@ called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were
 | **Accuracy**: 100 with no shot; with shots 25, whether 746 or 770, 79E or 7B0 said 0, half or all of them were hits | seen, eleven cases |
 | 748 takes from it: 3 made it 10, 5, 8 and 10 made it 0 (with 10 or 20 shots), so some 5 for each | seen, five cases; what 748 counts not known |
 | Every character has a block of these counters of its own, at 73C of its object as the player's is; for accuracy the routine goes through the list of characters, takes those of a side and reads their 73C, 73E, 748, 74A and 74E. So the hits that raise it are likely counted on who is hit | read; not followed |
-| **Overall**: of the other four, as 10 % of accuracy, 5 % of stealth, 20 % of teamwork and 65 to 67 % of the objectives', within 1 in nine cases | likely; the objectives' number was 70 in all, so its weight is not settled |
-| How the objectives' number is worked out (70 for that run: 5 primary, 0 of 1 crosstalk) | not known |
+| **Objectives**: 70 for all primary ones done, in proportion to how many are (4 of 5: 56, 3 of 5: 42), and 23 in proportion to the secondary ones done (those with bit 1 of word 44 of their record, 4 in the first mission: 0, 1, 2, 3, 4 gave 70, 75, 81, 87, 93), the sum rounded down. A primary one at 2 (failed) counted as one done. Bonus ones (bit 10) done added nothing; what the last 7 are for was not seen | the primary and secondary parts confirmed by twelve cases of the variables, written as the first mission ended; the 7 not known |
+| **Overall**: 5 % of accuracy, 5 % of stealth, 25 % of teamwork and 65 % of the objectives', rounded down | confirmed: the only whole weights that give all nineteen cases seen |
 
 ## In the engine
 
