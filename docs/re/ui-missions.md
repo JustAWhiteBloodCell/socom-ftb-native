@@ -67,7 +67,12 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | They are shown in this order: primary, secondary, three pieces of equipment; two attachments of the primary, one of the secondary. Their names are the texts at 198 in the WEAP entry | confirmed for the player in "lobby"; the third character's by a picture (one-off) |
 | How many of a piece: the weapon's magazines ([weapons.md](weapons.md)), as `x 5` | confirmed for three of the player's; three of the third character's one-off |
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
-| The picture of the soldier, `teamsummary_*` | not looked into |
+| The picture of the soldier, `teamsummary_*` | see below |
+
+**The soldier on the team screen** (`ui-team.ppst`, frames read from the display list, one-off): the movie calls `teamsummary_SetRenderTarget myRenderTarget` and
+`teamsummary_RenderPlayer`; after the movies the character is drawn with the HUD's projection (1.571 and 2.772), its root at (-5, -10, -40) from the eye
+with no turn of its own, so that it faces the viewer; its rigid pieces move from frame to frame, a second apart by up to 0.3 in place and some degrees in
+turn: it plays a clip, which was not identified. Whether it turns as a whole, and whether it is lit, was not looked at.
 
 **The models of the items** in the armory (the first mission's lobby, `ui-armory.ppst`; frames read from the display list, `.harness` probes; one-off unless said):
 
