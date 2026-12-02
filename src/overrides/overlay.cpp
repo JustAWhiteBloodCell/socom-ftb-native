@@ -207,9 +207,9 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		if (below != std::string::npos) {
 			const std::string archive = key.substr(0, below), file = item.path.substr(below + 1), path = entries.at(archive).path + "/" + file;
 			if (archive.ends_with(".zar")) {
-				// Sounds: replaced only, as whether the game finds one by its name or its place is not known (section 2, ZAR).
+				// Sounds: replaced or added, as the game finds one by its name; never removed (section 2, ZAR).
 				if (file.contains('/') || vfs::keyOf(file) == kRemoved) {
-					return std::unexpected(path + ": entries of a ZAR can be replaced only, and have nothing inside them");
+					return std::unexpected(path + ": entries of a ZAR are replaced or added only, and have nothing inside them");
 				}
 				const auto name = zarName(file);
 				if (!name) {
@@ -418,6 +418,13 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		auto made = ComposedZar::compose(baseOf(files, archive), size, zarParts[archive]);
 		if (!made) {
 			return std::unexpected(entries.at(archive).path + ": " + made.error());
+		}
+		for (Row &row : rows) {
+			const std::string prefix = vfs::keyOf(entries.at(archive).path) + "/";
+			if (row.set == set.name && row.what == Row::What::Replaced && vfs::keyOf(row.path).starts_with(prefix)) {
+				const auto name = zarName(row.path.substr(prefix.size()));
+				row.what = name && made->had(keyOf(*name)) ? Row::What::Replaced : Row::What::Added;
+			}
 		}
 		entries.at(archive).size = made->size();
 		zarArchives.insert_or_assign(archive, std::move(*made));

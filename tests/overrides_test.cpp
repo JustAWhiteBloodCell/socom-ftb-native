@@ -778,7 +778,32 @@ void zarEntries() {
 		Overlay overlay = over(scratch);
 		check(has(overlay, Row::What::Refused, "bad"), what + " is refused");
 	};
-	refused("an entry that the ZAR does not have", "GAME/SND/V.ZAR/new");
+	{
+		Scratch scratch;
+		scratch.write("s/GAME/SND/V.ZAR/new", "NEW");
+		scratch.write("s/GAME/SND/V.ZAR/Another", big);
+		Overlay overlay = over(scratch);
+		check(zarEntriesOf(overlay, "GAME/SND/V.ZAR") == std::vector<std::string>{"hello=one", "same=first", "Same=second", "last=end", "Another=" + big, "new=NEW"},
+			  "entries that the ZAR does not have are added after its own, by name");
+		check(has(overlay, Row::What::Added, "s", "GAME/SND/V.ZAR/new") && has(overlay, Row::What::Added, "s", "GAME/SND/V.ZAR/Another"), "and listed as added");
+		const vfs::Entry *file = overlay.find("GAME/SND/V.ZAR");
+		formats::FileSource source(overlay, *file);
+		const auto zar = formats::Zar::open(source);
+		check(zar && (zar->entries()[4].offset - 0x800) % 2048 == 0 && (zar->entries()[5].offset - 0x800) % 2048 == 0 && file->size % 128 == 0, "each at a multiple of 2048, and the file ends at one of 128");
+	}
+	{
+		Scratch scratch;
+		for (int i = 0; i < 120; ++i) {
+			scratch.write("s/GAME/SND/V.ZAR/n" + std::to_string(1000 + i), std::to_string(i));
+		}
+		Overlay overlay = over(scratch);
+		const auto all = zarEntriesOf(overlay, "GAME/SND/V.ZAR");
+		const vfs::Entry *file = overlay.find("GAME/SND/V.ZAR");
+		formats::FileSource source(overlay, *file);
+		const auto zar = formats::Zar::open(source);
+		check(all.size() == 124 && all[0] == "hello=one" && all[3] == "last=end" && all[123] == "n1119=119" && zar && zar->entries()[0].offset == 0x1000,
+			  "with more names than the room before the data, the data moves on by 800 and its entries with it");
+	}
 	refused("a third of a name that is there twice", "GAME/SND/V.ZAR/same#3");
 	refused("#1", "GAME/SND/V.ZAR/same#1");
 	refused("removing", "GAME/SND/V.ZAR/_archive.txt");

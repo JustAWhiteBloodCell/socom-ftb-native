@@ -77,7 +77,7 @@ struct ZarName {
 // Without case, as entries are compared.
 [[nodiscard]] std::string keyOf(const ZarName &entry);
 
-// What a set has for an entry of a ZAR. Only replacing: whether the game finds a sound by its name or its place is not known.
+// What a set has for an entry of a ZAR: in place of the archive's, or new. None are removed.
 struct ZarOverride {
 	ZarName entry;
 	std::string set;
@@ -87,15 +87,17 @@ struct ZarOverride {
 };
 using ZarOverrides = std::map<std::string, ZarOverride>;  // by keyOf
 
-// A ZAR made anew from another with some of its entries' data replaced. Each entry stays where the base has it, but for those
-// after one that grows past its room, which move on by whole 2048 bytes: so every entry keeps the alignment it had. Room
-// that data does not fill is AF, as the discs have it.
+// A ZAR made anew from another with some of its entries' data replaced, and new ones. Each entry stays where the base has it,
+// but for those after one that grows past its room, which move on by whole 2048 bytes: so every entry keeps the alignment it
+// had. New entries follow, by name, each at a multiple of 2048. Room that data does not fill is AF, as the discs have it.
 class ComposedZar {
 public:
 	// base: the archive without these, of size bytes. Fails with why, if it is no ZAR, an entry is not in it, or it does not fit.
 	[[nodiscard]] static std::expected<ComposedZar, std::string> compose(const Reader &base, std::uint64_t size, const ZarOverrides &overrides);
 
 	[[nodiscard]] std::uint64_t size() const { return size_; }
+	// Whether the base has an entry of this key.
+	[[nodiscard]] bool had(const std::string &key) const { return had_.contains(key); }
 	[[nodiscard]] std::expected<void, Error> read(const Reader &base, const ItemReader &items, std::uint64_t offset, std::span<std::byte> out) const;
 
 private:
@@ -105,6 +107,7 @@ private:
 		std::uint64_t from = 0;                // in the base, if it is the base's
 		std::optional<ZarOverride> override;  // else
 	};
+	std::set<std::string> had_;
 
 	std::vector<std::byte> head_;  // header, strings and table, up to the data
 	std::vector<Piece> pieces_;    // in order

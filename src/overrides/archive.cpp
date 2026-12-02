@@ -15,7 +15,7 @@ constexpr std::size_t kHeader = 0xC8, kRecord = 0x58, kName = 64;
 constexpr std::uint64_t kMostEntry = std::uint64_t{64} << 20;  // the disc's largest is 5 MiB
 constexpr std::uint32_t kNewDependency = 0xFFFFFFFF;            // the size word of a DEP_ that the disc does not have (guess)
 // docs/re/zar.md: the header before the names, an entry of the table, what data and the table's end are aligned to, and gaps.
-constexpr std::uint64_t kZarHeader = 0x64, kZarRecord = 16, kZarAlign = 0x800;
+constexpr std::uint64_t kZarHeader = 0x64, kZarRecord = 16, kZarAlign = 0x800, kZarEnd = 128;  // the last data is padded to kZarEnd
 constexpr std::byte kZarGap{0xAF};
 
 bool plain(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; }
@@ -322,12 +322,63 @@ std::expected<ComposedZar, std::string> ComposedZar::compose(const Reader &base,
 		put32(out.head_, static_cast<std::size_t>(table + (i + 1) * kZarRecord + 8), piece.size);
 		out.pieces_.push_back(std::move(piece));
 	}
+	out.had_ = known;
+	// New entries, by name after all of the base's: the game finds a sound by its name (docs/re/zar.md). Their names go at
+	// the end of the strings and their records after the table; the data area moves on by whole 800s with them, so the
+	// offsets, which count from its start, stay as they are.
+	std::vector<const ZarOverride *> added;
 	for (const auto &[key, one] : overrides) {
-		if (!known.contains(key)) {
-			return std::unexpected(one.path + ": the archive has no such entry; entries of a ZAR can be replaced only (open question 2)");
+		if (known.contains(key)) {
+			continue;
 		}
+		if (one.entry.nth != 1) {
+			return std::unexpected(one.path + ": the archive has fewer of that name; a new entry has a name of its own");
+		}
+		if (one.item.stamp.size > kMostEntry) {
+			return std::unexpected(one.path + ": more than 64 MiB");
+		}
+		added.push_back(&one);
 	}
-	out.size_ = size + shift;
+	std::uint64_t end = size + shift - start;  // of the data, from its start
+	if (added.empty()) {
+		out.size_ = size + shift;
+		return out;
+	}
+	const std::uint32_t textAddress = formats::le32(header, 0x0C);
+	std::vector<std::byte> text(out.head_.begin() + kZarHeader, out.head_.begin() + static_cast<std::ptrdiff_t>(table));
+	std::vector<std::byte> records(out.head_.begin() + static_cast<std::ptrdiff_t>(table), out.head_.begin() + static_cast<std::ptrdiff_t>(table + count * kZarRecord));
+	for (const ZarOverride *one : added) {
+		std::array<std::byte, kZarRecord> record{};
+		put32(record, 0, static_cast<std::uint32_t>(textAddress + text.size()));
+		std::ranges::transform(one->entry.name, std::back_inserter(text), [](char c) { return static_cast<std::byte>(c); });
+		text.push_back(std::byte{0});
+		end = rounded(end, kZarAlign);
+		if (end > 0xFFFFFFFF) {
+			return std::unexpected("more than a ZAR can hold");
+		}
+		const auto bytes = static_cast<std::uint32_t>(one->item.stamp.size);
+		put32(record, 4, static_cast<std::uint32_t>(end));
+		put32(record, 8, bytes);
+		records.insert(records.end(), record.begin(), record.end());
+		out.pieces_.push_back(Piece{end, bytes, 0, *one});
+		end += bytes;
+	}
+	const std::uint64_t newCount = count + added.size();
+	if (text.size() > 0xFFFFFFFF || newCount > 0xFFFFFFFF) {
+		return std::unexpected("more than a ZAR can hold");
+	}
+	put32(records, 12, static_cast<std::uint32_t>(newCount - 1));  // the root's children
+	put32(header, 0x04, static_cast<std::uint32_t>(newCount));
+	put32(header, 0x08, static_cast<std::uint32_t>(text.size()));
+	const std::uint64_t newStart = rounded(kZarHeader + text.size() + records.size(), kZarAlign);
+	out.head_ = std::move(header);
+	out.head_.insert(out.head_.end(), text.begin(), text.end());
+	out.head_.insert(out.head_.end(), records.begin(), records.end());
+	out.head_.resize(static_cast<std::size_t>(newStart));
+	for (Piece &piece : out.pieces_) {
+		piece.at = newStart + (piece.override && !known.contains(keyOf(piece.override->entry)) ? piece.at : piece.at - start);
+	}
+	out.size_ = newStart + rounded(end, kZarEnd);
 	return out;
 }
 

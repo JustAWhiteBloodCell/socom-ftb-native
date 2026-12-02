@@ -24,4 +24,10 @@ Data is in table order without overlaps, at multiples of 128, and gaps hold AF. 
 files, which hold one padding entry, the file ends with the last data padded to 128. One entry in each
 disc's largest ZAR sits at a multiple of 2048 and so does the next, so do not compute offsets: read them.
 
+**Found by name** (confirmed, `tools/harness/watch_sound_names.py`): booted with no saved game, the menus stream `645_001.AT3` of
+VAGSTORE.ZAR. In a copy whose strings have the names `645_001.AT3` and `645_002.AT3` swapped, the data where it was, they stream the
+data that is named `645_001.AT3` now, which was `645_002.AT3`'s. As the strings are read at boot, a state saved after it keeps the
+old names. One-off: a new entry of that name after all others, in a copy where the disc's was renamed, is streamed; renamed without
+it, nothing is. Which of a name that an archive has twice the game takes is not known.
+
 What is in them: [sound-list.md](sound-list.md).
