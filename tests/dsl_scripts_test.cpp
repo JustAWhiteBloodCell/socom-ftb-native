@@ -408,8 +408,8 @@ dsl::Aimm madeUpMaps() {
 	out.head.assign(18, 0);
 	out.head[2] = 0x12345678;
 	out.headVectors[0x28] = {{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, {}};
-	out.headVectors[0x38] = {{0xAA, 0xBB}, {}};
-	out.treeAt = 0x48 + 4 * 18;
+	out.headVectors[0x38] = {{0xAA, 0xBB, 1, 2, 3, 4, 5, 6, 7, 8}, {}};  // room for a box when it goes after the tree
+	out.treeAt = 0x48 + 4 * (16 + 10);
 	out.tree = {std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}, std::byte{5}, std::byte{6}};
 	for (std::uint32_t i = 0; i < 2; ++i) {
 		dsl::AimmMap map;
@@ -417,7 +417,7 @@ dsl::Aimm madeUpMaps() {
 		for (const std::uint32_t field : {0x20u, 0x30u, 0x40u, 0x50u, 0x64u, 0x84u, 0x94u, 0xC4u, 0xD4u}) {
 			std::fill_n(map.words.begin() + field / 4, 4, 0u);
 		}
-		map.vectors[0x50] = {{0x101, 0x102}, {}};
+		map.vectors[0x50] = {{0x100 | i, 0x102, 0, 0, 0, 0, 0, 0}, {}};  // a region, whose number has its map in the low six bits
 		if (i == 0) {
 			std::vector<std::uint32_t> routes(2 * 8, 7);
 			std::fill_n(routes.begin() + 4, 4, 0u);
@@ -448,9 +448,28 @@ void maps() {
 	const auto through = again ? dsl::writeAimm(*again) : std::unexpected(std::string());
 	check(!messages.failed() && through && *through == *bytes, "through source to the same bytes:\n" + text);
 
+	// The head's vectors grow: the boxes stay at 48 and the tree where it was, the others go after it.
 	auto moved = madeUpMaps();
 	moved.headVectors[0x38].words.push_back(0xCC);
-	check(!dsl::writeAimm(moved), "the head's vectors may not grow while there is a tree after them");
+	const auto after = dsl::writeAimm(moved);
+	check(after && get(*after, 0x28) == 0x48 && get(*after, 4) == *moved.treeAt && get(*after, 0x38) > *moved.treeAt && dsl::readAimm(*after) == moved,
+		  "the head's other vectors go after the tree when they grow");
+	auto crowded = madeUpMaps();
+	crowded.headVectors[0x28].words.resize(16 + 24, 9);
+	check(!dsl::writeAimm(crowded), "boxes for more maps than there is room for before the tree are an error");
+	// A map like the second, with its box, its regions renumbered for it.
+	dsl::Messages growing;
+	const auto more = dsl::compileAimm(dsl::read("a.mission", text + "\nmap like @1 {\n}\n", growing), growing);
+	const auto moreBytes = more ? dsl::writeAimm(*more) : std::unexpected(std::string("not compiled"));
+	const auto moreBack = moreBytes ? dsl::readAimm(*moreBytes) : std::unexpected(std::string());
+	check(moreBack && moreBack->maps.size() == 3 && moreBack->maps[2].vectors.at(0x50).words[0] == 0x102 && moreBack->maps[2].words == madeUpMaps().maps[1].words &&
+			  std::equal(moreBack->headVectors.at(0x28).words.begin() + 16, moreBack->headVectors.at(0x28).words.end(), madeUpMaps().headVectors.at(0x28).words.begin() + 8) &&
+			  moreBack->headVectors.at(0x28).words.size() == 24 && moreBack->tree == madeUpMaps().tree,
+		  "a map like another, with its box and its regions: " + (moreBytes ? std::string() : moreBytes.error()));
+	dsl::Messages wrong;
+	std::string elsewhere = text;
+	elsewhere.replace(elsewhere.find("0x00000101"), 10, "0x00000102");
+	check(!dsl::compileAimm(dsl::read("a.mission", elsewhere, wrong), wrong), "a region whose number says another map is an error");
 	auto grown = madeUpMaps();
 	grown.maps[1].vectors[0x50].words.push_back(0x103);
 	const auto bigger = dsl::writeAimm(grown);

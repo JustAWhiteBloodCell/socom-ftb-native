@@ -7,7 +7,8 @@ without it) into a directory of its own, the player's start is moved 20 to the s
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
 mission grows: a task like its first and an objective like its first that needs it, in the source of its MSNd, which
 must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. Last, a
-group like the first and an area of it alone, with people: there must be more of them than the disc has. BUILD is the
+group like the first and an area of it alone, with people: there must be more of them than the disc has. And a map like
+the first, in the source of its AIMm, which must play. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
 """
 import os
@@ -84,6 +85,12 @@ def main():
         crowded = missions[0].with_name("crowded.mission")
         crowded.write_text(mission)
 
+        maps = sorted(sources.glob("SP-*.AIMm.mission"))
+        if not maps:
+            sys.exit(f"{folder} has no maps")
+        mapped = maps[0].with_name("mapped.mission")
+        mapped.write_text(maps[0].read_text() + "\nmap like @0 {\n}\n")
+
         # The script that places the player, as a new one of its own: the old one places them no more.
         script = text.rfind("\nscript @", 0, found.start(1)) + 1
         script_end = text.find("\n}\n", script) + 3
@@ -109,6 +116,7 @@ def main():
         crowd = [*STEPS[:STEPS.index("--people")], "--people", "1"]
         many = run([build / "socom_play", image, folder, "--no-overrides", *crowd], at, env, people=True)
         more = run([build / "socom_mission", "play", image, crowded, *crowd], at, env, people=True)
+        wider = run([build / "socom_mission", "play", image, mapped, *STEPS], at, env)
         print(f"{path.name}: the disc's start at {disc[0]:.2f}, the unchanged source's {same[0]:.2f}, the moved one's {there[0]:.2f}")
         failures = []
         if same != disc:
@@ -127,6 +135,10 @@ def main():
             failures.append(f"a new group and area bring nobody: {more} people for {many}")
         else:
             print(f"{crowded.name}: group {group_count} and an area of it alone added: {more} people for the disc's {many}")
+        if wider != disc:
+            failures.append(f"with a map more the player stands elsewhere: {wider} for {disc}")
+        else:
+            print(f"{mapped.name}: a map like the first added, and played")
         for failure in failures:
             print("FAIL", failure)
         return 1 if failures else 0

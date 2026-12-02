@@ -9,7 +9,9 @@ namespace socom::dsl {
 
 namespace {
 
-constexpr std::size_t kHead = 0x48, kRecord = 0x168, kMostMaps = 64;
+constexpr std::size_t kHead = 0x48, kRecord = 0x168, kMostMaps = 64, kBox = 0x20;  // the box of a map, in the head's vector at 28
+// A map's regions, of 20 bytes each, whose number has the map in its low six bits.
+constexpr std::uint32_t kRegions = 0x50, kRegion = 0x20, kMapBits = 63;
 constexpr std::array<std::uint32_t, 3> kHeadVectors{0x28, 0x38, 0x18};  // in the order of their data
 // A map's vectors in the order of their data (all 135 entries of FTB2 that have maps, tools/re/check_dsl_aimm.py).
 constexpr std::array<std::uint32_t, 9> kMapVectors{0x20, 0x30, 0x40, 0x50, 0xD4, 0x94, 0x64, 0xC4, 0x84};
@@ -169,8 +171,15 @@ std::expected<Aimm, std::string> readAimm(std::span<const std::byte> entry) {
 		if (tree < kHead || tree > top) {
 			return std::unexpected("the tree is not before the list of maps");
 		}
+		// It ends at the list, or where the head's vectors begin that the writer put after it.
+		std::uint32_t end = top;
+		for (const std::uint32_t at : kHeadVectors) {
+			if (const std::uint32_t begin = *in.word(at); begin > tree && begin < end) {
+				end = begin;
+			}
+		}
 		out.treeAt = tree;
-		out.tree.assign(entry.begin() + tree, entry.begin() + top);
+		out.tree.assign(entry.begin() + tree, entry.begin() + end);
 	}
 	auto list = in.vector(top + 4);
 	if (!list) {
@@ -205,17 +214,37 @@ std::expected<std::vector<std::byte>, std::string> writeAimm(const Aimm &aimm) {
 	}
 	Out out;
 	out.words(aimm.head);
-	for (const std::uint32_t at : kHeadVectors) {
+	const auto headVector = [&](std::uint32_t at) {
 		const auto found = aimm.headVectors.find(at);
 		out.vector(found != aimm.headVectors.end() ? found->second : AimmVector{}, at, 0);
+	};
+	std::size_t data = kHead;
+	for (const auto &[at, vector] : aimm.headVectors) {
+		data += 4 * (vector.words.size() + std::ranges::fold_left(vector.inner, std::size_t{0}, [](std::size_t n, const auto &v) { return n + v.size(); }));
+	}
+	// The tree is not read, so it stays where it was. Where the head's vectors fill what is before it, they are there, as on the
+	// disc; else the boxes of the maps stay at 48, as readers ask, and the others go after the tree.
+	const bool before = !aimm.treeAt || data == *aimm.treeAt;
+	headVector(kHeadVectors[0]);
+	if (before) {
+		for (std::size_t i = 1; i < kHeadVectors.size(); ++i) {
+			headVector(kHeadVectors[i]);
+		}
 	}
 	if (aimm.treeAt) {
-		// It is not read, so it stays where it was, and so does all before it.
-		if (out.size() != *aimm.treeAt) {
-			return std::unexpected("the tree would move: the head's vectors may not change their size while it is not read");
+		if (out.size() > *aimm.treeAt) {
+			return std::unexpected("no room for the boxes of so many maps before the tree, which is not read and stays where it is");
+		}
+		while (out.size() < *aimm.treeAt) {
+			out.bytes(std::array{std::byte{0}});
 		}
 		out.put(4, *aimm.treeAt);
 		out.bytes(aimm.tree);
+	}
+	if (!before) {
+		for (std::size_t i = 1; i < kHeadVectors.size(); ++i) {
+			headVector(kHeadVectors[i]);
+		}
 	}
 	const std::size_t top = out.size();
 	out.put(0, static_cast<std::uint32_t>(top));
@@ -387,10 +416,26 @@ public:
 				out.list.words = words(items[1]);
 				continue;
 			}
-			if (items.size() == 2 && items[0].is("map") && items[1].kind == Item::Kind::Block) {
+			const bool like = items.size() == 4 && items[0].is("map") && items[1].is("like") && items[2].kind == Item::Kind::Record && items[3].kind == Item::Kind::Block;
+			if ((items.size() == 2 && items[0].is("map") && items[1].kind == Item::Kind::Block) || like) {
+				// map like @N { ... }: a map that is the Nth before it, from @0, with its box, but for what the lines change.
 				AimmMap map;
-				for (const Form &part : items[1].forms) {
-					if (part.items.size() == 2 && part.items[0].is("words")) {
+				if (like) {
+					auto &boxes = out.headVectors[kHeadVectors[0]].words;
+					const std::size_t number = items[2].number;
+					if (number >= out.maps.size() || boxes.size() < kBox / 4 * (number + 1)) {
+						messages_.error(items[2].place, "like a map that comes before it, from @0, with its box in at 0x28");
+						continue;
+					}
+					map = out.maps[number];
+					const std::vector<std::uint32_t> box(boxes.begin() + static_cast<std::ptrdiff_t>(kBox / 4 * number), boxes.begin() + static_cast<std::ptrdiff_t>(kBox / 4 * (number + 1)));
+					boxes.insert(boxes.end(), box.begin(), box.end());
+				}
+				std::map<std::uint32_t, AimmVector> lines;
+				bool wordsGiven = false;
+				for (const Form &part : items.back().forms) {
+					if (part.items.size() == 2 && part.items[0].is("words") && !wordsGiven) {
+						wordsGiven = true;
 						map.words = words(part.items[1]);
 						if (map.words.size() != kRecord / 4) {
 							messages_.error(part.items[1].place, "a map's record has 90 words");
@@ -400,8 +445,27 @@ public:
 								std::fill_n(map.words.begin() + field / 4, 4, 0u);
 							}
 						}
-					} else if (!vector(part.items, map.vectors, true)) {
+					} else if (!vector(part.items, lines, true)) {
 						messages_.error(part.place, "words [...], or at PLACE [...]");
+					}
+				}
+				if (!wordsGiven && !like) {
+					messages_.error(items[0].place, "a map has its words");
+				}
+				const bool regionsGiven = lines.contains(kRegions);
+				for (auto &[field, vector] : lines) {
+					map.vectors[field] = std::move(vector);
+				}
+				// The low six bits of a region's number are its map (docs/re/gameplay-missions.md): those copied are this one's.
+				const auto index = static_cast<std::uint32_t>(out.maps.size());
+				if (auto found = map.vectors.find(kRegions); found != map.vectors.end()) {
+					for (std::size_t at = 0; at < found->second.words.size(); at += kRegion / 4) {
+						if (like && !regionsGiven) {
+							found->second.words[at] = (found->second.words[at] & ~kMapBits) | index;
+						} else if ((found->second.words[at] & kMapBits) != index) {
+							messages_.error(items[0].place, "a region of map " + std::to_string(index) + " whose number says another map in its low six bits");
+							break;
+						}
 					}
 				}
 				out.maps.push_back(std::move(map));

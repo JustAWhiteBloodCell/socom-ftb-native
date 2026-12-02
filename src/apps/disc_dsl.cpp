@@ -173,6 +173,22 @@ int main(int argc, char **argv) {
 				} else {
 					++counts["AIMm the same through source"];
 				}
+				// Grown in source: a map like the first, with its box and its regions, as the engine reads it; and read again by ours, the same.
+				const auto before = formats::parseRegions(*data);
+				dsl::Messages told;
+				const auto more = before ? dsl::compileAimm(dsl::read(entry.name + ".mission", text + "\nmap like @0 {\n}\n", told), told) : std::nullopt;
+				const auto grown = more ? dsl::writeAimm(*more) : std::unexpected(std::string(told.all().empty() ? "not compiled" : told.all().front().text));
+				const auto after = grown ? formats::parseRegions(*grown) : std::unexpected(formats::Error{});
+				const auto back = grown ? dsl::readAimm(*grown) : std::unexpected(std::string());
+				if (before && after && back && *back == *more && after->maps.size() == before->maps.size() + 1 && after->maps.back().low == before->maps.front().low &&
+					after->maps.back().high == before->maps.front().high &&
+					std::ranges::count(after->regions, before->maps.size(), &formats::Regions::Region::map) == std::ranges::count(before->regions, std::size_t{0}, &formats::Regions::Region::map)) {
+					++counts["AIMm grown, as the engine reads it"];
+				} else if (before) {
+					std::printf("%s %s: AIMm grown is not read so%s%s\n", file.path.c_str(), entry.name.c_str(), after ? "" : ": ",
+								!grown ? grown.error().c_str() : !after ? after.error().message.c_str() : "");
+					++counts["not grown"];
+				}
 				continue;
 			}
 			if (entry.typeName() == "MSNd" && !entry.dependency) {
