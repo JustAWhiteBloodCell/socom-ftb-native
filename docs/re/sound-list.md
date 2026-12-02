@@ -64,6 +64,7 @@ parameters is its reloading (36 of 53 name a sound). Scripts of impacts and blas
 | **The foliage sound is not on the disc**: each level's `FoliageSound` names `.MOVING_THRU_FO`, which no bank has as a name and no list or bank table has as a hash (all 41 banks, GLOBAL.ZDB); the nearest is `~LEAVES` | static |
 | Grenades: of two throws of the second mission one was heard as `.GREN_STONE` some 0.8 s after it left the hand, once, the other as nothing of the level's bank; the engine plays the material's sound at each bounce, which is not settled | one-off, two |
 | Who goes down to the ground at a throw (the teammate) is heard as `.JUMP_TO_PRONE`, then the material's jumping sound | one-off |
+| The level's `~PLANE_DIST` and `~PLANE_BY` repeat themselves by their grains (loops with waits); no file names them by name or hash, and the ambient loop's grains do not start them. Flag 8000 of their records is not what starts them: echoes and distant gunfire of the effects' bank have it too | static; what starts them unknown |
 
 In the engine landing on the ground is heard as the material's jumping sound (the falling one before), whatever the height; a step is heard every 0.30 s of moving, or 0.78 s crawling, and its material's sound alone (ours: without `.PACK` and the sneaking one, and from the first moment of moving).
 

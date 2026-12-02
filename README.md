@@ -28,7 +28,7 @@ Last updated 2026-11-30.
 | ✅ | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders, throws when told and is helped up |
 | ✅ | Missions | All 14 and dynamic ones run to their end, with cutscenes, air strikes and supply drops |
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory; one profile |
-| 🟡 | Sound | Menus and missions, with music; callouts in part |
+| ✅ | Sound | Menus and missions: music, voices, ambience by place, steps and landings |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)) |
 | 🟡 | Windows and macOS | Built and packaged on GitHub, never run by hand |
