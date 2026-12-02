@@ -57,7 +57,7 @@ called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were
 |---|---|
 | **Letters**: 75 and over A, 50 and over B, 25 and over C, under that D | read; A for 75 and 77, B for 61, C for 47 seen |
 | **Stealth**: 50, and 4 for each stealthy close-quarters kill (742), 3 for each stealth kill (76E), 2 for each close-quarters kill (740), less 1 for each of 76C and 25 for each alarm, from 0 to 100. Alarms are the mission's variable 52C32394, which scripts count | the sum confirmed by seven cases of the counters (742 3: 59; 740 5: 57; 76E 5: 62; 76C 0: 50; 76C 60: 0); alarms read |
-| What 76C counts: 3 at the end of the first mission's run (which killed by scripts), 6 more as the man of the fourth mission was restrained | one-off |
+| **76C grows by 3 for each enemy who notices the player**: three enemies of the second mission that noticed the player 40 away, 5 s after, wrote it three times, 3 each, one for each of them; 3 at the end of the first mission's run, 6 as the man of the fourth mission was restrained and his mate noticed | the writes one-off; that it is noticing likely |
 | **Teamwork**: 90 with no team command, one more for each (5: 95), up to 100 (30: 100); with any shot of the player's counted (74A over 0) it was 40 less, whatever else was written | seen, eight cases |
 | **Accuracy**, of the player's side (the player's object is the one 08D06218 points to, and the teammate's block counts as well): 100 if nobody of it has fired; else 25, 4 more for each head shot (73C), 3 for each of 73E, 5 less for each of 748, from 0 to 100. How many shots does not matter: 1, 10 or 100 gave the same | confirmed, nineteen cases of the counters, the player's and the teammate's (5 head shots: 45 with 5, 10 or 20 shots; 10 of 73E: 55 with 10 or 40; 2 and 2: 39; 20 head shots: 100; 748 3: 10, 5: 0) |
 | Every character has a block of these counters at 73C of its object; the routine goes through the list of characters and takes those of a side. Whether 746, 770, 79E or 7B0 matter (they did not, alone) | read |
@@ -73,7 +73,7 @@ called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were
 the ones where the head was hit through and those of someone who had never noticed anything (ours: also not one who had been alarmed before and had
 forgotten), and orders to the team (`sim::tell`; one that has nothing under the crosshair to be about does not count, which is ours), and knife kills, which are only for who has not noticed,
 as stealthy close-quarters kills (that they count as kills and as close-quarters kills as well is ours). `sim::stealthGrade` and `teamworkGrade` work
-the grades out as above, without what 76C counts (nothing is taken for it, ours), `objectivesGrade` from the mission's objectives (bonus ones, now
+the grades out as above, with 3 less for each enemy who is alarmed for the first time (`Tally::noticed`; others are not counted, ours), `objectivesGrade` from the mission's objectives (bonus ones, now
 told apart in `formats::Mission`, left out; with no secondary ones the primary ones give 70 at most, and with no primary ones the secondary ones 23, which
 is ours), `accuracyGrade` of the player's and the teammate's shots and kills through the head, less 5 for each of the player's hits on someone who
 is no enemy (`Tally::innocentHits`; the teammate is not counted as one, ours; what 73E counts is not known, so it is not, ours), `overallGrade` of the four, and `letterOf` makes letters. `Tally::captured` counts enemies the player restrains (likely). Nothing shows any of it yet.

@@ -1513,6 +1513,10 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 		one.left = std::max(0.0f, one.left - rules::kStep);
 	}
 	for (Person &person : state.people) {
+		// docs/re/gameplay-stats.md: each enemy that notices costs stealth. Whether others would is not known; they do not.
+		if (!person.mind.roused && person.mind.alarmed && (person.side & kEnemy) != 0 && (person.side & kFriend) == 0) {
+			state.tally.noticed = static_cast<std::uint16_t>(std::min<int>(state.tally.noticed + 1, UINT16_MAX));
+		}
 		person.mind.roused = person.mind.roused || person.mind.alarmed;
 		// Who does something else has ended it; so has, if it goes on and on, who is alarmed (ours).
 		if (person.act != 0) {

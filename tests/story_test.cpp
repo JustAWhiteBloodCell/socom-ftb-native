@@ -132,6 +132,7 @@ void testCharacters() {
 	const auto mate = [](sim::State &of) { of.people[0].side = sim::kMateSide; };
 	check(alert(2, 0, change) && !alert(5, 2, change) && alert(2, 4, roused) && alert(2, 4, forgot) && alert(2, 2, startled) && alert(2, 2, mate), "how alert");
 	check(changed({}, roused).people[0].mind.roused, "which stays");
+	check(changed({}, roused).tally.noticed == 1 && changed({}, forgot).tally.noticed == 0, "an enemy who notices is counted once");
 	check(truth(parameter(2, kAlert, 4, player)) && truth(parameter(2, kAlert, 4, nobody)), "of the player and of who is not there all is true");
 	const sim::State after = run(parameter(kSet, kHealth, bits(0), guard) + parameter(kSet, kHealth, bits(0.5f), player) + parameter(kSet, kAsleep, 0, {2, 1}) + parameter(kSet, kHealth, bits(-3), {2, 2}));
 	check(after.people[0].health == 0 && after.player.health == 0.5f && !after.people[0].asleep && after.people[1].health == 0 && after.people[1].asleep, "set");

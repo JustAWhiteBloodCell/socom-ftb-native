@@ -323,6 +323,7 @@ struct Tally {
 	std::uint16_t mateShots = 0, mateHeadShots = 0;   // the teammate's shots, and its kills through the head
 	std::uint16_t innocentHits = 0;                   // of the player's shots, those that hit someone who is no enemy
 	std::uint16_t captured = 0;                       // enemies the player restrained
+	std::uint16_t noticed = 0;                        // enemies who have been alarmed
 	bool operator==(const Tally &) const = default;
 };
 

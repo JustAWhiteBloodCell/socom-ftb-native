@@ -34,7 +34,7 @@ void testShots() {
 	auto before = alive(state);
 	state.shots = {{{}, {}, kNobody, kThePlayer}, {{}, {}, 1, kThePlayer}, {{}, {}, 2, 0}};
 	count(state, before);
-	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
+	check(state.tally == Tally{2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "the player's shots and hits, not another's");
 	// Who is no enemy, hit.
 	State innocent = three();
 	innocent.people[1].side = 0;
@@ -116,6 +116,9 @@ void testGrades() {
 	state.tally.stealthKills = 5;
 	state.tally.cqbKills = 5;
 	check(stealthGrade(state) == 87, "3 for each stealth kill, 2 for each in close quarters");
+	state.tally.noticed = 1;
+	check(stealthGrade(state) == 84, "3 less for each enemy who noticed");
+	state.tally.noticed = 0;
 	state.scripts.set(0x52C32394, 2);
 	check(stealthGrade(state) == 37, "25 less for each alarm");
 	state.scripts.set(0x52C32394, 9);

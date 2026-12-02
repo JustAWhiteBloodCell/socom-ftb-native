@@ -64,8 +64,8 @@ void count(State &state, const std::vector<bool> &before, std::uint32_t mate) {
 int stealthGrade(const State &state) {
 	constexpr std::uint32_t kAlarms = 0x52C32394;  // the mission's variable that scripts count them in
 	const Tally &t = state.tally;
-	// What the game takes 1 away for each of is not known, so nothing is.
-	const int sum = 50 + 4 * t.stealthCqbKills + 3 * t.stealthKills + 2 * t.cqbKills - 25 * static_cast<int>(value(state, kAlarms));
+	// The game takes 1 for each of a count that grows by 3 for each enemy who notices.
+	const int sum = 50 + 4 * t.stealthCqbKills + 3 * t.stealthKills + 2 * t.cqbKills - 3 * t.noticed - 25 * static_cast<int>(value(state, kAlarms));
 	return std::clamp(sum, 0, 100);
 }
 

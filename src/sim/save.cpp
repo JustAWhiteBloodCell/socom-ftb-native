@@ -261,6 +261,7 @@ void fields(Archive &archive, S &state) {
 	archive(state.tally.mateHeadShots);
 	archive(state.tally.innocentHits);
 	archive(state.tally.captured);
+	archive(state.tally.noticed);
 	archive(state.scene.script);
 	archive(state.scene.steps);
 	archive(state.scene.ends);
