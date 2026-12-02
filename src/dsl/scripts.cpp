@@ -44,6 +44,14 @@ constexpr std::uint16_t kFalse = 0x03, kInState = 0x87, kInView = 0x88, kParam =
 constexpr std::uint32_t kBySymbol = 1, kSelf = 0xFFFF0000, kFound = 0xFFFFFFFF, kRegionTail = 0x100;
 // SIGNAL: 2 holds someone from what they do of their own, 3 lets them go; words beyond the target are zeros, 8 in most.
 constexpr std::uint32_t kHold = 2, kRelease = 3, kSignalWords = 8;
+// What people say (98, docs/re/gameplay-script.md): flags in the low byte of the second operand (1 the script waits until the line is
+// over, 4 it is said whether or not anyone is there, 20 on all), twice the number of lines in each of the next two bytes, the
+// target, then the lines as symbols of the script in half words, the low one first.
+constexpr std::uint16_t kSay = 0x98;
+constexpr std::uint32_t kSayWaits = 0x1, kSayAnyhow = 0x4, kSayUsual = 0x20;
+// A text for whoever made the game (7E, docs/re/ui-scripts.md, likely): 0, FFFFFFFF, then the text, ended by a zero and filled up with
+// zeros to a word, and sometimes words of zeros more.
+constexpr std::uint16_t kNote = 0x7E;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -287,6 +295,54 @@ private:
 			}
 			const auto who = target(w[2], w[3]);
 			return who ? std::optional(std::string(w[1] == kHold ? "hold " : "release ") + *who + (w.size() != kSignalWords ? " words " + std::to_string(w.size()) : "")) : std::nullopt;
+		}
+		case kNote: {
+			if (w.size() < 3 || w[0] != 0 || w[1] != 0xFFFFFFFF) {
+				return std::nullopt;
+			}
+			std::string text;
+			std::size_t end = 0;
+			for (std::size_t i = 0; i < 4 * (w.size() - 2); ++i) {
+				const char c = static_cast<char>((w[2 + i / 4] >> (8 * (i % 4))) & 0xFF);
+				if (c == '\0') {
+					end = i;
+					break;
+				}
+				if (c < ' ' || c > '~' || i + 1 == 4 * (w.size() - 2)) {
+					return std::nullopt;
+				}
+				text += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+			}
+			const std::size_t used = end / 4 + 1;
+			for (std::size_t i = end; i < 4 * (w.size() - 2); ++i) {
+				if (((w[2 + i / 4] >> (8 * (i % 4))) & 0xFF) != 0) {
+					return std::nullopt;
+				}
+			}
+			const std::size_t room = w.size() - 2 - used;
+			return "note \"" + text + "\"" + (room != 0 ? " room " + std::to_string(room) : "");
+		}
+		case kSay: {
+			const std::uint32_t twice = (w[1] >> 8) & 0xFF;
+			if (w.size() < 6 || w[0] != 0 || w[2] != 0 || (w[1] >> 24) != 0 || ((w[1] >> 16) & 0xFF) != twice || twice % 2 != 0 || twice == 0 || w.size() != 5 + (twice / 2 + 1) / 2 ||
+				(twice / 2 % 2 == 1 && (w.back() >> 16) != 0)) {
+				return std::nullopt;
+			}
+			const auto who = target(w[3], w[4]);
+			std::string lines = "[";
+			for (std::size_t i = 0; i < twice / 2; ++i) {
+				const auto line = symbolName((w[5 + i / 2] >> (16 * (i % 2))) & 0xFFFF);
+				if (!line) {
+					return std::nullopt;
+				}
+				lines += (i == 0 ? "" : " ") + *line;
+			}
+			if (!who) {
+				return std::nullopt;
+			}
+			const std::uint32_t flags = w[1] & 0xFF, rest = flags & ~(kSayWaits | kSayAnyhow | kSayUsual);
+			return "say " + lines + "] by " + *who + ((flags & kSayWaits) != 0 ? " and wait" : "") + ((flags & kSayAnyhow) != 0 ? " anyhow" : "") +
+				   ((flags & kSayUsual) == 0 ? " unusual" : "") + (rest != 0 ? " bits 0x" + hex(rest, 2) : "");
 		}
 		case kInRegion: {
 			const auto who = w.size() == 8 && w[0] == 0 && w[1] == 0 && w[2] == 0 && w[4] == 0 && w[7] == kRegionTail ? target(w[5], w[6]) : std::nullopt;
@@ -902,6 +958,67 @@ private:
 			} else {
 				out.push_back({kInState, 0, {0, number(items[3]).value_or(0), who[0], who[1]}, std::nullopt});
 			}
+			return true;
+		}
+		// note "TEXT" [room N]
+		if (items[0].is("note") && items.size() >= 2 && items[1].kind == Item::Kind::Text && (items.size() == 2 || (items.size() == 4 && items[2].is("room")))) {
+			Command command{kNote, 0, {0, 0xFFFFFFFF}, std::nullopt};
+			std::vector<std::uint8_t> bytes(items[1].text.begin(), items[1].text.end());
+			bytes.push_back(0);
+			bytes.resize((bytes.size() + 3) / 4 * 4, 0);
+			for (std::size_t i = 0; i < bytes.size(); i += 4) {
+				std::uint32_t word = 0;
+				for (std::size_t k = 0; k < 4; ++k) {
+					word |= static_cast<std::uint32_t>(bytes[i + k]) << (8 * k);
+				}
+				command.words.push_back(word);
+			}
+			command.words.resize(command.words.size() + (items.size() == 4 ? number(items[3], 64).value_or(0) : 0), 0);
+			out.push_back(std::move(command));
+			return true;
+		}
+		// say [LINES] by WHO [and wait] [anyhow] [unusual] [bits B]
+		if (items[0].is("say")) {
+			if (items.size() < 4 || items[1].kind != Item::Kind::List || !items[2].is("by")) {
+				messages_.error(items[0].place, "say [LINES] by WHO, then and wait, anyhow, as it has them");
+				return true;
+			}
+			std::vector<std::uint32_t> lines;
+			for (const auto &element : items[1].elements) {
+				for (const Item &item : element) {
+					lines.push_back(symbolNumber(item));
+				}
+			}
+			const auto who = target(items[3]);
+			std::uint32_t flags = kSayUsual;
+			for (std::size_t word = 4; word < items.size();) {
+				if (word + 1 < items.size() && items[word].is("and") && items[word + 1].is("wait")) {
+					flags |= kSayWaits;
+					word += 2;
+				} else if (items[word].is("anyhow")) {
+					flags |= kSayAnyhow;
+					++word;
+				} else if (items[word].is("unusual")) {
+					flags &= ~kSayUsual;
+					++word;
+				} else if (word + 1 < items.size() && items[word].is("bits")) {
+					flags |= number(items[word + 1], 0xFF).value_or(0) & ~(kSayWaits | kSayAnyhow | kSayUsual);
+					word += 2;
+				} else {
+					messages_.error(items[word].place, "then and wait, anyhow, unusual or bits B");
+					return true;
+				}
+			}
+			if (lines.empty() || lines.size() > 0x7F) {
+				messages_.error(items[1].place, "1 to 127 lines");
+				return true;
+			}
+			const auto twice = static_cast<std::uint32_t>(2 * lines.size());
+			Command command{kSay, 0, {0, flags | twice << 8 | twice << 16, 0, who[0], who[1]}, std::nullopt};
+			for (std::size_t i = 0; i < lines.size(); i += 2) {
+				command.words.push_back(lines[i] | (i + 1 < lines.size() ? lines[i + 1] << 16 : 0));
+			}
+			out.push_back(std::move(command));
 			return true;
 		}
 		if (items.size() == 3 && items[1].is("sees")) {
