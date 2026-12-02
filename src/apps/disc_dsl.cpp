@@ -1,12 +1,13 @@
 // Reads every ZANM entry of a disc into the mission language's parts and writes it anew, then the same through source: its
-// scripts decompiled, read back and compiled on it as their base. The bytes must be the disc's both times (R1 of
-// docs/design/mission-dsl.md). Nothing is written to files.
+// scripts decompiled, read back and compiled on it as their base; and every VALV entry through source. The bytes must be the
+// disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
 #include <algorithm>
 #include <cstdio>
 #include <map>
 
 #include "cache/sha256.h"
 #include "dsl/scripts.h"
+#include "dsl/variables.h"
 #include "formats/zdb.h"
 
 using namespace socom;
@@ -35,6 +36,22 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "VALV" && !entry.dependency) {
+				// Starting values: through source, with nothing of a base.
+				++counts["VALV entries"];
+				const auto data = zdb->load(entry);
+				const std::string folder = file.path.substr(0, file.path.rfind('/'));
+				const std::string text = data ? dsl::decompileVariables(*data, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "VALV", cache::toHex(cache::sha256(*data))}) : "";
+				dsl::Messages messages;
+				const auto again = data ? dsl::compileVariables(dsl::read(entry.name + ".mission", text, messages), messages) : std::nullopt;
+				if (!again || *again != *data) {
+					std::printf("%s %s: VALV not the same through source\n", file.path.c_str(), entry.name.c_str());
+					++counts["not the same through source"];
+				} else {
+					++counts["VALV the same through source"];
+				}
+				continue;
+			}
 			if (entry.typeName() != "ZANM" || entry.dependency) {
 				continue;
 			}

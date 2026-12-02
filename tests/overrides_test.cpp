@@ -11,6 +11,7 @@
 
 #include <zlib.h>
 
+#include "formats/texts.h"
 #include "formats/zdb.h"
 #include "overrides/open.h"
 
@@ -465,9 +466,132 @@ void refusingEntries() {
 		  "what nothing reads is told to be unchecked, and a whole ZDB is checked");
 }
 
+// A table of texts as LOCZ has it: a head of 90 bytes, the texts, at 16 the rows of key and place, by key.
+std::string loczOf(const std::vector<std::pair<std::uint32_t, std::string>> &texts) {
+	const auto word = [](std::string &out, std::size_t at, std::uint32_t value) {
+		for (std::size_t i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<char>(value >> (8 * i));
+		}
+	};
+	std::string out(0x90, '\0');
+	out.replace(0x38, 10, "states.rdr");
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> rows;
+	for (const auto &[key, text] : texts) {
+		rows.emplace_back(key, static_cast<std::uint32_t>(out.size()));
+		out += text + '\0';
+	}
+	const auto bytes = static_cast<std::uint32_t>(out.size() - 0x90);
+	out.resize((out.size() + 15) / 16 * 16, '\0');
+	const auto table = static_cast<std::uint32_t>(out.size());
+	std::ranges::sort(rows);
+	for (const auto &[key, at] : rows) {
+		out += std::string(8, '\0');
+		word(out, out.size() - 8, key);
+		word(out, out.size() - 4, at);
+	}
+	word(out, 0x20, bytes);
+	word(out, 0x28, table);
+	word(out, 0x2C, static_cast<std::uint32_t>(out.size()));
+	word(out, 0x30, static_cast<std::uint32_t>(out.size()));
+	word(out, 0x34, static_cast<std::uint32_t>(out.size() - table));
+	word(out, 0x7C, 0x90);
+	word(out, 0x80, bytes);
+	return out;
+}
+
+std::string valvOf(const std::vector<std::pair<std::uint32_t, std::uint32_t>> &records) {
+	std::string out;
+	for (const auto &[key, value] : records) {
+		for (const std::uint32_t word : {key, value}) {
+			for (int i = 0; i < 4; ++i) {
+				out += static_cast<char>(word >> (8 * i));
+			}
+		}
+	}
+	return out;
+}
+
+std::unique_ptr<vfs::Tree> discWithTables() {
+	auto out = std::make_unique<MemoryTree>();
+	out->add("UMD_DATA.BIN", "TEST-00001|rest");
+	out->add("GAME/STATES.ZDB", zdbOf({{"states.rdr", "LOCZ", loczOf({{0x30000000, "third"}, {0x10000000, "first"}, {0x20000000, "second"}})},
+									  {"values", "VALV", valvOf({{0xAAAAAAAA, 0x09000001}, {0xBBBBBBBB, 0x0B000002}, {0xAAAAAAAA, 0x09000003}})}}));
+	return out;
+}
+
+// The texts of the overlay's table, by key, and the values of its VALV.
+std::map<std::uint32_t, std::string> textsOf(Overlay &overlay) {
+	std::map<std::uint32_t, std::string> out;
+	const vfs::Entry *file = overlay.find("GAME/STATES.ZDB");
+	formats::FileSource source(overlay, *file);
+	const auto zdb = formats::Zdb::open(source);
+	for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+		const auto data = zdb->load(entry);
+		if (entry.typeName() == "LOCZ" && data) {
+			const auto texts = formats::Texts::parse(*data);
+			for (const std::uint32_t key : {0x10000000u, 0x20000000u, 0x30000000u, 0x40000000u}) {
+				if (const auto text = texts ? texts->find(key) : std::nullopt) {
+					out.emplace(key, std::string(*text));
+				}
+			}
+		}
+		if (entry.typeName() == "VALV" && data) {
+			for (std::size_t at = 0; at + 8 <= data->size(); at += 8) {
+				std::uint32_t key = 0, value = 0;
+				for (std::size_t i = 0; i < 4; ++i) {
+					key |= static_cast<std::uint32_t>((*data)[at + i]) << (8 * i);
+					value |= static_cast<std::uint32_t>((*data)[at + 4 + i]) << (8 * i);
+				}
+				out[key] += (out[key].empty() ? "" : ",") + std::to_string(value & 0xFFFFFF) + "/" + std::to_string(value >> 24);
+			}
+		}
+	}
+	return out;
+}
+
+void tables() {
+	const auto over = [](const Scratch &scratch) {
+		auto folder = overrides::readFolder(scratch.path());
+		return Overlay::over(discWithTables(), folder ? std::move(*folder) : overrides::Folder{});
+	};
+	Scratch scratch;
+	scratch.write("10-a/GAME/STATES.ZDB/states.rdr.LOCZ/20000000.txt", "SECOND");
+	scratch.write("10-a/GAME/STATES.ZDB/states.rdr.LOCZ/40000000.txt", "fourth");
+	scratch.write("10-a/GAME/STATES.ZDB/values.VALV/AAAAAAAA.txt", "7\n");
+	scratch.write("10-a/GAME/STATES.ZDB/values.VALV/CCCCCCCC.txt", "5 tag 0x0B");
+	Overlay one = over(scratch);
+	const auto texts = textsOf(one);
+	check(!has(one, Row::What::Refused, "10-a") && texts.at(0x10000000) == "first" && texts.at(0x20000000) == "SECOND" && texts.at(0x30000000) == "third" && texts.at(0x40000000) == "fourth",
+		  "a text is replaced and one added, the others stay");
+	check(texts.at(0xAAAAAAAA) == "7/9,7/9" && texts.at(0xBBBBBBBB) == "2/11" && texts.at(0xCCCCCCCC) == "5/11", "a value is set where it is, in every record of it, and one added");
+	check(has(one, Row::What::Replaced, "10-a", "GAME/STATES.ZDB/states.rdr.LOCZ/20000000.txt"), "each key has its row");
+
+	scratch.write("20-b/GAME/STATES.ZDB/states.rdr.LOCZ/20000000.txt", "later");
+	scratch.write("20-b/GAME/STATES.ZDB/states.rdr.LOCZ/10000000.txt", "also");
+	Overlay two = over(scratch);
+	const auto later = textsOf(two);
+	check(later.at(0x20000000) == "later" && later.at(0x10000000) == "also" && later.at(0x40000000) == "fourth", "two sets add to one table, the later wins key by key");
+	check(has(two, Row::What::Shadowed, "10-a", "GAME/STATES.ZDB/states.rdr.LOCZ/20000000.txt"), "and shadows only that key");
+	check(one.fingerprint() != two.fingerprint(), "keys count for the fingerprint");
+
+	const auto refused = [&](const std::string &what, const std::string &path, const std::string &text) {
+		Scratch bad;
+		bad.write("x/" + path, text);
+		check(has(over(bad), Row::What::Refused, "x"), what + " is refused");
+	};
+	refused("a key not named by its hash", "GAME/STATES.ZDB/states.rdr.LOCZ/title.txt", "x");
+	refused("a key of a table that is not there", "GAME/STATES.ZDB/other.LOCZ/10000000.txt", "x");
+	refused("a key of what is no table", "GAME/STATES.ZDB/states.rdr.ZANM/10000000.txt", "x");
+	refused("a text with a zero byte", "GAME/STATES.ZDB/states.rdr.LOCZ/10000000.txt", std::string("a\0b", 3));
+	refused("a value that is not one", "GAME/STATES.ZDB/values.VALV/AAAAAAAA.txt", "seven");
+	refused("a value of more than 24 bits", "GAME/STATES.ZDB/values.VALV/AAAAAAAA.txt", "16777216");
+	refused("a key one level deeper", "GAME/STATES.ZDB/values.VALV/x/AAAAAAAA.txt", "1");
+}
+
 }  // namespace
 
 int main() {
+	tables();
 	opening();
 	options();
 	replacing();

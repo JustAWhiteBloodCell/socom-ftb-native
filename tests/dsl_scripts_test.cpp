@@ -3,6 +3,8 @@
 #include <string>
 
 #include "dsl/scripts.h"
+#include "dsl/variables.h"
+#include "formats/names.h"
 
 using namespace socom;
 using dsl::Command;
@@ -174,9 +176,37 @@ void hostile() {
 	check(true, "a corrupt byte anywhere reads without harm");
 }
 
+void variables() {
+	std::vector<std::byte> entry(5 * 8);
+	const std::uint32_t gate = formats::nameHash("gate_open");
+	const std::array<std::pair<std::uint32_t, std::uint32_t>, 5> records{{{gate, 0x09000000}, {0x12345678, 0x0B000003}, {gate, 0x09000001}, {0xCAFEF00D, 0x8BFFFFFF}, {0x01020304, 0x09000000}}};
+	for (std::size_t i = 0; i < records.size(); ++i) {
+		put(entry, 8 * i, records[i].first);
+		put(entry, 8 * i + 4, records[i].second);
+	}
+	const dsl::Pin pin{"SP.ZDB", "made.up", "VALV", std::string(64, '0')};
+	const std::string text = dsl::decompileVariables(entry, "TEST-00001", "GAME/RUN/X", pin, {{gate, "gate_open"}, {0x01020304, "label_one"}});
+	check(text.contains("names {\n\tgate_open, label_one = #01020304\n}") && text.contains("variable gate_open = 0\n") && text.contains("variable #12345678 = 3 tag 0x0B\n") &&
+			  text.contains("variable gate_open again = 1\n") && text.contains("variable #CAFEF00D = 16777215 tag 0x8B\n"),
+		  "values, tags that are not 9, a variable that comes again, names and hashes:\n" + text);
+	dsl::Messages messages;
+	const auto again = dsl::compileVariables(dsl::read("v.mission", text, messages), messages);
+	check(!messages.failed() && again && *again == entry, "read back to the same bytes");
+	for (const auto &[what, from, to] : {std::tuple{"again of one that did not come before", "variable #12345678 = 3", "variable #12345678 again = 3"},
+										 std::tuple{"one that came before without again", "variable gate_open again = 1", "variable gate_open = 1"},
+										 std::tuple{"a value of more than 24 bits", "= 16777215", "= 16777216"}, std::tuple{"a tag of more than a byte", "tag 0x0B", "tag 0x100"},
+										 std::tuple{"something else", "variable #12345678 = 3 tag 0x0B", "set #12345678 = 3"}}) {
+		std::string broken = text;
+		broken.replace(broken.find(from), std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compileVariables(dsl::read("v.mission", broken, bad), bad) && bad.failed(), std::string(what) + " is an error");
+	}
+}
+
 }  // namespace
 
 int main() {
+	variables();
 	roundTrip();
 	throughSource();
 	hostile();

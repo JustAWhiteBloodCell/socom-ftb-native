@@ -1,6 +1,6 @@
 # Overrides: files that are taken in place of the disc's
 
-Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 1 to 5 of section 9, as `src/overrides` and `disc_overrides`, which lists a folder. `socom_play` and `socom_menu` take whole files and single entries of ZDBs (section 2, `src/overrides/archive.*`), with `_archive.txt` to remove some; the viewer does not yet. Entries are read at the start as section 5 says (`src/overrides/parsed.*`); other files, such as sounds and films, only when they are used. A replaced entry of 3.5 MB of a level, the same bytes as the disc's, gave the same picture as the disc (one-off); one removed was listed and the level still started. The campaign that the menus keep does not know about overrides. F1 shows the sets, not single files. On Windows the folder is `%LOCALAPPDATA%\socom-me\data\overrides` and on macOS `~/Library/Application Support/socom-me/overrides`; neither has been tried by hand, and the tests pass on both (O23). Entries of ZARs and entries inside entries (step 6) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
+Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 1 to 5 of section 9 and of 6 the tables of texts (LOCZ) and starting values (VALV), as `src/overrides` and `disc_overrides`, which lists a folder. `socom_play` and `socom_menu` take whole files and single entries of ZDBs (section 2, `src/overrides/archive.*`), with `_archive.txt` to remove some; the viewer does not yet. Entries are read at the start as section 5 says (`src/overrides/parsed.*`); other files, such as sounds and films, only when they are used. A replaced entry of 3.5 MB of a level, the same bytes as the disc's, gave the same picture as the disc (one-off); one removed was listed and the level still started. The campaign that the menus keep does not know about overrides. F1 shows the sets, not single files. On Windows the folder is `%LOCALAPPDATA%\socom-me\data\overrides` and on macOS `~/Library/Application Support/socom-me/overrides`; neither has been tried by hand, and the tests pass on both (O23). Entries of ZARs, the list of missions (MINl) as a table, and other entries inside entries are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
 request was read: the disc image, ISO or CSO.
 
 In one sentence: a file at the right path in a folder on your machine is taken instead of the disc's, and a *directory* with the name of an archive
@@ -81,6 +81,12 @@ each for many owners, so two missions that each add a text would otherwise overw
     LIBMISSI.ZDB/NAME.MINl/5C01D2E4.MSNd    one mission's record
 
 Single textures (by hash) would fit the same way and are not planned here.
+
+As built: a key's file is named by its hash in eight hexadecimal digits and `.txt`. For LOCZ it holds the text (at most 64 KiB, no zero byte); a replaced text keeps its
+place among the texts, new ones follow, and the table is written anew by hash at the next 16 bytes after them, with the five words of the head that say where
+(`src/overrides/tables.*`). For VALV it holds `VALUE` or `VALUE tag T`, as the mission language writes them; every record of that variable takes it, as one is listed
+twice in 12 cases, and a new one follows. With no keys both are written back the same: the one LOCZ and all 32 VALV of FTB2 (`disc_overrides IMAGE --parse-disc`).
+The keys go into the entry as the base has it, or as a set has it in place of that, and two sets add to one table key by key.
 
 ## 3. Where it hooks in
 

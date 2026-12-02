@@ -3,6 +3,7 @@
 #include <array>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 
@@ -28,6 +29,7 @@ struct EntryOverride {
 	std::optional<Item> item;  // none: removed
 	std::uint32_t crc = 0;     // of the data
 	std::string path;          // of the archive and the entry, as the set spells it
+	std::shared_ptr<const std::vector<std::byte>> made;  // made of a table and its keys, in place of an item
 	bool operator==(const EntryOverride &) const = default;
 };
 using EntryOverrides = std::map<std::string, EntryOverride>;  // by keyOf

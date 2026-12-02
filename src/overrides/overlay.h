@@ -38,9 +38,18 @@ private:
 	using Files = std::map<std::string, Taken>;              // by key
 	using Parts = std::map<std::string, EntryOverrides>;     // by the key of the archive
 	using Archives = std::map<std::string, Composed>;        // the same
+	// A table that sets add keys to: its entry, where it is, and by key the file of the set that has it, with its row's path.
+	struct Table {
+		EntryName entry;
+		std::string path;
+		std::map<std::uint32_t, std::pair<Taken, std::string>> keys;
+	};
+	using Tables = std::map<std::string, std::map<std::string, Table>>;  // by the archive's key, then the entry's
 
 	Overlay() = default;
 	[[nodiscard]] std::expected<void, std::string> apply(const Set &set);
+	// The tables of an archive with their keys put in, among its entries.
+	[[nodiscard]] std::expected<void, std::string> putTables(const Reader &base, std::uint64_t size, EntryOverrides &merged, const std::map<std::string, Table> &tables) const;
 	// What an archive is without the entries of sets: the disc's file, or a set's in its place.
 	[[nodiscard]] Reader baseOf(const Files &files, const std::string &key) const;
 
@@ -50,6 +59,7 @@ private:
 	Files files_;
 	Parts parts_;
 	Archives archives_;
+	Tables tables_;
 	std::vector<Row> rows_;
 };
 

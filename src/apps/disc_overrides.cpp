@@ -7,6 +7,7 @@
 #include "formats/zdb.h"
 #include "overrides/open.h"
 #include "overrides/parsed.h"
+#include "overrides/tables.h"
 
 using namespace socom;
 
@@ -20,6 +21,7 @@ int parseDisc(const char *image) {
 		return 1;
 	}
 	std::map<std::string, std::pair<int, int>> counts;  // read, failed
+	std::map<std::string, std::pair<int, int>> tables;  // the same, other
 	for (const auto &[key, file] : opened->tree->entries()) {
 		if (file.directory || !key.ends_with(".zdb")) {
 			continue;
@@ -31,6 +33,16 @@ int parseDisc(const char *image) {
 			continue;
 		}
 		for (const formats::ZdbEntry &entry : zdb->entries()) {
+			// A table with no keys put in is written back as it was.
+			if (!entry.dependency && overrides::isTable(entry.typeName())) {
+				const auto data = zdb->load(entry);
+				const auto again = data ? overrides::putKeys(entry.typeName(), *data, {}) : std::unexpected(data.error().message);
+				auto &[same, other] = tables[std::string(entry.typeName())];
+				++(again && *again == *data ? same : other);
+				if (!again || *again != *data) {
+					std::printf("not written back as it was: %s %s.%s\n", file.path.c_str(), entry.name.c_str(), std::string(entry.typeName()).c_str());
+				}
+			}
 			if (entry.dependency || !overrides::parsable(entry.typeName())) {
 				continue;
 			}
@@ -46,7 +58,12 @@ int parseDisc(const char *image) {
 	for (const auto &[type, count] : counts) {
 		std::printf("%s: %d read, %d fail\n", type.c_str(), count.first, count.second);
 	}
-	return 0;
+	int other = 0;
+	for (const auto &[type, count] : tables) {
+		std::printf("%s as a table: %d written back the same, %d not\n", type.c_str(), count.first, count.second);
+		other += count.second;
+	}
+	return other == 0 ? 0 : 1;
 }
 
 }  // namespace
@@ -61,7 +78,7 @@ int main(int argc, char **argv) {
 		good = overrides::take(choice, argc, argv, i);
 	}
 	if (!good) {
-		std::fprintf(stderr, "usage: disc_overrides IMAGE %s\n       disc_overrides IMAGE --parse-disc: which of the disc's own entries fail the check at the start\n", overrides::kOptions);
+		std::fprintf(stderr, "usage: disc_overrides IMAGE %s\n       disc_overrides IMAGE --parse-disc: which of the disc's own entries fail the check at the start, and that tables are written back the same\n", overrides::kOptions);
 		return 2;
 	}
 	const auto opened = overrides::open(argv[1], choice);

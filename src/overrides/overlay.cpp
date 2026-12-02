@@ -7,6 +7,7 @@
 
 #include "formats/zdb.h"
 #include "overrides/parsed.h"
+#include "overrides/tables.h"
 
 namespace socom::overrides {
 
@@ -18,6 +19,8 @@ bool unused(const std::string &key) { return key == "umd_data.bin" || key.ends_w
 // What lists the entries of an archive that a set removes.
 constexpr std::string_view kRemoved = "_archive.txt";
 constexpr std::uint64_t kMostRemoved = 1 << 20;
+// A key of a table: a text or a value.
+constexpr std::uint64_t kMostKey = 1 << 16;
 
 std::expected<std::vector<std::byte>, Error> whole(const std::filesystem::path &root, const std::string &set, const Item &item) {
 	std::vector<std::byte> out(static_cast<std::size_t>(item.stamp.size));
@@ -103,6 +106,60 @@ Overlay Overlay::over(std::unique_ptr<vfs::Tree> disc, Folder folder) {
 	return out;
 }
 
+std::expected<void, std::string> Overlay::putTables(const Reader &base, std::uint64_t size, EntryOverrides &merged, const std::map<std::string, Table> &tables) const {
+	for (const auto &[entry, table] : tables) {
+		if (table.keys.empty()) {
+			continue;
+		}
+		const std::string_view type(table.entry.type.data(), table.entry.type.size());
+		// What the keys go into: an entry that a set has in place of the archive's, else the archive's own.
+		std::vector<std::byte> bytes;
+		const auto found = merged.find(entry);
+		if (found != merged.end() && found->second.item) {
+			auto data = whole(root_, found->second.set, *found->second.item);
+			if (!data) {
+				return std::unexpected(data.error().message);
+			}
+			bytes = std::move(*data);
+		} else {
+			Over source(base, size);
+			const auto zdb = formats::Zdb::open(source);
+			if (!zdb || found != merged.end()) {
+				return std::unexpected(table.path + ": no such entry to add keys to");
+			}
+			const auto one = std::ranges::find_if(zdb->entries(), [&](const formats::ZdbEntry &e) { return !e.dependency && keyOf(EntryName{e.name, e.type}) == entry; });
+			if (one == zdb->entries().end()) {
+				return std::unexpected(table.path + ": no such entry to add keys to");
+			}
+			auto data = zdb->load(*one);
+			if (!data) {
+				return std::unexpected(data.error().message);
+			}
+			bytes = std::move(*data);
+		}
+		std::map<std::uint32_t, std::string> keys;
+		std::string last;
+		for (const auto &[number, taken] : table.keys) {
+			auto data = whole(root_, taken.first.set, taken.first.item);
+			if (!data) {
+				return std::unexpected(data.error().message);
+			}
+			keys.emplace(number, std::string(reinterpret_cast<const char *>(data->data()), data->size()));
+			last = std::max(last, taken.first.set);
+		}
+		auto made = putKeys(type, bytes, keys);
+		if (!made) {
+			return std::unexpected(table.path + "/" + made.error());
+		}
+		if (auto read = parse(type, *made); !read) {
+			return std::unexpected(table.path + ": with its keys, " + read.error());
+		}
+		const auto crc = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(made->data()), made->size()));
+		merged.insert_or_assign(entry, EntryOverride{table.entry, last, std::nullopt, crc, table.path, std::make_shared<const std::vector<std::byte>>(std::move(*made))});
+	}
+	return {};
+}
+
 Reader Overlay::baseOf(const Files &files, const std::string &key) const {
 	if (const auto taken = files.find(key); taken != files.end()) {
 		return [root = root_, taken = taken->second](std::uint64_t offset, std::span<std::byte> out) { return readItem(root, taken.set, taken.item, offset, out); };
@@ -121,6 +178,7 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 	Files files = files_;
 	Parts parts = parts_;
 	Archives archives = archives_;
+	Tables tables = tables_;
 	std::vector<Row> rows = rows_;
 	std::set<std::string> touched;  // archives that this set has entries of
 	const auto shadow = [&](const std::string &by, const std::string &path) {
@@ -146,7 +204,32 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		if (below != std::string::npos) {
 			const std::string archive = key.substr(0, below), file = item.path.substr(below + 1), path = entries.at(archive).path + "/" + file;
 			if (file.contains('/')) {
-				return std::unexpected(path + ": entries inside entries cannot be overridden yet");
+				// A key of a table: NAME.LOCZ/9A3B11C0.txt
+				const std::string directory = file.substr(0, file.find('/')), keyFile = file.substr(file.find('/') + 1);
+				const auto name = entryName(directory);
+				if (keyFile.contains('/') || !name || !isTable(std::string_view(name->type.data(), name->type.size()))) {
+					return std::unexpected(path + ": of what is inside entries, keys of texts (LOCZ) and starting values (VALV) only can be overridden");
+				}
+				const auto number = tableKey(keyFile);
+				if (!number) {
+					return std::unexpected(path + ": " + number.error());
+				}
+				if (item.stamp.size > kMostKey) {
+					return std::unexpected(path + ": too large");
+				}
+				Table &table = tables[archive][keyOf(*name)];
+				table.entry = *name;
+				table.path = entries.at(archive).path + "/" + directory;
+				if (const auto before = table.keys.find(*number); before != table.keys.end()) {
+					if (before->second.first.set == set.name) {
+						return std::unexpected(path + ": the set has this key twice");
+					}
+					shadow(before->second.first.set, before->second.second);
+				}
+				table.keys.insert_or_assign(*number, std::pair{Taken{set.name, item}, path});
+				rows.push_back({Row::What::Replaced, set.name, path, {}});
+				touched.insert(archive);
+				continue;
 			}
 			if (!archive.ends_with(".zdb")) {
 				return std::unexpected(path + ": single entries can be overridden of a ZDB only");
@@ -189,7 +272,7 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 					if (!name) {
 						return std::unexpected(path + ": " + name.error());
 					}
-					if (auto done = add({*name, set.name, std::nullopt, 0, entries.at(archive).path + "/" + std::string(line.substr(kRemove.size()))}); !done) {
+					if (auto done = add({*name, set.name, std::nullopt, 0, entries.at(archive).path + "/" + std::string(line.substr(kRemove.size())), nullptr}); !done) {
 						return done;
 					}
 				}
@@ -212,7 +295,7 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 				}
 			}
 			const auto crc = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(data->data()), data->size()));
-			if (auto done = add({*name, set.name, item, crc, path}); !done) {
+			if (auto done = add({*name, set.name, item, crc, path, nullptr}); !done) {
 				return done;
 			}
 			if (!parsable(type)) {
@@ -245,6 +328,15 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			parts.erase(mine);
 			archives.erase(key);
 		}
+		if (const auto mine = tables.find(key); mine != tables.end()) {
+			for (const auto &[entry, table] : mine->second) {
+				for (const auto &[number, taken] : table.keys) {
+					shadow(taken.first.set, taken.second);
+				}
+			}
+			tables.erase(mine);
+			archives.erase(key);
+		}
 		// A whole ZDB is read as its entries are, before anything uses it; other files only when they are used.
 		const Reader whole = [&](std::uint64_t offset, std::span<std::byte> out) { return readItem(root_, set.name, item, offset, out); };
 		if (key.ends_with(".zdb")) {
@@ -267,13 +359,20 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		const Reader base = baseOf(files, archive);
 		const auto taken = files.find(archive);
 		const std::uint64_t size = taken != files.end() ? taken->second.item.stamp.size : disc_->find(archive)->size;
-		auto made = Composed::compose(base, size, parts.at(archive));
+		EntryOverrides merged = parts[archive];
+		if (auto done = putTables(base, size, merged, tables[archive]); !done) {
+			return std::unexpected(entries.at(archive).path + ": " + done.error());
+		}
+		auto made = Composed::compose(base, size, merged);
 		if (!made) {
 			return std::unexpected(entries.at(archive).path + ": " + made.error());
 		}
 		for (Row &row : rows) {
 			const std::string prefix = vfs::keyOf(entries.at(archive).path) + "/";
 			if (row.set == set.name && row.what == Row::What::Replaced && vfs::keyOf(row.path).starts_with(prefix)) {
+				if (row.path.substr(prefix.size()).contains('/')) {
+					continue;  // a key of a table
+				}
 				const auto name = entryName(row.path.substr(prefix.size()));
 				row.what = name && made->had(keyOf(*name)) ? Row::What::Replaced : Row::What::Added;
 			}
@@ -285,6 +384,7 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 	files_ = std::move(files);
 	parts_ = std::move(parts);
 	archives_ = std::move(archives);
+	tables_ = std::move(tables);
 	rows_ = std::move(rows);
 	return {};
 }
@@ -326,6 +426,16 @@ cache::Digest Overlay::fingerprint() const {
 			text(entry);
 			number(one.item ? 1 : 0);
 			digest(one.item ? one.item->digest : cache::Digest{});
+		}
+	}
+	for (const auto &[archive, entries] : tables_) {
+		for (const auto &[entry, table] : entries) {
+			for (const auto &[key, taken] : table.keys) {
+				number(~std::uint64_t{1});
+				text(archive + "/" + entry);
+				number(key);
+				digest(taken.first.item.digest);
+			}
 		}
 	}
 	return all.empty() ? cache::Digest{} : cache::sha256(all);

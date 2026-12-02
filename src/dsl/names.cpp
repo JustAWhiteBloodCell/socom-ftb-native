@@ -10,10 +10,10 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"active", "and", "area", "at", "base", "call", "called", "card", "carries", "cells", "chance", "civilian", "else", "elseif", "eliminate", "every", "facing",
+	"active", "again", "and", "area", "at", "base", "call", "called", "card", "carries", "cells", "chance", "civilian", "else", "elseif", "eliminate", "every", "facing",
 	"first", "flags", "form", "from", "game", "ground", "group", "height", "hide", "if", "in", "in_region", "include", "kind", "like", "lineup", "main", "marker",
 	"mission", "mode", "names", "needs", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pin", "player", "points", "primary", "raw", "reach",
-	"region", "restrain", "script", "secondary", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "symbols", "task", "teammate", "text", "then",
+	"region", "restrain", "script", "secondary", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "symbols", "tag", "task", "teammate", "text", "then",
 	"title", "until", "variable", "wait", "way", "wears", "while", "with", "x",
 };
 
@@ -113,8 +113,9 @@ private:
 				continue;
 			}
 			if (items.size() >= 2 && items[0].kind == Item::Kind::Word && std::ranges::contains(kDeclaring, items[0].text)) {
-				// script @3: a record of the base, by its number, which declares no name.
-				if (items[0].is("script") && items[1].kind == Item::Kind::Record) {
+				// script @3, a record of the base; variable #7A3F1C22, a hash without a name; variable x again, one that came
+				// before: none of them declares a name.
+				if ((items[0].is("script") && items[1].kind == Item::Kind::Record) || items[1].kind == Item::Kind::Hash || (items.size() > 2 && items[2].is("again"))) {
 				} else if (items[1].kind != Item::Kind::Word) {
 					messages_.error(items[1].place, "'" + items[0].text + "' is followed by the name that it declares");
 				} else {

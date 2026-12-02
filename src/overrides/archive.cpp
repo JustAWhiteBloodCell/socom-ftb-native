@@ -112,13 +112,14 @@ std::expected<Composed, std::string> Composed::compose(const Reader &base, std::
 		}
 	}
 	for (const auto &[key, one] : overrides) {
-		if (!one.item && !known.contains(key)) {
+		if (!one.item && !one.made && !known.contains(key)) {
 			return std::unexpected("it has no " + one.entry.name + "." + std::string(one.entry.type.data(), 4) + " to remove");
 		}
-		if (one.item && std::string_view(one.entry.type.data(), 4) == "DEP_" && one.item->stamp.size != 0) {
+		const std::uint64_t bytes = one.made ? one.made->size() : one.item ? one.item->stamp.size : 0;
+		if ((one.item || one.made) && std::string_view(one.entry.type.data(), 4) == "DEP_" && bytes != 0) {
 			return std::unexpected(one.entry.name + ".DEP_: a dependency is an empty file");
 		}
-		if (one.item && one.item->stamp.size > kMostEntry) {
+		if (bytes > kMostEntry) {
 			return std::unexpected(one.entry.name + "." + std::string(one.entry.type.data(), 4) + ": more than 64 MiB");
 		}
 	}
@@ -131,14 +132,14 @@ std::expected<Composed, std::string> Composed::compose(const Reader &base, std::
 	std::vector<Row> rows;
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		const auto found = overrides.find(keyOf({entries[i].name, entries[i].type}));
-		if (found != overrides.end() && !found->second.item) {
+		if (found != overrides.end() && !found->second.item && !found->second.made) {
 			continue;
 		}
 		Row row;
 		std::ranges::copy(std::span(table).subspan(i * kRecord, kRecord), row.record.begin());
 		if (found != overrides.end()) {
 			if (!entries[i].dependency) {
-				row.piece = Piece{0, static_cast<std::uint32_t>(found->second.item->stamp.size), 0, found->second};
+				row.piece = Piece{0, static_cast<std::uint32_t>(found->second.made ? found->second.made->size() : found->second.item->stamp.size), 0, found->second};
 				put32(row.record, 0x4C, row.piece->size);
 				put32(row.record, 0x50, found->second.crc);
 			}
@@ -148,7 +149,7 @@ std::expected<Composed, std::string> Composed::compose(const Reader &base, std::
 		rows.push_back(std::move(row));
 	}
 	for (const auto &[key, one] : overrides) {
-		if (!one.item || known.contains(key)) {
+		if ((!one.item && !one.made) || known.contains(key)) {
 			continue;
 		}
 		Row row;
@@ -160,7 +161,7 @@ std::expected<Composed, std::string> Composed::compose(const Reader &base, std::
 		if (std::string_view(one.entry.type.data(), 4) == "DEP_") {
 			put32(row.record, 0x4C, kNewDependency);
 		} else {
-			row.piece = Piece{0, static_cast<std::uint32_t>(one.item->stamp.size), 0, one};
+			row.piece = Piece{0, static_cast<std::uint32_t>(one.made ? one.made->size() : one.item->stamp.size), 0, one};
 			put32(row.record, 0x4C, row.piece->size);
 			put32(row.record, 0x50, one.crc);
 		}
@@ -214,6 +215,10 @@ std::expected<void, Error> Composed::read(const Reader &base, const ItemReader &
 			continue;
 		}
 		const auto into = out.subspan(static_cast<std::size_t>(from - offset), static_cast<std::size_t>(to - from));
+		if (piece->override && piece->override->made) {
+			std::copy_n(piece->override->made->begin() + static_cast<std::ptrdiff_t>(from - piece->at), into.size(), into.begin());
+			continue;
+		}
 		auto done = piece->override ? items(piece->override->set, *piece->override->item, from - piece->at, into) : base(piece->from + (from - piece->at), into);
 		if (!done) {
 			return done;
