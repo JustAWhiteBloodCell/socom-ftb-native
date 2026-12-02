@@ -509,7 +509,7 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 }
 
 // Plays a mission in the menus' window until it ends: how it did, or nothing if the window was closed.
-std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result, const std::optional<std::uint64_t> &dynamic, std::vector<std::uint32_t> items, std::uint8_t strikes, platform::Window &window) {
+std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(const std::string &directory, const render::Settings &settings, const Options &options, const apps::Sounds::Volumes &volumes, const std::filesystem::path &result, const std::optional<std::uint64_t> &dynamic, std::vector<std::uint32_t> items, std::uint8_t strikes, std::uint8_t drops, platform::Window &window) {
 	apps::MissionOptions mission;
 	mission.image = options.image;
 	mission.levelText = directory;
@@ -523,6 +523,7 @@ std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(c
 	mission.dynamic = dynamic.has_value();
 	mission.items = std::move(items);
 	mission.strikes = strikes;
+	mission.drops = drops;
 	mission.seed = dynamic.value_or(1);
 	// The mission is of what the menus were of.
 	mission.files = options.overrides;
@@ -769,7 +770,7 @@ int main(int argc, char **argv) {
 		std::error_code ignored;
 		std::filesystem::remove(result, ignored);
 		using Over = apps::MenuProgram::Over;
-		const auto over = place ? playMission(*place, settings, *options, volumes(menus), result, menus.program.dynamic(), menus.program.items(), menus.program.strikes(), **window) : std::unexpected(place.error().message);
+		const auto over = place ? playMission(*place, settings, *options, volumes(menus), result, menus.program.dynamic(), menus.program.items(), menus.program.strikes(), menus.program.drops(), **window) : std::unexpected(place.error().message);
 		if (!over) {
 			std::fprintf(stderr, "%s\n", over.error().c_str());
 		}

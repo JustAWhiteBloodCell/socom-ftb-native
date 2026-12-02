@@ -179,6 +179,9 @@ void testBuying() {
 	struck.firearms.weapons.emplace_back();
 	struck.firearms.weapons.back().name = kStrike;
 	struck.firearms.weapons.back().cost = 200;
+	struck.firearms.weapons.emplace_back();
+	struck.firearms.weapons.back().name = 0xD5C21B52;  // a supply drop
+	struck.firearms.weapons.back().cost = 100;
 	MenuProgram caller({&scripts, nullptr, &cards, &*texts, &teams, nullptr, &struck});
 	apps::Campaign rich = kept;
 	rich.equity = 450;
@@ -196,6 +199,15 @@ void testBuying() {
 	check(call(1, 11, 0) == std::pair{2, 250.0} && call(1, 11, 0) == std::pair{1, 450.0} && call(1, 11, 0) == std::pair{0, 650.0} && call(1, 11, 0) == std::pair{0, 650.0}, "given back, also the one that was there");
 	check(call(1, 11, 1) == std::pair{1, 450.0} && call(2, 11, 1).first == 1 && call(1, 12, 1).first == 1 && call(1, 11, 2).first == 1, "only so");
 	check(call(1, 11, 1).first == 2 && call(1, 11, 1) == std::pair{3, 50.0} && ui::toText(*caller.get("armory_maTotal1")) == "3" && caller.campaign().strikes == 3, "stay");
+	// Drops the same, of one at most, for 100.
+	const auto drop = [&](double way) {
+		(void)call(1, 12, way);
+		return std::pair{int{caller.drops()}, ui::toNumber(*caller.get("game_playerCE"))};
+	};
+	check(drop(2) == std::pair{1, 50.0} && ui::toText(*caller.get("armory_maTotal2")) == "1" && ui::toText(*caller.get("armory_maCost2")) == "100", "a drop is there");
+	check(drop(1) == std::pair{1, 50.0} && drop(0) == std::pair{0, 150.0} && drop(0) == std::pair{0, 150.0} && drop(1) == std::pair{1, 50.0} && caller.strikes() == 3, "one at most, given back");
+	check(drop(0) == std::pair{0, 150.0} && caller.campaign().drops == 0 && call(1, 11, 0).first == 2 && caller.drops() == 0, "kept, and strikes apart");
+	(void)call(1, 11, 1);
 	ui::SessionState open;
 	for (const auto how : {MenuProgram::Over::Lost, MenuProgram::Over::Left}) {
 		caller.finish(how, open, apps::MissionResult{0, 0, 7});
@@ -203,8 +215,8 @@ void testBuying() {
 	}
 	caller.finish(MenuProgram::Over::Won, open);
 	check(caller.strikes() == 3, "or nothing is known of it");
-	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, 7});
-	check(caller.strikes() == 1, "won, what was not called is left");
+	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, 7, 1});
+	check(caller.strikes() == 1 && caller.drops() == 1, "won, what was not called is left");
 	check(caller.campaign().influence == 7, "and influence is earned, only then");
 	caller.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, -10});
 	check(caller.campaign().influence == -3, "or lost");

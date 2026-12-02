@@ -54,6 +54,8 @@ public:
 	std::vector<std::uint32_t> items() const;
 	// And how many air strikes.
 	std::uint8_t strikes() const { return strikes_; }
+	// And supply drops.
+	std::uint8_t drops() const { return drops_; }
 	// What menus have asked for since to be heard, for who plays it, in order. No more than so much a step.
 	struct Heard {
 		enum class What : std::uint8_t { Play, FadeAll, StopAll };
@@ -150,6 +152,7 @@ private:
 	std::uint32_t equity_ = 0;
 	std::set<std::uint32_t> bought_;
 	std::uint8_t strikes_ = Campaign{}.strikes;
+	std::uint8_t drops_ = Campaign{}.drops;
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::int32_t influence_ = 0;
 	std::optional<std::uint32_t> earned_;  // of equity, in the last mission

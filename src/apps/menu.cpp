@@ -248,6 +248,7 @@ void MenuProgram::finish(Over how, ui::SessionState &menus, const std::optional<
 	}
 	if (how == Over::Won && back) {
 		strikes_ = std::min(back->strikes, Campaign::kMostStrikes);
+		drops_ = std::min(back->drops, Campaign::kMostDrops);
 	}
 
 	const auto mission = map_.missions.find(chosen());
@@ -268,6 +269,7 @@ Campaign MenuProgram::campaign() const {
 	out.equity = equity_;
 	out.bought = bought_;
 	out.strikes = strikes_;
+	out.drops = drops_;
 	out.influence = influence_;
 	out.place = map_.now;
 	if (const auto name = values_.find(kProfileName); name != values_.end()) {
@@ -292,6 +294,7 @@ void MenuProgram::resume(const Campaign &campaign) {
 	equity_ = campaign.equity;
 	bought_ = campaign.bought;
 	strikes_ = campaign.strikes;
+	drops_ = campaign.drops;
 	chosen_.reset();
 	map_.now = map_.before = campaign.place;
 	values_.insert_or_assign(std::string(kProfileName), campaign.name);
@@ -741,25 +744,40 @@ bool MenuProgram::callArmory(std::string_view command, std::string_view argument
 	return true;
 }
 
+// Air strikes and supply drops: up buys one, down gives one back, at once. docs/re/ui-missions.md
 bool MenuProgram::changeStrikes(std::uint32_t who) {
-	constexpr std::uint32_t kPlayer = 1, kStrikes = 11, kLess = 0, kMore = 1, kMostEquity = 0xFFFFFF;
-	const auto strike = worlds_.armory != nullptr ? choiceOf(*worlds_.armory, formats::nameHash("AIRSTRIKE")) : std::nullopt;
-	if (!strike) {
-		return false;
-	}
+	constexpr std::uint32_t kPlayer = 1, kLess = 0, kMore = 1, kMostEquity = 0xFFFFFF;
+	struct Called {
+		std::uint32_t place;
+		const char *name;
+		std::uint8_t &count;
+		std::uint8_t most;
+		const char *total, *cost;
+	};
+	const std::array<Called, 2> both{{{11, "AIRSTRIKE", strikes_, Campaign::kMostStrikes, "armory_maTotal1", "armory_maCost1"},
+									   {12, "SUPPLYDROP", drops_, Campaign::kMostDrops, "armory_maTotal2", "armory_maCost2"}}};
 	const std::uint32_t way = scripts_.variable(formats::nameHash("ArmorySelDir"));
-	const bool there = who == kPlayer && scripts_.variable(formats::nameHash("ArmorySelIdx")) == kStrikes;
-	if (there && way == kMore && strikes_ < Campaign::kMostStrikes && strike->cost <= equity_) {
-		equity_ -= strike->cost;
-		++strikes_;
-	} else if (there && way == kLess && strikes_ > 0 && strike->cost <= kMostEquity - equity_) {
-		equity_ += strike->cost;
-		--strikes_;
+	const std::uint32_t place = scripts_.variable(formats::nameHash("ArmorySelIdx"));
+	bool changed = false;
+	for (const Called &one : both) {
+		const auto choice = worlds_.armory != nullptr ? choiceOf(*worlds_.armory, formats::nameHash(one.name)) : std::nullopt;
+		if (!choice) {
+			continue;
+		}
+		const bool there = who == kPlayer && place == one.place;
+		if (there && way == kMore && one.count < one.most && choice->cost <= equity_) {
+			equity_ -= choice->cost;
+			++one.count;
+		} else if (there && way == kLess && one.count > 0 && choice->cost <= kMostEquity - equity_) {
+			equity_ += choice->cost;
+			--one.count;
+		}
+		values_.insert_or_assign(one.total, std::to_string(one.count));
+		values_.insert_or_assign(one.cost, std::to_string(choice->cost));
+		changed = changed || (there && (way == kMore || way == kLess));
 	}
-	values_.insert_or_assign("armory_maTotal1", std::to_string(strikes_));
-	values_.insert_or_assign("armory_maCost1", std::to_string(strike->cost));
 	// What else is shown is for who comes after.
-	return there && (way == kMore || way == kLess);
+	return changed;
 }
 
 std::vector<std::uint32_t> MenuProgram::items() const {

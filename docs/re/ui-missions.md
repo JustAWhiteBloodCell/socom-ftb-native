@@ -103,8 +103,8 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | What the texts of an air strike and a supply drop say they cost is word 4 of their records (E1856357, D5C21B52) | static, as shown |
 
 **In the engine** the player chooses by these rules, and buys (seen in the real movies; `tests/armory_test.cpp`). Left out, as a mission here does nothing with it: what launches and is laid, the class of the laser, the thermal scope, the two of the third
-list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes and supply drops cannot be
-chosen. Air strikes are bought and spent as above; after a mission that is played again or made up, which were not measured, as after another. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
+list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes cannot be
+chosen. Air strikes and supply drops are bought and spent as above (`armory_maTotal2` and `armory_maCost2` are the drops'); that drops come back after a mission as strikes do was not measured, and is ours. After a mission that is played again or made up, which were not measured, as after another. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
 
 ## After a mission
 
