@@ -123,8 +123,9 @@ Not watched: when the game changes, for other characters and other actions, and 
 |---|---|
 | With an AT-4 in the hands the game played clip 175 as soon as it was chosen, and 176 after the stance button was pressed; going with it is not one of the clips (a blend) | one-off, the first mission, a state of ours with an AT-4 bought |
 | Both are in `AUX_GZAN.ZDB` with the rifle's clips. 175 is one frame (2 s); 176 has 26 frames (2.6 s) in which the bone 7EE3A92F, at 5.5 over the root in the standing clips, comes down to 1.7: a going down, not a stillness. The root bone 89ED856D is at x 2.14, z -5.05 in both, where the rifle's standing clip 8 has -0.46 and 7.68 | static, read by the engine's parser |
-| So that 176 is "standing still with a launcher", as read before, is likely wrong; what the stance button did with it in the game is not known | |
-| Played by the engine on the player's skeleton, 176 sinks the player down and towards the camera, out of the picture, as its root and that bone say | one-off, three pictures |
+| 175 is crouching with it and 176 going down to lie with it: the bone 7EE3A92F is at 5.5 in 175 as in the rifle's crouching clips 8 and 9 (5.6, 5.1), where standing (4) has 11.3; in 176 it comes down to 1.7, pitched some 86 degrees, as lying. In the game, after the stance button, the drawn pieces of the player came down by 3 to 6 and one went 6 farther out, as lying does. The player was crouching when it was chosen | static for the bones; the drawn pieces one-off |
+| The root's position in these clips (x 2.14, z -5.05, against -0.46 and 7.68 in the rifle's) does not move the drawn body in the game: its pieces moved by less than 1 between the rifle and the launcher, but for one of the arms. The engine takes no position of the root from clips | one-off, the draws of one frame each |
+| Played standing, 176 put the player down and out of the picture in the engine, as lying does when the camera is for standing; crouching and lying it is as the game's | pictures |
 | Where the launcher is while the rifle is in the hands, and the rifle while the launcher is, was not looked at | not known |
 
 ## Beside someone armed

@@ -111,6 +111,14 @@ void testOver() {
 	player.gun.reload = 0;
 	player.threw = 1;
 	check(over(0, -30) == 143, "throwing");
+	player.hands = sim::Hands::Launcher;
+	check(Character::choose(player, {0, 0}).number != 175 && Character::choose(player, {0, 0}).number != 176, "standing with a launcher is the rifle's");
+	player.stance = sim::Stance::Crouching;
+	check(Character::choose(player, {0, 0}).number == 175 && Character::choose(player, {0, -30}).number != 175, "a launcher held crouching, still");
+	player.stance = sim::Stance::Prone;
+	check(Character::choose(player, {0, 0}).number == 176, "and lying");
+	player.stance = sim::Stance::Standing;
+	player.hands = sim::Hands::First;
 	player.flinch = 125;
 	check(over(0, -30) == 0 && Character::choose(player, {0, -30}).number == 125, "knocked down");
 	player.flinch = 0;

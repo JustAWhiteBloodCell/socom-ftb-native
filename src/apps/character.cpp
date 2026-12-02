@@ -20,6 +20,8 @@ constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
 constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{137, 138, 139}, kThrows{142, 157, 158}, kSwaps{0, 191, 0};
 
 constexpr std::uint32_t kBlow = 223, kStab = 222, kHelp = 410;
+// docs/re/animations.md: with a launcher in the hands, crouching, and going down to lie (held at its end). Standing was not seen.
+constexpr std::array<std::uint32_t, 3> kLaunchers{0, 175, 176};
 
 // Looks along -z in its own space.
 convert::Matrix turned(float yaw) {
@@ -96,6 +98,9 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 		return {player.acting == sim::Act::Strike ? kBlow : player.acting == sim::Act::Stab ? kStab : kHelp, false, 0};
 	}
 	const Numbers &numbers = kNumbers[stance];
+	if (aim[0] == 0 && aim[1] == 0 && player.hands == sim::Hands::Launcher && kLaunchers[stance] != 0) {
+		return {kLaunchers[stance], false, 0};
+	}
 	if (aim[0] == 0 && aim[1] == 0) {
 		if (player.gun.reload > 0) {
 			return {(player.second ? kReloadsSecond : kReloads)[stance], false, 0};
