@@ -10,11 +10,13 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"action", "active", "after", "again", "ambient", "and", "area", "at", "base", "bytes", "call", "called", "card", "carries", "cells", "chance", "civilian", "color", "else", "elseif", "eliminate", "every", "facing",
-	"far", "first", "flags", "fog", "form", "from", "game", "ground", "group", "head", "height", "hide", "if", "in", "in_region", "include", "kind", "light", "like", "lineup", "list", "main", "map", "marker",
-	"mission", "mode", "names", "needs", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pin", "player", "points", "primary", "raw", "reach",
-	"record", "region", "restrain", "script", "secondary", "section", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "symbols", "tag", "task", "teammate", "text", "then",
-	"title", "to", "toward", "tree", "until", "variable", "wait", "way", "wears", "while", "with", "words", "x",
+	"_", "action", "active", "after", "again", "ambient", "and", "area", "at", "base", "bonus", "bytes", "call", "called", "card", "carries", "cells", "chance",
+	"civilian", "color", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "form", "from", "game", "ground",
+	"group", "head", "height", "hide", "if", "in", "in_region", "include", "kind", "light", "like", "lineup", "list", "main", "map", "marker", "mission", "mode",
+	"name", "names", "needs", "node", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pick", "pin", "player", "points", "primary", "rank",
+	"raw", "reach", "record", "region", "rest", "restrain", "script", "secondary", "section", "sequence", "set", "settings", "show", "size", "socom", "start",
+	"starts", "state", "symbols", "tag", "task", "tasks", "teammate", "text", "then", "title", "to", "toward", "tree", "type", "until", "variable", "wait", "way",
+	"wears", "while", "with", "words", "worth", "x",
 };
 
 // Forms whose words say where a source comes from, and are no names.

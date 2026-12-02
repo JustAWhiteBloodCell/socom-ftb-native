@@ -38,8 +38,12 @@ struct Msnd {
 [[nodiscard]] std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry, std::uint32_t base = 0);
 [[nodiscard]] std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base = 0);
 
-// Every word of it as source: section N { record { words [...] at 0x48 [...] } }, and back.
-[[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin);
+// Every word of it as source: section N { record { words [...] at 0x48 [...] } }, and back. Known fields of objectives, tasks, areas
+// and groups are lines by name, with _ in their place among the words; hashes are names where known holds them.
+[[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known = {});
 [[nodiscard]] std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages);
+
+// The hashes of its named fields that are names: what the names tool looks for.
+[[nodiscard]] std::vector<std::uint32_t> hashesOf(const Msnd &msnd);
 
 }  // namespace socom::dsl

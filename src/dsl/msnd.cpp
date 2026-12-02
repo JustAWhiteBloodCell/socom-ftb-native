@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <set>
+
+#include "formats/names.h"
 
 namespace socom::dsl {
 
@@ -140,6 +143,35 @@ std::string list(const std::vector<std::uint32_t> &words, int depth) {
 	return out + "]";
 }
 
+// Fields that have a name in source, by section and place; docs/re/gameplay-missions.md says what they are.
+enum class Shape { Hash, Pair, Halves, Type, Rank, Count };
+struct Field {
+	std::size_t section;
+	std::uint32_t offset;
+	std::string_view word;
+	Shape shape;
+};
+constexpr std::array<Field, 12> kFields{{
+	{1, 0x00, "tasks", Shape::Pair},    // how many of its tasks are in a run: at least, and so many more at most
+	{1, 0x30, "state", Shape::Hash},    // its variable: 1 done, 2 failed
+	{1, 0x34, "doable", Shape::Hash},   // 1 when it can be done
+	{1, 0x38, "active", Shape::Hash},   // makes it active
+	{1, 0x44, "rank", Shape::Rank},     // bit 0 secondary, bit 4 bonus
+	{1, 0x80, "earns", Shape::Halves},  // command equity, local influence
+	{2, 0x00, "earns", Shape::Halves},
+	{2, 0x44, "worth", Shape::Halves},  // what its person is worth
+	{2, 0x78, "type", Shape::Type},     // its kind in the low five bits
+	{2, 0x7C, "node", Shape::Hash},     // of kinds 5 to 8, where it is done
+	{3, 0x04, "pick", Shape::Count},    // how many of its groups are in a run
+	{4, 0x04, "name", Shape::Hash},
+}};
+constexpr std::uint32_t kSecondary = 0x1, kBonus = 0x10, kTypeBits = 0x1F;
+
+const Field *fieldAt(std::size_t section, std::uint32_t offset) {
+	const auto found = std::ranges::find_if(kFields, [&](const Field &f) { return f.section == section && f.offset == offset; });
+	return found == kFields.end() ? nullptr : &*found;
+}
+
 }  // namespace
 
 std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry, std::uint32_t base) {
@@ -214,38 +246,177 @@ std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base) {
 	return out.take();
 }
 
-std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin) {
-	std::string out = "socom-mission 1\ngame " + game + "\nbase \"" + base + "\"\npin " + pin.file + " " + pin.entry + " " + pin.type + " " + pin.hash + "\n\n";
-	out += "head " + list(std::vector<std::uint32_t>(msnd.head.begin(), msnd.head.end()), 0) + "\nafter " + list({msnd.afterTable}, 0) + "\n";
+std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known) {
+	std::set<std::string> used;
+	const auto name = [&](std::uint32_t hash) {
+		const auto found = known.find(hash);
+		if (found != known.end() && formats::nameHash(found->second) == hash) {
+			used.insert(found->second);
+			return found->second;
+		}
+		std::array<char, 16> text{};
+		std::snprintf(text.data(), text.size(), "#%08X", hash);
+		return std::string(text.data());
+	};
+	const auto value = [&](const Field &field, std::uint32_t word) -> std::string {
+		const auto half = [](std::uint32_t w, int shift) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(w >> shift)); };
+		switch (field.shape) {
+		case Shape::Hash: return name(word);
+		case Shape::Pair: return "(" + std::to_string(word & 0xFFFF) + ", " + std::to_string(word >> 16) + ")";
+		case Shape::Halves: return "(" + std::to_string(half(word, 0)) + ", " + std::to_string(half(word, 16)) + ")";
+		case Shape::Type: return std::to_string(word & kTypeBits) + " rest " + hex(word & ~kTypeBits);
+		case Shape::Count: return std::to_string(word);
+		case Shape::Rank: {
+			const std::uint32_t rank = word & (kSecondary | kBonus);
+			const std::string named = rank == 0 ? "primary" : rank == kSecondary ? "secondary" : rank == kBonus ? "bonus" : "secondary bonus";
+			return named + ((word & ~(kSecondary | kBonus)) != 0 ? " rest " + hex(word & ~(kSecondary | kBonus)) : "");
+		}
+		}
+		return {};
+	};
+	std::string body = "head " + list(std::vector<std::uint32_t>(msnd.head.begin(), msnd.head.end()), 0) + "\nafter " + list({msnd.afterTable}, 0) + "\n";
 	for (std::size_t number = 0; number < kSections; ++number) {
-		out += "\nsection " + std::to_string(number) + " {\n";
+		body += "\nsection " + std::to_string(number) + " {\n";
 		for (const MsndRecord &record : msnd.sections[number]) {
-			out += "\trecord {\n\t\twords " + list(record.words, 2) + "\n";
+			// The words, with _ where a field has its own line.
+			std::string words = "[", fields;
+			for (std::size_t i = 0; i < record.words.size(); ++i) {
+				words += i == 0 ? "" : i % 8 == 0 ? "\n\t\t\t" : " ";
+				if (const Field *field = fieldAt(number, static_cast<std::uint32_t>(4 * i))) {
+					words += "_";
+					fields += "\t\t" + std::string(field->word) + " " + value(*field, record.words[i]) + "\n";
+				} else {
+					words += hex(record.words[i]);
+				}
+			}
+			body += "\trecord {\n\t\twords " + words + "]\n" + fields;
 			for (const auto &[offset, vector] : record.vectors) {
 				std::array<char, 8> place{};
 				std::snprintf(place.data(), place.size(), "0x%02X", offset);
 				if (!vector.inner) {
-					out += std::string("\t\tat ") + place.data() + " " + list(vector.words, 2) + "\n";
+					body += std::string("\t\tat ") + place.data() + " " + list(vector.words, 2) + "\n";
 				} else {
-					out += std::string("\t\tat ") + place.data() + " [";
+					body += std::string("\t\tat ") + place.data() + " [";
 					for (std::size_t i = 0; i < vector.inner->size(); ++i) {
-						out += (i == 0 ? "" : ",\n\t\t\t") + list((*vector.inner)[i], 3);
+						body += (i == 0 ? "" : ",\n\t\t\t") + list((*vector.inner)[i], 3);
 					}
-					out += "]\n";
+					body += "]\n";
 				}
 			}
-			out += "\t}\n";
+			body += "\t}\n";
 		}
-		out += "}\n";
+		body += "}\n";
 	}
-	return out;
+	std::string out = "socom-mission 1\ngame " + game + "\nbase \"" + base + "\"\npin " + pin.file + " " + pin.entry + " " + pin.type + " " + pin.hash + "\n\n";
+	if (!used.empty()) {
+		out += "names {\n";
+		std::size_t i = 0;
+		for (const std::string &one : used) {
+			out += (i % 8 == 0 ? "\t" : " ") + one;
+			++i;
+			out += std::string(i < used.size() ? "," : "") + (i % 8 == 0 || i == used.size() ? "\n" : "");
+		}
+		out += "}\n\n";
+	}
+	return out + body;
 }
 
 namespace {
 
 class Reader {
 public:
-	Reader(Messages &messages) : messages_(messages) {}
+	Reader(const Mission &mission, Messages &messages) : mission_(mission), messages_(messages) {}
+
+	std::optional<std::uint32_t> hash(const Item &item) {
+		if (item.kind == Item::Kind::Hash) {
+			return static_cast<std::uint32_t>(item.number);
+		}
+		if (const auto found = mission_.names.byText.find(item.text); item.kind == Item::Kind::Word && found != mission_.names.byText.end()) {
+			return found->second.hash;
+		}
+		messages_.error(item.place, "a name, or a hash as #7A3F1C22");
+		return std::nullopt;
+	}
+
+	std::optional<std::int64_t> whole(const Item &item, std::int64_t least, std::int64_t most) {
+		std::int64_t value = 0;
+		const bool hexadecimal = item.text.starts_with("0x");
+		const char *begin = item.text.data() + (hexadecimal ? 2 : 0), *end = item.text.data() + item.text.size();
+		const auto [stop, error] = std::from_chars(begin, end, value, hexadecimal ? 16 : 10);
+		if (item.kind != Item::Kind::Number || error != std::errc{} || stop != end || value < least || value > most) {
+			messages_.error(item.place, "a whole number from " + std::to_string(least) + " to " + std::to_string(most));
+			return std::nullopt;
+		}
+		return value;
+	}
+
+	// The two numbers of a tuple, each in its range.
+	std::optional<std::pair<std::int64_t, std::int64_t>> two(const Item &item, std::int64_t least, std::int64_t most) {
+		if (item.kind != Item::Kind::Tuple || item.elements.size() != 2 || item.elements[0].size() != 1 || item.elements[1].size() != 1) {
+			messages_.error(item.place, "two numbers, as (5, -10)");
+			return std::nullopt;
+		}
+		const auto a = whole(item.elements[0][0], least, most), b = whole(item.elements[1][0], least, most);
+		return a && b ? std::optional(std::pair{*a, *b}) : std::nullopt;
+	}
+
+	// A field's line: its word, then its value as decompileMsnd writes it.
+	std::optional<std::uint32_t> field(const Field &field, const std::vector<Item> &items) {
+		const auto rest = [&](std::size_t at, std::uint32_t mask) -> std::optional<std::uint32_t> {
+			if (at == items.size()) {
+				return 0;
+			}
+			if (at + 2 != items.size() || !items[at].is("rest")) {
+				messages_.error(items[at].place, "then nothing, or rest and the other bits");
+				return std::nullopt;
+			}
+			const auto value = whole(items[at + 1], 0, 0xFFFFFFFF);
+			if (value && (static_cast<std::uint32_t>(*value) & mask) != 0) {
+				messages_.error(items[at + 1].place, "the rest has none of the field's own bits");
+			}
+			return value ? std::optional(static_cast<std::uint32_t>(*value)) : std::nullopt;
+		};
+		switch (field.shape) {
+		case Shape::Hash:
+			return items.size() == 2 ? hash(items[1]) : std::nullopt;
+		case Shape::Count: {
+			const auto value = items.size() == 2 ? whole(items[1], 0, 0xFFFFFFFF) : std::nullopt;
+			return value ? std::optional(static_cast<std::uint32_t>(*value)) : std::nullopt;
+		}
+		case Shape::Pair: {
+			const auto pair = items.size() == 2 ? two(items[1], 0, 0xFFFF) : std::nullopt;
+			return pair ? std::optional(static_cast<std::uint32_t>(pair->first | pair->second << 16)) : std::nullopt;
+		}
+		case Shape::Halves: {
+			const auto pair = items.size() == 2 ? two(items[1], -32768, 32767) : std::nullopt;
+			return pair ? std::optional(static_cast<std::uint32_t>(static_cast<std::uint16_t>(pair->first) | static_cast<std::uint32_t>(static_cast<std::uint16_t>(pair->second)) << 16)) : std::nullopt;
+		}
+		case Shape::Type: {
+			const auto type = items.size() >= 2 ? whole(items[1], 0, kTypeBits) : std::nullopt;
+			const auto other = rest(2, kTypeBits);
+			return type && other ? std::optional(static_cast<std::uint32_t>(*type) | *other) : std::nullopt;
+		}
+		case Shape::Rank: {
+			std::size_t at = 1;
+			std::uint32_t rank = 0;
+			if (at < items.size() && items[at].is("primary")) {
+				++at;
+			} else {
+				while (at < items.size() && (items[at].is("secondary") || items[at].is("bonus"))) {
+					rank |= items[at].is("secondary") ? kSecondary : kBonus;
+					++at;
+				}
+				if (at == 1) {
+					messages_.error(items[0].place, "rank primary, secondary, bonus, or secondary bonus");
+					return std::nullopt;
+				}
+			}
+			const auto other = rest(at, kSecondary | kBonus);
+			return other ? std::optional(rank | *other) : std::nullopt;
+		}
+		}
+		return std::nullopt;
+	}
 
 	std::optional<std::uint32_t> number(const Item &item) {
 		std::uint64_t value = 0;
@@ -260,7 +431,8 @@ public:
 		return static_cast<std::uint32_t>(value);
 	}
 
-	std::vector<std::uint32_t> words(const Item &list) {
+	// Words, where _ stands for a field that has its own line: those places in blanks.
+	std::vector<std::uint32_t> words(const Item &list, std::set<std::size_t> *blanks = nullptr) {
 		std::vector<std::uint32_t> out;
 		if (list.kind != Item::Kind::List) {
 			messages_.error(list.place, "words in [ ]");
@@ -268,6 +440,11 @@ public:
 		}
 		for (const auto &element : list.elements) {
 			for (const Item &item : element) {
+				if (blanks != nullptr && item.is("_")) {
+					blanks->insert(out.size());
+					out.push_back(0);
+					continue;
+				}
 				out.push_back(number(item).value_or(0));
 			}
 		}
@@ -326,10 +503,22 @@ private:
 				continue;
 			}
 			MsndRecord record;
+			std::set<std::size_t> blanks;
+			std::map<std::size_t, std::uint32_t> named;  // by word
 			for (const Form &part : form.items[1].forms) {
 				const auto &items = part.items;
+				const auto known = std::ranges::find_if(kFields, [&](const Field &f) { return f.section == number && !items.empty() && items[0].is(f.word); });
+				if (known != kFields.end()) {
+					const auto value = field(*known, items);
+					if (value && !named.emplace(known->offset / 4, *value).second) {
+						messages_.error(items[0].place, std::string(known->word) + " twice");
+					} else if (!value && items.size() < 2) {
+						messages_.error(items[0].place, std::string(known->word) + " and its value");
+					}
+					continue;
+				}
 				if (items.size() == 2 && items[0].is("words")) {
-					record.words = words(items[1]);
+					record.words = words(items[1], &blanks);
 					if (record.words.size() != layout.size / 4) {
 						messages_.error(items[1].place, "a record of section " + std::to_string(number) + " has " + std::to_string(layout.size / 4) + " words");
 					}
@@ -360,6 +549,20 @@ private:
 				}
 				messages_.error(part.place, "words [...], or at PLACE [...]");
 			}
+			// A _ takes its field's line, and a field's line needs its _.
+			for (const std::size_t blank : blanks) {
+				const auto value = named.find(blank);
+				if (value == named.end() || fieldAt(number, static_cast<std::uint32_t>(4 * blank)) == nullptr) {
+					messages_.error(form.place, "a _ among the words where no line of a field says it");
+				} else {
+					record.words[blank] = value->second;
+				}
+			}
+			for (const auto &[place, value] : named) {
+				if (!blanks.contains(place)) {
+					messages_.error(form.place, "a field's line where its word is no _");
+				}
+			}
 			for (const auto &[offset, deep] : layout.vectors) {
 				if (offset / 4 + 4 <= record.words.size()) {
 					std::fill_n(record.words.begin() + offset / 4, 4, 0u);
@@ -369,11 +572,27 @@ private:
 		}
 	}
 
+	const Mission &mission_;
 	Messages &messages_;
 };
 
 }  // namespace
 
-std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages) { return Reader(messages).run(mission); }
+std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages) { return Reader(mission, messages).run(mission); }
+
+std::vector<std::uint32_t> hashesOf(const Msnd &msnd) {
+	std::vector<std::uint32_t> out;
+	for (const Field &field : kFields) {
+		if (field.shape != Shape::Hash) {
+			continue;
+		}
+		for (const MsndRecord &record : msnd.sections[field.section]) {
+			if (field.offset / 4 < record.words.size()) {
+				out.push_back(record.words[field.offset / 4]);
+			}
+		}
+	}
+	return out;
+}
 
 }  // namespace socom::dsl

@@ -36,7 +36,7 @@ const char *const kUsage =
 	"       socom_mission check IMAGE FILE\n"
 	"       socom_mission compile IMAGE FILE [--overrides DIR]\n"
 	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
-	"  names finds the true names of the scripts' symbols among the strings of the disc, into the cache directory, where\n"
+	"  names finds the true names of the scripts' symbols and of variables among the strings of the disc, into the cache, where\n"
 	"  decompile reads them. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
 	"  entry of scripts, starting values, missions, maps, actions, lights and fog there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
 	"  that is there as it is. compile writes the set mission-DIRECTORY-NAME of the overrides, of the source's directory and\n"
@@ -114,6 +114,21 @@ int names(const std::string &image) {
 		for (const Found &one : found ? *found : std::vector<Found>{}) {
 			if (const auto zanm = dsl::readZanm(one.data)) {
 				wanted.insert(zanm->symbols.begin(), zanm->symbols.end());
+			}
+		}
+		// And the variables of missions and of starting values.
+		const auto missions = entriesOf(*disc->tree, entry, "MSNd");
+		for (const Found &one : missions ? *missions : std::vector<Found>{}) {
+			if (const auto msnd = dsl::readMsnd(one.data)) {
+				const auto hashes = dsl::hashesOf(*msnd);
+				wanted.insert(hashes.begin(), hashes.end());
+			}
+		}
+		const auto values = entriesOf(*disc->tree, entry, "VALV");
+		for (const Found &one : values ? *values : std::vector<Found>{}) {
+			for (std::size_t at = 0; at + 8 <= one.data.size(); at += 8) {
+				wanted.insert(static_cast<std::uint32_t>(one.data[at]) | static_cast<std::uint32_t>(one.data[at + 1]) << 8 | static_cast<std::uint32_t>(one.data[at + 2]) << 16 |
+							  static_cast<std::uint32_t>(one.data[at + 3]) << 24);
 			}
 		}
 	}
@@ -254,7 +269,7 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 				continue;
 			}
 			const dsl::Pin pin{name, one.entry.name, "MSNd", cache::toHex(cache::sha256(one.data))};
-			std::ofstream(target, std::ios::binary) << dsl::decompileMsnd(*msnd, disc->id, directory->path, pin);
+			std::ofstream(target, std::ios::binary) << dsl::decompileMsnd(*msnd, disc->id, directory->path, pin, known);
 			std::printf("%s\n", target.string().c_str());
 			++written;
 		}

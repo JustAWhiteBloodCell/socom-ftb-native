@@ -251,7 +251,19 @@ void missions() {
 	dsl::Messages messages;
 	const auto again = dsl::compileMsnd(dsl::read("m.mission", text, messages), messages);
 	check(!messages.failed() && again && dsl::writeMsnd(*again) == bytes, "through source to the same bytes:\n" + text);
-	for (const auto &[what, from, to] : {std::tuple{"a record of other words", "words [0x00000020", "words [0x00000020 0x00000001"},
+	check(text.contains("\t\ttasks (16, 0)\n") && text.contains("\t\ttype 0 rest 0x00000000\n") && text.contains("\t\tearns (32, 0)\n") && text.contains("\t\tpick 0\n"),
+		  "known fields by name");
+	// An objective that earns 25 and takes 10 of influence away, and is a bonus.
+	std::string edited = text;
+	edited.replace(edited.find("earns (0, 0)"), 12, "earns (25, -10)");
+	edited.replace(edited.find("rank primary"), 12, "rank bonus");
+	dsl::Messages told;
+	const auto changed = dsl::compileMsnd(dsl::read("m.mission", edited, told), told);
+	check(!told.failed() && changed && changed->sections[1][0].words[0x80 / 4] == 0xFFF60019u && changed->sections[1][0].words[0x44 / 4] == 0x10u, "fields by name are written to their words");
+	for (const auto &[what, from, to] : {std::tuple{"a record of other words", "words [_", "words [_ 0x00000001"}, std::tuple{"a field twice", "tasks (16, 0)", "tasks (16, 0)\n\t\ttasks (1, 1)"},
+										 std::tuple{"a field without its _", "words [_", "words [0x00000000"}, std::tuple{"a _ without its field", "\t\ttasks (16, 0)\n", "\n"},
+										 std::tuple{"earnings beyond 16 bits", "earns (0, 0)", "earns (40000, 0)"}, std::tuple{"a rank that is none", "rank primary", "rank first"},
+										 std::tuple{"a type beyond five bits", "type 0 rest", "type 32 rest"}, std::tuple{"a rest with the field's bits", "type 0 rest 0x00000000", "type 0 rest 0x00000001"},
 										 std::tuple{"a vector where the record has none", "at 0xBC", "at 0xBD"}, std::tuple{"a section twice", "section 4 {", "section 3 {"},
 										 std::tuple{"a section that is none", "section 4 {", "section 7 {"}}) {
 		std::string broken = text;
