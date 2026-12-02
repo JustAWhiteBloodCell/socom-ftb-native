@@ -102,6 +102,17 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | **After a mission**: lost, or left by the pause menu, the number is what it was, also when one was called; won, it is what was not called | lost and left one-off, each with and without a call; won one-off: 3 written into the word, one of the one in the mission called, 0 afterwards. Without a call none was run |
 | What the texts of an air strike and a supply drop say they cost is word 4 of their records (E1856357, D5C21B52) | static, as shown |
 
+**The supply drop's armory**, in the second mission (POPPY_FIELD_SP), a drop called through the binoculars at 37.8 from its start; one run each, pictures
+and the movies drawn (`.harness` probe; the state `ui-drop.ppst`):
+
+| Finding | Confidence |
+|---|---|
+| When the crate is down the movie 55376E21 of `FLASH.ZDB`, the lobby's armory, is drawn alone over the picture, with command equity and influence above, the player's slots with their models, and no row of strikes and drops | one-off |
+| Cross, right and Cross changed the primary from the M16A2 to the M4A1 for nothing, and its two attachments became empty, as in the lobby | one-off |
+| Circle draws the popup 8737774D over it: "Do you wish to leave the supply drop?", with No chosen; left and Cross on Yes go back to the mission | one-off |
+| Then the player has what was chosen: on the wheel the M4A1 with 30/270, a full load, without attachments | one-off |
+| What it costs to choose what is not bought, and whether the rounds of what stays are filled up | not measured |
+
 **In the engine** the player chooses by these rules, and buys (seen in the real movies; `tests/armory_test.cpp`). Rocket launchers are offered in the places of equipment, as the game does, since a mission fires them; one at most, as a mission here fires only the first (ours). Left out, as a mission here does nothing with it: grenade launchers on rifles, what is laid, the class of the laser, the thermal scope, the two of the third
 list, and a third sort of grenade or one thing twice, because a mission here has two places for grenades and one for a medkit, whose buttons are those of the sort and not of the place. What a teammate takes cannot be
 chosen. Air strikes and supply drops are bought and spent as above (`armory_maTotal2` and `armory_maCost2` are the drops'); that drops come back after a mission as strikes do was not measured, and is ours. After a mission that is played again or made up, which were not measured, as after another. After buying, the button's word stays that of buying, where the game says confirm. What was bought is kept with the campaign; what is worn is for one mission.
