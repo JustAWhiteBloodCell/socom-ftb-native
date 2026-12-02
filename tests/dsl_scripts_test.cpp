@@ -301,8 +301,17 @@ void missions() {
 	dsl::Messages messages;
 	const auto again = dsl::compileMsnd(dsl::read("m.mission", text, messages), messages);
 	check(!messages.failed() && again && dsl::writeMsnd(*again) == bytes, "through source to the same bytes:\n" + text);
-	check(text.contains("\t\ttasks (16, 0)\n") && text.contains("\t\ttype 0 rest 0x00000000\n") && text.contains("\t\tearns (32, 0)\n") && text.contains("\t\tpick 0\n"),
+	check(text.contains("\t\ttasks (16, 0)\n") && text.contains("\t\ttype script rest 0x00000000\n") && text.contains("\t\tearns (32, 0)\n") && text.contains("\t\tpick 0\n"),
 		  "known fields by name");
+	check(text.contains("\nobjectives {\n\tobjective {") && text.contains("\ntasks {\n\ttask {") && text.contains("\nareas {\n\tarea {") && text.contains("\ngroups {\n\tgroup {") &&
+			  text.contains("\nsection 0 {\n\trecord {") && text.contains("needs [[0],\n\t\t\t[],\n\t\t\t[7 8]]") && text.contains("follows [#0000AAAA]") && text.contains("regions [6 6]") &&
+			  text.contains("groups [[1],\n\t\t\t[2 3]]") && text.contains("at 0xBC [0x00000005]"),
+		  "known sections, records and vectors by name");
+	std::string killing = text;
+	killing.replace(killing.find("type script"), 11, "type kill");
+	dsl::Messages killed;
+	const auto kind = dsl::compileMsnd(dsl::read("m.mission", killing, killed), killed);
+	check(kind && (kind->sections[2][0].words[0x78 / 4] & 0x1F) == 1, "a kind of task by its word");
 	// An objective that earns 25 and takes 10 of influence away, and is a bonus.
 	std::string edited = text;
 	edited.replace(edited.find("earns (0, 0)"), 12, "earns (25, -10)");
@@ -313,9 +322,11 @@ void missions() {
 	for (const auto &[what, from, to] : {std::tuple{"a record of other words", "words [_", "words [_ 0x00000001"}, std::tuple{"a field twice", "tasks (16, 0)", "tasks (16, 0)\n\t\ttasks (1, 1)"},
 										 std::tuple{"a field without its _", "words [_", "words [0x00000000"}, std::tuple{"a _ without its field", "\t\ttasks (16, 0)\n", "\n"},
 										 std::tuple{"earnings beyond 16 bits", "earns (0, 0)", "earns (40000, 0)"}, std::tuple{"a rank that is none", "rank primary", "rank first"},
-										 std::tuple{"a type beyond five bits", "type 0 rest", "type 32 rest"}, std::tuple{"a rest with the field's bits", "type 0 rest 0x00000000", "type 0 rest 0x00000001"},
-										 std::tuple{"a vector where the record has none", "at 0xBC", "at 0xBD"}, std::tuple{"a section twice", "section 4 {", "section 3 {"},
-										 std::tuple{"a section that is none", "section 4 {", "section 7 {"}}) {
+										 std::tuple{"a type beyond five bits", "type script rest", "type 32 rest"}, std::tuple{"a kind that is none", "type script rest", "type stab rest"},
+										 std::tuple{"a rest with the field's bits", "type script rest 0x00000000", "type script rest 0x00000001"},
+										 std::tuple{"a vector where the record has none", "at 0xBC", "at 0xBD"}, std::tuple{"a section twice", "groups {", "areas {"},
+										 std::tuple{"a section that is none", "section 0 {", "section 7 {"}, std::tuple{"a named section by its number", "objectives {", "section 1 {"},
+										 std::tuple{"a named vector by its place", "regions [6 6]", "at 0x54 [6 6]"}, std::tuple{"a record by another's word", "\ttask {", "\tobjective {"}}) {
 		std::string broken = text;
 		const auto at = broken.find(from);
 		check(at != std::string::npos, std::string("in the source: ") + from);

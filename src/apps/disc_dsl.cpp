@@ -187,7 +187,8 @@ int main(int argc, char **argv) {
 				dsl::Messages messages;
 				const auto again = dsl::compileMsnd(dsl::read(entry.name + ".mission", text, messages), messages);
 				if (!again || dsl::writeMsnd(*again) != *data) {
-					std::printf("%s %s: MSNd not the same through source\n", file.path.c_str(), entry.name.c_str());
+					std::printf("%s %s: MSNd not the same through source%s%s\n", file.path.c_str(), entry.name.c_str(), messages.all().empty() ? "" : ": ",
+								messages.all().empty() ? "" : messages.all().front().text.c_str());
 					++counts["not the same through source"];
 				} else {
 					++counts["MSNd the same through source"];

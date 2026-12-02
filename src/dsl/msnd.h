@@ -38,8 +38,9 @@ struct Msnd {
 [[nodiscard]] std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry, std::uint32_t base = 0);
 [[nodiscard]] std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base = 0);
 
-// Every word of it as source: section N { record { words [...] at 0x48 [...] } }, and back. Known fields of objectives, tasks, areas
-// and groups are lines by name, with _ in their place among the words; hashes are names where known holds them.
+// Every word of it as source: objectives { objective { words [...] needs [[...]] } }, section 0 { record { words [...] at 0x30 [...] } },
+// and back. Known fields of objectives, tasks, areas and groups are lines by name, with _ in their place among the words, and known
+// vectors have a name; hashes are names where known holds them.
 [[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known = {});
 [[nodiscard]] std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages);
 

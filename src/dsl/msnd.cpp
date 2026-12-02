@@ -167,6 +167,44 @@ constexpr std::array<Field, 12> kFields{{
 }};
 constexpr std::uint32_t kSecondary = 0x1, kBonus = 0x10, kTypeBits = 0x1F;
 
+// The sections and records that are known, by name; the others are section N { record { ... } }.
+constexpr std::array<std::string_view, kSections> kSectionWords{"", "objectives", "tasks", "areas", "groups", "", ""};
+constexpr std::array<std::string_view, kSections> kRecordWords{"", "objective", "task", "area", "group", "", ""};
+
+// Vectors that are known, by name: their words are numbers of records, or hashes.
+struct NamedVector {
+	std::size_t section;
+	std::uint32_t offset;
+	std::string_view word;
+	bool hashes;
+};
+constexpr std::array<NamedVector, 5> kVectors{{
+	{1, 0x60, "needs", false},    // sets of task numbers, all of which must be done
+	{1, 0x84, "follows", true},   // the objectives that come first, by their variable
+	{2, 0x54, "regions", false},  // of kind 12
+	{2, 0xD8, "areas", false},    // of kind 11
+	{3, 0x10, "groups", false},   // sets of group numbers
+}};
+
+const NamedVector *vectorNamed(std::size_t section, std::uint32_t offset) {
+	const auto found = std::ranges::find_if(kVectors, [&](const NamedVector &v) { return v.section == section && v.offset == offset; });
+	return found == kVectors.end() ? nullptr : &*found;
+}
+
+// The kinds of task by what they ask (docs/re/gameplay-missions.md, Kinds of task); 4, 9 and 10 are on no disc.
+constexpr std::array<std::pair<std::uint32_t, std::string_view>, 10> kKinds{{
+	{0, "script"},
+	{1, "kill"},
+	{2, "capture"},
+	{3, "restrain"},
+	{5, "collect"},
+	{6, "photograph"},
+	{7, "destroy"},
+	{8, "demolish"},
+	{11, "eliminate"},
+	{12, "reach"},
+}};
+
 const Field *fieldAt(std::size_t section, std::uint32_t offset) {
 	const auto found = std::ranges::find_if(kFields, [&](const Field &f) { return f.section == section && f.offset == offset; });
 	return found == kFields.end() ? nullptr : &*found;
@@ -264,7 +302,10 @@ std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::
 		case Shape::Hash: return name(word);
 		case Shape::Pair: return "(" + std::to_string(word & 0xFFFF) + ", " + std::to_string(word >> 16) + ")";
 		case Shape::Halves: return "(" + std::to_string(half(word, 0)) + ", " + std::to_string(half(word, 16)) + ")";
-		case Shape::Type: return std::to_string(word & kTypeBits) + " rest " + hex(word & ~kTypeBits);
+		case Shape::Type: {
+			const auto kind = std::ranges::find(kKinds, word & kTypeBits, &std::pair<std::uint32_t, std::string_view>::first);
+			return (kind != kKinds.end() ? std::string(kind->second) : std::to_string(word & kTypeBits)) + " rest " + hex(word & ~kTypeBits);
+		}
 		case Shape::Count: return std::to_string(word);
 		case Shape::Rank: {
 			const std::uint32_t rank = word & (kSecondary | kBonus);
@@ -274,9 +315,16 @@ std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::
 		}
 		return {};
 	};
+	const auto items = [&](const NamedVector &named, const std::vector<std::uint32_t> &words, int depth) {
+		std::string out = "[";
+		for (std::size_t i = 0; i < words.size(); ++i) {
+			out += (i == 0 ? "" : i % 8 == 0 ? "\n" + std::string(static_cast<std::size_t>(depth + 1), '\t') : " ") + (named.hashes ? name(words[i]) : std::to_string(words[i]));
+		}
+		return out + "]";
+	};
 	std::string body = "head " + list(std::vector<std::uint32_t>(msnd.head.begin(), msnd.head.end()), 0) + "\nafter " + list({msnd.afterTable}, 0) + "\n";
 	for (std::size_t number = 0; number < kSections; ++number) {
-		body += "\nsection " + std::to_string(number) + " {\n";
+		body += kSectionWords[number].empty() ? "\nsection " + std::to_string(number) + " {\n" : "\n" + std::string(kSectionWords[number]) + " {\n";
 		for (const MsndRecord &record : msnd.sections[number]) {
 			// The words, with _ where a field has its own line.
 			std::string words = "[", fields;
@@ -289,11 +337,19 @@ std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::
 					words += hex(record.words[i]);
 				}
 			}
-			body += "\trecord {\n\t\twords " + words + "]\n" + fields;
+			body += "\t" + std::string(kRecordWords[number].empty() ? "record" : kRecordWords[number]) + " {\n\t\twords " + words + "]\n" + fields;
 			for (const auto &[offset, vector] : record.vectors) {
 				std::array<char, 8> place{};
 				std::snprintf(place.data(), place.size(), "0x%02X", offset);
-				if (!vector.inner) {
+				if (const NamedVector *named = vectorNamed(number, offset); named != nullptr && !vector.inner) {
+					body += "\t\t" + std::string(named->word) + " " + items(*named, vector.words, 2) + "\n";
+				} else if (named != nullptr) {
+					body += "\t\t" + std::string(named->word) + " [";
+					for (std::size_t i = 0; i < vector.inner->size(); ++i) {
+						body += (i == 0 ? "" : ",\n\t\t\t") + items(*named, (*vector.inner)[i], 3);
+					}
+					body += "]\n";
+				} else if (!vector.inner) {
 					body += std::string("\t\tat ") + place.data() + " " + list(vector.words, 2) + "\n";
 				} else {
 					body += std::string("\t\tat ") + place.data() + " [";
@@ -392,7 +448,8 @@ public:
 			return pair ? std::optional(static_cast<std::uint32_t>(static_cast<std::uint16_t>(pair->first) | static_cast<std::uint32_t>(static_cast<std::uint16_t>(pair->second)) << 16)) : std::nullopt;
 		}
 		case Shape::Type: {
-			const auto type = items.size() >= 2 ? whole(items[1], 0, kTypeBits) : std::nullopt;
+			const auto kind = items.size() >= 2 ? std::ranges::find_if(kKinds, [&](const auto &k) { return items[1].is(k.second); }) : kKinds.end();
+			const auto type = kind != kKinds.end() ? std::optional<std::int64_t>(kind->first) : items.size() >= 2 ? whole(items[1], 0, kTypeBits) : std::nullopt;
 			const auto other = rest(2, kTypeBits);
 			return type && other ? std::optional(static_cast<std::uint32_t>(*type) | *other) : std::nullopt;
 		}
@@ -429,6 +486,21 @@ public:
 			return std::nullopt;
 		}
 		return static_cast<std::uint32_t>(value);
+	}
+
+	// The numbers or the names of a named vector.
+	std::vector<std::uint32_t> words(const NamedVector &named, const Item &list) {
+		std::vector<std::uint32_t> out;
+		if (list.kind != Item::Kind::List) {
+			messages_.error(list.place, std::string(named.word) + " [...]");
+			return out;
+		}
+		for (const auto &element : list.elements) {
+			for (const Item &item : element) {
+				out.push_back((named.hashes ? hash(item) : number(item)).value_or(0));
+			}
+		}
+		return out;
 	}
 
 	// Words, where _ stands for a field that has its own line: those places in blanks.
@@ -476,17 +548,19 @@ public:
 				}
 				continue;
 			}
-			if (items.size() == 3 && items[0].is("section") && items[2].kind == Item::Kind::Block) {
-				const auto number = this->number(items[1]);
-				if (!number || *number >= kSections || seen[*number]) {
-					messages_.error(items[1].place, "a section is 0 to 6, and once");
+			const auto named = items.size() == 2 && items[1].kind == Item::Kind::Block ? std::ranges::find_if(kSectionWords, [&](std::string_view w) { return !w.empty() && items[0].is(w); })
+																						: kSectionWords.end();
+			if (named != kSectionWords.end() || (items.size() == 3 && items[0].is("section") && items[2].kind == Item::Kind::Block)) {
+				const auto number = named != kSectionWords.end() ? std::optional(static_cast<std::uint32_t>(named - kSectionWords.begin())) : this->number(items[1]);
+				if (!number || *number >= kSections || seen[*number] || (named == kSectionWords.end() && !kSectionWords[*number].empty())) {
+					messages_.error(items[1].place, "a section is 0 to 6, and once; 1 to 4 are objectives, tasks, areas and groups");
 					continue;
 				}
 				seen[*number] = true;
-				section(*number, items[2], out.sections[*number]);
+				section(*number, items.back(), out.sections[*number]);
 				continue;
 			}
-			messages_.error(form.place, "head, after, or section N { record { ... } }");
+			messages_.error(form.place, "head, after, objectives, tasks, areas, groups, or section N { record { ... } }");
 		}
 		if (messages_.failed()) {
 			return std::nullopt;
@@ -497,9 +571,10 @@ public:
 private:
 	void section(std::size_t number, const Item &block, std::vector<MsndRecord> &out) {
 		const Layout &layout = layouts()[number];
+		const std::string_view recordWord = kRecordWords[number].empty() ? "record" : kRecordWords[number];
 		for (const Form &form : block.forms) {
-			if (form.items.size() != 2 || !form.items[0].is("record") || form.items[1].kind != Item::Kind::Block) {
-				messages_.error(form.place, "record { words [...] and at PLACE [...] for each vector }");
+			if (form.items.size() != 2 || !form.items[0].is(recordWord) || form.items[1].kind != Item::Kind::Block) {
+				messages_.error(form.place, std::string(recordWord) + " { words [...] and a line for each vector }");
 				continue;
 			}
 			MsndRecord record;
@@ -524,11 +599,35 @@ private:
 					}
 					continue;
 				}
+				const auto ofName = std::ranges::find_if(kVectors, [&](const NamedVector &v) { return v.section == number && !items.empty() && items[0].is(v.word); });
+				if (ofName != kVectors.end()) {
+					const NamedVector *vector = &*ofName;
+					const auto deep = std::ranges::find(layout.vectors, vector->offset, &std::pair<std::uint32_t, bool>::first)->second;
+					if (items.size() != 2 || record.vectors.contains(vector->offset) || items[1].kind != Item::Kind::List) {
+						messages_.error(items[0].place, std::string(vector->word) + " [...], once");
+						continue;
+					}
+					MsndVector made;
+					if (deep) {
+						made.inner.emplace();
+						for (const auto &element : items[1].elements) {
+							if (element.size() != 1) {
+								messages_.error(items[1].place, std::string(vector->word) + " [[...], [...]]");
+								break;
+							}
+							made.inner->push_back(words(*vector, element[0]));
+						}
+					} else {
+						made.words = words(*vector, items[1]);
+					}
+					record.vectors.emplace(vector->offset, std::move(made));
+					continue;
+				}
 				if (items.size() == 3 && items[0].is("at")) {
 					const auto place = this->number(items[1]);
 					const auto found = place ? std::ranges::find(layout.vectors, *place, &std::pair<std::uint32_t, bool>::first) : layout.vectors.end();
-					if (found == layout.vectors.end() || record.vectors.contains(*place) || items[2].kind != Item::Kind::List) {
-						messages_.error(items[1].place, "at the place of one of the record's vectors, once, and its words in [ ]");
+					if (found == layout.vectors.end() || record.vectors.contains(*place) || items[2].kind != Item::Kind::List || vectorNamed(number, *place) != nullptr) {
+						messages_.error(items[1].place, "at the place of one of the record's vectors without a name, once, and its words in [ ]");
 						continue;
 					}
 					MsndVector vector;

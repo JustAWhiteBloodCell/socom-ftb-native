@@ -10,11 +10,11 @@ namespace {
 
 // The language's own words.
 constexpr std::string_view kKeywords[]{
-	"_", "action", "active", "after", "again", "ambient", "and", "area", "as", "at", "base", "bonus", "bytes", "call", "called", "card", "carries", "cells", "chance",
-	"character", "civilian", "color", "comment", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "form", "from", "game",
-	"gear", "ground", "group", "head", "height", "hide", "if", "in", "in_region", "include", "items", "kind", "light", "like", "lineup", "list", "main", "map",
-	"marker", "mission", "mode", "mounts", "name", "names", "needs", "node", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pick", "pin", "place",
-	"player", "points", "primary", "rank", "raw", "reach", "record", "region", "rest", "restrain", "room", "script", "secondary", "section", "sequence", "set",
+	"_", "action", "active", "after", "again", "ambient", "and", "area", "areas", "as", "at", "base", "bonus", "bytes", "call", "called", "capture", "card", "carries", "cells", "chance",
+	"character", "civilian", "collect", "color", "comment", "demolish", "destroy", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "follows", "form", "from", "game",
+	"gear", "ground", "group", "groups", "head", "height", "hide", "if", "in", "in_region", "include", "items", "kill", "kind", "light", "like", "lineup", "list", "main", "map",
+	"marker", "mission", "mode", "mounts", "name", "names", "needs", "node", "not", "object", "objective", "objectives", "of", "on", "one", "op", "or", "out", "photograph", "pick", "pin", "place",
+	"player", "points", "primary", "rank", "raw", "reach", "record", "region", "regions", "rest", "restrain", "room", "script", "secondary", "section", "sequence", "set",
 	"settings", "show", "size", "socom", "start", "starts", "state", "strings", "symbols", "tag", "tail", "task", "tasks", "teammate", "text", "then", "title", "to",
 	"toward", "tree", "turn", "type", "until", "variable", "wait", "way", "wears", "while", "with", "words", "worth", "x",
 };
@@ -116,8 +116,9 @@ private:
 			}
 			if (items.size() >= 2 && items[0].kind == Item::Kind::Word && std::ranges::contains(kDeclaring, items[0].text)) {
 				// script @3, a record of the base; variable #7A3F1C22, a hash without a name; variable x again, one that came
-				// before: none of them declares a name.
-				if ((items[0].is("script") && items[1].kind == Item::Kind::Record) || items[1].kind == Item::Kind::Hash || (items.size() > 2 && items[2].is("again"))) {
+				// before; objective { ... }, a record of a mission without a name: none of them declares a name.
+				if ((items[0].is("script") && items[1].kind == Item::Kind::Record) || items[1].kind == Item::Kind::Hash || (items.size() > 2 && items[2].is("again")) ||
+					(items.size() == 2 && items[1].kind == Item::Kind::Block)) {
 				} else if (items[1].kind != Item::Kind::Word) {
 					messages_.error(items[1].place, "'" + items[0].text + "' is followed by the name that it declares");
 				} else {
