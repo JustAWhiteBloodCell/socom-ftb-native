@@ -225,12 +225,28 @@ void testFile() {
 	const auto result = directory / "result";
 	check(!apps::readResult(result), "no result");
 	check(apps::writeResult(result, {280, 2, -15, 1}).has_value() && apps::readResult(result) == apps::MissionResult{280, 2, -15, 1}, "a result");
+	apps::MissionResult counted{280, 2, -15, 1};
+	counted.statistics.counts = {1, 2, 3, 0, 4, 9, 0, 5, 4, 1, 0};
+	counted.statistics.crosstalk = {0, 1};
+	counted.statistics.grades = {59, 100, 50, 81, 70};
+	check(apps::writeResult(result, counted).has_value() && apps::readResult(result) == counted, "with what the page of results shows");
+	const std::string good = "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n";
+	std::ofstream(result, std::ios::binary) << good;
+	check(apps::readResult(result) == apps::MissionResult{5, 1, 1, 1}, "all of them 0");
 	for (const std::string text : {"", "equity 5\n", "socom-me mission result 1\nequity 5", "socom-me mission result 1\nequity -5\n", "socom-me mission result 1\nequity 16777216\n", "socom-me mission result 1\nequity \n",
 								   "socom-me mission result 1\nequity 5\nmore\n", "socom-me mission result 2\nequity 5\n", "socom-me mission result 2\nequity 5\nstrikes 4\n", "socom-me mission result 2\nequity 5\nstrikes -1\n",
 								   "socom-me mission result 2\nequity 5\nstrikes \n", "socom-me mission result 2\nequity 16777216\nstrikes 1\n", "socom-me mission result 2\nequity 5\nstrikes 1\nmore\n", "socom-me mission result 3\nequity 5\nstrikes 1\n", "socom-me mission result 3\nequity 5\nstrikes 4\ninfluence 1\n", "socom-me mission result 3\nequity 5\nstrikes 1\ninfluence 16777216\n",
 								   "socom-me mission result 3\nequity 5\nstrikes 1\ninfluence \n", "socom-me mission result 3\nequity 16777216\nstrikes 1\ninfluence 1\n", "socom-me mission result 3\nequity 5\ninfluence 1\nstrikes 1\n",
 								   "socom-me mission result 3\nequity 5\nstrikes 1\ninfluence 1\n", "socom-me mission result 4\nequity 5\nstrikes 1\ninfluence 1\n", "socom-me mission result 4\nequity 5\nstrikes 1\ninfluence 1\ndrops 2\n",
-								   "socom-me mission result 4\nequity 5\nstrikes 1\ninfluence 1\ndrops \n", "socom-me mission result 4\nequity 5\nstrikes 1\ndrops 1\ninfluence 1\n"}) {
+								   "socom-me mission result 4\nequity 5\nstrikes 1\ninfluence 1\ndrops \n", "socom-me mission result 4\nequity 5\nstrikes 1\ndrops 1\ninfluence 1\n",
+								   "socom-me mission result 4\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\n", "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0  0\n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 \n",
+								   "socom-me mission result 5\nequity 5\nstrikes 1\ninfluence 1\ndrops 1\nstatistics 70000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"}) {
 		std::ofstream(result, std::ios::binary) << text;
 		check(!apps::readResult(result), "not a result: " + text);
 	}

@@ -294,6 +294,17 @@ void testMap() {
 	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{100, 1, 0});
 	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{30, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE") == "30" && program.campaign().equity == 130, "command equity");
+	// What the page of results shows: counts, done of all, and grades as letters.
+	apps::MissionResult counted{0, 1, 0};
+	counted.statistics.counts[5] = 9;
+	counted.statistics.crosstalk = {0, 1};
+	counted.statistics.grades = {47, 100, 74, 25, 24};
+	program.finish(MenuProgram::Over::Won, open, counted);
+	check(program.get("uivar_StatTotalKills") == ui::Value{std::string("9")} && program.get("uivar_StatTCMUsage") == ui::Value{std::string("0")}, "counts");
+	check(program.get("uivar_StatCrosstalkObjectivesComplete") == ui::Value{std::string("0/1")}, "done of all");
+	const auto letters = std::string(1, ui::toText(*program.get("uivar_StatStealthPct"))[0]) + ui::toText(*program.get("uivar_StatAccuracyPct")) + ui::toText(*program.get("uivar_StatTeamworkPct")) +
+						 ui::toText(*program.get("uivar_StatObjectivesPct")) + ui::toText(*program.get("uivar_StatOverallPct"));
+	check(letters == "CABCD", "grades as letters");
 	program.finish(MenuProgram::Over::Won, open);
 	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE").empty() && info("earnedLI").empty(), "not known");
 	// The word for the influence earned, at the limits of each.

@@ -43,6 +43,26 @@ namespace socom::apps {
 
 namespace {
 
+// What the page of results shows of a won mission, docs/re/gameplay-stats.md. Rocket and grenade kills, captures and crosstalk objectives are not counted,
+// and accuracy is the game's grade for no shots until how it is made is known: ours.
+apps::Statistics statistics(const sim::Story &story, const sim::State &state) {
+	const sim::Tally &t = state.tally;
+	std::array<std::uint16_t, 3> done{};  // primary, secondary and bonus objectives
+	for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
+		const auto &objective = story.mission.objectives[i];
+		if (objective.variable != 0 && sim::standing(story, state, i) == sim::Standing::Done) {
+			++done[objective.bonus ? 2 : objective.primary ? 0 : 1];
+		}
+	}
+	apps::Statistics out;
+	out.counts = {t.headShots, t.cqbKills, t.stealthCqbKills, 0, t.stealthKills, t.kills, 0, t.commands, done[0], done[1], done[2]};
+	const int stealth = sim::stealthGrade(state), accuracy = apps::Statistics::kBest, teamwork = sim::teamworkGrade(state), objectives = sim::objectivesGrade(story, state);
+	const auto grade = [](int value) { return static_cast<std::uint8_t>(std::clamp(value, 0, int{apps::Statistics::kBest})); };
+	out.grades = {grade(stealth), grade(accuracy), grade(teamwork), grade(objectives), grade(sim::overallGrade(accuracy, stealth, teamwork, objectives))};
+	return out;
+}
+
+
 const std::uint32_t kTeammateName = formats::nameHash("able2");
 
 int fail(const std::string &message) {
@@ -1046,7 +1066,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (sim::over(state)) {
 			std::printf("mission won\n");
 			if (!result.empty()) {
-				const apps::MissionResult back{sim::earned(state).value_or(0), std::min(state.called.strikes, apps::Campaign::kMostStrikes), sim::influenceEarned(state), std::min(state.called.drops, apps::Campaign::kMostDrops)};
+				const apps::MissionResult back{sim::earned(state).value_or(0), std::min(state.called.strikes, apps::Campaign::kMostStrikes), sim::influenceEarned(state), std::min(state.called.drops, apps::Campaign::kMostDrops),
+											   statistics(story, state)};
 				if (const auto done = apps::writeResult(result, back); !done) {
 					std::fprintf(stderr, "%s\n", done.error().c_str());
 				}

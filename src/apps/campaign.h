@@ -7,6 +7,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <array>
+#include <string_view>
 #include <span>
 #include <string>
 #include <vector>
@@ -61,12 +63,26 @@ struct Campaign {
 [[nodiscard]] std::expected<Campaign, std::string> backToSaved(const std::filesystem::path &file, const Campaign &now, const std::string &disc);
 [[nodiscard]] std::expected<void, std::string> deleteSaved(const std::filesystem::path &file);
 
+// What the page of results shows of a mission, by the names the program gives them after uivar_Stat. docs/re/gameplay-stats.md
+struct Statistics {
+	static constexpr std::array<std::string_view, 11> kCounts{"PlayerHeadShots", "PlayerCQBKills", "PlayerStealthCQBKills", "RocketGrenadeShots", "StealthKills",
+		"TotalKills", "EnemiesCaptured", "TCMUsage", "PrimaryObjectivesComplete", "SecondaryObjectivesComplete", "HiddenObjectivesComplete"};
+	static constexpr std::string_view kCrosstalk = "CrosstalkObjectivesComplete";  // shown as done/all
+	static constexpr std::array<std::string_view, 5> kGrades{"StealthPct", "AccuracyPct", "TeamworkPct", "ObjectivesPct", "OverallPct"};  // shown as letters
+	static constexpr std::uint8_t kBest = 100;
+	std::array<std::uint16_t, kCounts.size()> counts{};
+	std::array<std::uint16_t, 2> crosstalk{};  // done, and all
+	std::array<std::uint8_t, kGrades.size()> grades{};  // 0 to 100
+	bool operator==(const Statistics &) const = default;
+};
+
 // What a mission hands back to the menus when it ends, besides how.
 struct MissionResult {
 	std::uint32_t equity = 0;  // that was earned
 	std::uint8_t strikes = 0;  // that were not called
 	std::int32_t influence = 0;  // local influence that was earned, or lost
 	std::uint8_t drops = 0;      // supply drops that were not called
+	Statistics statistics{};
 	bool operator==(const MissionResult &) const = default;
 };
 [[nodiscard]] std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result);

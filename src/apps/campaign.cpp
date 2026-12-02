@@ -303,19 +303,28 @@ std::expected<void, std::string> deleteSaved(const std::filesystem::path &file) 
 
 namespace {
 
-constexpr std::string_view kResult = "socom-me mission result 4\nequity ", kResultStrikes = "\nstrikes ", kResultInfluence = "\ninfluence ", kResultDrops = "\ndrops ";
+constexpr std::string_view kResult = "socom-me mission result 5\nequity ", kResultStrikes = "\nstrikes ", kResultInfluence = "\ninfluence ", kResultDrops = "\ndrops ",
+						   kResultStatistics = "\nstatistics";
 
 }  // namespace
 
 std::expected<void, std::string> writeResult(const std::filesystem::path &file, const MissionResult &result) {
 	std::ofstream out(file, std::ios::binary);
-	out << kResult << result.equity << kResultStrikes << int{result.strikes} << kResultInfluence << result.influence << kResultDrops << int{result.drops} << '\n';
+	out << kResult << result.equity << kResultStrikes << int{result.strikes} << kResultInfluence << result.influence << kResultDrops << int{result.drops} << kResultStatistics;
+	for (const std::uint16_t count : result.statistics.counts) {
+		out << ' ' << count;
+	}
+	out << ' ' << result.statistics.crosstalk[0] << ' ' << result.statistics.crosstalk[1];
+	for (const std::uint8_t grade : result.statistics.grades) {
+		out << ' ' << int{grade};
+	}
+	out << '\n';
 	return out.flush() ? std::expected<void, std::string>{} : std::unexpected("cannot write " + file.string());
 }
 
 std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 	std::ifstream in(file, std::ios::binary);
-	std::array<char, 96> bytes{};
+	std::array<char, 256> bytes{};
 	in.read(bytes.data(), bytes.size());
 	std::string_view text(bytes.data(), static_cast<std::size_t>(in.gcount()));
 	if (!text.starts_with(kResult) || !text.ends_with('\n')) {
@@ -326,7 +335,8 @@ std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 	const std::size_t at = text.find(kResultStrikes);
 	const std::size_t then = text.find(kResultInfluence, at == std::string_view::npos ? 0 : at);
 	const std::size_t last = text.find(kResultDrops, then == std::string_view::npos ? 0 : then);
-	if (at == std::string_view::npos || then == std::string_view::npos || last == std::string_view::npos) {
+	const std::size_t stats = text.find(kResultStatistics, last == std::string_view::npos ? 0 : last);
+	if (at == std::string_view::npos || then == std::string_view::npos || last == std::string_view::npos || stats == std::string_view::npos) {
 		return std::nullopt;
 	}
 	const auto number = [](std::string_view digits, auto &value) {
@@ -334,8 +344,26 @@ std::optional<MissionResult> readResult(const std::filesystem::path &file) {
 		return error == std::errc{} && end == digits.data() + digits.size();
 	};
 	const bool good = number(text.substr(0, at), out.equity) && number(text.substr(at + kResultStrikes.size(), then - at - kResultStrikes.size()), out.strikes) && number(text.substr(then + kResultInfluence.size(), last - then - kResultInfluence.size()), out.influence) &&
-					  number(text.substr(last + kResultDrops.size()), out.drops);
-	return good && out.equity <= kMostEquity && out.strikes <= Campaign::kMostStrikes && out.drops <= Campaign::kMostDrops && out.influence >= -Campaign::kMostInfluence && out.influence <= Campaign::kMostInfluence ? std::optional(out) : std::nullopt;
+					  number(text.substr(last + kResultDrops.size(), stats - last - kResultDrops.size()), out.drops);
+	// Then each number after a space.
+	std::string_view rest = text.substr(stats + kResultStatistics.size());
+	bool all = true;
+	const auto next = [&](auto &value) {
+		const std::size_t end = rest.find(' ', 1);
+		all = all && rest.starts_with(' ') && number(rest.substr(1, end == std::string_view::npos ? std::string_view::npos : end - 1), value);
+		rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end);
+	};
+	for (std::uint16_t &count : out.statistics.counts) {
+		next(count);
+	}
+	for (std::uint16_t &count : out.statistics.crosstalk) {
+		next(count);
+	}
+	for (std::uint8_t &grade : out.statistics.grades) {
+		next(grade);
+		all = all && grade <= Statistics::kBest;
+	}
+	return good && all && rest.empty() && out.equity <= kMostEquity && out.strikes <= Campaign::kMostStrikes && out.drops <= Campaign::kMostDrops && out.influence >= -Campaign::kMostInfluence && out.influence <= Campaign::kMostInfluence ? std::optional(out) : std::nullopt;
 }
 
 }  // namespace socom::apps

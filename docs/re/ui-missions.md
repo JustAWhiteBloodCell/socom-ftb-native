@@ -167,6 +167,11 @@ Read from the disc's scripts and movies; the engine goes through it with them, a
 | With the first mission won in the engine, P1a is 2 and P2a, P2b and P2c are 1 | one-off, in the engine |
 | `ui_mission_over` is **2 after a mission that is lost and 4 after one left by the pause menu** (which asks first, with No chosen). `MissionRedeploy` stays 0, `gv_MissionNum` 21 for P2a. Restarting leaves it 0 and the level in memory | confirmed, `watch_ui_over.py` |
 | After a loss the movie 00E0DAB1 shows the results with the worst grade, as the game does (seen in pictures of both); then the campaign's lobby, with the mission still to be played | one-off, in the engine |
+| After a win the page shows the 17 `uivar_Stat` variables ([gameplay-stats.md](gameplay-stats.md)): counts as numbers, `uivar_StatCrosstalkObjectivesComplete` as done and all with a slash (0/1), the five grades as letters. Its row Bonus Objectives is likely `uivar_StatHiddenObjectivesComplete`, the one name left | one-off, the texts of the page in PPSSPP from a state of the first mission's end |
+
+**In the engine** a won mission hands back, with its equity, what the page shows: the counters and grades of `sim::Tally` ([gameplay-stats.md](gameplay-stats.md)), and how many primary,
+secondary and bonus objectives are done (a failed one not, ours). The menus give them to the page by those names. Rocket and grenade kills, enemies captured and crosstalk
+objectives are 0 and 0/0, as they are not counted, and the accuracy grade is 100, the game's for no shots, until how it is made is known (ours). Tests only: the page was not looked at after a mission played in the engine.
 
 **Playing again.** With the map's script replaced by one that sets all 14 to 2 (as above), in pictures of the game (one-off): a place on the map then offers another mission, under Dynamic
 Mission, with a name and a command equity of its own, which is one of those that are made up as they come. The engine starts one too, of `DYNAMIC.ZDB` ([gameplay-missions.md](gameplay-missions.md#dynamic-missions)). The missions of the story are in the lobby's page Mission Redeploy (649B7B04): a list of

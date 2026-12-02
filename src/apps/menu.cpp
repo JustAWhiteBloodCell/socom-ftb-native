@@ -8,6 +8,7 @@
 
 #include "armory.h"
 #include "formats/names.h"
+#include "sim/tally.h"
 
 namespace socom::apps {
 
@@ -249,6 +250,16 @@ void MenuProgram::finish(Over how, ui::SessionState &menus, const std::optional<
 	if (how == Over::Won && back) {
 		strikes_ = std::min(back->strikes, Campaign::kMostStrikes);
 		drops_ = std::min(back->drops, Campaign::kMostDrops);
+		// What the page of results shows: numbers, done of all, and grades as letters. docs/re/gameplay-stats.md
+		const Statistics &of = back->statistics;
+		const auto stat = [&](std::string_view name, std::string text) { values_.insert_or_assign("uivar_Stat" + std::string(name), std::move(text)); };
+		for (std::size_t i = 0; i < Statistics::kCounts.size(); ++i) {
+			stat(Statistics::kCounts[i], std::to_string(of.counts[i]));
+		}
+		stat(Statistics::kCrosstalk, std::to_string(of.crosstalk[0]) + '/' + std::to_string(of.crosstalk[1]));
+		for (std::size_t i = 0; i < Statistics::kGrades.size(); ++i) {
+			stat(Statistics::kGrades[i], std::string(1, sim::letterOf(of.grades[i])));
+		}
 	}
 
 	const auto mission = map_.missions.find(chosen());
