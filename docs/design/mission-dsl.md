@@ -1,6 +1,6 @@
 # A language for missions
 
-Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9); nothing is built yet**. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
+Status: **approved by the user on 2026-11-29 with all recommendations (M-1 to M-9)**. Built: of step 1, ZANM (`tools/re/check_dsl_zanm.py`: R1 and the move test on all 241 entries). M-5 is taken as recommended: the language uses our own words, and the specs keep what they quote. Builds on [overrides.md](overrides.md): compiling a mission writes an override set, nothing else. Fireteam Bravo 2 only.
 
     disc  --decompile-->  quarry.mission  --compile-->  overrides/UCUS-98645/mission-quarry/  -->  engine
             + names            (you edit)                 disc-format entries

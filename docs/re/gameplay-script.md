@@ -47,6 +47,29 @@ ENDIF and WHILE to END_WHILE nest properly in every block (confirmed). Word 4 of
 and ENDIF carry the same (confirmed for IF). The high half of word 4 of WHILE is the offset in the block of its END_WHILE, and that of
 END_WHILE of its WHILE (confirmed); the low half of WHILE is 0 with conditions and 1 without any (one-off).
 
+### All of an entry
+
+`tools/re/check_dsl_zanm.py` reads every byte of all 241 entries into the parts below, writes each anew with every place, length, count, IF depth and WHILE
+jump worked out again, and gets the same bytes; written again with one symbol more in the entry's list and two more in each animation's, everything after
+moves, and it reads back the same but for that (all 167 with animations). So the places listed here are all that those parts need, and the order is:
+header, symbols, a part after them, the list of animations, then each animation (record, its symbols, lists, code), then a tail.
+
+| Where | Meaning | Confidence |
+|---|---|---|
+| Header word C | The entry's size less 10, in both forms; 14 in the longer form is where its tail begins (to the end, 876 to 888 bytes in the 16 entries) | confirmed |
+| Words 24 to 2C | Between the symbols and the list of animations a part of the size in 30, which 28 and 2C point into, at the same place; with no such part (87 entries) all three are where the list begins. Its words are kept as they are: none of them is a place of a part, an animation, a block or a command | confirmed for the places; what it is, unknown |
+| Word 48 | The first animation; between the list's end and it a part that is kept (in some) | confirmed |
+| Word 4C | Unknown. Not a place: its values fall in records, code and lists alike, and in 40 entries before any animation | likely |
+| Entries without animations (74) | Word 20 is 0 and there is no list of symbols | confirmed |
+
+An animation's record is 70 bytes, or 88 in the 328 whose word 4 has 3 in its low half byte (all of them, [story.md](story.md); there 34 is the place of its last 18 bytes). After its symbols come lists, then its code:
+
+| Offset in the record | Meaning | Confidence |
+|---|---|---|
+| 38 to 3F | Bytes; 3A is the number of objects (8 bytes each, at the place in 44), 3B that of a list of 8 bytes each at 48 (3,516 of 3,516); 3D most often goes with the list at 54 of 16 bytes each (3,087 of 5,248), 3C and 3F with 50 and 58, whose items are not of one size | confirmed for 3A and 3B; the rest a guess |
+| 44, 48, 50, 54, 58 | Places of those lists, or 0; they lie between the end of the symbols (not always aligned to 4) and the code, not in their order | confirmed that they are places |
+| 60, 64 | Code: both 0 in two animations that have none | confirmed |
+
 ## Objects of an animation
 
 An animation has a list of objects: their number is the byte at 3A, the list is at the place in 44, 8 bytes each (confirmed, all 12,963 animations).
