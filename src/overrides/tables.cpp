@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <charconv>
 
+#include "dsl/minl.h"
+
 namespace socom::overrides {
 
 namespace {
@@ -149,13 +151,33 @@ std::expected<std::vector<std::byte>, std::string> values(std::span<const std::b
 	return out;
 }
 
+std::expected<std::vector<std::byte>, std::string> missions(std::span<const std::byte> entry, const std::map<std::uint32_t, std::string> &keys) {
+	auto minl = dsl::readMinl(entry);
+	if (!minl) {
+		return std::unexpected("MINl: " + minl.error());
+	}
+	for (const auto &[key, text] : keys) {
+		const auto record = std::ranges::find(minl->records, key, [](const dsl::MinlRecord &one) { return dsl::nameOf(one); });
+		if (record == minl->records.end() || !record->mission) {
+			return std::unexpected(hex(key) + ".MSNd: the list has no mission of that name to replace");
+		}
+		auto mission = dsl::readMsnd(std::as_bytes(std::span(text)));
+		if (!mission) {
+			return std::unexpected(hex(key) + ".MSNd: " + mission.error());
+		}
+		record->mission = std::move(*mission);
+	}
+	return dsl::writeMinl(*minl);
+}
+
 }  // namespace
 
-bool isTable(std::string_view type) { return type == "LOCZ" || type == "VALV"; }
+bool isTable(std::string_view type) { return type == "LOCZ" || type == "VALV" || type == "MINl"; }
 
-std::expected<std::uint32_t, std::string> tableKey(std::string_view file) {
-	if (file.size() != 12 || !file.ends_with(".txt")) {
-		return std::unexpected(std::string(file) + ": a key is named as its hash, eight hexadecimal digits, and .txt");
+std::expected<std::uint32_t, std::string> tableKey(std::string_view type, std::string_view file) {
+	const std::string_view suffix = type == "MINl" ? ".MSNd" : ".txt";
+	if (file.size() != 8 + suffix.size() || !file.ends_with(suffix)) {
+		return std::unexpected(std::string(file) + ": a key is named as its hash, eight hexadecimal digits, and " + std::string(suffix));
 	}
 	std::uint32_t key = 0;
 	const auto [end, error] = std::from_chars(file.data(), file.data() + 8, key, 16);
@@ -171,6 +193,9 @@ std::expected<std::vector<std::byte>, std::string> putKeys(std::string_view type
 	}
 	if (type == "VALV") {
 		return values(entry, keys);
+	}
+	if (type == "MINl") {
+		return missions(entry, keys);
 	}
 	return std::unexpected(std::string(type) + " is no table");
 }

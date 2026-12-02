@@ -37,8 +37,18 @@ std::optional<std::uint32_t> word(std::span<const std::byte> bytes, std::size_t 
 }
 
 // A vector at a place: begin, end, end again, size; its words, or the vectors it holds.
-std::expected<MsndVector, std::string> vectorAt(std::span<const std::byte> bytes, std::size_t at, bool deep, std::size_t depth) {
-	const auto begin = word(bytes, at), end = word(bytes, at + 4), again = word(bytes, at + 8), size = word(bytes, at + 12);
+std::expected<MsndVector, std::string> vectorAt(std::span<const std::byte> bytes, std::size_t at, bool deep, std::size_t depth, std::uint32_t base) {
+	auto begin = word(bytes, at), end = word(bytes, at + 4), again = word(bytes, at + 8);
+	const auto size = word(bytes, at + 12);
+	// An empty one may be all zeros, whatever the base.
+	if (begin && end && again && (*begin != 0 || *end != 0 || *again != 0)) {
+		if (*begin < base || *end < base || *again < base) {
+			return std::unexpected("a vector before the entry at " + std::to_string(at));
+		}
+		*begin -= base;
+		*end -= base;
+		*again -= base;
+	}
 	if (!begin || !end || !again || !size || *begin > *end || *end != *again || *end > bytes.size() || (*end - *begin) % 4 != 0 || depth > 1) {
 		return std::unexpected("not a vector at " + std::to_string(at));
 	}
@@ -50,7 +60,7 @@ std::expected<MsndVector, std::string> vectorAt(std::span<const std::byte> bytes
 		}
 		out.inner.emplace();
 		for (std::size_t item = *begin; item < *end; item += 16) {
-			auto one = vectorAt(bytes, item, false, depth + 1);
+			auto one = vectorAt(bytes, item, false, depth + 1, base);
 			if (!one) {
 				return std::unexpected(one.error());
 			}
@@ -81,7 +91,10 @@ public:
 			bytes_[at + i] = static_cast<std::byte>(value >> (8 * i));
 		}
 	}
+	explicit Writer(std::uint32_t base) : base_(base) {}
 	void quad(std::size_t at, std::size_t begin, std::size_t end, std::size_t size) {
+		begin += base_;
+		end += base_;
 		put(at, static_cast<std::uint32_t>(begin));
 		put(at + 4, static_cast<std::uint32_t>(end));
 		put(at + 8, static_cast<std::uint32_t>(end));
@@ -110,6 +123,7 @@ public:
 
 private:
 	std::vector<std::byte> bytes_;
+	std::uint32_t base_ = 0;
 };
 
 std::string hex(std::uint32_t value) {
@@ -128,7 +142,7 @@ std::string list(const std::vector<std::uint32_t> &words, int depth) {
 
 }  // namespace
 
-std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry) {
+std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry, std::uint32_t base) {
 	if (entry.size() < kHead) {
 		return std::unexpected("shorter than its head");
 	}
@@ -140,8 +154,8 @@ std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry) {
 	std::size_t at = kHead;
 	for (std::size_t number = 0; number < kSections; ++number) {
 		const Layout &layout = layouts()[number];
-		const auto begin = *word(entry, kTable + 16 * number), end = *word(entry, kTable + 16 * number + 4), again = *word(entry, kTable + 16 * number + 8),
-				   size = *word(entry, kTable + 16 * number + 12);
+		const auto begin = *word(entry, kTable + 16 * number) - base, end = *word(entry, kTable + 16 * number + 4) - base,
+				   again = *word(entry, kTable + 16 * number + 8) - base, size = *word(entry, kTable + 16 * number + 12);
 		if (begin != at || end != again || end < begin || (end - begin) % layout.size != 0 || end > entry.size() || size > entry.size() - begin) {
 			return std::unexpected("section " + std::to_string(number));
 		}
@@ -151,7 +165,7 @@ std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry) {
 				record.words.push_back(*word(entry, place + i));
 			}
 			for (const auto &[offset, deep] : layout.vectors) {
-				auto vector = vectorAt(entry, place + offset, deep, 0);
+				auto vector = vectorAt(entry, place + offset, deep, 0, base);
 				if (!vector) {
 					return std::unexpected(vector.error());
 				}
@@ -168,8 +182,8 @@ std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry) {
 	return out;
 }
 
-std::vector<std::byte> writeMsnd(const Msnd &msnd) {
-	Writer out;
+std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base) {
+	Writer out(base);
 	for (const std::uint32_t one : msnd.head) {
 		out.add(one);
 	}

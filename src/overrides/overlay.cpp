@@ -19,8 +19,8 @@ bool unused(const std::string &key) { return key == "umd_data.bin" || key.ends_w
 // What lists the entries of an archive that a set removes.
 constexpr std::string_view kRemoved = "_archive.txt";
 constexpr std::uint64_t kMostRemoved = 1 << 20;
-// A key of a table: a text or a value.
-constexpr std::uint64_t kMostKey = 1 << 16;
+// A key of a table: a text, a value, or a mission of the list.
+constexpr std::uint64_t kMostKey = 1 << 20;
 
 std::expected<std::vector<std::byte>, Error> whole(const std::filesystem::path &root, const std::string &set, const Item &item) {
 	std::vector<std::byte> out(static_cast<std::size_t>(item.stamp.size));
@@ -208,9 +208,9 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 				const std::string directory = file.substr(0, file.find('/')), keyFile = file.substr(file.find('/') + 1);
 				const auto name = entryName(directory);
 				if (keyFile.contains('/') || !name || !isTable(std::string_view(name->type.data(), name->type.size()))) {
-					return std::unexpected(path + ": of what is inside entries, keys of texts (LOCZ) and starting values (VALV) only can be overridden");
+					return std::unexpected(path + ": of what is inside entries, keys of texts (LOCZ), starting values (VALV) and the list of missions (MINl) only can be overridden");
 				}
-				const auto number = tableKey(keyFile);
+				const auto number = tableKey(std::string_view(name->type.data(), name->type.size()), keyFile);
 				if (!number) {
 					return std::unexpected(path + ": " + number.error());
 				}

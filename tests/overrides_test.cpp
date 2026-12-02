@@ -11,6 +11,7 @@
 
 #include <zlib.h>
 
+#include "dsl/minl.h"
 #include "formats/texts.h"
 #include "formats/zdb.h"
 #include "overrides/open.h"
@@ -588,9 +589,78 @@ void tables() {
 	refused("a key one level deeper", "GAME/STATES.ZDB/values.VALV/x/AAAAAAAA.txt", "1");
 }
 
+// A mission whose card has its name at 4, as the engine wants it of the list's.
+dsl::Msnd missionOf(std::uint32_t name, std::uint32_t other = 0) {
+	dsl::Msnd out;
+	dsl::MsndRecord card;
+	card.words.assign(0x8C / 4, 0);
+	card.words[1] = name;
+	card.vectors[0x30] = {{other, other + 1, other + 2}, std::nullopt};
+	out.sections[0].push_back(card);
+	return out;
+}
+
+std::string bytesOf(const std::vector<std::byte> &bytes) {
+	std::string out;
+	std::ranges::transform(bytes, std::back_inserter(out), [](std::byte b) { return static_cast<char>(b); });
+	return out;
+}
+
+void missionList() {
+	dsl::Minl list;
+	list.head.assign(8, 0);
+	list.head[0] = 0x10;
+	for (const std::uint32_t name : {0x11111111u, 0x22222222u, 0x33333333u}) {
+		dsl::MinlRecord record;
+		record.words.assign(0x38 / 4, 0);
+		record.words[0] = name;
+		if (name != 0x33333333u) {
+			record.intel = {1, name, 0, 0, 2, name, 0, 0};  // by rising influence, as the engine reads them
+			record.mission = missionOf(name);
+		}
+		list.records.push_back(record);
+	}
+	const auto disc = [&] {
+		auto out = std::make_unique<MemoryTree>();
+		out->add("UMD_DATA.BIN", "TEST-00001|rest");
+		out->add("GAME/LIBMISSI.ZDB", zdbOf({{"missions", "MINl", bytesOf(dsl::writeMinl(list))}}));
+		return out;
+	};
+	const auto over = [&](const Scratch &scratch) {
+		auto folder = overrides::readFolder(scratch.path());
+		return Overlay::over(disc(), folder ? std::move(*folder) : overrides::Folder{});
+	};
+	const auto listOf = [](Overlay &overlay) -> std::optional<dsl::Minl> {
+		formats::FileSource source(overlay, *overlay.find("GAME/LIBMISSI.ZDB"));
+		const auto zdb = formats::Zdb::open(source);
+		const auto data = zdb ? zdb->load(zdb->entries().front()) : std::unexpected(vfs::Error{});
+		auto read = data ? dsl::readMinl(*data) : std::unexpected(std::string());
+		return read ? std::optional(*read) : std::nullopt;
+	};
+	Scratch scratch;
+	scratch.write("a/GAME/LIBMISSI.ZDB/missions.MINl/22222222.MSNd", bytesOf(dsl::writeMsnd(missionOf(0x22222222, 0x99))));
+	Overlay overlay = over(scratch);
+	const auto changed = listOf(overlay);
+	const auto same = [](const std::optional<dsl::Msnd> &a, const std::optional<dsl::Msnd> &b) { return a && b && dsl::writeMsnd(*a) == dsl::writeMsnd(*b); };
+	check(!has(overlay, Row::What::Refused, "a") && changed && same(changed->records[1].mission, missionOf(0x22222222, 0x99)) && same(changed->records[0].mission, list.records[0].mission) &&
+			  changed->records[1].intel == list.records[1].intel && changed->records[2].words == list.records[2].words,
+		  "a mission of the list is replaced by its name, with its intel, and the others stay");
+	const auto refused = [&](const std::string &what, const std::string &file, const std::string &text) {
+		Scratch bad;
+		bad.write("x/GAME/LIBMISSI.ZDB/missions.MINl/" + file, text);
+		check(has(over(bad), Row::What::Refused, "x"), what + " is refused");
+	};
+	refused("a name the list does not have", "44444444.MSNd", bytesOf(dsl::writeMsnd(missionOf(1))));
+	refused("a record without a mission", "33333333.MSNd", bytesOf(dsl::writeMsnd(missionOf(1))));
+	refused("what is no mission", "22222222.MSNd", "no mission");
+	refused("a mission whose card has another name", "22222222.MSNd", bytesOf(dsl::writeMsnd(missionOf(0x11111111))));
+	refused("a key named as a text", "22222222.txt", "x");
+}
+
 }  // namespace
 
 int main() {
+	missionList();
 	tables();
 	opening();
 	options();

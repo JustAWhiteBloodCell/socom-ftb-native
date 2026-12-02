@@ -8,6 +8,7 @@
 #include "cache/sha256.h"
 #include "dsl/actions.h"
 #include "dsl/aimm.h"
+#include "dsl/minl.h"
 #include "dsl/universe.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
@@ -40,6 +41,19 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "MINl" && !entry.dependency) {
+				++counts["MINl entries"];
+				const auto data = zdb->load(entry);
+				const auto minl = data ? dsl::readMinl(*data) : std::unexpected(data.error().message);
+				if (!minl || dsl::writeMinl(*minl) != *data) {
+					std::printf("%s %s: MINl %s\n", file.path.c_str(), entry.name.c_str(), minl ? "not written as it was" : minl.error().c_str());
+					++counts["not the same"];
+				} else {
+					++counts["MINl the same"];
+					counts["MINl missions"] += static_cast<int>(std::ranges::count_if(minl->records, [](const dsl::MinlRecord &r) { return r.mission.has_value(); }));
+				}
+				continue;
+			}
 			if (entry.typeName() == "UNIV" && !entry.dependency) {
 				++counts["UNIV entries"];
 				const auto data = zdb->load(entry);

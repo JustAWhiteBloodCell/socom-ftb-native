@@ -34,8 +34,9 @@ struct Msnd {
 	bool operator==(const Msnd &) const = default;
 };
 
-[[nodiscard]] std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry);
-[[nodiscard]] std::vector<std::byte> writeMsnd(const Msnd &msnd);
+// base: where the entry begins in what its places count from, as in the list of missions (MINl), which holds whole ones.
+[[nodiscard]] std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry, std::uint32_t base = 0);
+[[nodiscard]] std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base = 0);
 
 // Every word of it as source: section N { record { words [...] at 0x48 [...] } }, and back.
 [[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin);
