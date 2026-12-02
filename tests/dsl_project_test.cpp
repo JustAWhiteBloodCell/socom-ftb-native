@@ -2,7 +2,9 @@
 #include <fstream>
 #include <random>
 
+#include "dsl/known.h"
 #include "dsl/project.h"
+#include "formats/names.h"
 
 using namespace socom;
 namespace fs = std::filesystem;
@@ -93,9 +95,34 @@ void sets() {
 	check(!dsl::writeSet(scratch.path() / "repo/overrides", "mission-x", first) && !fs::exists(scratch.path() / "repo/overrides"), "nothing into a work tree");
 }
 
+void known() {
+	const std::uint32_t gate = formats::nameHash("gate_open"), spaced = formats::nameHash("two words"), keyword = formats::nameHash("wait");
+	dsl::NameFinder finder({gate, spaced, keyword, 0x12345678});
+	using namespace std::string_literals;
+	const std::string text = "\x01\x02gate_open\x00path/to/gate_open.x\x00two words\x00wait\x00"s;
+	const auto all = bytes(text);
+	finder.feed(std::span(all).first(5));
+	finder.feed(std::span(all).subspan(5));
+	finder.end();
+	const auto &found = finder.found();
+	check(found.size() == 3 && found.at(gate).size() == 1 && found.contains(spaced) && found.contains(keyword), "strings, also cut between pieces and inside paths");
+	const auto words = dsl::usable(found);
+	check(words.size() == 1 && words.at(gate) == "gate_open", "what a source can write: no spaces, no keyword");
+
+	Scratch scratch;
+	const std::string written = dsl::writeNames("TEST-00001", found);
+	std::ofstream(scratch.path() / "disc.names", std::ios::binary) << written;
+	const auto read = dsl::readNames(scratch.path() / "disc.names", "TEST-00001");
+	check(read && *read == words && !written.contains("two words"), "written and read again");
+	check(!dsl::readNames(scratch.path() / "disc.names", "TEST-00002"), "of another disc it is refused");
+	std::ofstream(scratch.path() / "bad.names", std::ios::binary) << "socom-names 1 TEST-00001\nsymbol #12345678 gate_open true\n";
+	check(!dsl::readNames(scratch.path() / "bad.names", "TEST-00001"), "a name that is not of its hash is refused");
+}
+
 }  // namespace
 
 int main() {
+	known();
 	names();
 	workTrees();
 	sets();

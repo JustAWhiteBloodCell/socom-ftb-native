@@ -2,11 +2,14 @@
 // set of overrides, and plays one. docs/design/mission-dsl.md, section 5.
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <set>
 #include <fstream>
 #include <sstream>
 
 #include "cache/sha256.h"
+#include "dsl/known.h"
 #include "dsl/project.h"
 #include "dsl/scripts.h"
 #include "formats/zdb.h"
@@ -20,14 +23,17 @@ namespace fs = std::filesystem;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_mission decompile IMAGE FOLDER [--into DIR]\n"
+	"usage: socom_mission names IMAGE\n"
+	"       socom_mission decompile IMAGE FOLDER [--into DIR]\n"
 	"       socom_mission check IMAGE FILE\n"
 	"       socom_mission compile IMAGE FILE [--overrides DIR]\n"
 	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
-	"  FOLDER is a mission's directory on the disc, as MOUNTAIN_SP. decompile writes a source for each entry of scripts there, into\n"
-	"  missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one that is there as it is.\n"
-	"  compile writes the set mission-NAME of the overrides, NAME being the source's without .mission; play compiles it apart\n"
-	"  and starts socom_play with it alone. Nothing is written into a git work tree.\n";
+	"  names finds the true names of the scripts' symbols among the strings of the disc, into the cache directory, where\n"
+	"  decompile reads them. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
+	"  entry of scripts there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
+	"  that is there as it is. compile writes the set mission-DIRECTORY-NAME of the overrides, of the source's directory and\n"
+	"  its name without .mission; play compiles it apart and starts socom_play with it alone. Nothing is written into a git\n"
+	"  work tree.\n";
 
 int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
@@ -73,6 +79,58 @@ std::expected<std::vector<Found>, std::string> entriesOf(vfs::Tree &tree, const 
 	return out;
 }
 
+std::optional<fs::path> namesFile(const std::string &disc) {
+	const auto cache = user::cacheDirectory();
+	return cache ? std::optional(*cache / "names" / disc / "disc.names") : std::nullopt;
+}
+
+int names(const std::string &image) {
+	auto disc = openDisc(image);
+	if (!disc) {
+		return fail(disc.error());
+	}
+	const auto file = namesFile(disc->id);
+	if (!file) {
+		return fail("no cache directory for the names");
+	}
+	if (dsl::inWorkTree(*file)) {
+		return fail(file->string() + " is in a git work tree, where what is found on a disc may not go");
+	}
+	// The symbols of all scripts are what is looked for.
+	std::set<std::uint32_t> wanted;
+	for (const auto &[key, entry] : disc->tree->entries()) {
+		if (entry.directory || !key.ends_with(".zdb")) {
+			continue;
+		}
+		const auto found = entriesOf(*disc->tree, entry, "ZANM");
+		for (const Found &one : found ? *found : std::vector<Found>{}) {
+			if (const auto zanm = dsl::readZanm(one.data)) {
+				wanted.insert(zanm->symbols.begin(), zanm->symbols.end());
+			}
+		}
+	}
+	dsl::NameFinder finder(wanted);
+	std::vector<std::byte> chunk(std::size_t{1} << 20);
+	for (const auto &[key, entry] : disc->tree->entries()) {
+		if (entry.directory) {
+			continue;
+		}
+		for (std::uint64_t at = 0; at < entry.size; at += chunk.size()) {
+			const auto part = std::span(chunk).first(static_cast<std::size_t>(std::min<std::uint64_t>(chunk.size(), entry.size - at)));
+			if (auto done = disc->tree->read(entry, at, part); !done) {
+				return fail(entry.path + ": " + done.error().message);
+			}
+			finder.feed(part);
+		}
+		finder.end();
+	}
+	std::error_code error;
+	fs::create_directories(file->parent_path(), error);
+	std::ofstream(*file, std::ios::binary) << dsl::writeNames(disc->id, finder.found());
+	std::printf("%s: %zu of %zu symbols named, %zu of them usable in sources\n", file->string().c_str(), finder.found().size(), wanted.size(), dsl::usable(finder.found()).size());
+	return 0;
+}
+
 int decompile(const std::string &image, const std::string &folder, std::optional<fs::path> into) {
 	auto disc = openDisc(image);
 	if (!disc) {
@@ -95,6 +153,14 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 	}
 	std::error_code error;
 	fs::create_directories(*into, error);
+	std::map<std::uint32_t, std::string> known;
+	if (const auto file = namesFile(disc->id); file && fs::exists(*file, error)) {
+		auto read = dsl::readNames(*file, disc->id);
+		if (!read) {
+			return fail(read.error() + ": make it anew with socom_mission names");
+		}
+		known = std::move(*read);
+	}
 	int written = 0, kept = 0;
 	for (const auto &[key, file] : disc->tree->entries()) {
 		if (file.directory || !key.starts_with(vfs::keyOf(base) + "/") || !key.ends_with(".zdb") || key.substr(base.size() + 1).contains('/')) {
@@ -120,7 +186,7 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 				continue;
 			}
 			const dsl::Pin pin{name, one.entry.name, "ZANM", cache::toHex(cache::sha256(one.data))};
-			std::ofstream(target, std::ios::binary) << dsl::decompile(*zanm, disc->id, directory->path, pin);
+			std::ofstream(target, std::ios::binary) << dsl::decompile(*zanm, disc->id, directory->path, pin, known);
 			std::printf("%s\n", target.string().c_str());
 			++written;
 		}
@@ -212,7 +278,8 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 	return messages.failed() ? std::nullopt : out;
 }
 
-std::string setName(const fs::path &file) { return "mission-" + file.stem().string(); }
+// By the directory that the source is in too, as each mission's directory has sources of the same names.
+std::string setName(const fs::path &file) { return "mission-" + fs::absolute(file).parent_path().filename().string() + "-" + file.stem().string(); }
 
 int compile(const std::string &image, const fs::path &file, std::optional<fs::path> folder) {
 	const auto set = build(image, file);
@@ -246,7 +313,7 @@ int play(const std::string &image, const fs::path &file, const std::vector<std::
 	}
 	auto disc = openDisc(image);
 	// Apart from your own overrides, so that it is played alone.
-	const fs::path folder = *cache / "socom-me" / "play";
+	const fs::path folder = *cache / "play";
 	std::error_code error;
 	fs::remove_all(folder / disc->id, error);
 	if (auto done = dsl::writeSet(folder / disc->id, setName(file), *set); !done) {
@@ -289,6 +356,9 @@ int play(const std::string &image, const fs::path &file, const std::vector<std::
 
 int main(int argc, char **argv) {
 	const std::vector<std::string> args(argv + 1, argv + argc);
+	if (args.size() == 2 && args[0] == "names") {
+		return names(args[1]);
+	}
 	if (args.size() >= 3 && args[0] == "decompile") {
 		std::optional<fs::path> into;
 		if (args.size() == 5 && args[3] == "--into") {
