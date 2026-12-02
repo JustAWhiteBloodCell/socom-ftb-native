@@ -67,6 +67,19 @@ MissionMusic::Asked MissionMusic::step(bool fight, bool playing, float seconds) 
 	return out;
 }
 
+bool Danger::step(std::uint32_t fighting, std::uint32_t alert, float seconds) {
+	constexpr std::uint64_t kEnough = 9;
+	constexpr float kHold = 10;
+	if ((fighting > 0 && on_) || 4ULL * fighting + alert >= kEnough) {
+		on_ = true;
+		hold_ = kHold;
+	} else if (on_) {
+		hold_ -= seconds;
+		on_ = hold_ > 0;
+	}
+	return on_;
+}
+
 void MissionMusic::clear() {
 	now_ = nullptr;
 	fighting_ = false;

@@ -340,6 +340,22 @@ void testMusic() {
 	check(run(10, false, faded).empty() && faded, "over, and quiet again");
 	m.clear();
 	check(run(17, false, faded).size() == 1, "as from the start");
+	// A fight: three who fight, or two and one more who noticed, or nine who did; it goes on while one fights, and 10 s after.
+	apps::Danger danger;
+	const auto seconds = [&](float how, std::uint32_t fighting, std::uint32_t alert) {
+		bool on = false;
+		for (int i = 0; i < static_cast<int>(how * 60); ++i) {
+			on = danger.step(fighting, alert, 1.0F / 60);
+		}
+		return on;
+	};
+	check(!seconds(5, 2, 0) && !seconds(5, 0, 8) && seconds(0.1F, 2, 1), "a fight begins");
+	check(seconds(30, 1, 0) && seconds(9.9F, 0, 8), "and goes on");
+	check(!seconds(0.2F, 0, 8), "10 s after");
+	check(!seconds(5, 1, 4) && seconds(0.1F, 0, 9) && seconds(9.9F, 0, 0) && !seconds(0.2F, 0, 0), "nine who noticed");
+	(void)seconds(0.1F, 3, 0);
+	danger.clear();
+	check(!seconds(0.1F, 1, 0), "as from the start");
 	apps::MissionMusic none({}, {});
 	check(none.step(false, false, 1).begin == 0 && none.step(true, false, 1).begin == 0 && none.step(false, true, 1).fade, "without any");
 }

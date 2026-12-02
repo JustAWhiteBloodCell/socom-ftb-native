@@ -91,6 +91,9 @@ A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes eac
 | The first group plays where nothing happens: 16 s of silence, a track, and so on, one at a time | confirmed |
 | Each time one of the group is picked by chance. The one that was picked is then ten times less likely | confirmed for the numbers in RAM, the rest read from them |
 | The second group is picked from in a fight, and the first begins anew after it | one-off: its numbers in RAM changed as the teammate fought; what of it was heard was not told apart |
-| What begins and ends that, and whether the track before fades | unknown |
+| **A fight** begins when 4 A + B is 9 or more, A being those awake who fight someone of the player's side, B others within 500 of the player who are awake and have noticed something (by a level of 2 or more, or a flag). The music turns to the second group at once | confirmed, `watch_sound_fight.py` (3 of 3): three began to fight the player put beside them, and A was 3 in the step the music turned |
+| It goes on while A is more than 0, and ends 10 s after neither holds | confirmed, the same: 10.05 s |
+| Who A and B are taken from is a list of the player's, whose members were not looked at; the counts are of awake people who are no friends, unless the game lets everyone fight | read |
+| Whether the track before fades | unknown |
 
-In the engine it is a fight while an enemy who is awake has noticed someone; the track before fades in a second, as elsewhere.
+In the engine A is the number of enemies awake who fight the player's side, and B is 0, as its enemies either fight or have noticed nothing; the track before fades in a second, as elsewhere.

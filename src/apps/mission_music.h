@@ -40,4 +40,16 @@ private:
 	std::uint32_t random_ = 1;
 };
 
+// Whether a mission is in a fight, for its music: docs/re/sound-list.md.
+class Danger {
+public:
+	// fighting: awake enemies who fight the player's side; alert: others near the player who have noticed something.
+	[[nodiscard]] bool step(std::uint32_t fighting, std::uint32_t alert, float seconds);
+	void clear() { *this = {}; }
+
+private:
+	bool on_ = false;
+	float hold_ = 0;  // how long it stays a fight without what makes one
+};
+
 }  // namespace socom::apps

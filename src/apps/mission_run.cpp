@@ -257,6 +257,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	std::optional<apps::MissionSounds> heard;
 	std::optional<apps::Callouts> callouts;
 	std::optional<apps::MissionMusic> music;
+	apps::Danger danger;
 	if (wantSound && picture.empty() && bench == 0 && !story.program.scripts.empty()) {
 		auto has = library.sounds(*levelFile);
 		auto shown = library.effects(*levelFile);
@@ -473,8 +474,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		for (const apps::Callouts::Said &one : callouts->heard(ground, state, story.teammate)) {
 			sounds->say(one.name, one.at);
 		}
-		// In a fight while someone who is awake fights those of the player's side.
-		const bool fight = std::ranges::any_of(state.people, [](const sim::Person &one) { return !one.asleep && one.health > 0 && one.mind.alarmed && (one.side & sim::kFriend) == 0; });
+		// Those who fight the player's side. Others who have noticed something and do not fight are none here, as the engine's enemies either fight or do not.
+		const auto fighting = std::ranges::count_if(state.people, [](const sim::Person &one) { return !one.asleep && one.health > 0 && one.mind.alarmed && (one.side & sim::kFriend) == 0; });
+		const bool fight = danger.step(static_cast<std::uint32_t>(fighting), 0, sim::rules::kStep);
 		const auto asks = music->step(fight, sounds->musicPlaying(), sim::rules::kStep);
 		if (asks.fade) {
 			sounds->fadeMusic();
@@ -499,6 +501,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			heard->clear();
 			callouts->clear();
 			music->clear();
+			danger.clear();
 		}
 	};
 	const auto advance = [&](sim::Input input) {
