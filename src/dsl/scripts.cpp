@@ -52,6 +52,10 @@ constexpr std::uint32_t kSayWaits = 0x1, kSayAnyhow = 0x4, kSayUsual = 0x20;
 // A text for whoever made the game (7E, docs/re/ui-scripts.md, likely): 0, FFFFFFFF, then the text, ended by a zero and filled up with
 // zeros to a word, and sometimes words of zeros more.
 constexpr std::uint16_t kNote = 0x7E;
+// MESSAGE (3C, docs/re/story.md and ui-hud.md): the box in operand 0 (0 the top, 1 the bottom), the seconds it is seen in 4, and
+// from operand 10 the key of its text in the table, ended by a zero; the others zeros.
+constexpr std::uint16_t kMessage = 0x3C;
+constexpr std::size_t kMessageKey = 10;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -249,6 +253,28 @@ private:
 		return out;
 	}
 
+	// A text of printable characters from a word on, ended by a zero, and the words of zeros after the one it ends in; or nothing.
+	static std::optional<std::pair<std::string, std::size_t>> textFrom(const std::vector<std::uint32_t> &w, std::size_t first) {
+		std::string text;
+		std::optional<std::size_t> end;
+		for (std::size_t i = 0; first + i / 4 < w.size(); ++i) {
+			const auto c = static_cast<char>((w[first + i / 4] >> (8 * (i % 4))) & 0xFF);
+			if (!end && c == '\0') {
+				end = i;
+			} else if (!end && (c < ' ' || c > '~')) {
+				return std::nullopt;
+			} else if (!end) {
+				text += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+			} else if (c != '\0') {
+				return std::nullopt;
+			}
+		}
+		if (!end) {
+			return std::nullopt;
+		}
+		return std::pair{text, w.size() - first - (*end / 4 + 1)};
+	}
+
 	// A target of two words, as its name or self.
 	std::optional<std::string> target(std::uint32_t first, std::uint32_t second) const {
 		if (second != kFound) {
@@ -369,6 +395,18 @@ private:
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kMessage: {
+			if (!plain || w.size() <= kMessageKey || w[1] != 0 || w[2] != 0 || w[3] != 0 || std::any_of(w.begin() + 5, w.begin() + kMessageKey, [](std::uint32_t x) { return x != 0; })) {
+				return std::nullopt;
+			}
+			const auto key = textFrom(w, kMessageKey);
+			const auto seconds = shortest(w[4]);
+			if (!key || !seconds) {
+				return std::nullopt;
+			}
+			return "message \"" + key->first + "\" " + (w[0] == 0 ? std::string("at top") : w[0] == 1 ? std::string("at bottom") : "in box " + std::to_string(w[0])) + " for " + *seconds + "s" +
+				   (key->second != 0 ? " room " + std::to_string(key->second) : "");
+		}
 		case kSound: {
 			// sound NAME [at this | at object N] [at (X, Y, Z)] [at effect] [bits B], or stop sound NAME ...
 			if (!plain || w.size() != 8 || w[2] != 0 || w[3] != 0 || ((w[0] & kSoundBegins) != 0) == ((w[0] & kSoundEnds) != 0) || ((w[0] & kAtObject) == 0 && w[4] != 0) ||
@@ -958,6 +996,31 @@ private:
 			} else {
 				out.push_back({kInState, 0, {0, number(items[3]).value_or(0), who[0], who[1]}, std::nullopt});
 			}
+			return true;
+		}
+		// message "KEY" at top|at bottom|in box N for 5s [room N]
+		if (items[0].is("message")) {
+			const bool box = items.size() >= 6 && items[2].is("in") && items[3].is("box");
+			const std::size_t from = box ? 4 : 3;
+			if (items.size() < from + 3 || items[1].kind != Item::Kind::Text || (!box && !(items[2].is("at") && (items[3].is("top") || items[3].is("bottom")))) || !items[from + 1].is("for") ||
+				(items.size() != from + 3 && !(items.size() == from + 5 && items[from + 3].is("room")))) {
+				messages_.error(items[0].place, "message \"KEY\" at top or at bottom, for 5s");
+				return true;
+			}
+			const std::uint32_t where = box ? number(items[4]).value_or(0) : items[3].is("bottom") ? 1 : 0;
+			Command command{kMessage, kStructure, {where, 0, 0, 0, seconds(items[from + 2], "s").value_or(0), 0, 0, 0, 0, 0}, std::nullopt};
+			std::vector<std::uint8_t> bytes(items[1].text.begin(), items[1].text.end());
+			bytes.push_back(0);
+			bytes.resize((bytes.size() + 3) / 4 * 4, 0);
+			for (std::size_t i = 0; i < bytes.size(); i += 4) {
+				std::uint32_t word = 0;
+				for (std::size_t k = 0; k < 4; ++k) {
+					word |= static_cast<std::uint32_t>(bytes[i + k]) << (8 * k);
+				}
+				command.words.push_back(word);
+			}
+			command.words.resize(command.words.size() + (items.size() == from + 5 ? number(items[from + 4], 64).value_or(0) : 0), 0);
+			out.push_back(std::move(command));
 			return true;
 		}
 		// note "TEXT" [room N]

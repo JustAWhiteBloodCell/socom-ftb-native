@@ -281,6 +281,7 @@ void scriptWords() {
 		particles(),
 		{0x98, 0, {0, 0x00060625, 0, 0x00010001, 0xFFFFFFFF, 0x00010000, 0x00000002}, std::nullopt},
 		{0x7E, 0, {0, 0xFFFFFFFF, 0x6574614D, 0x00000072, 0}, std::nullopt},
+		{0x3C, 2, {1, 0, 0, 0, f(5.0F), 0, 0, 0, 0, 0, 0x5F59454B, 0x00004E4F}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -298,7 +299,7 @@ void scriptWords() {
 										"\t\t\tparam 7 of self == 4\n\t\t\tgamma in region 0x00001234\n\t\t\talpha in state 0x16\n\t\t\tself sees gamma\n\t\t\tfalse\n",
 										"\t\thold beta\n", "\t\trelease self words 4\n", "\t\tsound beta at this\n",
 										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n", "\t\tparticles {\n",
-										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n"}) {
+										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
