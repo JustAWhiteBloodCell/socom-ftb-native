@@ -418,17 +418,20 @@ struct Pictures {
 		const auto of = program.shown();
 		const auto open = [&](std::uint32_t hash) { return std::ranges::any_of(state.open, [&](const ui::OpenMovie &one) { return one.hash == hash && !one.hidden && !one.closing; }); };
 		const bool there = open(kArmory);
-		// The team screen draws the soldier as the armory draws items, once its movie says it is ready, and while the player is the one chosen. docs/re/ui-missions.md
-		constexpr std::uint32_t kTeam = 0xE43267D2, kPlayer = 1;
+		// The team screen draws the soldier as the armory draws items, once its movie says it is ready: the player or the teammate, whom it chose last. docs/re/ui-missions.md
+		constexpr std::uint32_t kTeam = 0xE43267D2;
 		const auto team = std::ranges::find_if(state.open, [&](const ui::OpenMovie &one) { return one.hash == kTeam && !one.hidden && !one.closing; });
 		const auto ready = team == state.open.end() ? std::nullopt : std::optional(team->state.variables.find("local_isRenderReady"));
 		const bool soldier = ready && *ready != team->state.variables.end() && ui::toNumber((*ready)->second) == 1;
-		if (!there && soldier && library != nullptr && ui::toNumber(program.get("valve_UiCharSet").value_or(ui::Value{0.0})) == kPlayer) {
+		const double who = ui::toNumber(program.get("valve_UiCharSet").value_or(ui::Value{0.0}));
+		const bool someone = who >= apps::TeamSoldier::kPlayer && who <= apps::TeamSoldier::kLast;
+		if (!there && soldier && library != nullptr && someone) {
 			if (const auto mission = program.chosenMission()) {
 				if (const auto directory = assets::findMission(tree, *mission)) {
 					const std::string level = *directory + "SP.ZDB";
-					if (!soldier_.of(level)) {
-						soldier_.load(*library, level, renderer);
+					const auto one = static_cast<std::uint32_t>(who);
+					if (!soldier_.of(level, one)) {
+						soldier_.load(*library, level, one, renderer);
 					}
 					return soldier_.draw(ui::toNumber(program.get("game_time").value_or(ui::Value{0.0})));
 				}

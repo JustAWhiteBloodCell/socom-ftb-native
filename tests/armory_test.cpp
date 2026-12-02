@@ -307,6 +307,9 @@ void testSoldier() {
 	const auto root = TeamSoldier::onScreen({-5, -10, -40});
 	check(root && near((*root)[0], -5 * 1.571045f / 40) && near((*root)[1], 10 * 2.7724f / 40), "the root, left and low, y down");
 	check(!TeamSoldier::onScreen({0, 0, 1}) && !TeamSoldier::onScreen({0, 0, 0}), "nothing behind the eye");
+	// Whom valve_UiCharSet names: the player first, the teammate among the next three.
+	check(TeamSoldier::place(1, 6) == 0 && TeamSoldier::place(3, 6) == 2 && TeamSoldier::place(4, 6) == 3, "the player and the others by their order");
+	check(!TeamSoldier::place(0, 6) && !TeamSoldier::place(5, 6) && !TeamSoldier::place(3, 2), "nobody else, and nobody who is not there");
 	convert::Unposed v;
 	v.position = {1, 2, 3};
 	check(TeamSoldier::skinned(v, {}) == std::array<float, 3>{1, 2, 3}, "without weights as it is");

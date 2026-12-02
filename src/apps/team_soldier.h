@@ -12,14 +12,18 @@
 
 namespace socom::apps {
 
-// The soldier of the team screen: the mission's player, playing a clip where the game draws them over the movies. docs/re/ui-missions.md
+// The soldier of the team screen: the mission's player or the teammate, playing a clip where the game draws them over the movies. docs/re/ui-missions.md
 class TeamSoldier {
 public:
 	// The clip that is played there.
 	static constexpr std::uint32_t kClip = 2;
-	// level: a file of the mission. Nothing is drawn if the player cannot be made.
-	void load(assets::Library &library, const std::string &level, render::Renderer &renderer);
-	[[nodiscard]] bool of(const std::string &level) const { return loaded_ && level_ == level; }
+	// Who of the mission's characters, as valve_UiCharSet says: 1 the player, 2 to 4 those after them.
+	static constexpr std::uint32_t kPlayer = 1, kLast = 4;
+	// Which of the mission's characters that is, of so many; none if no such one.
+	[[nodiscard]] static std::optional<std::size_t> place(std::uint32_t who, std::size_t characters);
+	// level: a file of the mission. Nothing is drawn if that one cannot be made.
+	void load(assets::Library &library, const std::string &level, std::uint32_t who, render::Renderer &renderer);
+	[[nodiscard]] bool of(const std::string &level, std::uint32_t who) const { return loaded_ && level_ == level && who_ == who; }
 	// At so many seconds now: the clip goes on by what has passed since the last time.
 	[[nodiscard]] Screen::Models draw(double now);
 	// Before the renderer goes.
@@ -33,6 +37,7 @@ public:
 private:
 	bool loaded_ = false;
 	std::string level_;
+	std::uint32_t who_ = 0;
 	std::optional<Character> character_;
 	std::vector<convert::Unposed> unposed_;
 	std::optional<Drawable> drawable_;
