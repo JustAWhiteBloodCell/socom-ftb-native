@@ -6,6 +6,7 @@
 #include <map>
 
 #include "cache/sha256.h"
+#include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
 #include "formats/zdb.h"
@@ -36,6 +37,28 @@ int main(int argc, char **argv) {
 		formats::FileSource source(*tree, file);
 		const auto zdb = formats::Zdb::open(source);
 		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() == "MSNd" && !entry.dependency) {
+				// Missions: written anew, and through source, where every word of them is.
+				++counts["MSNd entries"];
+				const auto data = zdb->load(entry);
+				const auto msnd = data ? dsl::readMsnd(*data) : std::unexpected(data.error().message);
+				if (!msnd || dsl::writeMsnd(*msnd) != *data) {
+					std::printf("%s %s: MSNd %s\n", file.path.c_str(), entry.name.c_str(), msnd ? "not written as it was" : msnd.error().c_str());
+					++counts["not the same"];
+					continue;
+				}
+				const std::string folder = file.path.substr(0, file.path.rfind('/'));
+				const std::string text = dsl::decompileMsnd(*msnd, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "MSNd", cache::toHex(cache::sha256(*data))});
+				dsl::Messages messages;
+				const auto again = dsl::compileMsnd(dsl::read(entry.name + ".mission", text, messages), messages);
+				if (!again || dsl::writeMsnd(*again) != *data) {
+					std::printf("%s %s: MSNd not the same through source\n", file.path.c_str(), entry.name.c_str());
+					++counts["not the same through source"];
+				} else {
+					++counts["MSNd the same through source"];
+				}
+				continue;
+			}
 			if (entry.typeName() == "VALV" && !entry.dependency) {
 				// Starting values: through source, with nothing of a base.
 				++counts["VALV entries"];

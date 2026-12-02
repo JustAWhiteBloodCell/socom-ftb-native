@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 
+#include "dsl/msnd.h"
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
 #include "formats/names.h"
@@ -203,9 +204,80 @@ void variables() {
 	}
 }
 
+// A made-up mission: one record of section 0, two objectives, a task, an area with vectors of vectors, a group.
+dsl::Msnd madeUpMission() {
+	dsl::Msnd out;
+	out.head = {0x12345678, 0x9ABCDEF0, 0, 0, 0, 0, 0};
+	const auto record = [](std::uint32_t size, std::uint32_t first) {
+		dsl::MsndRecord one;
+		one.words.assign(size / 4, 0);
+		one.words[0] = first;
+		return one;
+	};
+	auto card = record(0x8C, 1);
+	card.vectors[0x30] = {{1, 2, 3}, std::nullopt};
+	out.sections[0].push_back(card);
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		auto objective = record(0xA0, 0x10 + i);
+		objective.vectors[0x60] = {{}, std::vector<std::vector<std::uint32_t>>{{i}, {}, {7, 8}}};
+		objective.vectors[0x84] = {{0xAAAA}, std::nullopt};
+		out.sections[1].push_back(objective);
+	}
+	auto task = record(0xF0, 0x20);
+	task.vectors[0xBC] = {{5}, std::nullopt};
+	task.vectors[0x54] = {{6, 6}, std::nullopt};
+	out.sections[2].push_back(task);
+	auto area = record(0x44, 0x30);
+	area.vectors[0x10] = {{}, std::vector<std::vector<std::uint32_t>>{{1}, {2, 3}}};
+	out.sections[3].push_back(area);
+	out.sections[4].push_back(record(0x100, 0x40));
+	return out;
+}
+
+void missions() {
+	const auto bytes = dsl::writeMsnd(madeUpMission());
+	const auto read = dsl::readMsnd(bytes);
+	check(read.has_value() && dsl::writeMsnd(*read) == bytes, "a made-up mission is read and written to the same bytes");
+	check(get(bytes, 0x1C) == 0x90 && get(bytes, 0x1C + 16 * 6) == get(bytes, 0x1C + 16 * 6 + 4) && get(bytes, 0x1C + 16 * 6) == bytes.size(), "sections follow the head, to the end");
+	if (!read) {
+		return;
+	}
+	const dsl::Pin pin{"SP.ZDB", "made.up", "MSNd", std::string(64, '0')};
+	const std::string text = dsl::decompileMsnd(*read, "TEST-00001", "GAME/RUN/X", pin);
+	dsl::Messages messages;
+	const auto again = dsl::compileMsnd(dsl::read("m.mission", text, messages), messages);
+	check(!messages.failed() && again && dsl::writeMsnd(*again) == bytes, "through source to the same bytes:\n" + text);
+	for (const auto &[what, from, to] : {std::tuple{"a record of other words", "words [0x00000020", "words [0x00000020 0x00000001"},
+										 std::tuple{"a vector where the record has none", "at 0xBC", "at 0xBD"}, std::tuple{"a section twice", "section 4 {", "section 3 {"},
+										 std::tuple{"a section that is none", "section 4 {", "section 7 {"}}) {
+		std::string broken = text;
+		const auto at = broken.find(from);
+		check(at != std::string::npos, std::string("in the source: ") + from);
+		if (at == std::string::npos) {
+			continue;
+		}
+		broken.replace(at, std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compileMsnd(dsl::read("m.mission", broken, bad), bad), std::string(what) + " is an error");
+	}
+	std::size_t taken = 0;
+	for (std::size_t size = 0; size < bytes.size(); ++size) {
+		taken += dsl::readMsnd(std::span(bytes).first(size)).has_value();
+	}
+	for (std::size_t at = 0; at < bytes.size(); ++at) {
+		auto broken = bytes;
+		broken[at] = std::byte{0xFF};
+		if (const auto part = dsl::readMsnd(broken)) {
+			(void)dsl::writeMsnd(*part);
+		}
+	}
+	check(taken == 0, "a mission cut short is refused, and corrupt bytes read without harm");
+}
+
 }  // namespace
 
 int main() {
+	missions();
 	variables();
 	roundTrip();
 	throughSource();

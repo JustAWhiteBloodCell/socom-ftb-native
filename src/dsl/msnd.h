@@ -1,0 +1,44 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <map>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "dsl/scripts.h"
+
+// An MSNd entry (a mission's objectives, tasks, areas, groups, line-ups and kinds) as parts that can be written anew, and as
+// source. The layout is docs/re/gameplay-missions.md with what docs/design/mission-dsl.md, section 3, adds.
+namespace socom::dsl {
+
+struct MsndVector {
+	std::vector<std::uint32_t> words;                          // of one that holds words
+	std::optional<std::vector<std::vector<std::uint32_t>>> inner;  // of one that holds vectors: theirs
+	bool operator==(const MsndVector &) const = default;
+};
+
+struct MsndRecord {
+	std::vector<std::uint32_t> words;  // with its vectors as zeros, which are worked out
+	std::map<std::uint32_t, MsndVector> vectors;  // by their place in it
+	bool operator==(const MsndRecord &) const = default;
+};
+
+struct Msnd {
+	std::array<std::uint32_t, 7> head{};
+	std::uint32_t afterTable = 0;
+	std::array<std::vector<MsndRecord>, 7> sections;
+	bool operator==(const Msnd &) const = default;
+};
+
+[[nodiscard]] std::expected<Msnd, std::string> readMsnd(std::span<const std::byte> entry);
+[[nodiscard]] std::vector<std::byte> writeMsnd(const Msnd &msnd);
+
+// Every word of it as source: section N { record { words [...] at 0x48 [...] } }, and back.
+[[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin);
+[[nodiscard]] std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages);
+
+}  // namespace socom::dsl

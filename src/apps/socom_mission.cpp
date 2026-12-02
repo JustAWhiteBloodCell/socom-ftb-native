@@ -11,6 +11,7 @@
 
 #include "cache/sha256.h"
 #include "dsl/known.h"
+#include "dsl/msnd.h"
 #include "dsl/project.h"
 #include "dsl/scripts.h"
 #include "dsl/texts.h"
@@ -34,7 +35,7 @@ const char *const kUsage =
 	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
 	"  names finds the true names of the scripts' symbols among the strings of the disc, into the cache directory, where\n"
 	"  decompile reads them. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
-	"  entry of scripts and starting values there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
+	"  entry of scripts, starting values and missions there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
 	"  that is there as it is. compile writes the set mission-DIRECTORY-NAME of the overrides, of the source's directory and\n"
 	"  its name without .mission; play compiles it apart and starts socom_play with it alone. Nothing is written into a git\n"
 	"  work tree.\n";
@@ -170,6 +171,27 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 		if (file.directory || !key.starts_with(vfs::keyOf(base) + "/") || !key.ends_with(".zdb") || key.substr(base.size() + 1).contains('/')) {
 			continue;
 		}
+		const auto missions = entriesOf(*disc->tree, file, "MSNd");
+		if (!missions) {
+			return fail(missions.error());
+		}
+		for (const Found &one : *missions) {
+			const auto msnd = dsl::readMsnd(one.data);
+			if (!msnd) {
+				return fail(file.path + " " + one.entry.name + ": " + msnd.error());
+			}
+			const std::string name = file.path.substr(file.path.rfind('/') + 1);
+			const fs::path target = *into / (name.substr(0, name.rfind('.')) + "-" + dsl::entryFile(one.entry.name, "MSNd") + ".mission");
+			if (fs::exists(target, error)) {
+				std::printf("kept, as it is there: %s\n", target.string().c_str());
+				++kept;
+				continue;
+			}
+			const dsl::Pin pin{name, one.entry.name, "MSNd", cache::toHex(cache::sha256(one.data))};
+			std::ofstream(target, std::ios::binary) << dsl::decompileMsnd(*msnd, disc->id, directory->path, pin);
+			std::printf("%s\n", target.string().c_str());
+			++written;
+		}
 		const auto values = entriesOf(*disc->tree, file, "VALV");
 		if (!values) {
 			return fail(values.error());
@@ -277,12 +299,16 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 			messages.error({}, origin->pin.file + " has no " + origin->pin.type + " " + origin->pin.entry);
 		} else if (cache::toHex(cache::sha256(one->data)) != origin->pin.hash) {
 			messages.error({}, origin->pin.file + " " + origin->pin.entry + " is not what the source was made from: another revision of the disc, or another base");
-		} else if (origin->pin.type != "ZANM" && origin->pin.type != "VALV") {
-			messages.error({}, "only scripts (ZANM) and starting values (VALV) are compiled yet");
+		} else if (origin->pin.type != "ZANM" && origin->pin.type != "VALV" && origin->pin.type != "MSNd") {
+			messages.error({}, "only scripts (ZANM), starting values (VALV) and missions (MSNd) are compiled yet");
 		} else {
 			std::optional<std::vector<std::byte>> compiled;
 			if (origin->pin.type == "VALV") {
 				compiled = dsl::compileVariables(mission, messages);
+			} else if (origin->pin.type == "MSNd") {
+				if (const auto msnd = dsl::compileMsnd(mission, messages)) {
+					compiled = dsl::writeMsnd(*msnd);
+				}
 			} else if (const auto base = dsl::readZanm(one->data); !base) {
 				messages.error({}, base.error().what);
 			} else if (const auto scripts = dsl::compile(mission, *base, messages)) {
