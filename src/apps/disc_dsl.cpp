@@ -15,6 +15,7 @@
 #include "dsl/scripts.h"
 #include "dsl/variables.h"
 #include "dsl/zrdr.h"
+#include "formats/mission.h"
 #include "formats/zdb.h"
 
 using namespace socom;
@@ -192,6 +193,31 @@ int main(int argc, char **argv) {
 					++counts["not the same through source"];
 				} else {
 					++counts["MSNd the same through source"];
+				}
+				// Grown in source: a task like the first, and an objective like the first that needs it, as the engine reads them.
+				const auto before = formats::parseMission(*data);
+				const auto tasks = text.find("\ntasks {\n"), objectives = text.find("\nobjectives {\n");
+				if (before && !before->tasks.empty() && !before->objectives.empty() && tasks != std::string::npos && objectives != std::string::npos) {
+					std::string grown = text;
+					grown.insert(grown.find("\n}\n", tasks) + 1, "\ttask like @0 {\n\t}\n");
+					grown.insert(grown.find("\n}\n", objectives) + 1, "\tobjective like @0 {\n\t\tneeds [[" + std::to_string(before->tasks.size()) + "]]\n\t}\n");
+					dsl::Messages told;
+					const auto more = dsl::compileMsnd(dsl::read(entry.name + ".mission", grown, told), told);
+					std::optional<formats::Mission> after;
+					if (more) {
+						if (auto parsed = formats::parseMission(dsl::writeMsnd(*more))) {
+							after = std::move(*parsed);
+						}
+					}
+					if (after && after->tasks.size() == before->tasks.size() + 1 && after->objectives.size() == before->objectives.size() + 1 &&
+						after->tasks.back().kind == before->tasks.front().kind && after->objectives.back().sets == std::vector<std::vector<std::size_t>>{{before->tasks.size()}} &&
+						after->objectives.back().variable == before->objectives.front().variable) {
+						++counts["MSNd grown, as the engine reads it"];
+					} else {
+						std::printf("%s %s: MSNd grown is not read so%s%s\n", file.path.c_str(), entry.name.c_str(), told.all().empty() ? "" : ": ",
+									told.all().empty() ? "" : told.all().front().text.c_str());
+						++counts["not grown"];
+					}
 				}
 				continue;
 			}

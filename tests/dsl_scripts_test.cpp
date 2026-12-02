@@ -312,6 +312,33 @@ void missions() {
 	dsl::Messages killed;
 	const auto kind = dsl::compileMsnd(dsl::read("m.mission", killing, killed), killed);
 	check(kind && (kind->sections[2][0].words[0x78 / 4] & 0x1F) == 1, "a kind of task by its word");
+	// A mission grows: a task like the first, to reach region 3, and an objective that needs it.
+	std::string grown = text;
+	const auto tasksEnd = grown.find("\n}\n", grown.find("\ntasks {"));
+	grown.insert(tasksEnd + 1, "\ttask like @0 {\n\t\ttype reach\n\t\tregions [3]\n\t}\n");
+	const auto objectivesEnd = grown.find("\n}\n", grown.find("\nobjectives {"));
+	grown.insert(objectivesEnd + 1, "\tobjective like @1 {\n\t\tneeds [[1]]\n\t\trank secondary\n\t}\n");
+	dsl::Messages growing;
+	const auto more = dsl::compileMsnd(dsl::read("m.mission", grown, growing), growing);
+	const auto moreBack = more ? dsl::readMsnd(dsl::writeMsnd(*more)) : std::unexpected(std::string());
+	check(moreBack && moreBack->sections[2].size() == 2 && moreBack->sections[1].size() == 3, "records added like others: " + (growing.all().empty() ? std::string() : growing.all().front().text));
+	if (moreBack && moreBack->sections[2].size() == 2 && moreBack->sections[1].size() == 3) {
+		const auto &task = moreBack->sections[2][1];
+		auto expected = read->sections[2][0].words;
+		expected[0x78 / 4] = 12;
+		check(task.words == expected && task.vectors.at(0x54).words == std::vector<std::uint32_t>{3} && task.vectors.at(0xBC) == read->sections[2][0].vectors.at(0xBC),
+			  "a task like another has its words and vectors but for what the lines change");
+		const auto &objective = moreBack->sections[1][2];
+		check(objective.vectors.at(0x60).inner == std::vector<std::vector<std::uint32_t>>{{1}} && objective.words[0x44 / 4] == 1 && objective.words[0] == read->sections[1][1].words[0],
+			  "an objective like another, that needs the new task");
+		check(moreBack->sections[0] == read->sections[0] && moreBack->sections[3] == read->sections[3], "the rest as it was");
+	}
+	for (const auto &[what, like] : {std::pair{"like a record not yet there", "\ttask like @1 {\n\t}\n"}, std::pair{"a record without words", "\ttask {\n\t\ttype reach\n\t}\n"}}) {
+		std::string bad = text;
+		bad.insert(bad.find("\n}\n", bad.find("\ntasks {")) + 1, like);
+		dsl::Messages wrong;
+		check(!dsl::compileMsnd(dsl::read("m.mission", bad, wrong), wrong), std::string(what) + " is an error");
+	}
 	// An objective that earns 25 and takes 10 of influence away, and is a bonus.
 	std::string edited = text;
 	edited.replace(edited.find("earns (0, 0)"), 12, "earns (25, -10)");
@@ -532,6 +559,16 @@ void characters() {
 	const auto grown = other ? dsl::readCharacters(dsl::writeCharacters(*other)) : std::unexpected(std::string());
 	check(grown && grown->characters[0].vectors.at(0x300).words.size() == 3 && grown->characters[0].vectors.at(0x300).words[0] == 0x12345678 && grown->gear == made.gear && grown->tail == made.tail,
 		  "a weapon added: the rest moves and reads back as it was");
+	// One more character, like the first but with a rifle alone.
+	dsl::Messages added;
+	const auto more = dsl::compileCharacters(dsl::read("c.mission", text + "\ncharacter like @0 {\n\tcarries [RIFLE]\n\tconcealment 0.25\n}\n", added), added);
+	const auto moreBack = more ? dsl::readCharacters(dsl::writeCharacters(*more)) : std::unexpected(std::string());
+	check(moreBack && moreBack->characters.size() == 3 && moreBack->characters[2].vectors.at(0x300).words == std::vector<std::uint32_t>{formats::nameHash("RIFLE")} &&
+			  std::bit_cast<float>(moreBack->characters[2].words[0x3B8 / 4]) == 0.25F && moreBack->characters[2].vectors.at(0x32C) == made.characters[0].vectors.at(0x32C) &&
+			  moreBack->characters[2].items == made.characters[0].items && moreBack->characters[0] == made.characters[0] && moreBack->gear == made.gear,
+		  "a character like another, but for what its lines change: " + (added.all().empty() ? std::string() : added.all().front().text));
+	dsl::Messages early;
+	check(!dsl::compileCharacters(dsl::read("c.mission", text + "\ncharacter like @2 {\n}\n", early), early), "a character like one not yet there is an error");
 	for (const auto &[what, from, to] : {std::tuple{"weapons as words", "\tcarries [RIFLE", "\tat 0x300 [0x00000001] \n\tcarries [RIFLE"}, std::tuple{"a gear of other words", "gear [0x00000007", "gear [0x00000007 0x00000001"},
 										 std::tuple{"room that is no whole word", "room +4", "room +3"}, std::tuple{"something else", "mounts [", "mount ["},
 										 std::tuple{"a _ without its line", "\tconcealment 0.5\n", "\n"}, std::tuple{"a line twice", "\tmodel SKIN\n", "\tmodel SKIN\n\tmodel SKIN\n"},

@@ -573,14 +573,26 @@ private:
 		const Layout &layout = layouts()[number];
 		const std::string_view recordWord = kRecordWords[number].empty() ? "record" : kRecordWords[number];
 		for (const Form &form : block.forms) {
-			if (form.items.size() != 2 || !form.items[0].is(recordWord) || form.items[1].kind != Item::Kind::Block) {
-				messages_.error(form.place, std::string(recordWord) + " { words [...] and a line for each vector }");
+			// A record, or one like an earlier record of its section: @N, the first being @0, which the lines given change.
+			const auto &head = form.items;
+			const bool like = head.size() == 4 && head[1].is("like") && head[2].kind == Item::Kind::Record;
+			if ((head.size() != 2 && !like) || !head[0].is(recordWord) || head.back().kind != Item::Kind::Block) {
+				messages_.error(form.place, std::string(recordWord) + " { words [...] and a line for each vector }, or " + std::string(recordWord) + " like @N { what is other }");
 				continue;
 			}
 			MsndRecord record;
+			if (like && head[2].number >= out.size()) {
+				messages_.error(head[2].place, "like a record that comes before it in its section, from @0");
+				continue;
+			}
+			if (like) {
+				record = out[head[2].number];
+			}
+			bool wordsGiven = false;
+			std::set<std::uint32_t> given;  // vectors
 			std::set<std::size_t> blanks;
 			std::map<std::size_t, std::uint32_t> named;  // by word
-			for (const Form &part : form.items[1].forms) {
+			for (const Form &part : head.back().forms) {
 				const auto &items = part.items;
 				const auto known = std::ranges::find_if(kFields, [&](const Field &f) { return f.section == number && !items.empty() && items[0].is(f.word); });
 				if (known != kFields.end()) {
@@ -592,7 +604,8 @@ private:
 					}
 					continue;
 				}
-				if (items.size() == 2 && items[0].is("words")) {
+				if (items.size() == 2 && items[0].is("words") && !wordsGiven) {
+					wordsGiven = true;
 					record.words = words(items[1], &blanks);
 					if (record.words.size() != layout.size / 4) {
 						messages_.error(items[1].place, "a record of section " + std::to_string(number) + " has " + std::to_string(layout.size / 4) + " words");
@@ -603,7 +616,7 @@ private:
 				if (ofName != kVectors.end()) {
 					const NamedVector *vector = &*ofName;
 					const auto deep = std::ranges::find(layout.vectors, vector->offset, &std::pair<std::uint32_t, bool>::first)->second;
-					if (items.size() != 2 || record.vectors.contains(vector->offset) || items[1].kind != Item::Kind::List) {
+					if (items.size() != 2 || !given.insert(vector->offset).second || items[1].kind != Item::Kind::List) {
 						messages_.error(items[0].place, std::string(vector->word) + " [...], once");
 						continue;
 					}
@@ -620,13 +633,13 @@ private:
 					} else {
 						made.words = words(*vector, items[1]);
 					}
-					record.vectors.emplace(vector->offset, std::move(made));
+					record.vectors[vector->offset] = std::move(made);
 					continue;
 				}
 				if (items.size() == 3 && items[0].is("at")) {
 					const auto place = this->number(items[1]);
 					const auto found = place ? std::ranges::find(layout.vectors, *place, &std::pair<std::uint32_t, bool>::first) : layout.vectors.end();
-					if (found == layout.vectors.end() || record.vectors.contains(*place) || items[2].kind != Item::Kind::List || vectorNamed(number, *place) != nullptr) {
+					if (found == layout.vectors.end() || !given.insert(*place).second || items[2].kind != Item::Kind::List || vectorNamed(number, *place) != nullptr) {
 						messages_.error(items[1].place, "at the place of one of the record's vectors without a name, once, and its words in [ ]");
 						continue;
 					}
@@ -643,10 +656,22 @@ private:
 					} else {
 						vector.words = words(items[2]);
 					}
-					record.vectors.emplace(*place, std::move(vector));
+					record.vectors[*place] = std::move(vector);
 					continue;
 				}
 				messages_.error(part.place, "words [...], or at PLACE [...]");
+			}
+			if (!wordsGiven) {
+				// Like another: a field's line sets its word.
+				for (const auto &[place, value] : named) {
+					if (place < record.words.size()) {
+						record.words[place] = value;
+					}
+				}
+				named.clear();
+				if (!like) {
+					messages_.error(form.place, "a record has its words");
+				}
 			}
 			// A _ takes its field's line, and a field's line needs its _.
 			for (const std::size_t blank : blanks) {

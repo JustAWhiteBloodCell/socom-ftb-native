@@ -476,7 +476,15 @@ public:
 			if (items.size() == 2 && items[0].is("head")) {
 				out.head = words(items[1], kHead / 4);
 			} else if (items.size() == 2 && items[0].is("character") && items[1].kind == Item::Kind::Block) {
-				out.characters.push_back(character(items[1]));
+				out.characters.push_back(character(items[1], nullptr));
+			} else if (items.size() == 4 && items[0].is("character") && items[1].is("like") && items[2].kind == Item::Kind::Record && items[3].kind == Item::Kind::Block) {
+				// One like an earlier character, @0 the first, with what the lines given change.
+				if (items[2].number >= out.characters.size()) {
+					messages_.error(items[2].place, "like a character that comes before it, from @0");
+					continue;
+				}
+				const Character base = out.characters[items[2].number];
+				out.characters.push_back(character(items[3], &base));
 			} else if (items.size() == 2 && items[0].is("gear")) {
 				out.gear.push_back(words(items[1], kGear / 4));
 			} else if (items.size() == 2 && items[0].is("record")) {
@@ -507,8 +515,10 @@ public:
 	}
 
 private:
-	Character character(const Item &block) {
-		Character out;
+	Character character(const Item &block, const Character *like) {
+		Character out = like != nullptr ? *like : Character{};
+		bool wordsGiven = false;
+		std::set<std::uint32_t> given;  // vectors
 		std::set<std::size_t> blanks;
 		std::map<std::size_t, std::uint32_t> own;  // by word
 		const auto line = [&](const Item &at, std::uint32_t field, std::optional<std::uint32_t> value) {
@@ -518,7 +528,8 @@ private:
 		};
 		for (const Form &part : block.forms) {
 			const auto &items = part.items;
-			if (items.size() == 2 && items[0].is("words")) {
+			if (items.size() == 2 && items[0].is("words") && !wordsGiven) {
+				wordsGiven = true;
 				out.words = blanked(items[1], blanks);
 			} else if (items.size() == 2 && (items[0].is("name") || items[0].is("model"))) {
 				line(items[0], items[0].is("name") ? kName : kModel, hash(items[1]));
@@ -526,7 +537,7 @@ private:
 				line(items[0], kConcealment, real(items[1]));
 			} else if (items.size() >= 2 && (items[0].is("team") || items[0].is("gear") || items[0].is("textures")) && items[1].kind == Item::Kind::List) {
 				const std::uint32_t field = items[0].is("team") ? kTeam : items[0].is("gear") ? kGearNumbers : kTextures;
-				if (out.vectors.contains(field)) {
+				if (!given.insert(field).second) {
 					messages_.error(items[0].place, items[0].text + " twice");
 					continue;
 				}
@@ -548,7 +559,7 @@ private:
 				}
 				vector.room = room(items, 2);
 				out.vectors[field] = std::move(vector);
-			} else if (items.size() >= 2 && items[0].is("carries") && items[1].kind == Item::Kind::List) {
+			} else if (items.size() >= 2 && items[0].is("carries") && items[1].kind == Item::Kind::List && given.insert(kWeapons).second) {
 				CharVector vector;
 				for (const auto &element : items[1].elements) {
 					for (const Item &item : element) {
@@ -559,12 +570,13 @@ private:
 				out.vectors[kWeapons] = std::move(vector);
 			} else if (items.size() >= 3 && items[0].is("at") && items[2].kind == Item::Kind::List) {
 				const auto field = number(items[1]);
-				if (!field || !std::ranges::contains(kVectors, *field) || *field == kWeapons || out.vectors.contains(*field)) {
+				if (!field || !std::ranges::contains(kVectors, *field) || *field == kWeapons || !given.insert(*field).second) {
 					messages_.error(items[1].place, "at the place of one of a character's vectors, once; its weapons are carries");
 					continue;
 				}
 				out.vectors[*field] = {words(items[2]), room(items, 3)};
-			} else if (items.size() >= 2 && items[0].is("items") && items[1].kind == Item::Kind::List) {
+			} else if (items.size() >= 2 && items[0].is("items") && items[1].kind == Item::Kind::List && given.insert(kItems).second) {
+				out.items.clear();
 				for (const auto &element : items[1].elements) {
 					if (element.size() != 1) {
 						messages_.error(items[1].place, "items: [[5 words], ...]");
@@ -575,6 +587,18 @@ private:
 				out.itemsRoom = room(items, 2);
 			} else {
 				messages_.error(part.place, "words, name, model, concealment, textures, team, carries, gear, at PLACE, or items");
+			}
+		}
+		if (!wordsGiven) {
+			// Like another: a line sets its word.
+			for (const auto &[place, value] : own) {
+				if (place < out.words.size()) {
+					out.words[place] = value;
+				}
+			}
+			own.clear();
+			if (like == nullptr) {
+				messages_.error(block.place, "a character has its words");
 			}
 		}
 		// A _ takes its line, and a line needs its _.

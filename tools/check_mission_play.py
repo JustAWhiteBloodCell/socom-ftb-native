@@ -4,7 +4,9 @@
 The mission language end to end, on the player's disc: `socom_mission decompile` writes the sources of FOLDER (MOUNTAIN_SP
 without it) into a directory of its own, the player's start is moved 20 to the side in its insertion script's source
 (`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
-must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. BUILD is the
+must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
+mission grows: a task like its first and an objective like its first that needs it, in the source of its MSNd, which
+must play too. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
 """
 import os
@@ -59,15 +61,31 @@ def main():
         edited = path.with_name("moved.mission")
         edited.write_text(text[:found.start(1)] + moved + text[found.end(1):])
 
+        missions = sorted(sources.glob("SP-*.MSNd.mission"))
+        if not missions:
+            sys.exit(f"{folder} has no mission")
+        mission = missions[0].read_text()
+        tasks, objectives = mission.find("\ntasks {\n"), mission.find("\nobjectives {\n")
+        count = mission[tasks:mission.find("\n}\n", tasks)].count("\n\ttask {")
+        grown = missions[0].with_name("grown.mission")
+        mission = mission[:mission.find("\n}\n", tasks) + 1] + "\ttask like @0 {\n\t}\n" + mission[mission.find("\n}\n", tasks) + 1:]
+        end = mission.find("\n}\n", objectives) + 1
+        grown.write_text(mission[:end] + f"\tobjective like @0 {{\n\t\tneeds [[{count}]]\n\t}}\n" + mission[end:])
+
         disc = run([build / "socom_play", image, folder, "--no-overrides", *STEPS], at, env)
         same = run([build / "socom_mission", "play", image, path, *STEPS], at, env)
         there = run([build / "socom_mission", "play", image, edited, *STEPS], at, env)
+        larger = run([build / "socom_mission", "play", image, grown, *STEPS], at, env)
         print(f"{path.name}: the disc's start at {disc[0]:.2f}, the unchanged source's {same[0]:.2f}, the moved one's {there[0]:.2f}")
         failures = []
         if same != disc:
             failures.append(f"the unchanged source plays elsewhere: {same} for {disc}")
         if abs(there[0] - disc[0] - MOVED) > 0.01 or there[1:] != disc[1:]:
             failures.append(f"the moved source does not stand {MOVED} to the side: {there} for {disc}")
+        if larger != disc:
+            failures.append(f"the grown mission plays elsewhere: {larger} for {disc}")
+        else:
+            print(f"{grown.name}: task {count} and an objective that needs it added, and played")
         for failure in failures:
             print("FAIL", failure)
         return 1 if failures else 0
