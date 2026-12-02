@@ -15,7 +15,8 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 |---|---|---|
 | `disc` | Random-access sectors from an ISO or CSO | nothing |
 | `vfs` | ISO9660 and game archives as one file tree | `disc` |
-| `overrides` | Files of the player's in place of the disc's ([design](design/overrides.md)) | `vfs`, `cache` (its hash), `user` |
+| `overrides` | Files of the player's in place of the disc's ([design](design/overrides.md)) | `vfs`, `cache` (its hash), `user`, `formats` (ZDBs and what reads their entries) |
+| `dsl` | The language of missions: its words, forms, names and messages ([design](design/mission-dsl.md)) | `formats` (hashes of names) |
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `user` | Where a system keeps caches and what players made | nothing |
 | `launcher` | The choices before playing: settings, image, what is run | `vfs` |
