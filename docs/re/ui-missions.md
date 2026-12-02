@@ -93,6 +93,7 @@ not lit, nothing behind anything, half a turn about y so that its front faces th
 | By slot, its middle and size: primary (93.2, 100.5) 10, secondary (261.0, 100.5) 12.5, first attachment of the primary (32.0, 161.7) 20, second (137.3, 166.0) 15, equipment (417.5, 80.5) 10, (417.5, 120.5) 12.5 and (417.5, 160.6) 15 | one-off, the player's items |
 | The secondary's attachment (the teammate's light suppressor on the HK5) at (262.0, 160.6), 20, not turned | one-off |
 | **They are the items' and not the slots'**: in the teammate's armory the M4A1 is turned as equipment is, the HK5 is at (271.0, 100.5) with 10, and the equipment's sizes are 15, 15 and 10 | one-off, the teammate's of the first mission (`.harness/secatt.py`); where an item's own view is kept not known |
+| Where they come from is in no word of the WEAP records (no float or integer in proportion to the sizes of 12 items), and the middles are kept in RAM as no float while the page is open, so they are worked out each time; that the sizes (10, 12.5, 15, 20) are chosen by how large a model is is a guess | static, and one search of RAM |
 | They are the slot's, not the item's: Extra Ammo put in the first place of equipment was drawn as the medkit before it | one-off |
 | The first two places of equipment are turned 20 degrees about y and tilted 20 about x (rows 0.940 0 -0.342, -0.117 -0.940 -0.321, 0.321 -0.342 0.883 times the size); the others face ahead | one-off |
 | The primary is drawn with its attachments on it, at their points | one-off |
