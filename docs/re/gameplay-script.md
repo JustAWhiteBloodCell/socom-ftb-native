@@ -98,6 +98,9 @@ every frame, end; 0 for none). Any name can be checked by hashing. All 172 names
 | 14 | OBJECT_ACTIVE_STATE | Operand: an object of the animation in the high half (below; F9 and FA are the animation itself), in the low half 0 to hide it and 1 to show it | confirmed for one object |
 | 37, 38 | CALL_SEQUENCE, STOP_SEQUENCE | Operand: a symbol that names a block of the same animation: 2,008 of 2,011 calls and all 129 stops | confirmed for calls by the checker, the 3 exceptions are unexplained |
 | 63 | VALVE | Operands: a symbol, a value, a kind (below) | confirmed |
+| 03 | FALSE | No operands; a condition, by its name | name one-off; that it is never true, likely by its name |
+
+Others among the most used, by the name in the game's table (read from RAM in a state of the first mission and matched to the disc's strings by CRC-32, one-off), with how many uses: 1E PARTICLE_SOURCE (7,000 or so, 58 to 82 operands), 21 SOUND (9,653, [sound-list.md](sound-list.md)), 18 OBJECT_MOTION (848), 3C MESSAGE (1,508), 24 BLUR3D (756), 26 IRIS_EFFECT, 27 SCALE_COLOR, 40 FIRE_WEAPON (610). What their operands are is not known but where a document says it.
 
 WAIT ends at the first frame in which the time is up, within a frame either way (confirmed):
 

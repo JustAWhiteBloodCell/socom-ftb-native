@@ -257,6 +257,13 @@ void scriptWords() {
 		{0x32, 2, {0x02000204, 0x100, 0, 0}, std::nullopt},
 		{0x32, 2, {0x01000000, 0, 0, 0}, std::nullopt},
 		{0x12, 2, {0x0A00, 0}, std::vector<Command>{valve(2, 4, 0x206)}},
+		{0x8E, 0, {0, 0x000B0002, f(0.5F), 0x00010001, 0xFFFFFFFF}, std::nullopt},
+		{0x04, 2, {0}, std::vector<Command>{{0x8E, 0, {0, 0x00020007, 4, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt}, {0x92, 0, {0, 0, 0, 0x1234, 0, 0x00020001, 0xFFFFFFFF, 0x100}, std::nullopt},
+											{0x87, 0, {0, 0x16, 0x00000001, 0xFFFFFFFF}, std::nullopt}, {0x88, 0, {0, 0, 0, 0xFFFF0000, 0xFFFFFFFF, 0x00020001, 0xFFFFFFFF}, std::nullopt},
+											{0x03, 2, {}, std::nullopt}}},
+		{0x07, 2, {0}, std::nullopt},
+		{0x97, 0, {0, 2, 0x00010001, 0xFFFFFFFF, 0, 0, 0, 0}, std::nullopt},
+		{0x97, 0, {0, 3, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -270,7 +277,9 @@ void scriptWords() {
 	for (const std::string_view line : {"\t\tset alpha = 5\n", "\t\tset own beta += 1\n", "\t\tset alpha |= gamma\n", "\t\t\talpha == 3\n\t\t\tor\n\t\t\tnot\n\t\t\tbeta != gamma\n\t\t\tchance 0.25\n",
 										"\t\twait 1.5s\n", "\t\twait 10f\n", "\t\twait 2s form 10\n", "\t\twait 2s plus up to 3s copy 0x00000007\n", "\t\tshow this\n",
 										"\t\tcall sequence beta\n", "\t\tstop sequence beta\n", "\t\tstop this\n", "\t\tcall gamma and wait bits 0x000004 with [0x00000100 0x00000000 0x00000000]\n",
-										"\t\tcall beta\n", "\t\twait until every 10f {\n\t\t\tgamma <= 4\n"}) {
+										"\t\tcall beta\n", "\t\twait until every 10f {\n\t\t\tgamma <= 4\n", "\t\tset param 2 of beta = 0.5\n",
+										"\t\t\tparam 7 of self == 4\n\t\t\tgamma in region 0x00001234\n\t\t\talpha in state 0x16\n\t\t\tself sees gamma\n\t\t\tfalse\n",
+										"\t\thold beta\n", "\t\trelease self words 4\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;

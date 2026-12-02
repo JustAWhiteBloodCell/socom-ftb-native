@@ -37,6 +37,13 @@ constexpr std::uint32_t kCallWaits = 0x200;
 constexpr std::array<std::pair<std::uint32_t, std::string_view>, 7> kCompares{{{1, "!="}, {2, "=="}, {3, ">"}, {4, "<"}, {5, ">="}, {6, "<="}, {8, "has"}}};
 constexpr std::array<std::pair<std::uint32_t, std::string_view>, 5> kChanges{{{0xB, "="}, {0xC, "+="}, {0xD, "-="}, {0xE, "*="}, {0xF, "|="}}};
 constexpr std::uint32_t kNumber = 0x02, kOwn = 0x03, kVariable = 0x1A;
+// AI commands with words of their own (docs/re/gameplay-ai.md): their operands name a character by a target of two words, a
+// symbol of the script in the high half of the first with 1 in the low, or FFFF0000 for whom the script runs for, then FFFFFFFF,
+// which the game writes over.
+constexpr std::uint16_t kFalse = 0x03, kInState = 0x87, kInView = 0x88, kParam = 0x8E, kInRegion = 0x92, kSignal = 0x97;
+constexpr std::uint32_t kBySymbol = 1, kSelf = 0xFFFF0000, kFound = 0xFFFFFFFF, kRegionTail = 0x100;
+// SIGNAL: 2 holds someone from what they do of their own, 3 lets them go; words beyond the target are zeros, 8 in most.
+constexpr std::uint32_t kHold = 2, kRelease = 3, kSignalWords = 8;
 // EXPRESSION's joins.
 constexpr std::array<std::pair<std::uint32_t, std::string_view>, 3> kJoins{{{1, "not"}, {2, "and"}, {3, "or"}}};
 constexpr std::uint32_t kObjectsAt = 0x44, kObjectCount = 0x3A, kObjectSize = 8;
@@ -174,11 +181,78 @@ private:
 	// A symbol of the script by its number there.
 	std::optional<std::string> symbolName(std::uint32_t number) const { return number < own_.size() ? std::optional(name(own_[number])) : std::nullopt; }
 
+	// A target of two words, as its name or self.
+	std::optional<std::string> target(std::uint32_t first, std::uint32_t second) const {
+		if (second != kFound) {
+			return std::nullopt;
+		}
+		if (first == kSelf) {
+			return "self";
+		}
+		return (first & 0xFFFF) == kBySymbol ? symbolName(first >> 16) : std::nullopt;
+	}
+
+	// A value as a whole number where it is small, else as a float, where it reads back the same.
+	static std::optional<std::string> amount(std::uint32_t value) {
+		if (value < 0x800000) {
+			return std::to_string(value);
+		}
+		const auto real = shortest(value);
+		return real ? std::optional(real->contains('.') ? *real : *real + ".0") : std::nullopt;
+	}
+
+	// The AI commands with words, of flags 0.
+	std::optional<std::string> aiWords(const Command &command) const {
+		const auto &w = command.words;
+		if (command.flags != 0 || command.conditions) {
+			return std::nullopt;
+		}
+		switch (command.number) {
+		case kParam: {
+			if (w.size() != 5 || w[0] != 0) {
+				return std::nullopt;
+			}
+			const auto who = target(w[3], w[4]);
+			const std::uint32_t how = w[1] >> 16, which = w[1] & 0xFFFF;
+			const auto compare = wordOf(kCompares, how), change = wordOf(kChanges, how);
+			const auto value = amount(w[2]);
+			if (!who || !value || (!compare && !change)) {
+				return std::nullopt;
+			}
+			return std::string(change ? "set " : "") + "param " + std::to_string(which) + " of " + *who + " " + std::string(compare ? *compare : *change) + " " + *value;
+		}
+		case kSignal: {
+			if (w.size() < 4 || w[0] != 0 || (w[1] != kHold && w[1] != kRelease) || std::any_of(w.begin() + 4, w.end(), [](std::uint32_t x) { return x != 0; })) {
+				return std::nullopt;
+			}
+			const auto who = target(w[2], w[3]);
+			return who ? std::optional(std::string(w[1] == kHold ? "hold " : "release ") + *who + (w.size() != kSignalWords ? " words " + std::to_string(w.size()) : "")) : std::nullopt;
+		}
+		case kInRegion: {
+			const auto who = w.size() == 8 && w[0] == 0 && w[1] == 0 && w[2] == 0 && w[4] == 0 && w[7] == kRegionTail ? target(w[5], w[6]) : std::nullopt;
+			return who ? std::optional(*who + " in region 0x" + hex(w[3], 8)) : std::nullopt;
+		}
+		case kInState: {
+			const auto who = w.size() == 4 && w[0] == 0 ? target(w[2], w[3]) : std::nullopt;
+			return who ? std::optional(*who + " in state 0x" + hex(w[1], 2)) : std::nullopt;
+		}
+		case kInView: {
+			const auto viewer = w.size() == 7 && w[0] == 0 && w[1] == 0 && w[2] == 0 ? target(w[3], w[4]) : std::nullopt, seen = viewer ? target(w[5], w[6]) : std::nullopt;
+			return seen ? std::optional(*viewer + " sees " + *seen) : std::nullopt;
+		}
+		default: return std::nullopt;
+		}
+	}
+
 	// The words of a command whose words are of a form the spec knows, or nothing.
 	std::optional<std::string> words(const Command &command) const {
 		const auto &w = command.words;
 		const bool plain = command.flags == kStructure && !command.conditions;
+		if (const auto ai = aiWords(command)) {
+			return ai;
+		}
 		switch (command.number) {
+		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
 		case kValve: {
 			if (!plain || w.size() != 3 || (w[2] >> 16) != 0) {
 				return std::nullopt;
@@ -667,8 +741,78 @@ private:
 		out.push_back({kCallScript, kStructure, {first, with[0], with[1], with[2]}, std::nullopt});
 	}
 
+	// A target: a symbol of the script, or self.
+	std::array<std::uint32_t, 2> target(const Item &item) {
+		if (item.is("self")) {
+			return {kSelf, kFound};
+		}
+		return {symbolNumber(item) << 16 | kBySymbol, kFound};
+	}
+
+	// A whole number, or a float with a point.
+	std::uint32_t amount(const Item &item) {
+		if (item.kind == Item::Kind::Number && item.text.contains('.')) {
+			float value = 0;
+			const auto [stop, error] = std::from_chars(item.text.data(), item.text.data() + item.text.size(), value);
+			if (error != std::errc{} || stop != item.text.data() + item.text.size()) {
+				messages_.error(item.place, "a number, as 4 or 0.5");
+			}
+			return std::bit_cast<std::uint32_t>(value);
+		}
+		return number(item).value_or(0);
+	}
+
+	// [set] param N of WHO OP VALUE, hold WHO, release WHO, WHO in region R, WHO in state S, WHO sees WHO; false if none of them.
+	bool aiWorded(const std::vector<Item> &items, std::vector<Command> &out) {
+		const bool change = items[0].is("set") && items.size() > 1 && items[1].is("param");
+		const std::size_t at = change ? 1 : 0;
+		if (items[at].is("param")) {
+			const auto how = items.size() == at + 6 && items[at + 2].is("of") ? (change ? valueOf(kChanges, items[at + 4].text) : valueOf(kCompares, items[at + 4].text)) : std::nullopt;
+			if (!how) {
+				messages_.error(items[0].place, "param N of WHO == VALUE, or set param N of WHO = VALUE");
+				return true;
+			}
+			const auto who = target(items[at + 3]);
+			out.push_back({kParam, 0, {0, *how << 16 | number(items[at + 1], 0xFFFF).value_or(0), amount(items[at + 5]), who[0], who[1]}, std::nullopt});
+			return true;
+		}
+		if ((items[0].is("hold") || items[0].is("release")) && (items.size() == 2 || (items.size() == 4 && items[2].is("words")))) {
+			const auto who = target(items[1]);
+			const std::uint32_t count = items.size() == 4 ? number(items[3], 64).value_or(kSignalWords) : kSignalWords;
+			Command command{kSignal, 0, {0, items[0].is("hold") ? kHold : kRelease, who[0], who[1]}, std::nullopt};
+			if (count < 4) {
+				messages_.error(items[0].place, "words: 4 at least");
+			}
+			command.words.resize(std::max<std::size_t>(count, 4), 0);
+			out.push_back(std::move(command));
+			return true;
+		}
+		if (items.size() == 4 && items[1].is("in") && (items[2].is("region") || items[2].is("state"))) {
+			const auto who = target(items[0]);
+			if (items[2].is("region")) {
+				out.push_back({kInRegion, 0, {0, 0, 0, number(items[3]).value_or(0), 0, who[0], who[1], kRegionTail}, std::nullopt});
+			} else {
+				out.push_back({kInState, 0, {0, number(items[3]).value_or(0), who[0], who[1]}, std::nullopt});
+			}
+			return true;
+		}
+		if (items.size() == 3 && items[1].is("sees")) {
+			const auto viewer = target(items[0]), seen = target(items[2]);
+			out.push_back({kInView, 0, {0, 0, 0, viewer[0], viewer[1], seen[0], seen[1]}, std::nullopt});
+			return true;
+		}
+		if (items.size() == 1 && items[0].is("false")) {
+			out.push_back({kFalse, kStructure, {}, std::nullopt});
+			return true;
+		}
+		return false;
+	}
+
 	// The commands with words of their own; false if the line is none of them.
 	bool worded(const std::vector<Item> &items, std::vector<Command> &out) {
+		if (aiWorded(items, out)) {
+			return true;
+		}
 		const std::string_view first = items[0].kind == Item::Kind::Word ? std::string_view(items[0].text) : std::string_view();
 		if (first == "set" || (items.size() >= 3 && (items[1].kind == Item::Kind::Symbol || items[1].is("has") || items[0].is("own")) && first != "op")) {
 			valve(items, out);
