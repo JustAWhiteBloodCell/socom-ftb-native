@@ -29,6 +29,8 @@ struct Choice {
 	std::uint32_t text = 0;  // what it is called
 	std::uint32_t cost = 0;
 	std::uint32_t count = 0;  // of magazines, or of pieces; none of attachments
+	std::uint32_t title = 0, about = 0;  // of more info, or 0
+	std::uint8_t modes = 0;              // of firing
 };
 // Of a name. None if there is no such thing.
 [[nodiscard]] std::optional<Choice> choiceOf(const assets::Armory &armory, std::uint32_t name);

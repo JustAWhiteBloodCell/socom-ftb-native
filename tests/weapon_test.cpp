@@ -4,7 +4,9 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <string_view>
 
+#include "formats/names.h"
 #include "formats/weapon.h"
 
 using namespace socom;
@@ -78,6 +80,10 @@ Bytes make() {
 	put(out, kWeapon + 0x194, kWeapon);
 	put(out, kWeapon + 0x1A4, 0xCCu);
 	put(out, kWeapon + 0x198, 0xEEu);
+	// The keys of more info: a name at 0C, and none at 4C.
+	for (std::size_t i = 0; const char c : std::string_view("_1_TITLE_UI_MSG")) {
+		out[kWeapon + 0x0C + i++] = static_cast<std::byte>(c);
+	}
 	put(out, kWeapon + 0x19C, kParameters);
 	put(out, kWeapon + 0x1D8, 0.25f);
 	put(out, kParameters, kParameters);
@@ -109,6 +115,7 @@ void testGood() {
 	check(read->weapons.size() == 1, "one weapon");
 	const formats::Firearm &w = read->weapons.front();
 	check(w.name == 0xAA && w.sort == 0xCC && w.ammunition == 1 && close(w.damage, 2.5f) && w.magazines == 10 && w.rounds == 31 && w.text == 0xEE, "what it takes");
+	check(w.title == formats::nameHash("_1_TITLE_UI_MSG") && w.about == 0, "the keys of more info");
 	check(w.modes == (formats::kSingle | formats::kBurst) && close(w.interval, 0.074f), "how it fires");
 	check(close(w.farthest, 800) && close(w.effective, 450) && close(w.lock, 400) && close(w.settle, 0.25f), "how far");
 	check(close(w.cones[0].base, 6) && close(w.cones[0].most, 14) && close(w.cones[0].recovery, 10) && close(w.cones[0].kick, 0.6f), "standing");

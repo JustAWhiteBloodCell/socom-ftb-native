@@ -89,6 +89,7 @@ public:
 		assets::Loadout loadout;
 		std::optional<std::size_t> chosen;
 		bool changing = false;
+		std::optional<std::size_t> help;  // the place whose more info is shown
 		bool operator==(const Shown &) const = default;
 	};
 	[[nodiscard]] std::optional<Shown> shown() const;
@@ -164,6 +165,7 @@ private:
 	std::set<std::uint32_t> bought_;
 	std::uint8_t strikes_ = Campaign{}.strikes;
 	std::uint8_t drops_ = Campaign{}.drops;
+	std::optional<std::size_t> help_;  // the place of the item whose more info the armory shows
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::int32_t influence_ = 0;
 	std::optional<std::uint32_t> earned_;  // of equity, in the last mission

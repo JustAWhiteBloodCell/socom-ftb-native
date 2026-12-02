@@ -689,7 +689,7 @@ std::optional<MenuProgram::Shown> MenuProgram::shown() const {
 	if (mission == nullptr || has == nullptr) {
 		return std::nullopt;
 	}
-	return Shown{mission->mission, *has, placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx"))), scripts_.variable(formats::nameHash("ArmoryAvailable")) == 0};
+	return Shown{mission->mission, *has, placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx"))), scripts_.variable(formats::nameHash("ArmoryAvailable")) == 0, help_};
 }
 
 bool MenuProgram::callArmory(std::string_view command, std::string_view argument) {
@@ -697,6 +697,23 @@ bool MenuProgram::callArmory(std::string_view command, std::string_view argument
 	constexpr std::uint32_t kPlayer = 1;
 	const formats::MissionCard *mission = card();
 	const std::uint32_t who = scripts_.variable(formats::nameHash("UiCharSet"));
+	// The movie puts an item's model on the node of more info, and back on its own, docs/re/ui-missions.md.
+	// It names the call with its words in one, or apart.
+	constexpr std::string_view kAttach = "armory_Attach3DNode";
+	if (command.starts_with(kAttach) && (command.size() == kAttach.size() || command[kAttach.size()] == ' ')) {
+		if (command.size() > kAttach.size()) {
+			argument = command.substr(kAttach.size() + 1);
+		}
+		const std::size_t space = argument.find(' ');
+		const auto place = placeOf(number(argument.substr(0, space)).value_or(0));
+		const std::string_view node = space == std::string_view::npos ? std::string_view{} : argument.substr(space + 1);
+		if (node == "3DNodeHelp") {
+			help_ = place;
+		} else if (place && help_ == place) {
+			help_.reset();
+		}
+		return true;
+	}
 	if (command == "armory_UpdateArmory" && changeStrikes(who)) {
 		return true;
 	}

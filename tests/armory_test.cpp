@@ -179,6 +179,13 @@ void testBuying() {
 	check(armoryText("primaryWeaponName") == "RIFLE" && program.items().empty(), "reset");
 	go(1, 1, 1);
 	check(armoryText("primaryWeaponName") == "DEAR" && armoryText("primCost").empty(), "what was bought costs nothing");
+	// The node of more info: an item goes to it, and back to its own; the words come in one, or apart.
+	check(program.shown() && !program.shown()->help, "no more info");
+	const auto undone = program.undone().size();
+	program.call("armory_Attach3DNode", "2 3DNodeHelp");
+	check(program.shown()->help == 1, "the secondary's more info");
+	program.call("armory_Attach3DNode 2 3DNodeSec", "");
+	check(!program.shown()->help && program.undone().size() == undone, "and back, nothing left undone");
 	program.resume(kept);
 	check(program.items().empty() && program.campaign().bought == kept.bought, "the next time");
 	// Strikes, which cost and give back at once.
@@ -313,6 +320,34 @@ void testSoldier() {
 	check(near(at[0], 6) && near(at[1], 2) && near(at[2], 3), "half by each of two bones");
 	v.bones[0] = 9;
 	check(near(TeamSoldier::skinned(v, {formats::node::kIdentity})[0], 0.5f), "not by a bone that is not there");
+}
+
+// More info: the record's sort and name and its description, whether it is the player's, and how it fires; the node it is shown on.
+void testMoreInfo() {
+	assets::Armory armory = stock();
+	armory.firearms.weapons[0].title = 0xC1;
+	armory.firearms.weapons[0].about = 0xC2;
+	armory.firearms.weapons[0].modes = formats::kSingle | formats::kAutomatic;
+	const auto texts = formats::Texts::parse(built::texts({{0xA0 + kRifle, "RIFLE"}, {0xA0 + kDear, "DEAR"}, {0xC1, "ASSAULT: RIFLE"}, {0xC2, "IT SHOOTS"}, {0x04BFA39A, "Auto"},
+															{0x23094FAC, "Locked"}, {0x2EE2B10F, "Available"}, {0x53E23BB6, "Single"}}));
+	if (!texts) {
+		return check(false, "texts");
+	}
+	const auto shown = [&](std::uint32_t primary, std::size_t now) {
+		assets::Loadout has = given();
+		has.items[0] = primary;
+		std::map<std::string, std::string> out;
+		for (const auto &[name, value] : apps::shownOf(armory, *texts, has, {}, 0, now)) {
+			out[name] = ui::toText(value);
+		}
+		return out;
+	};
+	auto rifle = shown(kRifle, 0);
+	check(rifle["armory_currentItemName"] == "ASSAULT: RIFLE" && rifle["armory_currentItemDesc"] == "IT SHOOTS" && rifle["armory_currentItemStatus"] == "Available" &&
+			  rifle["armory_currentItemFireModes"] == "Single, Auto",
+		  "of a weapon");
+	auto dear = shown(kDear, 0);
+	check(dear["armory_currentItemName"] == "DEAR" && dear["armory_currentItemDesc"].empty() && dear["armory_currentItemStatus"] == "Locked", "without keys, and not bought");
 }
 
 int main() {

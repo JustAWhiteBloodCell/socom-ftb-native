@@ -17,6 +17,15 @@ std::optional<SlotView> slotView(std::size_t place) {
 	return place < kViews.size() ? kViews[place] : std::nullopt;
 }
 
+std::optional<SlotView> helpView(std::size_t place) {
+	constexpr std::array<std::optional<float>, 3> kAcross{357.2f, 347.0f, 357.0f};  // the middle, by place
+	auto view = place < kAcross.size() && kAcross[place] ? slotView(place) : std::nullopt;
+	if (view) {
+		view->middle = {*kAcross[place], 108.1f};
+	}
+	return view;
+}
+
 void flatten(const Drawable &drawable, const assets::Asset &asset, const formats::node::Matrix &place, const SlotView &view, float turn,
 			 std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
 	constexpr float kAcross = 240, kDown = 136;  // half the screen in pixels
@@ -84,6 +93,25 @@ void ArmoryModels::load(assets::Library &library, const std::string &level, cons
 			}
 		}
 	}
+}
+
+Screen::Models ArmoryModels::drawHelp(std::size_t place, double now) {
+	constexpr double kTurn = 1;  // radians a second
+	if (spun_ != place) {
+		spun_ = place;
+		since_ = now;
+	}
+	Screen::Models out;
+	const auto view = helpView(place);
+	if (place >= pieces_.size() || !view) {
+		return out;
+	}
+	for (const Piece &piece : pieces_[place]) {
+		if (piece.drawable) {
+			flatten(*piece.drawable, piece.asset, piece.place, *view, static_cast<float>(-kTurn * (now - since_)), out.vertices, out.indices, out.batches);
+		}
+	}
+	return out;
 }
 
 Screen::Models ArmoryModels::draw(std::optional<std::size_t> chosen, double now) {

@@ -108,15 +108,16 @@ assets::Loadout changed(const assets::Armory &armory, const assets::Loadout &loa
 
 std::optional<Choice> choiceOf(const assets::Armory &armory, std::uint32_t name) {
 	if (const formats::Firearm *one = thing(armory, name)) {
-		return Choice{one->text, one->cost, one->magazines};
+		return Choice{one->text, one->cost, one->magazines, one->title, one->about, one->modes};
 	}
 	const auto extra = std::ranges::find(armory.firearms.attachments, name, &formats::Attachment::name);
-	return extra == armory.firearms.attachments.end() ? std::nullopt : std::optional(Choice{extra->text, extra->cost, 0});
+	return extra == armory.firearms.attachments.end() ? std::nullopt : std::optional(Choice{extra->text, extra->cost, 0, 0, 0, 0});
 }
 
 std::vector<std::pair<std::string, ui::Value>> shownOf(const assets::Armory &armory, const formats::Texts &texts, const assets::Loadout &has,
 													  const std::set<std::uint32_t> &bought, std::uint32_t equity, std::optional<std::size_t> now) {
-	constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
+	constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94, kAvailable = 0x2EE2B10F;
+	constexpr std::array<std::pair<std::uint8_t, std::uint32_t>, 3> kModes{{{formats::kSingle, 0x53E23BB6}, {formats::kBurst, 0xDEC14B54}, {formats::kAutomatic, 0x04BFA39A}}};
 	struct Shown {
 		std::string_view name, cost, status, count;
 	};
@@ -139,8 +140,18 @@ std::vector<std::pair<std::string, ui::Value>> shownOf(const assets::Armory &arm
 		}
 		if (now == i) {
 			put("armory_currentItemCost", static_cast<double>(cost));
-			put("armory_currentItemName", choice ? textOf(choice->text) : std::string{});
+			// More info has its sort and name, where the record has them, docs/re/ui-missions.md.
+			put("armory_currentItemName", choice ? textOf(choice->title != 0 ? choice->title : choice->text) : std::string{});
 			put("armory_currentItemCostHelp", costs);
+			put("armory_currentItemDesc", choice && choice->about != 0 ? textOf(choice->about) : std::string{});
+			put("armory_currentItemStatus", choice ? textOf(cost == 0 ? kAvailable : kLocked) : std::string{});
+			std::string modes;
+			for (const auto &[mode, text] : kModes) {
+				if (choice && (choice->modes & mode) != 0) {
+					modes += (modes.empty() ? "" : ", ") + textOf(text);
+				}
+			}
+			put("armory_currentItemFireModes", modes);
 		}
 	}
 	return out;

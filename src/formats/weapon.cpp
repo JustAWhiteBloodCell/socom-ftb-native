@@ -5,6 +5,8 @@
 #include <map>
 #include <string>
 
+#include "formats/names.h"
+
 namespace socom::formats {
 
 namespace {
@@ -104,6 +106,21 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 		Firearm weapon;
 		weapon.name = le32(entry, at + kName);
 		weapon.text = le32(entry, at + 0x198);
+		// Key names in the record, which the table has by their CRC-32. docs/re/weapons.md
+		const auto key = [&](std::size_t from) -> std::uint32_t {
+			constexpr std::size_t kLongest = 64;
+			std::string name;
+			for (std::size_t i = 0; i < kLongest; ++i) {
+				const auto c = static_cast<char>(entry[at + from + i]);
+				if (c == '\0') {
+					return name.empty() ? 0 : nameHash(name);
+				}
+				name += c;
+			}
+			return 0;
+		};
+		weapon.title = key(0x0C);
+		weapon.about = key(0x4C);
 		weapon.cost = le32(entry, at + kCost);
 		weapon.influence = le32(entry, at + kInfluence);
 		weapon.sort = le32(entry, at + 0x1A4);

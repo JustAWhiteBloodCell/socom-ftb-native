@@ -19,6 +19,8 @@ struct SlotView {
 };
 // None for the place of the secondary's attachment, which was not seen.
 [[nodiscard]] std::optional<SlotView> slotView(std::size_t place);
+// The same on the page of more info, where only that item is drawn. None where that was not seen.
+[[nodiscard]] std::optional<SlotView> helpView(std::size_t place);
 
 // Adds the triangles of a model's piece in a slot, in the screen's clip coordinates, turned about y by so much, with its batches.
 // What faces away is left out, as nothing is behind anything else there. Not lit.
@@ -33,6 +35,8 @@ public:
 	[[nodiscard]] bool of(const std::string &level, const assets::Loadout &loadout) const { return loaded_ && level_ == level && loadout_ == loadout; }
 	// chosen: the place that turns, from when it was chosen, at so many seconds now.
 	[[nodiscard]] Screen::Models draw(std::optional<std::size_t> chosen, double now);
+	// Only the item of a place, on the page of more info.
+	[[nodiscard]] Screen::Models drawHelp(std::size_t place, double now);
 	// Before the renderer goes.
 	void forget() { *this = {}; }
 

@@ -446,7 +446,8 @@ struct Pictures {
 		if (!models_.of(level, of->loadout)) {
 			models_.load(*library, level, *armory, of->loadout, renderer);
 		}
-		return models_.draw(of->changing ? std::nullopt : of->chosen, ui::toNumber(program.get("game_time").value_or(ui::Value{0.0})));
+		const double now = ui::toNumber(program.get("game_time").value_or(ui::Value{0.0}));
+		return of->help ? models_.drawHelp(*of->help, now) : models_.draw(of->changing ? std::nullopt : of->chosen, now);
 	}
 
 	void show(const apps::MenuProgram &program, render::Renderer &renderer, apps::Screen &screen) {

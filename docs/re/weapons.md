@@ -14,6 +14,10 @@ Weapons and attachments: [characters.md](characters.md).
 | 64 | Begin and end of a list of weapons, 53 | confirmed |
 | 74 | Begin and end of a list of kinds of ammunition, 39 of 1D8 bytes: name at 190, own offset at 194 | confirmed |
 
+A weapon or attachment record has at 0C and 4C a name, ended by 0 and at most 64 bytes, whose CRC-32 is the text that the armory's "more info" shows as
+the title and the description ([ui-missions.md](ui-missions.md)): 67 of 72 have both (static; the others are the empty attachment and four things of the
+third list), and the game reads the description by the second while the page is open (one-off, a read watch on that row of the table).
+
 A weapon (offsets in its record) has the offset of its parameters at 19C. They start with their own offset.
 
 | Parameter | Meaning | Confidence |

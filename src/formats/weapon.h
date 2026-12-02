@@ -33,6 +33,7 @@ struct Firearm {
 	float settle = 0;            // seconds before the cone gets smaller
 	std::array<Cone, 3> cones{};  // standing, crouching, prone
 	std::uint32_t text = 0;       // what it is called, of the table of texts
+	std::uint32_t title = 0, about = 0;  // what the armory's more info says of it, of the table: its sort and name, and a description; or 0
 	std::uint32_t cost = 0;       // in command equity
 	std::uint32_t influence = 0;  // that is needed for it
 };
