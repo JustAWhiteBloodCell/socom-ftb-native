@@ -491,7 +491,14 @@ dsl::Characters madeUpCharacters() {
 		if (i == 0) {
 			one.vectors[0x300] = {{formats::nameHash("RIFLE"), formats::nameHash("SCOPE")}, 0};
 			one.vectors[0x32C] = {{0, 1, 2}, 4};
+			one.vectors[0x2D8] = {{formats::nameHash("SKIN"), 0x1234}, 0};
+			one.vectors[0x2EC] = {{formats::nameHash("SEAL")}, 0};
+			one.words[1] = formats::nameHash("SKIN");
+			one.words[0x3B8 / 4] = std::bit_cast<std::uint32_t>(0.5F);
 			one.items = {{1, 2, 3, 4, 0}, {5, 6, 7, 8, 0}};
+		} else {
+			one.vectors[0x2D8] = {{1, 2, 3}, 0};  // an odd number, which is no pairs
+			one.words[0x3B8 / 4] = 0x7FC00000;  // no number
 		}
 		out.characters.push_back(one);
 	}
@@ -509,8 +516,12 @@ void characters() {
 	const auto read = dsl::readCharacters(bytes);
 	check(read && *read == made, "made-up characters are read as they were made: " + (read ? std::string() : read.error()));
 	const dsl::Pin pin{"SP.ZDB", "made.up", "CHAR", std::string(64, '0')};
-	const std::string text = dsl::decompileCharacters(made, "TEST-00001", "GAME/RUN/X", pin, {{formats::nameHash("RIFLE"), "RIFLE"}});
-	check(text.contains("carries [RIFLE #") && text.contains("at 0x32C [0x00000000 0x00000001 0x00000002] room +4") && text.contains("tail bytes 3 "), "what they carry by name:\n" + text);
+	const std::string text = dsl::decompileCharacters(made, "TEST-00001", "GAME/RUN/X", pin,
+													  {{formats::nameHash("RIFLE"), "RIFLE"}, {formats::nameHash("SKIN"), "SKIN"}, {formats::nameHash("SEAL"), "SEAL"}});
+	check(text.contains("carries [RIFLE #") && text.contains("gear [0 1 2] room +4") && text.contains("tail bytes 3 ") && text.contains("\tname #00000100\n\tmodel SKIN\n\tconcealment 0.5\n") &&
+			  text.contains("textures [(SKIN, #00001234)]") && text.contains("team [SEAL]") && text.contains("at 0x2D8 [0x00000001 0x00000002 0x00000003]") &&
+			  text.contains("concealment 0x7FC00000") && text.contains("words [_ _ 0x00000000"),
+		  "what they are and carry by name:\n" + text);
 	dsl::Messages messages;
 	const auto again = dsl::compileCharacters(dsl::read("c.mission", text, messages), messages);
 	check(!messages.failed() && again && dsl::writeCharacters(*again) == bytes, "through source to the same bytes");
@@ -522,7 +533,9 @@ void characters() {
 	check(grown && grown->characters[0].vectors.at(0x300).words.size() == 3 && grown->characters[0].vectors.at(0x300).words[0] == 0x12345678 && grown->gear == made.gear && grown->tail == made.tail,
 		  "a weapon added: the rest moves and reads back as it was");
 	for (const auto &[what, from, to] : {std::tuple{"weapons as words", "\tcarries [RIFLE", "\tat 0x300 [0x00000001] \n\tcarries [RIFLE"}, std::tuple{"a gear of other words", "gear [0x00000007", "gear [0x00000007 0x00000001"},
-										 std::tuple{"room that is no whole word", "room +4", "room +3"}, std::tuple{"something else", "mounts [", "mount ["}}) {
+										 std::tuple{"room that is no whole word", "room +4", "room +3"}, std::tuple{"something else", "mounts [", "mount ["},
+										 std::tuple{"a _ without its line", "\tconcealment 0.5\n", "\n"}, std::tuple{"a line twice", "\tmodel SKIN\n", "\tmodel SKIN\n\tmodel SKIN\n"},
+										 std::tuple{"textures not in pairs", "(SKIN, #00001234)", "(SKIN)"}, std::tuple{"a concealment that is no number", "concealment 0.5", "concealment SEAL"}}) {
 		std::string broken = text;
 		broken.replace(broken.find(from), std::string_view(from).size(), to);
 		dsl::Messages bad;

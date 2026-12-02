@@ -11,11 +11,11 @@ namespace {
 // The language's own words.
 constexpr std::string_view kKeywords[]{
 	"_", "action", "active", "after", "again", "ambient", "and", "area", "areas", "as", "at", "base", "bonus", "bytes", "call", "called", "capture", "card", "carries", "cells", "chance",
-	"character", "civilian", "collect", "color", "comment", "demolish", "destroy", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "follows", "form", "from", "game",
+	"character", "civilian", "collect", "color", "comment", "concealment", "demolish", "destroy", "doable", "earns", "eliminate", "else", "elseif", "every", "facing", "far", "first", "flags", "fog", "follows", "form", "from", "game",
 	"gear", "ground", "group", "groups", "head", "height", "hide", "if", "in", "in_region", "include", "items", "kill", "kind", "light", "like", "lineup", "list", "main", "map",
-	"marker", "mission", "mode", "mounts", "name", "names", "needs", "node", "not", "object", "objective", "objectives", "of", "on", "one", "op", "or", "out", "photograph", "pick", "pin", "place",
+	"marker", "mission", "mode", "model", "mounts", "name", "names", "needs", "node", "not", "object", "objective", "objectives", "of", "on", "one", "op", "or", "out", "photograph", "pick", "pin", "place",
 	"player", "points", "primary", "rank", "raw", "reach", "record", "region", "regions", "rest", "restrain", "room", "script", "secondary", "section", "sequence", "set",
-	"settings", "show", "size", "socom", "start", "starts", "state", "strings", "symbols", "tag", "tail", "task", "tasks", "teammate", "text", "then", "title", "to",
+	"settings", "show", "size", "socom", "start", "starts", "state", "strings", "symbols", "tag", "tail", "task", "tasks", "team", "teammate", "text", "textures", "then", "title", "to",
 	"toward", "tree", "turn", "type", "until", "variable", "wait", "way", "wears", "while", "with", "words", "worth", "x",
 };
 

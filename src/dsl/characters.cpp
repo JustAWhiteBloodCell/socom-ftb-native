@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <set>
 
@@ -17,6 +19,8 @@ constexpr std::uint32_t kCharacters = 0x24, kGearTable = 0x38, kRecords = 0x4C, 
 // A character's vectors in the order of their data, then the table at 4B8 with its own place at 4CC, the end at 368, its own at 4D0.
 constexpr std::array<std::uint32_t, 7> kVectors{0x32C, 0x2C4, 0x340, 0x300, 0x314, 0x2EC, 0x2D8};
 constexpr std::uint32_t kWeapons = 0x300, kItems = 0x4B8, kItemsOwn = 0x4CC, kEnd = 0x368, kSelf = 0x4D0, kItemOwn = 0x10, kGearOwn = 0x20;
+// What docs/re/characters.md knows of a character, by name: words that have a line of their own, with _ in their place, and vectors.
+constexpr std::uint32_t kName = 0x00, kModel = 0x04, kConcealment = 0x3B8, kTextures = 0x2D8, kTeam = 0x2EC, kGearNumbers = 0x32C;
 
 class In {
 public:
@@ -253,6 +257,19 @@ std::string list(const std::vector<std::uint32_t> &words, int depth) {
 	return out + "]";
 }
 
+// A float as the language writes it: as few digits as read back the same, with a point; its bits where it has no such form.
+std::string real(std::uint32_t bits) {
+	const float value = std::bit_cast<float>(bits);
+	std::array<char, 64> text{};
+	const auto [end, error] = std::to_chars(text.data(), text.data() + text.size(), value, std::chars_format::fixed);
+	float back = 0;
+	if (!std::isfinite(value) || error != std::errc{} || std::from_chars(text.data(), end, back).ec != std::errc{} || std::bit_cast<std::uint32_t>(back) != bits) {
+		return hex(bits);
+	}
+	std::string out(text.data(), end);
+	return out.contains('.') ? out : out + ".0";
+}
+
 }  // namespace
 
 std::string decompileCharacters(const Characters &characters, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known) {
@@ -268,10 +285,30 @@ std::string decompileCharacters(const Characters &characters, const std::string 
 	};
 	std::string body = "head " + list(characters.head, 0) + "\n";
 	for (const Character &one : characters.characters) {
-		body += "\ncharacter {\n\twords " + list(one.words, 1) + "\n";
+		std::string words = "[";
+		for (std::size_t i = 0; i < one.words.size(); ++i) {
+			const bool own = 4 * i == kName || 4 * i == kModel || 4 * i == kConcealment;
+			words += (i == 0 ? "" : i % 8 == 0 ? "\n\t\t" : " ") + (own ? std::string("_") : hex(one.words[i]));
+		}
+		body += "\ncharacter {\n\twords " + words + "]\n";
+		if (one.words.size() == kCharacter / 4) {
+			body += "\tname " + name(one.words[kName / 4]) + "\n\tmodel " + name(one.words[kModel / 4]) + "\n\tconcealment " + real(one.words[kConcealment / 4]) + "\n";
+		}
 		for (const auto &[field, vector] : one.vectors) {
 			std::string text;
-			if (field == kWeapons) {
+			if (field == kTextures && vector.words.size() % 2 == 0) {
+				text = "\ttextures [";
+				for (std::size_t i = 0; i < vector.words.size(); i += 2) {
+					text += (i == 0 ? "(" : ", (") + name(vector.words[i]) + ", " + name(vector.words[i + 1]) + ")";
+				}
+				text += "]";
+			} else if (field == kTeam || field == kGearNumbers) {
+				text = field == kTeam ? "\tteam [" : "\tgear [";
+				for (std::size_t i = 0; i < vector.words.size(); ++i) {
+					text += (i == 0 ? "" : " ") + (field == kTeam ? name(vector.words[i]) : std::to_string(vector.words[i]));
+				}
+				text += "]";
+			} else if (field == kWeapons) {
 				text = "\tcarries [";
 				for (std::size_t i = 0; i < vector.words.size(); ++i) {
 					text += (i == 0 ? "" : " ") + name(vector.words[i]);
@@ -356,6 +393,52 @@ public:
 		return out;
 	}
 
+	// Words with _ where a line of its own says the word: those places in blanks.
+	std::vector<std::uint32_t> blanked(const Item &list, std::set<std::size_t> &blanks) {
+		std::vector<std::uint32_t> out;
+		if (list.kind != Item::Kind::List) {
+			messages_.error(list.place, "words in [ ]");
+			return out;
+		}
+		for (const auto &element : list.elements) {
+			for (const Item &item : element) {
+				if (item.is("_")) {
+					blanks.insert(out.size());
+				}
+				out.push_back(item.is("_") ? 0 : number(item).value_or(0));
+			}
+		}
+		if (out.size() != kCharacter / 4) {
+			messages_.error(list.place, std::to_string(kCharacter / 4) + " words");
+		}
+		return out;
+	}
+
+	// A number with a point, or the bits of a float as 0x3F000000.
+	std::optional<std::uint32_t> real(const Item &item) {
+		if (item.text.starts_with("0x")) {
+			return number(item);
+		}
+		float value = 0;
+		const char *begin = item.text.data(), *end = item.text.data() + item.text.size();
+		const auto [stop, error] = std::from_chars(begin, end, value);
+		if (item.kind != Item::Kind::Number || error != std::errc{} || stop != end) {
+			messages_.error(item.place, "a number, as 0.5, or its bits as 0x3F000000");
+			return std::nullopt;
+		}
+		return std::bit_cast<std::uint32_t>(value);
+	}
+
+	std::vector<std::uint32_t> hashes(const Item &list) {
+		std::vector<std::uint32_t> out;
+		for (const auto &element : list.elements) {
+			for (const Item &item : element) {
+				out.push_back(hash(item));
+			}
+		}
+		return out;
+	}
+
 	std::uint32_t hash(const Item &item) {
 		if (item.kind == Item::Kind::Hash) {
 			return static_cast<std::uint32_t>(item.number);
@@ -426,10 +509,45 @@ public:
 private:
 	Character character(const Item &block) {
 		Character out;
+		std::set<std::size_t> blanks;
+		std::map<std::size_t, std::uint32_t> own;  // by word
+		const auto line = [&](const Item &at, std::uint32_t field, std::optional<std::uint32_t> value) {
+			if (value && !own.emplace(field / 4, *value).second) {
+				messages_.error(at.place, "a line twice");
+			}
+		};
 		for (const Form &part : block.forms) {
 			const auto &items = part.items;
 			if (items.size() == 2 && items[0].is("words")) {
-				out.words = words(items[1], kCharacter / 4);
+				out.words = blanked(items[1], blanks);
+			} else if (items.size() == 2 && (items[0].is("name") || items[0].is("model"))) {
+				line(items[0], items[0].is("name") ? kName : kModel, hash(items[1]));
+			} else if (items.size() == 2 && items[0].is("concealment")) {
+				line(items[0], kConcealment, real(items[1]));
+			} else if (items.size() >= 2 && (items[0].is("team") || items[0].is("gear") || items[0].is("textures")) && items[1].kind == Item::Kind::List) {
+				const std::uint32_t field = items[0].is("team") ? kTeam : items[0].is("gear") ? kGearNumbers : kTextures;
+				if (out.vectors.contains(field)) {
+					messages_.error(items[0].place, items[0].text + " twice");
+					continue;
+				}
+				CharVector vector;
+				if (field == kGearNumbers) {
+					vector.words = words(items[1]);
+				} else if (field == kTeam) {
+					vector.words = hashes(items[1]);
+				} else {
+					for (const auto &element : items[1].elements) {
+						if (element.size() != 1 || element[0].kind != Item::Kind::Tuple || element[0].elements.size() != 2 || element[0].elements[0].size() != 1 ||
+							element[0].elements[1].size() != 1) {
+							messages_.error(items[1].place, "textures [(DRAWN, IN ITS PLACE), ...]");
+							break;
+						}
+						vector.words.push_back(hash(element[0].elements[0][0]));
+						vector.words.push_back(hash(element[0].elements[1][0]));
+					}
+				}
+				vector.room = room(items, 2);
+				out.vectors[field] = std::move(vector);
 			} else if (items.size() >= 2 && items[0].is("carries") && items[1].kind == Item::Kind::List) {
 				CharVector vector;
 				for (const auto &element : items[1].elements) {
@@ -456,7 +574,21 @@ private:
 				}
 				out.itemsRoom = room(items, 2);
 			} else {
-				messages_.error(part.place, "words, carries, at PLACE, or items");
+				messages_.error(part.place, "words, name, model, concealment, textures, team, carries, gear, at PLACE, or items");
+			}
+		}
+		// A _ takes its line, and a line needs its _.
+		for (const std::size_t blank : blanks) {
+			const auto value = own.find(blank);
+			if (value == own.end()) {
+				messages_.error(block.place, "a _ among the words where no line says it");
+			} else if (blank < out.words.size()) {
+				out.words[blank] = value->second;
+			}
+		}
+		for (const auto &[place, value] : own) {
+			if (!blanks.contains(place)) {
+				messages_.error(block.place, "a line of a word that is no _");
 			}
 		}
 		// What is worked out is zero, whatever the source has there.
@@ -490,8 +622,14 @@ std::optional<Characters> compileCharacters(const Mission &mission, Messages &me
 std::vector<std::uint32_t> carriedOf(const Characters &characters) {
 	std::vector<std::uint32_t> out;
 	for (const Character &one : characters.characters) {
-		if (const auto found = one.vectors.find(kWeapons); found != one.vectors.end()) {
-			out.insert(out.end(), found->second.words.begin(), found->second.words.end());
+		for (const std::uint32_t field : {kWeapons, kTextures, kTeam}) {
+			if (const auto found = one.vectors.find(field); found != one.vectors.end()) {
+				out.insert(out.end(), found->second.words.begin(), found->second.words.end());
+			}
+		}
+		if (one.words.size() == kCharacter / 4) {
+			out.push_back(one.words[kName / 4]);
+			out.push_back(one.words[kModel / 4]);
 		}
 	}
 	return out;
