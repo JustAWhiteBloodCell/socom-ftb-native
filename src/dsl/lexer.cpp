@@ -178,7 +178,7 @@ private:
 	}
 
 	void symbol(Token &token) {
-		static constexpr std::array<std::string_view, 9> kTwo{"+=", "-=", "<=", ">=", "==", "!=", "..", "*=", "/="};
+		static constexpr std::array<std::string_view, 10> kTwo{"+=", "-=", "<=", ">=", "==", "!=", "..", "*=", "/=", "|="};
 		static constexpr std::string_view kOne = "{}[](),:=<>-+*/";
 		token.kind = Token::Kind::Symbol;
 		const std::string_view rest = source_.substr(at_);

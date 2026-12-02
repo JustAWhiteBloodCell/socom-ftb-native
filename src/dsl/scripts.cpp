@@ -12,7 +12,7 @@ namespace socom::dsl {
 
 namespace {
 
-constexpr std::uint16_t kIf = 0x04, kElseIf = 0x05, kElse = 0x06, kEndIf = 0x07, kWhile = 0x2C, kEndWhile = 0x2D;
+constexpr std::uint16_t kIf = 0x04, kElseIf = 0x05, kElse = 0x06, kEndIf = 0x07, kWaitUntil = 0x12, kWhile = 0x2C, kEndWhile = 0x2D;
 // The low half of WHILE's word: 1 without conditions, 0 with, in all 1,102 on FTB2; and the flags of all six, 2 in all 32,467.
 constexpr std::uint32_t kWithout = 1;
 constexpr std::uint8_t kStructure = 2;
@@ -20,8 +20,25 @@ constexpr std::uint8_t kStructure = 2;
 // PLACE (15) and TURN (16): an object of the script in the high half of the first word, 1 or 2 in the low, then three floats
 // (docs/re/characters.md, Where the player starts). Other first words of theirs are not known, and stay op lines.
 constexpr std::uint16_t kPlace = 0x15, kTurn = 0x16;
-// The language's own word player is also the symbol of that name, which the scripts place the player by.
-constexpr std::string_view kPlayer = "player";
+// The language's own words player and this are also the symbols of those names: the player, whom the scripts place, and
+// the script itself, which STOP_ANIMATION names so (docs/re/gameplay-script.md).
+constexpr std::string_view kPlayer = "player", kThis = "this";
+
+// Commands with words of their own (docs/re/gameplay-script.md, Commands), where their words are of a form the spec knows.
+constexpr std::uint16_t kChance = 0x0C, kWait = 0x11, kObjectState = 0x14, kExpression = 0x30, kCallScript = 0x32, kStopScript = 0x33, kCallSequence = 0x37,
+						kStopSequence = 0x38, kValve = 0x63;
+// WAIT's kinds: seconds, the same in its second form, frames, and seconds and a random share of more.
+constexpr std::uint32_t kSeconds = 0x09, kSecondsToo = 0x0A, kFrames = 0x10, kSecondsMore = 0x29;
+// The script itself, among the objects of OBJECT_ACTIVE_STATE.
+constexpr std::uint32_t kItself = 0xF9;
+// CALL_ANIMATION: the symbol in the top byte of its first word, and in the rest the flag to wait until it is over.
+constexpr std::uint32_t kCallWaits = 0x200;
+// VALVE's kinds, by the low byte: compare, or change; the next byte says where the value comes from.
+constexpr std::array<std::pair<std::uint32_t, std::string_view>, 7> kCompares{{{1, "!="}, {2, "=="}, {3, ">"}, {4, "<"}, {5, ">="}, {6, "<="}, {8, "has"}}};
+constexpr std::array<std::pair<std::uint32_t, std::string_view>, 5> kChanges{{{0xB, "="}, {0xC, "+="}, {0xD, "-="}, {0xE, "*="}, {0xF, "|="}}};
+constexpr std::uint32_t kNumber = 0x02, kOwn = 0x03, kVariable = 0x1A;
+// EXPRESSION's joins.
+constexpr std::array<std::pair<std::uint32_t, std::string_view>, 3> kJoins{{{1, "not"}, {2, "and"}, {3, "or"}}};
 constexpr std::uint32_t kObjectsAt = 0x44, kObjectCount = 0x3A, kObjectSize = 8;
 
 // The symbol of each object of a script, where it has one of the script's own. Its lists follow as many symbols as the entry had.
@@ -47,6 +64,18 @@ std::optional<std::uint32_t> objectNamed(const std::vector<std::optional<std::ui
 		return std::nullopt;
 	}
 	return objects[number];
+}
+
+template <typename Table>
+std::optional<std::string_view> wordOf(const Table &table, std::uint32_t value) {
+	const auto found = std::ranges::find(table, value, &Table::value_type::first);
+	return found != table.end() ? std::optional(found->second) : std::nullopt;
+}
+
+template <typename Table>
+std::optional<std::uint32_t> valueOf(const Table &table, std::string_view word) {
+	const auto found = std::ranges::find(table, word, &Table::value_type::second);
+	return found != table.end() ? std::optional(found->first) : std::nullopt;
 }
 
 // As few digits as read back to the same float, without an exponent, which the language has no way to write.
@@ -100,8 +129,8 @@ public:
 
 private:
 	std::string name(std::uint32_t hash) const {
-		if (hash == formats::nameHash(kPlayer)) {
-			return std::string(kPlayer);
+		if (hash == formats::nameHash(kPlayer) || hash == formats::nameHash(kThis)) {
+			return std::string(hash == formats::nameHash(kPlayer) ? kPlayer : kThis);
 		}
 		const auto found = known_.find(hash);
 		return found != known_.end() ? found->second : "#" + hex(hash, 8);
@@ -130,6 +159,7 @@ private:
 		}
 		list(1, "symbols", own);
 		objects_ = objectsOf(script, script.symbols.size(), own);
+		own_ = own;
 		for (const Block &block : script.blocks) {
 			const std::uint32_t symbol = block.head[0];
 			const std::string called = symbol < own.size() ? name(own[symbol]) : "@" + std::to_string(symbol);
@@ -141,8 +171,85 @@ private:
 		line(0, "}");
 	}
 
+	// A symbol of the script by its number there.
+	std::optional<std::string> symbolName(std::uint32_t number) const { return number < own_.size() ? std::optional(name(own_[number])) : std::nullopt; }
+
+	// The words of a command whose words are of a form the spec knows, or nothing.
+	std::optional<std::string> words(const Command &command) const {
+		const auto &w = command.words;
+		const bool plain = command.flags == kStructure && !command.conditions;
+		switch (command.number) {
+		case kValve: {
+			if (!plain || w.size() != 3 || (w[2] >> 16) != 0) {
+				return std::nullopt;
+			}
+			const std::uint32_t how = w[2] & 0xFF, from = (w[2] >> 8) & 0xFF;
+			const auto variable = symbolName(w[0]);
+			const auto compare = wordOf(kCompares, how), change = wordOf(kChanges, how);
+			const auto value = from == kVariable ? symbolName(w[1]) : from == kNumber || from == kOwn ? std::optional(std::to_string(w[1])) : std::nullopt;
+			if (!variable || !value || (!compare && !change)) {
+				return std::nullopt;
+			}
+			return std::string(change ? "set " : "") + (from == kOwn ? "own " : "") + *variable + " " + std::string(compare ? *compare : *change) + " " + *value;
+		}
+		case kWait: {
+			if (command.flags != 0 || command.conditions || w.empty()) {
+				return std::nullopt;
+			}
+			if (w.size() == 2 && (w[0] == kSeconds || w[0] == kSecondsToo)) {
+				const auto seconds = shortest(w[1]);
+				return seconds ? std::optional("wait " + *seconds + "s" + (w[0] == kSecondsToo ? " form 10" : "")) : std::nullopt;
+			}
+			if (w.size() == 2 && w[0] == kFrames && w[1] <= 0x7FFFFFFF) {
+				return "wait " + std::to_string(w[1]) + "f";
+			}
+			if (w.size() == 4 && w[0] == kSecondsMore) {
+				const auto least = shortest(w[2]), more = shortest(w[3]);
+				return least && more ? std::optional("wait " + *least + "s plus up to " + *more + "s" + (w[1] != 0 ? " copy 0x" + hex(w[1], 8) : "")) : std::nullopt;
+			}
+			return std::nullopt;
+		}
+		case kChance: {
+			const auto weight = plain && w.size() == 1 ? shortest(w[0]) : std::nullopt;
+			return weight ? std::optional("chance " + *weight) : std::nullopt;
+		}
+		case kExpression: {
+			const auto join = plain && w.size() == 1 ? wordOf(kJoins, w[0]) : std::nullopt;
+			return join ? std::optional(std::string(*join)) : std::nullopt;
+		}
+		case kObjectState: {
+			if (!plain || w.size() != 1 || (w[0] >> 24) != 0 || (w[0] & 0xFFFF) > 1) {
+				return std::nullopt;
+			}
+			const std::uint32_t object = (w[0] >> 16) & 0xFF;
+			const auto named = object == kItself ? std::optional(std::string(kThis)) : objectNamed(objects_, w[0] & 0xFFFF0000).transform([&](std::uint32_t h) { return name(h); });
+			return named ? std::optional(std::string((w[0] & 0xFFFF) == 1 ? "show " : "hide ") + *named) : std::nullopt;
+		}
+		case kCallSequence:
+		case kStopSequence:
+		case kStopScript: {
+			const auto named = plain && w.size() == 1 ? symbolName(w[0]) : std::nullopt;
+			return named ? std::optional(std::string(command.number == kCallSequence ? "call sequence " : command.number == kStopSequence ? "stop sequence " : "stop ") + *named)
+						 : std::nullopt;
+		}
+		case kCallScript: {
+			const auto named = plain && w.size() == 4 ? symbolName(w[0] >> 24) : std::nullopt;
+			if (!named) {
+				return std::nullopt;
+			}
+			const std::uint32_t rest = w[0] & 0xFFFFFF & ~kCallWaits;
+			std::string text = "call " + *named + ((w[0] & kCallWaits) != 0 ? " and wait" : "") + (rest != 0 ? " bits 0x" + hex(rest, 6) : "");
+			if (w[1] != 0 || w[2] != 0 || w[3] != 0) {
+				text += " with [0x" + hex(w[1], 8) + " 0x" + hex(w[2], 8) + " 0x" + hex(w[3], 8) + "]";
+			}
+			return text;
+		}
+		default: return placed(command);
+		}
+	}
+
 	// place player at (x, y, z), turn player to (x, y, z), with form 2 where the low half is 2.
-	std::optional<std::string> named(const Command &command) const {
+	std::optional<std::string> placed(const Command &command) const {
 		if ((command.number != kPlace && command.number != kTurn) || command.flags != kStructure || command.words.size() != 4 || command.conditions) {
 			return std::nullopt;
 		}
@@ -227,11 +334,14 @@ private:
 				return;  // ends the body of who called
 			}
 			if (command.conditions) {
-				line(depth, op(command) + " {");
+				// wait until every 10f { conditions }: how often it looks, in the second byte of its first word.
+				const auto &w = command.words;
+				const bool until = command.number == kWaitUntil && command.flags == kStructure && w.size() == 2 && (w[0] & 0xFFFF00FF) == 0 && w[1] == 0;
+				line(depth, (until ? "wait until every " + std::to_string((w[0] >> 8) & 0xFF) + "f" : op(command)) + " {");
 				conditions(depth + 1, command);
 				line(depth, "}");
 			} else {
-				line(depth, named(command).value_or(op(command)));
+				line(depth, words(command).value_or(op(command)));
 			}
 			++at;
 		}
@@ -243,6 +353,7 @@ private:
 	const Zanm &zanm_;
 	const std::map<std::uint32_t, std::string> &known_;
 	std::vector<std::optional<std::uint32_t>> objects_;
+	std::vector<std::uint32_t> own_;  // the symbols of the script
 	std::string out_;
 };
 
@@ -319,8 +430,8 @@ private:
 		if (item.kind == Item::Kind::Hash) {
 			return static_cast<std::uint32_t>(item.number);
 		}
-		if (item.is(kPlayer)) {
-			return formats::nameHash(kPlayer);
+		if (item.is(kPlayer) || item.is(kThis)) {
+			return formats::nameHash(item.text);
 		}
 		if (item.kind == Item::Kind::Word) {
 			if (const auto found = mission_.names.byText.find(item.text); found != mission_.names.byText.end()) {
@@ -384,6 +495,7 @@ private:
 					}
 				}
 				objects_ = objectsOf(script, own.size(), own);
+				own_ = own;
 				continue;
 			}
 			if (items.size() == 5 && items[0].is("sequence") && items[2].is("mode") && items[4].kind == Item::Kind::Block) {
@@ -455,6 +567,145 @@ private:
 		return std::bit_cast<std::uint32_t>(value);
 	}
 
+	// The number among the script's symbols of one by its name.
+	std::uint32_t symbolNumber(const Item &item) {
+		const std::uint32_t wanted = hash(item);
+		const auto found = std::ranges::find(own_, wanted);
+		if (found == own_.end()) {
+			messages_.error(item.place, "not a symbol of the script, after its symbols");
+			return 0;
+		}
+		return static_cast<std::uint32_t>(found - own_.begin());
+	}
+
+	// 10f as 10, for reading it as a number.
+	static Item withoutUnit(Item item, std::size_t unit) {
+		item.text.resize(item.text.size() - std::min(unit, item.text.size()));
+		return item;
+	}
+
+	std::optional<std::uint32_t> seconds(const Item &item, std::string_view unit) {
+		float value = 0;
+		const bool fits = item.kind == Item::Kind::Number && item.text.ends_with(unit);
+		const char *begin = item.text.data(), *end = item.text.data() + item.text.size() - (fits ? unit.size() : 0);
+		const auto [stop, error] = std::from_chars(begin, end, value);
+		if (!fits || error != std::errc{} || stop != end) {
+			messages_.error(item.place, "a number of seconds, as 1.5s");
+			return std::nullopt;
+		}
+		return std::bit_cast<std::uint32_t>(value);
+	}
+
+	// set [own] NAME = VALUE, and NAME == VALUE as a condition; VALUE a number or another variable of the script.
+	void valve(const std::vector<Item> &items, std::vector<Command> &out) {
+		const bool change = items[0].is("set");
+		std::size_t at = change ? 1 : 0;
+		const bool own = at < items.size() && items[at].is("own");
+		at += own ? 1 : 0;
+		const auto how = at + 3 == items.size() ? (change ? valueOf(kChanges, items[at + 1].text) : valueOf(kCompares, items[at + 1].text)) : std::nullopt;
+		if (!how || !(items[at + 1].kind == Item::Kind::Symbol || items[at + 1].is("has"))) {
+			messages_.error(items[0].place, change ? "set NAME = VALUE, or += -= *= |=" : "a condition: NAME == VALUE, or != > < >= <= has");
+			return;
+		}
+		const std::uint32_t variable = symbolNumber(items[at]);
+		const Item &value = items[at + 2];
+		const bool other = value.kind == Item::Kind::Word || value.kind == Item::Kind::Hash;
+		if (own && other) {
+			messages_.error(value.place, "own NAME takes a number");
+		}
+		const std::uint32_t word = other ? symbolNumber(value) : number(value).value_or(0);
+		out.push_back({kValve, kStructure, {variable, word, *how | (own ? kOwn : other ? kVariable : kNumber) << 8}, std::nullopt});
+	}
+
+	// wait 1.5s [form 10], wait 10f, wait 2s plus up to 3s [copy WORD]
+	void wait(const std::vector<Item> &items, std::vector<Command> &out) {
+		if (items.size() == 2 && items[1].kind == Item::Kind::Number && items[1].text.ends_with("f")) {
+			const auto frames = number(withoutUnit(items[1], 1), 0x7FFFFFFF);
+			out.push_back({kWait, 0, {kFrames, frames.value_or(0)}, std::nullopt});
+			return;
+		}
+		if (items.size() == 2 || (items.size() == 4 && items[2].is("form") && items[3].text == "10")) {
+			out.push_back({kWait, 0, {items.size() == 4 ? kSecondsToo : kSeconds, seconds(items[1], "s").value_or(0)}, std::nullopt});
+			return;
+		}
+		if ((items.size() == 6 || items.size() == 8) && items[2].is("plus") && items[3].is("up") && items[4].is("to") && items[5].kind == Item::Kind::Number &&
+			(items.size() == 6 || items[6].is("copy"))) {
+			const auto least = seconds(items[1], "s"), more = seconds(items[5], "s");
+			out.push_back({kWait, 0, {kSecondsMore, items.size() == 8 ? number(items[7]).value_or(0) : 0, least.value_or(0), more.value_or(0)}, std::nullopt});
+			return;
+		}
+		messages_.error(items[0].place, "wait 1.5s, wait 10f, wait 2s plus up to 3s, or wait until every 10f { CONDITIONS }");
+	}
+
+	// call NAME [and wait] [bits B] [with [W W W]], call sequence NAME
+	void call(const std::vector<Item> &items, std::vector<Command> &out) {
+		if (items.size() == 3 && items[1].is("sequence")) {
+			out.push_back({kCallSequence, kStructure, {symbolNumber(items[2])}, std::nullopt});
+			return;
+		}
+		std::size_t at = 2;
+		std::uint32_t first = items.size() >= 2 ? symbolNumber(items[1]) << 24 : 0;
+		std::array<std::uint32_t, 3> with{};
+		if (at + 1 < items.size() && items[at].is("and") && items[at + 1].is("wait")) {
+			first |= kCallWaits;
+			at += 2;
+		}
+		if (at + 1 < items.size() && items[at].is("bits")) {
+			first |= number(items[at + 1], 0xFFFFFF).value_or(0) & ~kCallWaits;
+			at += 2;
+		}
+		if (at + 1 < items.size() && items[at].is("with") && items[at + 1].kind == Item::Kind::List && items[at + 1].elements.size() == 1 && items[at + 1].elements[0].size() == 3) {
+			for (std::size_t i = 0; i < 3; ++i) {
+				with[i] = number(items[at + 1].elements[0][i]).value_or(0);
+			}
+			at += 2;
+		}
+		if (items.size() < 2 || at != items.size()) {
+			messages_.error(items[0].place, "call NAME, and then and wait, bits 0x000004, with [W W W] as it has them; or call sequence NAME");
+			return;
+		}
+		out.push_back({kCallScript, kStructure, {first, with[0], with[1], with[2]}, std::nullopt});
+	}
+
+	// The commands with words of their own; false if the line is none of them.
+	bool worded(const std::vector<Item> &items, std::vector<Command> &out) {
+		const std::string_view first = items[0].kind == Item::Kind::Word ? std::string_view(items[0].text) : std::string_view();
+		if (first == "set" || (items.size() >= 3 && (items[1].kind == Item::Kind::Symbol || items[1].is("has") || items[0].is("own")) && first != "op")) {
+			valve(items, out);
+		} else if (first == "wait") {
+			wait(items, out);
+		} else if (first == "chance" && items.size() == 2) {
+			float value = 0;
+			const auto [stop, error] = std::from_chars(items[1].text.data(), items[1].text.data() + items[1].text.size(), value);
+			if (items[1].kind != Item::Kind::Number || error != std::errc{} || stop != items[1].text.data() + items[1].text.size()) {
+				messages_.error(items[1].place, "chance and a number, as 0.5");
+			}
+			out.push_back({kChance, kStructure, {std::bit_cast<std::uint32_t>(value)}, std::nullopt});
+		} else if (items.size() == 1 && valueOf(kJoins, first)) {
+			out.push_back({kExpression, kStructure, {*valueOf(kJoins, first)}, std::nullopt});
+		} else if ((first == "show" || first == "hide") && items.size() == 2) {
+			std::uint32_t object = kItself;
+			if (!items[1].is(kThis)) {
+				const std::uint32_t symbol = hash(items[1]);
+				const auto found = std::ranges::find(objects_, std::optional(symbol));
+				if (found == objects_.end() || std::ranges::count(objects_, std::optional(symbol)) != 1) {
+					messages_.error(items[1].place, "not one object of the script, after its symbols: say it with op 0x14");
+				}
+				object = static_cast<std::uint32_t>(found - objects_.begin());
+			}
+			out.push_back({kObjectState, kStructure, {object << 16 | (first == "show" ? 1u : 0u)}, std::nullopt});
+		} else if (first == "call") {
+			call(items, out);
+		} else if (first == "stop" && items.size() == 3 && items[1].is("sequence")) {
+			out.push_back({kStopSequence, kStructure, {symbolNumber(items[2])}, std::nullopt});
+		} else if (first == "stop" && items.size() == 2) {
+			out.push_back({kStopScript, kStructure, {symbolNumber(items[1])}, std::nullopt});
+		} else {
+			return false;
+		}
+		return true;
+	}
+
 	// place OBJECT at (x, y, z) [form 2], turn OBJECT to (x, y, z) [form 2]
 	void named(const std::vector<Item> &items, std::vector<Command> &out) {
 		const bool place = items[0].is("place");
@@ -497,6 +748,18 @@ private:
 		}
 		if (items[0].is("place") || items[0].is("turn")) {
 			named(items, out);
+			return;
+		}
+		// wait until every 10f { CONDITIONS }
+		if (items.size() == 5 && items[0].is("wait") && items[1].is("until") && items[2].is("every") && items[3].kind == Item::Kind::Number && items[4].kind == Item::Kind::Block) {
+			const auto often = number(withoutUnit(items[3], items[3].text.ends_with("f") ? 1 : 0), 0xFF);
+			if (!items[3].text.ends_with("f")) {
+				messages_.error(items[3].place, "how often, in frames, as 10f");
+			}
+			out.push_back({kWaitUntil, kStructure, {often.value_or(0) << 8, 0}, commands(items[4].forms)});
+			return;
+		}
+		if (worded(items, out)) {
 			return;
 		}
 		// if { c } then { b } elseif { c } then { b } else { b }
@@ -546,6 +809,7 @@ private:
 	const Mission &mission_;
 	Messages &messages_;
 	std::vector<std::optional<std::uint32_t>> objects_;  // of the script being read
+	std::vector<std::uint32_t> own_;                     // and its symbols
 };
 
 }  // namespace

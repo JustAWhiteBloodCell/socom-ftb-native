@@ -232,6 +232,67 @@ void places() {
 	}
 }
 
+// Commands by their words: variables set and compared, waits, chances, joins, what is shown, calls and stops.
+void scriptWords() {
+	dsl::Zanm made = madeUp();
+	made.symbols.push_back(formats::nameHash("this"));
+	dsl::Script &script = made.scripts[0];
+	script.symbols = {1, 2, 3, 5};
+	const auto f = [](float value) { return std::bit_cast<std::uint32_t>(value); };
+	const auto valve = [](std::uint32_t variable, std::uint32_t value, std::uint32_t kind) { return Command{0x63, 2, {variable, value, kind}, std::nullopt}; };
+	script.blocks[1].commands = {
+		valve(0, 5, 0x20B),
+		valve(1, 1, 0x30C),
+		valve(0, 2, 0x1A0F),
+		{0x04, 2, {0}, std::vector<Command>{valve(0, 3, 0x202), {0x30, 2, {3}, std::nullopt}, {0x30, 2, {1}, std::nullopt}, valve(1, 2, 0x1A01), {0x0C, 2, {f(0.25F)}, std::nullopt}}},
+		{0x11, 0, {0x09, f(1.5F)}, std::nullopt},
+		{0x07, 2, {0}, std::nullopt},
+		{0x11, 0, {0x10, 10}, std::nullopt},
+		{0x11, 0, {0x0A, f(2.0F)}, std::nullopt},
+		{0x11, 0, {0x29, 7, f(2.0F), f(3.0F)}, std::nullopt},
+		{0x14, 2, {0x00F90001}, std::nullopt},
+		{0x37, 2, {1}, std::nullopt},
+		{0x38, 2, {1}, std::nullopt},
+		{0x33, 2, {3}, std::nullopt},
+		{0x32, 2, {0x02000204, 0x100, 0, 0}, std::nullopt},
+		{0x32, 2, {0x01000000, 0, 0, 0}, std::nullopt},
+		{0x12, 2, {0x0A00, 0}, std::vector<Command>{valve(2, 4, 0x206)}},
+	};
+	const auto bytes = dsl::writeZanm(made);
+	const auto base = dsl::readZanm(bytes);
+	check(base.has_value(), "an entry with commands of words is read");
+	if (!base) {
+		return;
+	}
+	const dsl::Pin pin{"SP.ZDB", "made.up", "ZANM", std::string(64, '0')};
+	const std::map<std::uint32_t, std::string> known{{0x11111111, "alpha"}, {0x22222222, "beta"}, {0x33333333, "gamma"}};
+	const std::string text = dsl::decompile(*base, "TEST-00001", "GAME/RUN/X", pin, known);
+	for (const std::string_view line : {"\t\tset alpha = 5\n", "\t\tset own beta += 1\n", "\t\tset alpha |= gamma\n", "\t\t\talpha == 3\n\t\t\tor\n\t\t\tnot\n\t\t\tbeta != gamma\n\t\t\tchance 0.25\n",
+										"\t\twait 1.5s\n", "\t\twait 10f\n", "\t\twait 2s form 10\n", "\t\twait 2s plus up to 3s copy 0x00000007\n", "\t\tshow this\n",
+										"\t\tcall sequence beta\n", "\t\tstop sequence beta\n", "\t\tstop this\n", "\t\tcall gamma and wait bits 0x000004 with [0x00000100 0x00000000 0x00000000]\n",
+										"\t\tcall beta\n", "\t\twait until every 10f {\n\t\t\tgamma <= 4\n"}) {
+		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
+	}
+	dsl::Messages messages;
+	const auto again = dsl::compile(dsl::read("w.mission", text, messages), *base, messages);
+	check(!messages.failed() && again && dsl::writeZanm(*again) == bytes, "commands by their words, through source to the same bytes: " + (messages.all().empty() ? std::string() : messages.all().front().text));
+	std::string edited = text;
+	edited.replace(edited.find("set alpha = 5"), 13, "set alpha = 7");
+	edited.replace(edited.find("wait 1.5s"), 9, "wait 2.5s");
+	dsl::Messages told;
+	const auto other = dsl::compile(dsl::read("w.mission", edited, told), *base, told);
+	const auto changed = other ? dsl::readZanm(dsl::writeZanm(*other)) : std::unexpected(dsl::ZanmError{});
+	check(changed && changed->scripts[0].blocks[1].commands[0].words[1] == 7 && changed->scripts[0].blocks[1].commands[4].words[1] == f(2.5F), "a value and a wait changed by their words");
+	for (const auto &[what, from, to] : {std::tuple{"a variable that is not the script's", "set alpha = 5", "set omega = 5"}, std::tuple{"a wait without its unit", "wait 1.5s", "wait 1.5"},
+										 std::tuple{"a change that is none", "set alpha = 5", "set alpha == 5"}, std::tuple{"a call cut short", "call beta\n", "call\n"},
+										 std::tuple{"own with a variable", "set alpha |= gamma", "set own alpha |= gamma"}}) {
+		std::string broken = text;
+		broken.replace(broken.find(from), std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compile(dsl::read("w.mission", broken, bad), *base, bad), std::string(what) + " is an error");
+	}
+}
+
 void hostile() {
 	const auto bytes = dsl::writeZanm(madeUp());
 	std::size_t read = 0;
@@ -738,6 +799,7 @@ int main() {
 	roundTrip();
 	throughSource();
 	places();
+	scriptWords();
 	hostile();
 	return failures == 0 ? 0 : 1;
 }
