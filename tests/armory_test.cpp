@@ -79,6 +79,9 @@ void testOffered() {
 	assets::Loadout bare = given();
 	bare.items[3] = 0;
 	check(all(2, 0, bare) == Names{kMedkit, kBang, kGas, kSting, kRocket}, "with one other");
+	assets::Loadout armed = given();
+	armed.items[2] = kRocket;
+	check(all(3, 0, armed) == Names{kMedkit, kBang, kGas, kSting} && all(2, 0, armed) == Names{kMedkit, kRocket}, "one launcher at most");
 	check(all(5) == Names{kEmpty, kQuiet} && all(5, 400) == Names{kEmpty, kQuiet, kHidden}, "for the first place of the primary");
 	check(all(6) == Names{kEmpty, kScope}, "for the second");
 	check(all(7) == Names{kEmpty}, "of the secondary");

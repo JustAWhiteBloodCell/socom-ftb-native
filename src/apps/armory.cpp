@@ -59,11 +59,12 @@ std::vector<std::uint32_t> offered(const assets::Armory &armory, const assets::L
 	if (place >= kThings) {
 		return attachments(armory, loadout, place, influence);
 	}
-	// A mission here takes two sorts of grenades, and each thing once.
-	std::size_t grenades = 0;
+	// A mission here takes two sorts of grenades, one launcher, and each thing once.
+	std::size_t grenades = 0, launchers = 0;
 	for (std::size_t i = kEquipment; place >= kEquipment && i < kThings; ++i) {
 		const formats::Firearm *other = i == place ? nullptr : thing(armory, loadout.items[i]);
-		grenades += other != nullptr && other->sort == formats::kGrenade ? 1 : 0;
+		grenades += other != nullptr && other->sort == formats::kGrenade ? 1U : 0U;
+		launchers += other != nullptr && useOf(armory, *other) == sim::Use::Launcher ? 1U : 0U;
 	}
 	std::vector<std::uint32_t> out;
 	for (const formats::Firearm &one : armory.firearms.weapons) {
@@ -76,7 +77,7 @@ std::vector<std::uint32_t> offered(const assets::Armory &armory, const assets::L
 			for (std::size_t i = kEquipment; i < kThings; ++i) {
 				elsewhere = elsewhere || (i != place && loadout.items[i] == one.name);
 			}
-			fits = fits && !elsewhere && (use == sim::Use::Medkit || use == sim::Use::Launcher || (use == sim::Use::Grenade && grenades < 2));
+			fits = fits && !elsewhere && (use == sim::Use::Medkit || (use == sim::Use::Launcher && launchers == 0) || (use == sim::Use::Grenade && grenades < 2));
 		}
 		if (fits) {
 			out.push_back(one.name);
