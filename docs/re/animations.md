@@ -126,7 +126,7 @@ Not watched: when the game changes, for other characters and other actions, and 
 | 175 is crouching with it and 176 going down to lie with it: the bone 7EE3A92F is at 5.5 in 175 as in the rifle's crouching clips 8 and 9 (5.6, 5.1), where standing (4) has 11.3; in 176 it comes down to 1.7, pitched some 86 degrees, as lying. In the game, after the stance button, the drawn pieces of the player came down by 3 to 6 and one went 6 farther out, as lying does. The player was crouching when it was chosen | static for the bones; the drawn pieces one-off |
 | The root's position in these clips (x 2.14, z -5.05, against -0.46 and 7.68 in the rifle's) does not move the drawn body in the game: its pieces moved by less than 1 between the rifle and the launcher, but for one of the arms. The engine takes no position of the root from clips | one-off, the draws of one frame each |
 | Played standing, 176 put the player down and out of the picture in the engine, as lying does when the camera is for standing; crouching and lying it is as the game's | pictures |
-| Where the launcher is while the rifle is in the hands, and the rifle while the launcher is, was not looked at | not known |
+| In the game the AT-4 lies on the right shoulder, level and pointing ahead, crouching; where the rifle is meanwhile, and the launcher while the rifle is in the hands, was not looked at. The engine puts its model on the hand as other weapons are, where it points up | pictures |
 
 ## Beside someone armed
 

@@ -99,6 +99,19 @@ void testTumbling() {
 	check(apps::pointed(one) == formats::node::kIdentity, "or as it is, straight up");
 }
 
+// Where weapons are worn: the first in the hands, or the second, or a launcher, with the first at the back; sidearms at the side.
+void testWorn() {
+	using assets::Worn;
+	const std::array<std::uint32_t, 5> names{10, 20, 0, 30, 40};
+	const std::array<std::uint8_t, 5> side{0, 1, 0, 0, 1};
+	using Ws = std::vector<Worn>;
+	check(assets::wornWeapons(names, side, false, 0) == Ws{Worn::Hands, Worn::Side, Worn::Not, Worn::Not, Worn::Side}, "the first in the hands");
+	check(assets::wornWeapons(names, side, true, 0) == Ws{Worn::Back, Worn::Hands, Worn::Not, Worn::Not, Worn::Side}, "the second, the first at the back");
+	check(assets::wornWeapons(names, side, false, 30) == Ws{Worn::Back, Worn::Side, Worn::Not, Worn::Hands, Worn::Side}, "a launcher");
+	check(assets::wornWeapons(names, side, false, 99) == Ws{Worn::Back, Worn::Side, Worn::Not, Worn::Not, Worn::Side}, "nothing named so");
+	check(assets::wornWeapons({}, {}, true, 0).empty(), "none at all");
+}
+
 void testOver() {
 	sim::Player player;
 	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}); };
@@ -567,6 +580,7 @@ void testScenes() {
 
 int main() {
 	testScenes();
+	testWorn();
 	testOver();
 	testOffer();
 	testObjectivePlace();

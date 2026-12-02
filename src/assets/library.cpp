@@ -285,7 +285,35 @@ std::expected<formats::Characters, Error> Library::characters(const MissionFiles
 	return all;
 }
 
-std::expected<Asset, Error> Library::player(const std::string &level, bool second) {
+std::vector<Worn> wornWeapons(std::span<const std::uint32_t> names, std::span<const std::uint8_t> sidearms, bool second, std::uint32_t inHands) {
+	std::vector<Worn> out(names.size(), Worn::Not);
+	std::optional<std::size_t> hands, first;
+	for (std::size_t i = 0; i < names.size(); ++i) {
+		if (names[i] == 0) {
+			continue;
+		}
+		if (!first) {
+			first = i;
+		} else if (!hands && inHands == 0 && second) {
+			hands = i;
+		}
+		if (inHands != 0 && names[i] == inHands && !hands) {
+			hands = i;
+		}
+	}
+	if (inHands == 0 && !second) {
+		hands = first;
+	}
+	for (std::size_t i = 0; i < names.size(); ++i) {
+		if (names[i] == 0) {
+			continue;
+		}
+		out[i] = i == hands ? Worn::Hands : i == first ? Worn::Back : i < sidearms.size() && sidearms[i] != 0 ? Worn::Side : Worn::Not;
+	}
+	return out;
+}
+
+std::expected<Asset, Error> Library::player(const std::string &level, bool second, std::uint32_t inHands) {
 	const auto files = missionFiles(level);
 	const auto all = files ? characters(*files) : std::unexpected(files.error());
 	if (!all) {
@@ -295,7 +323,7 @@ std::expected<Asset, Error> Library::player(const std::string &level, bool secon
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no characters"});
 	}
 	// The player is the first.
-	return dress(level, *files, *all, all->types.front(), second);
+	return dress(level, *files, *all, all->types.front(), second, inHands);
 }
 
 std::expected<Asset, Error> Library::person(const std::string &level, std::uint32_t type) {
@@ -739,7 +767,7 @@ std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &pr
 	return out;
 }
 
-std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second) {
+std::expected<Asset, Error> Library::dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second, std::uint32_t inHands) {
 	// The names of texts that the game has, as CRC-32.
 	constexpr std::uint32_t kHand = 0xF708CF93, kHolster = 0x80F960DE, kSatchel = 0xBCCFFFDC, kSecondary = 0x5F916AFA, kBack = 0x909BECC0;
 	const auto weaponEntries = ofType(files.global, "WEAP");
@@ -787,23 +815,24 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 		const auto found = std::ranges::find(weapons->weapons, name, &formats::Weapons::Weapon::name);
 		return found == weapons->weapons.end() || found->model == 0 ? nullptr : &*found;
 	};
-	// The first weapon, or the second, is in the right hand, with the attachments there is a point for. A pistol that is not in the hand hangs at the side.
-	const formats::Weapons::Weapon *held = nullptr;
-	bool passed = !second;
+	std::vector<std::uint32_t> names(type.items.size());
+	std::vector<std::uint8_t> sidearms(type.items.size());
 	for (std::size_t i = 0; i < type.items.size(); ++i) {
 		const auto *weapon = weaponOf(i);
-		if (weapon == nullptr) {
+		names[i] = weapon == nullptr ? 0 : weapon->name;
+		sidearms[i] = weapon != nullptr && weapon->sort == kSecondary ? 1 : 0;
+	}
+	const auto worn = wornWeapons(names, sidearms, second, inHands);
+	for (std::size_t i = 0; i < type.items.size(); ++i) {
+		const auto *weapon = weaponOf(i);
+		if (weapon == nullptr || worn[i] == Worn::Not) {
 			continue;
 		}
-		if (held != nullptr) {
-			if (weapon->sort == kSecondary && weapon != held) {
-				wear(weapon->model, kHolster);
-			}
+		if (worn[i] == Worn::Side) {
+			wear(weapon->model, kHolster);
 			continue;
 		}
-		// The first is at the back while the second is in the hands.
-		if (!passed) {
-			passed = true;
+		if (worn[i] == Worn::Back) {
 			wear(weapon->model, kBack);
 			const auto mount = std::ranges::find(characters.mounts, kBack, &formats::Characters::Mount::name);
 			const auto node = mount == characters.mounts.end() ? std::nullopt : nodeOf(mount->bone);
@@ -817,7 +846,6 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 			}
 			continue;
 		}
-		held = weapon;
 		asset.weapon = weapon->name;
 		if (const auto shown = formats::parseWeaponEffects(weaponEntries->front())) {
 			asset.quiet = std::ranges::any_of(weapon->points, [&](const formats::Weapons::Point &point) {

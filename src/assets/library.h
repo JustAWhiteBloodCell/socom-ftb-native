@@ -83,6 +83,11 @@ struct Asset {
 // piece without bones is moved to its place, if it has one.
 [[nodiscard]] convert::Model posed(const Asset &asset, std::span<const std::vector<convert::Matrix>> bones, std::span<const convert::Matrix> places = {});
 
+// Where a character's weapons are, by their places among the items: the name of each, 0 for what is not a weapon with a model, and whether it is a
+// sidearm. In the hands is the first, or the second, or the one named inHands; the first is then at the back. Sidearms not in the hands are at the side.
+enum class Worn : std::uint8_t { Not, Hands, Back, Side };
+[[nodiscard]] std::vector<Worn> wornWeapons(std::span<const std::uint32_t> names, std::span<const std::uint8_t> sidearms, bool second, std::uint32_t inHands);
+
 // The vertices of an asset that is not a level, in the order of its model, to be moved by a palette.
 [[nodiscard]] std::expected<std::vector<convert::Unposed>, Error> unposed(const Asset &asset);
 // The palette for a pose. The same of what posed does, but for what is done on the card.
@@ -119,7 +124,8 @@ public:
 
 	// The player of a mission, dressed and armed as they are when it starts. level: the file with its level.
 	// second: with the second weapon in the hands.
-	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level, bool second = false);
+	// inHands: another of their items that is in the hands, by its name, as a launcher; the first weapon is then at the back.
+	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level, bool second = false, std::uint32_t inHands = 0);
 	// A weapon or grenade alone, by its name.
 	[[nodiscard]] std::expected<Asset, Error> item(const std::string &level, std::uint32_t name);
 	// What a weapon fires, by the weapon's name, where it is drawn: of a launcher.
@@ -244,7 +250,7 @@ private:
 	};
 	[[nodiscard]] std::expected<MissionFiles, Error> missionFiles(const std::string &level) const;
 	[[nodiscard]] std::expected<formats::Characters, Error> characters(const MissionFiles &from);
-	[[nodiscard]] std::expected<Asset, Error> dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second = false);
+	[[nodiscard]] std::expected<Asset, Error> dress(const std::string &level, const MissionFiles &files, const formats::Characters &characters, const formats::Characters::Type &type, bool second = false, std::uint32_t inHands = 0);
 	// Adds the meshes of a model that one of the files has. Adds nothing if none has it, and says so in refused.
 	void addModel(Asset &asset, std::uint32_t hash, std::span<const std::string> from, const std::optional<Carried> &carried);
 	void addTextures(Asset &asset, const Records &here, const std::string &file);

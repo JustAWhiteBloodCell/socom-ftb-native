@@ -61,7 +61,7 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 }
 
 // Other things that are drawn as people are: keys among the types.
-constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
+constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE, kLaunching = 0xFFFFFFFD;
 constexpr std::array<std::uint32_t, 5> kGrenades{0xFFFFFFF0, 0xFFFFFFF1, 0xFFFFFFF2, 0xFFFFFFF3, 0xFFFFFFF4};  // and what the two weapons and a launcher fire
 // How many pixels of the PSP's screen the mouse of an event goes for each of its own.
 float mouseScale(const SDL_Event &event) {
@@ -325,6 +325,13 @@ int runMission(MissionOptions options, platform::Window *given) {
 			armed.emplace(library, std::move(*asset));
 		}
 	}
+	// And with a launcher in the hands.
+	std::optional<apps::Character> launching;
+	if (personText.empty() && arsenal.rounds[2].speed > 0) {
+		if (auto asset = library.player(*levelFile, false, arsenal.rounds[2].name)) {
+			launching.emplace(library, std::move(*asset));
+		}
+	}
 	for (std::size_t i = 0; i < arsenal.grenades.size(); ++i) {
 		if (auto asset = arsenal.grenades[i].count > 0 ? library.item(*levelFile, arsenal.grenades[i].name) : std::unexpected(assets::Error{})) {
 			carried.emplace(kGrenades[i], std::move(*asset));
@@ -342,6 +349,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (armed) {
 		things.emplace(kArmedOtherwise, &armed->asset());
 	}
+	if (launching) {
+		things.emplace(kLaunching, &launching->asset());
+	}
 	const std::vector<assets::Library::Prop> props = library.props(*levelFile);
 	for (const auto &prop : props) {
 		things.emplace(prop.thing.nodes.front().hash, &prop.asset);
@@ -354,7 +364,14 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		return all;
 	};
-	const auto otherwise = [&] { return armed && state.player.second; };
+	// Who is drawn in place of the player as they are made, with something else in the hands.
+	const auto instead = [&]() -> apps::Character * {
+		if (launching && state.player.hands == sim::Hands::Launcher) {
+			return &*launching;
+		}
+		return armed && state.player.second ? &*armed : nullptr;
+	};
+	const auto otherwise = [&] { return instead() != nullptr; };
 	std::printf("%s, %s: %zu triangles to walk on\n", origin.disc.c_str(), origin.level.c_str(), ground.triangles());
 
 	float height = sim::eyeHeight(state.player.stance);
@@ -399,7 +416,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			if (!own && shot.by >= state.people.size()) {
 				continue;
 			}
-			const apps::Character &shown = own && otherwise() ? *armed : character;
+			const apps::Character &shown = own && otherwise() ? *instead() : character;
 			const auto type = own ? crowd.types().end() : crowd.types().find(state.people[shot.by].type);
 			if (!own && type == crowd.types().end()) {
 				continue;
@@ -456,7 +473,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		const apps::Chase camera = cameraNow();
 		sounds->listen(camera.eye, camera.yaw);
-		const auto &own = otherwise() ? armed->asset() : character.asset();
+		const auto &own = otherwise() ? instead()->asset() : character.asset();
 		const std::array<std::uint32_t, 2> thrown{arsenal.grenades[0].name, arsenal.grenades[1].name};
 		for (const sim::Shot &shot : state.shots) {
 			const bool mine = shot.by == sim::kThePlayer;
@@ -580,6 +597,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (armed) {
 			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
 		}
+		if (launching) {
+			launching->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		}
 		crowd.step(state.people, sim::rules::kStep);
 		if (effects) {
 			show();
@@ -617,7 +637,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		auto out = crowd.near(there, camera.eye, camera.yaw, level->fog ? level->fog->end : 2000);
 		out.insert(out.end(), std::make_move_iterator(acting.begin()), std::make_move_iterator(acting.end()));
 		if (otherwise() && !state.player.binoculars && state.player.scope == 0) {
-			out.push_back({kArmedOtherwise, armed->posed(state.player)});
+			out.push_back({armed && instead() == &*armed ? kArmedOtherwise : kLaunching, instead()->posed(state.player)});
 		}
 		for (const sim::Thrown &one : state.thrown) {
 			const auto thing = one.item == 0 && one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
