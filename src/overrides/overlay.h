@@ -2,16 +2,16 @@
 
 #include <memory>
 
-#include "overrides/folder.h"
+#include "overrides/archive.h"
 
 namespace socom::overrides {
 
 // What became of a file of a set, or of a set.
 struct Row {
-	enum class What { Replaced, Added, Shadowed, Unused, Refused, Off };
+	enum class What { Replaced, Added, Removed, Shadowed, Unused, Refused, Off };
 	What what;
 	std::string set;
-	std::string path;  // as on the disc where it has it. Empty for a set
+	std::string path;  // as on the disc where it has it, and an entry of an archive below it. Empty for a set
 	std::string why;   // of a set that is refused
 };
 
@@ -35,15 +35,21 @@ private:
 		std::string set;
 		Item item;
 	};
-	using Files = std::map<std::string, Taken>;  // by key
+	using Files = std::map<std::string, Taken>;              // by key
+	using Parts = std::map<std::string, EntryOverrides>;     // by the key of the archive
+	using Archives = std::map<std::string, Composed>;        // the same
 
 	Overlay() = default;
 	[[nodiscard]] std::expected<void, std::string> apply(const Set &set);
+	// What an archive is without the entries of sets: the disc's file, or a set's in its place.
+	[[nodiscard]] Reader baseOf(const Files &files, const std::string &key) const;
 
 	std::unique_ptr<vfs::Tree> disc_;
 	std::filesystem::path root_;
 	vfs::Entries entries_;
 	Files files_;
+	Parts parts_;
+	Archives archives_;
 	std::vector<Row> rows_;
 };
 

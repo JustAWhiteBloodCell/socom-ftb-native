@@ -9,6 +9,9 @@
 #include <functional>
 #include <random>
 
+#include <zlib.h>
+
+#include "formats/zdb.h"
 #include "overrides/open.h"
 
 using namespace socom;
@@ -176,7 +179,7 @@ void refusing() {
 		fs::remove_all(s.path() / "bad/GAME/RUN");
 		s.write("bad/GAME/RUN", "x");
 	});
-	refused("an entry of an archive", [](const Scratch &s) { s.write("bad/GAME/RUN/B.ZDB/ONE.AAAA", "x"); });
+	refused("an entry of an archive that is no ZDB", [](const Scratch &s) { s.write("bad/GAME/RUN/B.ZDB/ONE.AAAA", "x"); });
 
 	Scratch scratch;
 	const bool links = linksWork();
@@ -283,6 +286,159 @@ void options() {
 	check(!parsed({"--overrides"}) && !parsed({"other"}), "what is none of them");
 }
 
+// A ZDB of entries (name, type, data), its data aligned to 64. A type DEP_ has none.
+std::string zdbOf(const std::vector<std::array<std::string, 3>> &entries) {
+	const auto word = [](std::string &out, std::size_t at, std::uint32_t value) {
+		for (std::size_t i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<char>(value >> (8 * i));
+		}
+	};
+	const std::size_t start = (0xC8 + 0x58 * entries.size() + 63) / 64 * 64;
+	std::string head(start, '\0'), data;
+	word(head, 0, 0xC8);
+	word(head, 4, 0x58);
+	word(head, 8, 7);
+	word(head, 0xC, 1);
+	word(head, 0x10, static_cast<std::uint32_t>(start));
+	word(head, 0xC4, static_cast<std::uint32_t>(entries.size()));
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		const auto &[name, type, bytes] = entries[i];
+		const std::size_t at = 0xC8 + 0x58 * i;
+		head.replace(at, name.size(), name);
+		head.replace(at + 0x40, 4, type);
+		word(head, at + 0x44, 0x100 + static_cast<std::uint32_t>(type[0]));
+		if (type == "DEP_") {
+			word(head, at + 0x4C, 2);
+			continue;
+		}
+		word(head, at + 0x48, static_cast<std::uint32_t>(data.size()));
+		word(head, at + 0x4C, static_cast<std::uint32_t>(bytes.size()));
+		word(head, at + 0x50, static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(bytes.data()), bytes.size())));
+		data += bytes;
+		data.resize((data.size() + 63) / 64 * 64, '\0');
+	}
+	word(head, 0x14, static_cast<std::uint32_t>(data.size()));
+	return head + data;
+}
+
+std::unique_ptr<vfs::Tree> discWithArchive() {
+	auto out = std::make_unique<MemoryTree>();
+	out->add("UMD_DATA.BIN", "TEST-00001|rest");
+	out->add("GAME/RUN/A.ZDB", zdbOf({{"first", "TEXT", "one"}, {"Second", "TEXT", "two"}, {"a/b", "MESH", "three"}, {"other.zdb", "DEP_", ""}}));
+	out->add("GAME/RUN/TWICE.ZDB", zdbOf({{"same", "TEXT", "x"}, {"SAME", "TEXT", "y"}}));
+	out->add("GAME/RUN/S.ZAR", "sounds");
+	out->add("GAME/RUN/C.ZDB", "no ZDB");
+	out->add("GAME/RUN/D.ZDB", zdbOf({{"island_x.src", "ISLE", "one"}, {"island_x.src", "UI__", "two"}, {"island_x.src", "AIMi", "three"}}));
+	return out;
+}
+
+// The entries of an archive of the overlay, as name.type=data, and whether their CRCs are right.
+std::vector<std::string> entriesOf(Overlay &overlay, const std::string &path) {
+	std::vector<std::string> out;
+	const vfs::Entry *file = overlay.find(path);
+	if (file == nullptr) {
+		return {"none"};
+	}
+	formats::FileSource source(overlay, *file);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return {"error: " + zdb.error().message};
+	}
+	for (const formats::ZdbEntry &entry : zdb->entries()) {
+		std::string line = entry.name + "." + std::string(entry.typeName());
+		if (!entry.dependency) {
+			const auto data = zdb->load(entry);
+			line += data ? "=" + std::string(reinterpret_cast<const char *>(data->data()), data->size()) : " " + data.error().message;
+			line += entry.offset % 64 == 0 ? "" : " unaligned";
+		}
+		out.push_back(line);
+	}
+	return out;
+}
+
+Overlay overArchive(const Scratch &scratch) {
+	auto folder = overrides::readFolder(scratch.path());
+	check(folder.has_value(), "the folder is read");
+	return Overlay::over(discWithArchive(), folder ? std::move(*folder) : overrides::Folder{});
+}
+
+void names() {
+	using overrides::EntryName;
+	const auto name = [](std::string_view file) { return overrides::entryName(file); };
+	check(name("first.TEXT") == EntryName{"first", {'T', 'E', 'X', 'T'}}, "NAME.TYPE");
+	check(name("a%2Fb.MESH") == EntryName{"a/b", {'M', 'E', 'S', 'H'}} && name("x%5Cy.DEP_") == EntryName{"x\\y", {'D', 'E', 'P', '_'}}, "odd characters as their numbers");
+	check(name("%5Fx.TEXT") == EntryName{"_x", {'T', 'E', 'X', 'T'}} && name("%2Ex.TEXT") == EntryName{".x", {'T', 'E', 'X', 'T'}}, "a first _ or dot as its number");
+	check(name("name..SIZ") == EntryName{"name", {'.', 'S', 'I', 'Z'}}, "a type that begins with a dot");
+	for (const char *bad : {"x.TXT", ".TEXT", "%41.TEXT", "a%2fb.TEXT", "a%2.TEXT", "a%00b.TEXT", "a b.TEXT", "a#b.TEXT", "nodot", "a%2"}) {
+		check(!name(bad), std::string("not a name of an entry: ") + bad);
+	}
+	check(name(std::string(63, 'n') + ".TEXT").has_value() && !name(std::string(64, 'n') + ".TEXT"), "a name of 63 bytes, and not of 64");
+}
+
+void entries() {
+	{
+		// Entries of one name and several types, as the disc's levels have.
+		Scratch alone;
+		alone.write("s/GAME/RUN/D.ZDB/island_x.src.ISLE", "x");
+		alone.write("s/GAME/RUN/D.ZDB/_archive.txt", "remove island_x.src.AIMi\n");
+		Overlay overlay = overArchive(alone);
+		check(entriesOf(overlay, "GAME/RUN/D.ZDB") == std::vector<std::string>{"island_x.src.ISLE=x", "island_x.src.UI__=two"} && overlay.rows().size() == 2 &&
+				  has(overlay, Row::What::Removed, "s", "GAME/RUN/D.ZDB/island_x.src.AIMi") && has(overlay, Row::What::Replaced, "s", "GAME/RUN/D.ZDB/island_x.src.ISLE"),
+			  "one name of several types");
+	}
+	Scratch scratch;
+	scratch.write("10-first/GAME/RUN/A.ZDB/SECOND.TEXT", "mine");
+	scratch.write("10-first/GAME/RUN/A.ZDB/new.TEXT", "added");
+	scratch.write("10-first/GAME/RUN/A.ZDB/before.DEP_", "");
+	scratch.write("10-first/GAME/RUN/A.ZDB/_archive.txt", "remove a%2Fb.MESH\r\n\nremove OTHER.zdb.DEP_\n");
+	Overlay one = overArchive(scratch);
+	const std::vector<std::string> made{"first.TEXT=one", "Second.TEXT=mine", "before.DEP_", "new.TEXT=added"};
+	check(entriesOf(one, "game/run/a.zdb") == made, "an entry replaced in its place and spelled as before, two new at the end by name, two removed");
+	check(has(one, Row::What::Replaced, "10-first", "GAME/RUN/A.ZDB/SECOND.TEXT") && has(one, Row::What::Added, "10-first", "GAME/RUN/A.ZDB/new.TEXT") &&
+			  has(one, Row::What::Removed, "10-first", "GAME/RUN/A.ZDB/a%2Fb.MESH") && one.rows().size() == 5,
+		  "rows of entries");
+	check(one.fingerprint() != cache::Digest{}, "they count for the fingerprint");
+
+	scratch.write("20-second/GAME/RUN/A.ZDB/first.TEXT", "later");
+	scratch.write("20-second/GAME/RUN/A.ZDB/new.TEXT", "later too");
+	Overlay two = overArchive(scratch);
+	check(entriesOf(two, "GAME/RUN/A.ZDB") == std::vector<std::string>{"first.TEXT=later", "Second.TEXT=mine", "before.DEP_", "new.TEXT=later too"}, "a later set wins entry by entry");
+	check(has(two, Row::What::Shadowed, "10-first", "GAME/RUN/A.ZDB/new.TEXT") && has(two, Row::What::Replaced, "10-first", "GAME/RUN/A.ZDB/SECOND.TEXT"), "and shadows only those");
+	check(one.fingerprint() != two.fingerprint(), "another fingerprint");
+
+	scratch.write("30-whole/GAME/RUN/A.ZDB", zdbOf({{"only", "TEXT", "whole"}}));
+	Overlay three = overArchive(scratch);
+	check(entriesOf(three, "GAME/RUN/A.ZDB") == std::vector<std::string>{"only.TEXT=whole"} && has(three, Row::What::Shadowed, "20-second", "GAME/RUN/A.ZDB/first.TEXT"), "a later whole file is alone");
+	scratch.write("40-over/GAME/RUN/A.ZDB/more.TEXT", "on top");
+	Overlay four = overArchive(scratch);
+	check(entriesOf(four, "GAME/RUN/A.ZDB") == std::vector<std::string>{"only.TEXT=whole", "more.TEXT=on top"}, "and a still later directory is on top of it");
+
+	const vfs::Entry file = *four.find("GAME/RUN/A.ZDB");
+	std::vector<std::byte> all(file.size), part(150);
+	check(four.read(file, 0, all) && four.read(file, 100, part) && std::ranges::equal(part, std::span(all).subspan(100, 150)), "any part is read as the whole has it");
+	check(!four.read(file, file.size - 10, part), "not beyond the end");
+}
+
+void refusingEntries() {
+	const auto refused = [](const std::string &what, const std::string &path, const std::string &text) {
+		Scratch scratch;
+		scratch.write("bad/" + path, text);
+		scratch.write("bad/GAME/RUN/A.ZDB/first.TEXT", "bad");
+		scratch.write("good/GAME/RUN/A.ZDB/Second.TEXT", "good");
+		Overlay overlay = overArchive(scratch);
+		check(has(overlay, Row::What::Refused, "bad") && entriesOf(overlay, "GAME/RUN/A.ZDB")[1] == "Second.TEXT=good" && entriesOf(overlay, "GAME/RUN/A.ZDB")[0] == "first.TEXT=one", what + " refuses the set, and the others stay");
+	};
+	refused("an archive with a name and type twice", "GAME/RUN/TWICE.ZDB/same.TEXT", "x");
+	refused("a sound of a ZAR", "GAME/RUN/S.ZAR/one", "x");
+	refused("an entry inside an entry", "GAME/RUN/A.ZDB/first.TEXT/inside", "x");
+	refused("a name that is spelled otherwise", "GAME/RUN/A.ZDB/a/b.MESH", "x");
+	refused("a dependency with data", "GAME/RUN/A.ZDB/new.DEP_", "x");
+	refused("removing what is not there", "GAME/RUN/A.ZDB/_archive.txt", "remove none.TEXT\n");
+	refused("a line that is no removal", "GAME/RUN/A.ZDB/_archive.txt", "delete first.TEXT\n");
+	refused("removing what the set has", "GAME/RUN/A.ZDB/_archive.txt", "remove first.TEXT\n");
+	refused("an entry of no ZDB", "GAME/RUN/C.ZDB/x.TEXT", "x");
+}
+
 }  // namespace
 
 int main() {
@@ -293,5 +449,8 @@ int main() {
 	limits();
 	changing();
 	id();
+	names();
+	entries();
+	refusingEntries();
 	return failures == 0 ? 0 : 1;
 }

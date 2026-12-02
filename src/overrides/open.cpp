@@ -16,6 +16,7 @@ const char *nameOf(Row::What what) {
 	switch (what) {
 		case What::Replaced: return "replaced";
 		case What::Added: return "added, seen by searches of the whole disc";
+		case What::Removed: return "removed";
 		case What::Shadowed: return "shadowed by a later set";
 		case What::Unused: return "unused, always the disc's";
 		case What::Refused: return "refused";
@@ -112,7 +113,7 @@ std::vector<std::string> describe(const Opened &opened) {
 std::string setsOf(const Opened &opened) {
 	std::set<std::string> sets;
 	for (const Row &row : opened.rows) {
-		if (row.what == Row::What::Replaced || row.what == Row::What::Added) {
+		if (row.what == Row::What::Replaced || row.what == Row::What::Added || row.what == Row::What::Removed) {
 			sets.insert(row.set);
 		}
 	}

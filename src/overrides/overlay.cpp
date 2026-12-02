@@ -1,5 +1,7 @@
 #include "overrides/overlay.h"
 
+#include <zlib.h>
+
 #include <algorithm>
 
 namespace socom::overrides {
@@ -8,6 +10,18 @@ namespace {
 
 // The disc's ID says which folder is read, so it cannot come from one. Programs are not run.
 bool unused(const std::string &key) { return key == "umd_data.bin" || key.ends_with(".prx") || key.starts_with("psp_game/sysdir/"); }
+
+// What lists the entries of an archive that a set removes.
+constexpr std::string_view kRemoved = "_archive.txt";
+constexpr std::uint64_t kMostRemoved = 1 << 20;
+
+std::expected<std::vector<std::byte>, Error> whole(const std::filesystem::path &root, const std::string &set, const Item &item) {
+	std::vector<std::byte> out(static_cast<std::size_t>(item.stamp.size));
+	if (auto done = readItem(root, set, item, 0, out); !done) {
+		return std::unexpected(done.error());
+	}
+	return out;
+}
 
 }  // namespace
 
@@ -28,15 +42,110 @@ Overlay Overlay::over(std::unique_ptr<vfs::Tree> disc, Folder folder) {
 	return out;
 }
 
+Reader Overlay::baseOf(const Files &files, const std::string &key) const {
+	if (const auto taken = files.find(key); taken != files.end()) {
+		return [root = root_, taken = taken->second](std::uint64_t offset, std::span<std::byte> out) { return readItem(root, taken.set, taken.item, offset, out); };
+	}
+	return [disc = disc_.get(), entry = disc_->find(key)](std::uint64_t offset, std::span<std::byte> out) -> std::expected<void, Error> {
+		if (entry == nullptr) {
+			return std::unexpected(Error{ErrorCode::OutOfRange, "no such file on the disc"});
+		}
+		return disc->read(*entry, offset, out);
+	};
+}
+
 std::expected<void, std::string> Overlay::apply(const Set &set) {
 	// Into copies, so that a set that is refused leaves nothing behind.
 	vfs::Entries entries = entries_;
 	Files files = files_;
+	Parts parts = parts_;
+	Archives archives = archives_;
 	std::vector<Row> rows = rows_;
+	std::set<std::string> touched;  // archives that this set has entries of
+	const auto shadow = [&](const std::string &by, const std::string &path) {
+		for (Row &row : rows) {
+			if (row.set == by && vfs::keyOf(row.path) == vfs::keyOf(path) && (row.what == Row::What::Replaced || row.what == Row::What::Added || row.what == Row::What::Removed)) {
+				row.what = Row::What::Shadowed;
+			}
+		}
+	};
 	for (const Item &item : set.items) {
 		const std::string key = vfs::keyOf(item.path);
 		if (unused(key)) {
 			rows.push_back({Row::What::Unused, set.name, item.path, {}});
+			continue;
+		}
+		// Below a file so far: an entry of an archive.
+		std::size_t below = std::string::npos;
+		for (std::size_t slash = key.find('/'); slash != std::string::npos && below == std::string::npos; slash = key.find('/', slash + 1)) {
+			if (const auto found = entries.find(key.substr(0, slash)); found != entries.end() && !found->second.directory) {
+				below = slash;
+			}
+		}
+		if (below != std::string::npos) {
+			const std::string archive = key.substr(0, below), file = item.path.substr(below + 1), path = entries.at(archive).path + "/" + file;
+			if (file.contains('/')) {
+				return std::unexpected(path + ": entries inside entries cannot be overridden yet");
+			}
+			if (!archive.ends_with(".zdb")) {
+				return std::unexpected(path + ": single entries can be overridden of a ZDB only");
+			}
+			EntryOverrides &mine = parts[archive];
+			const auto add = [&](EntryOverride one) -> std::expected<void, std::string> {
+				const std::string entry = keyOf(one.entry);
+				if (const auto before = mine.find(entry); before != mine.end()) {
+					if (before->second.set == set.name) {
+						return std::unexpected(one.path + ": the set has this entry twice");
+					}
+					shadow(before->second.set, before->second.path);
+				}
+				rows.push_back({one.item ? Row::What::Replaced : Row::What::Removed, set.name, one.path, {}});
+				mine.insert_or_assign(entry, std::move(one));
+				return {};
+			};
+			touched.insert(archive);
+			if (vfs::keyOf(file) == kRemoved) {
+				if (item.stamp.size > kMostRemoved) {
+					return std::unexpected(path + ": too large");
+				}
+				const auto data = whole(root_, set.name, item);
+				if (!data) {
+					return std::unexpected(data.error().message);
+				}
+				std::string_view text(reinterpret_cast<const char *>(data->data()), data->size());
+				while (!text.empty()) {
+					const std::size_t end = std::min(text.find('\n'), text.size());
+					std::string_view line = text.substr(0, end);
+					text.remove_prefix(std::min(end + 1, text.size()));
+					if (line.ends_with('\r')) {
+						line.remove_suffix(1);
+					}
+					if (line.empty()) {
+						continue;
+					}
+					constexpr std::string_view kRemove = "remove ";
+					const auto name = line.starts_with(kRemove) ? entryName(line.substr(kRemove.size())) : std::unexpected(std::string(line) + ": not remove NAME.TYPE");
+					if (!name) {
+						return std::unexpected(path + ": " + name.error());
+					}
+					if (auto done = add({*name, set.name, std::nullopt, 0, entries.at(archive).path + "/" + std::string(line.substr(kRemove.size()))}); !done) {
+						return done;
+					}
+				}
+				continue;
+			}
+			const auto name = entryName(file);
+			if (!name) {
+				return std::unexpected(path + ": " + name.error());
+			}
+			const auto data = whole(root_, set.name, item);
+			if (!data) {
+				return std::unexpected(data.error().message);
+			}
+			const auto crc = static_cast<std::uint32_t>(crc32_z(0, reinterpret_cast<const Bytef *>(data->data()), data->size()));
+			if (auto done = add({*name, set.name, item, crc, path}); !done) {
+				return done;
+			}
 			continue;
 		}
 		std::string path;  // spelled as what is there already
@@ -45,8 +154,6 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			const auto found = entries.find(key.substr(0, slash));
 			if (found == entries.end()) {
 				entries.emplace(key.substr(0, slash), vfs::Entry{above, true, 0, 0});
-			} else if (!found->second.directory) {
-				return std::unexpected(item.path + ": " + found->second.path + " is a file, and single entries of archives cannot be overridden yet");
 			}
 			path = (found == entries.end() ? above : found->second.path) + "/";
 		}
@@ -56,9 +163,15 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 			return std::unexpected(item.path + ": a directory, and not a file");
 		}
 		if (const auto before = files.find(key); before != files.end()) {
-			std::ranges::find_if(rows, [&](const Row &row) {
-				return row.set == before->second.set && vfs::keyOf(row.path) == key && row.what != Row::What::Unused;
-			})->what = Row::What::Shadowed;
+			shadow(before->second.set, path);
+		}
+		// A whole file puts the entries that earlier sets have of it out of effect.
+		if (const auto mine = parts.find(key); mine != parts.end()) {
+			for (const auto &[entry, one] : mine->second) {
+				shadow(one.set, one.path);
+			}
+			parts.erase(mine);
+			archives.erase(key);
 		}
 		// What the disc does not have is added, whichever set has it first.
 		const bool added = disc_->find(key) == nullptr;
@@ -67,8 +180,28 @@ std::expected<void, std::string> Overlay::apply(const Set &set) {
 		files.insert_or_assign(key, Taken{set.name, item});
 		rows.push_back({added ? Row::What::Added : Row::What::Replaced, set.name, path, {}});
 	}
+	for (const std::string &archive : touched) {
+		const Reader base = baseOf(files, archive);
+		const auto taken = files.find(archive);
+		const std::uint64_t size = taken != files.end() ? taken->second.item.stamp.size : disc_->find(archive)->size;
+		auto made = Composed::compose(base, size, parts.at(archive));
+		if (!made) {
+			return std::unexpected(entries.at(archive).path + ": " + made.error());
+		}
+		for (Row &row : rows) {
+			const std::string prefix = vfs::keyOf(entries.at(archive).path) + "/";
+			if (row.set == set.name && row.what == Row::What::Replaced && vfs::keyOf(row.path).starts_with(prefix)) {
+				const auto name = entryName(row.path.substr(prefix.size()));
+				row.what = name && made->had(keyOf(*name)) ? Row::What::Replaced : Row::What::Added;
+			}
+		}
+		entries.at(archive).size = made->size();
+		archives.insert_or_assign(archive, std::move(*made));
+	}
 	entries_ = std::move(entries);
 	files_ = std::move(files);
+	parts_ = std::move(parts);
+	archives_ = std::move(archives);
 	rows_ = std::move(rows);
 	return {};
 }
@@ -77,7 +210,12 @@ std::expected<void, Error> Overlay::read(const vfs::Entry &file, std::uint64_t o
 	if (file.directory) {
 		return std::unexpected(Error{ErrorCode::Unsupported, "cannot read a directory: " + file.path});
 	}
-	const auto taken = files_.find(vfs::keyOf(file.path));
+	const std::string key = vfs::keyOf(file.path);
+	if (const auto made = archives_.find(key); made != archives_.end()) {
+		const auto items = [&](const std::string &set, const Item &item, std::uint64_t at, std::span<std::byte> into) { return readItem(root_, set, item, at, into); };
+		return made->second.read(baseOf(files_, key), items, offset, out);
+	}
+	const auto taken = files_.find(key);
 	return taken == files_.end() ? disc_->read(file, offset, out) : readItem(root_, taken->second.set, taken->second.item, offset, out);
 }
 
@@ -88,10 +226,24 @@ cache::Digest Overlay::fingerprint() const {
 			all.push_back(static_cast<std::byte>(value >> (8 * i)));
 		}
 	};
+	const auto text = [&](const std::string &value) {
+		number(value.size());
+		std::ranges::transform(value, std::back_inserter(all), [](char c) { return static_cast<std::byte>(c); });
+	};
+	const auto digest = [&](const cache::Digest &value) { std::ranges::transform(value, std::back_inserter(all), [](std::uint8_t b) { return static_cast<std::byte>(b); }); };
 	for (const auto &[key, taken] : files_) {
-		number(key.size());
-		std::ranges::transform(key, std::back_inserter(all), [](char c) { return static_cast<std::byte>(c); });
-		std::ranges::transform(taken.item.digest, std::back_inserter(all), [](std::uint8_t b) { return static_cast<std::byte>(b); });
+		text(key);
+		digest(taken.item.digest);
+	}
+	// Entries after whole files, so that a folder without them keeps the fingerprint it had.
+	for (const auto &[archive, mine] : parts_) {
+		for (const auto &[entry, one] : mine) {
+			number(~std::uint64_t{0});
+			text(archive);
+			text(entry);
+			number(one.item ? 1 : 0);
+			digest(one.item ? one.item->digest : cache::Digest{});
+		}
 	}
 	return all.empty() ? cache::Digest{} : cache::sha256(all);
 }

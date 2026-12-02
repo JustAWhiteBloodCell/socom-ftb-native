@@ -40,13 +40,13 @@ add_library(socom_formats STATIC src/formats/actions.cpp src/formats/ai_grid.cpp
 	src/formats/texts.cpp src/formats/texture.cpp src/formats/weapon.cpp src/formats/universe.cpp src/formats/zar.cpp src/formats/zdb.cpp)
 target_link_libraries(socom_formats PUBLIC socom_vfs PRIVATE ZLIB::ZLIB)
 
-add_library(socom_overrides STATIC src/overrides/folder.cpp src/overrides/open.cpp src/overrides/overlay.cpp)
+add_library(socom_overrides STATIC src/overrides/archive.cpp src/overrides/folder.cpp src/overrides/open.cpp src/overrides/overlay.cpp)
 if(WIN32)
 	target_sources(socom_overrides PRIVATE src/overrides/files_windows.cpp)
 else()
 	target_sources(socom_overrides PRIVATE src/overrides/files_posix.cpp)
 endif()
-target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache PRIVATE socom_user)
+target_link_libraries(socom_overrides PUBLIC socom_vfs socom_cache PRIVATE socom_formats socom_user ZLIB::ZLIB)
 add_executable(disc_overrides src/apps/disc_overrides.cpp)
 target_link_libraries(disc_overrides PRIVATE socom_overrides)
 
@@ -77,7 +77,7 @@ target_link_libraries(iso9660_test PRIVATE socom_vfs)
 add_test(NAME iso9660 COMMAND iso9660_test)
 
 add_executable(overrides_test tests/overrides_test.cpp)
-target_link_libraries(overrides_test PRIVATE socom_overrides)
+target_link_libraries(overrides_test PRIVATE socom_overrides socom_formats ZLIB::ZLIB)
 add_test(NAME overrides COMMAND overrides_test)
 
 add_executable(containers_test tests/containers_test.cpp)

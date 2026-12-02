@@ -36,7 +36,8 @@ public:
 		}
 		std::set<std::string> keys;
 		for (const std::string &name : *names) {
-			if (skipped(name)) {
+			// Below the top of a set, a list of what is removed from an archive.
+			if (skipped(name) && !(!path.empty() && vfs::keyOf(name) == "_archive.txt")) {
 				continue;
 			}
 			const std::string below = path.empty() ? name : path + "/" + name;

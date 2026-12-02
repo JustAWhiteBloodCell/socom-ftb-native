@@ -1,6 +1,6 @@
 # Overrides: files that are taken in place of the disc's
 
-Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 1 to 4 of section 9, as `src/overrides` and `disc_overrides`, which lists a folder. `socom_play` and `socom_menu` take whole files; the viewer does not yet, and content is not parsed at the start (step 5), so a malformed file shows when it is read. The campaign that the menus keep does not know about overrides. F1 shows the sets, not single files. On Windows the folder is `%LOCALAPPDATA%\socom-me\data\overrides` and on macOS `~/Library/Application Support/socom-me/overrides`; neither has been tried by hand, and the tests pass on both (O23). Single entries of archives (step 5) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
+Status: **approved by the user on 2026-11-29 with all recommendations (O-1 to O-6)**. Built: steps 1 to 4 of section 9 and the first half of 5, as `src/overrides` and `disc_overrides`, which lists a folder. `socom_play` and `socom_menu` take whole files and single entries of ZDBs (section 2, `src/overrides/archive.*`), with `_archive.txt` to remove some; the viewer does not yet, and content is not parsed at the start (the second half of step 5), so a malformed file shows when it is read. A replaced entry of 3.5 MB of a level, the same bytes as the disc's, gave the same picture as the disc (one-off); one removed was listed and the level still started. The campaign that the menus keep does not know about overrides. F1 shows the sets, not single files. On Windows the folder is `%LOCALAPPDATA%\socom-me\data\overrides` and on macOS `~/Library/Application Support/socom-me/overrides`; neither has been tried by hand, and the tests pass on both (O23). Entries of ZARs and entries inside entries (step 6) are refused by name. The mission language ([mission-dsl.md](mission-dsl.md)) builds on it. "ISO" below is how "the *so" in the
 request was read: the disc image, ISO or CSO.
 
 In one sentence: a file at the right path in a folder on your machine is taken instead of the disc's, and a *directory* with the name of an archive
@@ -55,6 +55,9 @@ An entry is named `NAME.TYPE`: the last five characters are a dot and the four o
 | Order | Readers take the **first** entry of a type (`assets/interface`, most of `assets/library`), or all in order. On FTB2 a type repeats in a file only for ZRDR, in 2 files (C). In the viewer an entry also has a number | A replaced entry keeps its place. New ones follow at the end, by name. So adding never changes what "the first" is |
 | Names that matter | The CRC-32 of an ISLE entry's name is the hash of one of its parts (confirmed) | A replaced entry keeps the disc's spelling. A new ISLE must be named to fit; that is the author's to see to |
 | Removing | | A text file `_archive.txt` in the directory with lines `remove NAME.TYPE`. Nothing is removed by an empty file, which can be meant |
+
+As built, where the table leaves a choice: names in `_archive.txt` are spelled as file names are; a set that has an entry and removes it, or removes what the archive does not have, is refused;
+new entries are in the order of their names without case; the data is aligned to 64 where all of the archive's is, else to 16 ([zdb.md](../re/zdb.md)); the header's other words stay the archive's.
 
 ### ZAR
 
