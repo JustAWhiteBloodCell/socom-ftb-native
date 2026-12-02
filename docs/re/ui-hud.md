@@ -28,7 +28,8 @@ Others in the library, not seen: timers, autotarget, scopes (binoculars, gauges,
 | | `health_*` colors of `hud_options` are **not** used for these | one-off |
 | Names, icons, bar at the right | Variables of spinfobox, 1 the player and above, 2 the teammate: `name`, `health` (0 to 1), `stance1` (0 standing, 1 crouching, 2 lying), `aistate2` (0 for a teammate who stays: told to hold position or cover, or come where they were sent; 1 on the way there, following, and told to fire at will or hold fire: confirmed, `watch_ui_prompts.py`, others unknown), `concealment` (a fraction, 1 the faintest) | confirmed by `compare_hud.py`; lying and other states of the AI are guesses |
 | | Concealment, 1 unless something takes of it, fell to 0.96 running and 0.92 crawling, and back within half a second (one run, second mission); 0 beside enemies who noticed the player | one-off |
-| | It goes to the sum of eight parts, each between two numbers: by a number of the character, by light on them (a byte of their own), by the kind of the cell of the AI's map they are on (kinds 4, 5 and 8 count), by 1 less a fiftieth of their speed, by stance, by a number of the level, and by two more not understood. It is 0 while they have been noticed, and otherwise shown as at least 0.25 | read, none of it tested |
+| | It goes to the sum of eight parts, at most 1 and at least 0 (below, [Concealment](#concealment)) | confirmed |
+| | The movie is given at least 0.25: the icon is the same from 0 to 0.25 | confirmed, the first mission, seven values |
 | | The engine leaves the bar empty | |
 | Names | The callsigns of the mission's MSNv entry (below) | confirmed for the two |
 | Weapon | weaponinfobox: `ammocount`, a text `n/m`, rounds and reserve. `firemode` is 1 for single shots and 3 for bursts, the bit's number in [weapons.md](weapons.md) plus one; so 4 would be automatic (guess) | `n/m` confirmed. Mode: one-off, three changes, by the shape drawn |
@@ -210,5 +211,29 @@ Not looked into: none of the 36 unknown commands was tied to the HUD. But menus 
 - `SKB_` and `UI__` entries are 16 bytes of nothing in levels.
 
 ## Unknown
+
+## Concealment
+
+FTB2, the first mission, from `mission-stand.ppst`, `mission.ppst` and `mission-prone.ppst` of `watch_gameplay_state.py`. Probes kept beside the harness
+(`.harness`, ignored): the eight parts were found in the program in RAM; then the table of their ranges was written over in RAM, all but one set
+to 0 to 0 and that one to 0 to 1, so that the game's concealment was that part's factor alone, read from where the game keeps it. One mission, one run each
+(confirmed for what is listed as measured; the rest read). The value is kept for every character.
+
+Each part is a factor from 0 to 1, made into a number between two limits; concealment goes to their sum, at most 1 and at least 0.
+
+| Part | Limits | Factor | Confidence |
+|---|---|---|---|
+| Own | -0.3 to 0.3 | The character's number at 3B8 of its CHAR record ([characters.md](characters.md)): 1 for the player and the teammate | measured: 1 |
+| Light | -0.1 to 0.4 | How dark it is where they are, from the AI's map: bits 20 and 21 of a cell's word (0 to 3) over 3, weighed over the cell they are in and the three nearest, by how near the place is to each along x and z (a cell weighs 1 less how far the place is from its middle, in cells), divided by the weights there are where those are under 0.98. A level can name one number instead, or have none (1, as bright as can be); with a switch of the level's, cells with bit 26 count 3 | measured: 0.6693 at the start; the rest read |
+| Ground | 0 to 0.4 | The kind of the AI's cell they are on: 4 gives 0.5, 5 gives 1, 8 gives 0.25, others 0 | read; measured 0 at the start |
+| Speed | -0.2 to 0.2 | 1 less a fiftieth of their speed, at least 0 | measured: 1 still, 0.2672 running at 36.6, 0.7821 crawling at 10.9 |
+| Stance | -0.15 to 0.15 | 0 standing, 0.75 crouching, 1 lying | measured |
+| Level | -1 to 1 | The number of the level's MISN entry ([characters.md](characters.md)), at most 1 and at least 0 | measured: 0.55 |
+| | 0 to 0.8 | Always 0: the routine that would give it answers no | read; measured 0 |
+| Difficulty | 0 to 0.2 | 1 less the ninth number of the difficulty's row: 0.14 times the row, and 1 for the last. The row is the variable `ai_difficulty` (CRC-32 DA4D3DBB), 3 by default, read as a mission begins; at most 7 | measured: 0.58 at 3; the rest read |
+
+At the start, standing still, that is 0.3 + 0.2347 + 0 + 0.2 - 0.15 + 0.1 + 0 + 0.116 = 0.8007, and the game had 0.8006 (confirmed). What the HUD shows follows it
+down at once and up by 0.25 a second (read; up seen as 2 to 3 frames of the icon each quarter of a second after running stopped).
+Nothing of a person's state of noticing is in these parts; a 0 seen beside enemies who noticed the player (one-off, earlier) was not looked into.
 
 What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes (in the first scene there is none but for what is said), other messages, damage and hit marks, target lock marks, timers.

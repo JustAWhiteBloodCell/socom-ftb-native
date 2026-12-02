@@ -44,7 +44,7 @@ mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess). Characters of othe
 
 Each level's story file has a MISN entry. Its word 44 is the offset of a record whose first number is the level's part of concealment: 0.55 in the
 first mission, 0.4 to 0.65 in the 14 of the campaign, 0.5 in every other (static, all MISN entries). In the first mission, set to its range alone, the
-game's concealment was 0.55 (one-off). How the parts make up concealment: [ui-hud.md](ui-hud.md), once it is written there; for now in the notes of the ui-re session.
+game's concealment was 0.55 (one-off). How the parts make up concealment: [ui-hud.md](ui-hud.md#concealment).
 
 ## WEAP entry, in GLOBAL.ZDB
 
