@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 
+#include "dsl/actions.h"
 #include "dsl/aimm.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
@@ -342,9 +343,31 @@ void maps() {
 	check(true, "maps cut short or corrupt read without harm");
 }
 
+void actions() {
+	dsl::Actions made;
+	made.head = 0x727A2F00;
+	for (std::uint32_t i = 0; i < 3; ++i) {
+		made.records.emplace_back(25, i);
+	}
+	const auto bytes = dsl::writeActions(made);
+	check(bytes.size() == 0x14 + 3 * 4 + 3 * 100 && get(bytes, 4) == 0x20 && get(bytes, 0x14) == 0x20 && get(bytes, 0x1C) == 0x20 + 200, "a head, the places of the records, the records");
+	const auto read = dsl::readActions(bytes);
+	check(read && *read == made, "read as it was made");
+	const dsl::Pin pin{"COMMON.ZDB", "made.up", "ACTN", std::string(64, '0')};
+	dsl::Messages messages;
+	const auto again = dsl::compileActions(dsl::read("a.mission", dsl::decompileActions(made, "TEST-00001", "GAME/RUN/X", pin), messages), messages);
+	check(!messages.failed() && again && *again == made, "through source");
+	dsl::Messages bad;
+	check(!dsl::compileActions(dsl::read("a.mission", "action [0x1 0x2]\n", bad), bad), "an action of other than 25 words is an error");
+	for (std::size_t size = 0; size < bytes.size(); ++size) {
+		check(!dsl::readActions(std::span(bytes).first(size)), "cut short at " + std::to_string(size) + " is refused");
+	}
+}
+
 }  // namespace
 
 int main() {
+	actions();
 	maps();
 	missions();
 	variables();
