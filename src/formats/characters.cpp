@@ -118,6 +118,11 @@ std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entr
 				return std::unexpected(corrupt("health of a character"));
 			}
 		}
+		constexpr float kMostConcealment = 1000;
+		type.concealment = std::bit_cast<float>(le32(entry, at + 0x3B8));
+		if (!(type.concealment >= 0 && type.concealment <= kMostConcealment)) {
+			return std::unexpected(corrupt("concealment of a character"));
+		}
 		for (const std::size_t item : *items) {
 			type.items.push_back(static_cast<std::uint32_t>(item));
 		}

@@ -33,6 +33,7 @@ struct Characters {
 		std::vector<std::uint32_t> items;  // weapons and attachments
 		std::vector<std::size_t> gear;     // places in gear
 		std::array<float, 6> whole{}, armour{};  // points of the parts of the body: head, two limbs, torso, two limbs
+		float concealment = 0;  // its own part of how well it is hidden, docs/re/ui-hud.md
 	};
 	std::vector<Type> types;
 	std::vector<Gear> gear;

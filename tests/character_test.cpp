@@ -69,6 +69,7 @@ Bytes makeCharacters() {
 		put(out, type, 0xA0 + i);
 		put(out, type + 4, 0xB0 + i);
 		putFloats(out, type + 0x40C, {7, 8, 9, 140, 10, 11.0f + static_cast<float>(i), 1, 2, 3, 14, 4, 5});
+		putFloats(out, type + 0x3B8, {0.5f + 0.5f * static_cast<float>(i)});
 		put(out, gear + 0xC, 0xC0 + i);
 		put(out, gear + 0x10, 0xD0 + i);
 		put(out, gear + 0x14, 0xE0 + i);
@@ -151,6 +152,7 @@ void testCharacters() {
 	check(read->types[0].textures == std::vector<std::pair<std::uint32_t, std::uint32_t>>{{1, 2}, {3, 4}} && read->types[1].textures.empty(), "textures");
 	check(read->types[0].items == std::vector<std::uint32_t>{0x55, 0x66, 0x77} && read->types[0].gear == std::vector<std::size_t>{1, 0}, "items and gear");
 	check(read->types[0].whole == std::array<float, 6>{7, 8, 9, 140, 10, 11} && close(read->types[1].whole[5], 12) && read->types[1].armour == std::array<float, 6>{1, 2, 3, 14, 4, 5}, "health");
+	check(read->types[0].concealment == 0.5f && read->types[1].concealment == 1.0f, "concealment");
 	check(read->gear.size() == 2 && read->gear[1].name == 0xC1 && read->gear[1].model == 0xD1 && read->gear[1].mount == 0xE1, "gear");
 	check(read->mounts.size() == 2 && read->mounts[1].name == 0xE1 && read->mounts[1].bone == 0xF1 && close(read->mounts[1].place[14], 4), "mounts");
 	hostile(good, [](const Bytes &bytes) { return formats::parseCharacters(bytes).has_value(); }, "characters", kLists + 0x50);
@@ -171,6 +173,7 @@ void testCharacters() {
 	for (const float bad : {std::numeric_limits<float>::quiet_NaN(), -1.0f, 1e9f}) {
 		refused(kTypes + 0x40C, std::bit_cast<std::uint32_t>(bad), "health that cannot be");
 		refused(kTypes + 0x438, std::bit_cast<std::uint32_t>(bad), "armour that cannot be");
+		refused(kTypes + 0x3B8, std::bit_cast<std::uint32_t>(bad * 2), "concealment that cannot be");
 	}
 	refused(0x80, 0x1400, "a character at the end");
 	// Room for its vectors, but not for all of it.

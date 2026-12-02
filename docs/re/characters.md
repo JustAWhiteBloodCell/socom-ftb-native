@@ -25,6 +25,7 @@ A character:
 | 2EC | Vector with one name, as SEAL | likely |
 | 300 | Vector of weapons and attachments by their names. The CRC-32 of `test` stands for nothing | confirmed |
 | 32C | Vector of numbers of gear | confirmed |
+| 3B8 | Its own part of concealment, a factor (below) | confirmed for the player in the first mission: set to its range alone, the game's concealment is it (`.harness` probe, one-off); on the disc 949 characters have 1, 4,790 0.5, 28 0.3, 113 0 and one 50 (static) |
 
 A piece of gear: name at 0C, model at 10, name of its mount at 14, its own offset at 20 (confirmed). The models of a file `X.ZDB` are in
 `VCOMMON_X.ZDB` of the same directory, or in `GLOBAL.ZDB`: 13,290 of 13,294 pieces (likely). The other 4 are one piece, in four levels for
@@ -38,6 +39,12 @@ The player is the first character of a mission's story file (`SP.ZDB`, `SP1.ZDB`
 items (confirmed). In the mission the player was an instance of that model with exactly that gear, each piece on its mount (confirmed). One
 piece, the satchel, was hidden. The teammate is the third character ([people.md](people.md)). Equipment can be changed before a
 mission, perhaps by the CCCD entry of `CUSTOMCH.ZDB` (guess). Characters of other types have models 0 and lists that repeat one entry: room for such equipment (guess).
+
+## Concealment of a level, MISN
+
+Each level's story file has a MISN entry. Its word 44 is the offset of a record whose first number is the level's part of concealment: 0.55 in the
+first mission, 0.4 to 0.65 in the 14 of the campaign, 0.5 in every other (static, all MISN entries). In the first mission, set to its range alone, the
+game's concealment was 0.55 (one-off). How the parts make up concealment: [ui-hud.md](ui-hud.md), once it is written there; for now in the notes of the ui-re session.
 
 ## WEAP entry, in GLOBAL.ZDB
 

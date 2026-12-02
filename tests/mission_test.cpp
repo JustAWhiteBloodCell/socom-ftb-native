@@ -380,7 +380,27 @@ void testRegions() {
 
 }  // namespace
 
+// The level's concealment: where word 44 says, and nothing outside or that is no number.
+void testConcealment() {
+	Bytes good(0x60);
+	put(good, 0x44, 0x50);
+	putFloat(good, 0x50, 0.55f);
+	const auto read = formats::parseConcealment(good);
+	check(read && *read == 0.55f, "the level's concealment");
+	check(!formats::parseConcealment(Bytes(0x47)), "cut off before its word");
+	Bytes outside = good;
+	put(outside, 0x44, 0x5E);
+	check(!formats::parseConcealment(outside), "a record outside");
+	Bytes nan = good;
+	putFloat(nan, 0x50, std::numeric_limits<float>::quiet_NaN());
+	check(!formats::parseConcealment(nan), "no number");
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		(void)formats::parseConcealment(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(size)));
+	}
+}
+
 int main() {
+	testConcealment();
 	testMission();
 	testNamed();
 	testRegions();

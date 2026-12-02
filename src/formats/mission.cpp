@@ -249,6 +249,23 @@ std::expected<Mission, Error> parseMission(std::span<const std::byte> entry) {
 	return out;
 }
 
+std::expected<float, Error> parseConcealment(std::span<const std::byte> entry) {
+	constexpr std::size_t kRecord = 0x44;
+	constexpr float kMost = 1000;
+	if (!node::fits(entry, kRecord, 4)) {
+		return std::unexpected(corrupt("settings shorter than their header"));
+	}
+	const std::size_t at = le32(entry, kRecord);
+	if (!node::fits(entry, at, 4)) {
+		return std::unexpected(corrupt("settings outside the entry"));
+	}
+	const float value = std::bit_cast<float>(le32(entry, at));
+	if (!(std::abs(value) <= kMost)) {
+		return std::unexpected(corrupt("a level's concealment that is no sensible number"));
+	}
+	return value;
+}
+
 std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std::byte> entry) {
 	constexpr std::size_t kRecords = 0x14, kRecord = 0x1BC, kLongName = 32;
 	if (entry.size() < kRecords) {

@@ -105,6 +105,9 @@ struct Mission {
 // Parses what is known of an MSNv entry.
 [[nodiscard]] std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std::byte> entry);
 
+// The level's part of how well anyone in it is hidden, from a MISN entry: the first number of the record that its word 44 points at. docs/re/ui-hud.md
+[[nodiscard]] std::expected<float, Error> parseConcealment(std::span<const std::byte> entry);
+
 // Named places on the maps of a mission.
 struct Regions {
 	struct Map {
