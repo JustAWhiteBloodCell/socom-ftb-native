@@ -16,7 +16,7 @@ The engine's own pictures, with art read from the disc. One view in both looks: 
 
 **In development.** You can go from the menus into any unlocked mission, walk, shoot and do most objectives.
 All 14 missions reach their end in an automated test, with the steps and the objectives' states that the game had; nobody has played one through by hand.
-Last updated 2026-11-30.
+Last updated 2026-12-02.
 
 <!-- One short line a row. Details belong in docs/, gaps in docs/open-items.md. -->
 | | Part | Now |
@@ -27,7 +27,7 @@ Last updated 2026-11-30.
 | 🟡 | Shooting | The weapon wheel, all grenades, medkits, scopes, launchers and rockets, charges at tasks; no Claymores |
 | ✅ | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders, throws when told and is helped up |
 | ✅ | Missions | All 14 and dynamic ones run to their end, with cutscenes, air strikes and supply drops |
-| 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory, with models; supply drops; the profile as the game keeps it |
+| ✅ | Menus and HUD | All of the campaign's menus, armory, team and results pages, and the HUD; some of the game's rules are guessed ([open items](docs/open-items.md)) |
 | ✅ | Sound | Menus and missions: music, voices, ambience by place, steps and landings |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)); played in the real game from a patched ISO copy |
