@@ -73,8 +73,9 @@ it is heard or not.
 | 57, 78 | What someone makes of what they notice rises, and falls again, one time in four | 57 one-off; read |
 | 12, 40 | The teammate's answers: to moving to the crosshairs 12, to covering 40. To fire at will, hold fire, follow and hold position 81 to 84, for which there are no files | confirmed for the first two; 81 to 84 one-off |
 | 41 | By who throws, and by the teammate told to | likely |
+| 71 | By the teammate, sent to the crosshairs, when it is there: within 0.8 s of coming to a stop, after 12 (`tools/harness/watch_sound_arrived.py`, 3 of 3 claims, the fifth mission). Every request is caught where the program asks for a voice, 089F173C, with the number in a1. In the engine: when its going there ends within 20 of the place, and not when another order ends it (ours) | confirmed |
 | 59 | By an enemy that is shot at | one-off, two |
-| 3, 5, 6, 11, 13, 24, 29 to 32, 36, 43, 53 to 56, 58, 60 to 63, 68 to 77, 79, 80, 85 | Unknown | |
+| 3, 5, 6, 11, 13, 24, 29 to 32, 36, 43, 53 to 56, 58, 60 to 63, 68 to 70, 72 to 77, 79, 80, 85 | Unknown. Not heard in 30 s without anything happening, nor when the player or the teammate were hurt or fell by their health being set, nor when reloading or after orders of the team menu's rows (81 to 84) | one-off | |
 
 Nobody says the same again for a while, whoever said it: 15 s for 14, 20 s for 15 to 23 and 49, 1.25 s for 44, 1.5 s for 46, 45 s for 52, 10 s for 57 and 78, none for 12 and 40
 (the table confirmed, that it is that: read). The player's pain is the first sound of the bank of characters, 4EDC31B0, which is in no character's list (one-off, at each hit of some seconds under fire).

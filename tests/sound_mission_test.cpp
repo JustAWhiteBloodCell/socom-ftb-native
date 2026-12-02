@@ -284,6 +284,17 @@ void testCallouts() {
 	const auto answer = s.ordered(state, kMate, sim::Order::MoveTo);
 	check(answer && answer->name == 100 + Voice::kReplyMove && answer->at == mate.position, "goes there");
 	check(s.ordered(state, kMate, sim::Order::Cover).has_value() && !s.ordered(state, kMate, sim::Order::HoldFire) && !s.ordered(state, 0, sim::Order::MoveTo), "other orders, and nobody");
+	// Sent somewhere, there.
+	state.people[0].mind.sent = true;
+	state.people[0].mind.place = {500, 500};
+	check(wait(1).empty(), "on the way");
+	state.people[0].mind.sent = false;
+	check(wait(1).empty(), "taken elsewhere, nothing");
+	state.people[0].mind.sent = true;
+	state.people[0].mind.place = {state.people[0].position[0] + 5, state.people[0].position[2]};
+	check(wait(1).empty(), "on the way again");
+	state.people[0].mind.sent = false;
+	check(wait(1) == Names{100 + Voice::kArrived}, "and there");
 	// Those that come into view are told of once for a group, by where they are from the player.
 	for (int part = 0; part < 8; ++part) {
 		s.clear();

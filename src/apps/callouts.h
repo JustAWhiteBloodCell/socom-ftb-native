@@ -34,7 +34,7 @@ private:
 	using Voice = formats::Voice;
 	struct Known {
 		float points = 0;  // of health and of all parts
-		bool alive = false, alarmed = false, startled = false, sighted = false;
+		bool alive = false, alarmed = false, startled = false, sighted = false, sent = false;
 	};
 	// Says it, unless it was said a short while ago, or chance is against it.
 	void say(const sim::Person &person, std::size_t what, float chance, std::vector<Said> &out);

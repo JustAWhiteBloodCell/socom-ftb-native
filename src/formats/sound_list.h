@@ -40,7 +40,7 @@ using BankSounds = std::map<std::uint32_t, std::map<std::uint32_t, std::uint32_t
 // Of a CHAR entry: what its characters say, by their names.
 struct Voice {
 	// What happens, by its place. Not all of them are known.
-	static constexpr std::size_t kTargetDown = 14, kSighted = 16, kReplyMove = 12, kReply = 40, kHurt = 44, kDeath = 46, kContact = 49, kFires = 52, kHears = 57, kCalm = 78;
+	static constexpr std::size_t kTargetDown = 14, kSighted = 16, kReplyMove = 12, kReply = 40, kArrived = 71, kHurt = 44, kDeath = 46, kContact = 49, kFires = 52, kHears = 57, kCalm = 78;
 	std::array<std::uint32_t, 86> sounds{};
 	[[nodiscard]] std::uint32_t death() const { return sounds[kDeath]; }
 };

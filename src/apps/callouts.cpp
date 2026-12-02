@@ -119,6 +119,13 @@ std::vector<Callouts::Said> Callouts::heard(const sim::Ground &ground, const sim
 		return out;
 	}
 	const auto who = static_cast<std::uint32_t>(mate - state.people.begin());
+	// Where it was sent, once it is there; not when another order took it elsewhere.
+	Known &mine = known_[who];
+	const sim::Mind &mind = mate->mind;
+	if (same && mine.sent && !mind.sent && std::hypot(mind.place[0] - mate->position[0], mind.place[1] - mate->position[2]) < sim::rules::kSentNear) {
+		say(*mate, Voice::kArrived, 1, out);
+	}
+	mine.sent = mind.sent;
 	if (std::ranges::contains(state.shots, who, &sim::Shot::by)) {
 		say(*mate, Voice::kFires, 1, out);
 	}
