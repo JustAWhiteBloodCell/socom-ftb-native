@@ -71,7 +71,8 @@ std::map<std::uint32_t, std::string> usable(const std::map<std::uint32_t, std::s
 	std::map<std::uint32_t, std::string> out;
 	for (const auto &[hash, names] : found) {
 		const std::string &name = *names.begin();
-		if (names.size() == 1 && !name.empty() && !(name[0] >= '0' && name[0] <= '9') && std::ranges::all_of(name, wordly) && !keyword(name)) {
+		// test stands for nothing in the game, and the language takes it for no name.
+		if (names.size() == 1 && !name.empty() && !(name[0] >= '0' && name[0] <= '9') && std::ranges::all_of(name, wordly) && !keyword(name) && name != "test") {
 			out.emplace(hash, name);
 		}
 	}

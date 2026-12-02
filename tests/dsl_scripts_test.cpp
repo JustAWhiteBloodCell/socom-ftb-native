@@ -5,6 +5,7 @@
 
 #include "dsl/actions.h"
 #include "dsl/aimm.h"
+#include "dsl/characters.h"
 #include "dsl/universe.h"
 #include "dsl/msnd.h"
 #include "dsl/scripts.h"
@@ -414,9 +415,75 @@ void universe() {
 	check(!dsl::compileUniverse(dsl::read("u.mission", "ambient (1, 1, 1)\n", short_), std::span(entry).first(0x50), short_), "a base too short for its lights");
 }
 
+// Made up: two characters, one with weapons and a table at 4B8, gear, a record, mounts and an odd tail.
+dsl::Characters madeUpCharacters() {
+	dsl::Characters out;
+	out.head.assign(0x70 / 4, 0);
+	out.head[1] = 0x3F266666;
+	out.head[0x64 / 4] = 13;
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		dsl::Character one;
+		one.words.assign(0x4D4 / 4, 0);
+		one.words[0] = 0x100 + i;
+		for (const std::uint32_t field : {0x32Cu, 0x2C4u, 0x340u, 0x300u, 0x314u, 0x2ECu, 0x2D8u}) {
+			one.vectors[field] = {};
+		}
+		if (i == 0) {
+			one.vectors[0x300] = {{formats::nameHash("RIFLE"), formats::nameHash("SCOPE")}, 0};
+			one.vectors[0x32C] = {{0, 1, 2}, 4};
+			one.items = {{1, 2, 3, 4, 0}, {5, 6, 7, 8, 0}};
+		}
+		out.characters.push_back(one);
+	}
+	out.gear = {std::vector<std::uint32_t>(9, 7)};
+	out.gear[0][8] = 0;
+	out.records = {{1, 2, 3, 4}};
+	out.mounts.assign(0x80 / 4, 9);
+	out.tail = {std::byte{1}, std::byte{2}, std::byte{3}};
+	return out;
+}
+
+void characters() {
+	const auto made = madeUpCharacters();
+	const auto bytes = dsl::writeCharacters(made);
+	const auto read = dsl::readCharacters(bytes);
+	check(read && *read == made, "made-up characters are read as they were made: " + (read ? std::string() : read.error()));
+	const dsl::Pin pin{"SP.ZDB", "made.up", "CHAR", std::string(64, '0')};
+	const std::string text = dsl::decompileCharacters(made, "TEST-00001", "GAME/RUN/X", pin, {{formats::nameHash("RIFLE"), "RIFLE"}});
+	check(text.contains("carries [RIFLE #") && text.contains("at 0x32C [0x00000000 0x00000001 0x00000002] room +4") && text.contains("tail bytes 3 "), "what they carry by name:\n" + text);
+	dsl::Messages messages;
+	const auto again = dsl::compileCharacters(dsl::read("c.mission", text, messages), messages);
+	check(!messages.failed() && again && dsl::writeCharacters(*again) == bytes, "through source to the same bytes");
+	std::string edited = text;
+	edited.replace(edited.find("carries [RIFLE"), 14, "carries [#12345678 RIFLE");
+	dsl::Messages told;
+	const auto other = dsl::compileCharacters(dsl::read("c.mission", edited, told), told);
+	const auto grown = other ? dsl::readCharacters(dsl::writeCharacters(*other)) : std::unexpected(std::string());
+	check(grown && grown->characters[0].vectors.at(0x300).words.size() == 3 && grown->characters[0].vectors.at(0x300).words[0] == 0x12345678 && grown->gear == made.gear && grown->tail == made.tail,
+		  "a weapon added: the rest moves and reads back as it was");
+	for (const auto &[what, from, to] : {std::tuple{"weapons as words", "\tcarries [RIFLE", "\tat 0x300 [0x00000001] \n\tcarries [RIFLE"}, std::tuple{"a gear of other words", "gear [0x00000007", "gear [0x00000007 0x00000001"},
+										 std::tuple{"room that is no whole word", "room +4", "room +3"}, std::tuple{"something else", "mounts [", "mount ["}}) {
+		std::string broken = text;
+		broken.replace(broken.find(from), std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compileCharacters(dsl::read("c.mission", broken, bad), bad), std::string(what) + " is an error");
+	}
+	for (std::size_t size = 0; size < bytes.size(); size += 3) {
+		(void)dsl::readCharacters(std::span(bytes).first(size));
+	}
+	for (std::size_t at = 0; at < bytes.size(); at += 2) {
+		auto broken = bytes;
+		broken[at] = std::byte{0xFF};
+		if (const auto part = dsl::readCharacters(broken)) {
+			(void)dsl::writeCharacters(*part);
+		}
+	}
+}
+
 }  // namespace
 
 int main() {
+	characters();
 	universe();
 	actions();
 	maps();

@@ -13,6 +13,7 @@
 #include "dsl/known.h"
 #include "dsl/actions.h"
 #include "dsl/aimm.h"
+#include "dsl/characters.h"
 #include "dsl/universe.h"
 #include "dsl/msnd.h"
 #include "dsl/project.h"
@@ -36,9 +37,9 @@ const char *const kUsage =
 	"       socom_mission check IMAGE FILE\n"
 	"       socom_mission compile IMAGE FILE [--overrides DIR]\n"
 	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
-	"  names finds the true names of the scripts' symbols and of variables among the strings of the disc, into the cache, where\n"
+	"  names finds the true names of the scripts' symbols, variables and what characters carry among the strings of the disc, into the cache, where\n"
 	"  decompile reads them. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
-	"  entry of scripts, starting values, missions, maps, actions, lights and fog there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
+	"  entry of scripts, starting values, missions, maps, actions, lights and fog and characters there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
 	"  that is there as it is. compile writes the set mission-DIRECTORY-NAME of the overrides, of the source's directory and\n"
 	"  its name without .mission; play compiles it apart and starts socom_play with it alone. Nothing is written into a git\n"
 	"  work tree.\n";
@@ -124,6 +125,13 @@ int names(const std::string &image) {
 				wanted.insert(hashes.begin(), hashes.end());
 			}
 		}
+		const auto people = entriesOf(*disc->tree, entry, "CHAR");
+		for (const Found &one : people ? *people : std::vector<Found>{}) {
+			if (const auto read = dsl::readCharacters(one.data)) {
+				const auto carried = dsl::carriedOf(*read);
+				wanted.insert(carried.begin(), carried.end());
+			}
+		}
 		const auto values = entriesOf(*disc->tree, entry, "VALV");
 		for (const Found &one : values ? *values : std::vector<Found>{}) {
 			for (std::size_t at = 0; at + 8 <= one.data.size(); at += 8) {
@@ -188,6 +196,27 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 	for (const auto &[key, file] : disc->tree->entries()) {
 		if (file.directory || !key.starts_with(vfs::keyOf(base) + "/") || !key.ends_with(".zdb") || key.substr(base.size() + 1).contains('/')) {
 			continue;
+		}
+		const auto people = entriesOf(*disc->tree, file, "CHAR");
+		if (!people) {
+			return fail(people.error());
+		}
+		for (const Found &one : *people) {
+			const auto read = dsl::readCharacters(one.data);
+			if (!read) {
+				return fail(file.path + " " + one.entry.name + ": " + read.error());
+			}
+			const std::string name = file.path.substr(file.path.rfind('/') + 1);
+			const fs::path target = *into / (name.substr(0, name.rfind('.')) + "-" + dsl::entryFile(one.entry.name, "CHAR") + ".mission");
+			if (fs::exists(target, error)) {
+				std::printf("kept, as it is there: %s\n", target.string().c_str());
+				++kept;
+				continue;
+			}
+			const dsl::Pin pin{name, one.entry.name, "CHAR", cache::toHex(cache::sha256(one.data))};
+			std::ofstream(target, std::ios::binary) << dsl::decompileCharacters(*read, disc->id, directory->path, pin, known);
+			std::printf("%s\n", target.string().c_str());
+			++written;
 		}
 		const auto universes = entriesOf(*disc->tree, file, "UNIV");
 		if (!universes) {
@@ -380,12 +409,16 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 			messages.error({}, origin->pin.file + " has no " + origin->pin.type + " " + origin->pin.entry);
 		} else if (cache::toHex(cache::sha256(one->data)) != origin->pin.hash) {
 			messages.error({}, origin->pin.file + " " + origin->pin.entry + " is not what the source was made from: another revision of the disc, or another base");
-		} else if (origin->pin.type != "ZANM" && origin->pin.type != "VALV" && origin->pin.type != "MSNd" && origin->pin.type != "AIMm" && origin->pin.type != "ACTN" && origin->pin.type != "UNIV") {
-			messages.error({}, "only scripts (ZANM), starting values (VALV), missions (MSNd), maps (AIMm), actions (ACTN) and lights and fog (UNIV) are compiled yet");
+		} else if (origin->pin.type != "ZANM" && origin->pin.type != "VALV" && origin->pin.type != "MSNd" && origin->pin.type != "AIMm" && origin->pin.type != "ACTN" && origin->pin.type != "UNIV" && origin->pin.type != "CHAR") {
+			messages.error({}, "only scripts (ZANM), starting values (VALV), missions (MSNd), maps (AIMm), actions (ACTN), lights and fog (UNIV) and characters (CHAR) are compiled yet");
 		} else {
 			std::optional<std::vector<std::byte>> compiled;
 			if (origin->pin.type == "VALV") {
 				compiled = dsl::compileVariables(mission, messages);
+			} else if (origin->pin.type == "CHAR") {
+				if (const auto read = dsl::compileCharacters(mission, messages)) {
+					compiled = dsl::writeCharacters(*read);
+				}
 			} else if (origin->pin.type == "UNIV") {
 				compiled = dsl::compileUniverse(mission, one->data, messages);
 			} else if (origin->pin.type == "ACTN") {
