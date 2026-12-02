@@ -25,11 +25,22 @@ Called with CALL_ANIMATION from where the place was, a copy of the second script
 (the action-table session's runs, both with the player at -354.1, -21.2, -134.4). Confirmed for the uncalled script, one-off for the called copy; the
 rule for scenes and CALL_SEQUENCE is read from the engine's runner and these runs, likely.
 
-A script added to an entry is not started by a call either, wherever it is called from: with `call` to it at the start of the second script's
-first block (which ran, as the script it calls first ended) or where the place was, its state stayed at 1 (`.harness/gp/grow4.py`, `grow5.py`, not
-kept; one-off each). The game has it all the same: the entry's list of scripts in memory had seven, as the header's words at 40 and 44 (made
-places, with 48 as the end of their room) say. What else a call goes by, which an added script lacks, is not known (O34); until then an added script
-runs in the engine when called, and not in the game.
+**A call goes by the caller's links.** Each script has a table of links: its count is the byte at 3F of its record, the table at the offset in
+word 58, and each link is 12 bytes, the first the number of one of the script's own symbols, the second a kind (0 in 7,895 of the disc's 8,047
+links), the rest zero in all but 442. A CALL_ANIMATION finds what it starts among the caller's links by that symbol; a link is resolved once, by
+the name's hash, among the scripts the game has loaded. A symbol without a link can be given one while the game runs only if bit 100000 of the
+caller's word 4 is clear, and the game sets that bit as it loads: so a call to a script that the caller has no link for does nothing. On the disc
+9,115 of 9,247 CALL_ANIMATION commands have a link of kind 0 for their symbol; 764 links are of symbols that a STOP_ANIMATION of the same script
+names, likely for it; what the other kinds and the 132 calls without a link are is not known. CINEMA needs none: the first insertion script shows the
+second with no link at all.
+
+Evidence: read in the game's code, then three boots of copies of the ISO with the first mission's insertion entry compiled by `socom_mission`
+(`.harness/gp/grow4.py` to `grow6.py`, not kept). A script added to the end of the entry and called by the second script, at its start or where its
+place was, stayed at state 1 both times; the entry's list of scripts in memory had it all the same (seven, as the header's words at 40 and 44 say).
+With the second script's one link changed from its symbol 3 (the disc's script that it calls) to 9 (the added one), the added one ran to its end and
+the player began 40 to the side, and the disc's script, now without a link, did not start. Confirmed for CALL_ANIMATION; the rest read. The engine
+does not keep links: it finds a called script by its name, which gives the same on the disc (where every call that matters has its link) and runs an
+added script whose caller has no link for it, where the game does not.
 
 In memory, the high byte of a script's word 0 is 1 before it starts, 4 while it runs and 5 when it has ended, and word 8 the seconds since it
 began. Of a block's word 4 the second byte is 4 while it runs and 5 when it has ended, and word 8 is the address of the command it is at (confirmed by the comparison).
