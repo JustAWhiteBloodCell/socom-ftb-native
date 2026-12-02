@@ -92,6 +92,11 @@ void testTumbling() {
 	check(turned[6] > 0.9f && std::abs(turned[4]) < 1e-5f && std::abs(turned[0] - 1) < 1e-5f, "over, the way it goes");
 	one.velocity = {0, 0, 0};
 	check(apps::tumbled(one) == formats::node::kIdentity, "not at rest");
+	one.velocity = {0, 0, 400};
+	const auto ahead = apps::pointed(one);
+	check(std::abs(ahead[2] - 1) < 1e-5f && std::abs(ahead[5] - 1) < 1e-5f, "a round points the way it goes");
+	one.velocity = {0, 300, 0};
+	check(apps::pointed(one) == formats::node::kIdentity, "or as it is, straight up");
 }
 
 void testOver() {

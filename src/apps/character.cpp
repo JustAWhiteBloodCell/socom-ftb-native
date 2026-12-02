@@ -40,6 +40,17 @@ convert::Matrix tumbled(const sim::Thrown &one) {
 	return {c + ax * ax * k, az * s, ax * az * k, 0, -az * s, c, ax * s, 0, ax * az * k, -ax * s, c + az * az * k, 0, 0, 0, 0, 1};
 }
 
+convert::Matrix pointed(const sim::Thrown &one) {
+	const auto &v = one.velocity;
+	const float all = std::hypot(v[0], v[1], v[2]), flat = std::hypot(v[0], v[2]);
+	if (all < 1 || flat < 1e-3f) {
+		return formats::node::kIdentity;
+	}
+	const sim::Vector x{v[0] / all, v[1] / all, v[2] / all}, z{-v[2] / flat, 0, v[0] / flat};
+	const sim::Vector y{z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]};
+	return {x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1};
+}
+
 Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
 	// A weapon points along x. What is on its barrel is a piece of its own, moved to its place.
 	float farthest = 0;

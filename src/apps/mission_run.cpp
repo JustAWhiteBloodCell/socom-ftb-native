@@ -60,7 +60,7 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 
 // Other things that are drawn as people are: keys among the types.
 constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE;
-constexpr std::array<std::uint32_t, 2> kGrenades{0xFFFFFFF0, 0xFFFFFFF1};
+constexpr std::array<std::uint32_t, 4> kGrenades{0xFFFFFFF0, 0xFFFFFFF1, 0xFFFFFFF2, 0xFFFFFFF3};  // and what the two weapons fire
 // How many pixels of the PSP's screen the mouse of an event goes for each of its own.
 float mouseScale(const SDL_Event &event) {
 	int width = 0, height = 0;
@@ -311,6 +311,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 	for (std::size_t i = 0; i < arsenal.grenades.size(); ++i) {
 		if (auto asset = arsenal.grenades[i].count > 0 ? library.item(*levelFile, arsenal.grenades[i].name) : std::unexpected(assets::Error{})) {
 			carried.emplace(kGrenades[i], std::move(*asset));
+		}
+	}
+	for (std::size_t i = 0; i < arsenal.rounds.size(); ++i) {
+		if (auto asset = arsenal.rounds[i].speed > 0 ? library.round(*levelFile, arsenal.rounds[i].name) : std::unexpected(assets::Error{})) {
+			carried.emplace(kGrenades[sim::kFired + i], std::move(*asset));
 		}
 	}
 	apps::Scenery::Things things;
@@ -575,9 +580,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			out.push_back({kArmedOtherwise, armed->posed(state.player)});
 		}
 		for (const sim::Thrown &one : state.thrown) {
-			const auto thing = one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
+			const auto thing = one.item == 0 && one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
 			if (thing != things.end()) {
-				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), apps::tumbled(one))), one.position, apps::Character::Posed{}.reach}});
+				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), one.sort >= sim::kFired ? apps::pointed(one) : apps::tumbled(one))), one.position, apps::Character::Posed{}.reach}});
 			}
 		}
 		return out;

@@ -122,6 +122,8 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> player(const std::string &level, bool second = false);
 	// A weapon or grenade alone, by its name.
 	[[nodiscard]] std::expected<Asset, Error> item(const std::string &level, std::uint32_t name);
+	// What a weapon fires, by the weapon's name, where it is drawn: of a launcher.
+	[[nodiscard]] std::expected<Asset, Error> round(const std::string &level, std::uint32_t weapon);
 	// Something that the player of a mission carries, by the text that it is called by, with what they have on it, as pictures of it show it: each alone and where it is.
 	struct Pictured {
 		Asset asset;

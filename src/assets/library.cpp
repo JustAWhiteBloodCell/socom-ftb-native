@@ -389,6 +389,32 @@ std::expected<Asset, Error> Library::item(const std::string &level, std::uint32_
 	return asset;
 }
 
+std::expected<Asset, Error> Library::round(const std::string &level, std::uint32_t weapon) {
+	const auto files = missionFiles(level);
+	const auto entries = files ? ofType(files->global, "WEAP") : std::unexpected(files.error());
+	const auto firearms = entries && !entries->empty() ? formats::parseFirearms(entries->front()) : std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
+	if (!firearms) {
+		return std::unexpected(firearms.error());
+	}
+	const auto found = std::ranges::find(firearms->weapons, weapon, &formats::Firearm::name);
+	if (found == firearms->weapons.end() || found->ammunition >= firearms->ammunition.size() || firearms->ammunition[found->ammunition].model == 0) {
+		return std::unexpected(Error{ErrorCode::OutOfRange, level + ": nothing that it fires is drawn"});
+	}
+	Asset asset;
+	if (const auto *universe = universeFor(level); universe != nullptr) {
+		asset.lights = universe->first;
+		asset.universe = universe->second;
+	}
+	const std::array<std::string, 2> from{files->common, files->global};
+	addModel(asset, firearms->ammunition[found->ammunition].model, from, std::nullopt);
+	if (asset.model.batches.empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no model of what is fired"});
+	}
+	asset.meshes = asset.pieces.size();
+	addTextures(asset, {}, files->common);
+	return asset;
+}
+
 std::expected<std::uint32_t, Error> Library::teammate(const std::string &level) {
 	const auto files = missionFiles(level);
 	const auto all = files ? characters(*files) : std::unexpected(files.error());
