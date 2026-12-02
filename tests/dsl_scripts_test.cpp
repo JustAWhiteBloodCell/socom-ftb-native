@@ -48,7 +48,11 @@ dsl::Zanm madeUp() {
 	put(out.header, 0x10, 0x14);
 	put(out.header, 0x18, 0xABCDEF01);
 	out.symbols = {0, 0x11111111, 0x22222222, 0x33333333, 0x44444444};
-	out.middle = {std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}};
+	// The part after the symbols: a list of one track, at 10 of the part, whose keys are at 40 (places from the part's start).
+	out.middle.assign(0x50, std::byte{0});
+	put(out.middle, 0, 0x10);
+	put(out.middle, 0x10 + 0x24, 0x40);
+	put(out.middle, 0x40, 0xABCD);
 	out.middlePlaces = {4, 4};
 	const auto words = [](std::initializer_list<std::uint32_t> list) { return std::vector<std::uint32_t>(list); };
 	const auto condition = [&](std::uint16_t number, std::uint32_t word) { return Command{number, 0, words({word}), std::nullopt}; };
@@ -109,6 +113,9 @@ void roundTrip() {
 	check(dsl::writeZanm(*read) == bytes, "and written to the same bytes");
 	check(read->symbols == madeUp().symbols && read->scripts.size() == 2 && read->scripts[0].blocks.size() == 2 && !read->scripts[1].coded, "its parts");
 	check(get(bytes, 12) == bytes.size() - 0x10 && get(bytes, 0x20) == 0x60 && get(bytes, 0x24) == 0x60 + 8 + 4 * 5, "the size and the symbols in the header");
+	const std::uint32_t part = get(bytes, 0x24);
+	check(get(bytes, part) == part + 0x10 && get(bytes, part + 0x10 + 0x24) == part + 0x40 && read->middle == madeUp().middle,
+		  "a track and its keys are places in the entry, and read back from the part's start");
 	const auto &commands = read->scripts[0].blocks[0].commands;
 	check(commands[1].words[0] == 1 && commands[3].words[0] == 2 && commands[5].words[0] == 2 && commands[6].words[0] == 1 && commands[11].words[0] == 1,
 		  "IFs, ELSEIF, ELSE and ENDIF carry their depth");
@@ -142,6 +149,23 @@ void throughSource() {
 	}
 	check(changed.size() == bytes.size() && differ == 1, "an edited word is the only change: " + std::to_string(differ));
 
+	// A new script like the first, with one symbol more, its name: its lists move with its symbols.
+	std::string grown = text;
+	grown.insert(grown.find("]", grown.find("\nsymbols [")), " fresh");
+	grown += "\nscript fresh like @0 {\n\tsymbols [#11111111 #22222222 #33333333 fresh]\n\tsequence fresh mode 0x102 {\n\t\top 0x99 flags 3\n\t}\n}\n";
+	dsl::Messages growing;
+	const auto more = dsl::compile(dsl::read("made.mission", grown, growing), base, growing);
+	const auto moreBack = more ? dsl::readZanm(dsl::writeZanm(*more)) : std::unexpected(dsl::ZanmError{"not compiled"});
+	check(moreBack && moreBack->scripts.size() == 3 && moreBack->scripts[2].symbols.size() == 4 && moreBack->scripts[2].lists == base.scripts[0].lists &&
+			  std::to_integer<int>(moreBack->scripts[2].record[0]) == 3 && moreBack->scripts[2].places.at(0x48) == base.scripts[0].places.at(0x48) + 2 &&
+			  moreBack->scripts[0].blocks == base.scripts[0].blocks && moreBack->scripts[0].lists == base.scripts[0].lists && moreBack->scripts[0].places == base.scripts[0].places &&
+			  moreBack->scripts[2].blocks.size() == 1,
+		  "a new script like another, named by its own symbol: " + (growing.all().empty() ? std::string() : growing.all().front().text));
+	for (const auto &[what, like] : {std::pair{"a new script like one that is not", "\nscript other like @5 {\n\tsymbols [#11111111]\n}\n"},
+									 std::pair{"a new script whose name is none of its symbols", "\nscript other like @0 {\n\tsymbols [#11111111]\n}\n"}}) {
+		dsl::Messages wrong;
+		check(!dsl::compile(dsl::read("made.mission", text + like, wrong), base, wrong), std::string(what) + " is an error");
+	}
 	for (const auto &[what, from, to] : {std::tuple{"a symbol that is not the entry's", "symbols [#11111111", "symbols [#99999999"},
 										 std::tuple{"a sequence not named by its script", "sequence #11111111", "sequence #44444444"},
 										 std::tuple{"a script too many", "script @1 {", "script @2 {"}, std::tuple{"an op without flags", "op 0x99 flags 3", "op 0x99 3"},

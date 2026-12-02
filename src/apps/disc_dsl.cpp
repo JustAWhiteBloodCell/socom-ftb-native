@@ -16,6 +16,8 @@
 #include "dsl/variables.h"
 #include "dsl/zrdr.h"
 #include "formats/mission.h"
+#include "formats/names.h"
+#include "formats/program.h"
 #include "formats/zdb.h"
 
 using namespace socom;
@@ -271,6 +273,34 @@ int main(int argc, char **argv) {
 			}
 			++counts["the same through source"];
 			counts["lines of source"] += static_cast<int>(std::ranges::count(text, '\n'));
+			// Grown in source: a script like the first, with its blocks and one symbol more, its name, as the engine reads it.
+			const auto first = text.find("\nscript @0 {\n"), firstEnd = first == std::string::npos ? first : text.find("\n}\n", first);
+			const auto before = formats::parseProgram(*data);
+			if (first == std::string::npos || firstEnd == std::string::npos || !before || before->scripts.empty() || !zanm->scripts[0].coded) {
+				continue;
+			}
+			std::string body = text.substr(first + 1, firstEnd + 3 - first - 1);
+			body.replace(0, std::string_view("script @0 {").size(), "script grown_one like @0 {");
+			body.insert(body.find("]", body.find("\tsymbols [")), " grown_one");
+			std::string grown = text;
+			grown.insert(grown.find("]", grown.find("\nsymbols [")), " grown_one");
+			grown += "\n" + body;
+			dsl::Messages told;
+			const auto more = dsl::compile(dsl::read(entry.name + ".mission", grown, told), *zanm, told);
+			std::optional<formats::Program> after;
+			if (more) {
+				if (auto parsed = formats::parseProgram(dsl::writeZanm(*more))) {
+					after = std::move(*parsed);
+				}
+			}
+			if (after && after->scripts.size() == before->scripts.size() + 1 && after->scripts.back().name == formats::nameHash("grown_one") &&
+				after->scripts.back().blocks.size() == before->scripts.front().blocks.size() && after->scripts.front().name == before->scripts.front().name) {
+				++counts["ZANM grown, as the engine reads it"];
+			} else {
+				std::printf("%s %s: ZANM grown is not read so%s%s\n", file.path.c_str(), entry.name.c_str(), told.all().empty() ? "" : ": ",
+							told.all().empty() ? "" : told.all().front().text.c_str());
+				++counts["not grown"];
+			}
 		}
 	}
 	for (const auto &[what, count] : counts) {

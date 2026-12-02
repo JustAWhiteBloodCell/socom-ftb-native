@@ -4,8 +4,10 @@
 R1 of docs/design/mission-dsl.md for ZANM: every entry on the disc is read into its parts and written anew, with every offset,
 length, count, IF depth and WHILE jump worked out again and the words nobody knows kept, and must come out byte for byte.
 Then the move test: each is written again with room put in front of each part that can grow, read back, and must be the
-same but for what moved. Words of the parts that are kept whole and look like places inside the entry are counted, as such
-a word would be wrong once things move. The layout is in docs/re/gameplay-script.md.
+same but for what moved; the tracks of things that move (docs/re/scenes.md), at the start of the part after the symbols,
+must have their keys inside that part and at a multiple of 16 still. Words of the parts that are kept whole and look like
+places inside the entry are counted, as such a word would be wrong once things move. The layout is in
+docs/re/gameplay-script.md.
 """
 import collections
 import pathlib
@@ -152,6 +154,49 @@ class Script:
         return at
 
 
+TRACK_KEYS, TRACK_HEAD = 0x24, 0x28
+
+
+def tracks_from(part, list_end, part_at):
+    """The part after the symbols with the places of its tracks (its list at the start) and of their keys (at 24 of each)
+    from the part's own start, so that they move with it."""
+    part, done = bytearray(part), set()
+    for item in range(0, list_end, 4):
+        own = u32(part, item) - part_at
+        if not list_end <= own <= len(part) - TRACK_HEAD:
+            raise Bad("a track outside the part after the symbols")
+        put(part, item, own)
+        if own not in done:
+            done.add(own)
+            keys = u32(part, own + TRACK_KEYS) - part_at
+            if not 0 <= keys <= len(part):
+                raise Bad("the keys of a track outside the part after the symbols")
+            put(part, own + TRACK_KEYS, keys)
+    return bytes(part)
+
+
+def tracks_at(part, list_end, part_at):
+    """And back, where the part now is."""
+    part, done = bytearray(part), set()
+    for item in range(0, list_end, 4):
+        own = u32(part, item)
+        put(part, item, own + part_at)
+        if own not in done:
+            done.add(own)
+            put(part, own + TRACK_KEYS, u32(part, own + TRACK_KEYS) + part_at)
+    return bytes(part)
+
+
+def keys_aligned(data, shift):
+    """Whether every track's keys lie in the part after the symbols, at a multiple of 16."""
+    begin, end, list_at = u32(data, 36 + shift), u32(data, 40 + shift), u32(data, 64 + shift)
+    for item in range(begin, end, 4):
+        keys = u32(data, u32(data, item) + TRACK_KEYS)
+        if not (begin <= keys <= list_at) or keys % 16:
+            return False
+    return True
+
+
 class Zanm:
     def __init__(self, data):
         self.size = len(data)
@@ -173,8 +218,9 @@ class Zanm:
         # Between the symbols and the list of scripts: kept whole, with the header's places in it kept relative to it.
         self.middle = bytes(data[symbols_end:list_at])
         self.middle_places = (word(10) - symbols_end, word(11) - symbols_end)
-        if word(12) not in (0, len(self.middle)) or not (0 <= self.middle_places[0] <= len(self.middle)):
+        if word(12) not in (0, len(self.middle)) or not (0 <= self.middle_places[0] <= len(self.middle)) or self.middle_places[0] % 4:
             raise Bad("the part after the symbols")
+        self.middle = tracks_from(self.middle, self.middle_places[0], symbols_end)
         starts = struct.unpack_from(f"<{(list_end - list_at) // 4}I", data, list_at)
         if starts and starts[0] != first:
             raise Bad("the first script")
@@ -186,14 +232,15 @@ class Zanm:
         self.tail = bytes(data[self.tail_at:]) if self.tail_at else b""
 
     def write(self, more=False):
-        """The entry anew; more: with one more symbol at the end of its list and two at the end of each script's, so that all moves."""
+        """The entry anew; more: with four more symbols at the end of its list, so that what follows keeps its place in 16 bytes as
+        the compiler keeps it, and two at the end of each script's, so that all moves."""
         out = bytearray(self.header)
         symbols_at = len(out)
-        symbols = self.symbols + ((0,) if more else ())
+        symbols = self.symbols + ((0, 0, 0, 0) if more else ())
         if self.listed:
             out += struct.pack(f"<II{len(symbols)}I", symbols_at + 8, len(symbols), *symbols)
         symbols_end = len(out)
-        out += self.middle
+        out += tracks_at(self.middle, self.middle_places[0], symbols_end)
         list_at = len(out)
         out += bytes(4 * len(self.scripts))
         list_end = len(out)
@@ -229,7 +276,7 @@ class Zanm:
                 if field + 4 <= len(kept):
                     kept[field:field + 4] = bytes(4)
             return bytes(kept)
-        cut = (lambda t: t[:-1]) if more else (lambda t: t)
+        cut = (lambda t: t[:-4]) if more else (lambda t: t)
         # Places past the symbols are where they were after them.
         after_locals = lambda s: {f: (o - len(s.locals), "after") if o >= len(s.locals) else (o, "in") for f, o in s.places.items()}  # noqa: E731
         return (cut(self.symbols), self.middle, self.middle_places, self.gap, self.tail,
@@ -272,6 +319,9 @@ def main():
                 continue
             if back.shape(more=True) != zanm.shape():
                 failures["move: not the same but for what moved"] += 1
+                continue
+            if not keys_aligned(moved, zanm.shift):
+                failures["move: keys of tracks not at a multiple of 16"] += 1
                 continue
             counts["moved"] += 1
             suspects["places in the part after the symbols"] += places_inside(zanm.middle, len(entry))

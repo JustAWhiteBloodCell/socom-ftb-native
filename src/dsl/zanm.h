@@ -48,7 +48,7 @@ struct Zanm {
 	std::vector<std::byte> header;  // up to the symbols, or to where they would be
 	bool listed = true;             // has a list of symbols
 	std::vector<std::uint32_t> symbols;
-	std::vector<std::byte> middle;  // between the symbols and the list of scripts
+	std::vector<std::byte> middle;  // between the symbols and the list of scripts; the places of its tracks from its own start
 	std::array<std::uint32_t, 2> middlePlaces{};  // words 28 and 2C, from the end of the symbols
 	std::vector<std::byte> gap;     // between the list of scripts and the first
 	std::optional<std::uint32_t> firstAfterHeader;  // without scripts, word 48 from the end of the header

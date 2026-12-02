@@ -57,7 +57,7 @@ header, symbols, a part after them, the list of animations, then each animation 
 | Where | Meaning | Confidence |
 |---|---|---|
 | Header word C | The entry's size less 10, in both forms; 14 in the longer form is where its tail begins (to the end, 876 to 888 bytes in the 16 entries) | confirmed |
-| Words 24 to 2C | Between the symbols and the list of animations a part of the size in 30, which 28 and 2C point into, at the same place; with no such part (87 entries) all three are where the list begins. Its words are kept as they are: none of them is a place of a part, an animation, a block or a command | confirmed for the places; what it is, unknown |
+| Words 24 to 2C | Between the symbols and the list of animations a part of the size in 30, which 28 and 2C point into, at the same place; with no such part (87 entries) all three are where the list begins. It is the tracks of things that move ([scenes.md](scenes.md)): from its start to 28 the list of their places, and at 24 of each track the place of its keys. Those are places in the entry, all 2,038 tracks and their keys inside the part, the keys at a multiple of 16; they move with it. Its other words are kept as they are: none of them is a place of a part, an animation, a block or a command | confirmed: the move test of `check_dsl_zanm.py` (four symbols more, so that the keys stay at a multiple of 16) and the engine's reader of scripts, which follows the tracks, on all 167 |
 | Word 48 | The first animation; between the list's end and it a part that is kept (in some) | confirmed |
 | Word 4C | Unknown. Not a place: its values fall in records, code and lists alike, and in 40 entries before any animation | likely |
 | Entries without animations (74) | Word 20 is 0 and there is no list of symbols | confirmed |
@@ -288,6 +288,8 @@ See [actions.md](actions.md). The checker here tests only the list and the 100-b
 
 ## Wrong turns
 
+- The part after the symbols was taken to hold no places, as the move test read back with our own reader the same. The
+  engine's reader of scripts, which follows its tracks, refused 80 entries so moved: their tracks' places had stayed.
 - ACTN records were guessed here to be things that can be used. [actions.md](actions.md) shows otherwise. The hashes said to
   resolve included 0, the CRC-32 of an empty name.
 

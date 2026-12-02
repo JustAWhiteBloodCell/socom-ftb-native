@@ -265,6 +265,27 @@ public:
 				listed = true;
 				continue;
 			}
+			// script NAME like @M { ... }: a new script after the base's, with the record and lists of the base's @M and its own name.
+			if (items[0].is("script") && items.size() == 5 && (items[1].kind == Item::Kind::Word || items[1].kind == Item::Kind::Hash) && items[2].is("like") &&
+				items[3].kind == Item::Kind::Record && items[4].kind == Item::Kind::Block) {
+				if (scripts != base.scripts.size() || items[3].number >= base.scripts.size()) {
+					messages_.error(items[0].place, "a new script comes after all of the base's, like one of them");
+					return std::nullopt;
+				}
+				Script made = base.scripts[items[3].number];
+				script(items[4], out, made);
+				const std::uint32_t name = hash(items[1]);
+				const auto own = std::ranges::find_if(made.symbols, [&](std::uint16_t number) { return number < out.symbols.size() && out.symbols[number] == name; });
+				const auto index = own - made.symbols.begin();
+				if (own == made.symbols.end() || index > 0xFF || made.record.empty()) {
+					messages_.error(items[1].place, "a new script's name is one of its symbols, among the first 256");
+					continue;
+				}
+				// The low byte of its first word says which of its symbols is its name (docs/re/story.md).
+				made.record[0] = static_cast<std::byte>(index);
+				out.scripts.push_back(std::move(made));
+				continue;
+			}
 			if (items[0].is("script") && items.size() == 3 && items[1].kind == Item::Kind::Record && items[2].kind == Item::Kind::Block) {
 				if (items[1].number != scripts || scripts >= base.scripts.size()) {
 					messages_.error(items[1].place, "scripts are in the order of the base's, and as many: this one is @" + std::to_string(scripts));
@@ -278,6 +299,14 @@ public:
 		}
 		if (!listed || scripts != base.scripts.size()) {
 			messages_.error({}, "a source of scripts has the entry's symbols and all its scripts");
+		}
+		// What follows the symbols keeps its place in 16 bytes, as the keys of tracks are there on the disc (docs/re/scenes.md): a list
+		// that grows by other than four is filled up with symbols that nothing names.
+		for (std::uint32_t filler = 0; out.listed && (out.symbols.size() - base.symbols.size()) % 4 != 0; ++filler) {
+			const std::uint32_t hash = formats::nameHash("filler " + std::to_string(filler));
+			if (!std::ranges::contains(out.symbols, hash)) {
+				out.symbols.push_back(hash);
+			}
 		}
 		if (messages_.failed()) {
 			return std::nullopt;
@@ -347,7 +376,14 @@ private:
 					}
 					script.symbols.push_back(found->second);
 				}
-				objects_ = objectsOf(script, symbolCount, own);
+				// Its lists follow its symbols: with more or fewer, they move by two bytes each.
+				const auto moved = 2 * (static_cast<std::int64_t>(own.size()) - static_cast<std::int64_t>(symbolCount));
+				for (auto &[field, offset] : script.places) {
+					if (offset >= 2 * symbolCount) {
+						offset = static_cast<std::uint32_t>(static_cast<std::int64_t>(offset) + moved);
+					}
+				}
+				objects_ = objectsOf(script, own.size(), own);
 				continue;
 			}
 			if (items.size() == 5 && items[0].is("sequence") && items[2].is("mode") && items[4].kind == Item::Kind::Block) {

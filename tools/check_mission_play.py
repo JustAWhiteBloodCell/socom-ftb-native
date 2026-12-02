@@ -6,7 +6,7 @@ without it) into a directory of its own, the player's start is moved 20 to the s
 (`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
 mission grows: a task like its first and an objective like its first that needs it, in the source of its MSNd, which
-must play too. BUILD is the
+must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
 """
 import os
@@ -72,10 +72,28 @@ def main():
         end = mission.find("\n}\n", objectives) + 1
         grown.write_text(mission[:end] + f"\tobjective like @0 {{\n\t\tneeds [[{count}]]\n\t}}\n" + mission[end:])
 
+        # The script that places the player, as a new one of its own: the old one places them no more.
+        script = text.rfind("\nscript @", 0, found.start(1)) + 1
+        script_end = text.find("\n}\n", script) + 3
+        old = text[script:script_end]
+        number = old[len("script @"):old.index(" {")]
+        line_start = old.rfind("\n", 0, old.index("place player at")) + 1
+        line_end = old.index("\n", line_start) + 1
+        place = old[line_start:line_end]
+        x = found.group(1)
+        far = repr(struct.unpack("<f", struct.pack("<f", float(x) + 2 * MOVED))[0])
+        new = old.replace(f"script @{number} {{", f"script grown_start like @{number} {{", 1).replace(place, place.replace(f"({x},", f"({far},", 1), 1)
+        new = new[:new.index("]", new.index("\tsymbols ["))] + " grown_start" + new[new.index("]", new.index("\tsymbols [")):]
+        scripted = text[:script] + old.replace(place, "", 1) + text[script_end:]
+        scripted = scripted[:scripted.index("]", scripted.index("\nsymbols ["))] + " grown_start" + scripted[scripted.index("]", scripted.index("\nsymbols [")):]
+        newscript = path.with_name("script.mission")
+        newscript.write_text(scripted + "\n" + new)
+
         disc = run([build / "socom_play", image, folder, "--no-overrides", *STEPS], at, env)
         same = run([build / "socom_mission", "play", image, path, *STEPS], at, env)
         there = run([build / "socom_mission", "play", image, edited, *STEPS], at, env)
         larger = run([build / "socom_mission", "play", image, grown, *STEPS], at, env)
+        other = run([build / "socom_mission", "play", image, newscript, *STEPS], at, env)
         print(f"{path.name}: the disc's start at {disc[0]:.2f}, the unchanged source's {same[0]:.2f}, the moved one's {there[0]:.2f}")
         failures = []
         if same != disc:
@@ -86,6 +104,10 @@ def main():
             failures.append(f"the grown mission plays elsewhere: {larger} for {disc}")
         else:
             print(f"{grown.name}: task {count} and an objective that needs it added, and played")
+        if abs(other[0] - disc[0] - 2 * MOVED) > 0.01 or other[1:] != disc[1:]:
+            failures.append(f"the new script does not place the player {2 * MOVED} to the side: {other} for {disc}")
+        else:
+            print(f"{newscript.name}: a new script like @{number} placed the player at {other[0]:.2f}")
         for failure in failures:
             print("FAIL", failure)
         return 1 if failures else 0

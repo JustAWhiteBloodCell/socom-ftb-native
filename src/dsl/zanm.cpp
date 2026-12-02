@@ -1,6 +1,7 @@
 #include "dsl/zanm.h"
 
 #include <algorithm>
+#include <set>
 
 namespace socom::dsl {
 
@@ -42,6 +43,59 @@ public:
 private:
 	std::span<const std::byte> data_;
 };
+
+// The part after the symbols begins with the list of the tracks of things that move (docs/re/scenes.md), each with the place
+// of its keys at 24: places in the entry, held here from the part's start, so that they move with it.
+constexpr std::size_t kTrackKeys = 0x24, kTrackHead = 0x28;
+
+std::uint32_t partWord(const std::vector<std::byte> &part, std::size_t at) {
+	return static_cast<std::uint32_t>(part[at]) | static_cast<std::uint32_t>(part[at + 1]) << 8 | static_cast<std::uint32_t>(part[at + 2]) << 16 |
+		   static_cast<std::uint32_t>(part[at + 3]) << 24;
+}
+
+void partPut(std::vector<std::byte> &part, std::size_t at, std::uint32_t value) {
+	for (std::size_t i = 0; i < 4; ++i) {
+		part[at + i] = static_cast<std::byte>(value >> (8 * i));
+	}
+}
+
+// From places in the entry to places in the part, or why not.
+std::optional<std::string> tracksFrom(std::vector<std::byte> &part, std::size_t listEnd, std::uint32_t partAt) {
+	if (listEnd % 4 != 0 || listEnd > part.size()) {
+		return "the list of tracks";
+	}
+	std::set<std::uint32_t> done;
+	for (std::size_t item = 0; item < listEnd; item += 4) {
+		const std::uint32_t track = partWord(part, item);
+		if (track < partAt || track - partAt < listEnd || track - partAt > part.size() - kTrackHead) {
+			return "a track outside the part after the symbols";
+		}
+		const std::uint32_t own = track - partAt;
+		partPut(part, item, own);
+		if (!done.insert(own).second) {
+			continue;
+		}
+		const std::uint32_t keys = partWord(part, own + kTrackKeys);
+		if (keys < partAt || keys - partAt > part.size()) {
+			return "the keys of a track outside the part after the symbols";
+		}
+		partPut(part, own + kTrackKeys, keys - partAt);
+	}
+	return std::nullopt;
+}
+
+// And back, where the part now is.
+std::vector<std::byte> tracksAt(std::vector<std::byte> part, std::size_t listEnd, std::uint32_t partAt) {
+	std::set<std::uint32_t> done;
+	for (std::size_t item = 0; item + 4 <= std::min(listEnd, part.size()); item += 4) {
+		const std::uint32_t own = partWord(part, item);
+		partPut(part, item, own + partAt);
+		if (own <= part.size() - std::min(part.size(), kTrackHead) && done.insert(own).second) {
+			partPut(part, own + kTrackKeys, partWord(part, own + kTrackKeys) + partAt);
+		}
+	}
+	return part;
+}
 
 class Out {
 public:
@@ -297,6 +351,9 @@ std::expected<Zanm, ZanmError> readZanm(std::span<const std::byte> entry) {
 	}
 	out.middle = std::move(*middle);
 	out.middlePlaces = {*middleA - *symbolsEnd, *middleB - *symbolsEnd};
+	if (const auto wrong = tracksFrom(out.middle, out.middlePlaces[0], *symbolsEnd)) {
+		return bad(*wrong);
+	}
 	if (*listEnd < *listAt || (*listEnd - *listAt) % 4 != 0 || *listEnd > in.size()) {
 		return bad("the list of scripts");
 	}
@@ -354,7 +411,7 @@ std::vector<std::byte> writeZanm(const Zanm &zanm) {
 		}
 	}
 	const std::size_t symbolsEnd = out.size();
-	out.add(zanm.middle);
+	out.add(tracksAt(zanm.middle, zanm.middlePlaces[0], static_cast<std::uint32_t>(symbolsEnd)));
 	const std::size_t listAt = out.size();
 	out.zeros(4 * zanm.scripts.size());
 	const std::size_t listEnd = out.size();
