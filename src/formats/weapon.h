@@ -45,6 +45,7 @@ struct Ammunition {
 	float blast = 0, radius = 0;  // of what goes off
 	float fuse = 0;               // and after how long
 	bool dazzles = false;         // whoever is near
+	float speed = 0;              // that it leaves with, or 0
 };
 
 // An attachment that is looked through.

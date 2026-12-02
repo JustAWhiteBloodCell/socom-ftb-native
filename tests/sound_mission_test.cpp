@@ -172,6 +172,10 @@ void testHurt() {
 	state.thrown[0].position[0] = 100;
 	state.thrown[0].velocity[1] = 5;
 	check(heard().empty(), "and on what it has none for");
+	state.thrown.push_back({sim::kFired, {}, {1, 2, 3}, 3});
+	check(heard().empty(), "what is fired is not thrown");
+	state.thrown.pop_back();
+	(void)heard();
 	state.thrown[0].sort = 9;
 	state.thrown[0].velocity[1] = -5;
 	(void)heard();

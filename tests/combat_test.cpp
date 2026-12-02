@@ -525,6 +525,56 @@ void testGrenades() {
 	check(state.thrown.empty() && state.blasts.empty(), "out of the level, and what no one has");
 }
 
+// What a launcher fires goes off at what it meets.
+void testRounds() {
+	Arsenal arsenal = makeArsenal();
+	arsenal.rounds[0] = arsenal.grenades[0] = {1, 98, 110, 0};
+	arsenal.rounds[0].speed = 425;
+	arsenal.rounds[0].points = 98;
+	const auto fire = [&](const Ground &ground, State &state) {
+		state.player.gun.ready = rules::kReady;
+		run(ground, arsenal, state, {}, 1);
+		run(ground, arsenal, state, press(), 1);
+		return state.thrown.size() == 1 && state.thrown[0].sort == kFired;
+	};
+	const Ground walled = flat({wall(150, 0, 100)});
+	State state = scene(walled, arsenal, 500);
+	state.people.clear();
+	const auto rounds = state.player.gun.rounds;
+	if (!fire(walled, state)) {
+		check(false, "a round leaves");
+		return;
+	}
+	check(state.shots.size() == 1 && state.player.gun.rounds == rounds - 1, "one round");
+	check(close(std::hypot(state.thrown[0].velocity[0], state.thrown[0].velocity[1], state.thrown[0].velocity[2]) / 425, 1), "as fast as it says");
+	check(load(save(state, {}), {}) == state, "which is saved");
+	int steps = 0;
+	float last = 0;
+	for (; steps < 100 && state.blasts.empty(); ++steps) {
+		last = state.thrown.empty() ? last : state.thrown[0].position[2];
+		run(walled, arsenal, state, {}, 1);
+	}
+	check(steps > 15 && steps < 30 && state.thrown.empty() && state.blasts.size() == 1 && state.blasts[0][2] > 135 && state.blasts[0][2] < 150, "and goes off at a wall: " + std::to_string(steps));
+	const Ground ground = flat();
+	state = scene(ground, arsenal, 60, kEnemy, 3.99f);
+	state.player.position[0] = 0;
+	check(fire(ground, state), "at someone");
+	for (steps = 0; steps < 100 && state.blasts.empty(); ++steps) {
+		run(ground, arsenal, state, {}, 1);
+	}
+	check(steps < 20 && state.people[0].health < 1, "who is hurt by it");
+	const Ground empty(std::vector<formats::CollisionPolygon>{});
+	state = start(empty, {0, 0, 0}, 0);
+	arm(arsenal, state);
+	state.thrown = {{kFired, {0, 0, 0}, {0, 0, 400}, 5}, {kFired + 1, {}, {}, 5}};
+	run(empty, arsenal, state, {}, 1);
+	check(state.thrown.size() == 1, "not what no weapon fires");
+	for (int i = 0; i < 3000 && !state.thrown.empty(); ++i) {
+		run(empty, arsenal, state, {}, 1);
+	}
+	check(state.thrown.empty(), "and not for ever");
+}
+
 // docs/re/weapons.md: what single hits took off in the game.
 void testHurting() {
 	const Arsenal arsenal = makeArsenal();
@@ -994,6 +1044,14 @@ void testArsenal() {
 	check(arsenal(characters, more).medkits == 0, "other equipment is no medkit");
 	more.weapons[4].name = kMedkit;
 	check(useOf(more.weapons[0], more.ammunition[0]) == Use::Gun && useOf(more.weapons[0], more.ammunition[1]) == Use::None && useOf(more.weapons[2], more.ammunition[1]) == Use::Grenade && useOf(more.weapons[4], more.ammunition[0]) == Use::Medkit && useOf(kit, more.ammunition[0]) == Use::None, "what is of use");
+	{
+		formats::Ammunition round{0, 0, 0.7f, 110};
+		check(useOf(rifle(), round) == Use::None, "nothing that goes off without a speed");
+		round.speed = 425;
+		check(useOf(rifle(), round) == Use::Gun, "a launcher");
+		round.speed = 200000;
+		check(useOf(rifle(), round) == Use::None, "what is too fast for one");
+	}
 	characters.types[0].items = {1, 2, kMedkit, 20, 21, 30, 31, 32};
 	more.scopes = {{31, {1.5f, 3}}, {32, {8}}, {33, {9}}};
 	made = arsenal(characters, more);
@@ -1452,6 +1510,7 @@ int main() {
 	testGas();
 	testSmoke();
 	testKnocked();
+	testRounds();
 	testStinger();
 	testThrown();
 	testPath();

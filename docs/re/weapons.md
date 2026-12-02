@@ -149,6 +149,9 @@ not kill), MEDKIT, M67 and MARK141; in 12 of 14 missions the second is that shot
 | It leaves about 6 to the right and 2.7 over the eye (crouching), 11 degrees up, and falls by 98 a second each second | confirmed |
 | Looking up by 30 degrees it goes higher; looking down by 24 it goes as at level | one-off |
 | On the ground it goes on at a quarter of its speed, and lies soon | confirmed |
+| Launchers: 1A4 of the ammunition, a float, is how fast a round leaves: 425 for the MM-1, 1500 for both rocket launchers, 200000 for bullets. Their radii are 110 and 150, their blasts 0.7 and 5 | static, one-off |
+| With the MM-1's ammunition put in the rifle's parameters, a shot in the first mission is one round, drawn as a model, from some 28 before and 15.5 over the player's feet: 19.1 to 19.5 in 0.047 s, falling by about 98 more a second, and it goes off where it first meets something. The reticle is another | one-off, five shots; that it goes off at people too was not seen |
+| Blasts of it 80 to 110 from the player took 0.15 of their health and knocked them down, and the teammate, in three of five shots; they moved 1 to 3 away | one-off; the engine's blasts do not knock the player down |
 | A grenade that is chosen is not seen in the hand: the rifle is drawn at the same place as without it (2 to 5 from the player's place along the ground, 6 to 7 up), also while the button is held for 0.06 and 0.7 s; the grenade is first drawn in the air, at most 0.04 s after it is let go of | one-off, the draws of 22 frames, seventh mission, crouching |
 | It goes off 2.55 s after it was let go of | confirmed |
 | Within 110 someone is hit by fragments of **98** points each, in various parts: 12 or 13 up to 25 away, 4 at 32, 3 at 35, 2 at 45, 1 from 60 on. Beyond 110 none | confirmed, the numbers for one throw each |

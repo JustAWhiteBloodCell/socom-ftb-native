@@ -178,18 +178,31 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 	way = plus(plus(way, right, off * std::cos(turn)), up, off * std::sin(turn));
 	way = scaled(way, 1 / length(way));
 
-	const Vector end = plus(from, way, weapon.farthest);
-	const Met met = firstOn(ground, arsenal, state, from, end);
-	const Vector hit = plus(from, minus(end, from), met.part);
-	if (met.who != kNobody) {
-		Person &person = state.people[met.who];
-		const float points = pointsAt(arsenal, player, met.part * weapon.farthest);
-		if (const Arsenal::Body *body = bodyOf(arsenal, person); body != nullptr && points >= rules::kLeastHarm) {
-			hurt(*body, person, met.where, points);
-			flinch(arsenal, person, met.where, state.random);
+	if (const Arsenal::Grenade &round = arsenal.rounds[player.second ? 1 : 0]; round.speed > 0) {
+		if (state.thrown.size() < kMostThrown) {
+			Thrown one;
+			one.sort = static_cast<std::uint8_t>(kFired + (player.second ? 1 : 0));
+			one.position = from;
+			one.velocity = scaled(way, round.speed);
+			one.left = rules::kRoundFlies;
+			state.thrown.push_back(one);
 		}
+		// Heard and seen where it leaves.
+		state.shots.push_back({from, plus(from, way, 1), kNobody, kThePlayer});
+	} else {
+		const Vector end = plus(from, way, weapon.farthest);
+		const Met met = firstOn(ground, arsenal, state, from, end);
+		const Vector hit = plus(from, minus(end, from), met.part);
+		if (met.who != kNobody) {
+			Person &person = state.people[met.who];
+			const float points = pointsAt(arsenal, player, met.part * weapon.farthest);
+			if (const Arsenal::Body *body = bodyOf(arsenal, person); body != nullptr && points >= rules::kLeastHarm) {
+				hurt(*body, person, met.where, points);
+				flinch(arsenal, person, met.where, state.random);
+			}
+		}
+		state.shots.push_back({from, hit, met.who, kThePlayer});
 	}
-	state.shots.push_back({from, hit, met.who, kThePlayer});
 
 	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
 	player.gun.cone = std::max(player.gun.cone, std::min(player.gun.cone + cone.kick * cone.kick, cone.most));
@@ -634,8 +647,17 @@ void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Ars
 	hurtByBlast(ground, grenade, arsenal.player, state.player, at, state.random);
 }
 
+// What something thrown is, or none.
+const Arsenal::Grenade *thrownAs(const Arsenal &arsenal, const Thrown &one) {
+	if (one.sort < arsenal.grenades.size()) {
+		return &arsenal.grenades[one.sort];
+	}
+	const std::size_t fired = one.sort - std::size_t{kFired};
+	return fired < arsenal.rounds.size() && arsenal.rounds[fired].speed > 0 ? &arsenal.rounds[fired] : nullptr;
+}
+
 void goOff(const Ground &ground, const Arsenal &arsenal, State &state, const Thrown &one) {
-	const Arsenal::Grenade &grenade = arsenal.grenades[one.sort];
+	const Arsenal::Grenade &grenade = *thrownAs(arsenal, one);
 	if (grenade.gas || grenade.smoke) {
 		if (state.clouds.size() < kMostClouds) {
 			state.clouds.push_back({one.position, grenade.smoke ? rules::kSmokeRadius : grenade.radius, 0, grenade.smoke ? rules::kSmokeHangs : rules::kGasHangs, grenade.smoke});
@@ -698,10 +720,21 @@ void fly(const Ground &ground, Thrown &one) {
 void fly(const Ground &ground, const Arsenal &arsenal, State &state) {
 	std::vector<Thrown> left;
 	for (Thrown one : state.thrown) {
-		one.left -= rules::kStep;
-		fly(ground, one);
-		if (one.sort >= arsenal.grenades.size()) {
+		const Arsenal::Grenade *what = thrownAs(arsenal, one);
+		if (what == nullptr) {
 			continue;
+		}
+		one.left -= rules::kStep;
+		if (what->speed > 0) {
+			one.velocity[1] -= rules::kDrop * rules::kStep;
+			const Vector to = plus(one.position, one.velocity, rules::kStep);
+			const float part = firstOn(ground, arsenal, state, one.position, to).part;
+			const float far = std::max(length(minus(to, one.position)), 0.05f);
+			// Not quite to what it meets, so that it goes off on this side.
+			one.position = plus(one.position, minus(to, one.position), part < 1 ? std::max(part - 0.05f / far, 0.0f) : 1);
+			one.left = part < 1 ? 0 : one.left;
+		} else {
+			fly(ground, one);
 		}
 		// What falls out of the level does not go off.
 		if (one.left <= 0) {
@@ -820,6 +853,9 @@ bool knocksDown(const formats::Ammunition &one) { return one.blast > 0 && one.bl
 
 bool leaksGas(const formats::Ammunition &one) { return one.blast <= 0 && one.radius > 0 && !one.dazzles; }
 
+// What a launcher fires: it goes off, and is slow.
+bool firesRounds(const formats::Ammunition &one) { return one.blast > rules::kLeastBlast && one.radius > 0 && one.speed > 0 && one.speed <= rules::kFastestRound; }
+
 // One with neither blast nor radius, and which goes off at some time, is smoke.
 bool givesSmoke(const formats::Ammunition &one) { return one.blast <= 0 && one.radius <= 0 && !one.dazzles && one.fuse > 0; }
 
@@ -833,8 +869,7 @@ Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition) 
 	if (thing.sort == formats::kEquipment) {
 		return thing.name == kMedkit ? Use::Medkit : Use::None;
 	}
-	// What its shots do where they strike, and not how they go off.
-	return thing.interval > 0 && ammunition.damage > 0 && ammunition.radius <= 0 ? Use::Gun : Use::None;
+	return thing.interval > 0 && (firesRounds(ammunition) || (ammunition.damage > 0 && ammunition.radius <= 0)) ? Use::Gun : Use::None;
 }
 
 Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
@@ -890,6 +925,14 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		} else if (weapons < 2 && i == weapons && found->interval > 0) {
 			(weapons == 0 ? out.weapon : out.second) = *found;
 			(weapons == 0 ? out.damage : out.secondDamage) = rules::kDamage * found->damage * ammunition.damage;
+			if (use == Use::Gun && firesRounds(ammunition)) {
+				Arsenal::Grenade &round = out.rounds[weapons];
+				round.name = found->name;
+				round.points = rules::kDamage * rules::kFragment * ammunition.blast * found->damage;
+				round.radius = ammunition.radius;
+				round.speed = ammunition.speed;
+				(weapons == 0 ? out.damage : out.secondDamage) = round.points;
+			}
 			++weapons;
 		}
 	}

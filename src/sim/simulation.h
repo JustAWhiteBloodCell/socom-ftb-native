@@ -242,6 +242,8 @@ struct Thrown {
 	bool operator==(const Thrown &) const = default;
 };
 inline constexpr std::size_t kMostThrown = 16;
+// The sort of something thrown: one of the two grenades, and then what the two weapons fire.
+inline constexpr std::uint8_t kFired = 2;
 
 // A shot of the step that was. It is also what can be heard.
 struct Shot {

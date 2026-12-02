@@ -165,7 +165,7 @@ std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground
 	if (known_ && aiming && !aiming_) {
 		add(formats::nameHash(".GREN_PIN_PULL1"), {});
 	}
-	if (known_ && state.thrown.size() > flying_.size()) {
+	if (known_ && state.thrown.size() > flying_.size() && state.thrown.back().sort < sim::kFired) {
 		add(formats::nameHash(".THROW_OBJECT"), {});
 	}
 	if (known_ && planting) {

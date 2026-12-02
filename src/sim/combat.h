@@ -38,6 +38,7 @@ struct Arsenal {
 		bool gas = false;        // or leaves a cloud of it
 		bool smoke = false;      // or of smoke
 		bool knocks = false;     // or knocks people down, and hurts nobody
+		float speed = 0;         // of a round that goes off at what it meets
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
@@ -49,6 +50,7 @@ struct Arsenal {
 	std::optional<formats::Firearm> weapon, second;  // the player's
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
+	std::array<Grenade, 2> rounds{};                 // of the two weapons, where they fire what goes off
 	std::map<std::uint32_t, Grenade> bombs{};        // what scripts can fire, by name
 	std::uint8_t medkits = 0;
 	std::uint32_t medkitText = 0;
