@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""usage: check_mission_play.py IMAGE [BUILD] [FOLDER]
+
+The mission language end to end, on the player's disc: `socom_mission decompile` writes the sources of FOLDER (MOUNTAIN_SP
+without it) into a directory of its own, the player's start is moved 20 to the side in its insertion script's source
+(command 15, docs/re/gameplay-script.md), and `socom_mission play` compiles it and plays it without a window. The player
+must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. BUILD is the
+directory of the programs, build/release without it; nothing is written but below a temporary directory.
+"""
+import os
+import pathlib
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+# One step of play is enough: the player stands where the mission begins them before anything moves them.
+STEPS = ["--picture", "picture.ppm", "--do", "1,0,0,-", "--no-sound", "--people", "none"]
+MOVED = 20.0
+
+
+def run(words, cwd, env):
+    done = subprocess.run(words, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+    found = re.search(r"^at (\S+) (\S+) (\S+)$", done.stdout, re.M)
+    if done.returncode != 0 or not found:
+        sys.exit(f"{' '.join(map(str, words))}: ended with {done.returncode}\n{done.stdout}{done.stderr}")
+    return tuple(float(v) for v in found.groups())
+
+
+def start_of(path):
+    """The insertion script's command 15 and the word that is its x, as a float."""
+    text = path.read_text()
+    found = re.search(r"op 0x15 flags \d+ \[(0x[0-9A-F]{8}) (0x[0-9A-F]{8})", text)
+    if not found:
+        return None
+    return text, found
+
+
+def main():
+    if len(sys.argv) not in (2, 3, 4):
+        sys.exit(__doc__)
+    image = pathlib.Path(sys.argv[1]).resolve()
+    build = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "build/release").resolve()
+    folder = sys.argv[3] if len(sys.argv) > 3 else "MOUNTAIN_SP"
+    with tempfile.TemporaryDirectory() as temporary:
+        at = pathlib.Path(temporary)
+        env = {**os.environ, "XDG_CACHE_HOME": str(at / "cache"), "XDG_DATA_HOME": str(at / "data")}
+        sources = at / "missions"
+        done = subprocess.run([build / "socom_mission", "decompile", image, folder, "--into", sources], env=env, capture_output=True, text=True, timeout=600)
+        if done.returncode != 0:
+            sys.exit(f"decompile ended with {done.returncode}\n{done.stderr}")
+        starts = [(path, start_of(path)) for path in sorted(sources.glob("*_INS-*.ZANM.mission"))]
+        starts = [(path, found) for path, found in starts if found]
+        if not starts:
+            sys.exit(f"no insertion script of {folder} has command 15")
+        path, (text, found) = starts[0]
+        x = struct.unpack(">f", int(found.group(2), 16).to_bytes(4, "big"))[0]
+        moved = "0x" + struct.pack(">f", x + MOVED).hex().upper()
+        edited = path.with_name("moved.mission")
+        edited.write_text(text[:found.start(2)] + moved + text[found.end(2):])
+
+        disc = run([build / "socom_play", image, folder, "--no-overrides", *STEPS], at, env)
+        same = run([build / "socom_mission", "play", image, path, *STEPS], at, env)
+        there = run([build / "socom_mission", "play", image, edited, *STEPS], at, env)
+        print(f"{path.name}: the disc's start at {disc[0]:.2f}, the unchanged source's {same[0]:.2f}, the moved one's {there[0]:.2f}")
+        failures = []
+        if same != disc:
+            failures.append(f"the unchanged source plays elsewhere: {same} for {disc}")
+        if abs(there[0] - disc[0] - MOVED) > 0.01 or there[1:] != disc[1:]:
+            failures.append(f"the moved source does not stand {MOVED} to the side: {there} for {disc}")
+        for failure in failures:
+            print("FAIL", failure)
+        return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
