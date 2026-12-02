@@ -11,6 +11,7 @@
 #include "assets/library.h"
 #include "convert/motion.h"
 #include "formats/names.h"
+#include "overrides/open.h"
 #include "drawable.h"
 #include "platform/window.h"
 
@@ -101,7 +102,7 @@ struct Camera {
 
 const char *const kUsage =
 	"usage: socom_assets_view IMAGE                         lists the files with models\n"
-	"       socom_assets_view IMAGE FILE [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--action NAME [--kind N] [--style NAME]] [--speed N] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
+	"       socom_assets_view IMAGE FILE [OVERRIDES] [--mesh N] [--mode accurate|enhanced] [--play] [--names FILE] [--clip TEXT] [--action NAME [--kind N] [--style NAME]] [--speed N] [--no-fog] [--look YAW PITCH DISTANCE] [--frames N] [--picture OUT.ppm [--at SECONDS] [--matrix 16 NUMBERS]]\n"
 	"  --names reads names of animations, one a line; --clip plays the first whose name has TEXT in\n"
 	"  it, or the one with that number.\n"
 	"  --action plays what a kind of character (the first that can) does for an action: its name, or its hash as 0x and eight digits.\n"
@@ -111,7 +112,8 @@ const char *const kUsage =
 	"  FILE is any part of a path in the list. Drag or arrow keys look, W A S D Q E move, wheel changes speed,\n"
 	"  N P step through entries, K L through an entry's meshes, M changes mode, R resets the camera, H shows or\n"
 	"  hides what a mission starts without, T G play the next or previous animation, B stops it, F turns\n"
-	"  fog on and off, Escape quits.\n";
+	"  fog on and off, Escape quits.\n"
+	"  OVERRIDES: [--overrides DIR] [--no-overrides] [--strict-overrides], the player's files in place of the disc's, as socom_play takes them.\n";
 
 }  // namespace
 
@@ -124,8 +126,12 @@ int main(int argc, char **argv) {
 	std::string image, wanted, picture, namesFile, clipText, actionText, styleText;
 	std::optional<render::Matrix> matrix;
 	auto settings = render::Settings::enhanced();
+	overrides::Choice files;
 	for (int i = 1; i < argc; ++i) {
 		const std::string arg = argv[i];
+		if (overrides::take(files, argc, argv, i)) {
+			continue;
+		}
 		if (arg == "--no-fog") {
 			foggy = false;
 		} else if (arg == "--play") {
@@ -194,11 +200,15 @@ int main(int argc, char **argv) {
 	if (!store) {
 		return fail(store.error());
 	}
-	auto opened = assets::Library::open(image, std::move(*store));
+	auto opened = overrides::open(image, files);
 	if (!opened) {
 		return fail(opened.error().message);
 	}
-	assets::Library &library = **opened;
+	for (const std::string &line : overrides::describe(*opened)) {
+		std::fprintf(stderr, "%s\n", line.c_str());
+	}
+	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
+	assets::Library &library = *owned;
 	if (wanted.empty()) {
 		for (const std::string &file : library.files()) {
 			const auto entries = library.entries(file);
