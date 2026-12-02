@@ -106,8 +106,12 @@ that FTB2 has no ladders at all: that it has none was looked for and not seen.
 ## Falling
 
 Velocity changes by 235 units/s^2 downwards, then the height by the new velocity, both x frame time (confirmed: -235.00
-on every frame). The move state is 2 while falling and 12 for over a second after a fall of 150 units (one-off). Damage
-was not looked at.
+on every frame). The move state is 2 while falling and 12 for over a second after a fall of 150 units (one-off).
+
+| Finding | Confidence |
+|---|---|
+| Landing takes health by how fast the player falls: about 0.01475 for each unit a second above 170 (a drop of some 61). Dropped from 30 to 200 above the ground in the first mission: none at 30 and 60, then 0.167, 0.359, 0.506, 0.700, 0.849 and 0.991 at 70 to 120 (within 0.02 of that line, closer than to one by height), and dead from 140 on | one-off, ten drops; the player put up by the harness, flat ground |
+| A drop of 120 plays .BONE_BRK_1, those of 8, 30 and 60 only the landing (the gameplay session) | one-off; the engine plays the sound of pain instead |
 
 ## Object
 

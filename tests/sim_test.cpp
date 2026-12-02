@@ -686,6 +686,13 @@ void testFall() {
 	check(!state.player.grounded, "still falls");
 	steps(ground, state, {}, 10);
 	check(state.player.grounded && state.player.position[1] == 0 && state.player.fall == 0, "lands");
+	check(std::abs(state.player.health - 0.31f) < 0.04f, "hurt by a fall of 100: " + std::to_string(state.player.health));
+	for (const auto &[high, left] : {std::pair{30.0f, 1.0f}, {60.0f, 1.0f}, {80.0f, 0.64f}, {120.0f, 0.0f}, {300.0f, 0.0f}}) {
+		state = {};
+		state.player.position = {0, high, 0};
+		steps(ground, state, {}, 200);
+		check(state.player.grounded && std::abs(state.player.health - left) < 0.04f, "a fall of " + std::to_string(high) + ": " + std::to_string(state.player.health));
+	}
 	// Off a ledge, keeping the speed.
 	const Ground high(ledge(50, 60));
 	state = start(high, {100, 60, 0}, -kAlongX);

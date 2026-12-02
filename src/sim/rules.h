@@ -43,6 +43,8 @@ inline constexpr float kRunUp = 50;         // the fastest that is run up it, an
 // gameplay-player.md
 inline constexpr float kGravity = 235;
 inline constexpr float kFastest = 10000, kLowest = 100000;  // ours: of falling
+// What landing takes of health: so much for each unit a second of falling above the first, docs/re/gameplay-player.md.
+inline constexpr float kHurtsFrom = 170, kHurtPerSpeed = 0.01475f;
 inline constexpr int kDeadZone = 25;
 inline constexpr float kStickRange = 103;
 inline constexpr float kLeastStick = 0.001f;  // squared

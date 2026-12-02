@@ -171,6 +171,7 @@ void fallDown(const Ground &ground, Player &player, const Flat &way) {
 	if (support && to <= support->feet) {
 		player.position[1] = support->feet;
 		player.grounded = true;
+		player.health = std::max(player.health - std::max(-player.fall - rules::kHurtsFrom, 0.0f) * rules::kHurtPerSpeed, 0.0f);
 		player.fall = 0;
 	}
 }
