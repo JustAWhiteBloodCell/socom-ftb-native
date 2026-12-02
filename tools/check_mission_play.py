@@ -5,7 +5,7 @@ The mission language end to end, on the player's disc: `socom_mission decompile`
 without it) into a directory of its own, the player's start is moved 20 to the side in its insertion script's source
 (`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
-mission grows: a task like its first and an objective like its first that needs it, in the source of its MSNd, which
+mission grows: a task like its first and an objective like its first that needs it by its name, in the source of its MSNd, which
 must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. Last, a
 group like the first and an area of it alone, with people: there must be more of them than the disc has. And a map like
 the first, in the source of its AIMm, which must play. BUILD is the
@@ -71,15 +71,15 @@ def main():
         tasks, objectives = mission.find("\ntasks {\n"), mission.find("\nobjectives {\n")
         count = mission[tasks:mission.find("\n}\n", tasks)].count("\n\ttask {")
         grown = missions[0].with_name("grown.mission")
-        mission = mission[:mission.find("\n}\n", tasks) + 1] + "\ttask like @0 {\n\t}\n" + mission[mission.find("\n}\n", tasks) + 1:]
+        mission = mission[:mission.find("\n}\n", tasks) + 1] + "\ttask grown_task like @0 {\n\t}\n" + mission[mission.find("\n}\n", tasks) + 1:]
         end = mission.find("\n}\n", objectives) + 1
-        grown.write_text(mission[:end] + f"\tobjective like @0 {{\n\t\tneeds [[{count}]]\n\t}}\n" + mission[end:])
+        grown.write_text(mission[:end] + "\tobjective like @0 {\n\t\tneeds [[grown_task]]\n\t}\n" + mission[end:])
 
         # A group like the first, and an area that has it alone, as many of it as the first area has.
         mission = missions[0].read_text()
         groups_at, areas_at = mission.find("\ngroups {\n"), mission.find("\nareas {\n")
         group_count = mission[groups_at:mission.find("\n}\n", groups_at)].count("\n\tgroup {")
-        for section, record in sorted(((areas_at, f"\tarea like @0 {{\n\t\tgroups [[{group_count}]]\n\t}}\n"), (groups_at, "\tgroup like @0 {\n\t}\n")), reverse=True):
+        for section, record in sorted(((areas_at, "\tarea like @0 {\n\t\tgroups [[grown_group]]\n\t}\n"), (groups_at, "\tgroup grown_group like @0 {\n\t}\n")), reverse=True):
             end = mission.find("\n}\n", section) + 1
             mission = mission[:end] + record + mission[end:]
         crowded = missions[0].with_name("crowded.mission")

@@ -357,6 +357,26 @@ void missions() {
 			  "an objective like another, that needs the new task");
 		check(moreBack->sections[0] == read->sections[0] && moreBack->sections[3] == read->sections[3], "the rest as it was");
 	}
+	// Named records: what needs them says their names, which may come after.
+	std::string named = text;
+	const auto put = [&](const std::string &section, const std::string &record) { named.insert(named.find("\n}\n", named.find("\n" + section + " {")) + 1, record); };
+	put("groups", "\tgroup pens like @0 {\n\t}\n");
+	put("areas", "\tarea yard like @0 {\n\t\tgroups [[pens], [0 pens]]\n\t}\n");
+	put("tasks", "\ttask go like @0 {\n\t\ttype reach\n\t\tareas [yard]\n\t}\n");
+	put("objectives", "\tobjective leave like @1 {\n\t\tneeds [[go], [0 go]]\n\t}\n\tobjective second like leave {\n\t}\n");
+	dsl::Messages naming;
+	const auto byName = dsl::compileMsnd(dsl::read("m.mission", named, naming), naming);
+	check(byName && byName->sections[1].size() == 4 && byName->sections[1][2].vectors.at(0x60).inner == std::vector<std::vector<std::uint32_t>>{{1}, {0, 1}} &&
+			  byName->sections[1][3] == byName->sections[1][2] && byName->sections[2][1].vectors.at(0xD8).words == std::vector<std::uint32_t>{1} &&
+			  byName->sections[3][1].vectors.at(0x10).inner == std::vector<std::vector<std::uint32_t>>{{1}, {0, 1}},
+		  "records by name, before and after they are written: " + (naming.all().empty() ? std::string() : naming.all().front().text));
+	for (const auto &[what, from, to] : {std::tuple{"a name that no record has", "needs [[go]", "needs [[gone]"}, std::tuple{"a name twice", "task go like", "task leave like"},
+										 std::tuple{"like a name that no record has", "like leave {", "like nobody {"}}) {
+		std::string bad = named;
+		bad.replace(bad.find(from), std::string_view(from).size(), to);
+		dsl::Messages wrong;
+		check(!dsl::compileMsnd(dsl::read("m.mission", bad, wrong), wrong), std::string(what) + " is an error");
+	}
 	for (const auto &[what, like] : {std::pair{"like a record not yet there", "\ttask like @1 {\n\t}\n"}, std::pair{"a record without words", "\ttask {\n\t\ttype reach\n\t}\n"}}) {
 		std::string bad = text;
 		bad.insert(bad.find("\n}\n", bad.find("\ntasks {")) + 1, like);

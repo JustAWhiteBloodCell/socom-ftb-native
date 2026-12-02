@@ -177,13 +177,14 @@ struct NamedVector {
 	std::uint32_t offset;
 	std::string_view word;
 	bool hashes;
+	std::size_t of = 0;  // the section whose records it numbers, which a source may name instead; 0 for none
 };
 constexpr std::array<NamedVector, 5> kVectors{{
-	{1, 0x60, "needs", false},    // sets of task numbers, all of which must be done
-	{1, 0x84, "follows", true},   // the objectives that come first, by their variable
-	{2, 0x54, "regions", false},  // of kind 12
-	{2, 0xD8, "areas", false},    // of kind 11
-	{3, 0x10, "groups", false},   // sets of group numbers
+	{1, 0x60, "needs", false, 2},   // sets of task numbers, all of which must be done
+	{1, 0x84, "follows", true},     // the objectives that come first, by their variable
+	{2, 0x54, "regions", false},    // of kind 12, of the maps (AIMm)
+	{2, 0xD8, "areas", false, 3},   // of kind 11
+	{3, 0x10, "groups", false, 4},  // sets of group numbers
 }};
 
 const NamedVector *vectorNamed(std::size_t section, std::uint32_t offset) {
@@ -497,6 +498,14 @@ public:
 		}
 		for (const auto &element : list.elements) {
 			for (const Item &item : element) {
+				if (named.of != 0 && item.kind == Item::Kind::Word) {
+					const auto found = recordNames_[named.of].find(item.text);
+					if (found == recordNames_[named.of].end()) {
+						messages_.error(item.place, "no " + std::string(kRecordWords[named.of]) + " of that name in this source");
+					}
+					out.push_back(found != recordNames_[named.of].end() ? static_cast<std::uint32_t>(found->second) : 0);
+					continue;
+				}
 				out.push_back((named.hashes ? hash(item) : number(item)).value_or(0));
 			}
 		}
@@ -523,8 +532,31 @@ public:
 		return out;
 	}
 
+	// The names of records, by section, with their numbers: a record may be named before its first use.
+	void nameRecords(const Mission &mission) {
+		for (const Form &form : mission.forms) {
+			const auto &items = form.items;
+			const auto section = items.size() == 2 && items[1].kind == Item::Kind::Block
+									 ? std::ranges::find_if(kSectionWords, [&](std::string_view w) { return !w.empty() && items[0].is(w); })
+									 : kSectionWords.end();
+			if (section == kSectionWords.end()) {
+				continue;
+			}
+			const auto number = static_cast<std::size_t>(section - kSectionWords.begin());
+			std::size_t index = 0;
+			for (const Form &record : items[1].forms) {
+				if (record.items.size() >= 3 && record.items[1].kind == Item::Kind::Word && !record.items[1].is("like") &&
+					!recordNames_[number].emplace(record.items[1].text, index).second) {
+					messages_.error(record.items[1].place, "a second " + std::string(kRecordWords[number]) + " of that name");
+				}
+				++index;
+			}
+		}
+	}
+
 	std::optional<Msnd> run(const Mission &mission) {
 		Msnd out;
+		nameRecords(mission);
 		std::array<bool, kSections> seen{};
 		for (const Form &form : mission.forms) {
 			const auto &items = form.items;
@@ -573,20 +605,30 @@ private:
 		const Layout &layout = layouts()[number];
 		const std::string_view recordWord = kRecordWords[number].empty() ? "record" : kRecordWords[number];
 		for (const Form &form : block.forms) {
-			// A record, or one like an earlier record of its section: @N, the first being @0, which the lines given change.
+			// A record, with a name or not, or one like an earlier record of its section, @N from @0 or by its name, which the lines
+			// given change.
 			const auto &head = form.items;
-			const bool like = head.size() == 4 && head[1].is("like") && head[2].kind == Item::Kind::Record;
-			if ((head.size() != 2 && !like) || !head[0].is(recordWord) || head.back().kind != Item::Kind::Block) {
-				messages_.error(form.place, std::string(recordWord) + " { words [...] and a line for each vector }, or " + std::string(recordWord) + " like @N { what is other }");
+			const std::size_t at = head.size() >= 3 && head[1].kind == Item::Kind::Word && !head[1].is("like") && !kRecordWords[number].empty() ? 2 : 1;
+			const bool like = head.size() == at + 3 && head[at].is("like") && (head[at + 1].kind == Item::Kind::Record || head[at + 1].kind == Item::Kind::Word);
+			if ((head.size() != at + 1 && !like) || !head[0].is(recordWord) || head.back().kind != Item::Kind::Block) {
+				messages_.error(form.place, std::string(recordWord) + " [NAME] { words [...] and a line for each vector }, or " + std::string(recordWord) +
+												" [NAME] like @N or like NAME { what is other }");
 				continue;
 			}
 			MsndRecord record;
-			if (like && head[2].number >= out.size()) {
-				messages_.error(head[2].place, "like a record that comes before it in its section, from @0");
+			std::optional<std::size_t> model;
+			if (like && head[at + 1].kind == Item::Kind::Record) {
+				model = static_cast<std::size_t>(head[at + 1].number);
+			} else if (like) {
+				const auto found = recordNames_[number].find(head[at + 1].text);
+				model = found != recordNames_[number].end() ? std::optional(found->second) : std::nullopt;
+			}
+			if (like && (!model || *model >= out.size())) {
+				messages_.error(head[at + 1].place, "like a record that comes before it in its section, @N from @0 or by its name");
 				continue;
 			}
 			if (like) {
-				record = out[head[2].number];
+				record = out[*model];
 			}
 			bool wordsGiven = false;
 			std::set<std::uint32_t> given;  // vectors
@@ -698,6 +740,7 @@ private:
 
 	const Mission &mission_;
 	Messages &messages_;
+	std::array<std::map<std::string, std::size_t>, kSections> recordNames_;
 };
 
 }  // namespace
