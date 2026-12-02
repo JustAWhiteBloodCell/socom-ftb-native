@@ -65,6 +65,12 @@ constexpr std::uint32_t kGoUsual = 0x1, kGoNear = 0x8000, kGoPut = 0x10000, kGoR
 // from operand 10 the key of its text in the table, ended by a zero; the others zeros.
 constexpr std::uint16_t kMessage = 0x3C;
 constexpr std::size_t kMessageKey = 10;
+// QUAD_ALIGN (01): words of zeros only, by its name to align what follows (likely). BREAK (31). LOOP (10): 1, then how many times,
+// FFFFFFFF for ever (guess). HUD_NAVPOINT (A9, docs/re/ui-hud.md): a mark's name in 32 bytes, then 1 to hide it or 0 to show it.
+constexpr std::uint16_t kAlign = 0x01, kLoop = 0x10, kBreak = 0x31, kMark = 0xA9;
+constexpr std::size_t kMarkName = 8;
+// EXPRESSION's parentheses.
+constexpr std::uint32_t kOpen = 4, kClose = 5;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -381,8 +387,10 @@ private:
 		}
 		case kSay: {
 			const std::uint32_t twice = (w[1] >> 8) & 0xFF;
-			if (w.size() < 6 || w[0] != 0 || w[2] != 0 || (w[1] >> 24) != 0 || ((w[1] >> 16) & 0xFF) != twice || twice % 2 != 0 || twice == 0 || w.size() != 5 + (twice / 2 + 1) / 2 ||
-				(twice / 2 % 2 == 1 && (w.back() >> 16) != 0)) {
+			// The lines end with a half word of zero.
+			const std::size_t count = twice / 2;
+			if (w.size() < 6 || w[0] != 0 || w[2] != 0 || (w[1] >> 24) != 0 || ((w[1] >> 16) & 0xFF) != twice || twice % 2 != 0 || twice == 0 || w.size() != 5 + count / 2 + 1 ||
+				((w[5 + count / 2] >> (16 * (count % 2))) != 0)) {
 				return std::nullopt;
 			}
 			const auto who = target(w[3], w[4]);
@@ -440,8 +448,25 @@ private:
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kAlign:
+			return command.flags == 0 && !command.conditions && std::ranges::all_of(w, [](std::uint32_t x) { return x == 0; }) ? std::optional("align " + std::to_string(w.size()))
+																											   : std::nullopt;
+		case kBreak: return plain && w.empty() ? std::optional(std::string("break")) : std::nullopt;
+		case kLoop:
+			if (!plain || w.size() != 2 || w[0] != 1) {
+				return std::nullopt;
+			}
+			return w[1] == 0xFFFFFFFF ? std::string("loop forever") : "loop " + std::to_string(w[1]) + " times";
+		case kMark: {
+			if (!plain || w.size() != kMarkName + 1 || w[kMarkName] > 1) {
+				return std::nullopt;
+			}
+			const auto mark = textFrom(std::vector<std::uint32_t>(w.begin(), w.begin() + kMarkName), 0);
+			return mark ? std::optional(std::string(w[kMarkName] == 1 ? "hide mark \"" : "show mark \"") + mark->first + "\"" + (mark->second != 0 ? " room " + std::to_string(mark->second) : ""))
+						: std::nullopt;
+		}
 		case kMessage: {
-			if (!plain || w.size() <= kMessageKey || w[1] != 0 || w[2] != 0 || w[3] != 0 || std::any_of(w.begin() + 5, w.begin() + kMessageKey, [](std::uint32_t x) { return x != 0; })) {
+			if (!plain || w.size() <= kMessageKey || std::any_of(w.begin() + 5, w.begin() + kMessageKey, [](std::uint32_t x) { return x != 0; })) {
 				return std::nullopt;
 			}
 			const auto key = textFrom(w, kMessageKey);
@@ -450,7 +475,8 @@ private:
 				return std::nullopt;
 			}
 			return "message \"" + key->first + "\" " + (w[0] == 0 ? std::string("at top") : w[0] == 1 ? std::string("at bottom") : "in box " + std::to_string(w[0])) + " for " + *seconds + "s" +
-				   (key->second != 0 ? " room " + std::to_string(key->second) : "");
+				   (key->second != 0 ? " room " + std::to_string(key->second) : "") +
+				   (w[1] != 0 || w[2] != 0 || w[3] != 0 ? " with [0x" + hex(w[1], 8) + " 0x" + hex(w[2], 8) + " 0x" + hex(w[3], 8) + "]" : "");
 		}
 		case kSound: {
 			// sound NAME [at this | at object N] [at (X, Y, Z)] [at effect] [bits B], or stop sound NAME ...
@@ -513,6 +539,9 @@ private:
 			return weight ? std::optional("chance " + *weight) : std::nullopt;
 		}
 		case kExpression: {
+			if (plain && w.size() == 1 && (w[0] == kOpen || w[0] == kClose)) {
+				return std::string(w[0] == kOpen ? "begin" : "end");
+			}
 			const auto join = plain && w.size() == 1 ? wordOf(kJoins, w[0]) : std::nullopt;
 			return join ? std::optional(std::string(*join)) : std::nullopt;
 		}
@@ -555,11 +584,13 @@ private:
 		const std::uint32_t form = command.words[0] & 0xFFFF;
 		const auto object = objectNamed(objects_, command.words[0]);
 		const auto x = shortest(command.words[1]), y = shortest(command.words[2]), z = shortest(command.words[3]);
-		if (!object || (form != 1 && form != 2) || !x || !y || !z) {
+		if (!x || !y || !z) {
 			return std::nullopt;
 		}
-		return std::string(command.number == kPlace ? "place " : "turn ") + name(*object) + (command.number == kPlace ? " at (" : " to (") + *x + ", " + *y + ", " + *z + ")" +
-			   (form == 2 ? " form 2" : "");
+		// An object of the script by its symbol, else by the high half as it is, whose meaning beyond the objects is not known.
+		const std::string who = object ? name(*object) : "object 0x" + hex(command.words[0] >> 16, 4);
+		return std::string(command.number == kPlace ? "place " : "turn ") + who + (command.number == kPlace ? " at (" : " to (") + *x + ", " + *y + ", " + *z + ")" +
+			   (form != 1 ? " form " + std::to_string(form) : "");
 	}
 
 	static std::string op(const Command &command) {
@@ -1110,13 +1141,21 @@ private:
 		if (items[0].is("message")) {
 			const bool box = items.size() >= 6 && items[2].is("in") && items[3].is("box");
 			const std::size_t from = box ? 4 : 3;
-			if (items.size() < from + 3 || items[1].kind != Item::Kind::Text || (!box && !(items[2].is("at") && (items[3].is("top") || items[3].is("bottom")))) || !items[from + 1].is("for") ||
-				(items.size() != from + 3 && !(items.size() == from + 5 && items[from + 3].is("room")))) {
+			std::array<std::uint32_t, 3> with{};
+			std::size_t end = items.size();
+			if (end >= 2 && items[end - 2].is("with") && items[end - 1].kind == Item::Kind::List && items[end - 1].elements.size() == 1 && items[end - 1].elements[0].size() == 3) {
+				for (std::size_t i = 0; i < 3; ++i) {
+					with[i] = number(items[end - 1].elements[0][i]).value_or(0);
+				}
+				end -= 2;
+			}
+			if (end < from + 3 || items[1].kind != Item::Kind::Text || (!box && !(items[2].is("at") && (items[3].is("top") || items[3].is("bottom")))) || !items[from + 1].is("for") ||
+				(end != from + 3 && !(end == from + 5 && items[from + 3].is("room")))) {
 				messages_.error(items[0].place, "message \"KEY\" at top or at bottom, for 5s");
 				return true;
 			}
 			const std::uint32_t where = box ? number(items[4]).value_or(0) : items[3].is("bottom") ? 1 : 0;
-			Command command{kMessage, kStructure, {where, 0, 0, 0, seconds(items[from + 2], "s").value_or(0), 0, 0, 0, 0, 0}, std::nullopt};
+			Command command{kMessage, kStructure, {where, with[0], with[1], with[2], seconds(items[from + 2], "s").value_or(0), 0, 0, 0, 0, 0}, std::nullopt};
 			std::vector<std::uint8_t> bytes(items[1].text.begin(), items[1].text.end());
 			bytes.push_back(0);
 			bytes.resize((bytes.size() + 3) / 4 * 4, 0);
@@ -1127,7 +1166,47 @@ private:
 				}
 				command.words.push_back(word);
 			}
-			command.words.resize(command.words.size() + (items.size() == from + 5 ? number(items[from + 4], 64).value_or(0) : 0), 0);
+			command.words.resize(command.words.size() + (end == from + 5 ? number(items[from + 4], 64).value_or(0) : 0), 0);
+			out.push_back(std::move(command));
+			return true;
+		}
+		// align N, break, loop forever, loop N times, begin, end
+		if (items[0].is("align") && items.size() == 2) {
+			out.push_back({kAlign, 0, std::vector<std::uint32_t>(number(items[1], 64).value_or(0), 0), std::nullopt});
+			return true;
+		}
+		if (items.size() == 1 && (items[0].is("break") || items[0].is("begin") || items[0].is("end"))) {
+			out.push_back(items[0].is("break") ? Command{kBreak, kStructure, {}, std::nullopt} : Command{kExpression, kStructure, {items[0].is("begin") ? kOpen : kClose}, std::nullopt});
+			return true;
+		}
+		if (items[0].is("loop") && (items.size() == 2 || items.size() == 3)) {
+			const bool forever = items.size() == 2 && items[1].is("forever");
+			if (!forever && !(items.size() == 3 && items[2].is("times"))) {
+				messages_.error(items[0].place, "loop forever, or loop N times");
+				return true;
+			}
+			out.push_back({kLoop, kStructure, {1, forever ? 0xFFFFFFFF : number(items[1]).value_or(0)}, std::nullopt});
+			return true;
+		}
+		// hide mark "NAME", show mark "NAME" [room N]
+		if ((items[0].is("hide") || items[0].is("show")) && items.size() >= 3 && items[1].is("mark") && items[2].kind == Item::Kind::Text) {
+			std::vector<std::uint8_t> bytes(items[2].text.begin(), items[2].text.end());
+			bytes.push_back(0);
+			bytes.resize((bytes.size() + 3) / 4 * 4, 0);
+			Command command{kMark, kStructure, {}, std::nullopt};
+			for (std::size_t i = 0; i < bytes.size(); i += 4) {
+				std::uint32_t word = 0;
+				for (std::size_t k = 0; k < 4; ++k) {
+					word |= static_cast<std::uint32_t>(bytes[i + k]) << (8 * k);
+				}
+				command.words.push_back(word);
+			}
+			command.words.resize(command.words.size() + (items.size() == 5 && items[3].is("room") ? number(items[4], 8).value_or(0) : 0), 0);
+			if (command.words.size() != kMarkName) {
+				messages_.error(items[2].place, "a mark's name and its room are 32 bytes");
+			}
+			command.words.resize(kMarkName, 0);
+			command.words.push_back(items[0].is("hide") ? 1 : 0);
 			out.push_back(std::move(command));
 			return true;
 		}
@@ -1186,8 +1265,8 @@ private:
 			}
 			const auto twice = static_cast<std::uint32_t>(2 * lines.size());
 			Command command{kSay, 0, {0, flags | twice << 8 | twice << 16, 0, who[0], who[1]}, std::nullopt};
-			for (std::size_t i = 0; i < lines.size(); i += 2) {
-				command.words.push_back(lines[i] | (i + 1 < lines.size() ? lines[i + 1] << 16 : 0));
+			for (std::size_t i = 0; i <= lines.size(); i += 2) {
+				command.words.push_back((i < lines.size() ? lines[i] : 0) | (i + 1 < lines.size() ? lines[i + 1] << 16 : 0));
 			}
 			out.push_back(std::move(command));
 			return true;
@@ -1343,15 +1422,24 @@ private:
 	// place OBJECT at (x, y, z) [form 2], turn OBJECT to (x, y, z) [form 2]
 	void named(const std::vector<Item> &items, std::vector<Command> &out) {
 		const bool place = items[0].is("place");
+		// place object 0x02F9 at (...): the high half as it is.
+		if (items.size() >= 5 && items[1].is("object")) {
+			std::vector<Item> rest(items.begin() + 2, items.end());
+			rest.insert(rest.begin(), items[0]);
+			objectHigh_ = number(items[2], 0xFFFF).value_or(0);
+			named(rest, out);
+			objectHigh_.reset();
+			return;
+		}
 		const bool formed = items.size() == 6 && items[4].is("form");
 		if ((items.size() != 4 && !formed) || !items[2].is(place ? "at" : "to") || items[3].kind != Item::Kind::Tuple || items[3].elements.size() != 3 ||
 			std::ranges::any_of(items[3].elements, [](const auto &e) { return e.size() != 1; })) {
 			messages_.error(items[0].place, place ? "place OBJECT at (X, Y, Z), with form 2 after it where it has that" : "turn OBJECT to (X, Y, Z), with form 2 after it where it has that");
 			return;
 		}
-		const std::uint32_t symbol = hash(items[1]);
-		std::optional<std::size_t> object;
-		for (std::size_t i = 0; i < objects_.size(); ++i) {
+		const std::uint32_t symbol = objectHigh_ ? 0 : hash(items[1]);
+		std::optional<std::size_t> object = objectHigh_;
+		for (std::size_t i = 0; !objectHigh_ && i < objects_.size(); ++i) {
 			if (objects_[i] == symbol) {
 				object = object ? std::optional<std::size_t>() : std::optional(i);
 				if (!object) {
@@ -1363,10 +1451,7 @@ private:
 			messages_.error(items[1].place, "not one object of the script, after its symbols: say it with op 0x" + hex(place ? kPlace : kTurn, 2));
 			return;
 		}
-		const std::uint32_t form = formed ? number(items[5], 2).value_or(1) : 1;
-		if (form != 1 && form != 2) {
-			messages_.error(items[5].place, "form 1 or 2");
-		}
+		const std::uint32_t form = formed ? number(items[5], 0xFFFF).value_or(1) : 1;
 		Command command{place ? kPlace : kTurn, kStructure, {static_cast<std::uint32_t>(*object) << 16 | form}, std::nullopt};
 		for (const auto &element : items[3].elements) {
 			command.words.push_back(real(element[0]).value_or(0));
@@ -1448,6 +1533,7 @@ private:
 	Messages &messages_;
 	std::vector<std::optional<std::uint32_t>> objects_;  // of the script being read
 	std::vector<std::uint32_t> own_;                     // and its symbols
+	std::optional<std::size_t> objectHigh_;              // of place object N, the high half as it is
 };
 
 }  // namespace

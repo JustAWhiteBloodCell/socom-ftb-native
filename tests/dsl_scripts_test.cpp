@@ -209,9 +209,9 @@ void places() {
 	}
 	const dsl::Pin pin{"SP.ZDB", "made.up", "ZANM", std::string(64, '0')};
 	const std::string text = dsl::decompile(*base, "TEST-00001", "GAME/RUN/X", pin, {});
-	check(text.contains("place player at (1.5, -2, 0.25)\n") && text.contains("turn player to (0, -2.3561945, 0) form 2\n") && text.contains("op 0x15 flags 2 [0x00010001") &&
-			  text.contains("op 0x15 flags 2 [0x02F90001"),
-		  "the player placed and turned by name, the rest as ops:\n" + text);
+	check(text.contains("place player at (1.5, -2, 0.25)\n") && text.contains("turn player to (0, -2.3561945, 0) form 2\n") && text.contains("place object 0x0001 at (1, 2, 3)\n") &&
+			  text.contains("place object 0x02F9 at (0, 0, 0)\n"),
+		  "the player placed and turned by name, the rest by their objects' numbers:\n" + text);
 	dsl::Messages messages;
 	const auto again = dsl::compile(dsl::read("p.mission", text, messages), *base, messages);
 	check(!messages.failed() && again && dsl::writeZanm(*again) == bytes, "placed and turned, through source to the same bytes");
@@ -223,7 +223,7 @@ void places() {
 	check(changed && changed->scripts[0].blocks[1].commands[0].words[1] == f(21.5F) && changed->scripts[0].blocks[1].commands[1] == base->scripts[0].blocks[1].commands[1],
 		  "a place moved in source moves the player alone");
 	for (const auto &[what, from, to] : {std::tuple{"an object that is not the script's", "place player at", "place #22222222 at"},
-										 std::tuple{"two numbers for three", "(1.5, -2, 0.25)", "(1.5, -2)"}, std::tuple{"a form of 3", "0) form 2", "0) form 3"},
+										 std::tuple{"two numbers for three", "(1.5, -2, 0.25)", "(1.5, -2)"},
 										 std::tuple{"at for to", "turn player to", "turn player at"}}) {
 		std::string broken = text;
 		broken.replace(broken.find(from), std::string_view(from).size(), to);
@@ -285,6 +285,15 @@ void scriptWords() {
 		{0x90, 1, {0, 0, 0, f(0.65F), 0, 0, 0, 0x04040401, 0x00010001, 0xFFFFFFFF, 0, 0x33333333}, std::nullopt},
 		{0x84, 0, {0, 0xFFFF0000, 0xFFFFFFFF, f(3.5F), 0x18009, 3 << 13 | 4, 5 << 13 | 6}, std::nullopt},
 		{0x84, 0, {0, 0x00020001, 0xFFFFFFFF, f(2.0F), 0x20001, 0xABCD}, std::nullopt},
+		{0x01, 0, {0, 0}, std::nullopt},
+		{0x2C, 2, {1}, std::nullopt},
+		{0x10, 2, {1, 0xFFFFFFFF}, std::nullopt},
+		{0x31, 2, {}, std::nullopt},
+		{0x2D, 2, {0}, std::nullopt},
+		{0x04, 2, {0}, std::vector<Command>{{0x30, 2, {4}, std::nullopt}, {0x03, 2, {}, std::nullopt}, {0x30, 2, {5}, std::nullopt}}},
+		{0x07, 2, {0}, std::nullopt},
+		{0xA9, 2, {0x6B72614D, 0x31, 0, 0, 0, 0, 0, 0, 1}, std::nullopt},
+		{0x15, 2, {0x02F90040, f(1.0F), f(2.0F), f(3.0F)}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -303,7 +312,8 @@ void scriptWords() {
 										"\t\thold beta\n", "\t\trelease self words 4\n", "\t\tsound beta at this\n",
 										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n", "\t\tparticles {\n",
 										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n", "\t\tanimate beta with [gamma] for 0.65s\n",
-										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n"}) {
+										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n", "\t\talign 2\n", "\t\t\tloop forever\n\t\t\tbreak\n",
+										"\t\t\tbegin\n\t\t\tfalse\n\t\t\tend\n", "\t\thide mark \"Mark1\" room 6\n", "\t\tplace object 0x02F9 at (1, 2, 3) form 64\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
