@@ -691,6 +691,7 @@ void testMakeUp() {
 	for (std::uint64_t seed = 0; seed < 300; ++seed) {
 		const Mission made = sim::makeUp(all, seed);
 		check(made.objectives.size() == all.objectives.size() && made.tasks.size() == all.tasks.size(), "all keep their places");
+		check(made.madeUp && !all.madeUp, "it is known to be made up");
 		std::vector<std::size_t> primary;
 		std::size_t people = 0;
 		for (std::size_t i = 0; i < made.objectives.size(); ++i) {

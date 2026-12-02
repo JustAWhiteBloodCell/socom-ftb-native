@@ -93,6 +93,7 @@ struct Mission {
 	std::vector<Named> named;
 	std::vector<Task> tasks;
 	std::vector<Objective> objectives;
+	bool madeUp = false;  // a dynamic mission, of its template (sim::makeUp)
 	std::vector<std::vector<std::uint32_t>> kinds;  // names of types of characters
 	std::vector<std::vector<Part>> lineups;
 	std::vector<Group> groups;

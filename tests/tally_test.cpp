@@ -103,6 +103,15 @@ void testObjectives() {
 	check(objectivesGrade(story, state) == 70, "done and failed primary ones, no secondary one, and a bonus one that does not count");
 	state.scripts.set(12, 1);
 	check(objectivesGrade(story, state) == 93, "and the secondary one");
+	// One that does not count yet is left out.
+	story.mission.objectives[2].active = 14;
+	state.scripts.set(12, 0);
+	check(objectivesGrade(story, state) == 93, "a secondary one that is not active is not there");
+	// Of a made-up mission the bonus ones count, and with all done it is whole.
+	story.mission.madeUp = true;
+	check(objectivesGrade(story, state) == 100, "a made-up mission's bonus one");
+	state.scripts.set(13, 0);
+	check(objectivesGrade(story, state) == 93, "and not done");
 }
 
 void testCommands() {
@@ -147,9 +156,12 @@ void testGrades() {
 	state.tally.shots = 1;
 	check(teamworkGrade(state) == 55, "40 less once the player has fired");
 	// As measured at the end of the first mission: 5 primary, 4 secondary.
-	check(objectivesGrade(5, 5, 0, 4) == 70 && objectivesGrade(5, 5, 1, 4) == 75 && objectivesGrade(5, 5, 2, 4) == 81 && objectivesGrade(5, 5, 3, 4) == 87 && objectivesGrade(5, 5, 4, 4) == 93, "secondary ones");
-	check(objectivesGrade(4, 5, 0, 4) == 56 && objectivesGrade(3, 5, 0, 4) == 42 && objectivesGrade(4, 5, 1, 4) == 61, "primary ones");
-	check(objectivesGrade(2, 2, 0, 0) == 70 && objectivesGrade(0, 0, 1, 2) == 11 && objectivesGrade(0, 0, 0, 0) == 0, "without one or the other kind");
+	// As measured in the first mission, with three bonus ones of its template.
+	const Pool none{0, 3};
+	check(objectivesGrade({5, 5}, {0, 4}, none) == 70 && objectivesGrade({5, 5}, {1, 4}, none) == 75 && objectivesGrade({5, 5}, {2, 4}, none) == 81 && objectivesGrade({5, 5}, {3, 4}, none) == 87 && objectivesGrade({5, 5}, {4, 4}, none) == 93, "secondary ones");
+	check(objectivesGrade({4, 5}, {0, 4}, none) == 56 && objectivesGrade({3, 5}, {0, 4}, none) == 42 && objectivesGrade({4, 5}, {1, 4}, none) == 61, "primary ones");
+	check(objectivesGrade({5, 5}, {0, 4}, {1, 3}) == 72 && objectivesGrade({5, 5}, {0, 4}, {2, 3}) == 74 && objectivesGrade({5, 5}, {0, 4}, {3, 3}) == 77 && objectivesGrade({5, 5}, {4, 4}, {3, 3}) == 100, "bonus ones");
+	check(objectivesGrade({2, 2}, {}, {}) == 100 && objectivesGrade({1, 1}, {}, {0, 1}) == 93 && objectivesGrade({1, 1}, {1, 1}, {}) == 100 && objectivesGrade({}, {}, {}) == 0, "what a kind that is not there would have goes to the primary ones");
 	check(overallGrade(100, 47, 90, 70) == 75 && overallGrade(25, 47, 50, 70) == 61 && overallGrade(100, 0, 90, 70) == 73 && overallGrade(100, 47, 90, 93) == 90 && overallGrade(100, 47, 90, 42) == 57, "overall, as the game's");
 	State aimed;
 	check(accuracyGrade(aimed) == 100, "100 without a shot");

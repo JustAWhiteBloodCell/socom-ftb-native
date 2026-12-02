@@ -295,6 +295,7 @@ Mission makeUp(Mission all, std::uint64_t seed) {
 		}
 	}
 	all.singles = std::move(singles);
+	all.madeUp = true;
 	return all;
 }
 

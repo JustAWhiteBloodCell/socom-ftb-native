@@ -93,36 +93,43 @@ int accuracyGrade(const State &state) {
 	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots) + kPerTorso * (t.torsoKills + t.mateTorsoKills) - kPerInnocent * t.innocentHits, 0, 100);
 }
 
-int objectivesGrade(int primaryDone, int primary, int secondaryDone, int secondary) {
-	constexpr std::int64_t kPrimary = 70, kSecondary = 23;
-	// One fraction, so that the sum is rounded down once, as the game's is.
-	std::int64_t over = 0, under = 1;
-	if (primary > 0 && secondary > 0) {
-		over = kPrimary * primaryDone * secondary + kSecondary * secondaryDone * primary;
-		under = static_cast<std::int64_t>(primary) * secondary;
-	} else if (primary > 0) {
-		over = kPrimary * primaryDone;
-		under = primary;
-	} else if (secondary > 0) {
-		over = kSecondary * secondaryDone;
-		under = secondary;
+int objectivesGrade(Pool primary, Pool secondary, Pool bonus) {
+	// In single precision and in this order, as the game's, so that its roundings come out the same.
+	constexpr float kPrimary = 0.7F, kSecondary = 0.23F, kBonus = 0.07F, kWhole = 100;
+	const auto part = [](Pool pool) { return pool.all == 0 ? 0.0F : static_cast<float>(pool.done) / static_cast<float>(pool.all); };
+	float weight = kPrimary;
+	if (secondary.all == 0) {
+		weight += kSecondary;
 	}
-	return static_cast<int>(std::clamp<std::int64_t>(over / under, 0, 100));
+	if (bonus.all == 0) {
+		weight = kBonus + weight;
+	}
+	const float sum = part(primary) * weight + part(secondary) * kSecondary + part(bonus) * kBonus;
+	return std::clamp(static_cast<int>(sum * kWhole), 0, 100);
 }
 
 int objectivesGrade(const Story &story, const State &state) {
-	int primaryDone = 0, primary = 0, secondaryDone = 0, secondary = 0;
+	Pool primary, secondary, bonus;
 	for (std::size_t i = 0; i < story.mission.objectives.size(); ++i) {
 		const auto &objective = story.mission.objectives[i];
-		if (objective.variable == 0 || objective.bonus) {
+		if (objective.variable == 0 || (objective.bonus && !story.mission.madeUp)) {
 			continue;
 		}
 		const Standing now = standing(story, state, i);
-		const bool done = now == Standing::Done || now == Standing::Failed;
-		(objective.primary ? primary : secondary) += 1;
-		(objective.primary ? primaryDone : secondaryDone) += done ? 1 : 0;
+		const int done = now == Standing::Done || now == Standing::Failed ? 1 : 0;
+		// One that does not count yet is left out, but for a bonus one, which never does.
+		if (!objective.bonus && objective.active != 0 && value(state, objective.active) == 0 && done == 0) {
+			continue;
+		}
+		Pool &pool = objective.bonus ? bonus : objective.primary ? primary : secondary;
+		pool.all += 1;
+		pool.done += done;
 	}
-	return objectivesGrade(primaryDone, primary, secondaryDone, secondary);
+	// The game makes up the bonus ones of the place's template in a mission of the campaign too, and nothing there does them.
+	if (!story.mission.madeUp) {
+		bonus = {0, 1};
+	}
+	return objectivesGrade(primary, secondary, bonus);
 }
 
 int overallGrade(int accuracy, int stealth, int teamwork, int objectives) { return (5 * accuracy + 5 * stealth + 25 * teamwork + 65 * objectives) / 100; }
