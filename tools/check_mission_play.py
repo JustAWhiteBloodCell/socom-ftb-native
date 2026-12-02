@@ -6,7 +6,8 @@ without it) into a directory of its own, the player's start is moved 20 to the s
 (`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
 mission grows: a task like its first and an objective like its first that needs it, in the source of its MSNd, which
-must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. BUILD is the
+must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. Last, a
+group like the first and an area of it alone, with people: there must be more of them than the disc has. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
 """
 import os
@@ -22,12 +23,13 @@ STEPS = ["--picture", "picture.ppm", "--do", "1,0,0,-", "--no-sound", "--people"
 MOVED = 20.0
 
 
-def run(words, cwd, env):
+def run(words, cwd, env, people=False):
     done = subprocess.run(words, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
     found = re.search(r"^at (\S+) (\S+) (\S+)$", done.stdout, re.M)
-    if done.returncode != 0 or not found:
+    count = re.search(r"^people (\d+)$", done.stdout, re.M)
+    if done.returncode != 0 or not found or not count:
         sys.exit(f"{' '.join(map(str, words))}: ended with {done.returncode}\n{done.stdout}{done.stderr}")
-    return tuple(float(v) for v in found.groups())
+    return int(count.group(1)) if people else tuple(float(v) for v in found.groups())
 
 
 def start_of(path):
@@ -72,6 +74,16 @@ def main():
         end = mission.find("\n}\n", objectives) + 1
         grown.write_text(mission[:end] + f"\tobjective like @0 {{\n\t\tneeds [[{count}]]\n\t}}\n" + mission[end:])
 
+        # A group like the first, and an area that has it alone, as many of it as the first area has.
+        mission = missions[0].read_text()
+        groups_at, areas_at = mission.find("\ngroups {\n"), mission.find("\nareas {\n")
+        group_count = mission[groups_at:mission.find("\n}\n", groups_at)].count("\n\tgroup {")
+        for section, record in sorted(((areas_at, f"\tarea like @0 {{\n\t\tgroups [[{group_count}]]\n\t}}\n"), (groups_at, "\tgroup like @0 {\n\t}\n")), reverse=True):
+            end = mission.find("\n}\n", section) + 1
+            mission = mission[:end] + record + mission[end:]
+        crowded = missions[0].with_name("crowded.mission")
+        crowded.write_text(mission)
+
         # The script that places the player, as a new one of its own: the old one places them no more.
         script = text.rfind("\nscript @", 0, found.start(1)) + 1
         script_end = text.find("\n}\n", script) + 3
@@ -94,6 +106,9 @@ def main():
         there = run([build / "socom_mission", "play", image, edited, *STEPS], at, env)
         larger = run([build / "socom_mission", "play", image, grown, *STEPS], at, env)
         other = run([build / "socom_mission", "play", image, newscript, *STEPS], at, env)
+        crowd = [*STEPS[:STEPS.index("--people")], "--people", "1"]
+        many = run([build / "socom_play", image, folder, "--no-overrides", *crowd], at, env, people=True)
+        more = run([build / "socom_mission", "play", image, crowded, *crowd], at, env, people=True)
         print(f"{path.name}: the disc's start at {disc[0]:.2f}, the unchanged source's {same[0]:.2f}, the moved one's {there[0]:.2f}")
         failures = []
         if same != disc:
@@ -108,6 +123,10 @@ def main():
             failures.append(f"the new script does not place the player {2 * MOVED} to the side: {other} for {disc}")
         else:
             print(f"{newscript.name}: a new script like @{number} placed the player at {other[0]:.2f}")
+        if more <= many:
+            failures.append(f"a new group and area bring nobody: {more} people for {many}")
+        else:
+            print(f"{crowded.name}: group {group_count} and an area of it alone added: {more} people for the disc's {many}")
         for failure in failures:
             print("FAIL", failure)
         return 1 if failures else 0

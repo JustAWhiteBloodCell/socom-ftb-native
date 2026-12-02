@@ -746,6 +746,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		const sim::Player &p = state.player;
 		std::printf("at %.2f %.2f %.2f\n", static_cast<double>(p.position[0]), static_cast<double>(p.position[1]), static_cast<double>(p.position[2]));
+		std::printf("people %zu\n", state.people.size());
 		return out.flush() ? 0 : fail(picture + ": cannot write");
 	}
 

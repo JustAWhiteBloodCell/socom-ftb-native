@@ -196,13 +196,19 @@ int main(int argc, char **argv) {
 				} else {
 					++counts["MSNd the same through source"];
 				}
-				// Grown in source: a task like the first, and an objective like the first that needs it, as the engine reads them.
+				// Grown in source: a task like the first, an objective like the first that needs it, a group like the first and an area
+				// of it alone, as the engine reads them.
 				const auto before = formats::parseMission(*data);
-				const auto tasks = text.find("\ntasks {\n"), objectives = text.find("\nobjectives {\n");
-				if (before && !before->tasks.empty() && !before->objectives.empty() && tasks != std::string::npos && objectives != std::string::npos) {
+				if (before && !before->tasks.empty() && !before->objectives.empty() && !before->groups.empty() && !before->areas.empty() && text.contains("\ntasks {\n") &&
+					text.contains("\nobjectives {\n") && text.contains("\ngroups {\n") && text.contains("\nareas {\n")) {
 					std::string grown = text;
-					grown.insert(grown.find("\n}\n", tasks) + 1, "\ttask like @0 {\n\t}\n");
-					grown.insert(grown.find("\n}\n", objectives) + 1, "\tobjective like @0 {\n\t\tneeds [[" + std::to_string(before->tasks.size()) + "]]\n\t}\n");
+					// From the last section to the first, so that the places found stay.
+					for (const auto &[section, record] : {std::pair<std::string, std::string>{"\ngroups {\n", "\tgroup like @0 {\n\t}\n"},
+														  {"\nareas {\n", "\tarea like @0 {\n\t\tgroups [[" + std::to_string(before->groups.size()) + "]]\n\t}\n"},
+														  {"\ntasks {\n", "\ttask like @0 {\n\t}\n"},
+														  {"\nobjectives {\n", "\tobjective like @0 {\n\t\tneeds [[" + std::to_string(before->tasks.size()) + "]]\n\t}\n"}}) {
+						grown.insert(grown.find("\n}\n", grown.find(section)) + 1, record);
+					}
 					dsl::Messages told;
 					const auto more = dsl::compileMsnd(dsl::read(entry.name + ".mission", grown, told), told);
 					std::optional<formats::Mission> after;
@@ -213,7 +219,9 @@ int main(int argc, char **argv) {
 					}
 					if (after && after->tasks.size() == before->tasks.size() + 1 && after->objectives.size() == before->objectives.size() + 1 &&
 						after->tasks.back().kind == before->tasks.front().kind && after->objectives.back().sets == std::vector<std::vector<std::size_t>>{{before->tasks.size()}} &&
-						after->objectives.back().variable == before->objectives.front().variable) {
+						after->objectives.back().variable == before->objectives.front().variable && after->groups.size() == before->groups.size() + 1 &&
+						after->areas.size() == before->areas.size() + 1 && after->areas.back().groups == std::vector<std::size_t>{before->groups.size()} &&
+						after->groups.back().cells == before->groups.front().cells) {
 						++counts["MSNd grown, as the engine reads it"];
 					} else {
 						std::printf("%s %s: MSNd grown is not read so%s%s\n", file.path.c_str(), entry.name.c_str(), told.all().empty() ? "" : ": ",

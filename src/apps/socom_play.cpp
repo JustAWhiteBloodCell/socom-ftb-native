@@ -36,7 +36,7 @@ const char *const kUsage =
 	"  It ends with 10 when the mission is won, and with 11 when it is lost.\n"
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle), I and U (zoom in and out) and F (mode of firing, or longer, the wheel), or - for none.\n"
-	"  With RIGHT and UP, degrees in each step, it looks by them and the stick is as in the modern scheme.\n";
+	"  With RIGHT and UP, degrees in each step, it looks by them and the stick is as in the modern scheme. It prints where the player is and how many others there are.\n";
 
 // A part of what --do says.
 std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
