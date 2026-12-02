@@ -11,11 +11,35 @@ them in a mission's state; the page itself is the menus'.
 |---|---|
 | The names are strings in the data of the movie of results, in RAM before the page shows; the program answers them as the page opens, and writing into RAM afterwards changes nothing on it | one-off |
 | A run of the first mission by `watch_gameplay_mission.py` (enemies killed by scripts, one charge planted, nothing fired): every kind of kill 0, primary objectives 5, secondary 0, bonus 0, crosstalk 0 of 1; stealth C, accuracy A, teamwork A, objectives B, final A | one-off, a picture |
-| A word at 08CF5A2C went from 0 to 1 to 2 as two villagers of the second mission were restrained, enemies dead; its neighbours change too. Whether it is what the page calls enemies captured is not known: villagers are not enemies | one-off |
+| A word at 08CF5A2C went from 0 to 1 to 2 as two villagers of the second mission were restrained; its neighbours change with it, as a list of small numbers does, not as counters: it is not what the page shows | one-off |
+
+## Where the program keeps them
+
+As a mission ends the program gives each statistic by its name (without `uivar_`), as it is in the program's data, and works the grades out of them.
+They are 16-bit numbers of one object, which the word 08D06218 points to (read: the code that gives them, which runs as the mission ends, before the
+loading screen):
+
+| At | Name, as the program gives it | Confidence |
+|---|---|---|
+| 73C | PlayerHeadShots | read |
+| 740 | PlayerCQBKills | read |
+| 742 | PlayerStealthCQBKills | read |
+| 74A | the player's shots: one more for each press that fires, 12 for 12 in six runs, also when nothing is hit | one-off, six runs of the second mission |
+| 74C | EnemyShotsFired: rose with the shots of an enemy at the player | read; rising one-off |
+| 746, 74A | what the stealth grade is worked out of | read |
+| 74E | TotalKills | read |
+| 754 | rose as 74C did while an enemy shot at the player, and by 1 as a man of the fourth mission was restrained (who had shot 3 times) | one-off |
+| 766 | team commands: one more for each order given through the team's menu, 2 for 2 | one-off |
+| 76A, 76C, 774 | rose as the man of the fourth mission was restrained (76C by 6, the others by 1) | one-off |
+| 76E | StealthKills | read |
+| 7A6 | 2253 at the end of the first mission's run | one-off |
+
+The program's data names some that the page does not show: AlarmsTriggered, EnemyShotsFired, TeammembersWounded and TeammembersDowned, and the
+grades StealthPct, AccuracyPct, ObjectivesPct and OverallPct are worked out there too (read).
 
 States to go on from (`.harness/states` of the gameplay-re worktree): `pre-res-02.ppst` to `pre-res-15.ppst`, every 2 s from the first mission's extraction on: the loading
 screen at 02 and 03, the page from 04 on.
 
 ## Not known
 
-How each statistic is counted, and how a grade is made of them. The engine counts none of them yet.
+What adds to each of those that are only read, where those of rockets, grenades, accuracy, alarms and objectives are, and how a grade is made of them. The engine counts none of them yet.
