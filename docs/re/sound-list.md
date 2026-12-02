@@ -94,7 +94,11 @@ Static, read: no checker yet.
 | GLOBAL.ZDB has an entry `_ambientpallete.rdr` of type APAL: records of 24 bytes, the hash of a sound, 0, another hash, 0, 0, a float (0.05 to 0.35). 27 are filled: `~OUTDOOR_AMB`, `~INDOOR_AMB` (twice), `~DIST_BATTLE`, `~OFFICE_AMB`, `~WRHSE_AMB`, `~CLIFF_AMB`, `~VILLAGE_AMB`, `~POPFIELD_AMB`, `~HANGAR_AMB`, `~MOUNTAIN_AMB`, `~WIND_AMB`, `~DAM_AMB`, `~CAVE_AMB` and others of rooms; then empty ones | read |
 | Those sounds are in the banks whose names begin with `A_` (the level's, as `A_P3A`, loaded as `P3A`), with the level's loops of its own (`~PLANE_BY`, `~ALARM`) and `~HEART_SLOW`, `_MED`, `_FAST` | read; the bank in RAM one-off |
 | No script names a sound of the palette; loops of a mission's own things (generators, waterfalls, a turbine) are named by its scripts | static, all ZDB files of the 14 missions |
-| What the second hash is, what chooses the palette's record, and when the heartbeats play | unknown: neither the levels' files nor the path grid's unread bits (14 to 25) hold its hashes or its numbers |
+| **One record of the palette is on at a time**: in RAM the palette's fifth word holds an object of the loop that plays, and is 0 in the others. At the starts of all 14 missions one is on: the mountain's at the dam and the fort, the outdoor one at the twelve others | confirmed, `tools/harness/watch_sound_ambience.py`, 3 of 3 claims |
+| **It goes with the place**: at the dam the mountain's at 12 of 14 places, the warehouse's inside one building, the mountain's under another roof. So it is neither the level alone nor the grid's roof bit | confirmed for the change; what the zones are is unknown |
+| Nothing reads the palette while one walks or stands (two watches of 5 s and of 1.5 s at each of the airport's places): what is on is set elsewhere | one-off |
+| Bits of text of the level's authoring in VCOMMON files name `AmbientSoun(d)` and `ReverbDepth`, which suggests that zones are nodes or volumes with those attributes | read; not followed |
+| What the second hash is, and when the heartbeats play | unknown |
 | Each level's parameters have `reverb` with `indoor` and `outdoor`, each `Depth` and `Seconds`, and `FoliageSound` = `.MOVING_THRU_FO` | read |
 | The game calls none of the PSP's sound library's voice functions in a mission (sceSasSetVoice, sceSasCore: no call in 20 s and in 2 s): it mixes its samples itself, so where one starts is not yet watched | one-off |
 
