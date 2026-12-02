@@ -17,7 +17,7 @@ struct SlotView {
 	float size = 1;
 	std::array<std::array<float, 3>, 3> rows{};  // what x, y and z of the model come to on the screen, y down
 };
-// None for the place of the secondary's attachment, which was not seen.
+// As the game draws the player's items of the first mission; others may differ, docs/re/ui-missions.md.
 [[nodiscard]] std::optional<SlotView> slotView(std::size_t place);
 // The same on the page of more info, where only that item is drawn. None where that was not seen.
 [[nodiscard]] std::optional<SlotView> helpView(std::size_t place);

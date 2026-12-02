@@ -13,7 +13,7 @@ std::optional<SlotView> slotView(std::size_t place) {
 	constexpr Rows kTilted{{{0.9397f, 0, -0.342f}, {-0.117f, -0.9397f, -0.3214f}, {0.3214f, -0.342f, 0.883f}}};
 	constexpr std::array<std::optional<SlotView>, 8> kViews{{SlotView{{93.2f, 100.5f}, 10, kAhead}, SlotView{{261.0f, 100.5f}, 12.5f, kAhead},
 		SlotView{{417.5f, 80.5f}, 10, kTilted}, SlotView{{417.5f, 120.5f}, 12.5f, kTilted}, SlotView{{417.5f, 160.6f}, 15, kAhead},
-		SlotView{{32.0f, 161.7f}, 20, kAhead}, SlotView{{137.3f, 166.0f}, 15, kAhead}, std::nullopt}};
+		SlotView{{32.0f, 161.7f}, 20, kAhead}, SlotView{{137.3f, 166.0f}, 15, kAhead}, SlotView{{262.0f, 160.6f}, 20, kAhead}}};
 	return place < kViews.size() ? kViews[place] : std::nullopt;
 }
 
