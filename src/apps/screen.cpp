@@ -55,7 +55,7 @@ std::expected<void, render::Error> Screen::film(render::Renderer &renderer, cons
 	return {};
 }
 
-render::Scene Screen::scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices, std::span<const std::uint32_t> indices) {
+render::Scene Screen::scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices, std::span<const std::uint32_t> indices, const Models &models) {
 	vertices_.clear();
 	indices_.clear();
 	batches_.clear();
@@ -86,6 +86,17 @@ render::Scene Screen::scene(const std::vector<ui::Draw> &draws, std::span<const 
 		for (int corner = 0; corner < 4; ++corner) {
 			const float u = static_cast<float>(corner % 2), v = static_cast<float>(corner / 2);
 			vertices_.push_back({{2 * u - 1, 2 * v - 1, 0}, kWhole, {u, v}});
+		}
+	}
+	if (!models.indices.empty()) {
+		const auto base = static_cast<std::uint32_t>(vertices_.size()), first = static_cast<std::uint32_t>(indices_.size());
+		for (const std::uint32_t index : models.indices) {
+			indices_.push_back(base + index);
+		}
+		vertices_.insert(vertices_.end(), models.vertices.begin(), models.vertices.end());
+		for (render::Batch batch : models.batches) {
+			batch.first += first;
+			batches_.push_back(batch);
 		}
 	}
 	if (!indices.empty()) {

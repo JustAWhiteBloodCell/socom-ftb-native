@@ -130,6 +130,8 @@ public:
 		formats::node::Matrix place{};
 	};
 	[[nodiscard]] std::expected<std::vector<Pictured>, Error> pictured(const std::string &level, std::uint32_t text);
+	// The same with other attachments on a weapon, by their names; or an attachment alone, by its text.
+	[[nodiscard]] std::expected<std::vector<Pictured>, Error> pictured(const std::string &level, std::uint32_t text, std::span<const std::uint32_t> on);
 	// The same for one of its other characters, by the name of their type.
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
 	// The type of the player's teammate.

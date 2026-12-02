@@ -24,8 +24,15 @@ public:
 	[[nodiscard]] std::expected<void, render::Error> film(render::Renderer &renderer, const render::Picture &picture);
 	void endFilm() { filming_ = false; }
 
-	// Good until the next one. The others, if there are any, are over the draws, in clip coordinates.
-	[[nodiscard]] render::Scene scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices = {}, std::span<const std::uint32_t> indices = {});
+	// Models over the movies: triangles in clip coordinates, with batches of their own textures.
+	struct Models {
+		std::vector<render::Vertex> vertices;
+		std::vector<std::uint32_t> indices;
+		std::vector<render::Batch> batches;
+	};
+	// Good until the next one. The others, if there are any, are over the draws and models, in clip coordinates.
+	[[nodiscard]] render::Scene scene(const std::vector<ui::Draw> &draws, std::span<const render::Vertex> vertices = {}, std::span<const std::uint32_t> indices = {},
+									  const Models &models = {});
 
 private:
 	std::vector<render::Texture> textures_;

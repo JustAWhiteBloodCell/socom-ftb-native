@@ -83,6 +83,15 @@ public:
 		bool operator==(const Pictures &) const = default;
 	};
 	const Pictures &pictures() const { return pictures_; }
+	// What the armory shows of the one it is for, for the models of the items: of which mission, what they have, the place that is chosen, and whether it is being changed.
+	struct Shown {
+		std::uint32_t mission = 0;
+		assets::Loadout loadout;
+		std::optional<std::size_t> chosen;
+		bool changing = false;
+		bool operator==(const Shown &) const = default;
+	};
+	[[nodiscard]] std::optional<Shown> shown() const;
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
 	enum class Over : std::uint8_t { Won = 1, Lost = 2, Left = 4 };
 	// back: what it handed back, if that is known. What was earned counts when the mission is won, and not when it was played again.

@@ -81,6 +81,10 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The slot that is chosen turns about y, 29.6 degrees in 0.517 s: one radian a second. Chosen to change, it stands still | one-off, the primary and the secondary |
 | Strikes, drops and binoculars are pictures of the movie, not models | one-off |
 
+In the engine `socom_menu` draws them so while the armory's movie is open (`apps::slotView`, `apps::flatten`), the primary with the loadout's attachments on it,
+by the disc's models and points; the chosen slot turns from when it is chosen. Not the secondary's attachment, whose place was not seen, nor in the supply drop's
+armory. Compared with the game's by eye in one picture.
+
 **Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 41 of 41, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |

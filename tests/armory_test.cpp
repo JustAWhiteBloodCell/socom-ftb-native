@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../src/apps/armory_models.h"
 #include "../src/apps/drop_page.h"
 #include "../src/apps/menu.h"
 #include "formats/names.h"
@@ -282,7 +283,16 @@ void testDrop() {
 	check(page.loadout().items[0] == kFamed && page.undone().size() == 1, "nothing is bought here, and what is not done is told");
 }
 
+// Where the models of the items go: by the slot, and none where it was not seen.
+void testSlots() {
+	const auto primary = apps::slotView(0), first = apps::slotView(2), last = apps::slotView(4);
+	check(primary && primary->size == 10 && primary->middle == std::array<float, 2>{93.2f, 100.5f} && primary->rows[1][1] == -1, "the primary");
+	check(first && first->rows[0][0] < 1 && last && last->size == 15 && last->rows[0][0] == 1, "equipment, the first two turned");
+	check(!apps::slotView(7) && !apps::slotView(8), "none where it was not seen");
+}
+
 int main() {
+	testSlots();
 	testDrop();
 	testOffered();
 	testChanged();

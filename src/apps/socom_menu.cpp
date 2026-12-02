@@ -8,6 +8,9 @@
 #include <filesystem>
 #include <fstream>
 
+#include "armory.h"
+#include "armory_models.h"
+#include "assets/library.h"
 #include "film/player.h"
 #include "leaving.h"
 #include "menu.h"
@@ -395,7 +398,88 @@ struct Cinema {
 struct Pictures {
 	vfs::Tree &tree;
 	cache::Store &store;
+	assets::Library *library = nullptr;
+	const assets::Armory *armory = nullptr;
 	apps::MenuProgram::Pictures shown{};
+	// The models of the armory's items, by the places of a loadout, and what they are of.
+	struct Piece {
+		assets::Asset asset;
+		formats::node::Matrix place{};
+		std::optional<apps::Drawable> drawable;
+	};
+	std::array<std::vector<Piece>, 8> pieces{};
+	std::optional<apps::MenuProgram::Shown> modelled{};
+	std::optional<std::size_t> spun{};
+	double since = 0;  // when that place was chosen, in the menus' seconds
+
+	// Before the renderer goes.
+	void forget() {
+		shown = {};
+		pieces = {};
+		modelled.reset();
+	}
+
+	void load(const apps::MenuProgram::Shown &of, render::Renderer &renderer) {
+		pieces = {};
+		modelled = of;
+		const auto directory = assets::findMission(tree, of.mission);
+		if (!directory) {
+			std::fprintf(stderr, "the armory's models: %s\n", directory.error().message.c_str());
+			return;
+		}
+		const std::string level = *directory + "SP.ZDB";
+		const auto &items = of.loadout.items;
+		for (std::size_t i = 0; i < pieces.size(); ++i) {
+			const auto choice = apps::choiceOf(*armory, items[i]);
+			if (!choice || choice->text == 0 || !apps::slotView(i)) {
+				continue;
+			}
+			// A weapon with what is on it.
+			const std::vector<std::uint32_t> on = i == 0 ? std::vector<std::uint32_t>{items[5], items[6]} : i == 1 ? std::vector<std::uint32_t>{items[7]} : std::vector<std::uint32_t>{};
+			auto parts = library->pictured(level, choice->text, on);
+			if (!parts) {
+				continue;
+			}
+			for (assets::Library::Pictured &part : *parts) {
+				auto made = apps::Drawable::make(renderer, part.asset);
+				if (made) {
+					pieces[i].push_back({std::move(part.asset), part.place, std::move(*made)});
+				}
+			}
+		}
+	}
+
+	// What is drawn over the movies: the items' models, while the armory is there. docs/re/ui-missions.md
+	apps::Screen::Models models(const apps::MenuProgram &program, const ui::SessionState &state, render::Renderer &renderer) {
+		constexpr std::uint32_t kArmory = 0x55376E21;
+		constexpr double kTurn = 1;  // radians a second
+		apps::Screen::Models out;
+		const auto of = program.shown();
+		const bool there = std::ranges::any_of(state.open, [](const ui::OpenMovie &one) { return one.hash == kArmory && !one.hidden && !one.closing; });
+		if (!there || !of || library == nullptr || armory == nullptr) {
+			spun.reset();
+			return out;
+		}
+		if (!modelled || modelled->mission != of->mission || modelled->loadout != of->loadout) {
+			load(*of, renderer);
+		}
+		const double now = ui::toNumber(program.get("game_time").value_or(ui::Value{0.0}));
+		const std::optional<std::size_t> turning = of->changing ? std::nullopt : of->chosen;
+		if (turning != spun) {
+			spun = turning;
+			since = now;
+		}
+		for (std::size_t i = 0; i < pieces.size(); ++i) {
+			const auto view = apps::slotView(i);
+			const float turn = turning == i ? static_cast<float>(-kTurn * (now - since)) : 0;
+			for (const Piece &piece : pieces[i]) {
+				if (view && piece.drawable) {
+					apps::flatten(*piece.drawable, piece.asset, piece.place, *view, turn, out.vertices, out.indices, out.batches);
+				}
+			}
+		}
+		return out;
+	}
 
 	void show(const apps::MenuProgram &program, render::Renderer &renderer, apps::Screen &screen) {
 		if (program.pictures() == shown) {
@@ -416,6 +500,15 @@ struct Pictures {
 			}
 		}
 	}
+};
+
+// Has the pictures forget what a renderer made for them, when it goes out of scope before that renderer.
+struct Forgetting {
+	Pictures &pictures;
+	explicit Forgetting(Pictures &of) : pictures(of) {}
+	Forgetting(const Forgetting &) = delete;
+	Forgetting &operator=(const Forgetting &) = delete;
+	~Forgetting() { pictures.forget(); }
 };
 
 apps::Sounds::Volumes volumes(const Menus &menus) {
@@ -481,6 +574,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		return fail(device.error().message);
 	}
 	auto renderer = render::Renderer::create(**device, options.settings);
+	// What the renderer made goes before it.
+	const Forgetting forgetting{pictures};
 	auto screen = renderer ? apps::Screen::make(*renderer, screens) : std::unexpected(renderer.error());
 	if (screen) {
 		pictures.show(menus.program, *renderer, *screen);
@@ -492,7 +587,8 @@ int drawOne(Menus &menus, const assets::Screens &screens, const Options &options
 		(void)question.press(false);
 	}
 	const auto cover = apps::layOut(options.help ? platform::ControlsPage(usual).lines(platform::Device::Keyboard) : question.lines());
-	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices)) : std::unexpected(screen.error());
+	const auto models = screen ? pictures.models(menus.program, menus.state, *renderer) : apps::Screen::Models{};
+	const auto picture = screen ? renderer->render(screen->scene(draws, cover.vertices, cover.indices, models)) : std::unexpected(screen.error());
 	if (!picture) {
 		return fail(picture.error().message);
 	}
@@ -555,9 +651,12 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		return std::unexpected(std::string("no gamepads: ") + SDL_GetError());
 	}
 	std::optional<render::Renderer> renderer;
+	// What the renderer made goes before it.
+	const Forgetting forgetting{pictures};
 	std::optional<apps::Screen> screen;
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		screen.reset();
+		pictures.forget();
 		auto made = render::Renderer::create(window.device(), settings);
 		if (!made) {
 			return std::unexpected(made.error());
@@ -568,7 +667,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 			return std::unexpected(drawn.error());
 		}
 		screen.emplace(std::move(*drawn));
-		pictures.shown = {};
+		pictures.forget();
 		return {};
 	};
 	if (auto done = remake(); !done) {
@@ -684,7 +783,7 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 		pictures.show(menus.program, *renderer, *screen);
 		cinema.show(*renderer, *screen);
 		const auto cover = apps::layOut(helping ? page.lines() : leaving.open() || !deleting ? leaving.lines() : deleting->lines());
-		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices)); !done) {
+		if (auto done = window.present(*renderer, screen->scene(draws, cover.vertices, cover.indices, pictures.models(menus.program, menus.state, *renderer))); !done) {
 			return std::unexpected(done.error().message);
 		}
 		std::fflush(stdout);
@@ -699,19 +798,21 @@ int main(int argc, char **argv) {
 	if (!options) {
 		return fail(kUsage);
 	}
-	const auto opened = overrides::open(options->image, options->overrides);
+	auto opened = overrides::open(options->image, options->overrides);
 	if (!opened) {
 		return fail(opened.error().message);
 	}
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
-	vfs::Tree &tree = *opened->tree;
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
 	if (!store) {
 		return fail(store.error());
 	}
+	// What models of the disc are drawn from.
+	const auto library = assets::Library::over(std::move(opened->tree), *store);
+	vfs::Tree &tree = library->tree();
 	const auto screens = assets::loadScreens(tree, *store, "PSP_GAME/USRDIR/RUN/UI_FLASH/FLASH_SP.ZDB");
 	const auto texts = assets::loadTexts(tree);
 	if (!screens || !texts) {
@@ -734,7 +835,7 @@ int main(int argc, char **argv) {
 		return fail("no movie " + options->movie);
 	}
 	if (!options->picture.empty()) {
-		return drawOne(menus, *screens, *options, {tree, *store});
+		return drawOne(menus, *screens, *options, {tree, *store, &*library, &*armory});
 	}
 	// Not where presses are made up, so that those runs repeat.
 	if (options->presses.empty() && options->overs.empty() && options->frames < 0) {
@@ -753,7 +854,7 @@ int main(int argc, char **argv) {
 		return fail(window.error().message);
 	}
 	for (;;) {
-		const auto started = play(menus, *screens, settings, {tree, *store}, sounds, **window);
+		const auto started = play(menus, *screens, settings, {tree, *store, &*library, &*armory}, sounds, **window);
 		sounds.leave();
 		if (!started) {
 			return fail(started.error());

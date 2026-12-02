@@ -313,10 +313,18 @@ std::expected<Asset, Error> Library::person(const std::string &level, std::uint3
 
 std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std::string &level, std::uint32_t text) {
 	const auto files = missionFiles(level);
-	const auto entries = files ? ofType(files->global, "WEAP") : std::unexpected(files.error());
 	const auto all = files ? characters(*files) : std::unexpected(files.error());
-	if (!entries || !all || entries->empty() || all->types.empty()) {
-		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons, or nobody who carries them"});
+	if (!all || all->types.empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": nobody who carries weapons"});
+	}
+	return pictured(level, text, all->types.front().items);
+}
+
+std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std::string &level, std::uint32_t text, std::span<const std::uint32_t> on) {
+	const auto files = missionFiles(level);
+	const auto entries = files ? ofType(files->global, "WEAP") : std::unexpected(files.error());
+	if (!entries || entries->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
 	}
 	const auto weapons = formats::parseWeapons(entries->front());
 	if (!weapons) {
@@ -326,6 +334,15 @@ std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std
 	const std::array<std::string, 2> from{files->common, files->global};
 	std::vector<Pictured> out;
 	const auto other = std::ranges::find(weapons->others, text, &formats::Weapons::Attachment::text);
+	const auto attached = std::ranges::find(weapons->attachments, text, &formats::Weapons::Attachment::text);
+	if (text != 0 && found == weapons->weapons.end() && other == weapons->others.end() && attached != weapons->attachments.end() && attached->model != 0) {
+		Pictured one{{}, formats::node::kIdentity};
+		addModel(one.asset, attached->model, from, std::nullopt);
+		one.asset.meshes = one.asset.pieces.size();
+		addTextures(one.asset, {}, files->common);
+		out.push_back(std::move(one));
+		return out;
+	}
 	if (text != 0 && found == weapons->weapons.end() && other != weapons->others.end() && other->model != 0) {
 		Pictured one{{}, formats::node::kIdentity};
 		addModel(one.asset, other->model, from, std::nullopt);
@@ -342,7 +359,7 @@ std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std
 		return std::unexpected(itself.error());
 	}
 	out.push_back({std::move(*itself), formats::node::kIdentity});
-	for (const std::uint32_t name : all->types.front().items) {
+	for (const std::uint32_t name : on) {
 		for (const formats::Weapons::Point &point : found->points) {
 			const formats::Weapons::Attachment &attachment = weapons->attachments[point.attachment];
 			if (attachment.name != name || attachment.model == 0) {

@@ -678,6 +678,15 @@ void MenuProgram::showLoadout(const assets::Loadout &has) {
 	}
 }
 
+std::optional<MenuProgram::Shown> MenuProgram::shown() const {
+	const formats::MissionCard *mission = card();
+	const assets::Loadout *has = loadout(scripts_.variable(formats::nameHash("UiCharSet")));
+	if (mission == nullptr || has == nullptr) {
+		return std::nullopt;
+	}
+	return Shown{mission->mission, *has, placeOf(scripts_.variable(formats::nameHash("ArmorySelIdx"))), scripts_.variable(formats::nameHash("ArmoryAvailable")) == 0};
+}
+
 bool MenuProgram::callArmory(std::string_view command, std::string_view argument) {
 	enum class Way : std::uint32_t { Before = 0, Next = 1, Refresh = 2 };
 	constexpr std::uint32_t kPlayer = 1;
