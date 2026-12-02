@@ -177,8 +177,18 @@ Scripts take a variable for themselves before and give it back after, so that on
 In five and more missions enemies who see the player run to an alarm so: SIGNAL 2, GOTO, 8C, 90, the alarm's script, SIGNAL 3 (read). SIGNAL 2 given to enemies of the eighth mission 30 from the player as soon as parameter 7 was 4: of ten, seven did not move or hit the player any more for 4 to 10 s (the controls moved up to 224 and hit up
 to 6 times, one neither), three went on as their controls did, though it answered that it was done. After SIGNAL 3 one began again. Given before, they notice the player all the same (one-off; scripts not kept).
 8C names no one, has the same operands in 178 of 181, and went by at once in a program of ours: unknown.
+
+SIGNAL (97): the value in the second operand, whom in the third and fourth; 2 in 255 uses and 3 in 251 of the 518, always 2 before orders and 3 after them. `tools/harness/watch_gameplay_mission_signal.py`, 3 of 3 claims:
+four enemies of the eighth mission 30 from the player, alarmed or not, each run three times.
+
+| Finding | Confidence |
+|---|---|
+| **SIGNAL 2 stops what someone does of their own**: none of the four moved or hit the player in the 10 s after it, where without it each did, those on patrol too | confirmed |
+| SIGNAL 3 gives it back: still until then, they moved or hit the player again in the 6 s after it | confirmed |
+| Orders go on under it: GOTO and ANIMATE are what follow it in the scripts of alarms, and a route after it was walked (above) | confirmed for the route |
+| The ten of the first look, of whom three went on: given as parameter 7 became 4, perhaps before the program had them fight; not looked at again | one-off, not settled |
 See *What the program tells scripts*. In the engine a guard of the dam runs 340 to the alarm and it is rung (one-off); he ends 28 from it, as there is no way on for him.
-and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 8C and SIGNAL do nothing. A later order for someone
+and do not shoot until they are there (ours); with 8000 to the nearest cell that is free (ours). 8C does nothing, nor SIGNAL yet. A later order for someone
 ends the one before it (ours).
 
 ## What they play (90)
