@@ -37,7 +37,18 @@ float between(std::size_t part, float factor) { return kLimits[part][0] + factor
 
 }  // namespace
 
-std::optional<float> lightAt(const formats::AiGrid &grid, const Vector &feet) {
+Hiding::Light lightOfLevel(std::string_view directory) {
+	if (directory.contains("HEROIN_COMPLEX")) {
+		return Hiding::Light::Roofed;
+	}
+	return directory.contains("POPPY_FIELD") ? Hiding::Light::Whole : Hiding::Light::Map;
+}
+
+std::optional<float> lightAt(const formats::AiGrid &grid, const Vector &feet, Hiding::Light light) {
+	constexpr float kWhole = 0.98f, kDarkest = 3, kByte = 127;
+	if (light == Hiding::Light::Whole) {
+		return 1.0f;
+	}
 	const auto at = cellOf(grid, feet);
 	if (!at || !at->map->shadeAt(at->x, at->z)) {
 		return std::nullopt;
@@ -49,11 +60,11 @@ std::optional<float> lightAt(const formats::AiGrid &grid, const Vector &feet) {
 	float sum = 0, weights = 0;
 	for (const auto &[ox, oz, w] : std::array<std::tuple<int, int, float>, 4>{{{0, 0, wx * wz}, {dx, 0, (1 - wx) * wz}, {0, dz, wx * (1 - wz)}, {dx, dz, (1 - wx) * (1 - wz)}}}) {
 		if (const auto shade = at->map->shadeAt(at->x + ox, at->z + oz)) {
-			sum += w * static_cast<float>(*shade);
+			const bool roofed = light == Hiding::Light::Roofed && at->map->roofedAt(at->x + ox, at->z + oz);
+			sum += w * (roofed ? kDarkest : static_cast<float>(*shade));
 			weights += w;
 		}
 	}
-	constexpr float kWhole = 0.98f, kDarkest = 3, kByte = 127;
 	const float dark = std::clamp((weights < kWhole ? sum / weights : sum) / kDarkest, 0.0f, 1.0f);
 	// Through the byte that lights the character.
 	return 1 - std::trunc(kByte * (1 - dark)) / kByte;
@@ -95,13 +106,13 @@ void hide(const Hiding &hiding, const formats::AiGrid &grid, State &state, float
 	const std::uint32_t difficulty = state.scripts.variable(formats::nameHash("ai_difficulty"));
 	const auto update = [&](Concealment &shown, const Vector &feet, float own, float speed, Stance stance) {
 		// Where the map has no cell, the last place that had one counts.
-		if (lightAt(grid, feet)) {
+		if (lightAt(grid, feet, hiding.light)) {
 			shown.mapped = {feet[0], feet[2]};
 			shown.feet = feet[1];
 			shown.known = true;
 		}
 		const Vector place = shown.known ? Vector{shown.mapped[0], shown.feet, shown.mapped[1]} : feet;
-		const float goes = concealmentOf({own, lightAt(grid, place).value_or(0), groundAt(grid, place), speed, stance, hiding.level, difficulty});
+		const float goes = concealmentOf({own, lightAt(grid, place, hiding.light).value_or(0), groundAt(grid, place), speed, stance, hiding.level, difficulty});
 		shown.shown = goes < shown.shown ? goes : std::min(goes, shown.shown + kRise * seconds);
 	};
 	const Player &p = state.player;

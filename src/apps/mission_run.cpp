@@ -198,7 +198,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (!concealment || concealment->characters.empty()) {
 		return fail(!concealment ? concealment.error().message : *levelFile + ": no characters, so nothing of how hidden they are");
 	}
-	sim::Hiding hiding{concealment->level, concealment->characters.front().second, {concealment->characters.begin(), concealment->characters.end()}};
+	sim::Hiding hiding{sim::lightOfLevel(*levelFile), concealment->level, concealment->characters.front().second, {concealment->characters.begin(), concealment->characters.end()}};
 	formats::AiGrid ways;
 	if (auto grid = library.ways(*levelFile)) {
 		ways = std::move(*grid);

@@ -74,13 +74,20 @@ void testMap() {
 	const float weighed = (0.75f * 0.75f * 2 + 0.25f * 0.75f * 2 + 0.25f * 0.25f * 0) / (0.75f * 0.75f + 0.25f * 0.75f + 0.25f * 0.25f) / 3;
 	check(near(*lightAt(map, {7.5f, 0, 7.5f}), 1 - std::trunc(127 * (1 - weighed)) / 127), "a cell beside that is not there");
 	check(!lightAt(map, {5, 0, 15}) && !lightAt(map, {-5, 0, 5}) && !lightAt(map, {5, 0, 50}) && !lightAt(map, {5, 500, 5}), "none where there is no cell");
+	// Levels that the game lights otherwise: roofed cells darkest, or all of it.
+	formats::AiGrid roofed = map;
+	roofed.maps.front().roofed.front() = true;
+	check(near(*lightAt(roofed, {5, 0, 5}, Hiding::Light::Roofed), 1) && near(*lightAt(roofed, {5, 0, 5}), 1 - 42.0f / 127), "a roofed cell, where the level says so");
+	check(lightAt(map, {5, 0, 50}, Hiding::Light::Whole) == 1.0f && lightAt(map, {5, 0, 5}, Hiding::Light::Whole) == 1.0f, "a level dark as a whole, also where there is no cell");
+	check(lightOfLevel("PSP_GAME/USRDIR/RUN/HEROIN_COMPLEX_SP/ISLAND_H.ZDB") == Hiding::Light::Roofed && lightOfLevel("PSP_GAME/USRDIR/RUN/POPPY_FIELD_SP/ISLAND_P.ZDB") == Hiding::Light::Whole &&
+			  lightOfLevel("PSP_GAME/USRDIR/RUN/VILLA_SP/ISLAND_V.ZDB") == Hiding::Light::Map, "by level, as measured");
 	check(groundAt(map, {15, 0, 5}) == 0.5f && groundAt(map, {25, 0, 5}) == 1 && groundAt(map, {15, 0, 15}) == 0.25f && groundAt(map, {5, 0, 5}) == 0 && groundAt(map, {5, 0, 15}) == 0,
 		  "what is underfoot");
 }
 
 void testHiding() {
 	const formats::AiGrid map = grid();
-	const Hiding hiding{0.55f, 1, {{formats::nameHash("Mate"), 1.0f}}};
+	const Hiding hiding{Hiding::Light::Map, 0.55f, 1, {{formats::nameHash("Mate"), 1.0f}}};
 	State state;
 	state.player.position = {5, 0, 5};
 	state.scripts.set(formats::nameHash("ai_difficulty"), 3);

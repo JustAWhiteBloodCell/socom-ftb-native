@@ -249,10 +249,14 @@ Nothing of a person's state of noticing is in these parts; a 0 seen beside enemi
 **Darkness against the game**: in the first mission the player was put at 20 places within 150 of the start and stood there, with all parts but light set to
 nothing; 18 times the game's factor was that of the cells of its AIMi entry as above, through the light byte (within its rounding); the other two places had
 no cell, and there the game kept the darkness of the place before (likely; one-off, `.harness` probe).
+In three other missions, with all parts but light set to nothing and the player at 8 to 10 places each (`.harness/dark2.py`, one-off each): the villa's (mission4 state) followed the map as the first mission's does (within the byte's
+rounding, at 0.0, 0.02, 0.33, 0.6 and 0.67); the heroin complex's was 1 at all places, where the map has 0.67 at two, as the switch for bit 26 gives (all its cells but 8 have it), or one
+darkness of 1 for all; the poppy field's was 1 at all places, also where the map and the switch say 0.67 and where there is no cell, so one darkness for all. Neither its world's nor its mission's
+settings differ from other levels' in anything that could say so (NightMission is 0 in all), so the program likely knows them by level.
 
 **In the engine** (`sim::hide`, every step after the AI, for the player and everyone alive): all eight parts as above, with the speed of the player in all
-three directions and of others while they go; the level's switch for bit 26 and a darkness for all are not known for other levels, so the map's is used
-everywhere, as in the first mission; where the map has no cell, the last place that had one counts; how often the game works it out again is not known,
+three directions and of others while they go; the heroin complex's light with roofed cells darkest, the poppy field's as dark as can be everywhere, as measured, and the map's for the other
+levels, which were not measured (ours, `sim::lightOfLevel`); where the map has no cell, the last place that had one counts; how often the game works it out again is not known,
 the engine does each step. Its sum was compared with the game's at the first mission's start only.
 
 What concealment is made of besides the above, and the fire mode; how the HUD is hidden in cutscenes (in the first scene there is none but for what is said), other messages, damage and hit marks, target lock marks, timers.
