@@ -17,15 +17,21 @@ A vector is 20 bytes: begin, end, end of its room, bytes in all, and its own off
 
 ### All of an entry
 
-`tools/re/check_dsl_char.py`, all 137 entries and their 5,881 characters (confirmed); what the mission language's writer needs, not yet all of it:
+`tools/re/check_dsl_char.py` reads all 137 entries (5,881 characters) into the parts below and writes them anew, with every place worked out again,
+to the same bytes; with a word added to one character's weapons everything after moves and reads back the same (confirmed):
 
 | Where | Meaning |
 |---|---|
-| 24, 38, 4C | Each a vector whose data is a table of places, one for each record, and the records right after it: characters of 4D4 bytes, gear of 24 bytes, and records of 10 bytes (unknown). Its end and room are those of the table; its size counts the table and the records |
-| A character's 2C4, 2D8, 2EC, 300, 314, 32C, 340 | Vectors: begin, end, room, size (the end less the begin), and the vector's own place |
-| A character's 4B8 | A vector whose own place is at 4CC, a word later; its size is more than its words in 5,209 (deep, unknown) |
+| 00 to 70 | The head. 24, 38, 4C: vectors, each of a table of places, one for each record, and the records right after it: characters of 4D4 bytes, gear of 24 bytes, records of 10 bytes (unknown). Their end and room are those of the table; their size counts table and records. 60: the mounts, 64 how many (13 in all), 68 and 6C the tail and its size, to the end |
+| A character's 2C4, 2D8, 2EC, 300, 314, 32C, 340 | Vectors: begin, end, room, size (the end less the begin), and the vector's own place. The room can reach beyond the end, over what follows (32C) |
+| A character's 4B8 | A table of places and records of 14 bytes, each with its own place at 10; its size counts both; the vector's own place is at 4CC, a word later than the others |
+| A character's 368 | Begin, end and room: the end of the character, in all |
 | A character's 4D0 | The character's own place |
-| A character's 368 | In 4,419 begin, end and room are the end of the character, and the size and the next word 0 (unknown) |
+| A piece of gear's 20 | Its own place |
+
+The order: the head; the table of characters; each character's data in the order of its characters, its vectors' in the order 32C, 2C4, 340, 300, 314, 2EC, 2D8 and then 4B8
+(an empty one points where its data would be); the table of gear; at the next 16 bytes the table at 4C; at the next 16 the 13 mounts of 80 bytes and a block of 890 bytes after them
+(unknown, the same size in all); the tail, of 1C2 bytes in all.
 
 A character:
 
