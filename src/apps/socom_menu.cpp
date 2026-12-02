@@ -32,12 +32,12 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--picture OUT.ppm] [--boot] [--page controls|quit] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--result FILE] [--picture OUT.ppm] [--boot] [--page controls|quit] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with: lobby_Main, if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape asks whether to quit, but not with --press, --over or --frames. What the menus asked for that is not done yet is told at the end.\n"
 	"  F2 shows all of them, for the device in use, and changes them, kept in controls.conf of the data directory but not used with --press or --frames. The mouse: the wheel goes up and down, left is cross, right is circle. --controls are those of missions, which F2 shows and changes there.\n"
-	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it. --picture draws the last of N frames without a window.\n"
+	"  --press presses buttons without a hand, as 100:down or 2:l+cross. --over ends the mission that is chosen so, without playing it, and a won one hands back what --result says,\n  a file such as socom_play --result writes. --picture draws the last of N frames without a window.\n"
 	"  Start or cross ends a film. --films shows them with --picture and --press too, as many steps as they take.\n"
 	"  --no-sound keeps quiet, --page controls shows what F2 does in the picture, and quit what Escape does.\n"
 	"  --boot starts as the game does, with its scripts, in place of MOVIE.\n"
@@ -66,6 +66,7 @@ struct Options {
 	overrides::Choice overrides;
 	std::map<std::uint32_t, std::uint32_t> presses;
 	std::map<std::uint32_t, apps::MenuProgram::Over> overs;  // at which steps the mission that is chosen ends, without being played
+	std::optional<std::filesystem::path> result;  // what they hand back when won
 	render::Settings settings = render::Settings::enhanced();
 };
 
@@ -107,6 +108,8 @@ std::optional<Options> parse(int argc, char **argv) {
 				return std::nullopt;
 			}
 			out.overs[step] = how == "won" ? Over::Won : how == "lost" ? Over::Lost : Over::Left;
+		} else if (arg == "--result" && more) {
+			out.result = argv[++i];
 		} else if (arg == "--boot") {
 			out.boot = true;
 		} else if (arg == "--new") {
@@ -286,7 +289,11 @@ struct Menus {
 		program.step(session, state);
 		keepAsked();
 		if (const auto over = options.overs.find(step); over != options.overs.end()) {
-			finish(over->second);
+			const auto back = options.result ? apps::readResult(*options.result) : std::nullopt;
+			if (options.result && !back) {
+				std::fprintf(stderr, "not a mission's result: %s\n", options.result->string().c_str());
+			}
+			finish(over->second, back);
 		}
 		std::vector<std::uint32_t> open;
 		for (const ui::OpenMovie &one : state.open) {

@@ -10,6 +10,7 @@
 
 #include "acts.h"
 #include "disc_course.h"
+#include "results.h"
 #include "assets/library.h"
 #include "formats/names.h"
 #include "sim/action.h"
@@ -222,6 +223,17 @@ int main(int argc, char **argv) {
 		if (course) {
 			std::printf("%s:\n", file.c_str());
 			otherwise += takeCourse(file, story, ground, state, skipped);
+			// What the page of results would show, in the order of its names; grades as numbers.
+			const apps::Statistics shown = apps::statistics(story, state);
+			std::printf("  results:");
+			for (const std::uint16_t count : shown.counts) {
+				std::printf(" %u", unsigned{count});
+			}
+			std::printf(" %u/%u;", unsigned{shown.crosstalk[0]}, unsigned{shown.crosstalk[1]});
+			for (const std::uint8_t grade : shown.grades) {
+				std::printf(" %u", unsigned{grade});
+			}
+			std::printf("\n");
 			continue;
 		}
 		if (hands) {

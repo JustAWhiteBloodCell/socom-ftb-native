@@ -7,6 +7,7 @@
 #include <random>
 
 #include "../src/apps/campaign.h"
+#include "../src/apps/results.h"
 
 using namespace socom;
 using apps::Campaign;
@@ -255,7 +256,35 @@ void testFile() {
 
 }  // namespace
 
+// What a mission's state gives the page of results.
+void testStatistics() {
+	sim::Story story;
+	const auto objective = [&](std::uint32_t variable, bool primary, bool bonus) {
+		formats::Mission::Objective one;
+		one.variable = variable;
+		one.primary = primary;
+		one.bonus = bonus;
+		story.mission.objectives.push_back(one);
+	};
+	objective(1, true, false);
+	objective(2, true, false);
+	objective(3, false, false);
+	objective(4, false, true);
+	objective(0, true, false);  // without a variable: not one
+	sim::State state;
+	state.scripts.variables = {{1, 1}, {2, 2}, {3, 1}, {4, 1}};
+	state.tally.kills = 4;
+	state.tally.headShots = 2;
+	state.tally.commands = 5;
+	const apps::Statistics shown = apps::statistics(story, state);
+	check(shown.counts == std::array<std::uint16_t, 11>{2, 0, 0, 0, 0, 4, 0, 5, 1, 1, 1}, "counts, and objectives done, a failed one not");
+	check(shown.crosstalk == std::array<std::uint16_t, 2>{0, 0}, "no crosstalk");
+	// Stealth 50; accuracy ours; teamwork 95; objectives all primary ones (a failed one counts) and the one secondary: 93.
+	check(shown.grades == std::array<std::uint8_t, 5>{50, 100, 95, 93, 91}, "grades");
+}
+
 int main() {
+	testStatistics();
 	testBytes();
 	testFile();
 	return failures == 0 ? 0 : 1;
