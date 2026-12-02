@@ -1,7 +1,9 @@
 #include "dsl/scripts.h"
 
 #include <algorithm>
+#include <bit>
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 
 #include "formats/names.h"
@@ -14,6 +16,50 @@ constexpr std::uint16_t kIf = 0x04, kElseIf = 0x05, kElse = 0x06, kEndIf = 0x07,
 // The low half of WHILE's word: 1 without conditions, 0 with, in all 1,102 on FTB2; and the flags of all six, 2 in all 32,467.
 constexpr std::uint32_t kWithout = 1;
 constexpr std::uint8_t kStructure = 2;
+
+// PLACE (15) and TURN (16): an object of the script in the high half of the first word, 1 or 2 in the low, then three floats
+// (docs/re/characters.md, Where the player starts). Other first words of theirs are not known, and stay op lines.
+constexpr std::uint16_t kPlace = 0x15, kTurn = 0x16;
+// The language's own word player is also the symbol of that name, which the scripts place the player by.
+constexpr std::string_view kPlayer = "player";
+constexpr std::uint32_t kObjectsAt = 0x44, kObjectCount = 0x3A, kObjectSize = 8;
+
+// The symbol of each object of a script, where it has one of the script's own. Its lists follow as many symbols as the entry had.
+std::vector<std::optional<std::uint32_t>> objectsOf(const Script &script, std::size_t symbolCount, const std::vector<std::uint32_t> &own) {
+	std::vector<std::optional<std::uint32_t>> out;
+	const auto table = script.places.find(kObjectsAt);
+	const std::size_t symbols = 2 * symbolCount;
+	if (table == script.places.end() || script.record.size() <= kObjectCount || table->second < symbols) {
+		return out;
+	}
+	const std::size_t at = table->second - symbols, count = static_cast<std::size_t>(script.record[kObjectCount]);
+	for (std::size_t i = 0; i < count && at + kObjectSize * (i + 1) <= script.lists.size(); ++i) {
+		const auto number = static_cast<std::size_t>(script.lists[at + kObjectSize * i + 1]);
+		out.push_back(number < own.size() ? std::optional(own[number]) : std::nullopt);
+	}
+	return out;
+}
+
+// The object that the first word of a PLACE or TURN names by a symbol that no other object of the script has.
+std::optional<std::uint32_t> objectNamed(const std::vector<std::optional<std::uint32_t>> &objects, std::uint32_t word) {
+	const std::size_t number = word >> 16;
+	if (number >= objects.size() || !objects[number] || std::ranges::count(objects, objects[number]) != 1) {
+		return std::nullopt;
+	}
+	return objects[number];
+}
+
+// As few digits as read back to the same float, without an exponent, which the language has no way to write.
+std::optional<std::string> shortest(std::uint32_t bits) {
+	const float value = std::bit_cast<float>(bits);
+	std::array<char, 64> out{};
+	const auto [end, error] = std::to_chars(out.data(), out.data() + out.size(), value, std::chars_format::fixed);
+	float back = 0;
+	if (!std::isfinite(value) || error != std::errc{} || std::from_chars(out.data(), end, back).ec != std::errc{} || std::bit_cast<std::uint32_t>(back) != bits) {
+		return std::nullopt;
+	}
+	return std::string(out.data(), end);
+}
 
 std::string hex(std::uint32_t value, int digits) {
 	std::array<char, 16> text{};
@@ -54,6 +100,9 @@ public:
 
 private:
 	std::string name(std::uint32_t hash) const {
+		if (hash == formats::nameHash(kPlayer)) {
+			return std::string(kPlayer);
+		}
 		const auto found = known_.find(hash);
 		return found != known_.end() ? found->second : "#" + hex(hash, 8);
 	}
@@ -80,6 +129,7 @@ private:
 			own.push_back(symbol < zanm_.symbols.size() ? zanm_.symbols[symbol] : 0);
 		}
 		list(1, "symbols", own);
+		objects_ = objectsOf(script, script.symbols.size(), own);
 		for (const Block &block : script.blocks) {
 			const std::uint32_t symbol = block.head[0];
 			const std::string called = symbol < own.size() ? name(own[symbol]) : "@" + std::to_string(symbol);
@@ -89,6 +139,21 @@ private:
 			line(1, "}");
 		}
 		line(0, "}");
+	}
+
+	// place player at (x, y, z), turn player to (x, y, z), with form 2 where the low half is 2.
+	std::optional<std::string> named(const Command &command) const {
+		if ((command.number != kPlace && command.number != kTurn) || command.flags != kStructure || command.words.size() != 4 || command.conditions) {
+			return std::nullopt;
+		}
+		const std::uint32_t form = command.words[0] & 0xFFFF;
+		const auto object = objectNamed(objects_, command.words[0]);
+		const auto x = shortest(command.words[1]), y = shortest(command.words[2]), z = shortest(command.words[3]);
+		if (!object || (form != 1 && form != 2) || !x || !y || !z) {
+			return std::nullopt;
+		}
+		return std::string(command.number == kPlace ? "place " : "turn ") + name(*object) + (command.number == kPlace ? " at (" : " to (") + *x + ", " + *y + ", " + *z + ")" +
+			   (form == 2 ? " form 2" : "");
 	}
 
 	static std::string op(const Command &command) {
@@ -166,7 +231,7 @@ private:
 				conditions(depth + 1, command);
 				line(depth, "}");
 			} else {
-				line(depth, op(command));
+				line(depth, named(command).value_or(op(command)));
 			}
 			++at;
 		}
@@ -177,6 +242,7 @@ private:
 
 	const Zanm &zanm_;
 	const std::map<std::uint32_t, std::string> &known_;
+	std::vector<std::optional<std::uint32_t>> objects_;
 	std::string out_;
 };
 
@@ -224,6 +290,9 @@ private:
 		if (item.kind == Item::Kind::Hash) {
 			return static_cast<std::uint32_t>(item.number);
 		}
+		if (item.is(kPlayer)) {
+			return formats::nameHash(kPlayer);
+		}
 		if (item.kind == Item::Kind::Word) {
 			if (const auto found = mission_.names.byText.find(item.text); found != mission_.names.byText.end()) {
 				return found->second.hash;
@@ -262,6 +331,8 @@ private:
 			entryNumber.emplace(zanm.symbols[i], static_cast<std::uint16_t>(i));
 		}
 		std::vector<std::uint32_t> own;
+		const std::size_t symbolCount = script.symbols.size();
+		objects_.clear();
 		script.blocks.clear();
 		for (const Form &form : block.forms) {
 			const auto &items = form.items;
@@ -276,6 +347,7 @@ private:
 					}
 					script.symbols.push_back(found->second);
 				}
+				objects_ = objectsOf(script, symbolCount, own);
 				continue;
 			}
 			if (items.size() == 5 && items[0].is("sequence") && items[2].is("mode") && items[4].kind == Item::Kind::Block) {
@@ -336,10 +408,59 @@ private:
 		out.push_back(std::move(command));
 	}
 
+	std::optional<std::uint32_t> real(const Item &item) {
+		float value = 0;
+		const char *begin = item.text.data(), *end = item.text.data() + item.text.size();
+		const auto [stop, error] = std::from_chars(begin, end, value);
+		if (item.kind != Item::Kind::Number || error != std::errc{} || stop != end) {
+			messages_.error(item.place, "a number, as 0.5 or -12");
+			return std::nullopt;
+		}
+		return std::bit_cast<std::uint32_t>(value);
+	}
+
+	// place OBJECT at (x, y, z) [form 2], turn OBJECT to (x, y, z) [form 2]
+	void named(const std::vector<Item> &items, std::vector<Command> &out) {
+		const bool place = items[0].is("place");
+		const bool formed = items.size() == 6 && items[4].is("form");
+		if ((items.size() != 4 && !formed) || !items[2].is(place ? "at" : "to") || items[3].kind != Item::Kind::Tuple || items[3].elements.size() != 3 ||
+			std::ranges::any_of(items[3].elements, [](const auto &e) { return e.size() != 1; })) {
+			messages_.error(items[0].place, place ? "place OBJECT at (X, Y, Z), with form 2 after it where it has that" : "turn OBJECT to (X, Y, Z), with form 2 after it where it has that");
+			return;
+		}
+		const std::uint32_t symbol = hash(items[1]);
+		std::optional<std::size_t> object;
+		for (std::size_t i = 0; i < objects_.size(); ++i) {
+			if (objects_[i] == symbol) {
+				object = object ? std::optional<std::size_t>() : std::optional(i);
+				if (!object) {
+					break;
+				}
+			}
+		}
+		if (!object) {
+			messages_.error(items[1].place, "not one object of the script, after its symbols: say it with op 0x" + hex(place ? kPlace : kTurn, 2));
+			return;
+		}
+		const std::uint32_t form = formed ? number(items[5], 2).value_or(1) : 1;
+		if (form != 1 && form != 2) {
+			messages_.error(items[5].place, "form 1 or 2");
+		}
+		Command command{place ? kPlace : kTurn, kStructure, {static_cast<std::uint32_t>(*object) << 16 | form}, std::nullopt};
+		for (const auto &element : items[3].elements) {
+			command.words.push_back(real(element[0]).value_or(0));
+		}
+		out.push_back(std::move(command));
+	}
+
 	void statement(const Form &form, std::vector<Command> &out) {
 		const auto &items = form.items;
 		if (items[0].is("op")) {
 			op(items, out);
+			return;
+		}
+		if (items[0].is("place") || items[0].is("turn")) {
+			named(items, out);
 			return;
 		}
 		// if { c } then { b } elseif { c } then { b } else { b }
@@ -388,6 +509,7 @@ private:
 
 	const Mission &mission_;
 	Messages &messages_;
+	std::vector<std::optional<std::uint32_t>> objects_;  // of the script being read
 };
 
 }  // namespace

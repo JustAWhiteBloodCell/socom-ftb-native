@@ -160,6 +160,54 @@ void throughSource() {
 	}
 }
 
+// Objects placed and turned: the player once, by its name; two objects of one symbol, which stay op lines.
+void places() {
+	dsl::Zanm made = madeUp();
+	made.symbols.push_back(formats::nameHash("player"));
+	dsl::Script &script = made.scripts[0];
+	script.symbols = {1, 2, 5};
+	script.lists.assign(24, std::byte{0});
+	script.places[0x44] = 6;
+	script.record[0x3A] = std::byte{3};
+	script.lists[1] = std::byte{2};  // object 0: player; objects 1 and 2: the first symbol
+	const auto f = [](float value) { return std::bit_cast<std::uint32_t>(value); };
+	script.blocks[1].commands = {
+		{0x15, 2, {0x00000001, f(1.5F), f(-2.0F), f(0.25F)}, std::nullopt},
+		{0x16, 2, {0x00000002, 0, f(-2.3561945F), 0}, std::nullopt},
+		{0x15, 2, {0x00010001, f(1.0F), f(2.0F), f(3.0F)}, std::nullopt},
+		{0x15, 2, {0x02F90001, 0, 0, 0}, std::nullopt},
+	};
+	const auto bytes = dsl::writeZanm(made);
+	const auto base = dsl::readZanm(bytes);
+	check(base.has_value(), "an entry with objects is read");
+	if (!base) {
+		return;
+	}
+	const dsl::Pin pin{"SP.ZDB", "made.up", "ZANM", std::string(64, '0')};
+	const std::string text = dsl::decompile(*base, "TEST-00001", "GAME/RUN/X", pin, {});
+	check(text.contains("place player at (1.5, -2, 0.25)\n") && text.contains("turn player to (0, -2.3561945, 0) form 2\n") && text.contains("op 0x15 flags 2 [0x00010001") &&
+			  text.contains("op 0x15 flags 2 [0x02F90001"),
+		  "the player placed and turned by name, the rest as ops:\n" + text);
+	dsl::Messages messages;
+	const auto again = dsl::compile(dsl::read("p.mission", text, messages), *base, messages);
+	check(!messages.failed() && again && dsl::writeZanm(*again) == bytes, "placed and turned, through source to the same bytes");
+	std::string moved = text;
+	moved.replace(moved.find("(1.5,"), 5, "(21.5,");
+	dsl::Messages told;
+	const auto other = dsl::compile(dsl::read("p.mission", moved, told), *base, told);
+	const auto changed = other ? dsl::readZanm(dsl::writeZanm(*other)) : std::unexpected(dsl::ZanmError{});
+	check(changed && changed->scripts[0].blocks[1].commands[0].words[1] == f(21.5F) && changed->scripts[0].blocks[1].commands[1] == base->scripts[0].blocks[1].commands[1],
+		  "a place moved in source moves the player alone");
+	for (const auto &[what, from, to] : {std::tuple{"an object that is not the script's", "place player at", "place #22222222 at"},
+										 std::tuple{"two numbers for three", "(1.5, -2, 0.25)", "(1.5, -2)"}, std::tuple{"a form of 3", "0) form 2", "0) form 3"},
+										 std::tuple{"at for to", "turn player to", "turn player at"}}) {
+		std::string broken = text;
+		broken.replace(broken.find(from), std::string_view(from).size(), to);
+		dsl::Messages bad;
+		check(!dsl::compile(dsl::read("p.mission", broken, bad), *base, bad), std::string(what) + " is an error");
+	}
+}
+
 void hostile() {
 	const auto bytes = dsl::writeZanm(madeUp());
 	std::size_t read = 0;
@@ -565,6 +613,7 @@ int main() {
 	variables();
 	roundTrip();
 	throughSource();
+	places();
 	hostile();
 	return failures == 0 ? 0 : 1;
 }

@@ -3,7 +3,7 @@
 
 The mission language end to end, on the player's disc: `socom_mission decompile` writes the sources of FOLDER (MOUNTAIN_SP
 without it) into a directory of its own, the player's start is moved 20 to the side in its insertion script's source
-(command 15, docs/re/gameplay-script.md), and `socom_mission play` compiles it and plays it without a window. The player
+(`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
 """
@@ -29,9 +29,9 @@ def run(words, cwd, env):
 
 
 def start_of(path):
-    """The insertion script's command 15 and the word that is its x, as a float."""
+    """The insertion script's place of the player, with its x."""
     text = path.read_text()
-    found = re.search(r"op 0x15 flags \d+ \[(0x[0-9A-F]{8}) (0x[0-9A-F]{8})", text)
+    found = re.search(r"place player at \((-?[0-9.]+), ", text)
     if not found:
         return None
     return text, found
@@ -53,12 +53,11 @@ def main():
         starts = [(path, start_of(path)) for path in sorted(sources.glob("*_INS-*.ZANM.mission"))]
         starts = [(path, found) for path, found in starts if found]
         if not starts:
-            sys.exit(f"no insertion script of {folder} has command 15")
+            sys.exit(f"no insertion script of {folder} places the player")
         path, (text, found) = starts[0]
-        x = struct.unpack(">f", int(found.group(2), 16).to_bytes(4, "big"))[0]
-        moved = "0x" + struct.pack(">f", x + MOVED).hex().upper()
+        moved = repr(struct.unpack("<f", struct.pack("<f", float(found.group(1)) + MOVED))[0])
         edited = path.with_name("moved.mission")
-        edited.write_text(text[:found.start(2)] + moved + text[found.end(2):])
+        edited.write_text(text[:found.start(1)] + moved + text[found.end(1):])
 
         disc = run([build / "socom_play", image, folder, "--no-overrides", *STEPS], at, env)
         same = run([build / "socom_mission", "play", image, path, *STEPS], at, env)
