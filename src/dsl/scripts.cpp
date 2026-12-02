@@ -44,6 +44,10 @@ constexpr std::uint16_t kFalse = 0x03, kInState = 0x87, kInView = 0x88, kParam =
 constexpr std::uint32_t kBySymbol = 1, kSelf = 0xFFFF0000, kFound = 0xFFFFFFFF, kRegionTail = 0x100;
 // SIGNAL: 2 holds someone from what they do of their own, 3 lets them go; words beyond the target are zeros, 8 in most.
 constexpr std::uint32_t kHold = 2, kRelease = 3, kSignalWords = 8;
+// SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
+// and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
+constexpr std::uint16_t kSound = 0x21;
+constexpr std::uint32_t kSoundBegins = 0x80, kSoundEnds = 0x100, kAtObject = 0x2, kAtPlace = 0x4, kAtEffect = 0x8, kOwnObject = 0xFA;
 // EXPRESSION's joins.
 constexpr std::array<std::pair<std::uint32_t, std::string_view>, 3> kJoins{{{1, "not"}, {2, "and"}, {3, "or"}}};
 constexpr std::uint32_t kObjectsAt = 0x44, kObjectCount = 0x3A, kObjectSize = 8;
@@ -253,6 +257,32 @@ private:
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kSound: {
+			// sound NAME [at this | at object N] [at (X, Y, Z)] [at effect] [bits B], or stop sound NAME ...
+			if (!plain || w.size() != 8 || w[2] != 0 || w[3] != 0 || ((w[0] & kSoundBegins) != 0) == ((w[0] & kSoundEnds) != 0) || ((w[0] & kAtObject) == 0 && w[4] != 0) ||
+				((w[0] & kAtPlace) == 0 && (w[5] != 0 || w[6] != 0 || w[7] != 0)) || w[4] > 0xFF) {
+				return std::nullopt;
+			}
+			const auto named = symbolName(w[1]);
+			const auto x = shortest(w[5]), y = shortest(w[6]), z = shortest(w[7]);
+			if (!named || ((w[0] & kAtPlace) != 0 && (!x || !y || !z))) {
+				return std::nullopt;
+			}
+			std::string text = std::string((w[0] & kSoundEnds) != 0 ? "stop sound " : "sound ") + *named;
+			if ((w[0] & kAtObject) != 0) {
+				text += w[4] == kOwnObject ? " at this" : " at object 0x" + hex(w[4], 2);
+			}
+			if ((w[0] & kAtPlace) != 0) {
+				text += " at (" + *x + ", " + *y + ", " + *z + ")";
+			}
+			if ((w[0] & kAtEffect) != 0) {
+				text += " at effect";
+			}
+			if (const std::uint32_t rest = w[0] & ~(kSoundBegins | kSoundEnds | kAtObject | kAtPlace | kAtEffect); rest != 0) {
+				text += " bits 0x" + hex(rest, 8);
+			}
+			return text;
+		}
 		case kValve: {
 			if (!plain || w.size() != 3 || (w[2] >> 16) != 0) {
 				return std::nullopt;
@@ -808,9 +838,53 @@ private:
 		return false;
 	}
 
+	// sound NAME [at this | at object N] [at (X, Y, Z)] [at effect] [bits B], and stop sound NAME with the same.
+	void sound(const std::vector<Item> &items, std::vector<Command> &out) {
+		const bool ends = items[0].is("stop");
+		std::size_t at = ends ? 2 : 1;
+		Command command{kSound, kStructure, {ends ? kSoundEnds : kSoundBegins, 0, 0, 0, 0, 0, 0, 0}, std::nullopt};
+		if (at >= items.size()) {
+			messages_.error(items[0].place, "sound NAME");
+			return;
+		}
+		command.words[1] = symbolNumber(items[at++]);
+		while (at < items.size()) {
+			if (at + 1 < items.size() && items[at].is("at") && items[at + 1].is("this")) {
+				command.words[0] |= kAtObject;
+				command.words[4] = kOwnObject;
+				at += 2;
+			} else if (at + 2 < items.size() && items[at].is("at") && items[at + 1].is("object")) {
+				command.words[0] |= kAtObject;
+				command.words[4] = number(items[at + 2], 0xFF).value_or(0);
+				at += 3;
+			} else if (at + 1 < items.size() && items[at].is("at") && items[at + 1].kind == Item::Kind::Tuple && items[at + 1].elements.size() == 3 &&
+					   std::ranges::all_of(items[at + 1].elements, [](const auto &e) { return e.size() == 1; })) {
+				command.words[0] |= kAtPlace;
+				for (std::size_t i = 0; i < 3; ++i) {
+					command.words[5 + i] = real(items[at + 1].elements[i][0]).value_or(0);
+				}
+				at += 2;
+			} else if (at + 1 < items.size() && items[at].is("at") && items[at + 1].is("effect")) {
+				command.words[0] |= kAtEffect;
+				at += 2;
+			} else if (at + 1 < items.size() && items[at].is("bits")) {
+				command.words[0] |= number(items[at + 1]).value_or(0) & ~(kSoundBegins | kSoundEnds | kAtObject | kAtPlace | kAtEffect);
+				at += 2;
+			} else {
+				messages_.error(items[at].place, "then at this, at object N, at (X, Y, Z), at effect or bits B");
+				return;
+			}
+		}
+		out.push_back(std::move(command));
+	}
+
 	// The commands with words of their own; false if the line is none of them.
 	bool worded(const std::vector<Item> &items, std::vector<Command> &out) {
 		if (aiWorded(items, out)) {
+			return true;
+		}
+		if (items[0].is("sound") || (items[0].is("stop") && items.size() > 1 && items[1].is("sound"))) {
+			sound(items, out);
 			return true;
 		}
 		const std::string_view first = items[0].kind == Item::Kind::Word ? std::string_view(items[0].text) : std::string_view();

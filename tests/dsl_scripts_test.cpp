@@ -264,6 +264,9 @@ void scriptWords() {
 		{0x07, 2, {0}, std::nullopt},
 		{0x97, 0, {0, 2, 0x00010001, 0xFFFFFFFF, 0, 0, 0, 0}, std::nullopt},
 		{0x97, 0, {0, 3, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt},
+		{0x21, 2, {0x82, 1, 0, 0, 0xFA, 0, 0, 0}, std::nullopt},
+		{0x21, 2, {0x10C, 2, 0, 0, 0, f(1.0F), f(-2.0F), f(0.5F)}, std::nullopt},
+		{0x21, 2, {0x880, 0, 0, 0, 0, 0, 0, 0}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -279,7 +282,8 @@ void scriptWords() {
 										"\t\tcall sequence beta\n", "\t\tstop sequence beta\n", "\t\tstop this\n", "\t\tcall gamma and wait bits 0x000004 with [0x00000100 0x00000000 0x00000000]\n",
 										"\t\tcall beta\n", "\t\twait until every 10f {\n\t\t\tgamma <= 4\n", "\t\tset param 2 of beta = 0.5\n",
 										"\t\t\tparam 7 of self == 4\n\t\t\tgamma in region 0x00001234\n\t\t\talpha in state 0x16\n\t\t\tself sees gamma\n\t\t\tfalse\n",
-										"\t\thold beta\n", "\t\trelease self words 4\n"}) {
+										"\t\thold beta\n", "\t\trelease self words 4\n", "\t\tsound beta at this\n",
+										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;

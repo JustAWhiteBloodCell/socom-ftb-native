@@ -291,6 +291,9 @@ See [actions.md](actions.md). The checker here tests only the list and the 100-b
 
 ## Wrong turns
 
+- SOUND was to be watched by the reads of a bank's records ([sound-list.md](sound-list.md)) from a program over the wait of a script of the first mission. It ran,
+  but no sound of a loaded bank began, whatever the flags: neither with the script's symbol changed in RAM to the sound's name, nor by calling, through such a
+  symbol, the level's script that plays it, which did not start. Names seem to be found as the entry is loaded (guess). Its flags stay as sound-list.md has them.
 - The part after the symbols was taken to hold no places, as the move test read back with our own reader the same. The
   engine's reader of scripts, which follows its tracks, refused 80 entries so moved: their tracks' places had stayed.
 - ACTN records were guessed here to be things that can be used. [actions.md](actions.md) shows otherwise. The hashes said to
