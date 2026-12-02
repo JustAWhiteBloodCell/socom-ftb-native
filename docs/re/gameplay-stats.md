@@ -21,17 +21,19 @@ loading screen):
 
 | At | Name, as the program gives it | Confidence |
 |---|---|---|
-| 73C | PlayerHeadShots | read |
+| 73C | PlayerHeadShots: 1 as an enemy was killed by a shot (with 0.01 of health left, so the first hit killed; where it hit was not seen) | read; one-off |
 | 740 | PlayerCQBKills | read |
 | 742 | PlayerStealthCQBKills | read |
 | 74A | the player's shots: one more for each press that fires, 12 for 12 in six runs, also when nothing is hit | one-off, six runs of the second mission |
 | 74C | EnemyShotsFired: rose with the shots of an enemy at the player | read; rising one-off |
-| 746, 74A | what the stealth grade is worked out of | read |
-| 74E | TotalKills | read |
+| 746 | hits: 2 of 8 shots in a run where the enemy was hit twice, 2 of 2 in one that killed | one-off, two runs |
+| 746, 74A | what the stealth grade is worked out of, so likely the accuracy too: hits of shots | read |
+| 74E | TotalKills: 1 as the player shot an enemy dead | read; one-off |
 | 754 | rose as 74C did while an enemy shot at the player, and by 1 as a man of the fourth mission was restrained (who had shot 3 times) | one-off |
 | 766 | team commands: one more for each order given through the team's menu, 2 for 2 | one-off |
 | 76A, 76C, 774 | rose as the man of the fourth mission was restrained (76C by 6, the others by 1) | one-off |
-| 76E | StealthKills | read |
+| 76E | StealthKills: 1 as the player shot dead an enemy who faced away and had not noticed the player | read; one-off |
+| 770, 79E, 7B0 | rose by 3, 2 and 1 with that kill | one-off |
 | 7A6 | 2253 at the end of the first mission's run | one-off |
 
 The program's data names some that the page does not show: AlarmsTriggered, EnemyShotsFired, TeammembersWounded and TeammembersDowned, and the
