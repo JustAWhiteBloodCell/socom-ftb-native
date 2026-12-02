@@ -1,5 +1,7 @@
 #include "sim/tally.h"
 
+#include "sim/story.h"
+
 #include <algorithm>
 #include <cstdint>
 
@@ -46,5 +48,20 @@ void count(State &state, const std::vector<bool> &before) {
 		}
 	}
 }
+
+int stealthGrade(const State &state) {
+	constexpr std::uint32_t kAlarms = 0x52C32394;  // the mission's variable that scripts count them in
+	const Tally &t = state.tally;
+	// What the game takes 1 away for each of is not known, so nothing is.
+	const int sum = 50 + 4 * t.stealthCqbKills + 3 * t.stealthKills + 2 * t.cqbKills - 25 * static_cast<int>(value(state, kAlarms));
+	return std::clamp(sum, 0, 100);
+}
+
+int teamworkGrade(const State &state) {
+	constexpr int kBase = 90, kHasFired = 40;
+	return std::clamp(kBase + state.tally.commands - (state.tally.shots > 0 ? kHasFired : 0), 0, 100);
+}
+
+char letterOf(int grade) { return grade >= 75 ? 'A' : grade >= 50 ? 'B' : grade >= 25 ? 'C' : 'D'; }
 
 }  // namespace socom::sim

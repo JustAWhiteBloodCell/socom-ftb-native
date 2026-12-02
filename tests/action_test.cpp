@@ -149,6 +149,7 @@ void testRestraining() {
 	w.run({}, 20);
 	const Person &stabbed = w.state.people[0];
 	check(stabbed.health == 0 && stabbed.death == kStabbedDown && w.state.player.acting == Act::Stab, "kills, soon");
+	check(w.state.tally.kills == 1 && w.state.tally.cqbKills == 1 && w.state.tally.stealthCqbKills == 1, "counted once, as a stealthy close-quarters kill");
 	check(w.state.player.position[0] == stabbed.position[0] && w.state.player.position[2] == stabbed.position[2] && std::abs(w.state.player.yaw - 1) < 0.01f, "where they stand, and as they do");
 	w.run({}, 180);
 	check(w.state.player.acting == Act::Stab, "and holds them");

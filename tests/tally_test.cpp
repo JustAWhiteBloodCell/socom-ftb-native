@@ -71,11 +71,37 @@ void testCommands() {
 	check(state.tally.commands == 2, "not to nobody, nor to the dead");
 }
 
+void testGrades() {
+	State state;
+	check(stealthGrade(state) == 50 && teamworkGrade(state) == 90, "with nothing done");
+	state.tally.stealthCqbKills = 3;
+	check(stealthGrade(state) == 62, "4 for each stealthy close-quarters kill");
+	state.tally.stealthKills = 5;
+	state.tally.cqbKills = 5;
+	check(stealthGrade(state) == 87, "3 for each stealth kill, 2 for each in close quarters");
+	state.scripts.set(0x52C32394, 2);
+	check(stealthGrade(state) == 37, "25 less for each alarm");
+	state.scripts.set(0x52C32394, 9);
+	check(stealthGrade(state) == 0, "not below 0");
+	state.tally.stealthCqbKills = 100;
+	state.scripts.set(0x52C32394, 0);
+	check(stealthGrade(state) == 100, "nor over 100");
+	state.tally.commands = 5;
+	check(teamworkGrade(state) == 95, "one more for each command");
+	state.tally.commands = 30;
+	check(teamworkGrade(state) == 100, "up to 100");
+	state.tally.commands = 5;
+	state.tally.shots = 1;
+	check(teamworkGrade(state) == 55, "40 less once the player has fired");
+	check(letterOf(100) == 'A' && letterOf(75) == 'A' && letterOf(74) == 'B' && letterOf(50) == 'B' && letterOf(49) == 'C' && letterOf(25) == 'C' && letterOf(24) == 'D' && letterOf(0) == 'D', "letters");
+}
+
 }  // namespace
 
 int main() {
 	testShots();
 	testCommands();
+	testGrades();
 	if (failures == 0) {
 		std::printf("tally: ok\n");
 	}

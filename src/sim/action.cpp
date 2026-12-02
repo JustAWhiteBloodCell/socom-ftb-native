@@ -219,6 +219,13 @@ void hit(const Story &story, State &state, std::uint32_t which) {
 		return;
 	}
 	if (stab) {
+		// docs/re/gameplay-stats.md: a knife is only for who has not noticed, so each is a stealthy close-quarters kill. That it is a kill and
+		// of close quarters as well is ours.
+		if (person.health > 0) {
+			for (std::uint16_t *counter : {&state.tally.kills, &state.tally.cqbKills, &state.tally.stealthCqbKills}) {
+				*counter = static_cast<std::uint16_t>(std::min<int>(*counter + 1, UINT16_MAX));
+			}
+		}
 		// The two clips are made to be played from one place, the same way.
 		person.health = 0;
 		person.death = kStabbedDown;

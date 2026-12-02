@@ -12,4 +12,9 @@ namespace socom::sim {
 // Counts the player's shots of the step for the results: shots, hits, and kills, of the head and of who had not noticed. docs/re/gameplay-stats.md
 void count(State &state, const std::vector<bool> &before);
 
+// Grades from 0 to 100 and their letters, A to D. docs/re/gameplay-stats.md
+[[nodiscard]] int stealthGrade(const State &state);
+[[nodiscard]] int teamworkGrade(const State &state);
+[[nodiscard]] char letterOf(int grade);
+
 }  // namespace socom::sim

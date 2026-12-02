@@ -66,4 +66,7 @@ called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were
 
 `State::tally` counts, 16-bit and saved with the state: the player's shots and hits (`sim::count`, from the shots of each step), kills by them, of those
 the ones where the head was hit through and those of someone who had never noticed anything (ours: also not one who had been alarmed before and had
-forgotten), and orders to the team (`sim::tell`; one that has nothing under the crosshair to be about does not count, which is ours). Nothing shows them yet.
+forgotten), and orders to the team (`sim::tell`; one that has nothing under the crosshair to be about does not count, which is ours), and knife kills, which are only for who has not noticed,
+as stealthy close-quarters kills (that they count as kills and as close-quarters kills as well is ours). `sim::stealthGrade` and `teamworkGrade` work
+the grades out as above, without what 76C counts (nothing is taken for it, ours), and `letterOf` makes letters. Accuracy, objectives and the overall grade
+are not there yet, and nothing shows any of it.
