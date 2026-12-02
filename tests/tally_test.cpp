@@ -63,6 +63,19 @@ void testShots() {
 	state.shots = {{{}, {}, 1, kThePlayer}, {{}, {}, 0, kThePlayer}};
 	count(state, before);
 	check(state.tally.kills == 2 && state.tally.headShots == 1 && state.tally.stealthKills == 1 && state.tally.hits == 4, "neither by the head nor unseen; the dead are hit and not killed again");
+	check(state.tally.torsoKills == 0, "one with limbs left is no kill through the torso");
+	// Through the torso, which takes every limb with it, and through a limb, which leaves the others.
+	State body = three();
+	before = alive(body);
+	body.people[0].health = 0;
+	body.people[0].parts = {1, 0, 0, 0, 0, 0};
+	body.people[1].health = 0;
+	body.people[1].parts = {1, 0, 1, 0, 1, 1};
+	body.people[2].health = 0;
+	body.people[2].parts = {1, 0, 0, 0, 0, 0};
+	body.shots = {{{}, {}, 0, kThePlayer}, {{}, {}, 1, kThePlayer}, {{}, {}, 2, 1}};
+	count(body, before, 1);
+	check(body.tally.torsoKills == 1 && body.tally.headShots == 0 && body.tally.kills == 2 && body.tally.mateTorsoKills == 1, "kills through the torso, the player's and the teammate's");
 	state.tally.shots = 65535;
 	state.shots = {{{}, {}, kNobody, kThePlayer}};
 	count(state, alive(state));
@@ -145,6 +158,11 @@ void testGrades() {
 	aimed.tally.headShots = 2;
 	aimed.tally.mateHeadShots = 3;
 	check(accuracyGrade(aimed) == 45, "4 for each kill through the head, of either");
+	aimed.tally.torsoKills = 1;
+	aimed.tally.mateTorsoKills = 2;
+	check(accuracyGrade(aimed) == 54, "3 for each kill through the torso, of either");
+	aimed.tally.torsoKills = 0;
+	aimed.tally.mateTorsoKills = 0;
 	aimed.tally.innocentHits = 5;
 	check(accuracyGrade(aimed) == 20, "5 less for each hit on who is no enemy");
 	aimed.tally.innocentHits = 0;

@@ -325,6 +325,7 @@ struct Tally {
 	std::uint16_t captured = 0;                       // enemies the player restrained
 	std::uint16_t noticed = 0;                        // enemies who have been alarmed
 	std::uint16_t blastKills = 0;                     // by the player's grenades and rockets
+	std::uint16_t torsoKills = 0, mateTorsoKills = 0;  // the player's and the teammate's shots that killed through the torso
 	bool operator==(const Tally &) const = default;
 };
 

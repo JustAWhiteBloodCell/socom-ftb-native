@@ -12,6 +12,11 @@ namespace {
 
 void add(std::uint16_t &counter) { counter = static_cast<std::uint16_t>(std::min<int>(counter + 1, UINT16_MAX)); }
 
+// A torso that ran out takes every limb with it and leaves the head (combat's hurtBody); one that a limb's overflow killed keeps the other limbs.
+bool throughTorso(const Person &person) {
+	return person.parts[kHead] > 0 && std::ranges::none_of(kLimbs, [&](std::size_t limb) { return person.parts[limb] > 0; });
+}
+
 }  // namespace
 
 std::vector<bool> alive(const State &state) {
@@ -30,6 +35,8 @@ void count(State &state, const std::vector<bool> &before, std::uint32_t mate) {
 			const bool killed = shot.who < state.people.size() && shot.who < before.size() && before[shot.who] && state.people[shot.who].health <= 0;
 			if (killed && state.people[shot.who].parts[kHead] <= 0) {
 				add(state.tally.mateHeadShots);
+			} else if (killed && throughTorso(state.people[shot.who])) {
+				add(state.tally.mateTorsoKills);
 			}
 			continue;
 		}
@@ -53,6 +60,8 @@ void count(State &state, const std::vector<bool> &before, std::uint32_t mate) {
 		add(state.tally.kills);
 		if (person.parts[kHead] <= 0) {
 			add(state.tally.headShots);
+		} else if (throughTorso(person)) {
+			add(state.tally.torsoKills);
 		}
 		// Seen in the game of one who faced away: whether one who had heard something counts is ours.
 		if (!person.mind.alarmed && !person.mind.roused) {
@@ -76,12 +85,12 @@ int teamworkGrade(const State &state) {
 }
 
 int accuracyGrade(const State &state) {
-	constexpr int kBase = 25, kPerHead = 4, kPerInnocent = 5;
+	constexpr int kBase = 25, kPerHead = 4, kPerTorso = 3, kPerInnocent = 5;
 	const Tally &t = state.tally;
 	if (t.shots == 0 && t.mateShots == 0) {
 		return 100;
 	}
-	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots) - kPerInnocent * t.innocentHits, 0, 100);
+	return std::clamp(kBase + kPerHead * (t.headShots + t.mateHeadShots) + kPerTorso * (t.torsoKills + t.mateTorsoKills) - kPerInnocent * t.innocentHits, 0, 100);
 }
 
 int objectivesGrade(int primaryDone, int primary, int secondaryDone, int secondary) {
