@@ -76,7 +76,7 @@ std::vector<std::uint32_t> offered(const assets::Armory &armory, const assets::L
 			for (std::size_t i = kEquipment; i < kThings; ++i) {
 				elsewhere = elsewhere || (i != place && loadout.items[i] == one.name);
 			}
-			fits = fits && !elsewhere && (use == sim::Use::Medkit || (use == sim::Use::Grenade && grenades < 2));
+			fits = fits && !elsewhere && (use == sim::Use::Medkit || use == sim::Use::Launcher || (use == sim::Use::Grenade && grenades < 2));
 		}
 		if (fits) {
 			out.push_back(one.name);

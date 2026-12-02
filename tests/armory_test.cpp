@@ -24,7 +24,7 @@ void check(bool ok, const std::string &what) {
 }
 
 constexpr std::uint32_t kPrimary = 0x2800149C, kSecondary = 0x5F916AFA, kMedkit = 0xB713A3C2, kThermal = 0x8081B02A;
-enum : std::uint32_t { kRifle = 1, kDear, kFamed, kLauncher, kPistol, kMine, kBang, kSmoke, kGas, kEmpty, kTube, kQuiet, kScope, kLaser, kHidden, kSting };
+enum : std::uint32_t { kRifle = 1, kDear, kFamed, kLauncher, kPistol, kMine, kBang, kSmoke, kGas, kEmpty, kTube, kQuiet, kScope, kLaser, kHidden, kSting, kRocket };
 
 assets::Armory stock() {
 	assets::Armory out;
@@ -41,7 +41,7 @@ assets::Armory stock() {
 		out.firearms.weapons.push_back(one);
 		out.weapons.weapons.push_back({name, 0, sort, {}, one.text});
 	};
-	out.firearms.ammunition = {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0, 0, 0, 5}, {0, 0, 0, 150, 4}, {0, 0.001f, 0.001f, 110, 2.5f}};
+	out.firearms.ammunition = {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0, 0, 0, 5}, {0, 0, 0, 150, 4}, {0, 0.001f, 0.001f, 110, 2.5f}, {0, 0, 5, 150, 0, false, 1500}};
 	add(kRifle, kPrimary, 0);
 	add(kDear, kPrimary, 0, 100);
 	add(kFamed, kPrimary, 0, 0, 200);
@@ -53,6 +53,7 @@ assets::Armory stock() {
 	add(kSmoke, formats::kGrenade, 2);
 	add(kGas, formats::kGrenade, 3);
 	add(kSting, formats::kGrenade, 4);
+	add(kRocket, formats::kEquipment, 5);
 	out.firearms.attachments = {{kTube, formats::kLauncher, 0, 0, 0}, {kQuiet, formats::kBarrel, 50, 0, 0xB0}, {kScope, formats::kScope, 0, 0, 0}, {kLaser, formats::kLaser, 0, 0, 0},
 		{kThermal, formats::kScope, 0, 0, 0}, {kEmpty, 0, 0, 0, 0xB1}, {kHidden, formats::kBarrel, 0, 400, 0}};
 	for (const std::size_t on : {0u, 1u}) {
@@ -73,11 +74,11 @@ void testOffered() {
 	check(all(0, 199) == Names{kRifle, kDear} && all(0, 200) == Names{kRifle, kDear, kFamed}, "with influence");
 	check(all(0, -1) == Names{}, "with less than none");
 	check(all(1) == Names{kPistol}, "secondaries");
-	check(all(2) == Names{kMedkit}, "two sorts of grenades at most");
-	check(all(3) == Names{kBang, kGas, kSting} && all(4) == Names{kSmoke, kGas, kSting}, "each thing once");
+	check(all(2) == Names{kMedkit, kRocket}, "two sorts of grenades at most, and a rocket launcher");
+	check(all(3) == Names{kBang, kGas, kSting, kRocket} && all(4) == Names{kSmoke, kGas, kSting, kRocket}, "each thing once");
 	assets::Loadout bare = given();
 	bare.items[3] = 0;
-	check(all(2, 0, bare) == Names{kMedkit, kBang, kGas, kSting}, "with one other");
+	check(all(2, 0, bare) == Names{kMedkit, kBang, kGas, kSting, kRocket}, "with one other");
 	check(all(5) == Names{kEmpty, kQuiet} && all(5, 400) == Names{kEmpty, kQuiet, kHidden}, "for the first place of the primary");
 	check(all(6) == Names{kEmpty, kScope}, "for the second");
 	check(all(7) == Names{kEmpty}, "of the secondary");
