@@ -134,7 +134,24 @@ the 14, in the order of their places; below a name its overview; then five butto
 **What stays.** The 307 variables of the VALV entry of `GLOBAL.ZDB` have the tags 09 (169), 0B (121) and 8B (17). Those that have to be there the next time have 0B (`gv_Sidekick`, `ai_difficulty`, `HaveSeenIntroMovie`, options), and
 passing ones 09 (`vMenuIdx`, `FlashWait`, `ui_mission_over`), so bit 1 is likely that a variable is kept with the profile (guess for the rest; the memory card was not looked at).
 
-What was earned is below. `MissionInfo_earnedLI` is a word in the game: one of an increase after 45 (one-off, mission 3); what others there are and where they begin is unknown. That and the statistics are empty in the engine.
+What was earned is below. **`MissionInfo_earnedLI` is a word** of the table, by the influence the mission earned (likely: the limits were read from the program in RAM, and two
+values seen agree with them: 0 gave No Change, PPSSPP, and 45 an increase, mission 3, one-off each):
+
+| Earned | Word |
+|---|---|
+| under -49 | 4F0A371F, Catastrophic Decrease |
+| -49 to -21 | 7638F626, Major Decrease |
+| -20 to -1 | 40D0E5B0, Slight Decrease |
+| 0 | B716FD38, No Change |
+| 1 to 20 | 1E959D0D, Slight Increase |
+| 21 to 50 | C1467DE9, Major Increase |
+| over 50 | 708248FB, Significant Increase |
+
+The engine gives it after a mission that is won, and nothing after one that is lost or played again. The page also asks for 17 statistics, `uivar_Stat` with AccuracyPct,
+CrosstalkObjectivesComplete, EnemiesCaptured, HiddenObjectivesComplete, ObjectivesPct, OverallPct, PlayerCQBKills, PlayerHeadShots, PlayerStealthCQBKills,
+PrimaryObjectivesComplete, RocketGrenadeShots, SecondaryObjectivesComplete, StealthKills, StealthPct, TCMUsage, TeamworkPct and TotalKills (static), shown as knife,
+CQB and stealth kills, head shots, rocket and grenade kills, enemies captured, team commands, the four kinds of objectives and four grades with a final one (a picture of
+PPSSPP's page, one-off). How the game counts them and grades is not known; the engine leaves them empty.
 
 ## Command equity
 

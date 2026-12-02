@@ -195,7 +195,7 @@ void testMap() {
 	ui::SessionState state;
 	const std::vector<formats::MissionCard> cards{{formats::nameHash("One"), 7, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x77, {{-50, 0xA6, 0, 0}, {0, 0xA7, 0, 0}, {200, 0xA8, 0x78, 0xA9}}},
 		{formats::nameHash("Two"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}, {formats::nameHash("Three"), 7, 0xA1, 0xA1, 0xA1, 0xA1, 0, 0, {}}};
-	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0x64A9E5B8, "BEST"}, {0xA19ADA54, "WORSE"}, {0xB2908CCA, "FINE"}, {0xC39CA2FE, "MIDDLING"}, {0xEFD5D065, "BAD"}}));
+	const auto texts = formats::Texts::parse(built::texts({{0xA1, "TITLE"}, {0xA2, "LONG"}, {0xA3, "LAND"}, {0xA4, "WHAT"}, {0xA5, "DO"}, {0xA6, "NOTHING"}, {0xA7, "LITTLE"}, {0xA8, "MORE"}, {0xA9, "SEEN"}, {0x1E959D0D, "UP1"}, {0x40D0E5B0, "DOWN1"}, {0x4F0A371F, "DOWN3"}, {0x64A9E5B8, "BEST"}, {0x708248FB, "UP3"}, {0x7638F626, "DOWN2"}, {0xA19ADA54, "WORSE"}, {0xB2908CCA, "FINE"}, {0xB716FD38, "SAME"}, {0xC1467DE9, "UP2"}, {0xC39CA2FE, "MIDDLING"}, {0xEFD5D065, "BAD"}}));
 	check(texts.has_value(), "texts");
 	assets::Team team;
 	team[1].items = {0x11, 0, 0x13, 0, 0, 0, 0x16, 0};
@@ -295,7 +295,16 @@ void testMap() {
 	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{30, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE") == "30" && program.campaign().equity == 130, "command equity");
 	program.finish(MenuProgram::Over::Won, open);
-	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE").empty(), "not known");
+	check(program.get("game_playerCE") == ui::Value{130.0} && info("earnedCE").empty() && info("earnedLI").empty(), "not known");
+	// The word for the influence earned, at the limits of each.
+	std::vector<std::string> words;
+	for (const std::int32_t influence : {-50, -49, -21, -20, -1, 0, 1, 20, 21, 50, 51, 999}) {
+		program.finish(MenuProgram::Over::Won, open, apps::MissionResult{0, 1, influence});
+		words.push_back(info("earnedLI"));
+	}
+	check(words == std::vector<std::string>{"DOWN3", "DOWN2", "DOWN2", "DOWN1", "DOWN1", "SAME", "UP1", "UP1", "UP2", "UP2", "UP3", "UP3"}, "the word for the influence earned");
+	program.finish(MenuProgram::Over::Lost, open, apps::MissionResult{0, 1, 30});
+	check(info("earnedLI").empty(), "none for one that is lost");
 	program.finish(MenuProgram::Over::Won, open, apps::MissionResult{0xFFFFFFFF, 1, 0});
 	check(program.get("game_playerCE") == ui::Value{16777215.0}, "no more than so much");
 

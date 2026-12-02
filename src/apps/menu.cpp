@@ -30,6 +30,10 @@ constexpr std::string_view kVariable = "valve_";  // of scripts
 // What an influence is called that is no more than this, and then one that is more.
 constexpr std::array<std::pair<std::int32_t, std::uint32_t>, 4> kInfluences{{{-1, 0xA19ADA54}, {199, 0xEFD5D065}, {399, 0xC39CA2FE}, {599, 0xB2908CCA}}};
 constexpr std::uint32_t kMostInfluential = 0x64A9E5B8;
+// What the results say of the influence a mission earned: the word of the first limit it is under, docs/re/ui-missions.md.
+constexpr std::array<std::pair<std::int32_t, std::uint32_t>, 6> kEarnedInfluences{
+	{{-49, 0x4F0A371F}, {-20, 0x7638F626}, {0, 0x40D0E5B0}, {1, 0xB716FD38}, {21, 0x1E959D0D}, {51, 0xC1467DE9}}};
+constexpr std::uint32_t kMostEarnedInfluence = 0x708248FB;
 
 // Texts of the armory, and what its movie has them in.
 constexpr std::uint32_t kLocked = 0x23094FAC, kCost = 0x1BCDCB94;
@@ -235,10 +239,12 @@ void MenuProgram::step(const ui::Session &session, ui::SessionState &menus) {
 void MenuProgram::finish(Over how, ui::SessionState &menus, const std::optional<MissionResult> &back) {
 	constexpr std::uint32_t kMostEquity = 0xFFFFFF;
 	earned_.reset();
+	influenced_.reset();
 	if (how == Over::Won && back && !list_.open) {
 		earned_ = std::min(back->equity, kMostEquity - equity_);
 		equity_ += *earned_;
-		setInfluence(influence_ + std::clamp(back->influence, -Campaign::kMostInfluence, Campaign::kMostInfluence));
+		influenced_ = std::clamp(back->influence, -Campaign::kMostInfluence, Campaign::kMostInfluence);
+		setInfluence(influence_ + *influenced_);
 	}
 	if (how == Over::Won && back) {
 		strikes_ = std::min(back->strikes, Campaign::kMostStrikes);
@@ -326,6 +332,10 @@ std::optional<ui::Value> MenuProgram::get(std::string_view name) const {
 	}
 	if (name == "MissionInfo_earnedCE" && earned_) {
 		return static_cast<double>(*earned_);
+	}
+	if (name == "MissionInfo_earnedLI" && influenced_) {
+		const auto found = std::ranges::find_if(kEarnedInfluences, [&](const auto &one) { return *influenced_ < one.first; });
+		return textOf(found == kEarnedInfluences.end() ? kMostEarnedInfluence : found->second);
 	}
 	if (auto value = getMap(name)) {
 		return value;

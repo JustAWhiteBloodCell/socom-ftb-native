@@ -153,6 +153,7 @@ private:
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::int32_t influence_ = 0;
 	std::optional<std::uint32_t> earned_;  // of equity, in the last mission
+	std::optional<std::int32_t> influenced_;  // the influence it earned
 	bool refused_ = false;  // a mission that is not there was started
 	Pictures pictures_;
 	std::optional<std::uint32_t> started_;
