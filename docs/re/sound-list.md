@@ -49,7 +49,18 @@ without 100, as 80200 with a time after one that began, change what plays, if at
 200 a grenade on a material (the names say so; static that all of 149 and 14A are sounds. Live, one: the suppressed rifle of the second mission plays the sample of its 144). 3C of a weapon's
 parameters is its reloading (36 of 53 name a sound). Scripts of impacts and blasts begin with 21.
 
-**Materials**: MATL records have sounds at 4 to 14: running, sneaking, crawling, jumping and falling on it, by their names (static: 109, nowhere else). When a step is heard is unknown.
+**Materials**: MATL records have sounds at 4 to 14: running, sneaking, crawling, jumping and falling on it, by their names (static: 109, nowhere else).
+
+**Seeing a sound of a bank begin**: the game mixes its samples itself, but as it begins a sound it reads the sound's record of 12 bytes in the bank's block, which is in RAM as it is in the file but for its pointers
+(found by `SBlk` and the block's name and counts). A watch on reads of the records names what plays; one sound is read some times within 0.1 s (`tools/harness/watch_sound_steps.py`).
+
+| Finding | Confidence |
+|---|---|
+| **Steps go by time**: running, a step every 0.30 s whatever the speed (19 steps, the distance between them 6 to 26), crouched as often; crawling every 0.77 to 0.78 s | confirmed, `watch_sound_steps.py` 3 of 3 claims, the fifth mission, the teammate asleep |
+| A step is the material's sound, often with `.PACK` (of what one carries), sometimes with the sneaking one too; going down to the ground has steps of its own | one-off |
+| While one walks the level's bank plays `~PLANE_DIST` and `~PLANE_BY` now and then, which no script names | one-off |
+
+In the engine a step is heard every 0.30 s of moving, or 0.78 s crawling, and its material's sound alone (ours: without `.PACK` and the sneaking one, and from the first moment of moving).
 
 **Banks**: a BANK entry has their number at 10 (up to 4) and names every 28 bytes from 14 on: effects, speech, HUD and the level's (static, 542). Some name no file. The menus' is `UI`, which is
 what is in RAM there (confirmed one-off).

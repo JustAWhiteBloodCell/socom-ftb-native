@@ -94,11 +94,11 @@ void testMoved() {
 		return out;
 	};
 	check(walk(0, 100).empty(), "who stands is quiet");
-	check(walk(1, 105) == Names(4, 31), "steps");
+	check(walk(1, 105) == Names(5, 31), "steps, every 0.3 s");
 	state.player.stance = sim::Stance::Crouching;
-	check(walk(1, 52) == Names(2, 32), "crouching");
+	check(walk(0, 1).empty() && walk(1, 52) == Names(2, 32), "crouching, as often");
 	state.player.stance = sim::Stance::Prone;
-	check(walk(1, 14).back() == 33, "crawling");
+	check(walk(0, 1).empty() && walk(1, 46).empty() && walk(1, 1) == Names{33}, "crawling, every 0.78 s");
 	state.player.stance = sim::Stance::Standing;
 	state.player.position[0] = 100;
 	check(walk(0, 1).empty() && walk(1, 60).front() == 41, "another floor, and a leap is no step");
@@ -128,7 +128,7 @@ void testMoved() {
 			++heard;
 		}
 	}
-	check(heard == 3, "only of one");
+	check(heard == 5, "only of one, every 0.3 s");
 	s.clear();
 	state.people.clear();
 	state.player.gun.reload = 0;

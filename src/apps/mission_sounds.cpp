@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "formats/names.h"
+#include "sim/rules.h"
 
 namespace socom::apps {
 
@@ -16,8 +17,9 @@ constexpr std::uint32_t kOwn = 0x149, kOthers = 0x14A, kQuiet = 0x144, kBounce =
 constexpr std::uint32_t kPain = 0x4EDC31B0;
 constexpr std::uint16_t kSound = 0x21;
 constexpr int kDeepest = 3;
-// Ours: how far apart steps are, what is a jump from one place to another, and where others are heard.
-constexpr float kStride = 26, kCrawl = 14, kLeap = 20, kHearSteps = 250;
+// Seconds between steps, upright or crouched and crawling, as long as one moves (docs/re/sound-list.md). Ours: what is a jump from one place to
+// another, how little is no moving, and where others are heard.
+constexpr float kStride = 0.30F, kCrawl = 0.78F, kLeap = 20, kStill = 0.05F, kHearSteps = 250;
 constexpr float kFast = 3;  // up, after it came down
 constexpr float kAbove = 6, kBelow = 6;  // of the feet, to find what they are on
 
@@ -128,7 +130,7 @@ std::uint32_t MissionSounds::walk(Walker &walker, const sim::Ground &ground, con
 	const float by = walker.known ? flat(walker.at, feet) : 0;
 	walker.at = feet;
 	walker.known = true;
-	walker.gone = by < kLeap ? walker.gone + by : 0;
+	walker.gone = by < kLeap && by > kStill ? walker.gone + sim::rules::kStep : 0;
 	if (walker.gone < (stance == sim::Stance::Prone ? kCrawl : kStride)) {
 		return 0;
 	}
