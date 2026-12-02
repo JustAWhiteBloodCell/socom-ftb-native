@@ -116,6 +116,39 @@ mission). Operands are counted from 0, the words after the command's first.
 All 756 on the disc are seven zeros: none sets anything, and each is over at once (read; that they change nothing on screen was not
 looked at).
 
+**LIGHT (23)** turns on, moves, colors and turns off one of the game's few lights, read in the game's code. Operand 0 has the light's number in
+its third byte (the game keeps a light for each number that a script uses, while there is room) and flags in its low half:
+
+| Flag | What it does |
+|---|---|
+| 2 | The place is that of operand 1's object of the script (its low byte), turned with it |
+| 4 | Operands 4 to 6, x, y and z, are added to the place |
+| 8 | The place of whom the script runs for is added |
+| 10 | Operand 3, a float, is the light's reach |
+| 20 | Its reach changes over time by a list of keys: operand 12's low half is how many, its high half where the list is from the command's start; a key is 12 bytes, a time and two floats |
+| 40 | Operands 7 to 9 are its color, red, green and blue from 0 to 1 |
+| 800 | The light is let go when the command is over |
+| 1000 | The script's object is marked so (what that does is not known) |
+| 4000 | Its color changes over time by a list of keys: operand 15's halves as operand 12's, keys of 32 bytes, a time and the color at 16 |
+
+Operand 14 is how many seconds the command lasts. What flags 80 and 400 and operands 2, 10, 11 and 13 do was not read. On the disc a blast's
+light is two of them a frame apart: one with flags 2, 10, 40, 80, 400, 1000 and 4000 and 0.1 s, then one with 800 and 1000 that lets it go (162
+of the second; read, not seen on screen).
+
+**FIRE_WEAPON (40)** fires a weapon from a place, read in the game's code:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Low byte: flags, 1 adds operands 4 to 6 to where it fires from, 2 adds the place of whom the script runs for. Third byte: the number of the script's symbol that names the weapon, found by that name among the game's weapons |
+| 1 | Low byte: the object of the script it fires from (0: none); second byte: the object it fires at (0: none) |
+| 2 | A float given to what is fired, where it is not -1 (what it is was not read) |
+| 4 to 6 | x, y, z, added to the place it fires from with flag 1 |
+| 7 to 9 | With an object to fire at, a place from that object; without one, the way it fires |
+
+Operand 3 is not read by it. On the disc the commonest first words are 00090900 (276) and 00120001 (162); none has an object to fire at. That the symbol
+names a weapon is read (the game looks its hash up in its table of weapons); which weapons they are was not looked at.
+
+
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's
