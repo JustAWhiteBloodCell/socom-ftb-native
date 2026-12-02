@@ -45,7 +45,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | sound | sound, audio, music, voice | src/audio/* src/apps/sounds.* src/apps/mission_sounds.* src/apps/callouts.* src/apps/mission_music.* src/formats/sound* docs/re/sound* tests/sound_* tools/harness/watch_sound* tools/re/check_sound* |
 | multiplayer | multiplayer, network | src/net/* docs/re/net* |
 | overrides | override | src/overrides/* docs/design/overrides.md tests/override* tools/re/check_override* |
-| mission-dsl | dsl, decompil, mission language | src/dsl/* docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* |
+| mission-dsl | dsl, decompil, mission language | src/dsl/* src/apps/socom_mission.cpp docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* |
 | ftb1 | ftb1, fireteam bravo 1 | docs/re/ftb1* tools/re/check_ftb1* |
 | unused-data | unused data, cut content | docs/re/unused.md tools/re/check_unused* tools/test_unused.py |
 | tooling | gate, harness, hook, claim | tools/check.py tools/claim.py tools/annotate.sh .github/* tools/test_claim.py tools/screenshots.py tools/menu.sh tools/play.sh tools/view.sh tools/harness/psp.py tools/harness/wsclient.py tools/harness/test_* tools/harness/smoke.py tools/harness/bootstrap.sh tools/harness/pin.env tools/harness/patches/* .githooks/* .claude/settings.json .gitignore .clang-format |

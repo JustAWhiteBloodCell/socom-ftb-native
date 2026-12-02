@@ -1,0 +1,317 @@
+// The tool of the mission language: decompiles the scripts of a mission of your disc into sources, checks and compiles them into a
+// set of overrides, and plays one. docs/design/mission-dsl.md, section 5.
+#include <SDL3/SDL.h>
+
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+
+#include "cache/sha256.h"
+#include "dsl/project.h"
+#include "dsl/scripts.h"
+#include "formats/zdb.h"
+#include "overrides/open.h"
+#include "overrides/parsed.h"
+#include "user/directories.h"
+
+using namespace socom;
+namespace fs = std::filesystem;
+
+namespace {
+
+const char *const kUsage =
+	"usage: socom_mission decompile IMAGE FOLDER [--into DIR]\n"
+	"       socom_mission check IMAGE FILE\n"
+	"       socom_mission compile IMAGE FILE [--overrides DIR]\n"
+	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
+	"  FOLDER is a mission's directory on the disc, as MOUNTAIN_SP. decompile writes a source for each entry of scripts there, into\n"
+	"  missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one that is there as it is.\n"
+	"  compile writes the set mission-NAME of the overrides, NAME being the source's without .mission; play compiles it apart\n"
+	"  and starts socom_play with it alone. Nothing is written into a git work tree.\n";
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "%s\n", message.c_str());
+	return 1;
+}
+
+struct Disc {
+	std::unique_ptr<vfs::Tree> tree;
+	std::string id;
+};
+
+std::expected<Disc, std::string> openDisc(const std::string &image) {
+	auto opened = overrides::open(image, overrides::Choice{.off = true});
+	if (!opened) {
+		return std::unexpected(opened.error().message);
+	}
+	return Disc{std::move(opened->tree), opened->disc};
+}
+
+// The entries of a type in a file of the disc.
+struct Found {
+	vfs::Entry file;
+	formats::ZdbEntry entry;
+	std::vector<std::byte> data;
+};
+
+std::expected<std::vector<Found>, std::string> entriesOf(vfs::Tree &tree, const vfs::Entry &file, std::string_view type) {
+	formats::FileSource source(tree, file);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(file.path + ": " + zdb.error().message);
+	}
+	std::vector<Found> out;
+	for (const formats::ZdbEntry &entry : zdb->entries()) {
+		if (entry.typeName() == type && !entry.dependency) {
+			auto data = zdb->load(entry);
+			if (!data) {
+				return std::unexpected(file.path + ": " + data.error().message);
+			}
+			out.push_back({file, entry, std::move(*data)});
+		}
+	}
+	return out;
+}
+
+int decompile(const std::string &image, const std::string &folder, std::optional<fs::path> into) {
+	auto disc = openDisc(image);
+	if (!disc) {
+		return fail(disc.error());
+	}
+	const std::string base = "PSP_GAME/USRDIR/RUN/" + folder;
+	const vfs::Entry *directory = disc->tree->find(base);
+	if (directory == nullptr || !directory->directory) {
+		return fail(base + ": no such directory on the disc");
+	}
+	if (!into) {
+		const auto data = user::dataDirectory();
+		if (!data) {
+			return fail("no data directory: name one with --into");
+		}
+		into = *data / "missions" / disc->id / directory->path.substr(directory->path.rfind('/') + 1);
+	}
+	if (dsl::inWorkTree(*into)) {
+		return fail(into->string() + " is in a git work tree, where what is made from a disc may not go");
+	}
+	std::error_code error;
+	fs::create_directories(*into, error);
+	int written = 0, kept = 0;
+	for (const auto &[key, file] : disc->tree->entries()) {
+		if (file.directory || !key.starts_with(vfs::keyOf(base) + "/") || !key.ends_with(".zdb") || key.substr(base.size() + 1).contains('/')) {
+			continue;
+		}
+		const auto found = entriesOf(*disc->tree, file, "ZANM");
+		if (!found) {
+			return fail(found.error());
+		}
+		for (const Found &one : *found) {
+			const auto zanm = dsl::readZanm(one.data);
+			if (!zanm) {
+				return fail(file.path + " " + one.entry.name + ": " + zanm.error().what);
+			}
+			if (zanm->scripts.empty()) {
+				continue;
+			}
+			const std::string name = file.path.substr(file.path.rfind('/') + 1);
+			const fs::path target = *into / (name.substr(0, name.rfind('.')) + "-" + dsl::entryFile(one.entry.name, "ZANM") + ".mission");
+			if (fs::exists(target, error)) {
+				std::printf("kept, as it is there: %s\n", target.string().c_str());
+				++kept;
+				continue;
+			}
+			const dsl::Pin pin{name, one.entry.name, "ZANM", cache::toHex(cache::sha256(one.data))};
+			std::ofstream(target, std::ios::binary) << dsl::decompile(*zanm, disc->id, directory->path, pin);
+			std::printf("%s\n", target.string().c_str());
+			++written;
+		}
+	}
+	std::printf("%d written, %d kept\n", written, kept);
+	return 0;
+}
+
+// What a source says of where it comes from.
+struct Origin {
+	std::string game, base;
+	dsl::Pin pin;
+};
+
+std::optional<Origin> originOf(const dsl::Mission &mission, dsl::Messages &messages) {
+	Origin out;
+	for (const dsl::Form &form : mission.forms) {
+		const auto &items = form.items;
+		if (items.size() == 4 && items[0].is("game") && items[1].kind == dsl::Item::Kind::Word && items[2].is("-") && items[3].kind == dsl::Item::Kind::Number) {
+			out.game = items[1].text + "-" + items[3].text;
+		} else if (items.size() == 2 && items[0].is("base") && items[1].kind == dsl::Item::Kind::Text) {
+			out.base = items[1].text;
+		} else if (items.size() == 5 && items[0].is("pin")) {
+			out.pin = {items[1].text, items[2].text, items[3].text, items[4].text};
+		}
+	}
+	if (out.game.empty() || out.base.empty() || out.pin.hash.empty()) {
+		messages.error({}, "a source says its game, its base and its pin, as the decompiler writes them");
+		return std::nullopt;
+	}
+	return out;
+}
+
+void tell(const dsl::Messages &messages, const dsl::Mission &mission) {
+	for (const dsl::Message &message : messages.all()) {
+		std::fputs(dsl::describe(message, mission).c_str(), stderr);
+	}
+	if (messages.errors() > dsl::Messages::kMostErrors) {
+		std::fprintf(stderr, "and %zu errors more\n", messages.errors() - dsl::Messages::kMostErrors);
+	}
+}
+
+// A source compiled on its base: the set it makes, or nothing, when what is wrong has been told.
+std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
+	auto disc = openDisc(image);
+	if (!disc) {
+		std::fprintf(stderr, "%s\n", disc.error().c_str());
+		return std::nullopt;
+	}
+	dsl::Messages messages;
+	const dsl::Mission mission = dsl::read(file, messages);
+	const auto origin = messages.failed() ? std::nullopt : originOf(mission, messages);
+	std::optional<dsl::Set> out;
+	if (origin) {
+		const vfs::Entry *archive = disc->tree->find(origin->base + "/" + origin->pin.file);
+		const auto found = archive == nullptr ? std::unexpected(origin->base + "/" + origin->pin.file + ": not on the disc") : entriesOf(*disc->tree, *archive, origin->pin.type);
+		const auto one = found ? std::ranges::find(*found, origin->pin.entry, [](const Found &f) { return f.entry.name; }) : std::vector<Found>::const_iterator{};
+		if (origin->game != disc->id) {
+			messages.error({}, "the source is of " + origin->game + ", and the disc is " + disc->id);
+		} else if (!found) {
+			messages.error({}, found.error());
+		} else if (one == found->end()) {
+			messages.error({}, origin->pin.file + " has no " + origin->pin.type + " " + origin->pin.entry);
+		} else if (cache::toHex(cache::sha256(one->data)) != origin->pin.hash) {
+			messages.error({}, origin->pin.file + " " + origin->pin.entry + " is not what the source was made from: another revision of the disc, or another base");
+		} else if (origin->pin.type != "ZANM") {
+			messages.error({}, "only scripts (ZANM) are compiled yet");
+		} else {
+			const auto base = dsl::readZanm(one->data);
+			const auto compiled = base ? dsl::compile(mission, *base, messages) : std::nullopt;
+			if (!base) {
+				messages.error({}, base.error().what);
+			}
+			if (compiled) {
+				std::vector<std::byte> bytes = dsl::writeZanm(*compiled);
+				// Last, the engine's own readers read what was compiled.
+				if (auto read = overrides::parse("ZANM", bytes); !read) {
+					messages.error({}, "what was compiled is not read by the engine: " + read.error());
+				} else {
+					std::ostringstream compiledText;
+					compiledText << "socom_mission " << dsl::kToolVersion << "\nsource " << file.filename().string() << " " << cache::toHex(cache::sha256(std::as_bytes(std::span(mission.texts.front())))) << "\npin "
+								 << origin->pin.file << " " << origin->pin.entry << " " << origin->pin.type << " " << origin->pin.hash << "\n";
+					out = dsl::Set{{{origin->base + "/" + origin->pin.file + "/" + dsl::entryFile(origin->pin.entry, origin->pin.type), std::move(bytes)}}, compiledText.str()};
+				}
+			}
+		}
+	}
+	tell(messages, mission);
+	return messages.failed() ? std::nullopt : out;
+}
+
+std::string setName(const fs::path &file) { return "mission-" + file.stem().string(); }
+
+int compile(const std::string &image, const fs::path &file, std::optional<fs::path> folder) {
+	const auto set = build(image, file);
+	if (!set) {
+		return 1;
+	}
+	auto disc = openDisc(image);
+	if (!folder) {
+		const auto usual = overrides::userDirectory();
+		if (!usual) {
+			return fail("no data directory: name one with --overrides");
+		}
+		folder = *usual;
+	}
+	const fs::path into = *folder / disc->id;
+	if (auto done = dsl::writeSet(into, setName(file), *set); !done) {
+		return fail(done.error());
+	}
+	std::printf("%s\n", (into / setName(file)).string().c_str());
+	return 0;
+}
+
+int play(const std::string &image, const fs::path &file, const std::vector<std::string> &options) {
+	const auto set = build(image, file);
+	const auto cache = user::cacheDirectory();
+	if (!set) {
+		return 1;
+	}
+	if (!cache) {
+		return fail("no cache directory to compile into for playing");
+	}
+	auto disc = openDisc(image);
+	// Apart from your own overrides, so that it is played alone.
+	const fs::path folder = *cache / "socom-me" / "play";
+	std::error_code error;
+	fs::remove_all(folder / disc->id, error);
+	if (auto done = dsl::writeSet(folder / disc->id, setName(file), *set); !done) {
+		return fail(done.error());
+	}
+	std::string level;
+	if (std::ifstream in(file); in) {
+		std::string line;
+		while (std::getline(in, line)) {
+			if (line.starts_with("base \"")) {
+				level = line.substr(6, line.find('"', 6) - 6);
+				level = level.substr(level.rfind('/') + 1);
+				break;
+			}
+		}
+	}
+	const char *base = SDL_GetBasePath();
+	std::string program = std::string(base != nullptr ? base : "") + "socom_play";
+#ifdef _WIN32
+	program += ".exe";
+#endif
+	std::vector<std::string> words{program, image, level, "--overrides", folder.string(), "--strict-overrides"};
+	words.insert(words.end(), options.begin(), options.end());
+	std::vector<const char *> pointers;
+	for (const std::string &word : words) {
+		pointers.push_back(word.c_str());
+	}
+	pointers.push_back(nullptr);
+	SDL_Process *process = SDL_CreateProcess(pointers.data(), false);
+	if (process == nullptr) {
+		return fail("cannot run " + program + ": " + SDL_GetError());
+	}
+	int status = 1;
+	SDL_WaitProcess(process, true, &status);
+	SDL_DestroyProcess(process);
+	return status;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	const std::vector<std::string> args(argv + 1, argv + argc);
+	if (args.size() >= 3 && args[0] == "decompile") {
+		std::optional<fs::path> into;
+		if (args.size() == 5 && args[3] == "--into") {
+			into = args[4];
+		} else if (args.size() != 3) {
+			return fail(kUsage);
+		}
+		return decompile(args[1], args[2], into);
+	}
+	if (args.size() == 3 && args[0] == "check") {
+		return build(args[1], args[2]) ? 0 : 1;
+	}
+	if (args.size() >= 3 && args[0] == "compile") {
+		std::optional<fs::path> folder;
+		if (args.size() == 5 && args[3] == "--overrides") {
+			folder = args[4];
+		} else if (args.size() != 3) {
+			return fail(kUsage);
+		}
+		return compile(args[1], args[2], folder);
+	}
+	if (args.size() >= 3 && args[0] == "play") {
+		return play(args[1], args[2], std::vector<std::string>(args.begin() + 3, args.end()));
+	}
+	return fail(kUsage);
+}

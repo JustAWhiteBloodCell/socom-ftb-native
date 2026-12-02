@@ -30,7 +30,7 @@ Last updated 2026-11-30.
 | 🟡 | Menus and HUD | Campaign works, and missions can be lost and played again, dynamic ones too; films play; the player's armory; one profile |
 | 🟡 | Sound | Menus and missions, with music; callouts in part |
 | 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
-| 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)) |
+| 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)) |
 | 🟡 | Windows and macOS | Built and packaged on GitHub, never run by hand |
 | ❌ | Fireteam Bravo 1 | Images open, levels do not |
 | ❌ | Multiplayer | Not started |
