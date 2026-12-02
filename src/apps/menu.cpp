@@ -446,6 +446,23 @@ void MenuProgram::call(std::string_view command, std::string_view argument) {
 		keep(argument == "Save" ? Keep::Save : Keep::Load);
 		return;
 	}
+	// The team screens' soldier: the player, the teammate (the character 2 after gv_Sidekick), or the one of the three to choose from, the character after its number.
+	constexpr std::string_view kRender = "teamsummary_Render";
+	if (const std::string_view whom = command.starts_with(kRender) ? command.substr(kRender.size()) : std::string_view{}; !whom.empty()) {
+		constexpr std::uint32_t kPlayer = 1, kBuddy = 2;  // and three to choose from
+		if (whom == "Player") {
+			soldier_ = kPlayer;
+			return;
+		}
+		if (whom == "Buddy") {
+			soldier_ = scripts_.variable(formats::nameHash("gv_Sidekick")) + kBuddy;
+			return;
+		}
+		if (constexpr std::string_view kBuddyOf = "Buddy1"; whom.size() == kBuddyOf.size() && whom.starts_with("Buddy") && whom.back() >= '1' && whom.back() <= '3') {
+			soldier_ = static_cast<std::uint32_t>(whom.back() - '1') + kBuddy;
+			return;
+		}
+	}
 	if (callEntry(command, argument) || callMap(command, argument) || callList(command, argument) || callInfo(command, argument) || callArmory(command, argument)) {
 		return;
 	}

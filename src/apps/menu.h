@@ -95,6 +95,8 @@ public:
 	[[nodiscard]] std::optional<Shown> shown() const;
 	// What one of the team in the mission that is chosen has, from 1: the player's as chosen in the armory.
 	[[nodiscard]] const assets::Loadout *loadout(std::uint32_t who) const;
+	// Whom the team screens asked to draw last, as valve_UiCharSet counts: 1 the player, 2 to 4 the others. docs/re/ui-missions.md
+	[[nodiscard]] std::optional<std::uint32_t> soldier() const { return soldier_; }
 	// The mission that is chosen, if one is.
 	[[nodiscard]] std::optional<std::uint32_t> chosenMission() const;
 	// Back into the menus from the mission that is chosen. The numbers are the game's own.
@@ -165,7 +167,8 @@ private:
 	std::set<std::uint32_t> bought_;
 	std::uint8_t strikes_ = Campaign{}.strikes;
 	std::uint8_t drops_ = Campaign{}.drops;
-	std::optional<std::size_t> help_;  // the place of the item whose more info the armory shows
+	std::optional<std::size_t> help_;
+	std::optional<std::uint32_t> soldier_;  // the place of the item whose more info the armory shows
 	std::optional<std::pair<std::uint32_t, assets::Loadout>> chosen_;  // for a mission, until the movies reset it
 	std::int32_t influence_ = 0;
 	std::optional<std::uint32_t> earned_;  // of equity, in the last mission

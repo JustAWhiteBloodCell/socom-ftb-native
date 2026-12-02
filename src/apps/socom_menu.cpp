@@ -418,19 +418,19 @@ struct Pictures {
 		const auto of = program.shown();
 		const auto open = [&](std::uint32_t hash) { return std::ranges::any_of(state.open, [&](const ui::OpenMovie &one) { return one.hash == hash && !one.hidden && !one.closing; }); };
 		const bool there = open(kArmory);
-		// The team screen draws the soldier as the armory draws items, once its movie says it is ready: the player or the teammate, whom it chose last. docs/re/ui-missions.md
-		constexpr std::uint32_t kTeam = 0xE43267D2;
+		// The team screen draws the soldier as the armory draws items, once its movie says it is ready, and so does the screen for choosing a teammate:
+		// whom they asked for last. docs/re/ui-missions.md
+		constexpr std::uint32_t kTeam = 0xE43267D2, kChoose = 0x78CEB8F4;
 		const auto team = std::ranges::find_if(state.open, [&](const ui::OpenMovie &one) { return one.hash == kTeam && !one.hidden && !one.closing; });
 		const auto ready = team == state.open.end() ? std::nullopt : std::optional(team->state.variables.find("local_isRenderReady"));
-		const bool soldier = ready && *ready != team->state.variables.end() && ui::toNumber((*ready)->second) == 1;
-		const double who = ui::toNumber(program.get("valve_UiCharSet").value_or(ui::Value{0.0}));
-		const bool someone = who >= apps::TeamSoldier::kPlayer && who <= apps::TeamSoldier::kLast;
-		if (!there && soldier && library != nullptr && someone) {
+		const bool soldier = (ready && *ready != team->state.variables.end() && ui::toNumber((*ready)->second) == 1) || open(kChoose);
+		const auto who = program.soldier();
+		if (!there && soldier && library != nullptr && who) {
 			if (const auto mission = program.chosenMission()) {
 				if (const auto directory = assets::findMission(tree, *mission)) {
 					const std::string level = *directory + "SP.ZDB";
 					// Dressed as the armory shows them.
-					const auto one = static_cast<std::uint32_t>(who);
+					const std::uint32_t one = *who;
 					const assets::Loadout *has = program.loadout(one);
 					const std::span<const std::uint32_t> items = has == nullptr ? std::span<const std::uint32_t>{} : std::span<const std::uint32_t>(has->items);
 					if (!soldier_.of(level, one, items)) {

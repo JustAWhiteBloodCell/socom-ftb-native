@@ -78,9 +78,12 @@ With the teammate's entries chosen (Cross into the list, then down) the movie 0x
 `armory_UpdateArmory` and `teamsummary_RenderBuddy`, and the teammate is drawn in the player's place, with the same root and projection; back on the player it sets 1 and
 calls `teamsummary_RenderPlayer` (calls static, from the movie; the place one-off, `.harness` probe, and the teammate seen in its picture).
 A primary bought in the armory is in the player's hands there afterwards (one-off: SFCR-HW in place of M16A2, pictures of a `.harness` probe).
-The engine draws so whom `valve_UiCharSet` names, 1 to 4, of the mission's characters in their order, with what the armory shows for them (the player's as chosen), playing clip 2, while that variable is 1;
+**Choosing a teammate** (Change Character) opens the movie 0x78CEB8F4, which calls `teamsummary_SetRenderTarget buddyRenderTarget` and `teamsummary_RenderBuddy`,
+then, as one of its three is chosen, `teamsummary_RenderBuddy2` for the first (Wraith), `3` for the second (Bronco) and `1` for the third (Lonestar). Confirming one
+sets `valve_gv_Sidekick` to 1, 2 and 0 and `valve_UiCharSet` to 3, 4 and 2: so the number of `RenderBuddy` is one less than whom it names in `valve_UiCharSet`
+(static, from the movie). The one chosen is drawn alone, in the same place as on the team screen (one-off, three of three in a `.harness` probe, each by their picture).
+The engine draws so whom the movies asked for last, 1 to 4, of the mission's characters in their order, with what the armory shows for them (the player's as chosen), playing clip 2, while `local_isRenderReady` is 1 or the movie for choosing is open;
 not lit, nothing behind anything, half a turn about y so that its front faces the eye, which it does in a picture beside the game's (by eye, the player and the teammate).
-The screen for choosing another teammate (movie 0x78CEB8F4, `teamsummary_RenderBuddy1` to `3`) is not drawn.
 
 **The models of the items** in the armory (the first mission's lobby, `ui-armory.ppst`; frames read from the display list, `.harness` probes; one-off unless said):
 

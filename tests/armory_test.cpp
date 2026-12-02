@@ -189,6 +189,19 @@ void testBuying() {
 	check(program.shown()->help == 1, "the secondary's more info");
 	program.call("armory_Attach3DNode 2 3DNodeSec", "");
 	check(!program.shown()->help && program.undone().size() == undone, "and back, nothing left undone");
+	// Whom the team screens draw: the player, the teammate, two after gv_Sidekick, and the three to choose from, one after their number.
+	check(!program.soldier(), "nobody yet");
+	program.call("teamsummary_RenderPlayer", "");
+	check(program.soldier() == 1, "the player");
+	program.set("valve_gv_Sidekick", 1.0);
+	program.call("teamsummary_RenderBuddy", "");
+	check(program.soldier() == 3, "the teammate");
+	program.call("teamsummary_RenderBuddy3", "");
+	check(program.soldier() == 4, "one to choose");
+	program.call("teamsummary_RenderBuddy1", "");
+	check(program.soldier() == 2, "another");
+	program.call("teamsummary_RenderBuddy4", "");
+	check(program.soldier() == 2 && program.undone().contains("teamsummary_RenderBuddy4"), "not one who is not there");
 	program.resume(kept);
 	check(program.items().empty() && program.campaign().bought == kept.bought, "the next time");
 	// Strikes, which cost and give back at once.
