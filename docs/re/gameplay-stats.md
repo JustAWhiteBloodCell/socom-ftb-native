@@ -46,6 +46,22 @@ screen at 02 and 03, the page from 04 on.
 
 What adds to each of those that are only read, where those of rockets, grenades, accuracy, alarms and objectives are, and how a grade is made of them.
 
+## Grades
+
+Each grade is a number from 0 to 100, handed with its name (StatStealthPct, StatAccuracyPct, StatTeamworkPct, StatObjectivesPct, StatOverallPct) to one routine
+that turns it into a letter. To see them, the counters were written as the first mission's extraction ended and the numbers caught where that routine is
+called (`.harness` probe from `pre-res-00.ppst`); with nothing written they were 100, 47, 90, 70 and 75.
+
+| Finding | Confidence |
+|---|---|
+| **Letters**: 75 and over A, 50 and over B, 25 and over C, under that D | read; A for 75 and 77, B for 61, C for 47 seen |
+| **Stealth**: 50, and 4 for each stealthy close-quarters kill (742), 3 for each stealth kill (76E), 2 for each close-quarters kill (740), less 1 for each of 76C and 25 for each alarm, from 0 to 100. Alarms are the mission's variable 52C32394, which scripts count | the sum confirmed by seven cases of the counters (742 3: 59; 740 5: 57; 76E 5: 62; 76C 0: 50; 76C 60: 0); alarms read |
+| What 76C counts: 3 at the end of the first mission's run (which killed by scripts), 6 more as the man of the fourth mission was restrained | one-off |
+| **Teamwork**: 90 with no team command, one more for each (5: 95), up to 100 (30: 100); with any shot of the player's counted (74A over 0) it was 40 less, whatever else was written | seen, eight cases |
+| **Accuracy**: 100 with no shot; with shots 25, whether 746 or 770, 79E or 7B0 said 0, half or all of them were hits: the routine goes through the list of characters, so hits are kept with them and not in those counters | seen, eleven cases; where hits are kept not known |
+| **Overall**: of the other four, as 10 % of accuracy, 5 % of stealth, 20 % of teamwork and 65 to 67 % of the objectives', within 1 in nine cases | likely; the objectives' number was 70 in all, so its weight is not settled |
+| How the objectives' number is worked out (70 for that run: 5 primary, 0 of 1 crosstalk) | not known |
+
 ## In the engine
 
 `State::tally` counts, 16-bit and saved with the state: the player's shots and hits (`sim::count`, from the shots of each step), kills by them, of those
