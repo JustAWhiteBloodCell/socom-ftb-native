@@ -658,6 +658,10 @@ void burst(const Ground &ground, const Arsenal &arsenal, State &state, const Ars
 
 // What something thrown is, or none.
 const Arsenal::Grenade *thrownAs(const Arsenal &arsenal, const Thrown &one) {
+	if (one.item != 0) {
+		const auto found = arsenal.carried.find(one.item);
+		return found == arsenal.carried.end() ? nullptr : &found->second;
+	}
 	if (one.sort < arsenal.grenades.size()) {
 		return &arsenal.grenades[one.sort];
 	}
@@ -837,6 +841,24 @@ void throwBack(Person &person, const Vector &from, float speed) {
 	}
 }
 
+std::optional<Thrown> throwFrom(const Arsenal &arsenal, State &state, const Person &person, std::uint32_t item, const Vector &to) {
+	const auto found = arsenal.carried.find(item);
+	if (found == arsenal.carried.end() || state.thrown.size() >= kMostThrown || item == 0) {
+		return std::nullopt;
+	}
+	Thrown one;
+	one.item = item;
+	one.position = chestOf(person);
+	one.position[1] += rules::kThrowOverChest;
+	// Half way up, as fast as it takes to land there on level ground, and no faster than the player throws (ours).
+	const float x = to[0] - one.position[0], z = to[2] - one.position[2], away = std::hypot(x, z);
+	const float speed = std::min(std::sqrt(rules::kDrop * away), rules::kThrows.back().speed), along = speed * std::sqrt(0.5f);
+	one.velocity = {away > 0.01f ? x / away * along : 0, along, away > 0.01f ? z / away * along : 0};
+	one.left = found->second.fuse > 0 ? found->second.fuse : rules::kFuse;
+	state.thrown.push_back(one);
+	return one;
+}
+
 bool throughSmoke(const State &state, const Vector &from, const Vector &to) {
 	const Vector way = minus(to, from);
 	const float all = dot(way, way);
@@ -881,6 +903,14 @@ Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition) 
 	return thing.interval > 0 && (firesRounds(ammunition) || (ammunition.damage > 0 && ammunition.radius <= 0)) ? Use::Gun : Use::None;
 }
 
+namespace {
+
+Arsenal::Grenade grenadeOf(const formats::Firearm &found, const formats::Ammunition &ammunition) {
+	return {found.name, rules::kDamage * rules::kFragment * ammunition.blast * found.damage, ammunition.radius, 0, found.text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaksGas(ammunition), givesSmoke(ammunition), knocksDown(ammunition)};
+}
+
+}  // namespace
+
 Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
 	Arsenal out;
 	for (std::size_t i = 0; i < characters.types.size(); ++i) {
@@ -901,6 +931,9 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 	for (const formats::Firearm &one : firearms.weapons) {
 		if (one.ammunition < firearms.ammunition.size()) {
 			const formats::Ammunition &ammunition = firearms.ammunition[one.ammunition];
+			if (one.sort == formats::kGrenade && useOf(one, ammunition) == Use::Grenade) {
+				out.carried.try_emplace(one.name, grenadeOf(one, ammunition));
+			}
 			if (ammunition.blast > rules::kLeastBlast && ammunition.radius > 0) {
 				Arsenal::Grenade bomb;
 				bomb.name = one.name;
@@ -923,9 +956,9 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		const Use use = useOf(*found, ammunition);
 		if (found->sort == formats::kGrenade) {
 			// A place on the wheel each, whether it is of use or not.
-			const bool leaks = use == Use::Grenade && leaksGas(ammunition), smokes = use == Use::Grenade && givesSmoke(ammunition);
 			if (grenades < out.grenades.size() && use == Use::Grenade) {
-				out.grenades[grenades] = {found->name, rules::kDamage * rules::kFragment * ammunition.blast * found->damage, ammunition.radius, static_cast<std::uint8_t>(std::min(all, 255)), found->text, ammunition.fuse + rules::kFuseMore, ammunition.dazzles, leaks, smokes, knocksDown(ammunition)};
+				out.grenades[grenades] = grenadeOf(*found, ammunition);
+				out.grenades[grenades].count = static_cast<std::uint8_t>(std::min(all, 255));
 			}
 			++grenades;
 		} else if (use == Use::Medkit) {

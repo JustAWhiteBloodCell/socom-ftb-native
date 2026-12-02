@@ -192,6 +192,7 @@ struct Throw {
 };
 inline constexpr std::array<Throw, 11> kThrows{{{0, 115}, {0.15f, 120.7f}, {0.25f, 127.5f}, {0.35f, 133.3f}, {0.5f, 142.9f}, {0.7f, 156}, {0.9f, 169.4f}, {1.1f, 184.4f},
 												{1.3f, 199.9f}, {1.6f, 224}, {1.76f, 238.7f}}};
+inline constexpr float kThrowOverChest = 6;  // where others throw from, ours
 inline constexpr float kThrowUp = 10.8f * 0.0174533f, kThrowRight = 5.9f, kThrowOverEye = 2.65f, kThrowInward = 7.5f;
 inline constexpr float kBounceOff = 0.25f, kBounceOn = 0.28f;  // of the speed towards what is hit, and along it
 inline constexpr float kRests = 12;                             // ours: slower than that it lies

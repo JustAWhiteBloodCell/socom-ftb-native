@@ -51,6 +51,7 @@ struct Arsenal {
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
 	std::array<Grenade, 2> rounds{};                 // of the two weapons, where they fire what goes off
+	std::map<std::uint32_t, Grenade> carried{};      // all that can be thrown, by name, for who else throws
 	std::map<std::uint32_t, Grenade> bombs{};        // what scripts can fire, by name
 	std::uint8_t medkits = 0;
 	std::uint32_t medkitText = 0;
@@ -91,6 +92,10 @@ inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
 inline constexpr std::uint16_t kCowers = 292;
 // Someone who lives is struck from there: through the air and backwards, and up again. docs/re/animations.md
 void throwBack(Person &person, const Vector &from, float speed = rules::kBlownAway);
+
+// Someone other than the player throws a grenade of the arsenal's, by its name, from their chest towards a place, as far as a throw goes.
+// What it threw, or nothing where the arsenal has no such grenade or there is no room for more.
+std::optional<Thrown> throwFrom(const Arsenal &arsenal, State &state, const Person &person, std::uint32_t item, const Vector &to);
 
 // Whether smoke hangs between two places.
 [[nodiscard]] bool throughSmoke(const State &state, const Vector &from, const Vector &to);

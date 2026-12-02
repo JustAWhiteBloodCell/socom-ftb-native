@@ -525,6 +525,37 @@ void testGrenades() {
 	check(state.thrown.empty() && state.blasts.empty(), "out of the level, and what no one has");
 }
 
+// Others throw what the arsenal has.
+void testThrowFrom() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.carried[77] = {77, 98, 110, 0};
+	arsenal.carried[77].fuse = 2;
+	State state = scene(ground, arsenal, 400);
+	Person thrower = state.people[0];
+	thrower.position = {0, 0, 0};
+	check(!throwFrom(arsenal, state, thrower, 78, {0, 0, 100}) && !throwFrom(arsenal, state, thrower, 0, {0, 0, 100}) && state.thrown.empty(), "not what there is not");
+	const auto one = throwFrom(arsenal, state, thrower, 77, {0, 0, 100});
+	check(one && state.thrown.size() == 1 && state.thrown[0].item == 77 && one->velocity[2] > 0 && one->velocity[1] > 0, "towards a place");
+	check(load(save(state, {}), {}) == state, "saved");
+	float landed = 0;
+	for (int i = 0; i < 400 && state.blasts.empty(); ++i) {
+		landed = state.thrown.empty() ? landed : state.thrown[0].position[2];
+		step(ground, arsenal, state, {});
+	}
+	check(state.blasts.size() == 1 && landed > 80, "where it goes off: " + std::to_string(landed));
+	State full = scene(ground, arsenal, 400);
+	full.thrown.resize(kMostThrown);
+	check(!throwFrom(arsenal, full, thrower, 77, {0, 0, 100}), "nor where there is no room");
+	formats::Firearm grenade = rifle();
+	grenade.name = 20;
+	grenade.sort = formats::kGrenade;
+	formats::Characters characters;
+	characters.types.resize(1);
+	const Arsenal made = sim::arsenal(characters, {{rifle(), grenade}, {{0, 0.4f, 0, 0}}});
+	check(made.carried.empty(), "nothing that does not go off");
+}
+
 // What a launcher fires goes off at what it meets.
 void testRounds() {
 	Arsenal arsenal = makeArsenal();
@@ -1517,6 +1548,7 @@ int main() {
 	testGas();
 	testSmoke();
 	testKnocked();
+	testThrowFrom();
 	testRounds();
 	testStinger();
 	testThrown();

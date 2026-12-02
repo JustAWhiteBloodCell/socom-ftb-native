@@ -198,6 +198,7 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(one.left);
+		archive(one.item);
 	}
 	archive.length(state.blasts, kMostThrown);
 	for (auto &at : state.blasts) {

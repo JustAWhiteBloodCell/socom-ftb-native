@@ -239,6 +239,7 @@ struct Thrown {
 	std::uint8_t sort = 0;  // which of the two that the player has
 	Vector position{}, velocity{};
 	float left = 0;         // until it goes off
+	std::uint32_t item = 0;  // thrown by someone else: the name of what it is, in place of the sort
 	bool operator==(const Thrown &) const = default;
 };
 inline constexpr std::size_t kMostThrown = 16;
