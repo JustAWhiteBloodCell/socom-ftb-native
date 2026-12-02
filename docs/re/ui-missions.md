@@ -69,6 +69,18 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
 | The picture of the soldier, `teamsummary_*` | not looked into |
 
+**The models of the items** in the armory (the first mission's lobby, `ui-armory.ppst`; frames read from the display list, `.harness` probes; one-off unless said):
+
+| Finding | Confidence |
+|---|---|
+| After the movies, each item's model is drawn with a projection across 480 pixels and a view of size and turn, at z -80, its place in pixels with y down | one-off, three states |
+| By slot, its middle and size: primary (93.2, 100.5) 10, secondary (261.0, 100.5) 12.5, first attachment of the primary (32.0, 161.7) 20, second (137.3, 166.0) 15, equipment (417.5, 80.5) 10, (417.5, 120.5) 12.5 and (417.5, 160.6) 15 | one-off; the place of the secondary's attachment not seen |
+| They are the slot's, not the item's: Extra Ammo put in the first place of equipment was drawn as the medkit before it | one-off |
+| The first two places of equipment are turned 20 degrees about y and tilted 20 about x (rows 0.940 0 -0.342, -0.117 -0.940 -0.321, 0.321 -0.342 0.883 times the size); the others face ahead | one-off |
+| The primary is drawn with its attachments on it, at their points | one-off |
+| The slot that is chosen turns about y, 29.6 degrees in 0.517 s: one radian a second. Chosen to change, it stands still | one-off, the primary and the secondary |
+| Strikes, drops and binoculars are pictures of the movie, not models | one-off |
+
 **Choosing.** In the first mission's lobby with no command equity; `tools/harness/watch_ui_armory.py`, 41 of 41, for what is confirmed; the rest one run in PPSSPP, its script not kept:
 
 | Finding | Confidence |
