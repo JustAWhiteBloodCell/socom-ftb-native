@@ -189,7 +189,7 @@ ticks (names by CRC-32; those not known are hashes in the checker). 9 of 9 piece
 **A launcher's reticle**: with the AT-4 chosen by square (the first mission, a state of the engine session's), the dot and ticks are gone and one draw is at the
 reticle's place, (0, 0, -298), scaled five times and colored E0E0E0, with a texture among those of `HUD.mb` (the display list, one-off). It is the mesh of the
 group C27AAAAB of `reticule`, the yellow "[ ^ ]": the engine draws that mesh so, and its picture has the bracket where the game's is and as wide, about 51 pixels
-(one picture each, by eye). That it is chosen by what is in the hands, and so the RPG-7's too, is likely; the RPG-7 was not looked at.
+(one picture each, by eye). With the RPG-7 in the hands the game draws the same: that mesh, five times, at that place, with the same texture (the display list, one-off).
 
 ## MSNv
 
