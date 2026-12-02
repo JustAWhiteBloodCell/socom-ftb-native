@@ -395,6 +395,44 @@ Third mission, guards who fight put 30 from a shut door, the player beyond it; s
 In the engine whoever goes over the grid does so, the teammate too, 14 before a door (they do not go back), where the disc's script of the door is begun 0.6 s later; others wait meanwhile. With a guard on one side of each shut door of the
 14 missions and the player on the other, 88 that had a way, 85 were opened and 80 gone through within 10 s (one-off, a program that was not kept). Sides are not told apart but for doors that neither can use.
 
+## Script commands of the AI: MOVE, SETANIMSTATE, EVENT
+
+The game's names, by the CRC-32 in its table of commands ([effects.md](effects.md)): 8C is `ai::MOVE`, 96 `ai::SETANIMSTATE`, 80 `ai::EVENT`.
+All three were read in the game's code, not watched; operands are counted from 0. Who they act on is, in all three, found the same way: of the
+characters that the script's object has, the one at operand 0's place (0: the first).
+
+**MOVE (8C)**, 10 operands. Operand 9's low four bits are a way of giving the place, and its bits 20 and 40 flags:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Which of the object's characters |
+| 1 to 3 | With way 1: a place in the frame of operand 8's object |
+| 7 | With way 1: how far short of that place the character stops, along the line from where it stands |
+| 8 | The object of the script whose frame the place is in |
+| 9 | Way (1 to 4); 40: the character keeps its own height; 20: set by the game once the order is given, and from then the command waits until the character is there |
+
+The character is sent there and turned toward it. All 840 on the disc are of way 1 with 40, operand 6 -1, operand 7 18, operand 8 1 or FA,
+and operands 1 to 3 (0, 0, 0) or (13, 0, 0); operands 4 to 6 are not read in way 1, and ways 2 to 4 were not read.
+
+**SETANIMSTATE (96)**, 4 operands: operand 1 is the state of animation that the character is set to; operand 2's low half says which character,
+0 the one of operand 0 as above, 1 by the symbol in its high half, 3 whom the script runs for (the game writes 2 there, with the character's number in
+operand 2's place, once it has found them, so that it looks only once). Operand 3 is read with operand 1 by a step that was not followed. On the disc
+401 of 419 are (0, state, FFFF0000, FFFFFFFF); states 11 (276), 4 (83) and 6 (27) are the commonest; what each looks like was not looked at.
+
+**EVENT (80)**, 8 operands, puts an event that the AI can notice at a place:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Which of the object's characters it is from |
+| 1 to 3 | The place; with flag 80000, in the frame of operand 6's object |
+| 4 | How far it reaches, with flag 20000 (else a default) |
+| 5 | A second number, with flag 40000 (else a default; likely how long it lasts) |
+| 6 | The object of the script, with flag 80000 |
+| 7 | Low 15 bits: the kind of event; flags 10000, 20000, 40000, 80000 |
+
+On the disc: kind 1 reaching 50 with 0.25, 13 ahead of object FA (163); kind 8 reaching 500 or 1,000 with 5 (82), at object 1. Which kinds are
+which was not looked at.
+
 ## What the engine does of this
 
 `src/sim/ai.cpp`. In a fight they run to a cell 5 to 10 cells away with a clear line to the player by 40 a second, stand 0.75 s, and so on; every 10 s one in four of them stands for 2.5 s instead. They shoot only standing. Awake are the 8 with most points, and only they can be hit; patrols follow the routes, at 9.7 a second with stops of 2 to 3 s:
