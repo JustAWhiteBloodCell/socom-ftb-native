@@ -56,11 +56,13 @@ parameters is its reloading (36 of 53 name a sound). Scripts of impacts and blas
 
 | Finding | Confidence |
 |---|---|
-| **Steps go by time**: running, a step every 0.30 s whatever the speed (19 steps, the distance between them 6 to 26), crouched as often; crawling every 0.77 to 0.78 s | confirmed, `watch_sound_steps.py` 3 of 3 claims, the fifth mission, the teammate asleep |
+| **Steps go by time**: running, a step every 0.30 s whatever the speed (19 steps, the distance between them 6 to 26), crouched as often; crawling every 0.77 to 0.78 s | confirmed, `watch_sound_steps.py` 4 of 4 claims, the fifth mission, the teammate asleep |
 | A step is the material's sound, often with `.PACK` (of what one carries), sometimes with the sneaking one too; going down to the ground has steps of its own | one-off |
 | While one walks the level's bank plays `~PLANE_DIST` and `~PLANE_BY` now and then, which no script names | one-off |
+| **Landing is the material's jumping sound** (at 10 of its MATL record; `.DIRT_JUMP` on dirt), with `.PACK`, once, as the player comes down from 8, 15, 30 and 60 above the ground; from 3, nothing; the falling sound (at 14) was not heard | confirmed, `watch_sound_steps.py` 4 of 4 claims |
+| From 120 the player comes down with health 0.01 and `.BONE_BRK_1` | one-off |
 
-In the engine a step is heard every 0.30 s of moving, or 0.78 s crawling, and its material's sound alone (ours: without `.PACK` and the sneaking one, and from the first moment of moving).
+In the engine landing on the ground is heard as the material's jumping sound (the falling one before), whatever the height; a step is heard every 0.30 s of moving, or 0.78 s crawling, and its material's sound alone (ours: without `.PACK` and the sneaking one, and from the first moment of moving).
 
 **Banks**: a BANK entry has their number at 10 (up to 4) and names every 28 bytes from 14 on: effects, speech, HUD and the level's (static, 542). Some name no file. The menus' is `UI`, which is
 what is in RAM there (confirmed one-off).

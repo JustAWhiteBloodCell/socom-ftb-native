@@ -779,7 +779,7 @@ void testMissionLists() {
 		}
 	}
 	const auto steps = formats::parseStepSounds(floors);
-	check(steps && steps->size() == 2 && (*steps)[1].run == 101 && (*steps)[1].sneak == 102 && (*steps)[1].crawl == 103 && (*steps)[1].land == 105, "steps");
+	check(steps && steps->size() == 2 && (*steps)[1].run == 101 && (*steps)[1].sneak == 102 && (*steps)[1].crawl == 103 && (*steps)[1].land == 104, "steps; landing is the jumping one");
 	for (std::size_t size = 0; size < floors.size(); ++size) {
 		check(!formats::parseStepSounds(std::span(floors).first(size)), "cut off");
 	}

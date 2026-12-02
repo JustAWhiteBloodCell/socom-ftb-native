@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check how often steps are heard (docs/re/sound-list.md). A sound of a bank is seen as it begins by a watch on reads of its record
+"""Check how often steps are heard, and what landing sounds like (docs/re/sound-list.md). A sound of a bank is seen as it begins by a watch on reads of its record
 of 12 bytes in the bank's block in RAM, the level's bank here; reads less than 0.12 s apart are one step. The player runs, then crawls,
-in the fifth mission, the teammate asleep.
+in the fifth mission, the teammate asleep, and is put above the ground at some heights.
 
 Takes an FTB2 ISO, its extracted files, and the start of the fifth mission.
 """
@@ -12,7 +12,7 @@ import sys
 import time
 
 from psp import launch
-from watch_gameplay_common import Claims, buttons, stick
+from watch_gameplay_common import Claims, buttons, position, stick
 from watch_gameplay_mission import Mission
 
 FOLDER, BANK = "AIRPORT_SP", "SOUNDS/A_P3A.BNK"
@@ -110,12 +110,31 @@ def main(disc, directory, state):
             found = steps(heard, ('.CRAWL_',) if name == "prone" else STEPS)
             gaps = [b[0] - a[0] for a, b in zip(found, found[1:])]
             runs[name] = (stance, gaps, sorted({n for _, names in found for n in names}))
+        drops = {}
+        for height in (3, 8, 30, 60):
+            psp.load(state)
+            stick(psp)
+            psp.run_for(300_000)
+            mission = Mission(psp, directory, FOLDER)
+            mission.set_param(1, ASLEEP, 1)
+            psp.run_for(200_000)
+            x, y, z = position(psp)
+            bank = Bank(psp, directory / BANK)
+            bank.run(500_000)
+            psp.write(mission.player + 0x18, struct.pack("<3f", x, y + height, z))
+            heard = bank.run(2_000_000)
+            bank.off()
+            drops[height] = steps([(t, n) for t, n in heard if not n.startswith("~")], (".",))
+    for height, found in drops.items():
+        print(f"      down from {height}: {[sorted(names) for _, names in found]}")
     for name, (stance, gaps, names) in runs.items():
         print(f"      {name} (stance {stance}): {len(gaps)} gaps, median {statistics.median(gaps) if gaps else 0:.2f} s; {[round(g, 2) for g in gaps]} {names}")
     upright, prone = runs["upright"], runs["prone"]
     claims.check(upright[0] != PRONE and prone[0] == PRONE, "control: the player is upright, then prone")
     claims.check(len(upright[1]) >= 10 and 0.27 <= statistics.median(upright[1]) <= 0.33, "running, a step every 0.3 s")
     claims.check(len(prone[1]) >= 3 and 0.7 <= statistics.median(prone[1]) <= 0.86, "crawling, every 0.78 s, by its own sounds")
+    landed = [height for height, found in drops.items() if len(found) == 1 and any(n.endswith("_JUMP") for n in found[0][1]) and not any(n.startswith(".FALL_") for n in found[0][1])]
+    claims.check(landed == [8, 30, 60] and not drops[3], f"coming down is heard once, as the jumping sound and not the falling one, from {landed}; from 3 nothing")
     return claims.done()
 
 

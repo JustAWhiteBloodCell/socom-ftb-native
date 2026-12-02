@@ -223,7 +223,8 @@ std::expected<std::vector<StepSounds>, Error> parseStepSounds(std::span<const st
 		if (!within(record, kMaterial, bytes.size())) {
 			return std::unexpected(corrupt("a material"));
 		}
-		out.push_back({le32(bytes, record + 4), le32(bytes, record + 8), le32(bytes, record + 12), le32(bytes, record + 20)});
+		// Landing is heard as the jumping one, not the falling one (docs/re/sound-list.md).
+		out.push_back({le32(bytes, record + 4), le32(bytes, record + 8), le32(bytes, record + 12), le32(bytes, record + 16)});
 	}
 	return out;
 }
