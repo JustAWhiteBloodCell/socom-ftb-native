@@ -282,6 +282,9 @@ void scriptWords() {
 		{0x98, 0, {0, 0x00060625, 0, 0x00010001, 0xFFFFFFFF, 0x00010000, 0x00000002}, std::nullopt},
 		{0x7E, 0, {0, 0xFFFFFFFF, 0x6574614D, 0x00000072, 0}, std::nullopt},
 		{0x3C, 2, {1, 0, 0, 0, f(5.0F), 0, 0, 0, 0, 0, 0x5F59454B, 0x00004E4F}, std::nullopt},
+		{0x90, 1, {0, 0, 0, f(0.65F), 0, 0, 0, 0x04040401, 0x00010001, 0xFFFFFFFF, 0, 0x33333333}, std::nullopt},
+		{0x84, 0, {0, 0xFFFF0000, 0xFFFFFFFF, f(3.5F), 0x18009, 3 << 13 | 4, 5 << 13 | 6}, std::nullopt},
+		{0x84, 0, {0, 0x00020001, 0xFFFFFFFF, f(2.0F), 0x20001, 0xABCD}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -299,7 +302,8 @@ void scriptWords() {
 										"\t\t\tparam 7 of self == 4\n\t\t\tgamma in region 0x00001234\n\t\t\talpha in state 0x16\n\t\t\tself sees gamma\n\t\t\tfalse\n",
 										"\t\thold beta\n", "\t\trelease self words 4\n", "\t\tsound beta at this\n",
 										"\t\tstop sound gamma at (1, -2, 0.5) at effect\n", "\t\tsound alpha bits 0x00000800\n", "\t\tparticles {\n",
-										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n"}) {
+										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n", "\t\tanimate beta with [gamma] for 0.65s\n",
+										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
@@ -452,15 +456,15 @@ void missions() {
 	const auto put = [&](const std::string &section, const std::string &record) { named.insert(named.find("\n}\n", named.find("\n" + section + " {")) + 1, record); };
 	put("groups", "\tgroup pens like @0 {\n\t}\n");
 	put("areas", "\tarea yard like @0 {\n\t\tgroups [[pens], [0 pens]]\n\t}\n");
-	put("tasks", "\ttask go like @0 {\n\t\ttype reach\n\t\tareas [yard]\n\t}\n");
-	put("objectives", "\tobjective leave like @1 {\n\t\tneeds [[go], [0 go]]\n\t}\n\tobjective second like leave {\n\t}\n");
+	put("tasks", "\ttask onward like @0 {\n\t\ttype reach\n\t\tareas [yard]\n\t}\n");
+	put("objectives", "\tobjective leave like @1 {\n\t\tneeds [[onward], [0 onward]]\n\t}\n\tobjective second like leave {\n\t}\n");
 	dsl::Messages naming;
 	const auto byName = dsl::compileMsnd(dsl::read("m.mission", named, naming), naming);
 	check(byName && byName->sections[1].size() == 4 && byName->sections[1][2].vectors.at(0x60).inner == std::vector<std::vector<std::uint32_t>>{{1}, {0, 1}} &&
 			  byName->sections[1][3] == byName->sections[1][2] && byName->sections[2][1].vectors.at(0xD8).words == std::vector<std::uint32_t>{1} &&
 			  byName->sections[3][1].vectors.at(0x10).inner == std::vector<std::vector<std::uint32_t>>{{1}, {0, 1}},
 		  "records by name, before and after they are written: " + (naming.all().empty() ? std::string() : naming.all().front().text));
-	for (const auto &[what, from, to] : {std::tuple{"a name that no record has", "needs [[go]", "needs [[gone]"}, std::tuple{"a name twice", "task go like", "task leave like"},
+	for (const auto &[what, from, to] : {std::tuple{"a name that no record has", "needs [[onward]", "needs [[gone]"}, std::tuple{"a name twice", "task onward like", "task leave like"},
 										 std::tuple{"like a name that no record has", "like leave {", "like nobody {"}}) {
 		std::string bad = named;
 		bad.replace(bad.find(from), std::string_view(from).size(), to);

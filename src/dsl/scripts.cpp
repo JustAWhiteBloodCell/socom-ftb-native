@@ -52,6 +52,15 @@ constexpr std::uint32_t kSayWaits = 0x1, kSayAnyhow = 0x4, kSayUsual = 0x20;
 // A text for whoever made the game (7E, docs/re/ui-scripts.md, likely): 0, FFFFFFFF, then the text, ended by a zero and filled up with
 // zeros to a word, and sometimes words of zeros more.
 constexpr std::uint16_t kNote = 0x7E;
+// ANIMATE (90, docs/re/gameplay-script.md): flags 1; in its fourth operand the seconds the script waits, in the eighth the number of
+// actions in the low byte (04040400 above it in most, meaning unknown), the target in the ninth and tenth, 0, then the actions by
+// their names' hashes.
+constexpr std::uint16_t kAnimate = 0x90;
+constexpr std::uint32_t kAnimateUsual = 0x04040400;
+// GOTO (84, docs/re/gameplay-ai.md and gameplay-script.md): 0, the target, a speed, flags, then cells (x << 13 | z), as many as bits 2
+// on of the flags say; with 20000 a route in their stead. 8000 somewhere near the cell, 10000 put there; bit 0 on in all.
+constexpr std::uint16_t kGo = 0x84;
+constexpr std::uint32_t kGoUsual = 0x1, kGoNear = 0x8000, kGoPut = 0x10000, kGoRoute = 0x20000, kCellShift = 13;
 // MESSAGE (3C, docs/re/story.md and ui-hud.md): the box in operand 0 (0 the top, 1 the bottom), the seconds it is seen in 4, and
 // from operand 10 the key of its text in the table, ended by a zero; the others zeros.
 constexpr std::uint16_t kMessage = 0x3C;
@@ -348,6 +357,28 @@ private:
 			const std::size_t room = w.size() - 2 - used;
 			return "note \"" + text + "\"" + (room != 0 ? " room " + std::to_string(room) : "");
 		}
+		case kGo: {
+			if (w.size() < 6 || w[0] != 0 || (w[4] & kGoUsual) == 0) {
+				return std::nullopt;
+			}
+			const auto who = target(w[1], w[2]);
+			const auto speed = shortest(w[3]);
+			const std::uint32_t flags = w[4], count = (flags >> 2) & 0xFF, rest = flags & ~(kGoUsual | 0x3FCu | kGoNear | kGoPut | kGoRoute);
+			if (!who || !speed || ((flags & kGoRoute) != 0 ? count != 0 || w.size() != 6 : count == 0 || w.size() != 5 + count)) {
+				return std::nullopt;
+			}
+			std::string text = "go " + *who;
+			if ((flags & kGoRoute) != 0) {
+				text += " along 0x" + hex(w[5], 8);
+			} else {
+				text += " to [";
+				for (std::size_t i = 5; i < w.size(); ++i) {
+					text += (i == 5 ? "(" : " (") + std::to_string(w[i] >> kCellShift) + ", " + std::to_string(w[i] & ((1u << kCellShift) - 1)) + ")";
+				}
+				text += "]";
+			}
+			return text + " speed " + *speed + ((flags & kGoNear) != 0 ? " near" : "") + ((flags & kGoPut) != 0 ? " put" : "") + (rest != 0 ? " bits 0x" + hex(rest, 8) : "");
+		}
 		case kSay: {
 			const std::uint32_t twice = (w[1] >> 8) & 0xFF;
 			if (w.size() < 6 || w[0] != 0 || w[2] != 0 || (w[1] >> 24) != 0 || ((w[1] >> 16) & 0xFF) != twice || twice % 2 != 0 || twice == 0 || w.size() != 5 + (twice / 2 + 1) / 2 ||
@@ -390,6 +421,20 @@ private:
 	std::optional<std::string> words(const Command &command) const {
 		const auto &w = command.words;
 		const bool plain = command.flags == kStructure && !command.conditions;
+		if (command.number == kAnimate && command.flags == 1 && !command.conditions && w.size() >= 12 && w[0] == 0 && w[1] == 0 && w[2] == 0 && w[4] == 0 && w[5] == 0 && w[6] == 0 &&
+			w[10] == 0 && (w[7] & 0xFF) == w.size() - 11) {
+			const auto who = target(w[8], w[9]);
+			const auto seconds = shortest(w[3]);
+			if (!who || !seconds) {
+				return std::nullopt;
+			}
+			std::string text = "animate " + *who + " with [";
+			for (std::size_t i = 11; i < w.size(); ++i) {
+				text += (i == 11 ? "" : " ") + name(w[i]);
+			}
+			text += "] for " + *seconds + "s";
+			return text + ((w[7] & ~0xFFu) != kAnimateUsual ? " bits 0x" + hex(w[7] & ~0xFFu, 8) : "");
+		}
 		if (const auto ai = aiWords(command)) {
 			return ai;
 		}
@@ -996,6 +1041,69 @@ private:
 			} else {
 				out.push_back({kInState, 0, {0, number(items[3]).value_or(0), who[0], who[1]}, std::nullopt});
 			}
+			return true;
+		}
+		// go WHO to [(X, Z) ...] speed S [near] [put] [bits B], go WHO along ROUTE speed S ...
+		if (items[0].is("go") && items.size() >= 6) {
+			const auto who = target(items[1]);
+			const bool route = items[2].is("along");
+			std::vector<std::uint32_t> places;
+			if (route) {
+				places.push_back(number(items[3]).value_or(0));
+			} else if (items[2].is("to") && items[3].kind == Item::Kind::List) {
+				for (const auto &element : items[3].elements) {
+					for (const Item &cell : element) {
+						if (cell.kind != Item::Kind::Tuple || cell.elements.size() != 2 || cell.elements[0].size() != 1 || cell.elements[1].size() != 1) {
+							messages_.error(cell.place, "a cell: (X, Z)");
+							return true;
+						}
+						places.push_back(number(cell.elements[0][0], 0x7FFFF).value_or(0) << kCellShift | number(cell.elements[1][0], (1u << kCellShift) - 1).value_or(0));
+					}
+				}
+			}
+			if ((!route && (places.empty() || places.size() > 0xFF)) || !items[4].is("speed")) {
+				messages_.error(items[0].place, "go WHO to [(X, Z), ...] speed S, or go WHO along ROUTE speed S");
+				return true;
+			}
+			std::uint32_t flags = kGoUsual | (route ? kGoRoute : static_cast<std::uint32_t>(places.size()) << 2);
+			for (std::size_t word = 6; word < items.size();) {
+				if (items[word].is("near") || items[word].is("put")) {
+					flags |= items[word].is("near") ? kGoNear : kGoPut;
+					++word;
+				} else if (word + 1 < items.size() && items[word].is("bits")) {
+					flags |= number(items[word + 1]).value_or(0) & ~(kGoUsual | 0x3FCu | kGoNear | kGoPut | kGoRoute);
+					word += 2;
+				} else {
+					messages_.error(items[word].place, "then near, put or bits B");
+					return true;
+				}
+			}
+			Command command{kGo, 0, {0, who[0], who[1], real(items[5]).value_or(0), flags}, std::nullopt};
+			command.words.insert(command.words.end(), places.begin(), places.end());
+			out.push_back(std::move(command));
+			return true;
+		}
+		// animate WHO with [ACTIONS] for 0.65s [bits B]
+		if (items[0].is("animate")) {
+			if ((items.size() != 6 && items.size() != 8) || !items[2].is("with") || items[3].kind != Item::Kind::List || !items[4].is("for") || (items.size() == 8 && !items[6].is("bits"))) {
+				messages_.error(items[0].place, "animate WHO with [ACTIONS] for 0.65s");
+				return true;
+			}
+			const auto who = target(items[1]);
+			std::vector<std::uint32_t> actions;
+			for (const auto &element : items[3].elements) {
+				for (const Item &item : element) {
+					actions.push_back(hash(item));
+				}
+			}
+			if (actions.empty() || actions.size() > 0xFF) {
+				messages_.error(items[3].place, "1 to 255 actions");
+				return true;
+			}
+			const std::uint32_t above = items.size() == 8 ? number(items[7]).value_or(0) & ~0xFFu : kAnimateUsual;
+			Command command{kAnimate, 1, {0, 0, 0, seconds(items[5], "s").value_or(0), 0, 0, 0, above | static_cast<std::uint32_t>(actions.size()), who[0], who[1], 0}, std::nullopt};
+			command.words.insert(command.words.end(), actions.begin(), actions.end());
+			out.push_back(std::move(command));
 			return true;
 		}
 		// message "KEY" at top|at bottom|in box N for 5s [room N]
