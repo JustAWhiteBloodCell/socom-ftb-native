@@ -45,6 +45,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | sound | sound, audio, music, voice | src/audio/* src/apps/sounds.* src/apps/mission_sounds.* src/apps/callouts.* src/apps/mission_music.* src/formats/sound* docs/re/sound* tests/sound_* tools/harness/watch_sound* tools/re/check_sound* |
 | multiplayer | multiplayer, network | src/net/* docs/re/net* |
 | overrides | override | src/overrides/* docs/design/overrides.md tests/override* tools/re/check_override* |
+| overrides-iso | iso copy, patched iso | tools/harness/overrides_iso.py tools/harness/watch_overrides_iso.py tools/test_overrides_iso.py |
 | mission-dsl | dsl, decompil, mission language | src/dsl/* src/apps/socom_mission.cpp docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* tools/check_mission_play.py |
 | ftb1 | ftb1, fireteam bravo 1 | docs/re/ftb1* tools/re/check_ftb1* |
 | unused-data | unused data, cut content | docs/re/unused.md tools/re/check_unused* tools/test_unused.py |

@@ -53,7 +53,7 @@ target_link_libraries(socom_dsl PUBLIC socom_options PRIVATE socom_formats)
 add_executable(disc_dsl src/apps/disc_dsl.cpp)
 target_link_libraries(disc_dsl PRIVATE socom_dsl socom_formats socom_cache)
 add_executable(disc_overrides src/apps/disc_overrides.cpp)
-target_link_libraries(disc_overrides PRIVATE socom_overrides socom_formats)
+target_link_libraries(disc_overrides PRIVATE socom_overrides socom_dsl socom_formats)
 
 add_executable(disc_containers src/apps/disc_containers.cpp)
 target_link_libraries(disc_containers PRIVATE socom_formats ZLIB::ZLIB)
