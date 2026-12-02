@@ -75,6 +75,13 @@ constexpr std::uint32_t kOpen = 4, kClose = 5;
 // it. HUD_TIMER (3E, docs/re/gameplay-script.md, read): 0 or 1, a kind, then seconds twice. STATE (9A, docs/re/gameplay-ai.md): 0, a
 // state, the target or two zeros, then words that depend on the state.
 constexpr std::uint16_t kAsk = 0x44, kTimer = 0x3E, kState = 0x9A;
+// OBJECT_MOTION_FROM_TO (19, docs/re/actions.md), in the form doors have, flags 1 and 15 operands: what it turns in the high half
+// of the first (FA what the script runs for) and how in the low (61 from how it is), a quaternion it turns from in 3 to 6, one it
+// turns to in 7 to 10, and in how many seconds in 12. OBJECT_MOTION_SI_SCRIPT (1D, docs/re/scenes.md): the number of parts, then
+// 15 words each, F00000, the track in the high half and the object of the script in the second byte of the second, zeros.
+constexpr std::uint16_t kRotate = 0x19, kTracks = 0x1D;
+constexpr std::uint32_t kRelative = 0x61, kOwnTarget = 0xFA, kPart = 0xF00000;
+constexpr std::size_t kRotateWords = 15, kPartWords = 15;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -294,6 +301,33 @@ private:
 		return std::pair{text, w.size() - first - (*end / 4 + 1)};
 	}
 
+	// An object of the script by its number, by name where it has one of its own, else as object N.
+	std::string objectText(std::uint32_t number) const {
+		const auto named = objectNamed(objects_, number << 16);
+		return named ? name(*named) : "object " + std::to_string(number);
+	}
+
+	// rotate WHAT from (X, Y, Z, W) to (X, Y, Z, W) in 0.2s [relative | mode M]
+	std::optional<std::string> rotated(const Command &command) const {
+		const auto &w = command.words;
+		if (command.number != kRotate || command.flags != 1 || command.conditions || w.size() != kRotateWords || w[1] != 0 || w[2] != 0 || w[11] != 0 || w[13] != 0 ||
+			w[14] != 0) {
+			return std::nullopt;
+		}
+		std::vector<std::string> values;
+		for (const std::size_t i : {3UZ, 4UZ, 5UZ, 6UZ, 7UZ, 8UZ, 9UZ, 10UZ, 12UZ}) {
+			const auto value = shortest(w[i]);
+			if (!value) {
+				return std::nullopt;
+			}
+			values.push_back(*value);
+		}
+		const std::uint32_t what = w[0] >> 16, how = w[0] & 0xFFFF;
+		const std::string target = what == kOwnTarget ? "this" : "object 0x" + hex(what, 4);
+		return "rotate " + target + " from (" + values[0] + ", " + values[1] + ", " + values[2] + ", " + values[3] + ") to (" + values[4] + ", " + values[5] + ", " + values[6] + ", " +
+			   values[7] + ") in " + values[8] + "s" + (how == kRelative ? " relative" : " mode 0x" + hex(how, 4));
+	}
+
 	// with [0x... ...], of words as they are.
 	static std::string with(std::span<const std::uint32_t> words) {
 		std::string out = " with [";
@@ -467,11 +501,28 @@ private:
 			text += "] for " + *seconds + "s";
 			return text + ((w[7] & ~0xFFu) != kAnimateUsual ? " bits 0x" + hex(w[7] & ~0xFFu, 8) : "");
 		}
+		if (const auto turned = rotated(command)) {
+			return turned;
+		}
 		if (const auto ai = aiWords(command)) {
 			return ai;
 		}
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
+		case kTracks: {
+			if (command.flags != 0 || command.conditions || w.empty() || w.size() != 1 + kPartWords * w[0]) {
+				return std::nullopt;
+			}
+			std::string text = "follow tracks [";
+			for (std::size_t part = 0; part < w[0]; ++part) {
+				const auto first = w.begin() + static_cast<std::ptrdiff_t>(1 + kPartWords * part);
+				if (first[0] != kPart || (first[1] & 0xFF) != 0 || std::any_of(first + 2, first + static_cast<std::ptrdiff_t>(kPartWords), [](std::uint32_t x) { return x != 0; })) {
+					return std::nullopt;
+				}
+				text += (part == 0 ? "(" : ", (") + std::to_string(first[1] >> 16) + ", " + objectText((first[1] >> 8) & 0xFF) + ")";
+			}
+			return text + "]";
+		}
 		case kAsk: {
 			const auto named = plain && !w.empty() ? symbolName(w[0]) : std::nullopt;
 			return named ? std::optional("ask " + *named + (w.size() > 1 ? with(std::span(w).subspan(1)) : "")) : std::nullopt;
@@ -1213,6 +1264,63 @@ private:
 				command.words.push_back(word);
 			}
 			command.words.resize(command.words.size() + (end == from + 5 ? number(items[from + 4], 64).value_or(0) : 0), 0);
+			out.push_back(std::move(command));
+			return true;
+		}
+		// rotate WHAT from (X, Y, Z, W) to (X, Y, Z, W) in 0.2s relative|mode M
+		if (items[0].is("rotate") && items.size() >= 8) {
+			const bool other = items[1].is("object");
+			const std::size_t from = other ? 3 : 2;
+			const auto four = [&](const Item &item) {
+				std::array<std::uint32_t, 4> values{};
+				if (item.kind != Item::Kind::Tuple || item.elements.size() != 4) {
+					messages_.error(item.place, "four numbers: (X, Y, Z, W)");
+					return values;
+				}
+				for (std::size_t i = 0; i < 4; ++i) {
+					values[i] = item.elements[i].size() == 1 ? real(item.elements[i][0]).value_or(0) : 0;
+				}
+				return values;
+			};
+			if (items.size() < from + 7 || !items[from].is("from") || !items[from + 2].is("to") || !items[from + 4].is("in") || (!items[1].is("this") && !other)) {
+				messages_.error(items[0].place, "rotate this from (X, Y, Z, W) to (X, Y, Z, W) in 0.2s relative");
+				return true;
+			}
+			const std::uint32_t what = other ? number(items[2], 0xFFFF).value_or(0) : kOwnTarget;
+			const std::uint32_t how = items.size() == from + 7 && items[from + 6].is("relative") ? kRelative
+									  : items.size() == from + 8 && items[from + 6].is("mode")   ? number(items[from + 7], 0xFFFF).value_or(0)
+																							  : (messages_.error(items[0].place, "then relative, or mode M"), 0u);
+			const auto start = four(items[from + 1]), end = four(items[from + 3]);
+			out.push_back({kRotate, 1, {what << 16 | how, 0, 0, start[0], start[1], start[2], start[3], end[0], end[1], end[2], end[3], 0, seconds(items[from + 5], "s").value_or(0), 0, 0},
+						   std::nullopt});
+			return true;
+		}
+		// follow tracks [(TRACK, OBJECT), ...]
+		if (items[0].is("follow") && items.size() == 3 && items[1].is("tracks") && items[2].kind == Item::Kind::List) {
+			Command command{kTracks, 0, {static_cast<std::uint32_t>(items[2].elements.size())}, std::nullopt};
+			for (const auto &element : items[2].elements) {
+				const Item *part = element.size() == 1 ? &element[0] : nullptr;
+				if (part == nullptr || part->kind != Item::Kind::Tuple || part->elements.size() != 2 || part->elements[0].size() != 1 || part->elements[1].empty()) {
+					messages_.error(items[2].place, "follow tracks [(TRACK, OBJECT), ...]");
+					return true;
+				}
+				const auto &object = part->elements[1];
+				std::uint32_t number = 0;
+				if (object.size() == 2 && object[0].is("object")) {
+					number = this->number(object[1], 0xFF).value_or(0);
+				} else {
+					const std::uint32_t symbol = hash(object[0]);
+					const auto found = std::ranges::find(objects_, std::optional(symbol));
+					if (found == objects_.end() || std::ranges::count(objects_, std::optional(symbol)) != 1) {
+						messages_.error(object[0].place, "not one object of the script: say it as object N");
+					}
+					number = static_cast<std::uint32_t>(found - objects_.begin());
+				}
+				std::vector<std::uint32_t> words(kPartWords, 0);
+				words[0] = kPart;
+				words[1] = this->number(part->elements[0][0], 0xFFFF).value_or(0) << 16 | (number & 0xFF) << 8;
+				command.words.insert(command.words.end(), words.begin(), words.end());
+			}
 			out.push_back(std::move(command));
 			return true;
 		}

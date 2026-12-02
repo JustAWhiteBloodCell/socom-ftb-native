@@ -243,6 +243,18 @@ Command particles() {
 	return out;
 }
 
+// OBJECT_MOTION_SI_SCRIPT with two parts: tracks 3 and 4, of objects 1 and 0.
+Command particlesTracks() {
+	Command out{0x1D, 0, {2}, std::nullopt};
+	for (const std::uint32_t second : {3u << 16 | 1u << 8, 4u << 16}) {
+		std::vector<std::uint32_t> part(15, 0);
+		part[0] = 0xF00000;
+		part[1] = second;
+		out.words.insert(out.words.end(), part.begin(), part.end());
+	}
+	return out;
+}
+
 // Commands by their words: variables set and compared, waits, chances, joins, what is shown, calls and stops.
 void scriptWords() {
 	dsl::Zanm made = madeUp();
@@ -298,6 +310,8 @@ void scriptWords() {
 		{0x3E, 2, {1, 2, f(10.0F), f(10.0F)}, std::nullopt},
 		{0x9A, 0, {0, 0x30000, 0x00020001, 0xFFFFFFFF, 0, 0, 0}, std::nullopt},
 		{0x9A, 0, {0, 0x8, 0, 0, 0, 5}, std::nullopt},
+		{0x19, 1, {0x00FA0061, 0, 0, 0, 0, 0, f(1.0F), 0, f(-0.5F), 0, f(0.5F), 0, f(0.2F), 0, 0}, std::nullopt},
+		particlesTracks(),
 	};
 	const auto bytes = dsl::writeZanm(made);
 	const auto base = dsl::readZanm(bytes);
@@ -318,7 +332,8 @@ void scriptWords() {
 										"\t\t\tcolors [(0, 1, 0.5, 0.25, 1), (1, 1, 1, 1, 0)]\n\t\t\tsizes [(0, 2), (1, 3)]\n\t\t}\n", " 0x00000011 0x22220000", "\t\tsay [alpha beta gamma] by beta and wait anyhow\n", "\t\tnote \"Mater\" room 1\n", "\t\tmessage \"KEY_ON\" at bottom for 5s\n", "\t\tanimate beta with [gamma] for 0.65s\n",
 										"\t\tgo self to [(3, 4) (5, 6)] speed 3.5 near put\n", "\t\tgo gamma along 0x0000ABCD speed 2\n", "\t\talign 2\n", "\t\t\tloop forever\n\t\t\tbreak\n",
 										"\t\t\tbegin\n\t\t\tfalse\n\t\t\tend\n", "\t\thide mark \"Mark1\" room 6\n", "\t\tplace object 0x02F9 at (1, 2, 3) form 64\n", "\t\task beta with [0x00000007 0x00000008]\n",
-										"\t\ttimer 2 for 10s with [0x00000001]\n", "\t\tset state 0x00030000 of gamma zeros 3\n", "\t\tset state 0x00000008 of nobody with [0x00000000 0x00000005]\n"}) {
+										"\t\ttimer 2 for 10s with [0x00000001]\n", "\t\tset state 0x00030000 of gamma zeros 3\n", "\t\tset state 0x00000008 of nobody with [0x00000000 0x00000005]\n",
+										"\t\trotate this from (0, 0, 0, 1) to (0, -0.5, 0, 0.5) in 0.2s relative\n", "\t\tfollow tracks [(3, object 1), (4, object 0)]\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
