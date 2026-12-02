@@ -329,6 +329,19 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 			}
 		}
 	}
+	// Where walls leave no room on either side they squeeze past, but not past one who goes the same way ahead of them (ours).
+	const auto walled = [&](float side) {
+		const Vector beside{person.position[0] + side * std::cos(yaw), person.position[1], person.position[2] - side * std::sin(yaw)};
+		const auto clear = ground.clear(beside);
+		const auto under = ground.support(beside[0], beside[2], person.position[1] + rules::kClimb);
+		return clear[0] != 0 || clear[1] != 0 || !under || std::abs(person.position[1] - under->feet) > rules::kClimb;
+	};
+	const bool behind = std::ranges::any_of(state.people, [&](const Person &other) {
+		return &other != &person && other.health > 0 && other.mind.going && between(other.position, to) < rules::kBeside && std::abs(apart(other.yaw, yaw)) < rules::kHalfTurn / 2;
+	});
+	if (walled(rules::kBeside) && walled(-rules::kBeside) && !behind) {
+		person.position = to;
+	}
 }
 
 // From place to place, and stands for a while at each. Who sees one to fight.

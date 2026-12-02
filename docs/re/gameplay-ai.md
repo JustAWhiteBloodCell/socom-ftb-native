@@ -376,7 +376,7 @@ of that map and 26 to 127 elsewhere, presumably the height (`guess`). 136,576 of
 | GOTO (84) has three routines: start, each frame, end. The start answers 0 if there is no path and a pointer if there is one. The command must keep its memory between frames, or it does nothing | confirmed for the answer |
 | There is a path where the cells from here to there are joined by cells with a clearance of 1 or more: right for 700 of 700 goals with the cells read as above; by "not FF" 275 of 400. (359 of 400 with the cells misread, from which an earlier version inferred one more rule) | confirmed |
 | It goes the shortest way over those cells, of eight neighbours and without cutting corners: what was walked and what is left add up to the whole, off by 2.1 percent (median of 12 runs); over all cells that are not FF 11.3 percent | confirmed |
-| In the engine who goes steps aside, to their right first, round who stands in the way (ours; they stopped before) | ours |
+| In the engine who goes steps aside, to their right first, round who stands in the way (ours; they stopped before). Where walls are less than 8 away on both sides there is no room for that, and they go through who stands or comes the other way, but not through one who goes their way ahead of them (ours; how the game has them pass there was not looked at) | ours |
 | The way is dropped when the guard meets a body (state 18), or goes to sleep far from the player | one-off |
 
 ### Doors

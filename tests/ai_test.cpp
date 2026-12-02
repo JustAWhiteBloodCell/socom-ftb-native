@@ -782,6 +782,36 @@ void testRound() {
 	}
 }
 
+// In a passage too narrow to go round, those who meet there get past one another, and who stands there is passed.
+void testNarrow() {
+	std::vector<formats::CollisionPolygon> walls{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	for (const float x : {-6.0f, 6.0f}) {
+		walls.push_back({{{x, 0, -500}, {x, 0, 500}, {x, 200, 500}, {x, 200, -500}}, 12});
+		walls.push_back({{{x, 200, -500}, {x, 200, 500}, {x, 0, 500}, {x, 0, -500}}, 12});
+	}
+	const Ground passage(walls);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	for (const bool comes : {true, false}) {
+		State state = scene(passage, {someone(0, 140, 180), someone(0, 60, 0, comes ? kGuard : kVillager)});
+		state.player.position = {400, 1, 60};
+		const std::array<formats::Regions::Route, 2> routes{{{.points = {{0, 140}, {0, 20}}}, {.points = {{0, 60}, {0, 180}}}}};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		if (comes) {
+			state.people[1].mind.route = 1;
+			state.people[1].mind.point = 1;
+		}
+		float least = 1000, most = -1000;
+		for (int i = 0; i < 60 * 30; ++i) {
+			think(passage, all, arsenal, state, routes);
+			least = std::min(least, state.people[0].position[2]);
+			most = std::max(most, state.people[1].position[2]);
+		}
+		check(least < 30 && (!comes || most > 170), std::string(comes ? "two who meet" : "one who meets another who stands") + " in a narrow passage get past: " + std::to_string(least) + " " + std::to_string(most));
+	}
+}
+
 void testBlows() {
 	const Ground open = flat();
 	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
@@ -1321,6 +1351,7 @@ int main() {
 	testReloading();
 	testDoors();
 	testRound();
+	testNarrow();
 	testBlows();
 	testMate();
 	testFriends();
