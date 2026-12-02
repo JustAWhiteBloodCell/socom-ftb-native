@@ -106,6 +106,14 @@ void testMoved() {
 	check(walk(1, 100).empty(), "not in the air");
 	state.player.grounded = true;
 	check(walk(0, 2) == Names{44}, "landing, once");
+	state.player.grounded = false;
+	(void)walk(0, 1);
+	state.player.grounded = true;
+	state.player.health = 0.5f;
+	const Names hurt = walk(0, 1);
+	check(hurt.size() == 2 && hurt[0] == formats::nameHash(".BONE_BRK_1"), "a landing that hurts is heard as bones");
+	state.player.health = 1;
+	(void)walk(0, 1);
 	state.player.gun.reload = 2;
 	check(walk(0, 1) == Names{51} && walk(0, 5).empty(), "reloading, once");
 	state.player.gun.reload = 1;

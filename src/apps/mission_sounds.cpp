@@ -151,8 +151,9 @@ std::vector<MissionSounds::Sound> MissionSounds::moved(const sim::Ground &ground
 		add(walk(player_, ground, player.position, player.stance), {});
 	}
 	if (player.grounded && !grounded_) {
+		// One that hurts is heard as bones, and not as the material (docs/re/sound-list.md).
 		const formats::StepSounds *steps = under(ground, player.position);
-		add(steps == nullptr ? 0 : steps->land, {});
+		add(known_ && player.health < health_ ? formats::nameHash(".BONE_BRK_1") : steps == nullptr ? 0 : steps->land, {});
 	}
 	grounded_ = player.grounded;
 	if (player.gun.reload > reload_) {
