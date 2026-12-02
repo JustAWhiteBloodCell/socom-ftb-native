@@ -1,0 +1,78 @@
+// Reads every ZANM entry of a disc into the mission language's parts and writes it anew, then the same through source: its
+// scripts decompiled, read back and compiled on it as their base. The bytes must be the disc's both times (R1 of
+// docs/design/mission-dsl.md). Nothing is written to files.
+#include <algorithm>
+#include <cstdio>
+#include <map>
+
+#include "cache/sha256.h"
+#include "dsl/scripts.h"
+#include "formats/zdb.h"
+
+using namespace socom;
+
+int main(int argc, char **argv) {
+	if (argc != 2) {
+		std::fprintf(stderr, "usage: disc_dsl IMAGE\n");
+		return 2;
+	}
+	auto image = disc::openDisc(argv[1]);
+	auto tree = image ? vfs::IsoTree::open(std::move(*image)) : std::unexpected(image.error());
+	if (!tree) {
+		std::fprintf(stderr, "%s\n", tree.error().message.c_str());
+		return 1;
+	}
+	const auto game = vfs::discId(*tree);
+	if (!game) {
+		std::fprintf(stderr, "%s\n", game.error().message.c_str());
+		return 1;
+	}
+	std::map<std::string, int> counts;
+	for (const auto &[key, file] : tree->entries()) {
+		if (!key.ends_with(".zdb")) {
+			continue;
+		}
+		formats::FileSource source(*tree, file);
+		const auto zdb = formats::Zdb::open(source);
+		for (const auto &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {
+			if (entry.typeName() != "ZANM" || entry.dependency) {
+				continue;
+			}
+			++counts["ZANM entries"];
+			const auto data = zdb->load(entry);
+			const auto zanm = data ? dsl::readZanm(*data) : std::unexpected(dsl::ZanmError{data.error().message});
+			if (!zanm) {
+				std::printf("%s %s: %s\n", file.path.c_str(), entry.name.c_str(), zanm.error().what.c_str());
+				++counts["not read"];
+				continue;
+			}
+			counts["scripts"] += static_cast<int>(zanm->scripts.size());
+			if (dsl::writeZanm(*zanm) != *data) {
+				std::printf("%s %s: not written as it was\n", file.path.c_str(), entry.name.c_str());
+				++counts["not the same"];
+				continue;
+			}
+			++counts["the same"];
+			if (zanm->scripts.empty()) {
+				continue;
+			}
+			const std::string folder = file.path.substr(0, file.path.rfind('/'));
+			const dsl::Pin pin{file.path.substr(folder.size() + 1), entry.name, "ZANM", cache::toHex(cache::sha256(*data))};
+			const std::string text = dsl::decompile(*zanm, *game, folder, pin);
+			dsl::Messages messages;
+			const dsl::Mission mission = dsl::read(entry.name + ".mission", text, messages);
+			const auto again = messages.failed() ? std::nullopt : dsl::compile(mission, *zanm, messages);
+			if (!again || dsl::writeZanm(*again) != *data) {
+				std::printf("%s %s: not the same through source%s\n", file.path.c_str(), entry.name.c_str(), messages.all().empty() ? "" : (": " + dsl::describe(messages.all().front(), mission)).c_str());
+				++counts["not the same through source"];
+				continue;
+			}
+			++counts["the same through source"];
+			counts["lines of source"] += static_cast<int>(std::ranges::count(text, '\n'));
+		}
+	}
+	for (const auto &[what, count] : counts) {
+		std::printf("%s: %d\n", what.c_str(), count);
+	}
+	return counts["not read"] + counts["not the same"] + counts["not the same through source"] == 0 ? 0 : 1;
+}

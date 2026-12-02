@@ -13,8 +13,8 @@ constexpr std::string_view kKeywords[]{
 	"active", "and", "area", "at", "base", "call", "called", "card", "carries", "cells", "chance", "civilian", "else", "elseif", "eliminate", "every", "facing",
 	"first", "flags", "form", "from", "game", "ground", "group", "height", "hide", "if", "in", "in_region", "include", "kind", "like", "lineup", "main", "marker",
 	"mission", "mode", "names", "needs", "not", "object", "objective", "of", "on", "one", "op", "or", "out", "pin", "player", "points", "primary", "raw", "reach",
-	"region", "restrain", "script", "secondary", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "task", "teammate", "text", "then",
-	"title", "until", "variable", "wait", "way", "wears", "with", "x",
+	"region", "restrain", "script", "secondary", "sequence", "set", "settings", "show", "size", "socom", "start", "starts", "symbols", "task", "teammate", "text", "then",
+	"title", "until", "variable", "wait", "way", "wears", "while", "with", "x",
 };
 
 // Forms whose words say where a source comes from, and are no names.
@@ -113,7 +113,9 @@ private:
 				continue;
 			}
 			if (items.size() >= 2 && items[0].kind == Item::Kind::Word && std::ranges::contains(kDeclaring, items[0].text)) {
-				if (items[1].kind != Item::Kind::Word) {
+				// script @3: a record of the base, by its number, which declares no name.
+				if (items[0].is("script") && items[1].kind == Item::Kind::Record) {
+				} else if (items[1].kind != Item::Kind::Word) {
 					messages_.error(items[1].place, "'" + items[0].text + "' is followed by the name that it declares");
 				} else {
 					add({items[1].text, formats::nameHash(items[1].text), false, items[0].text, items[1].place});
