@@ -8,6 +8,7 @@
 #include "render/types.h"
 #include "sim/ground.h"
 #include "sim/simulation.h"
+#include "sim/story.h"
 
 namespace socom::apps {
 
@@ -28,6 +29,8 @@ public:
 	// At someone, towards who shot.
 	void hit(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye);
 	void blast(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &eye) { show(weapon, formats::kEffectBlast, 0, at, {0, 1, 0}, eye); }
+	// One that a mission's script sets going, upwards.
+	void source(const sim::Lit &lit);
 
 	void step(float seconds);
 	void clear();

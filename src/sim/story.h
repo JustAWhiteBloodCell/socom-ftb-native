@@ -59,6 +59,15 @@ struct Sounded {
 };
 inline constexpr std::size_t kMostSounded = 32;  // of a step
 
+// A source of particles that a step's scripts set going: the command, by its script, block and place there, and where it is.
+// docs/re/effects.md. Nothing depends on it either.
+struct Lit {
+	std::uint32_t script = 0, block = 0, command = 0;
+	Vector at{};
+	bool operator==(const Lit &) const = default;
+};
+inline constexpr std::size_t kMostLit = 32;  // of a step
+
 // The script of a mission's air strikes, if it has any; whether one can be called to a place; and calls it.
 [[nodiscard]] std::optional<std::uint32_t> strikeOf(const Story &story);
 [[nodiscard]] bool underSky(const Story &story, const Vector &place);
@@ -77,7 +86,7 @@ void begin(const Story &story, State &state);
 [[nodiscard]] bool fits(const Story &story, const State &state);
 
 // Goes on by one step: the scripts, and then the objectives. The state must fit. Without a ground it is not known what the player sees.
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr, std::vector<Sounded> *sounded = nullptr);
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr, std::vector<Sounded> *sounded = nullptr, std::vector<Lit> *lit = nullptr);
 
 enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 [[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);

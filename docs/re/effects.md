@@ -74,6 +74,17 @@ Command 1E, PARTICLE_SOURCE. Operands by their number, in words from 0. Floats i
 Between two keys values are in proportion: the edges and alphas of one at a wall were those of its script in all 24 pictures of it, the edges to 1.5%
 (one-off). 1 is 255, and what is more is cut off. How it is blended is of its texture.
 
+### Sources of missions' own scripts
+
+| Finding | Confidence |
+|---|---|
+| The second byte of operand 2 says where a source is: an object of the script (1204 uses on the disc), FA what the run is for (283), F9 the place of the last call through the binoculars (167), 0 as weapons' have it (4280), where what the script is begun at is the place | read, static: the objects are what the script's other commands name |
+| In the engine's runs of the eighth mission a script fires bursts of three sources at the anti-aircraft gun from 6 s on, every 1 to 8 s, without anyone noticing the player | engine, `disc_story course` and a run by hand |
+| Whether the game shows them there: in 1.8 s, 12 pictures, nothing was seen; a second look ended as the mission failed | one-off, not settled |
+
+In the engine the sources of mission scripts are shown where the byte says, going upwards, for as long as the wait after them; one of a run with no place (0 or FA where the run is for nobody, which is most) is not
+shown (ours). Nothing of the simulation depends on them.
+
 ## Hits on people
 
 Pictures and draws of frames, shots of the suppressed rifle at an enemy's head, torso and legs in the second mission, three shots, scripts not kept (one-off).

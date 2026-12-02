@@ -51,6 +51,12 @@ auto blended(const std::vector<Key> &keys, float at, Value value) {
 }  // namespace
 
 Effects::Effects(assets::Library::Effects about, const formats::Program &program) : about_(std::move(about)) {
+	// Those of the mission's own scripts too, whose textures are wanted from the start.
+	for (const formats::Script &script : program.scripts) {
+		if (std::ranges::any_of(script.blocks, [](const formats::Block &block) { return std::ranges::any_of(block.commands, formats::emits); })) {
+			read(program, script.name, 0);
+		}
+	}
 	for (const formats::WeaponEffect &effect : about_.weapons.effects) {
 		if (effect.sort == formats::kEffectFlash || effect.sort == formats::kEffectSmoke || effect.sort == formats::kEffectImpact || effect.sort == formats::kEffectBlast) {
 			read(program, effect.script, 0);
@@ -166,6 +172,17 @@ void Effects::begin(std::uint32_t script, std::uint32_t block, const Vector &at,
 		if ((block == 0 ? one.starts : one.name == block) && running_.size() < kMostRunning) {
 			running_.push_back({script, i, 0, 0, at, way, depth});
 		}
+	}
+}
+
+void Effects::source(const sim::Lit &lit) {
+	const auto found = scripts_.find(lit.script);
+	if (found == scripts_.end() || lit.block >= found->second.size() || lit.command >= found->second[lit.block].lines.size()) {
+		return;
+	}
+	const Line &line = found->second[lit.block].lines[lit.command];
+	if (line.what == Line::What::Emit) {
+		emit(line.emitter, lit.at, {0, 1, 0}, line.number);
 	}
 }
 

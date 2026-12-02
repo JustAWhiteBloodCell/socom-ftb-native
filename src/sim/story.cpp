@@ -9,6 +9,7 @@
 #include <cmath>
 #include <optional>
 
+#include "formats/effects.h"
 #include "formats/names.h"
 #include "sim/combat.h"
 #include "sim/action.h"
@@ -153,12 +154,15 @@ Placed *placedOf(const Story &story, State &state, std::uint32_t node) {
 
 class MissionMachine final : public script::Machine {
 public:
-	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded)
-		: story_(&story), state_(&state), skipped_(&skipped), ground_(ground), sounded_(sounded) {}
+	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit)
+		: story_(&story), state_(&state), skipped_(&skipped), ground_(ground), sounded_(sounded), lit_(lit) {}
 
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
 		if (command.is(Op::Debug)) {
+			return Done::Yes;
+		}
+		if (formats::emits(command) && light(script, command)) {
 			return Done::Yes;
 		}
 		if (command.is(Op::Sound)) {
@@ -491,6 +495,41 @@ private:
 		if (out.stops) {
 			hush(out.name);
 		}
+	}
+
+	// docs/re/effects.md: where a source of particles is, by the second byte of its third operand: an object of the script, what it runs
+	// for (FA, or 0, as weapons' have it), or the place of the last call through the binoculars (F9). Nothing without a place.
+	bool light(const Script &script, const Command &command) {
+		constexpr std::uint32_t kItself = 0xFA, kCalled = 0xF9;
+		const std::uint32_t object = operand(command, 2) >> 8 & 0xFF;
+		std::optional<Vector> at;
+		const auto there = [&](std::uint32_t node) {
+			if (const auto found = story_->places.find(node); found != story_->places.end()) {
+				at = found->second;
+			} else if (const auto person = std::ranges::find(state_->people, node, &Person::name); node != 0 && person != state_->people.end()) {
+				at = person->position;
+			}
+		};
+		if (object == kCalled) {
+			at = state_->called.place;
+		} else if (object == kItself || object == 0) {
+			if (const auto usable = std::ranges::find(story_->usables, self, &formats::Usable::variable); self != 0 && usable != story_->usables.end()) {
+				there(usable->node);
+			}
+		} else if (object < script.objects.size()) {
+			there(script.objects[object]);
+		}
+		if (!at || lit_ == nullptr || lit_->size() >= kMostLit) {
+			return false;
+		}
+		for (std::uint32_t block = 0; block < script.blocks.size(); ++block) {
+			const auto &commands = script.blocks[block].commands;
+			if (!commands.empty() && &command >= commands.data() && &command < commands.data() + commands.size()) {
+				lit_->push_back({script.name, block, static_cast<std::uint32_t>(&command - commands.data()), *at});
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// docs/re/gameplay-ai.md: puts someone somewhere, gives them a route, or has them go and waits until they are there.
@@ -870,6 +909,7 @@ private:
 	Skipped *skipped_;
 	const Ground *ground_;
 	std::vector<Sounded> *sounded_;
+	std::vector<Lit> *lit_;
 };
 
 // Whether a task of killing means someone.
@@ -1446,9 +1486,9 @@ void note(State &state, const script::Runner &runner) {
 	}
 }
 
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded) {
+void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit) {
 	const script::Runner runner(story.program);
-	MissionMachine machine(story, state, skipped, ground, sounded);
+	MissionMachine machine(story, state, skipped, ground, sounded, lit);
 	state.timer.left = std::max(0.0f, state.timer.left - rules::kStep);
 	state.fade.left = std::max(0.0f, state.fade.left - rules::kStep);
 	if (state.fade.left <= 0 && (!state.fade.comes || state.fade.clears)) {

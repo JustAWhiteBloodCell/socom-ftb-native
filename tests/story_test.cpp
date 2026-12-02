@@ -883,6 +883,37 @@ void testSays() {
 	check(run(cut).heard.empty() && run(made(Op::Say, {0, 0x20220})).heard.empty() && run(made(Op::Say)).heard.empty(), "odd operands");
 }
 
+void testParticles() {
+	constexpr Op kParticles = static_cast<Op>(0x1E);  // PARTICLE_SOURCE
+	// A source at an object of the script, at the place of the last call, or at what the run is for.
+	const auto with = [](std::uint32_t where) {
+		sim::Story story = storyOf();
+		Script &script = story.program.scripts[0];
+		script.objects = {0, 900};
+		script.blocks = {{10, true, made(kParticles, {0, 0, 0x10000 | where << 8 | 5, 0})}};
+		story.places[900] = {1, 2, 3};
+		return story;
+	};
+	const auto lit = [](const sim::Story &story) {
+		sim::State state;
+		sim::Skipped skipped;
+		sim::begin(story, state);
+		state.called.place = {7, 8, 9};
+		std::vector<sim::Lit> out;
+		sim::step(story, state, skipped, nullptr, nullptr, &out);
+		return out;
+	};
+	check(lit(with(1)) == std::vector<sim::Lit>{{1, 0, 0, {1, 2, 3}}}, "at an object");
+	check(lit(with(0xF9)) == std::vector<sim::Lit>{{1, 0, 0, {7, 8, 9}}}, "where the last call was");
+	check(lit(with(0xFA)).empty() && lit(with(2)).empty(), "nothing without a place");
+	sim::State state;
+	sim::Skipped skipped;
+	const sim::Story story = with(1);
+	sim::begin(story, state);
+	sim::step(story, state, skipped);
+	check(state.scripts.threads.empty(), "and the script goes on all the same");
+}
+
 void testStrikes() {
 	constexpr std::uint32_t kGunship = 0x6DD5113E, kBombs = 0x0332B307;
 	const auto fire = [](float x, float z, std::uint32_t symbol = 5) { return made(Op::Fire, {symbol << 16 | 1, 0xF9, 0, 0, bits(x), 0, bits(z), 0x80000000}); };
@@ -1423,6 +1454,7 @@ int main() {
 	testEarning();
 	testCharacters();
 	testSays();
+	testParticles();
 	testStrikes();
 	testScenes();
 	testPlaced();

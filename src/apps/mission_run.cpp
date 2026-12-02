@@ -382,6 +382,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	};
 	// What the step's shots and blasts look like, and what else goes off, as it was before the step.
 	std::vector<sim::Thrown> flying;
+	std::vector<sim::Lit> lit;  // of the step, for the effects
 	const auto show = [&] {
 		const sim::Vector eye = sim::eyeOf(state.player, height);
 		for (const sim::Shot &shot : state.shots) {
@@ -421,6 +422,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			if (one.sort < arsenal.grenades.size() && (arsenal.grenades[one.sort].dazzles || arsenal.grenades[one.sort].gas || arsenal.grenades[one.sort].smoke || arsenal.grenades[one.sort].knocks)) {
 				effects->blast(arsenal.grenades[one.sort].name, one.position, eye);
 			}
+		}
+		for (const sim::Lit &one : lit) {
+			effects->source(one);
 		}
 		flying = state.thrown;
 		effects->step(sim::rules::kStep);
@@ -549,7 +553,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
 			sim::hide(hiding, ways, state, sim::rules::kStep);
 		}
-		sim::step(story, state, skipped, &ground, &asked);
+		lit.clear();
+		sim::step(story, state, skipped, &ground, &asked, &lit);
 		if (passed) {
 			state.player = kept;
 		}
