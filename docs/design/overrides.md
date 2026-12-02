@@ -173,6 +173,12 @@ The engine also needs the way there: a tool that copies an entry from your disc 
 
 **Recommended: A now, B when the language writes its first changed mission**, as a harness tool. The design costs nothing for it: the overlay's archives are complete files. Copies stay below `.harness/`.
 
+**Built: B.** `disc_overrides IMAGE [OPTIONS] --compose DIR` writes each file of the disc that the overrides change, whole as the overlay serves it, and one line for each: its place and size on the disc, its size now, and its path. A file the disc does not have, a removed file, or a refused set fails it. `tools/harness/overrides_iso.py IMAGE OUT [OPTIONS]` writes a copy of the ISO with those files at the disc's places, each filled up with zeros to the size the disc has for it. A larger file refuses the copy before anything is written (C is not done), and the directory's sizes are left as they were. ISO only. OUT must be outside a git work tree or below `.harness/`.
+
+R4, confirmed: `tools/harness/watch_overrides_iso.py IMAGE` decompiles the first mission's insertion script and compiles it twice: as it is, and with the player's start moved 20 to the side. It makes an ISO copy of each, then starts the game on the disc and on both copies, from ui-campaign.ppst through the menus to the mission. The unchanged copy begins the player where the disc does, (-279.2, -23.92, 0.5); the moved one begins them at -259.2. The unchanged compiled ZDB is the disc's size (239,552 bytes) but laid out differently in 229,057 bytes, and the game played it. Open question 1 (padding) is still open: both ZDBs were exactly the disc's size, so no zeros were added.
+
+A note for runs: lobby-at4.ppst already holds the disc's insertion ZDB in memory, so a copy changes nothing from that state. A lobby walked to from the campaign map does not hold it, so the run starts there (one-off).
+
 ## 9. Steps, after approval
 
 Each ends with tests on made-up data and the gate.
@@ -183,7 +189,7 @@ Each ends with tests on made-up data and the gate.
 4. Fingerprint in saved states. *shared `sim/save.*`: one field and a version, with the engine session*
 5. ZDB directories, and parsing at the start. *overrides; needs 1 to 3*
 6. Tables as directories: LOCZ, MINl, VALV. *overrides; before texts in the language.* ZAR after the sound session has found how sounds are named.
-7. Optional: ISO copy for PPSSPP. *tooling*
+7. Optional: ISO copy for PPSSPP. *tooling* Built: B, and R4 on the first mission (section 8). *overrides-iso*
 
 Open questions that need code or the game, so not answered here: (1) whether the game accepts a ZDB that ends in padding; (2) whether sounds are named by number; (3) where sectors come from;
 (4) what DEP_ size and word 44 are.
