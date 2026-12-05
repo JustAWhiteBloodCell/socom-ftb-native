@@ -890,7 +890,17 @@ void settings() {
 
 }  // namespace
 
+// A minus after a word and a space is a sign; against the word, as in a disc's name, it is not.
+void minus() {
+	dsl::Messages messages;
+	const auto mission = dsl::read("m.mission", "game UCUS-98645\nvalue -1\n", messages);
+	check(mission.forms.size() == 2 && mission.forms[0].items.size() == 4 && mission.forms[0].items[2].is("-") && mission.forms[0].items[3].text == "98645" &&
+			  mission.forms[1].items.size() == 2 && mission.forms[1].items[1].text == "-1",
+		  "a disc's name keeps its minus, and a value after a word is negative");
+}
+
 int main() {
+	minus();
 	settings();
 	characters();
 	universe();

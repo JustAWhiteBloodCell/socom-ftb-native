@@ -6,7 +6,8 @@ without it) into a directory of its own, the player's start is moved 20 to the s
 (`place player at (X, Y, Z)`), and `socom_mission play` compiles it and plays it without a window. The player
 must stand where the disc has them when the source is played unchanged, and 20 to the side when it is moved. Then the
 mission grows: a task like its first and an objective like its first that needs it by its name, in the source of its MSNd, which
-must play too; and a new script, like the one that places the player, places them 40 to the side in its stead. Last, a
+must play too; and a new script, like the one that places the player, places them 40 to the side in its stead, called by it
+where it placed them, from a block that runs when it is called (mode 0x102), as the game wants (docs/re/story.md). Last, a
 group like the first and an area of it alone, with people: there must be more of them than the disc has. And a map like
 the first, in the source of its AIMm, which must play. BUILD is the
 directory of the programs, build/release without it; nothing is written but below a temporary directory.
@@ -91,7 +92,7 @@ def main():
         mapped = maps[0].with_name("mapped.mission")
         mapped.write_text(maps[0].read_text() + "\nmap like @0 {\n}\n")
 
-        # The script that places the player, as a new one of its own: the old one places them no more.
+        # The script that places the player, as a new one of its own that it calls where it placed them.
         script = text.rfind("\nscript @", 0, found.start(1)) + 1
         script_end = text.find("\n}\n", script) + 3
         old = text[script:script_end]
@@ -103,7 +104,12 @@ def main():
         far = repr(struct.unpack("<f", struct.pack("<f", float(x) + 2 * MOVED))[0])
         new = old.replace(f"script @{number} {{", f"script grown_start like @{number} {{", 1).replace(place, place.replace(f"({x},", f"({far},", 1), 1)
         new = new[:new.index("]", new.index("\tsymbols ["))] + " grown_start" + new[new.index("]", new.index("\tsymbols [")):]
-        scripted = text[:script] + old.replace(place, "", 1) + text[script_end:]
+        header = new.rfind("\tsequence ", 0, new.index("place player at"))
+        new = new[:header] + re.sub(r"mode 0x[0-9A-F]+", "mode 0x102", new[header:new.index("\n", header)], count=1) + new[new.index("\n", header):]
+        indent = place[:len(place) - len(place.lstrip("\t"))]
+        old_calling = old.replace(place, indent + "call grown_start\n", 1)
+        old_calling = old_calling[:old_calling.index("]", old_calling.index("\tsymbols ["))] + " grown_start" + old_calling[old_calling.index("]", old_calling.index("\tsymbols [")):]
+        scripted = text[:script] + old_calling + text[script_end:]
         scripted = scripted[:scripted.index("]", scripted.index("\nsymbols ["))] + " grown_start" + scripted[scripted.index("]", scripted.index("\nsymbols [")):]
         newscript = path.with_name("script.mission")
         newscript.write_text(scripted + "\n" + new)

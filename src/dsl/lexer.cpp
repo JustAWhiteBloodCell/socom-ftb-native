@@ -48,7 +48,7 @@ public:
 					++column_;
 					token.text += '.' + take([](char x) { return letter(x) || digit(x); });
 				}
-			} else if (digit(c) || (c == '-' && at_ + 1 < source_.size() && digit(source_[at_ + 1]) && numberMayFollow(out))) {
+			} else if (digit(c) || (c == '-' && at_ + 1 < source_.size() && digit(source_[at_ + 1]) && numberMayFollow(out) && !joined(out))) {
 				token.kind = Token::Kind::Number;
 				token.text = std::string(1, c);
 				++at_;
@@ -84,6 +84,11 @@ public:
 	}
 
 private:
+	// A minus against the word before it, with no space, is no sign: it joins them, as the disc's name UCUS-98645 is written.
+	bool joined(const std::vector<Token> &before) const {
+		return !before.empty() && before.back().kind == Token::Kind::Word && at_ > 0 && source_[at_ - 1] != ' ' && source_[at_ - 1] != '\t';
+	}
+
 	// A minus is a sign where a value is expected: after a word or a symbol other than a closing one, and not after a number. The language
 	// has no minus between values (value -1).
 	static bool numberMayFollow(const std::vector<Token> &before) {
