@@ -60,8 +60,8 @@ dsl::Zanm madeUp() {
 	first.record.resize(0x70);
 	put(first.record, 4, 2);
 	first.symbols = {1, 2, 3};
-	first.lists.resize(6);  // after three symbols of two bytes
-	first.places[0x48] = 6;
+	first.lists.resize(10);  // after three symbols of two bytes and two of zeros, so that the list is at a multiple of 4
+	first.places[0x48] = 8;
 	dsl::Block block;
 	block.head[1] = 0x102;
 	block.commands = {
@@ -156,9 +156,16 @@ void throughSource() {
 	dsl::Messages growing;
 	const auto more = dsl::compile(dsl::read("made.mission", grown, growing), base, growing);
 	const auto moreBack = more ? dsl::readZanm(dsl::writeZanm(*more)) : std::unexpected(dsl::ZanmError{"not compiled"});
-	check(moreBack && moreBack->scripts.size() == 3 && moreBack->scripts[2].symbols.size() == 4 && moreBack->scripts[2].lists == base.scripts[0].lists &&
-			  std::to_integer<int>(moreBack->scripts[2].record[0]) == 3 && moreBack->scripts[2].places.at(0x48) == base.scripts[0].places.at(0x48) + 2 &&
-			  moreBack->scripts[0].blocks == base.scripts[0].blocks && moreBack->scripts[0].lists == base.scripts[0].lists && moreBack->scripts[0].places == base.scripts[0].places &&
+	// Four symbols end where three and their two bytes of zeros did: the list stays at 8, and the code at a multiple of 16.
+	const auto codeAt = [](const dsl::Script &script) {
+		return static_cast<std::uint32_t>(script.record[0x60]) | static_cast<std::uint32_t>(script.record[0x61]) << 8 | static_cast<std::uint32_t>(script.record[0x62]) << 16 |
+			   static_cast<std::uint32_t>(script.record[0x63]) << 24;
+	};
+	check(moreBack && moreBack->scripts.size() == 3 && moreBack->scripts[2].symbols.size() == 4 &&
+			  std::equal(base.scripts[0].lists.begin() + 2, base.scripts[0].lists.end(), moreBack->scripts[2].lists.begin()) && codeAt(moreBack->scripts[2]) % 16 == 0 &&
+			  std::to_integer<int>(moreBack->scripts[2].record[0]) == 3 && moreBack->scripts[2].places.at(0x48) == base.scripts[0].places.at(0x48) &&
+			  moreBack->scripts[0].blocks == base.scripts[0].blocks && std::equal(base.scripts[0].lists.begin(), base.scripts[0].lists.begin() + 10, moreBack->scripts[0].lists.begin()) &&
+			  moreBack->scripts[0].places == base.scripts[0].places && codeAt(moreBack->scripts[0]) % 16 == 0 &&
 			  moreBack->scripts[2].blocks.size() == 1,
 		  "a new script like another, named by its own symbol: " + (growing.all().empty() ? std::string() : growing.all().front().text));
 	// A call that the base did not make gets a link, so that the game knows it: one more in the caller's table, after its lists.
@@ -207,9 +214,9 @@ void places() {
 	dsl::Script &script = made.scripts[0];
 	script.symbols = {1, 2, 5};
 	script.lists.assign(24, std::byte{0});
-	script.places[0x44] = 6;
+	script.places[0x44] = 8;
 	script.record[0x3A] = std::byte{3};
-	script.lists[1] = std::byte{2};  // object 0: player; objects 1 and 2: the first symbol
+	script.lists[3] = std::byte{2};  // object 0 (after two zeros): player; objects 1 and 2: the first symbol
 	const auto f = [](float value) { return std::bit_cast<std::uint32_t>(value); };
 	script.blocks[1].commands = {
 		{0x15, 2, {0x00000001, f(1.5F), f(-2.0F), f(0.25F)}, std::nullopt},

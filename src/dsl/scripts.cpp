@@ -213,7 +213,9 @@ std::optional<std::string> link(Script &script, const std::set<std::uint32_t> &w
 		one[0] = static_cast<std::byte>(symbol);
 		links.insert(links.end(), one.begin(), one.end());
 	}
-	// The table goes after the lists as they were; what was there before stays, and nothing points into it.
+	// The table goes after the lists as they were, at a multiple of 4 as all lists are; what was there before stays, and nothing points
+	// into it.
+	script.lists.resize(script.lists.size() + (4 - (symbols + script.lists.size()) % 4) % 4, std::byte{0});
 	script.places[kLinksAt] = static_cast<std::uint32_t>(symbols + script.lists.size());
 	script.lists.insert(script.lists.end(), links.begin(), links.end());
 	script.record[kLinkCount] = static_cast<std::byte>(count + missing.size());
@@ -1162,11 +1164,17 @@ private:
 					}
 					script.symbols.push_back(found->second);
 				}
-				// Its lists follow its symbols: with more or fewer, they move by two bytes each.
-				const auto moved = 2 * (static_cast<std::int64_t>(own.size()) - static_cast<std::int64_t>(symbolCount));
-				for (auto &[field, offset] : script.places) {
-					if (offset >= 2 * symbolCount) {
-						offset = static_cast<std::uint32_t>(static_cast<std::int64_t>(offset) + moved);
+				// Its lists follow its symbols, at a multiple of 4 as on all of the disc, the two bytes between when the symbols are odd
+				// being zeros: with more or fewer symbols they move by as much as that place does.
+				const std::size_t oldEnd = 2 * symbolCount, newEnd = 2 * own.size(), oldStart = (oldEnd + 3) / 4 * 4, newStart = (newEnd + 3) / 4 * 4;
+				if (oldEnd != newEnd && script.lists.size() >= oldStart - oldEnd) {
+					script.lists.erase(script.lists.begin(), script.lists.begin() + static_cast<std::ptrdiff_t>(oldStart - oldEnd));
+					script.lists.insert(script.lists.begin(), newStart - newEnd, std::byte{0});
+					const auto moved = static_cast<std::int64_t>(newStart) - static_cast<std::int64_t>(oldStart);
+					for (auto &[field, offset] : script.places) {
+						if (offset >= oldStart) {
+							offset = static_cast<std::uint32_t>(static_cast<std::int64_t>(offset) + moved);
+						}
 					}
 				}
 				objects_ = objectsOf(script, own.size(), own);

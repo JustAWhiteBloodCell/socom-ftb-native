@@ -312,12 +312,26 @@ int main(int argc, char **argv) {
 			dsl::Messages told;
 			const auto more = dsl::compile(dsl::read(entry.name + ".mission", grown, told), *zanm, told);
 			std::optional<formats::Program> after;
+			bool aligned = true;
 			if (more) {
-				if (auto parsed = formats::parseProgram(dsl::writeZanm(*more))) {
+				const auto bytes = dsl::writeZanm(*more);
+				if (auto parsed = formats::parseProgram(bytes)) {
 					after = std::move(*parsed);
 				}
+				// As on the disc: code at a multiple of 16, lists at one of 4.
+				const auto word = [&](std::size_t at) {
+					return static_cast<std::uint32_t>(bytes[at]) | static_cast<std::uint32_t>(bytes[at + 1]) << 8 | static_cast<std::uint32_t>(bytes[at + 2]) << 16 |
+						   static_cast<std::uint32_t>(bytes[at + 3]) << 24;
+				};
+				const std::size_t shift = word(4) == 0x18 ? 4 : 0;
+				for (std::size_t list = word(64 + shift); list < word(68 + shift); list += 4) {
+					const std::size_t record = word(list);
+					aligned = aligned && (word(record + 0x60) % 16 == 0) && std::ranges::all_of(std::array{0x44, 0x48, 0x50, 0x54, 0x58}, [&](int field) {
+								  return word(record + static_cast<std::size_t>(field)) % 4 == 0;
+							  });
+				}
 			}
-			if (after && after->scripts.size() == before->scripts.size() + 1 && after->scripts.back().name == formats::nameHash("grown_one") &&
+			if (after && aligned && after->scripts.size() == before->scripts.size() + 1 && after->scripts.back().name == formats::nameHash("grown_one") &&
 				after->scripts.back().blocks.size() == before->scripts.front().blocks.size() && after->scripts.front().name == before->scripts.front().name) {
 				++counts["ZANM grown, as the engine reads it"];
 			} else {

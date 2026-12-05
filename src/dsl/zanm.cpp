@@ -271,6 +271,8 @@ std::expected<Script, ZanmError> readScript(const In &in, std::size_t at, std::s
 	return out;
 }
 
+constexpr std::size_t kCodeAlignment = 16;
+
 std::size_t writeScript(const Script &script, Out &out) {
 	const std::size_t at = out.size();
 	out.add(script.record);
@@ -279,6 +281,10 @@ std::size_t writeScript(const Script &script, Out &out) {
 		out.half(symbol);
 	}
 	out.add(script.lists);
+	// Code begins at a multiple of 16, as all of the disc's do: lists that grew or moved are filled up with zeros.
+	while (script.coded && out.size() % kCodeAlignment != 0) {
+		out.add(std::vector<std::byte>{std::byte{0}});
+	}
 	const std::size_t code = out.size();
 	for (const Block &block : script.blocks) {
 		const std::size_t start = out.size();
