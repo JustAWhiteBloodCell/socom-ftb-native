@@ -94,6 +94,18 @@ constexpr std::size_t kLinkCount = 0x3F, kLink = 12;
 // byte, the one at; a float in 2 for what is fired; 3 not read; 7 to 9 an offset from the target, or the way it is fired.
 constexpr std::uint16_t kBlur = 0x24, kFire = 0x40;
 constexpr std::uint32_t kFirePlus = 0x1, kFireAroundSelf = 0x2;
+// LIGHT (23, docs/re/effects.md, read in the game's handler): 16 operands, then its keys of reach (3 floats: a time and two values)
+// and of color (8 floats), each list's count in the low half of operand 12 and 15 and its place, in bytes from the command, in the high
+// half; reach first, to the end. The writer works out the counts and places.
+constexpr std::uint16_t kLight = 0x23;
+constexpr std::size_t kLightFixed = 16, kReachKey = 3, kColorKey = 8, kReachAt = 12, kColorKeysAt = 15;
+// ai::MOVE (8C), ai::SETANIMSTATE (96), ai::EVENT (80) (docs/re/gameplay-ai.md, read in the game's handlers): operand 0 is which of
+// the characters of the script's object. MOVE: a place in 1 to 3 in the frame of the object in 8, how far short of it in 7, the way in
+// the low four bits of 9 (1 the only one read) and 40 to keep the character's height; 4 to 6 not read in way 1. SETANIMSTATE: the
+// state in 1, whom in 2 and 3 (FFFF0000 operand 0's character, else a symbol with 1), 3 FFFFFFFF. EVENT: a place in 1 to 3, in the
+// frame of the object in 6 with flag 80000, how far in 4 (20000) and how long in 5 (40000); its kind in the low 15 bits of 7.
+constexpr std::uint16_t kMove = 0x8C, kAnimation = 0x96, kEvent = 0x80;
+constexpr std::uint32_t kMoveWay = 0x1, kMoveLevel = 0x40, kEventReach = 0x20000, kEventLong = 0x40000, kEventOfObject = 0x80000;
 // SOUND (docs/re/sound-list.md, likely): its flags, the symbol of the sound, two zeros, the object for flag 2 (FA the script's own),
 // and the place for flag 4; 80 begins it, 100 ends it, 8 is where the effect is. Other flags are not known.
 constexpr std::uint16_t kSound = 0x21;
@@ -413,6 +425,51 @@ private:
 		return out + "]";
 	}
 
+	// The parts of a LIGHT: its fixed words with the counts and places of its keys as zeros, and the keys as floats; or nothing.
+	struct Light {
+		std::vector<std::uint32_t> words;
+		std::vector<std::vector<std::string>> reach, colors;
+	};
+	static std::optional<Light> light(const Command &command) {
+		const auto &w = command.words;
+		if (command.number != kLight || command.flags != kStructure || command.conditions || w.size() < kLightFixed) {
+			return std::nullopt;
+		}
+		Light out;
+		std::size_t at = kLightFixed;
+		for (const auto &[operand, each, into] : {std::tuple{kReachAt, kReachKey, &out.reach}, std::tuple{kColorKeysAt, kColorKey, &out.colors}}) {
+			const std::size_t count = w[operand] & 0xFFFF, place = w[operand] >> 16;
+			if (count == 0) {
+				if (w[operand] != 0) {
+					return std::nullopt;
+				}
+				continue;
+			}
+			// Its place counts the command's own word.
+			if (place != 4 * (at + 1) || at + each * count > w.size()) {
+				return std::nullopt;
+			}
+			for (std::size_t key = 0; key < count; ++key) {
+				std::vector<std::string> values;
+				for (std::size_t i = 0; i < each; ++i) {
+					const auto value = shortest(w[at + each * key + i]);
+					if (!value) {
+						return std::nullopt;
+					}
+					values.push_back(*value);
+				}
+				into->push_back(std::move(values));
+			}
+			at += each * count;
+		}
+		if (at != w.size()) {
+			return std::nullopt;
+		}
+		out.words.assign(w.begin(), w.begin() + static_cast<std::ptrdiff_t>(kLightFixed));
+		out.words[kReachAt] = out.words[kColorKeysAt] = 0;
+		return out;
+	}
+
 	// A target of two words, as its name or self.
 	std::optional<std::string> target(std::uint32_t first, std::uint32_t second) const {
 		if (second != kFound) {
@@ -532,6 +589,51 @@ private:
 				text += " bits 0x" + hex(rest, 8);
 			}
 			return text + (w[3] != 0 ? with(std::span(w).subspan(3, 1)) : "");
+		}
+		case kMove: {
+			std::array<std::optional<std::string>, 4> f{shortest(w.size() == 10 ? w[1] : 0), shortest(w.size() == 10 ? w[2] : 0), shortest(w.size() == 10 ? w[3] : 0),
+														shortest(w.size() == 10 ? w[7] : 0)};
+			if (w.size() != 10 || (w[9] & 0xF) != kMoveWay || std::ranges::any_of(f, [](const auto &x) { return !x.has_value(); })) {
+				return std::nullopt;
+			}
+			std::string text = "move character " + std::to_string(w[0]) + " to (" + *f[0] + ", " + *f[1] + ", " + *f[2] + ") of " + (w[8] == kOwnTarget ? std::string("this") : "object " + std::to_string(w[8])) +
+							   " short " + *f[3] + ((w[9] & kMoveLevel) != 0 ? " level" : "");
+			if (const std::uint32_t rest = w[9] & ~(0xFu | kMoveLevel); rest != 0) {
+				text += " bits 0x" + hex(rest, 8);
+			}
+			return text + (w[4] != 0 || w[5] != 0 || w[6] != 0 ? with(std::span(w).subspan(4, 3)) : "");
+		}
+		case kAnimation: {
+			if (w.size() != 4 || w[3] != 0xFFFFFFFF) {
+				return std::nullopt;
+			}
+			const auto who = w[2] == kSelf ? std::optional("character " + std::to_string(w[0])) : w[0] == 0 ? target(w[2], w[3]) : std::nullopt;
+			return who ? std::optional("set animation " + std::to_string(w[1]) + " of " + *who) : std::nullopt;
+		}
+		case kEvent: {
+			if (w.size() != 8) {
+				return std::nullopt;
+			}
+			const std::uint32_t flags = w[7];
+			std::array<std::optional<std::string>, 5> f{shortest(w[1]), shortest(w[2]), shortest(w[3]), shortest(w[4]), shortest(w[5])};
+			if (std::ranges::any_of(f, [](const auto &x) { return !x.has_value(); }) || ((flags & kEventReach) == 0 && w[4] != 0) || ((flags & kEventLong) == 0 && w[5] != 0) ||
+				((flags & kEventOfObject) == 0 && w[6] != 0)) {
+				return std::nullopt;
+			}
+			std::string text = "event " + std::to_string(flags & 0x7FFF) + " at (" + *f[0] + ", " + *f[1] + ", " + *f[2] + ")";
+			if ((flags & kEventOfObject) != 0) {
+				text += " of " + (w[6] == kOwnTarget ? std::string("this") : "object " + std::to_string(w[6]));
+			}
+			if ((flags & kEventReach) != 0) {
+				text += " reach " + *f[3];
+			}
+			if ((flags & kEventLong) != 0) {
+				text += " for " + *f[4] + "s";
+			}
+			if (const std::uint32_t rest = flags & ~(0x7FFFu | kEventReach | kEventLong | kEventOfObject); rest != 0) {
+				text += " bits 0x" + hex(rest, 8);
+			}
+			return text + (w[0] != 0 ? " by character " + std::to_string(w[0]) : "");
 		}
 		case kSay: {
 			const std::uint32_t twice = (w[1] >> 8) & 0xFF;
@@ -854,6 +956,28 @@ private:
 				const bool until = command.number == kWaitUntil && command.flags == kStructure && w.size() == 2 && (w[0] & 0xFFFF00FF) == 0 && w[1] == 0;
 				line(depth, (until ? "wait until every " + std::to_string((w[0] >> 8) & 0xFF) + "f" : op(command)) + " {");
 				conditions(depth + 1, command);
+				line(depth, "}");
+			} else if (const auto lit = light(command)) {
+				line(depth, "light {");
+				std::string fixed = "words [";
+				for (std::size_t i = 0; i < lit->words.size(); ++i) {
+					fixed += (i == 0 ? "0x" : i % 8 == 0 ? "\n" + std::string(static_cast<std::size_t>(depth + 2), '\t') + "0x" : " 0x") + hex(lit->words[i], 8);
+				}
+				line(depth + 1, fixed + "]");
+				for (const auto &[what, list] : {std::pair{"reach", &lit->reach}, std::pair{"colors", &lit->colors}}) {
+					if (list->empty()) {
+						continue;
+					}
+					std::string text = std::string(what) + " [";
+					for (std::size_t i = 0; i < list->size(); ++i) {
+						text += (i == 0 ? "(" : ", (");
+						for (std::size_t k = 0; k < (*list)[i].size(); ++k) {
+							text += (k == 0 ? "" : ", ") + (*list)[i][k];
+						}
+						text += ")";
+					}
+					line(depth + 1, text + "]");
+				}
 				line(depth, "}");
 			} else if (const auto parts = particles(command)) {
 				line(depth, "particles {");
@@ -1440,6 +1564,81 @@ private:
 			out.push_back(std::move(command));
 			return true;
 		}
+		// move character N to (X, Y, Z) of this|object N short D [level] [bits B] [with [W W W]]
+		if (items[0].is("move") && items.size() >= 9) {
+			std::size_t end = items.size();
+			const auto more = withWords(items, end);
+			std::vector<std::uint32_t> w(10, 0);
+			const bool objectNumber = items[6].is("object");
+			const std::size_t next = objectNumber ? 9 : 8;
+			if (!items[1].is("character") || !items[3].is("to") || items[4].kind != Item::Kind::Tuple || items[4].elements.size() != 3 || !items[5].is("of") ||
+				(!objectNumber && !items[6].is("this")) || end < next + 1 || !items[next - 1].is("short") || (more.size() != 0 && more.size() != 3)) {
+				messages_.error(items[0].place, "move character N to (X, Y, Z) of this short D");
+				return true;
+			}
+			w[0] = number(items[2]).value_or(0);
+			for (std::size_t i = 0; i < 3; ++i) {
+				w[1 + i] = items[4].elements[i].size() == 1 ? real(items[4].elements[i][0]).value_or(0) : 0;
+			}
+			w[8] = objectNumber ? number(items[7]).value_or(0) : kOwnTarget;
+			w[7] = real(items[next]).value_or(0);
+			w[9] = kMoveWay;
+			for (std::size_t word = next + 1; word < end;) {
+				if (items[word].is("level")) {
+					w[9] |= kMoveLevel;
+					++word;
+				} else if (word + 1 < end && items[word].is("bits")) {
+					w[9] |= number(items[word + 1]).value_or(0) & ~(0xFu | kMoveLevel);
+					word += 2;
+				} else {
+					messages_.error(items[word].place, "then level, bits B, or with [W W W]");
+					return true;
+				}
+			}
+			for (std::size_t i = 0; i < more.size(); ++i) {
+				w[4 + i] = more[i];
+			}
+			out.push_back({kMove, 0, w, std::nullopt});
+			return true;
+		}
+		// event KIND at (X, Y, Z) [of this|object N] [reach R] [for Ds] [bits B] [by character N]
+		if (items[0].is("event") && items.size() >= 4 && items[2].is("at") && items[3].kind == Item::Kind::Tuple && items[3].elements.size() == 3) {
+			std::vector<std::uint32_t> w(8, 0);
+			w[7] = number(items[1], 0x7FFF).value_or(0);
+			for (std::size_t i = 0; i < 3; ++i) {
+				w[1 + i] = items[3].elements[i].size() == 1 ? real(items[3].elements[i][0]).value_or(0) : 0;
+			}
+			for (std::size_t word = 4; word < items.size();) {
+				if (word + 1 < items.size() && items[word].is("of") && items[word + 1].is("this")) {
+					w[7] |= kEventOfObject;
+					w[6] = kOwnTarget;
+					word += 2;
+				} else if (word + 2 < items.size() && items[word].is("of") && items[word + 1].is("object")) {
+					w[7] |= kEventOfObject;
+					w[6] = number(items[word + 2]).value_or(0);
+					word += 3;
+				} else if (word + 1 < items.size() && items[word].is("reach")) {
+					w[7] |= kEventReach;
+					w[4] = real(items[word + 1]).value_or(0);
+					word += 2;
+				} else if (word + 1 < items.size() && items[word].is("for")) {
+					w[7] |= kEventLong;
+					w[5] = seconds(items[word + 1], "s").value_or(0);
+					word += 2;
+				} else if (word + 1 < items.size() && items[word].is("bits")) {
+					w[7] |= number(items[word + 1]).value_or(0) & ~(0x7FFFu | kEventReach | kEventLong | kEventOfObject);
+					word += 2;
+				} else if (word + 2 < items.size() && items[word].is("by") && items[word + 1].is("character")) {
+					w[0] = number(items[word + 2]).value_or(0);
+					word += 3;
+				} else {
+					messages_.error(items[word].place, "then of this, reach R, for Ds, bits B or by character N");
+					return true;
+				}
+			}
+			out.push_back({kEvent, 0, w, std::nullopt});
+			return true;
+		}
 		// blur
 		if (items.size() == 1 && items[0].is("blur")) {
 			out.push_back({kBlur, kStructure, std::vector<std::uint32_t>(7, 0), std::nullopt});
@@ -1624,6 +1823,16 @@ private:
 			out.push_back(std::move(command));
 			return true;
 		}
+		// set animation S of character N | of WHO
+		if (items.size() == 5 && items[0].is("set") && items[1].is("animation") && items[3].is("of")) {
+			const auto who = target(items[4]);
+			out.push_back({kAnimation, 0, {0, number(items[2]).value_or(0), who[0], who[1]}, std::nullopt});
+			return true;
+		}
+		if (items.size() == 6 && items[0].is("set") && items[1].is("animation") && items[3].is("of") && items[4].is("character")) {
+			out.push_back({kAnimation, 0, {number(items[5]).value_or(0), number(items[2]).value_or(0), kSelf, kFound}, std::nullopt});
+			return true;
+		}
 		// set state S of WHO|nobody with [...] | zeros N
 		if (items.size() >= 5 && items[0].is("set") && items[1].is("state") && items[3].is("of")) {
 			std::size_t end = items.size();
@@ -1695,6 +1904,52 @@ private:
 	}
 
 	// particles { words [...] colors [(T, R, G, B, A), ...] sizes [(T, K), ...] }: the places of the lists worked out.
+	// light { words [16 words] reach [(T, A, B), ...] colors [(8 numbers), ...] }: the counts and places of its keys worked out.
+	void light(const Item &block, std::vector<Command> &out) {
+		Command command{kLight, kStructure, {}, std::nullopt};
+		std::vector<std::uint32_t> reach, colors;
+		std::size_t reachKeys = 0, colorKeys = 0;
+		bool fixed = false;
+		for (const Form &form : block.forms) {
+			const auto &items = form.items;
+			if (items.size() == 2 && items[0].is("words") && items[1].kind == Item::Kind::List && !fixed) {
+				fixed = true;
+				for (const auto &element : items[1].elements) {
+					for (const Item &item : element) {
+						command.words.push_back(number(item).value_or(0));
+					}
+				}
+				continue;
+			}
+			const bool isReach = items.size() == 2 && items[0].is("reach"), isColor = items.size() == 2 && items[0].is("colors");
+			if ((isReach || isColor) && items[1].kind == Item::Kind::List) {
+				auto &into = isReach ? reach : colors;
+				for (const auto &element : items[1].elements) {
+					if (element.size() != 1 || element[0].kind != Item::Kind::Tuple || element[0].elements.size() != (isReach ? kReachKey : kColorKey)) {
+						messages_.error(items[1].place, isReach ? "reach [(TIME, A, B), ...]" : "colors [(8 numbers), ...]");
+						break;
+					}
+					for (const auto &value : element[0].elements) {
+						into.push_back(value.size() == 1 ? real(value[0]).value_or(0) : 0);
+					}
+					++(isReach ? reachKeys : colorKeys);
+				}
+				continue;
+			}
+			messages_.error(form.place, "light: words [...], then reach [...] and colors [...]");
+		}
+		if (command.words.size() != kLightFixed || reachKeys > 0xFFFF || colorKeys > 0xFFFF) {
+			messages_.error(block.place, "a light has 16 words");
+			return;
+		}
+		// Places in bytes from the command, whose header is a word.
+		command.words[kReachAt] = reachKeys == 0 ? 0 : static_cast<std::uint32_t>(4 * (command.words.size() + 1)) << 16 | static_cast<std::uint32_t>(reachKeys);
+		command.words.insert(command.words.end(), reach.begin(), reach.end());
+		command.words[kColorKeysAt] = colorKeys == 0 ? 0 : static_cast<std::uint32_t>(4 * (command.words.size() + 1)) << 16 | static_cast<std::uint32_t>(colorKeys);
+		command.words.insert(command.words.end(), colors.begin(), colors.end());
+		out.push_back(std::move(command));
+	}
+
 	void particles(const Item &block, std::vector<Command> &out) {
 		Command command{kParticles, kStructure, {}, std::nullopt};
 		std::vector<std::uint32_t> colors, sizes;
@@ -1847,6 +2102,10 @@ private:
 				messages_.error(items[3].place, "how often, in frames, as 10f");
 			}
 			out.push_back({kWaitUntil, kStructure, {often.value_or(0) << 8, 0}, commands(items[4].forms)});
+			return;
+		}
+		if (items.size() == 2 && items[0].is("light") && items[1].kind == Item::Kind::Block) {
+			light(items[1], out);
 			return;
 		}
 		if (items.size() == 2 && items[0].is("particles") && items[1].kind == Item::Kind::Block) {
