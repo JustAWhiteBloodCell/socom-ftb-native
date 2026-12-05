@@ -82,6 +82,12 @@ Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &ban
 		return;
 	}
 	output_.emplace(std::move(*output));
+	load(tree, banks);
+}
+
+Sounds::Sounds(vfs::Tree &tree, Captured, const std::vector<std::string> &banks) : captured_(true) { load(tree, banks); }
+
+void Sounds::load(vfs::Tree &tree, const std::vector<std::string> &banks) {
 	if (auto list = assets::loadSoundList(tree)) {
 		list_ = std::move(*list);
 	} else {
@@ -153,7 +159,7 @@ void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part
 void Sounds::say(std::uint32_t name, const std::optional<Point> &at) { play(name, at, 1, 0, true); }
 
 void Sounds::play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said, std::uint32_t tag) {
-	if (!output_ || depth > kDeepest || name == 0) {
+	if (!audible() || depth > kDeepest || name == 0) {
 		return;
 	}
 	const auto found = list_.find(name);
@@ -264,7 +270,7 @@ void Sounds::fadeMusic() { streams_.fade(audio::kRate, kMusicTag); }
 
 void Sounds::film(std::shared_ptr<const formats::Film> film) {
 	endFilm();
-	if (!output_ || film->stream.frames == 0) {
+	if (!audible() || film->stream.frames == 0) {
 		return;
 	}
 	const formats::SoundStream stream = film->stream;
@@ -309,6 +315,13 @@ void Sounds::step() {
 	}
 	if (output_) {
 		output_->fill(player_, streams_);
+	}
+}
+
+void Sounds::hear(std::span<float> out) {
+	if (captured_) {
+		player_.mix(out);
+		streams_.mix(out);
 	}
 }
 

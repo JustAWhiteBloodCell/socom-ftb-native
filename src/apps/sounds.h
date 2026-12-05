@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,9 @@ class Sounds {
 public:
 	// The tree may not go before it.
 	Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks);
+	// Without a device: what would be heard is mixed by hear, so that a check can listen.
+	struct Captured {};
+	Sounds(vfs::Tree &tree, Captured, const std::vector<std::string> &banks);
 	Sounds(const Sounds &) = delete;
 	Sounds &operator=(const Sounds &) = delete;
 
@@ -59,6 +63,8 @@ public:
 	void step();
 	// Tells what was not heard.
 	void tell() const;
+	// Of one that is captured: adds what it hears next to frames of two samples, left and right. Nothing for one with a device.
+	void hear(std::span<float> out);
 
 private:
 	struct Archive {
@@ -75,6 +81,8 @@ private:
 		float volume = 1;
 		int pan = 0;
 	};
+	void load(vfs::Tree &tree, const std::vector<std::string> &banks);
+	[[nodiscard]] bool audible() const { return output_.has_value() || captured_; }
 	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said = false, std::uint32_t tag = 0);
 	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound, float part, std::uint32_t tag);
 	[[nodiscard]] Heard heard(const Placed &placed) const;
@@ -86,6 +94,7 @@ private:
 	audio::Player player_;
 	audio::Streams streams_;
 	std::optional<audio::Output> output_;
+	bool captured_ = false;
 	struct Kept {
 		std::uint32_t name = 0;
 		std::optional<Point> at;

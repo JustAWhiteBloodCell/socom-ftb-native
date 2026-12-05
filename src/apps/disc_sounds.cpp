@@ -1,12 +1,18 @@
-// Reads every sound bank of a disc and plays each of their sounds for a while, without a device.
+// Reads every sound bank of a disc and plays each of their sounds for a while, without a device. Or listens to one stream as
+// the engine plays it, with the player's overrides: what a set does to the sounds is heard so.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "assets/interface.h"
 #include "audio/player.h"
 #include "audio/stream_decoder.h"
+#include "cache/sha256.h"
+#include "formats/names.h"
 #include "formats/zar.h"
+#include "overrides/open.h"
+#include "sounds.h"
 
 using namespace socom;
 
@@ -87,11 +93,69 @@ std::uint32_t streams(vfs::Tree &tree) {
 	return bad + (many ? 1U : 0U) + (list ? 0U : 1U);
 }
 
+// Plays the sound of the list whose stream has that file name, as the engine does, and tells what is heard of it: how many
+// frames are not silent, the loudest, and a digest of the samples, so that two can be compared.
+int listen(const std::string &image, const std::string &name, const overrides::Choice &choice) {
+	constexpr std::size_t kPiece = 2048;
+	auto opened = overrides::open(image, choice);
+	if (!opened) {
+		std::fprintf(stderr, "%s\n", opened.error().message.c_str());
+		return 1;
+	}
+	for (const std::string &line : overrides::describe(*opened)) {
+		std::fprintf(stderr, "%s\n", line.c_str());
+	}
+	vfs::Tree &tree = *opened->tree;
+	const auto list = assets::loadSoundList(tree);
+	if (!list) {
+		std::fprintf(stderr, "%s\n", list.error().message.c_str());
+		return 1;
+	}
+	const std::uint32_t file = formats::nameHash(name);
+	const auto listed = std::ranges::find_if(*list, [&](const auto &one) { return one.second.kind == formats::ListedSound::Kind::Stream && one.second.file == file; });
+	if (listed == list->end()) {
+		std::printf("%s: no sound of the list is that stream\n", name.c_str());
+		return 1;
+	}
+	apps::Sounds sounds(tree, apps::Sounds::Captured{}, {});
+	sounds.play(listed->first);
+	std::vector<float> piece(2 * kPiece);
+	std::vector<std::int16_t> samples;
+	std::size_t loud = 0;
+	float loudest = 0;
+	for (std::size_t frames = 0; frames < audio::kRate * kSeconds; frames += kPiece) {
+		std::ranges::fill(piece, 0.0F);
+		sounds.hear(piece);
+		for (const float value : piece) {
+			loudest = std::max(loudest, std::isfinite(value) ? std::abs(value) : 1000.0F);
+			samples.push_back(static_cast<std::int16_t>(std::lround(std::clamp(value, -1.0F, 1.0F) * 32767)));
+			loud += samples.back() != 0 ? 1U : 0U;
+		}
+	}
+	const auto digest = cache::sha256(std::as_bytes(std::span(samples)));
+	std::printf("%s: sound %08X, %zu of %zu samples heard in %zu s, loudest %.3f, samples %s\n", name.c_str(), listed->first, loud, samples.size(), kSeconds,
+				static_cast<double>(loudest), cache::toHex(digest).substr(0, 16).c_str());
+	sounds.tell();
+	return loud > 0 ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
+	if (argc >= 4 && std::strcmp(argv[2], "--stream") == 0) {
+		overrides::Choice choice;
+		for (int i = 4; i < argc; ++i) {
+			if (!overrides::take(choice, argc, argv, i)) {
+				std::fprintf(stderr, "unknown option %s\n", argv[i]);
+				return 2;
+			}
+		}
+		return listen(argv[1], argv[3], choice);
+	}
 	if (argc != 2 && argc != 3) {
-		std::fprintf(stderr, "usage: disc_sounds IMAGE [BANK]\n  With BANK, as UI, its sounds are told one by one.\n");
+		std::fprintf(stderr, "usage: disc_sounds IMAGE [BANK]\n       disc_sounds IMAGE --stream NAME %s\n  With BANK, as UI, its sounds are told one by one. With --stream, the sound "
+					 "of the list that is that file of VAGSTORE.ZAR or VAGS_ENG.ZAR, as 645_001.AT3, is played as the engine plays it, with the player's overrides, and "
+					 "what is heard of it is told.\n", overrides::kOptions);
 		return 2;
 	}
 	auto image = disc::openDisc(argv[1]);
