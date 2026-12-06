@@ -262,6 +262,13 @@ void testTurn() {
 	check(close(turnRate(kRules, Stance::Standing, full, full), -1.5137f, 0.06f) && close(turnRate(kRules, Stance::Standing, 71.0f / 103, 1), -0.6322f), "turning while running");
 	check(close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.5f), -0.6842f) && close(turnRate(kRules, Stance::Prone, 71.0f / 103, 1), -0.3161f), "turning while going slowly, and prone");
 	check(close(turnRate(kRules, Stance::Crouching, 71.0f / 103, 1), -0.6322f), "the same crouching");
+	check(close(turnRate(kRules, Stance::Crouching, 71.0f / 103, 0.5f), -0.5132f) && close(turnRate(kRules, Stance::Crouching, 102.0f / 103, 0.5f), -1.7853f),
+		  "going slowly crouching, by crouching's share of the still rate");
+	Rules capped = kRules;
+	capped.stillMost = 1;
+	check(close(turnRate(capped, Stance::Crouching, 1, 0), -1) && close(turnRate(capped, Stance::Standing, 1, 0), -4.0f / 3) &&
+			  turnRate(capped, Stance::Crouching, 0.3f, 0) == turnRate(kRules, Stance::Crouching, 0.3f, 0),
+		  "a cap on turning in place, by stance");
 	check(close(turnRate(kRules, Stance::Standing, 35.5f / 103, 1), -(0.2492f + (0.3481f - 0.2492f) * 3.5f / 13)), "between points");
 	check(close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.25f), -(1.0680f + 0.6842f) / 2, 0.002f) && close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.75f), -(0.6322f + 0.6842f) / 2), "between speeds");
 	check(close(turnRate(kRules, Stance::Prone, 71.0f / 103, 0.5f), -0.3421f) && close(turnRate(kRules, Stance::Standing, 1, 1), -1.5137f), "prone and going slowly, and a stick past its end");

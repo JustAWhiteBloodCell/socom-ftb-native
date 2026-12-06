@@ -66,6 +66,7 @@ public:
 	[[nodiscard]] Title title() const override { return Title::Ftb1; }
 	[[nodiscard]] std::string_view name() const override { return "Fireteam Bravo"; }
 	[[nodiscard]] const assets::Game &assets() const override { return assets_; }
+	// Measured in PPSSPP against Fireteam Bravo 2's by the same scripts (docs/re/gameplay-player.md).
 	[[nodiscard]] std::expected<sim::Rules, Error> rules() const override;
 	[[nodiscard]] std::expected<const sim::Grading *, Error> grading() const override;
 

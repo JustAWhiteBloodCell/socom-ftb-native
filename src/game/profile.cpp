@@ -21,8 +21,27 @@ Ftb1::Ftb1()
 						  .weapons = std::make_shared<const formats::Weapons004>()},
 			  .cast = assets::Cast::Named} {}
 
+// docs/re/gameplay-player.md, "Fireteam Bravo 1": speeds, stance scales, pitch limits and stance changes are Fireteam
+// Bravo 2's; it turns in place by its own curve, capped, turns while moving by its own table, and pitches slower.
 std::expected<sim::Rules, Error> Ftb1::rules() const {
-	return std::unexpected(Error{ErrorCode::Unsupported, "Fireteam Bravo: how the player moves and looks is not measured yet"});
+	sim::Rules rules = sim::rules::all();
+	rules.stillLinear = 0.46438f;
+	rules.stillFifth = 2.32201f;
+	rules.stillMost = 2.3220f;
+	rules.turnPoints = {{0, 0, 0},
+						{7, 0.0419f, 0.0407f},
+						{13, 0.0769f, 0.0711f},
+						{20, 0.1163f, 0.1019f},
+						{32, 0.1820f, 0.1543f},
+						{45, 0.2589f, 0.2269f},
+						{58, 0.3574f, 0.3409f},
+						{71, 0.5028f, 0.5499f},
+						{83, 0.7137f, 0.9161f},
+						{90, 0.8909f, 1.2580f},
+						{96, 1.0875f, 1.6580f},
+						{102, 1.3372f, 2.1842f}};
+	rules.pitchRate = 49.27f * 0.0174533f;
+	return rules;
 }
 
 std::expected<const sim::Grading *, Error> Ftb1::grading() const {

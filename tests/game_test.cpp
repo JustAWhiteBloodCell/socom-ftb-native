@@ -1,9 +1,11 @@
 // Which game a disc is, and its profile.
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "game/profile.h"
+#include "sim/simulation.h"
 
 using namespace socom;
 
@@ -30,14 +32,26 @@ int main() {
 		check(!refused && refused.error().message.contains("UCUS-98645"), "the refusal says which discs play");
 	}
 
-	// Its rules are the numbers of sim/rules.h, its grades those of sim/tally.h; the first disc's are not known yet, and say so.
+	// Its rules are the numbers of sim/rules.h, its grades those of sim/tally.h; the first disc's grades are not known yet, and say so.
 	const auto rules = (*ftb2)->rules();
 	check(rules && *rules == sim::rules::all() && sim::rules::fits(*rules), "Fireteam Bravo 2's rules");
 	const auto grading = (*ftb2)->grading();
 	check(grading && *grading && (*grading)->grade({}, {}) == sim::gradesOf({}, {}), "Fireteam Bravo 2's grading");
 	const auto older = game::profileFor(game::Title::Ftb1);
-	check(!older->rules() && older->rules().error().message.contains("not measured"), "Fireteam Bravo's rules are not measured yet");
-	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "nor its grading known");
+	const auto olderRules = older->rules();
+	check(olderRules && sim::rules::fits(*olderRules) && olderRules->speeds == rules->speeds && olderRules->stanceChange == rules->stanceChange,
+		  "Fireteam Bravo walks and changes stance as the second game does");
+	const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };
+	check(olderRules && near(sim::turnRate(*olderRules, sim::Stance::Crouching, 102.0f / 103, 0), -2.3220f) &&
+			  near(sim::turnRate(*olderRules, sim::Stance::Crouching, 71.0f / 103, 0), -0.6815f) &&
+			  near(sim::turnRate(*olderRules, sim::Stance::Standing, 1, 0), -2.3220f * 4 / 3),
+		  "but turns in place by its own curve, capped");
+	check(olderRules && near(sim::turnRate(*olderRules, sim::Stance::Crouching, 102.0f / 103, 1), -1.3372f) &&
+			  near(sim::turnRate(*olderRules, sim::Stance::Crouching, 71.0f / 103, 0.5f), -0.4125f) &&
+			  near(sim::turnRate(*olderRules, sim::Stance::Prone, 102.0f / 103, 0.5f), -1.0921f),
+		  "and moving by its own table");
+	check(olderRules && near(olderRules->pitchRate, 49.27f * 0.0174533f) && olderRules->pitchLow == rules->pitchLow, "and pitches slower, as far");
+	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "its grading is not known");
 
 	check((*ftb2)->assets().readers.weapons && (*ftb2)->assets().readers.weapons->layout() == "weapons-190" && older->assets().readers.weapons &&
 			  older->assets().readers.weapons->layout() == "weapons-004",

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 // Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
@@ -56,7 +57,11 @@ struct Speeds {
 };
 inline constexpr std::array<Speeds, 3> kSpeeds{{{65, 37, 65}, {65, 37, 65}, {11, 11, 5.5f}}};  // standing, crouching, prone
 inline constexpr std::array<float, 3> kTurn{4.0f / 3, 1, 2.0f / 3}, kTurnMoving{1, 1, 0.5f};
-// Turning while going forward, by how far the stick is past its dead zone. Between them it is ours.
+// Turning in place, crouched: linear t + fifth t^5 for t the stick's counts past the dead zone over kStickRange, at most
+// `most`; kTurn scales it by stance. This game's never reaches a cap.
+inline constexpr float kStillLinear = 0.64138f, kStillFifth = 2.30563f, kStillMost = std::numeric_limits<float>::infinity();
+// Turning while going forward, by how far the stick is past its dead zone. Between them it is ours. Measured standing:
+// at full speed every stance but prone turns so (kTurnMoving), at half speed each by its kTurn over standing's.
 struct TurnPoint {
 	float counts, full, half;
 	bool operator==(const TurnPoint &) const = default;
@@ -243,6 +248,7 @@ namespace socom::sim {
 struct Rules {
 	std::array<rules::Speeds, 3> speeds;  // standing, crouching, prone
 	std::array<float, 3> turn, turnMoving;
+	float stillLinear, stillFifth, stillMost;
 	std::vector<rules::TurnPoint> turnPoints;
 	std::array<float, 3> stanceChange;
 	float gain, gainNear, locked, backing, notBacking, wading, slowestWading, across;
@@ -254,7 +260,7 @@ struct Rules {
 namespace rules {
 // The numbers of this file that are in Rules, as one value.
 [[nodiscard]] inline Rules all() {
-	return {kSpeeds, kTurn, kTurnMoving, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
+	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()}};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.

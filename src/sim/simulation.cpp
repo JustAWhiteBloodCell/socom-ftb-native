@@ -209,7 +209,7 @@ Flat wanted(const Rules &r, const Player &player, const Input &input) {
 
 float turnRate(const Rules &r, Stance stance, float deflection, float forward) {
 	const float t = std::abs(deflection);
-	const float still = r.turn[of(stance)] * (0.64138f * t + 2.30563f * t * t * t * t * t);
+	const float still = r.turn[of(stance)] * std::min(r.stillLinear * t + r.stillFifth * t * t * t * t * t, r.stillMost);
 	const float going = std::min(std::abs(forward), 1.0f);
 	float rate = still;
 	if (going > 0) {
@@ -220,7 +220,8 @@ float turnRate(const Rules &r, Stance stance, float deflection, float forward) {
 		}
 		const rules::TurnPoint &a = r.turnPoints[i - 1], &b = r.turnPoints[i];
 		const float part = std::min((counts - a.counts) / (b.counts - a.counts), 1.0f);
-		const float half = (a.half + (b.half - a.half) * part) * r.turnMoving[of(stance)];
+		// docs/re/gameplay-player.md: at half speed a stance turns by its share of standing's still rate, at full by turnMoving.
+		const float half = (a.half + (b.half - a.half) * part) * r.turn[of(stance)] / r.turn[of(Stance::Standing)];
 		const float full = (a.full + (b.full - a.full) * part) * r.turnMoving[of(stance)];
 		rate = going < 0.5f ? still + (half - still) * going * 2 : half + (full - half) * (going * 2 - 1);
 	}
