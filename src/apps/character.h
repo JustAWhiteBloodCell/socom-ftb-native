@@ -58,6 +58,8 @@ public:
 		sim::Vector at{}, way{};
 	};
 	[[nodiscard]] std::optional<Muzzle> muzzle(const sim::Player &player) const;
+	// How high the first bone, the hips, is in the pose shown. None before anything is played.
+	[[nodiscard]] std::optional<float> hips() const;
 
 private:
 	assets::Library *library_;

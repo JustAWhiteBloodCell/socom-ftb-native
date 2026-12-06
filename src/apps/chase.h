@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "render/types.h"
 #include "sim/simulation.h"
 
@@ -16,5 +18,9 @@ struct Chase {
 	static Chase behind(const sim::Ground &ground, const sim::Player &player, float height);
 	[[nodiscard]] render::Matrix matrix() const;
 };
+
+// The eye's height that is wanted. Standing still it goes down as far as the hips do below where the still clips have them:
+// hips is their height in the pose shown, if any.
+[[nodiscard]] float withHips(float height, const sim::Player &player, std::optional<float> hips);
 
 }  // namespace socom::apps

@@ -19,6 +19,13 @@ constexpr float kAboveGround = 4.4f, kPivotBelow = 0.81f, kPivotBack = 5.0f;
 
 }  // namespace
 
+float withHips(float height, const sim::Player &player, std::optional<float> hips) {
+	// docs/re/gameplay-camera.md: as in clips 4 and 5. Measured only going down, as the weapon is raised.
+	constexpr float kStillHips = 11.3f;
+	const bool still = player.stance == sim::Stance::Standing && player.change <= 0 && std::hypot(player.velocity[0], player.velocity[1]) < 1;
+	return still && hips ? height + std::min(*hips - kStillHips, 0.0f) : height;
+}
+
 Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float height) {
 	if (player.binoculars && player.health > 0) {
 		// Through them one looks from the head.

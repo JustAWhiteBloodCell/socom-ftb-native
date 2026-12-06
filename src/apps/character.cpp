@@ -195,6 +195,14 @@ Character::Posed Character::standing(const assets::Asset &asset, std::vector<std
 	return {assets::palette(asset, bones, carried), player.position, Posed{}.reach};
 }
 
+std::optional<float> Character::hips() const {
+	constexpr std::size_t kHips = 2;
+	if (motions_.empty() || motions_.front().shown.nodes.size() <= kHips || !motions_.front().shown.nodes[kHips].moved) {
+		return std::nullopt;
+	}
+	return motions_.front().shown.nodes[kHips].position[1];
+}
+
 std::optional<Character::Muzzle> Character::muzzle(const sim::Player &player) const {
 	if (!barrel_) {
 		return std::nullopt;

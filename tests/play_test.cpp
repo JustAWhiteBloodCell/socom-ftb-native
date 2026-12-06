@@ -415,6 +415,16 @@ void testChase() {
 	sim::Player player;
 	player.position = {100, 10, 200};
 	player.pitch = sim::rules::kPitchRest;
+	{
+		// As the game's, from 19.66 to 19.06 with the hips from 11.3 to 10.7 as the weapon is raised.
+		sim::Player still;
+		check(close(apps::withHips(19.66f, still, 10.7f), 19.06f) && close(apps::withHips(19.66f, still, 11.3f), 19.66f) && close(apps::withHips(19.66f, still, std::nullopt), 19.66f), "the eye goes down with the hips");
+		still.velocity = {30, 0};
+		check(close(apps::withHips(19.66f, still, 10.7f), 19.66f), "standing still only");
+		still.velocity = {};
+		still.stance = sim::Stance::Crouching;
+		check(close(apps::withHips(13.25f, still, 5), 13.25f), "and standing");
+	}
 	// Looking along +z, right is -x.
 	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
 	{
