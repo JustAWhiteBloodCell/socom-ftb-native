@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """usage: check_fonts_ftb1.py DIRECTORY
 
-Check the claims marked confirmed in docs/re/ftb1.md (the title's words) on every FONT entry and every text record of the UI__
-entries of Fireteam Bravo 1's files: the font's table of codes (101 buckets), its glyphs and pages, and where a text record keeps its
-characters. FONT entries are read before UI__ ones: GLOBAL.ZDB sorts before RUN/UI.
+Check the claims marked confirmed in docs/re/ftb1.md (the title's words, the main menu) on every FONT entry and every text record,
+button and list of buttons of the UI__ entries of Fireteam Bravo 1's files: the font's table of codes (101 buckets), its glyphs and
+pages, where a text record keeps its characters and its alignment, and where a list keeps its buttons and they their slots. FONT
+entries are read before UI__ ones: GLOBAL.ZDB sorts before RUN/UI.
 Reads layouts only. It never decodes an image.
 """
 import collections
@@ -14,6 +15,8 @@ import sys
 TAG = 0x8D288C  # the word that ends each list head
 TEXTS = (0x5C6A450F, 0x5E6A383A)  # the two kinds of text record
 LINKED = 0xEEC2DA6D
+BUTTON, MENU = 0xFAD226AE, 0xF20E10B8  # a button of the title's kind, a list of buttons
+SLOT = 0x50
 
 
 def entries(data, kinds):
@@ -28,7 +31,7 @@ def entries(data, kinds):
 
 def main():
     seen, bad = collections.Counter(), collections.Counter()
-    fonts, glyphs, records, pages = {}, 0, 0, set()
+    fonts, glyphs, records, pages, menus, buttons = {}, 0, 0, set(), 0, 0
 
     def claim(ok, what):
         seen[what] += 1
@@ -94,7 +97,43 @@ def main():
                     claim(word(entry, at + 0x30) in fonts, "30 names a font")
                     r, g, b, a = struct.unpack_from("<4f", entry, at + 0x60)
                     claim(all(0 <= c <= 1 for c in (r, g, b, a)), "60 to 6C are a color of floats 0 to 1")
-    print(f"{len(fonts)} fonts, {glyphs} glyphs, {len(pages)} page textures, {records} text records")
+                    claim(entry[at + 0x94] & 3 != 3, "the low two bits of 94 are 0, 1 or 2")
+
+                def head(at, kind):
+                    if at + 0x18 > len(entry):
+                        return False
+                    found, linked, _, first, last, end_word = struct.unpack_from("<6I", entry, at)
+                    return (found, linked, first, last, end_word) == (kind, LINKED, at + 0xC, at + 0xC, TAG)
+
+                def slots(begin, end):
+                    if not claim(begin <= end <= len(entry) and (end - begin) % SLOT == 0, "a button's slots are whole, 50 bytes each"):
+                        return
+                    for slot in range(begin, end, SLOT):
+                        state, event = word(entry, slot), word(entry, slot + 0x4C)
+                        claim(state in (0, 1), "a slot's first word is 0 or 1")
+                        if state:
+                            claim(event in (0, 2), "a slot of a state (1) has event 2 at 4C, being highlighted, or 0")
+
+                for at in range(0, len(entry) - 0x30, 4):
+                    if head(at, BUTTON):
+                        slots(word(entry, at + 0x28), word(entry, at + 0x2C))
+                    if not head(at, MENU):
+                        continue
+                    menus += 1
+                    inner = word(entry, at + 0x20)
+                    if not claim(inner + 0xC <= len(entry), "a list's record of buttons (20) is in the entry"):
+                        continue
+                    begin, end = struct.unpack_from("<2I", entry, inner + 4)
+                    if not claim(begin <= end <= len(entry) and (end - begin) % 4 == 0, "its words 4 and 8 bound the places of its buttons"):
+                        continue
+                    for place in range(begin, end, 4):
+                        record = word(entry, place)
+                        buttons += 1
+                        if not claim(record + 0x218 <= len(entry), "a button of a list is in the entry"):
+                            continue
+                        claim(any(head(record + 0x20, kind) for kind in TEXTS), "a button of a list has its words' text record at 20")
+                        slots(*struct.unpack_from("<2I", entry, record + 0x210))
+    print(f"{len(fonts)} fonts, {glyphs} glyphs, {len(pages)} page textures, {records} text records, {menus} lists of {buttons} buttons")
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     return 1 if sum(bad.values()) or not seen else 0

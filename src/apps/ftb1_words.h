@@ -17,7 +17,7 @@ struct Words {
 	std::array<std::vector<render::Vertex>, 2> corners;
 };
 
-// The text centred across its node, in the scene's units; sizes are those of the font's two textures, in texels. A byte without a
+// The text across its node as it is aligned, in the scene's units; sizes are those of the font's two textures, in texels. A byte without a
 // glyph takes no room. alpha: in place of the text's own.
 [[nodiscard]] Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node,
 						   std::array<std::array<std::uint32_t, 2>, 2> sizes, std::optional<float> alpha = std::nullopt);

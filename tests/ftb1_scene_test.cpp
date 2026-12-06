@@ -2,6 +2,7 @@
 #include <bit>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "apps/ftb1_scene.h"
 
@@ -28,6 +29,87 @@ formats::Command command(std::uint16_t number, std::vector<std::uint32_t> operan
 	return out;
 }
 formats::Command active(std::uint32_t object, bool on) { return command(static_cast<std::uint16_t>(Op::Active), {object << 16 | (on ? 1u : 0u)}); }
+
+// Request CAPTION, the script's symbol `name`, into its object `object`: three bytes of nothing, then the characters and a 0.
+formats::Command caption(std::uint32_t name, std::uint32_t object, const std::string &text) {
+	std::vector<std::uint32_t> operands{name, 0, object};
+	const std::string bytes = std::string(3, '\0') + text + '\0';
+	for (std::size_t i = 0; i < bytes.size(); ++i) {
+		if (i % 4 == 0) {
+			operands.push_back(0);
+		}
+		operands.back() |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])) << (8 * (i % 4));
+	}
+	return command(static_cast<std::uint16_t>(Op::Program), operands);
+}
+
+// A script that does not start with the scene, of one block of commands.
+formats::Script called(std::uint32_t name, std::vector<std::uint32_t> symbols, std::vector<std::uint32_t> objects, std::vector<formats::Command> commands) {
+	formats::Script out;
+	out.name = name;
+	out.symbols = std::move(symbols);
+	out.objects = std::move(objects);
+	out.blocks.push_back(formats::Block{0, true, std::move(commands)});
+	return out;
+}
+
+constexpr std::uint32_t kTakeMenu = 0x7F525F5E, kCaption = 0xC939B77F, kMenu = 0xFA48, kTitle = 0x71, kHelp = 0x72;
+
+// A menu of three buttons: being highlighted writes the button's number into the help line, but the third's script is not in the program;
+// cross on the second writes PRESSED. A script that starts with the scene takes the menu and writes its title.
+void testMenu() {
+	formats::Program program;
+	formats::Script open = called(0xA, {0, 0xA, 0, kTakeMenu, kMenu, kCaption}, {0x2EF8, kTitle},
+								  {command(static_cast<std::uint16_t>(Op::Program), {3, 4, 0, 0}), caption(5, 1, "MAIN MENU")});
+	open.starts = true;
+	program.scripts.push_back(open);
+	program.scripts.push_back(called(0xB1, {0, 0xB1, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "ONE")}));
+	program.scripts.push_back(called(0xB2, {0, 0xB2, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "TWO")}));
+	program.scripts.push_back(called(0xC2, {0, 0xC2, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "PRESSED")}));
+	formats::UiMenu menu{kMenu, {}};
+	for (std::uint32_t i = 1; i <= 3; ++i) {
+		menu.buttons.push_back({0x100 * i, 0x10 * i, {{true, formats::kHighlighted, i == 3 ? 0xB3u : 0xB0 + i}, {false, formats::kCrossEvent, i == 2 ? 0xC2u : 0}}});
+	}
+	using State = apps::Ftb1Scene::State;
+	std::map<std::uint32_t, formats::Apart> objects;
+	for (const formats::UiButton &button : menu.buttons) {
+		objects[button.node] = {.above = 0, .shown = true};
+		for (const State state : {State::Normal, State::Active, State::Pressed, State::Disabled}) {
+			objects[apps::Ftb1Scene::stateOf(button.node, state)] = {.above = button.node, .shown = true};
+		}
+	}
+	const auto is = [&](const apps::Ftb1Scene &scene, std::uint32_t button, State state) {
+		bool only = true;
+		for (const State other : {State::Normal, State::Active, State::Pressed, State::Disabled}) {
+			only = only && scene.shown(apps::Ftb1Scene::stateOf(button, other)) == (other == state);
+		}
+		return only;
+	};
+	const auto words = [](const apps::Ftb1Scene &scene, std::uint32_t node) { return scene.caption(node) ? *scene.caption(node) : std::string("(none)"); };
+
+	apps::Ftb1Scene scene(program, objects, {}, {menu});
+	check(scene.menu() == nullptr && is(scene, 0x100, State::Normal) && is(scene, 0x200, State::Normal), "before a menu is taken, every button Normal");
+	check(scene.move(1) && scene.press(formats::kCrossEvent) && scene.highlighted() == 0, "the pad does nothing without one");
+	scene.step();
+	scene.step();
+	check(scene.menu() != nullptr && scene.menu()->node == kMenu && scene.highlighted() == 0, "the menu the program is asked to take, its first button highlighted");
+	check(is(scene, 0x100, State::Active) && is(scene, 0x200, State::Normal) && is(scene, 0x300, State::Normal), "the highlighted one Active, the rest Normal");
+	check(words(scene, kTitle) == "MAIN MENU" && words(scene, kHelp) == "ONE", "the texts written, the help line by the button's script");
+	check(scene.caption(0x999) == nullptr, "no text where none was written");
+	check(scene.asked().requests.empty(), "neither request is told as not done");
+
+	check(scene.move(1), "down");
+	scene.step();
+	check(scene.highlighted() == 1 && words(scene, kHelp) == "TWO" && is(scene, 0x200, State::Active) && is(scene, 0x100, State::Normal), "to the next");
+	check(scene.press(formats::kCrossEvent), "cross");
+	scene.step();
+	check(words(scene, kHelp) == "PRESSED", "runs the highlighted button's script of cross");
+	check(scene.press(7), "a button of the pad that it has no script for does nothing");
+	check(!scene.move(-2), "up past the first comes round to the last, whose script of being highlighted is not in the program: told");
+	scene.step();
+	check(scene.highlighted() == 2 && words(scene, kHelp) == "PRESSED" && is(scene, 0x300, State::Active), "it is highlighted all the same");
+	check(scene.move(1) && scene.highlighted() == 0, "down from the last comes round to the first");
+}
 
 }  // namespace
 
@@ -68,6 +150,7 @@ int main() {
 	check(asked.objects == 2, "objects that are not in the scene, or not of the script, are told");
 	check(asked.commands.count(0x4A) == 1 && asked.commands.count(0x99) == 1, "commands that are not done are told");
 
+	testMenu();
 	if (failures == 0) {
 		std::printf("ftb1_scene: all passed\n");
 	}

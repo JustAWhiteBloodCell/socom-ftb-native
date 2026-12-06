@@ -69,6 +69,12 @@ int main() {
 	check(near(apps::chosenAlpha(0), 0.5f) && near(apps::chosenAlpha(30), 1) && near(apps::chosenAlpha(60), 0.5f) && near(apps::chosenAlpha(90), 1),
 		  "the chosen button's alpha, half and whole each 60 steps");
 	check(near(apps::chosenAlpha(10), 0.75f) && near(apps::chosenAlpha(50), 0.75f), "as the absolute value of a sine");
+	formats::UiText left = text;
+	left.align = formats::UiText::Align::Left;
+	check(near(apps::layOut(f, left, {1, -4, 0.2f}, sizes).corners[1][0].position[0], 1), "a line that starts at its node");
+	formats::UiText right = text;
+	right.align = formats::UiText::Align::Right;
+	check(near(apps::layOut(f, right, {1, -4, 0.2f}, sizes).corners[1][0].position[0], 1 - 4.4f), "one that ends there");
 	formats::UiText empty;
 	check(apps::layOut(f, empty, {0, 0, 0}, sizes).corners[0].empty(), "nothing for no characters");
 

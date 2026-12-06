@@ -1,7 +1,11 @@
 #include "ftb1_scene.h"
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+
+#include "formats/names.h"
 
 namespace socom::apps {
 
@@ -10,6 +14,22 @@ namespace {
 // Shared numbers of commands that are Fireteam Bravo 1's alone in what they do, or not named in formats::Op.
 constexpr std::uint16_t kFade = 0x4A;  // an object's colour towards another over some seconds
 constexpr std::uint32_t kStepsPerSecond = 60;
+// Requests of command 44 (docs/re/ftb1.md, the main menu): taking a menu, with its node as the symbol of operand 1; and writing a text,
+// into the object of operand 2, its characters from the fourth byte of operand 3 on, up to a 0.
+constexpr std::uint32_t kTakeMenu = 0x7F525F5E, kCaption = 0xC939B77F;
+constexpr std::size_t kArgument = 1, kObject = 2, kText = 3, kTextSkip = 3;
+
+std::string textOf(std::span<const std::uint32_t> words) {
+	std::string out;
+	for (std::size_t i = kTextSkip; i < 4 * words.size(); ++i) {
+		const auto c = static_cast<char>(words[i / 4] >> (8 * (i % 4)));
+		if (c == '\0') {
+			break;
+		}
+		out.push_back(c);
+	}
+	return out;
+}
 
 }  // namespace
 
@@ -39,7 +59,16 @@ public:
 		}
 		if (command.is(formats::Op::Program) && !operands.empty()) {
 			const std::size_t name = operands[0];
-			++scene_.asked_.requests[name < script.symbols.size() ? script.symbols[name] : 0];
+			const std::uint32_t request = name < script.symbols.size() ? script.symbols[name] : 0;
+			if (request == kTakeMenu && operands.size() > kArgument && operands[kArgument] < script.symbols.size() &&
+				scene_.take(script.symbols[operands[kArgument]])) {
+				return Done::Yes;
+			}
+			if (request == kCaption && operands.size() > kText && operands[kObject] < script.objects.size()) {
+				scene_.captions_[script.objects[operands[kObject]]] = textOf(std::span(operands).subspan(kText));
+				return Done::Yes;
+			}
+			++scene_.asked_.requests[request];
 			return Done::Yes;
 		}
 		++scene_.asked_.commands[command.number];
@@ -55,12 +84,88 @@ private:
 	Ftb1Scene &scene_;
 };
 
-Ftb1Scene::Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables)
-	: program_(program), objects_(std::move(objects)) {
+Ftb1Scene::Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables,
+					 std::vector<formats::UiMenu> menus)
+	: program_(program), objects_(std::move(objects)), menus_(std::move(menus)) {
 	for (const auto &[name, value] : variables) {
 		state_.set(name, value);
 	}
 	script::Runner(program_).load(state_);
+	showStates();
+}
+
+std::uint32_t Ftb1Scene::stateOf(std::uint32_t button, State state) {
+	static constexpr std::array<std::string_view, 4> kNames{"Normal", "Active", "Pressed", "Disabled"};
+	return formats::partOf(button, formats::nameHash(kNames[static_cast<std::size_t>(state)]));
+}
+
+const formats::UiMenu *Ftb1Scene::menu() const {
+	const auto found = std::ranges::find(menus_, menu_, &formats::UiMenu::node);
+	return menu_ == 0 || found == menus_.end() ? nullptr : &*found;
+}
+
+bool Ftb1Scene::take(std::uint32_t node) {
+	const auto found = std::ranges::find(menus_, node, &formats::UiMenu::node);
+	if (node == 0 || found == menus_.end()) {
+		return false;
+	}
+	menu_ = node;
+	if (!highlight(0)) {
+		++asked_.scripts;
+	}
+	return true;
+}
+
+bool Ftb1Scene::highlight(std::size_t button) {
+	const formats::UiMenu *taken = menu();
+	if (taken == nullptr || button >= taken->buttons.size()) {
+		return true;
+	}
+	highlighted_ = button;
+	showStates();
+	const std::uint32_t script = taken->buttons[button].script(true, formats::kHighlighted);
+	const std::array<std::uint32_t, 1> scripts{script};
+	return script == 0 || open(scripts);
+}
+
+bool Ftb1Scene::move(int by) {
+	const formats::UiMenu *taken = menu();
+	if (taken == nullptr || taken->buttons.empty()) {
+		return true;
+	}
+	const auto count = static_cast<std::ptrdiff_t>(taken->buttons.size());
+	const std::ptrdiff_t to = ((static_cast<std::ptrdiff_t>(highlighted_) + by) % count + count) % count;
+	return highlight(static_cast<std::size_t>(to));
+}
+
+bool Ftb1Scene::press(std::uint32_t event) {
+	const formats::UiMenu *taken = menu();
+	if (taken == nullptr || highlighted_ >= taken->buttons.size()) {
+		return true;
+	}
+	const std::uint32_t script = taken->buttons[highlighted_].script(false, event);
+	const std::array<std::uint32_t, 1> scripts{script};
+	return script == 0 || open(scripts);
+}
+
+const std::string *Ftb1Scene::caption(std::uint32_t node) const {
+	const auto found = captions_.find(node);
+	return found == captions_.end() ? nullptr : &found->second;
+}
+
+void Ftb1Scene::showStates() {
+	const formats::UiMenu *taken = menu();
+	for (const formats::UiMenu &menu : menus_) {
+		for (std::size_t i = 0; i < menu.buttons.size(); ++i) {
+			const bool active = taken == &menu && i == highlighted_;
+			for (const State state : {State::Normal, State::Active, State::Pressed, State::Disabled}) {
+				const auto found = objects_.find(stateOf(menu.buttons[i].node, state));
+				if (found != objects_.end()) {
+					found->second.shown = state == (active ? State::Active : State::Normal);
+				}
+			}
+		}
+	}
 }
 
 bool Ftb1Scene::open(std::span<const std::uint32_t> scripts) {

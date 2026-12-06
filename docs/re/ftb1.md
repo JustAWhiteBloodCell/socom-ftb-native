@@ -174,8 +174,8 @@ UI scene was not looked at; that `SetMission` loads the record's file is likely,
 
 So FTB1's front end is a scene with a script module for each dialog. The program moves the highlight over a dialog's buttons and runs their
 scripts: the one marked 1 on reaching a button, the one marked 0 on cross. The scripts switch dialogs (`SwitchMenu`), pages (command 14) and missions
-(`SetMission` with a key of the mission list) by asking the program by name. Not looked at: the title's moving picture, the second slot's words,
-dialogs other than the main and campaign pages, and how the program finds a dialog's buttons (likely the UI__ records in order).
+(`SetMission` with a key of the mission list) by asking the program by name. Not looked at: the title's moving picture, the slots' word 48,
+and dialogs other than the main and campaign pages. The program finds a dialog's buttons in lists of UI__ (the main menu, below).
 
 ### The title
 
@@ -211,7 +211,7 @@ frame's text draws, `cam.py` their matrices, `pulse.py` their colors over 24 sam
 | A glyph, 40 bytes: the code at 8 (and in C's low half); its x and width at 2C; at 30 two signed 16-bit rows counted back from the texture's end, the first drawn at the glyph's top and the second past its bottom (a texture of H rows: v = (H + row) / H). Bit 0 of 18 picks the page's second texture; bit 7 of 18 marks a picture with a color of its own at 10, four 16-bit numbers RGBA with 80 for whole | confirmed for the layout (bit 7 if and only if a color); the rows and texture by the ✕ and the letters of the frame |
 | A text record in UI__ is found by its head: its kind (5C6A450F or 5E6A383A), the word EEC2DA6D, an empty list (pointing twice at itself, then 8D288C). Then: the node it stands at by hash at 8; its characters at 20, their room at 24 and length at 28 (0 for those the program fills in); the font at 30; the size at 48; the color at 60, four floats | confirmed: 2,063 records, every byte of their 4,775 characters has a glyph in their font; node and color by the title |
 | A text's byte is its glyph's code; A6 is the ✕ button, a picture on the second texture | confirmed for the title's texts |
-| A texel is size × the font's scale in the scene's units. The line is centred across its node: the glyphs' widths plus the spacing after each | confirmed: the three lines of the title, to 4 places |
+| A texel is size × the font's scale in the scene's units. A line is the glyphs' widths plus the spacing after each, placed across its node by its record's alignment (the main menu, below): the title's are centred | confirmed: the three lines of the title, to 4 places |
 | The top of a line is 0.75 above its node and 0.1 nearer, at both sizes of the title (0.05 and 0.03 a texel); a glyph is centred in 24 rows, the odd one below: the letters (21 rows) 1 texel under the top, the ✕ (24) at it | likely: a fit of three lines and the ✕, nothing in the entries found for 0.75, 0.1 or 24 |
 | A letter has the text's color. A picture has its own color, with its alpha times the text's: the ✕ is 969696 at the text's alpha | likely: the ✕ alone |
 | START GAME, the chosen button, pulses: its alpha (and the ✕'s) is 127 + 127.5 × \|sin(π t / 60)\| for t in frames, from half to whole and back each second, in place of its record's alpha (0.39) | confirmed for the title: `pulse2.py`, 150 frames in a row, within 1 of each; the phase is not known |
@@ -231,12 +231,38 @@ in memory changed (the ZANM is at 094C1C90 there); `menu.py` saves the main menu
 | Finding | Confidence |
 |---|---|
 | START GAME's button is a record of kind FAD226AE, the only one of that kind on the disc: an empty list at C, and at 28 the begin and end of its slots, 50 bytes each with a script's hash at 4, as a dialog's are. Its words (the text record at 2CE0, node `75e10828`) lie between its head and its slots | static, the one record |
-| A slot's place is its event: cross runs slot 1 (`48451fea`), triangle slot 7 (`b371ca05`); start, circle and square ran nothing more. Slot 0 is of kind 1, as the scripts a dialog runs when it opens | confirmed for cross and triangle (`press.py`); slot 0 likely |
+| Which event a slot is for is its word 4C, not its place: cross runs the slot of event 9 (`48451fea`), triangle that of event 6 (`b371ca05`); start, circle and square ran nothing more. The title's button has 11 slots, most of them `135e11fb` | confirmed for cross and triangle (`press.py`) |
 | `48451fea` starts `b371ca05` and `71c4d333`. That one sets `vMenuIdx` to 0, stops `InitializeMainMenu` and the title's `84de56b6`, and starts `InitializeMainMenu` again, which then takes the main menu's branch: no request to the program switches the menu here | confirmed: the scripts that changed after cross are these and those they start |
-| The main menu's list of buttons, its caption (MAIN MENU) and the line under it are not nodes that the scripts show: they come with the program's requests (`7F525F5E`, `CAPTION`) | likely: the engine, running only the scripts, draws the main menu's frame without them |
+| The main menu's buttons and its two lines of words come with the program's requests (`7F525F5E`, `CAPTION`): see the main menu, below | confirmed (below) |
 
-In the engine, `formats::uiButtons` reads such buttons, and cross runs the chosen button's slot 1 in `Ftb1Scene`, from the window or
-`--press`. After it the engine draws the main menu's frame, its OCN corner and SELECT, but not its buttons or captions.
+In the engine, `formats::uiButtons` reads such buttons, and cross runs the chosen button's script of cross in `Ftb1Scene`, from the window
+or `--press`.
+
+### The main menu
+
+Evidence: PPSSPP. `.harness/ft/noprofile.py` boots with the memory stick's save moved aside and presses cross on the title; `captions.py` finds
+the main menu's words in RAM (`ftb1-menu`) and the text records that point at them, before and after down; `where_menu.py` and `owner.py` find the
+frame's vertices in `UISP` and the nodes whose meshes they are; `textram.py` reads the text records in RAM. `tools/re/check_fonts_ftb1.py` checks
+the layouts on every UI__ entry. The engine's pictures were compared with PPSSPP's by eye.
+
+| Finding | Confidence |
+|---|---|
+| Cross on the title leads to the main menu only with a profile. `InitializeMainMenu` runs `a9285929` (the main menu) if request `a0bc6092` on `PROFILENAMEVAR` holds, else `c03ab5d1`: a page with the caption line CREATE A NEW PROFILE and one button, CREATE NEW PROFILE. Which of its two buttons (`psProfileButton1`, `2`, at one place) shows is the program's (`ProfileHandler`) | confirmed: without the save PPSSPP shows that page, with it the main menu. That `a0bc6092` asks whether a name is set is likely |
+| A list of buttons: a record of kind F20E10B8 (with the head of a text record); at 20 a record whose words 4 and 8 are the begin and end of the places of its buttons, in their order; at 24 its node. A button of a list: its words' text record at 20, its node at 100, its slots' begin and end at 210 | confirmed: 90 lists, 540 buttons, every one's words' record where it says |
+| A slot's word 0 is 1 for a state the button comes into and 0 for a button of the pad, its event at 4C. A state's event is 2, being highlighted, but for 5 slots of 0 with `135e11fb` | confirmed for the layout, 556 slots of states; being highlighted live (the main menu's highlight scripts, above) |
+| The main menu's list has node `fa48342a` and seven buttons, `BC_Button1` to `7`, at x -10, y from 4.2 down by 1.4 each. Below each a node `a0a3a2f3` holds four nodes of its states, of the same names under every button: `Normal`, `Active`, `Pressed`, `Disabled`, each with a mesh `fill`, `Active` and `Pressed` also a `line` | static, the scene's nodes |
+| In the main menu's frame six buttons draw their `Normal` fill (blue, half alpha) and the highlighted one its `Active` line and fill (yellow) | confirmed, one frame: those meshes' vertices found in `UISP`, `Normal`'s and `Pressed`'s fills being the same bytes |
+| Request `7F525F5E` with a list's node (the symbol of operand 1) makes it the list that the pad moves through; on the main menu its first button is highlighted and its help line written | likely: what follows the request; the request itself was not traced |
+| Request `CAPTION` writes words into a text: operand 2 is the place of an object of the script, and the characters start in the fourth byte of operand 3, up to a 0. The words go to the text record of that object's node: MAIN MENU to `5ee98b2a`'s (`a9285929`'s object 1), the help line to `ba7388c1`'s, which down changes from DEPLOY TO INSTANT ACTION MISSION to BEGIN OR RESUME A CAMPAIGN | confirmed: the records in RAM point at those words (`captions.py`); every `CAPTION` of `UISP` has three bytes of 0 before its characters, or no characters |
+| A text record's byte 94 aligns its line by its two low bits: 0 starts at the node, 1 is centred on it; 2 (6 records) was not seen, and ends at the node is a guess. The bits above are not known | confirmed for six texts: the help line and two buttons start at their nodes, MAIN MENU, START GAME and the credits are centred; values 0 to 2 in all 2,063 records |
+
+In the engine, `formats::uiMenus` reads the lists and `Ftb1Frontend` asks the level for each button's node and its four states, as parts
+of the button (`formats::partOf`). `Ftb1Scene` takes the list that `7F525F5E` names, highlights its first button and runs its script of
+being highlighted, shows `Active` for that button and `Normal` for every other, and writes `CAPTION`'s words into the text that the words
+are drawn from. Up and down move the highlight, round at both ends, and cross runs the highlighted button's script of cross. With no
+profile, which the engine has none of yet, cross on the title leads to the profile page, as the game does: its caption line is drawn where
+PPSSPP has it, but not its button, which waits on `ProfileHandler`. Not done: the colours of a button's words by its state, `Disabled`
+(request `DisableButton`), and the main menu itself, which needs a profile.
 
 ## The first fix
 

@@ -85,7 +85,15 @@ void testTexts() {
 		check(first.color == std::array<float, 4>{1, 0.5f, 0.25f, 0.75f}, "its color");
 		check(texts->back().chars.empty(), "a text that the program fills in");
 		check(!first.button && texts->back().button, "a button's words by their kind");
+		check(first.align == formats::UiText::Align::Left, "a line that starts at its node");
 	}
+	Bytes aligned = bytes;
+	aligned[0x10 + 0x94] = std::byte{0x61};
+	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().align == formats::UiText::Align::Centre, "one centred on it, by the low bits only");
+	aligned[0x10 + 0x94] = std::byte{0x02};
+	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().align == formats::UiText::Align::Right, "one that ends there");
+	aligned[0x10 + 0x94] = std::byte{0x03};
+	check(!formats::uiTexts(aligned), "an alignment that is not known");
 	Bytes other = bytes;
 	put(other, 0x10, 0x12345678);
 	check(formats::uiTexts(other) && formats::uiTexts(other)->size() == 1, "a record of another kind is not a text");
@@ -102,7 +110,7 @@ void testTexts() {
 	}
 }
 
-// A button of the title's kind at 10: its words' record at 40, two slots at 200, the second the script of cross.
+// A button of the title's kind at 10: its words' record at 40, two slots at 200: the script of being highlighted, and that of cross.
 void testButtons() {
 	Bytes bytes(0x300);
 	put(bytes, 0x10, 0xFAD226AE);
@@ -114,12 +122,17 @@ void testButtons() {
 	text(bytes, 0x40, 0x5E6A383A, "GO", 2);
 	put(bytes, 0x200, 1);
 	put(bytes, 0x204, 0xAAAA);
+	put(bytes, 0x24C, 2);
 	put(bytes, 0x254, 0xBBBB);
+	put(bytes, 0x29C, 9);
 	const auto buttons = formats::uiButtons(bytes);
 	check(buttons && buttons->size() == 1, "a button");
 	if (buttons && buttons->size() == 1) {
-		check(buttons->front().words == 0x51, "the node of the words it holds");
-		check(buttons->front().slots == std::vector<std::uint32_t>{0xAAAA, 0xBBBB}, "the scripts of its events, in order");
+		const formats::UiButton &button = buttons->front();
+		check(button.words == 0x51 && button.node == 0, "the node of the words it holds");
+		check(button.slots == std::vector<formats::UiSlot>{{true, 2, 0xAAAA}, {false, 9, 0xBBBB}}, "its slots in order: a state or a pad's button, the event, the script");
+		check(button.script(true, formats::kHighlighted) == 0xAAAA && button.script(false, formats::kCrossEvent) == 0xBBBB, "the script of an event");
+		check(button.script(false, formats::kHighlighted) == 0 && button.script(true, formats::kCrossEvent) == 0, "by both what and which event");
 	}
 	Bytes bad = bytes;
 	put(bad, 0x10 + 0x2C, 0x2A0 + 0x10);
@@ -134,11 +147,73 @@ void testButtons() {
 	}
 }
 
+// A list of buttons at 10 whose record at 40 lists two buttons at 400 and 100: the first with its words' record at 420, node 0xB1 and one
+// slot at 700; the second with node 0xB2 and none.
+Bytes menus() {
+	Bytes out(0x800);
+	put(out, 0x10, 0xF20E10B8);
+	put(out, 0x14, 0xEEC2DA6D);
+	put(out, 0x1C, 0x1C);
+	put(out, 0x20, 0x1C);
+	put(out, 0x24, 0x8D288C);
+	put(out, 0x30, 0x40);
+	put(out, 0x34, 0xFA48);
+	put(out, 0x44, 0x80);
+	put(out, 0x48, 0x88);
+	put(out, 0x80, 0x400);
+	put(out, 0x84, 0x100);
+	text(out, 0x420, 0x5C6A450F, "GO", 2);
+	put(out, 0x500, 0xB1);
+	put(out, 0x610, 0x700);
+	put(out, 0x614, 0x750);
+	put(out, 0x700, 0);
+	put(out, 0x704, 0xCCCC);
+	put(out, 0x74C, 9);
+	text(out, 0x120, 0x5C6A450F, "", 0);
+	put(out, 0x200, 0xB2);
+	put(out, 0x310, 0x700);
+	put(out, 0x314, 0x700);
+	return out;
+}
+
+void testMenus() {
+	const Bytes bytes = menus();
+	const auto read = formats::uiMenus(bytes);
+	check(read && read->size() == 1, "a list of buttons");
+	if (read && read->size() == 1 && read->front().buttons.size() == 2) {
+		const formats::UiMenu &menu = read->front();
+		check(menu.node == 0xFA48, "its node");
+		check(menu.buttons[0].node == 0xB1 && menu.buttons[0].words == 0x51 && menu.buttons[1].node == 0xB2, "its buttons in its order, their nodes and words");
+		check(menu.buttons[0].script(false, formats::kCrossEvent) == 0xCCCC && menu.buttons[1].slots.empty(), "their scripts");
+	} else {
+		check(false, "two buttons");
+	}
+	const auto damaged = [&](std::size_t at, std::uint32_t value, const std::string &what) {
+		Bytes bad = bytes;
+		put(bad, at, value);
+		check(!formats::uiMenus(bad), what);
+	};
+	damaged(0x48, 0x86, "a list of places that is not whole");
+	damaged(0x48, 0x1000, "a list past the end");
+	damaged(0x30, 0x7FC, "the record of the list past the end");
+	damaged(0x84, 0x7F0, "a button past the end");
+	damaged(0x420, 0x12345678, "a button without its words");
+	damaged(0x614, 0x760, "slots that are not whole");
+	damaged(0x610, 0x800, "slots that end before they begin");
+	Bytes other = bytes;
+	put(other, 0x20, 0);
+	check(formats::uiMenus(other) && formats::uiMenus(other)->empty(), "not a list whose own list does not point at itself");
+	for (std::size_t n = 0; n <= bytes.size(); n += 4) {
+		(void)formats::uiMenus(std::span(bytes).first(n));
+	}
+}
+
 }  // namespace
 
 int main() {
 	testTexts();
 	testButtons();
+	testMenus();
 	const Bytes bytes = entry();
 	const auto menu = formats::dialogScripts(bytes, "dlgMenu.rdr");
 	check(menu && *menu == std::vector<std::uint32_t>{0xAAAA, 0xCCCC}, "the scripts of a dialog, in order, without slots of another kind");

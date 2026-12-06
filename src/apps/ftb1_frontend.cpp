@@ -48,7 +48,8 @@ struct Loaded {
 	formats::Program program;
 	std::vector<std::uint32_t> opening;  // the scripts that opening the first dialog runs
 	std::vector<formats::UiText> texts;
-	std::vector<formats::UiButton> buttons;
+	std::vector<formats::UiButton> buttons;  // of the title's kind
+	std::vector<formats::UiMenu> menus;
 };
 
 constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
@@ -123,6 +124,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	std::optional<std::vector<std::uint32_t>> opening;
 	std::vector<formats::UiText> texts;
 	std::vector<formats::UiButton> buttons;
+	std::vector<formats::UiMenu> menus;
 	for (std::size_t i = 0; i < zdb->entries().size(); ++i) {
 		const formats::ZdbEntry &entry = zdb->entries()[i];
 		if (entry.typeName() == "ISLE" && !isle) {
@@ -139,21 +141,34 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 			auto read = bytes ? formats::dialogScripts(*bytes, kFirstDialog) : std::unexpected(bytes.error());
 			auto words = bytes ? formats::uiTexts(*bytes) : std::unexpected(bytes.error());
 			auto pressed = bytes ? formats::uiButtons(*bytes) : std::unexpected(bytes.error());
-			if (!read || !words || !pressed) {
-				return std::unexpected(std::string(kScene) + ": " + (!read ? read.error() : !words ? words.error() : pressed.error()).message);
+			auto lists = bytes ? formats::uiMenus(*bytes) : std::unexpected(bytes.error());
+			if (!read || !words || !pressed || !lists) {
+				return std::unexpected(std::string(kScene) + ": " + (!read ? read.error() : !words ? words.error() : !pressed ? pressed.error() : lists.error()).message);
 			}
 			opening = std::move(*read);
 			texts = std::move(*words);
 			buttons = std::move(*pressed);
+			menus = std::move(*lists);
 		}
 	}
 	if (!isle || !program || !opening) {
 		return std::unexpected(std::string(kScene) + ": no " + (!isle ? "level" : !program ? "scripts" : "dialogs"));
 	}
-	// The nodes the scripts show and hide, so that the level tells which batches are theirs, and those of texts, for where they are.
+	// The nodes the scripts show and hide, so that the level tells which batches are theirs, those of texts, for where they are, and
+	// those of the menus' buttons and their states, which the highlight shows and hides.
 	std::set<std::uint32_t> objects;
+	for (const formats::UiMenu &menu : menus) {
+		for (const formats::UiButton &button : menu.buttons) {
+			if (button.node != 0) {
+				objects.insert(button.node);
+				for (const auto state : {Ftb1Scene::State::Normal, Ftb1Scene::State::Active, Ftb1Scene::State::Pressed, Ftb1Scene::State::Disabled}) {
+					objects.insert(Ftb1Scene::stateOf(button.node, state));
+				}
+			}
+		}
+	}
 	for (const formats::UiText &text : texts) {
-		if (!text.chars.empty() && text.node != 0) {
+		if (text.node != 0) {
 			objects.insert(text.node);
 		}
 	}
@@ -168,7 +183,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	if (!level) {
 		return std::unexpected(std::string(kScene) + ": " + level.error().message);
 	}
-	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts), std::move(buttons)};
+	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts), std::move(buttons), std::move(menus)};
 }
 
 std::expected<void, std::string> write(const render::Picture &picture, const std::string &path) {
@@ -192,20 +207,28 @@ std::uint32_t chosenWords(const Loaded &loaded, const Ftb1Scene &scene) {
 	return 0;
 }
 
-// What pressed buttons start: cross runs the chosen button's script of event 1 (docs/re/ftb1.md, the title's button). False if the
-// script is not in the program.
+// What pressed buttons start (docs/re/ftb1.md, the main menu): in a menu that the program took, up and down move its highlight and cross
+// runs the highlighted button's script of cross; on the title, which takes none, cross runs that of its button. False if a script is
+// not in the program.
 bool press(const Loaded &loaded, Ftb1Scene &scene, std::uint32_t buttons) {
-	constexpr std::size_t kCrossEvent = 1;
+	if (scene.menu() != nullptr) {
+		bool all = true;
+		if ((buttons & ui::kUp) != 0) {
+			all = scene.move(-1) && all;
+		}
+		if ((buttons & ui::kDown) != 0) {
+			all = scene.move(1) && all;
+		}
+		if ((buttons & ui::kCross) != 0) {
+			all = scene.press(formats::kCrossEvent) && all;
+		}
+		return all;
+	}
 	const std::uint32_t chosen = (buttons & ui::kCross) != 0 ? chosenWords(loaded, scene) : 0;
-	if (chosen == 0) {
-		return true;
-	}
 	const auto button = std::ranges::find(loaded.buttons, chosen, &formats::UiButton::words);
-	if (button == loaded.buttons.end() || button->slots.size() <= kCrossEvent || button->slots[kCrossEvent] == 0) {
-		return true;
-	}
-	const std::array<std::uint32_t, 1> script{button->slots[kCrossEvent]};
-	return scene.open(script);
+	const std::uint32_t script = chosen != 0 && button != loaded.buttons.end() ? button->script(false, formats::kCrossEvent) : 0;
+	const std::array<std::uint32_t, 1> scripts{script};
+	return script == 0 || scene.open(scripts);
 }
 
 // The title in one renderer's terms: the level's meshes made once, the words made again for each picture, as the chosen button's pulse.
@@ -245,7 +268,11 @@ public:
 		}
 		// The words of the texts whose nodes are shown, after the meshes, in the entry's order, the chosen button's pulsing.
 		const std::uint32_t chosen = chosenWords(*loaded_, scene);
-		for (const formats::UiText &text : loaded_->texts) {
+		for (formats::UiText text : loaded_->texts) {
+			// The program's words in place of the record's, where it wrote some.
+			if (const std::string *written = scene.caption(text.node); written != nullptr) {
+				text.chars = *written;
+			}
 			const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
 			const auto place = loaded_->level.apart.find(text.node);
 			if (text.chars.empty() || place == loaded_->level.apart.end() || !scene.shown(text.node)) {
@@ -308,7 +335,7 @@ private:
 // What the scene asked that is not done yet, so that nobody takes what is shown for the whole front end.
 void tellUndone(const Ftb1Scene &scene) {
 	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: fades, buttons but the title's");
+	std::fprintf(stderr, "not done yet: fades, the words' colours by a button's state");
 	for (const auto &[number, count] : asked.commands) {
 		std::fprintf(stderr, "; command %X (%u)", number, count);
 	}
@@ -317,6 +344,9 @@ void tellUndone(const Ftb1Scene &scene) {
 	}
 	if (asked.objects != 0) {
 		std::fprintf(stderr, "; %u objects not in the scene", asked.objects);
+	}
+	if (asked.scripts != 0) {
+		std::fprintf(stderr, "; %u scripts of buttons not in the program", asked.scripts);
 	}
 	std::fprintf(stderr, "\n");
 }
@@ -421,7 +451,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 		pageHashes.insert(pageHashes.end(), font.textures.begin(), font.textures.end());
 	}
 	const assets::Asset pages = (*library)->pictures(pageHashes);
-	Ftb1Scene scene(loaded->program, loaded->level.apart, *values);
+	Ftb1Scene scene(loaded->program, loaded->level.apart, *values, loaded->menus);
 	if (!scene.open(loaded->opening)) {
 		return fail(std::string(kScene) + ": " + kFirstDialog + " names a script that is not there");
 	}

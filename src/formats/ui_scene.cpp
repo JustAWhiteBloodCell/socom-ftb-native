@@ -16,16 +16,26 @@ constexpr std::size_t kBefore = 0x10, kSlot = 0x50;
 constexpr std::uint32_t kScript = 1;
 
 // A text record is found by its head: its kind, a word of all linked records, and an empty list (pointing at itself twice, and the
-// word that ends a list). Then the node at 8; at 20 its characters, their room and length; the font at 30, the size at 48 and the
-// color at 60.
+// word that ends a list). Then the node at 8; at 20 its characters, their room and length; the font at 30, the size at 48, the
+// color at 60; at 94 a byte whose two low bits say how the line is aligned, the bits above them not known.
 constexpr std::array<std::uint32_t, 2> kTextKinds{0x5C6A450F, 0x5E6A383A};  // the second a button's
 constexpr std::uint32_t kLinked = 0xEEC2DA6D, kListEnd = 0x8D288C;
-constexpr std::size_t kText = 0xE0, kNode = 0x08, kList = 0x0C, kChars = 0x20, kRoom = 0x24, kLength = 0x28, kFont = 0x30, kSize = 0x48, kColor = 0x60;
+constexpr std::size_t kText = 0xE0, kNode = 0x08, kList = 0x0C, kChars = 0x20, kRoom = 0x24, kLength = 0x28, kFont = 0x30, kSize = 0x48, kColor = 0x60,
+					  kAlign = 0x94;
 
-// A button of the title's kind: its kind, a word, and an empty list at C; its slots' begin and end at 28, each slot 50 bytes with the
-// script at 4. Its words are the text record between its head and its slots.
+// A button of the title's kind: its kind, a word, and an empty list at C; its slots' begin and end at 28. Its words are the text
+// record between its head and its slots.
 constexpr std::uint32_t kButtonKind = 0xFAD226AE;
-constexpr std::size_t kButton = 0x30, kSlots = 0x28, kSlotScript = 4;
+constexpr std::size_t kButton = 0x30, kSlots = 0x28;
+// A slot of a button's scripts, 50 bytes: 1 for a state and 0 for a button of the pad, the script at 4, the event at 4C.
+constexpr std::size_t kSlotScript = 4, kSlotEvent = 0x4C;
+// A list of buttons: its kind, a word, and an empty list at C; at 20 a record whose words 4 and 8 are the begin and end of the places
+// of its buttons; its node at 24. Each button: its words' text record at 20, its node at 100, its slots' begin and end at 210.
+constexpr std::uint32_t kMenuKind = 0xF20E10B8;
+constexpr std::size_t kMenu = 0x28, kMenuButtons = 0x20, kMenuNode = 0x24, kButtonsBegin = 4, kMenuButton = 0x218, kButtonText = 0x20,
+					  kButtonNode = 0x100, kButtonSlots = 0x210;
+
+bool fits(std::span<const std::byte> entry, std::size_t at, std::size_t size) { return at <= entry.size() && size <= entry.size() - at; }
 
 bool listAt(std::span<const std::byte> entry, std::size_t at) {
 	return le32(entry, at) == at && le32(entry, at + 4) == at && le32(entry, at + 8) == 0x8D288C;
@@ -33,10 +43,27 @@ bool listAt(std::span<const std::byte> entry, std::size_t at) {
 
 disc::Error error(disc::ErrorCode code, const std::string &what) { return {code, "the UI entry of a scene: " + what}; }
 
+bool textAt(std::span<const std::byte> entry, std::size_t at) {
+	return fits(entry, at, kText) && std::ranges::find(kTextKinds, le32(entry, at)) != kTextKinds.end() && le32(entry, at + 4) == kLinked &&
+		   listAt(entry, at + kList);
+}
+
+// The slots between begin and end, which must be whole and inside the entry.
+std::expected<std::vector<UiSlot>, disc::Error> slotsOf(std::span<const std::byte> entry, std::size_t begin, std::size_t end) {
+	if (begin > end || end > entry.size() || (end - begin) % kSlot != 0) {
+		return std::unexpected(error(disc::ErrorCode::Corrupt, "the slots of a button"));
+	}
+	std::vector<UiSlot> out;
+	for (std::size_t slot = begin; slot < end; slot += kSlot) {
+		out.push_back({le32(entry, slot) == 1, le32(entry, slot + kSlotEvent), le32(entry, slot + kSlotScript)});
+	}
+	return out;
+}
+
 std::expected<std::vector<std::pair<std::size_t, UiText>>, disc::Error> uiTextPlaces(std::span<const std::byte> entry) {
 	std::vector<std::pair<std::size_t, UiText>> out;
 	for (std::size_t at = 0; entry.size() >= kText && at <= entry.size() - kText; at += 4) {
-		if (std::ranges::find(kTextKinds, le32(entry, at)) == kTextKinds.end() || le32(entry, at + 4) != kLinked || !listAt(entry, at + kList)) {
+		if (!textAt(entry, at)) {
 			continue;
 		}
 		UiText text;
@@ -48,6 +75,19 @@ std::expected<std::vector<std::pair<std::size_t, UiText>>, disc::Error> uiTextPl
 		}
 		for (std::size_t i = 0; i < length; ++i) {
 			text.chars.push_back(static_cast<char>(entry[chars + i]));
+		}
+		switch (std::to_integer<std::uint8_t>(entry[at + kAlign]) & 3) {
+		case 0:
+			text.align = UiText::Align::Left;
+			break;
+		case 1:
+			text.align = UiText::Align::Centre;
+			break;
+		case 2:
+			text.align = UiText::Align::Right;
+			break;
+		default:
+			return std::unexpected(error(disc::ErrorCode::Corrupt, "a text's alignment"));
 		}
 		text.font = le32(entry, at + kFont);
 		text.size = std::bit_cast<float>(le32(entry, at + kSize));
@@ -102,19 +142,55 @@ std::expected<std::vector<UiButton>, disc::Error> uiButtons(std::span<const std:
 			continue;
 		}
 		const std::size_t begin = le32(entry, at + kSlots), end = le32(entry, at + kSlots + 4);
-		if (begin < at || begin > end || end > entry.size() || (end - begin) % kSlot != 0) {
-			return std::unexpected(error(disc::ErrorCode::Corrupt, "the slots of a button"));
+		auto slots = begin < at ? std::unexpected(error(disc::ErrorCode::Corrupt, "the slots of a button before it")) : slotsOf(entry, begin, end);
+		if (!slots) {
+			return std::unexpected(slots.error());
 		}
 		UiButton button;
-		for (std::size_t slot = begin; slot < end; slot += kSlot) {
-			button.slots.push_back(le32(entry, slot + kSlotScript));
-		}
+		button.slots = std::move(*slots);
 		for (const auto &[place, text] : *texts) {
 			if (place > at && place < begin) {
 				button.words = text.node;
 			}
 		}
 		out.push_back(std::move(button));
+	}
+	return out;
+}
+
+std::uint32_t UiButton::script(bool state, std::uint32_t event) const {
+	const auto found = std::ranges::find_if(slots, [&](const UiSlot &slot) { return slot.state == state && slot.event == event; });
+	return found == slots.end() ? 0 : found->script;
+}
+
+std::expected<std::vector<UiMenu>, disc::Error> uiMenus(std::span<const std::byte> entry) {
+	std::vector<UiMenu> out;
+	for (std::size_t at = 0; entry.size() >= kMenu && at <= entry.size() - kMenu; at += 4) {
+		if (le32(entry, at) != kMenuKind || le32(entry, at + 4) != kLinked || !listAt(entry, at + kList)) {
+			continue;
+		}
+		const std::size_t list = le32(entry, at + kMenuButtons);
+		if (!fits(entry, list, kButtonsBegin + 8)) {
+			return std::unexpected(error(disc::ErrorCode::Corrupt, "the buttons of a list"));
+		}
+		const std::size_t begin = le32(entry, list + kButtonsBegin), end = le32(entry, list + kButtonsBegin + 4);
+		if (begin > end || end > entry.size() || (end - begin) % 4 != 0) {
+			return std::unexpected(error(disc::ErrorCode::Corrupt, "the buttons of a list"));
+		}
+		UiMenu menu;
+		menu.node = le32(entry, at + kMenuNode);
+		for (std::size_t place = begin; place < end; place += 4) {
+			const std::size_t record = le32(entry, place);
+			if (!fits(entry, record, kMenuButton) || !textAt(entry, record + kButtonText)) {
+				return std::unexpected(error(disc::ErrorCode::Corrupt, "a button of a list, or its words"));
+			}
+			auto slots = slotsOf(entry, le32(entry, record + kButtonSlots), le32(entry, record + kButtonSlots + 4));
+			if (!slots) {
+				return std::unexpected(slots.error());
+			}
+			menu.buttons.push_back({le32(entry, record + kButtonNode), le32(entry, record + kButtonText + kNode), std::move(*slots)});
+		}
+		out.push_back(std::move(menu));
 	}
 	return out;
 }

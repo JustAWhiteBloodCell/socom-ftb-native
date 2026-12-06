@@ -25,16 +25,40 @@ struct UiText {
 	float size = 0;          // times the font's scale: units of the scene for a texel
 	std::array<float, 4> color{};  // RGBA, 0 to 1
 	bool button = false;           // a button's words: of the kind that the chosen button's are
+	// Where the line is across its node: starting there, centred on it, or ending there (Right is a guess, docs/re/ftb1.md).
+	enum class Align : std::uint8_t { Left, Centre, Right } align = Align::Centre;
 };
 
-// A button of the title's kind: the node of its words, which its record holds, and the script that each event runs, by the event's
-// number (0 none). Event 0 runs when it opens, 1 when cross is pressed on it, 7 triangle.
+// What runs one of a button's scripts: a state that it comes into, or a button of the pad pressed on it, by the event's number.
+struct UiSlot {
+	bool state = false;
+	std::uint32_t event = 0;
+	std::uint32_t script = 0;  // by its name's hash; 0 none
+	bool operator==(const UiSlot &) const = default;
+};
+inline constexpr std::uint32_t kHighlighted = 2;  // a state: the button is the one chosen
+inline constexpr std::uint32_t kCrossEvent = 9;   // a button of the pad
+
+// A button: its own node (0 for one of the title's kind, which does not say), the node of its words, and its scripts.
 struct UiButton {
+	std::uint32_t node = 0;
 	std::uint32_t words = 0;
-	std::vector<std::uint32_t> slots;
+	std::vector<UiSlot> slots;
+	// The script of an event, 0 if it has none.
+	[[nodiscard]] std::uint32_t script(bool state, std::uint32_t event) const;
 };
 
+// The buttons of the title's kind, in the entry's order.
 [[nodiscard]] std::expected<std::vector<UiButton>, disc::Error> uiButtons(std::span<const std::byte> entry);
+
+// A list of buttons that a menu moves through: its node, which holds theirs, and its buttons in their order.
+struct UiMenu {
+	std::uint32_t node = 0;
+	std::vector<UiButton> buttons;
+};
+
+// Every list of buttons of the entry, in the entry's order. A list or a button that does not fit is an error.
+[[nodiscard]] std::expected<std::vector<UiMenu>, disc::Error> uiMenus(std::span<const std::byte> entry);
 
 // Every text record of the entry, in the entry's order. Their characters outside the entry, or longer than their room, are an error.
 [[nodiscard]] std::expected<std::vector<UiText>, disc::Error> uiTexts(std::span<const std::byte> entry);

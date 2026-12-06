@@ -41,7 +41,12 @@ Words layOut(const formats::Font &font, const formats::UiText &text, std::array<
 	}
 	const std::array<std::uint8_t, 4> color{channel(text.color[0]), channel(text.color[1]), channel(text.color[2]), channel(alpha.value_or(text.color[3]))};
 	const float top = node[1] + kAbove, z = node[2] + kNearer;
-	float pen = node[0] - across / 2;
+	float pen = node[0];
+	if (text.align == formats::UiText::Align::Centre) {
+		pen -= across / 2;
+	} else if (text.align == formats::UiText::Align::Right) {
+		pen -= across;
+	}
 	Words out;
 	for (const formats::FontGlyph *glyph : glyphs) {
 		const auto [wide, high] = sizes[glyph->texture];

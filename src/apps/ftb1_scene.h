@@ -4,9 +4,12 @@
 #include <map>
 #include <utility>
 #include <span>
+#include <string>
+#include <vector>
 
 #include "formats/level.h"
 #include "formats/program.h"
+#include "formats/ui_scene.h"
 #include "script/runner.h"
 
 // What Fireteam Bravo 1's front end runs: the scripts of a scene of menus, which show and hide its objects (docs/re/ftb1.md, the front end).
@@ -14,9 +17,15 @@ namespace socom::apps {
 
 class Ftb1Scene {
 public:
-	// objects: the scene's nodes that its scripts name, as the library found them, with whether each is shown at first. variables: what they
-	// start with, by their names' hashes. The program must outlive it.
-	Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables = {});
+	// objects: the scene's nodes that its scripts name, as the library found them, with whether each is shown at first; for the buttons of
+	// menus also their nodes and their states' (stateOf). variables: what they start with, by their names' hashes. menus: the lists of
+	// buttons that the program can be asked to take. The program must outlive it.
+	Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables = {},
+			  std::vector<formats::UiMenu> menus = {});
+
+	// The object of a button's node in one of its states (docs/re/ftb1.md, the main menu): each button's nodes of states have the same names.
+	enum class State { Normal, Active, Pressed, Disabled };
+	[[nodiscard]] static std::uint32_t stateOf(std::uint32_t button, State state);
 
 	// Opens a dialog: starts the scripts that it names, as formats::dialogScripts gives them. False if one is not in the program.
 	bool open(std::span<const std::uint32_t> scripts);
@@ -25,12 +34,26 @@ public:
 	// Whether a node is drawn: it and those of the objects above it are shown. 0, below none of them, is.
 	[[nodiscard]] bool shown(std::uint32_t object) const;
 
+	// The list of buttons that the pad moves through: the last that the program was asked to take (request 7F525F5E with its node).
+	// None before, or if it is not one of the menus.
+	[[nodiscard]] const formats::UiMenu *menu() const;
+	// Which of its buttons is highlighted.
+	[[nodiscard]] std::size_t highlighted() const { return highlighted_; }
+	// Moves the highlight by so many buttons, round at both ends, and starts the script of being highlighted of the button that it comes
+	// to. False if that script is not in the program; true with no menu, where it does nothing.
+	bool move(int by);
+	// A button of the pad pressed: starts the highlighted button's script of it, if it has one. False if that is not in the program.
+	bool press(std::uint32_t event);
+	// What the program last wrote into the text of a node (request CAPTION), or none.
+	[[nodiscard]] const std::string *caption(std::uint32_t node) const;
+
 	// What its scripts asked for that is not done here yet: commands by their shared number, and of 44 the hash of the request,
 	// with how often each was asked.
 	struct Asked {
 		std::map<std::uint16_t, std::uint32_t> commands;
 		std::map<std::uint32_t, std::uint32_t> requests;
 		std::uint32_t objects = 0;  // shown or hidden that are not in the scene
+		std::uint32_t scripts = 0;  // started by the program's requests that are not in the program
 	};
 	[[nodiscard]] const Asked &asked() const { return asked_; }
 	[[nodiscard]] const script::State &scripts() const { return state_; }
@@ -41,6 +64,16 @@ private:
 	std::map<std::uint32_t, formats::Apart> objects_;
 	script::State state_;
 	Asked asked_;
+	std::vector<formats::UiMenu> menus_;
+	std::uint32_t menu_ = 0;  // by its node; 0 none
+	std::size_t highlighted_ = 0;
+	std::map<std::uint32_t, std::string> captions_;
+
+	// Takes a menu: its first button highlighted, and its script started.
+	bool take(std::uint32_t menu);
+	bool highlight(std::size_t button);
+	// Each button of every menu Normal, but the highlighted one of the menu taken, which is Active.
+	void showStates();
 };
 
 }  // namespace socom::apps
