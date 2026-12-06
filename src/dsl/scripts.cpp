@@ -180,58 +180,46 @@ std::set<std::uint32_t> namedScripts(const Script &script) {
 
 // A script's lists as all 12,961 with code on the disc have them: after its symbols at a multiple of 4, back to back in the order of their
 // places, each as long as its count says (docs/re/story.md: the game sums those sizes as it loads), then only what fills up to its code.
-struct ListPart {
-	std::uint32_t field;
-	std::size_t count, each;
-};
-constexpr std::array<ListPart, 5> kListParts{{{0x44, 0x3A, 8}, {0x48, 0x3B, 8}, {0x50, 0x3C, 8}, {0x54, 0x3D, 16}, {0x58, 0x3F, 12}}};
-
-// Lays the lists out anew after as many symbols as the script now has, from where they were after oldSymbols, the links replaced by
-// links where given. False, and nothing changed, where they are not of that form.
-bool repack(Script &script, std::size_t oldSymbols, const std::vector<std::byte> *links) {
-	if (script.record.size() <= 0x3F) {
+// Moves the lists along after as many symbols as the script now has, from where they were after oldSymbols, every byte of them kept:
+// the game sizes a list by where the next thing begins (the engine session, by a working entry of gameplay-re's), so what looks like
+// padding is the list's too. With links, those beyond the table's count go in at its end, and what follows moves along. False, and
+// nothing changed, where a list is not after the symbols.
+bool relay(Script &script, std::size_t oldSymbols, const std::vector<std::byte> *links) {
+	const std::size_t oldStart = (2 * oldSymbols + 3) / 4 * 4, symbols = 2 * script.symbols.size(), start = (symbols + 3) / 4 * 4;
+	if (script.lists.size() < oldStart - 2 * oldSymbols || std::ranges::any_of(script.places, [&](const auto &place) { return place.second < oldStart; }) ||
+		std::any_of(script.lists.begin(), script.lists.begin() + static_cast<std::ptrdiff_t>(oldStart - 2 * oldSymbols), [](std::byte b) { return b != std::byte{0}; })) {
 		return false;
 	}
-	std::vector<std::pair<std::uint32_t, std::uint32_t>> order;  // place, field
+	std::vector<std::byte> lists(start - symbols, std::byte{0});
+	lists.insert(lists.end(), script.lists.begin() + static_cast<std::ptrdiff_t>(oldStart - 2 * oldSymbols), script.lists.end());
+	std::map<std::uint32_t, std::uint32_t> places;
 	for (const auto &[field, place] : script.places) {
-		order.emplace_back(place, field);
-	}
-	std::ranges::sort(order);
-	std::vector<std::pair<std::uint32_t, std::vector<std::byte>>> parts;
-	// Where the next list must begin for them to be packed: after the symbols, at a multiple of 4.
-	std::size_t next = (2 * oldSymbols + 3) / 4 * 4 - 2 * oldSymbols;
-	for (const auto &[place, field] : order) {
-		const auto part = std::ranges::find(kListParts, field, &ListPart::field);
-		if (part == kListParts.end() || place < 2 * oldSymbols) {
-			return false;
-		}
-		const std::size_t at = place - 2 * oldSymbols, size = part->each * std::to_integer<std::size_t>(script.record[part->count]);
-		if (at != next || at + size > script.lists.size()) {
-			return false;
-		}
-		next = at + size;
-		parts.emplace_back(field, std::vector<std::byte>(script.lists.begin() + static_cast<std::ptrdiff_t>(at), script.lists.begin() + static_cast<std::ptrdiff_t>(at + size)));
-	}
-	// After the last list only what filled up to the code: zeros.
-	if (std::any_of(script.lists.begin() + static_cast<std::ptrdiff_t>(std::min(next, script.lists.size())), script.lists.end(), [](std::byte b) { return b != std::byte{0}; })) {
-		return false;
+		places[field] = static_cast<std::uint32_t>(place - oldStart + start);
 	}
 	if (links != nullptr) {
-		const auto found = std::ranges::find(parts, kLinksAt, &std::pair<std::uint32_t, std::vector<std::byte>>::first);
-		if (found != parts.end()) {
-			found->second = *links;
-		} else {
-			parts.emplace_back(kLinksAt, *links);
+		const std::size_t count = script.record.size() > kLinkCount ? std::to_integer<std::size_t>(script.record[kLinkCount]) : 0;
+		if (script.record.size() <= kLinkCount || links->size() < kLink * count) {
+			return false;
+		}
+		const auto table = places.find(kLinksAt);
+		// Without a table its links go after all the lists.
+		const std::size_t at = table != places.end() ? table->second - symbols + kLink * count : lists.size(), added = links->size() - kLink * count;
+		if (at > lists.size()) {
+			return false;
+		}
+		lists.insert(lists.begin() + static_cast<std::ptrdiff_t>(at), links->begin() + static_cast<std::ptrdiff_t>(kLink * count), links->end());
+		for (auto &[field, place] : places) {
+			if (field != kLinksAt && place >= symbols + at) {
+				place += static_cast<std::uint32_t>(added);
+			}
+		}
+		if (table == places.end()) {
+			places[kLinksAt] = static_cast<std::uint32_t>(symbols + at);
 		}
 		script.record[kLinkCount] = static_cast<std::byte>(links->size() / kLink);
 	}
-	const std::size_t symbols = 2 * script.symbols.size(), start = (symbols + 3) / 4 * 4;
-	std::vector<std::byte> lists(start - symbols, std::byte{0});
-	for (const auto &[field, bytes] : parts) {
-		script.places[field] = static_cast<std::uint32_t>(symbols + lists.size());
-		lists.insert(lists.end(), bytes.begin(), bytes.end());
-	}
 	script.lists = std::move(lists);
+	script.places = std::move(places);
 	return true;
 }
 
@@ -270,7 +258,7 @@ std::optional<std::string> link(Script &script, const std::set<std::uint32_t> &w
 		one[0] = static_cast<std::byte>(symbol);
 		links.insert(links.end(), one.begin(), one.end());
 	}
-	if (!repack(script, script.symbols.size(), &links)) {
+	if (!relay(script, script.symbols.size(), &links)) {
 		return "its lists are not of the disc's form";
 	}
 	return std::nullopt;
@@ -1126,13 +1114,6 @@ public:
 			}
 			messages_.error(form.place, "not a part of a source of scripts");
 		}
-		// Every script's lists packed, with only what fills up to its code after them, as the disc has them all: a script that moved or
-		// grew keeps no hole the game's sum of its lists would not cover.
-		for (Script &script : out.scripts) {
-			if (script.coded) {
-				(void)repack(script, script.symbols.size(), nullptr);
-			}
-		}
 		// Calls and stops that the base's script did not make get their links, so that the game knows them; those it made stay as they
 		// are, also the few without a link on the disc.
 		for (std::size_t i = 0; i < out.scripts.size(); ++i) {
@@ -1226,8 +1207,8 @@ private:
 					}
 					script.symbols.push_back(found->second);
 				}
-				// Its lists follow its symbols: with more or fewer, they are laid out anew after them, packed as on the disc.
-				if (own.size() != symbolCount && !repack(script, symbolCount, nullptr)) {
+				// Its lists follow its symbols: with more or fewer, they move along, byte for byte.
+				if (own.size() != symbolCount && !relay(script, symbolCount, nullptr)) {
 					messages_.error(items[1].place, "the lists of this script are not of the disc's form, so its symbols cannot change");
 				}
 				objects_ = objectsOf(script, own.size(), own);

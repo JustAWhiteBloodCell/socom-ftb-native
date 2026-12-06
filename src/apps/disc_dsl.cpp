@@ -2,6 +2,7 @@
 // scripts decompiled, read back and compiled on it as their base; and every VALV, MSNd, AIMm, ACTN, UNIV, CHAR and ZRDR entry through source. The bytes
 // must be the disc's each time (R1 of docs/design/mission-dsl.md). Nothing is written to files.
 #include <algorithm>
+#include <ranges>
 #include <cstdio>
 #include <map>
 
@@ -330,7 +331,11 @@ int main(int argc, char **argv) {
 				if (auto parsed = formats::parseProgram(bytes)) {
 					after = std::move(*parsed);
 				}
-				// As on the disc: code at a multiple of 16, lists at one of 4.
+				// Code and lists at multiples of 4, and the base's scripts with their lists byte for byte, as the game sizes a list by where
+				// the next thing begins.
+				const auto read = dsl::readZanm(bytes);
+				aligned = read && read->scripts.size() == zanm->scripts.size() + 1 &&
+						  std::ranges::all_of(std::views::iota(std::size_t{0}, zanm->scripts.size()), [&](std::size_t i) { return read->scripts[i].lists == zanm->scripts[i].lists; });
 				const auto word = [&](std::size_t at) {
 					return static_cast<std::uint32_t>(bytes[at]) | static_cast<std::uint32_t>(bytes[at + 1]) << 8 | static_cast<std::uint32_t>(bytes[at + 2]) << 16 |
 						   static_cast<std::uint32_t>(bytes[at + 3]) << 24;
@@ -338,7 +343,7 @@ int main(int argc, char **argv) {
 				const std::size_t shift = word(4) == 0x18 ? 4 : 0;
 				for (std::size_t list = word(64 + shift); list < word(68 + shift); list += 4) {
 					const std::size_t record = word(list);
-					aligned = aligned && (word(record + 0x60) % 16 == 0) && std::ranges::all_of(std::array{0x44, 0x48, 0x50, 0x54, 0x58}, [&](int field) {
+					aligned = aligned && (word(record + 0x60) % 4 == 0) && std::ranges::all_of(std::array{0x44, 0x48, 0x50, 0x54, 0x58}, [&](int field) {
 								  return word(record + static_cast<std::size_t>(field)) % 4 == 0;
 							  });
 				}

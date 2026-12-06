@@ -163,10 +163,10 @@ void throughSource() {
 			   static_cast<std::uint32_t>(script.record[0x63]) << 24;
 	};
 	check(moreBack && moreBack->scripts.size() == 3 && moreBack->scripts[2].symbols.size() == 4 &&
-			  std::equal(base.scripts[0].lists.begin() + 2, base.scripts[0].lists.end(), moreBack->scripts[2].lists.begin()) && codeAt(moreBack->scripts[2]) % 16 == 0 &&
+			  std::equal(base.scripts[0].lists.begin() + 2, base.scripts[0].lists.end(), moreBack->scripts[2].lists.begin()) && codeAt(moreBack->scripts[2]) % 4 == 0 &&
 			  std::to_integer<int>(moreBack->scripts[2].record[0]) == 3 && moreBack->scripts[2].places.at(0x48) == base.scripts[0].places.at(0x48) &&
 			  moreBack->scripts[0].blocks == base.scripts[0].blocks && std::equal(base.scripts[0].lists.begin(), base.scripts[0].lists.begin() + 10, moreBack->scripts[0].lists.begin()) &&
-			  moreBack->scripts[0].places == base.scripts[0].places && codeAt(moreBack->scripts[0]) % 16 == 0 &&
+			  moreBack->scripts[0].places == base.scripts[0].places && codeAt(moreBack->scripts[0]) % 4 == 0 &&
 			  moreBack->scripts[2].blocks.size() == 1,
 		  "a new script like another, named by its own symbol: " + (growing.all().empty() ? std::string() : growing.all().front().text));
 	// A call that the base did not make gets a link, so that the game knows it: one more in the caller's table, after its lists.

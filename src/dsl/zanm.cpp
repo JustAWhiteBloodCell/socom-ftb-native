@@ -271,7 +271,9 @@ std::expected<Script, ZanmError> readScript(const In &in, std::size_t at, std::s
 	return out;
 }
 
-constexpr std::size_t kCodeAlignment = 16;
+// Code at a multiple of 4, for its words. Not more: a working entry of gameplay-re's has code off 16, and filling up to 16 would
+// lengthen the last list, which the game sizes by where the code begins.
+constexpr std::size_t kCodeAlignment = 4;
 
 std::size_t writeScript(const Script &script, Out &out) {
 	const std::size_t at = out.size();
@@ -281,7 +283,6 @@ std::size_t writeScript(const Script &script, Out &out) {
 		out.half(symbol);
 	}
 	out.add(script.lists);
-	// Code begins at a multiple of 16, as all of the disc's do: lists that grew or moved are filled up with zeros.
 	while (script.coded && out.size() % kCodeAlignment != 0) {
 		out.add(std::vector<std::byte>{std::byte{0}});
 	}
