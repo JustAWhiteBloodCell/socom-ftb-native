@@ -33,8 +33,8 @@ std::string fileOf(const vfs::Tree &tree, const std::string &bank) {
 	return !there(bank) && there(other) ? other : bank;
 }
 
-// Which sound is where in banks that do not say it.
-std::expected<formats::BankSounds, formats::Error> soundsOfBanks(vfs::Tree &tree) {
+// The list of sounds, the ZSND entry of GLOBAL.ZDB.
+std::expected<std::vector<std::byte>, formats::Error> listEntry(vfs::Tree &tree) {
 	constexpr const char *kFile = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
 	const vfs::Entry *file = tree.find(kFile);
 	if (file == nullptr) {
@@ -49,8 +49,7 @@ std::expected<formats::BankSounds, formats::Error> soundsOfBanks(vfs::Tree &tree
 	if (entry == zdb->entries().end()) {
 		return std::unexpected(formats::Error{formats::ErrorCode::OutOfRange, std::string(kFile) + ": no list of sounds"});
 	}
-	const auto bytes = zdb->load(*entry);
-	return bytes ? formats::parseBankSounds(*bytes) : std::unexpected(bytes.error());
+	return zdb->load(*entry);
 }
 
 // Frames of a film's sound, in memory.
@@ -72,7 +71,12 @@ private:
 
 }  // namespace
 
-Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks) {
+std::expected<formats::SoundList, formats::Error> listOfSounds(vfs::Tree &tree, const formats::SoundListReader &reader) {
+	const auto entry = listEntry(tree);
+	return entry ? reader.list(*entry) : std::unexpected(entry.error());
+}
+
+Sounds::Sounds(vfs::Tree &tree, const formats::SoundListReader &list, bool wanted, const std::vector<std::string> &banks) {
 	if (!wanted) {
 		return;
 	}
@@ -82,18 +86,20 @@ Sounds::Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &ban
 		return;
 	}
 	output_.emplace(std::move(*output));
-	load(tree, banks);
+	load(tree, list, banks);
 }
 
-Sounds::Sounds(vfs::Tree &tree, Captured, const std::vector<std::string> &banks) : captured_(true) { load(tree, banks); }
+Sounds::Sounds(vfs::Tree &tree, const formats::SoundListReader &list, Captured, const std::vector<std::string> &banks) : captured_(true) { load(tree, list, banks); }
 
-void Sounds::load(vfs::Tree &tree, const std::vector<std::string> &banks) {
-	if (auto list = assets::loadSoundList(tree)) {
+void Sounds::load(vfs::Tree &tree, const formats::SoundListReader &reader, const std::vector<std::string> &banks) {
+	const auto listed = listEntry(tree);
+	if (auto list = listed ? reader.list(*listed) : std::unexpected(listed.error())) {
 		list_ = std::move(*list);
 	} else {
-		std::fprintf(stderr, "%s\n", list.error().message.c_str());
+		std::fprintf(stderr, "%s: %s\n", std::string(reader.layout()).c_str(), list.error().message.c_str());
 	}
-	if (auto sounds = soundsOfBanks(tree)) {
+	// Which sound is where in banks that do not say it.
+	if (auto sounds = listed ? formats::parseBankSounds(*listed) : std::unexpected(listed.error())) {
 		bankSounds_ = std::move(*sounds);
 	} else {
 		std::fprintf(stderr, "%s\n", sounds.error().message.c_str());

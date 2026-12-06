@@ -69,6 +69,8 @@ what the format means. The implementation is about where the bytes are.
         std::shared_ptr<const MissionReader> mission;  // says which entry of a mission's file it takes
         std::shared_ptr<const CharactersReader> characters;
         std::shared_ptr<const NamedReader> named;  // and which of the named people are the team
+        std::shared_ptr<const WeaponsReader> weapons;
+        std::shared_ptr<const SoundListReader> sounds;  // ZSND: settings in a table (FTB2) or in each sound (FTB1)
     };
 
 Rules for readers:

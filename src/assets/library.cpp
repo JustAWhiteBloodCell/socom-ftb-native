@@ -567,25 +567,34 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 		return std::unexpected(files.error());
 	}
 	const auto banks = ofType(files->mission, "BANK"), weapons = ofType(files->global, "WEAP"), materials = ofType(files->global, "MATL");
-	const auto people = ofType(files->mission, "CHAR"), palettes = ofType(files->global, "APAL");
+	const auto people = ofType(game_.files.globalCast ? files->global : files->mission, "CHAR"), palettes = ofType(files->global, "APAL");
 	if (!banks || !weapons || !materials || !people || banks->empty() || weapons->empty() || materials->empty() || people->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no banks of sounds, weapons, materials or characters"});
 	}
+	using Reloads = std::map<std::uint32_t, std::uint32_t>;
+	std::vector<std::string> missing;
 	auto names = formats::parseBankNames(banks->front());
 	auto steps = formats::parseStepSounds(materials->front());
-	auto reloads = formats::parseReloadSounds(weapons->front());
-	auto voices = formats::parseVoices(people->front());
-	const auto types = formats::parseCharacters(people->front());
+	auto reloads = game_.reloads ? formats::parseReloadSounds(weapons->front()) : std::expected<Reloads, formats::Error>{};
+	auto voices = game_.voices ? formats::parseVoices(people->front()) : std::expected<std::map<std::uint32_t, formats::Voice>, formats::Error>{};
+	const auto types = game_.voices ? formats::parseCharacters(people->front()) : std::expected<formats::Characters, formats::Error>{};
 	auto music = formats::parseMusic(banks->front());
 	if (!names || !steps || !reloads || !voices || !types || !music) {
 		return std::unexpected(!names ? names.error() : !steps ? steps.error() : !reloads ? reloads.error() : !voices ? voices.error() : !types ? types.error() : music.error());
+	}
+	if (!game_.reloads) {
+		missing.emplace_back("the sounds of reloading: where this game's weapons name them is not known");
+	}
+	if (!game_.voices) {
+		missing.emplace_back("what people say: where this game's characters name it is not known");
 	}
 	// Without a palette there is no ambience, and the rest is as it was.
 	auto ambience = palettes && !palettes->empty() ? formats::parseAmbience(palettes->front()) : std::expected<std::vector<std::uint32_t>, formats::Error>{};
 	if (!ambience) {
 		return std::unexpected(ambience.error());
 	}
-	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name, std::move(*music), std::move(*ambience)};
+	return Sounds{std::move(*names), std::move(*steps), std::move(*reloads), std::move(*voices), types->types.empty() ? 0 : types->types.front().name, std::move(*music), std::move(*ambience),
+				  std::move(missing)};
 }
 
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {
@@ -770,7 +779,7 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 std::map<std::uint32_t, formats::Line> Library::lines(const formats::Program &program, const std::string &global) {
 	std::map<std::uint32_t, formats::Line> out;
 	const auto entries = ofType(global, "ZSND");
-	const auto list = entries && !entries->empty() ? formats::parseSoundList(entries->front()) : std::unexpected(Error{});
+	const auto list = entries && !entries->empty() ? game_.readers.sounds->list(entries->front()) : std::unexpected(Error{});
 	for (const formats::Script &script : program.scripts) {
 		for (const formats::Block &block : script.blocks) {
 			for (const formats::Command &command : block.commands) {

@@ -42,6 +42,8 @@ struct Game {
 	formats::Readers readers;  // all of them set
 	Cast cast = Cast::First;
 	formats::RegionsLayout regions;  // how its AIMm maps are laid out
+	// Whether where its characters say what (CHAR) and its weapons' sounds of reloading (WEAP) are laid out (sound-list.md).
+	bool voices = true, reloads = true;
 };
 
 }  // namespace socom::assets

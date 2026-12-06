@@ -308,9 +308,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 		auto has = library.sounds(*levelFile);
 		auto shown = library.effects(*levelFile);
 		if (has && shown) {
+			for (const std::string &what : has->missing) {
+				std::fprintf(stderr, "not heard: %s (O48)\n", what.c_str());
+			}
 			std::vector<std::string> banks = has->banks;
 			banks.push_back("ECHO");
-			sounds = std::make_unique<apps::Sounds>(library.tree(), true, banks);
+			sounds = std::make_unique<apps::Sounds>(library.tree(), *(*profile)->assets().readers.sounds, true, banks);
 			sounds->setVolumes(volumes);
 			callouts.emplace(has->voices);
 			const auto sequences = [&](const std::vector<std::uint32_t> &names) {

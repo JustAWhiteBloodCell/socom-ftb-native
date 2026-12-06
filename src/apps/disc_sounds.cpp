@@ -11,6 +11,7 @@
 #include "cache/sha256.h"
 #include "formats/names.h"
 #include "formats/zar.h"
+#include "game/profile.h"
 #include "overrides/open.h"
 #include "sounds.h"
 
@@ -19,6 +20,16 @@ using namespace socom;
 namespace {
 
 constexpr std::size_t kSeconds = 4;
+
+// How the disc's game reads its list of sounds.
+std::expected<std::shared_ptr<const formats::SoundListReader>, formats::Error> listReader(vfs::Tree &tree) {
+	const auto id = vfs::discId(tree);
+	const auto profile = id ? game::profileFor(*id) : std::unexpected(id.error());
+	if (!profile) {
+		return std::unexpected(profile.error());
+	}
+	return (*profile)->assets().readers.sounds;
+}
 
 // The loudest sample of a sound.
 float loudest(audio::Player &player, std::vector<float> &buffer) {
@@ -34,7 +45,11 @@ float loudest(audio::Player &player, std::vector<float> &buffer) {
 std::uint32_t streams(vfs::Tree &tree) {
 	constexpr std::uint64_t kFrames = 12;
 	std::uint32_t files = 0, refused = 0, loops = 0, frames = 0, undecoded = 0, silent = 0, bad = 0;
-	const auto list = assets::loadSoundList(tree);
+	const auto reader = listReader(tree);
+	const auto list = reader ? apps::listOfSounds(tree, **reader) : std::unexpected(reader.error());
+	if (!list) {
+		std::printf("no list of sounds: %s\n", list.error().message.c_str());
+	}
 	std::size_t listed = 0;
 	for (const char *path : {"PSP_GAME/USRDIR/RUN/SOUNDS/VAGSTORE.ZAR", "PSP_GAME/USRDIR/RUN/SOUNDS/VAGS_ENG.ZAR"}) {
 		const vfs::Entry *file = tree.find(path);
@@ -106,7 +121,8 @@ int listen(const std::string &image, const std::string &name, const overrides::C
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
 	vfs::Tree &tree = *opened->tree;
-	const auto list = assets::loadSoundList(tree);
+	const auto reader = listReader(tree);
+	const auto list = reader ? apps::listOfSounds(tree, **reader) : std::unexpected(reader.error());
 	if (!list) {
 		std::fprintf(stderr, "%s\n", list.error().message.c_str());
 		return 1;
@@ -117,7 +133,7 @@ int listen(const std::string &image, const std::string &name, const overrides::C
 		std::printf("%s: no sound of the list is that stream\n", name.c_str());
 		return 1;
 	}
-	apps::Sounds sounds(tree, apps::Sounds::Captured{}, {});
+	apps::Sounds sounds(tree, **reader, apps::Sounds::Captured{}, {});
 	sounds.play(listed->first);
 	std::vector<float> piece(2 * kPiece);
 	std::vector<std::int16_t> samples;

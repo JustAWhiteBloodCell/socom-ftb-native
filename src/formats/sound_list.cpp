@@ -9,9 +9,7 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kHeader = 0x60, kSettings = 20, kRecord = 32, kChoice = 0x44;
-// The first words of the kinds. They differ from build to build, so another disc's list is refused.
-constexpr std::uint32_t kBank = 0x912A28, kStream = 0x913148, kStreamToo = 0x9130A0, kChoiceOf = 0x913840, kTimed = 0x9133D8, kVoices = 0x9135F0;
+constexpr std::size_t kHeader = 0x60;
 constexpr unsigned kMusic = 0x20, kScene = 0x60;  // what scenes of a mission sound like
 constexpr std::size_t kMostChoices = 64;
 
@@ -19,83 +17,139 @@ Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "list 
 
 bool within(std::size_t offset, std::size_t size, std::size_t room) { return offset <= room && size <= room - offset; }
 
-}  // namespace
+// Where a game's list has what (docs/re/sound-list.md). The first words of the kinds differ from build to build, so another
+// disc's list is refused.
+struct Layout {
+	struct Kind {
+		std::uint32_t word;
+		ListedSound::Kind kind;
+	};
+	std::array<Kind, 6> kinds;
+	std::size_t record;  // the least a sound has
+	std::size_t hash, file, text, choices, steps;
+	bool inlineSettings;  // else an offset at 10 into a table of 20 bytes each
+};
 
-std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes) {
-	if (bytes.size() < kHeader) {
+constexpr Layout kTable{.kinds = {{{0x912A28, ListedSound::Kind::Bank},
+								   {0x913148, ListedSound::Kind::Stream},
+								   {0x9130A0, ListedSound::Kind::Stream},
+								   {0x913840, ListedSound::Kind::Choice},
+								   {0x9135F0, ListedSound::Kind::Choice},  // three voices, which begin as a choice does
+								   {0x9133D8, ListedSound::Kind::Sequence}}},
+						.record = 32,
+						.hash = 4,
+						.file = 8,
+						.text = 12,
+						.choices = 0x24,
+						.steps = 0x34,
+						.inlineSettings = false};
+// All as Fireteam Bravo 2's 0C bytes further on, but the name and settings. It has no voices of three.
+constexpr Layout kInline{.kinds = {{{0x85BDE8, ListedSound::Kind::Bank},
+									{0x85C4B0, ListedSound::Kind::Stream},
+									{0x85C408, ListedSound::Kind::Stream},
+									{0x85C8D0, ListedSound::Kind::Choice},
+									{0x85C8D0, ListedSound::Kind::Choice},
+									{0x85C748, ListedSound::Kind::Sequence}}},
+						 .record = 48,
+						 .hash = 0x0C,
+						 .file = 0x14,
+						 .text = 0x18,
+						 .choices = 0x30,
+						 .steps = 0x40,
+						 .inlineSettings = true};
+
+std::expected<SoundList, Error> parse(std::span<const std::byte> bytes, const Layout &layout) {
+	constexpr std::size_t kSettings = 20, kInlineTable = 0x44;
+	if (bytes.size() < (layout.inlineSettings ? kInlineTable : kHeader)) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
-	const std::size_t count = le32(bytes, 0), settingsAt = le32(bytes, 0x44), settings = le32(bytes, 0x48), table = le32(bytes, 0x4C);
+	const std::size_t count = le32(bytes, 0);
+	const std::size_t settingsAt = layout.inlineSettings ? 0 : le32(bytes, 0x44), settings = layout.inlineSettings ? 0 : le32(bytes, 0x48);
+	const std::size_t table = layout.inlineSettings ? kInlineTable : le32(bytes, 0x4C);
 	if (!within(settingsAt, settings * kSettings, bytes.size()) || !within(table, count * 4, bytes.size())) {
 		return std::unexpected(corrupt("a table is outside"));
 	}
 	SoundList out;
 	for (std::size_t i = 0; i < count; ++i) {
 		const std::size_t at = le32(bytes, table + 4 * i);
-		if (!within(at, kRecord, bytes.size())) {
+		if (!within(at, layout.record, bytes.size())) {
 			return std::unexpected(corrupt("a sound is outside"));
 		}
-		const std::size_t own = le32(bytes, at + 16);
-		if (own < settingsAt || (own - settingsAt) % kSettings != 0 || (own - settingsAt) / kSettings >= settings) {
-			return std::unexpected(corrupt("settings of a sound"));
+		// Its settings, as Fireteam Bravo 2 lays them out: the distances at 2 and 4, seconds of words at 7, the volume at 9.
+		std::array<std::byte, 12> own{};
+		if (layout.inlineSettings) {
+			std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at + 4), 8, own.begin());
+			std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at + 0x10), 4, own.begin() + 8);
+		} else {
+			const std::size_t from = le32(bytes, at + 16);
+			if (from < settingsAt || (from - settingsAt) % kSettings != 0 || (from - settingsAt) / kSettings >= settings) {
+				return std::unexpected(corrupt("settings of a sound"));
+			}
+			std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(from), own.size(), own.begin());
 		}
 		ListedSound sound;
-		sound.near = static_cast<float>(le32(bytes, own) >> 16);
-		sound.far = static_cast<float>(le32(bytes, own + 4) & 0xFFFF);
-		switch (le32(bytes, at)) {
-		case kBank: sound.kind = ListedSound::Kind::Bank; break;
-		case kStream:
-		case kStreamToo: {
-			sound.kind = ListedSound::Kind::Stream;
-			sound.file = le32(bytes, at + 8);
-			sound.text = le32(bytes, at + 12);
-			sound.shown = static_cast<float>(std::to_integer<unsigned>(bytes[own + 7]));
-			const unsigned family = std::to_integer<unsigned>(bytes[own + 9]);
+		sound.near = static_cast<float>(le32(own, 0) >> 16);
+		sound.far = static_cast<float>(le32(own, 4) & 0xFFFF);
+		const std::uint32_t word = le32(bytes, at);
+		const auto kind = std::ranges::find(layout.kinds, word, &Layout::Kind::word);
+		if (kind == layout.kinds.end()) {
+			return std::unexpected(Error{ErrorCode::Unsupported, "list of sounds: a kind that is not known"});
+		}
+		sound.kind = kind->kind;
+		switch (sound.kind) {
+		case ListedSound::Kind::Bank: break;
+		case ListedSound::Kind::Stream: {
+			sound.file = le32(bytes, at + layout.file);
+			sound.text = le32(bytes, at + layout.text);
+			sound.shown = static_cast<float>(std::to_integer<unsigned>(own[7]));
+			const unsigned family = std::to_integer<unsigned>(own[9]);
 			sound.part = family == kMusic ? ListedSound::Part::Music : family == kScene ? ListedSound::Part::Effects : ListedSound::Part::Speech;
 			break;
 		}
-		case kVoices:
-		case kChoiceOf: {
-			sound.kind = ListedSound::Kind::Choice;
-			if (!within(at, kChoice, bytes.size())) {
+		case ListedSound::Kind::Choice: {
+			if (!within(at, layout.choices + 0x20, bytes.size())) {
 				return std::unexpected(corrupt("a choice is outside"));
 			}
-			const std::size_t begin = le32(bytes, at + 0x24), end = le32(bytes, at + 0x28);
+			const std::size_t begin = le32(bytes, at + layout.choices), end = le32(bytes, at + layout.choices + 4);
 			if (end < begin || (end - begin) % 4 != 0 || (end - begin) / 4 > kMostChoices || !within(begin, end - begin, bytes.size())) {
 				return std::unexpected(corrupt("choices are outside"));
 			}
 			for (std::size_t k = begin; k < end; k += 4) {
 				const std::size_t other = le32(bytes, k);
-				if (!within(other, kRecord, bytes.size())) {
+				if (!within(other, layout.record, bytes.size())) {
 					return std::unexpected(corrupt("a choice of no sound"));
 				}
-				sound.choices.push_back(le32(bytes, other + 4));
+				sound.choices.push_back(le32(bytes, other + layout.hash));
 			}
 			break;
 		}
-		case kTimed: {
-			sound.kind = ListedSound::Kind::Sequence;
-			constexpr std::size_t kSteps = 0x34, kStep = 12;
+		case ListedSound::Kind::Sequence: {
+			constexpr std::size_t kStep = 12;
 			constexpr float kLongest = 600;
-			if (!within(at, kSteps + 2 * kStep, bytes.size())) {
+			if (!within(at, layout.steps + 2 * kStep, bytes.size())) {
 				return std::unexpected(corrupt("a sequence is outside"));
 			}
-			for (std::size_t k = at + kSteps; k < at + kSteps + 2 * kStep; k += kStep) {
+			for (std::size_t k = at + layout.steps; k < at + layout.steps + 2 * kStep; k += kStep) {
 				const std::size_t other = le32(bytes, k);
 				const float wait = std::bit_cast<float>(le32(bytes, k + 4));
-				if ((other != 0 && !within(other, kRecord, bytes.size())) || !(wait >= 0 && wait <= kLongest)) {
+				if ((other != 0 && !within(other, layout.record, bytes.size())) || !(wait >= 0 && wait <= kLongest)) {
 					return std::unexpected(corrupt("a step of a sequence"));
 				}
-				sound.steps.push_back({other == 0 ? 0 : le32(bytes, other + 4), wait});
+				sound.steps.push_back({other == 0 ? 0 : le32(bytes, other + layout.hash), wait});
 			}
 			break;
 		}
-		default: return std::unexpected(Error{ErrorCode::Unsupported, "list of sounds: a kind that is not known"});
 		}
-		out.insert_or_assign(le32(bytes, at + 4), std::move(sound));
+		out.insert_or_assign(le32(bytes, at + layout.hash), std::move(sound));
 	}
 	return out;
 }
+
+}  // namespace
+
+std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes) { return parse(bytes, kTable); }
+
+std::expected<SoundList, Error> parseSoundListInline(std::span<const std::byte> bytes) { return parse(bytes, kInline); }
 
 std::expected<BankSounds, Error> parseBankSounds(std::span<const std::byte> bytes) {
 	constexpr std::size_t kTable = 8, kList = 20, kSound = 16;
@@ -157,15 +211,17 @@ std::expected<std::map<std::uint32_t, Voice>, Error> parseVoices(std::span<const
 }
 
 std::expected<std::vector<std::string>, Error> parseBankNames(std::span<const std::byte> bytes) {
-	constexpr std::size_t kFirst = 0x14, kBank = 28, kName = 16, kMost = 16;
-	const std::size_t count = bytes.size() < kFirst ? kMost + 1 : le32(bytes, 0x10);
-	if (count > kMost || !within(kFirst, count * kBank, bytes.size())) {
+	// The first word is where their number is: 10 in Fireteam Bravo 2, 14 in Fireteam Bravo 1, whose header has a word more.
+	constexpr std::size_t kBank = 28, kName = 16, kMost = 16;
+	const std::size_t at = bytes.size() < 4 ? 0 : le32(bytes, 0), first = at + 4;
+	const std::size_t count = at < 4 || !within(at, 4, bytes.size()) ? kMost + 1 : le32(bytes, at);
+	if (count > kMost || !within(first, count * kBank, bytes.size())) {
 		return std::unexpected(corrupt("banks of a mission"));
 	}
 	std::vector<std::string> out;
 	for (std::size_t i = 0; i < count; ++i) {
 		std::string name;
-		for (const std::byte b : bytes.subspan(kFirst + i * kBank, kName)) {
+		for (const std::byte b : bytes.subspan(first + i * kBank, kName)) {
 			const char c = std::to_integer<char>(b);
 			if (c == 0) {
 				break;

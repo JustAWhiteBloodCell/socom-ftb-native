@@ -19,9 +19,12 @@ Ftb1::Ftb1()
 						  .mission = std::make_shared<const formats::MissionObjectives>(),
 						  .characters = std::make_shared<const formats::Characters3c0>(),
 						  .named = std::make_shared<const formats::NamedMsnv1a0>(),
-						  .weapons = std::make_shared<const formats::Weapons004>()},
+						  .weapons = std::make_shared<const formats::Weapons004>(),
+						  .sounds = std::make_shared<const formats::SoundListInline>()},
 			  .cast = assets::Cast::Named,
-			  .regions = {.routes = false}} {}
+			  .regions = {.routes = false},
+			  .voices = false,
+			  .reloads = false} {}
 
 // docs/re/gameplay-player.md, "Fireteam Bravo 1": speeds, stance scales, pitch limits and stance changes are Fireteam
 // Bravo 2's; it turns in place by its own curve, capped, turns while moving by its own table, and pitches slower.

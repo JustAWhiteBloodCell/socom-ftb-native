@@ -166,4 +166,9 @@ the name and settings: a choice has at 30 and 34 the begin and end of a list of 
 each the offset of a sound or 0 and a time in seconds: four are 16 s of silence and a sound, four a sound and 30 s. There are no voices of three. The table at 8 holds the sounds of banks by their places as
 in FTB2, for 51 banks: 2,439 sounds, 1,978 of them with a name of a bank. FTB1's archives of speech (`VAGS_*.ZAR`) are 4,096 bytes and hold nothing; VAGSTORE has 5,320 files.
 
-In the engine FTB1's list is refused as a kind that is not known, so a mission of it has no streams, choices or sequences (`disc_sounds`: 0 of its 5,320 files listed).
+A mission's BANK has a word more in its header than FTB2's: the first word is where the number of banks is, 14 (FTB2 10), and the names follow it; music is at the offset at 8 as in FTB2,
+and its two sequences are the 16 s and 30 s ones above (static: all 180 BANK entries of FTB1 and 166 of FTB2). Its MATL names steps at 4 to 14 as FTB2's (96 sounds). Its characters are in the CHAR of
+`GLOBAL.ZDB`, whose 252 types of 3C0 bytes name sounds from 10 to 12C, 72 words to FTB2's 86 (static); which word is which event is not known, nor where its weapons name the sound of reloading.
+
+In the engine each game's profile hands over its reader of the list (`formats::SoundListReader`: `sounds-table` and `sounds-inline`), and `disc_sounds` lists 5,247 of FTB1's 5,320 files. A mission
+of FTB1 has its banks, music and steps; its voices and reloading are not heard, and it says so (O48).

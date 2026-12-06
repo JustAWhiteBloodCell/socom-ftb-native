@@ -75,6 +75,11 @@ int main() {
 	check((*ftb2)->assets().readers.weapons && (*ftb2)->assets().readers.weapons->layout() == "weapons-190" && older->assets().readers.weapons &&
 			  older->assets().readers.weapons->layout() == "weapons-004",
 		  "each game's WEAP layout");
+	check((*ftb2)->assets().readers.sounds && (*ftb2)->assets().readers.sounds->layout() == "sounds-table" && older->assets().readers.sounds &&
+			  older->assets().readers.sounds->layout() == "sounds-inline",
+		  "each game's list of sounds");
+	check((*ftb2)->assets().voices && (*ftb2)->assets().reloads && !older->assets().voices && !older->assets().reloads,
+		  "Fireteam Bravo 1's voices and sounds of reloading are not laid out (O48)");
 	check(dynamic_cast<const sim::ConeScatter *>(&(*ftb2)->scatter()) != nullptr && dynamic_cast<const sim::AccuracyScatter *>(&older->scatter()) != nullptr,
 		  "each game's scatter model");
 

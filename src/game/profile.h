@@ -65,7 +65,8 @@ private:
 									  .mission = std::make_shared<const formats::MissionMsnd>(),
 									  .characters = std::make_shared<const formats::Characters4d4>(),
 									  .named = std::make_shared<const formats::NamedMsnv1bc>(),
-									  .weapons = std::make_shared<const formats::Weapons190>()},
+									  .weapons = std::make_shared<const formats::Weapons190>(),
+									  .sounds = std::make_shared<const formats::SoundListTable>()},
 						  .cast = assets::Cast::First,
 						  .regions = {.routes = true}};
 };

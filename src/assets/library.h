@@ -176,6 +176,7 @@ public:
 		std::uint32_t player = 0;                        // theirs
 		formats::Music music;
 		std::vector<std::uint32_t> ambience;  // loops by the numbers of the polygons they play over
+		std::vector<std::string> missing;     // what is not heard, as the game's layout of it is not known
 	};
 	[[nodiscard]] std::expected<Sounds, Error> sounds(const std::string &level);
 	// Only textures. Those that could not be read are counted.

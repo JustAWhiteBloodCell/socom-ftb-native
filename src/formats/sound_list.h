@@ -2,6 +2,7 @@
 
 #include <array>
 #include <map>
+#include <string_view>
 
 #include "formats/source.h"
 
@@ -30,8 +31,31 @@ struct ListedSound {
 
 using SoundList = std::map<std::uint32_t, ListedSound>;
 
-// Parses a ZSND entry.
+// Parses a ZSND entry of Fireteam Bravo 2, whose sounds' settings are in a table of their own.
 [[nodiscard]] std::expected<SoundList, Error> parseSoundList(std::span<const std::byte> bytes);
+// Of Fireteam Bravo 1, whose sounds each hold their settings (docs/re/sound-list.md, "Fireteam Bravo 1").
+[[nodiscard]] std::expected<SoundList, Error> parseSoundListInline(std::span<const std::byte> bytes);
+
+// A game's list of sounds, which its profile hands over (readers.h). Another game's list is an error that names it.
+class SoundListReader {
+public:
+	virtual ~SoundListReader() = default;
+	[[nodiscard]] virtual std::expected<SoundList, Error> list(std::span<const std::byte> entry) const = 0;
+	// Such as "sounds-table", for messages.
+	[[nodiscard]] virtual std::string_view layout() const = 0;
+};
+
+class SoundListTable final : public SoundListReader {
+public:
+	[[nodiscard]] std::expected<SoundList, Error> list(std::span<const std::byte> entry) const override { return parseSoundList(entry); }
+	[[nodiscard]] std::string_view layout() const override { return "sounds-table"; }
+};
+
+class SoundListInline final : public SoundListReader {
+public:
+	[[nodiscard]] std::expected<SoundList, Error> list(std::span<const std::byte> entry) const override { return parseSoundListInline(entry); }
+	[[nodiscard]] std::string_view layout() const override { return "sounds-inline"; }
+};
 
 // Of a ZSND entry: the sounds of each bank by their places, for banks that have no names. Banks and sounds are hashes of names.
 using BankSounds = std::map<std::uint32_t, std::map<std::uint32_t, std::uint32_t>>;

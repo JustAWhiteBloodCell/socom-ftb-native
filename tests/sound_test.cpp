@@ -749,6 +749,65 @@ void testList() {
 	}
 }
 
+// Fireteam Bravo 1's list: offsets at 44, each sound with its settings in it (docs/re/sound-list.md).
+void testInlineList() {
+	using Kind = formats::ListedSound::Kind;
+	using Part = formats::ListedSound::Part;
+	const auto word = [](Bytes &out, std::size_t at, std::uint32_t value) {
+		for (unsigned i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	constexpr std::size_t kFirst = 0x44 + 5 * 4, kChoice = kFirst + 3 * 48, kSequence = kChoice + 96;
+	Bytes good(kSequence + 0x58);
+	word(good, 0, 5);
+	const std::array<std::pair<std::uint32_t, std::size_t>, 5> sounds{{{0x85BDE8, kFirst}, {0x85C4B0, kFirst + 48}, {0x85C408, kFirst + 96}, {0x85C8D0, kChoice}, {0x85C748, kSequence}}};
+	for (std::size_t i = 0; i < sounds.size(); ++i) {
+		const auto [kind, at] = sounds[i];
+		word(good, 0x44 + 4 * i, static_cast<std::uint32_t>(at));
+		word(good, at, kind);
+		word(good, at + 0x0C, static_cast<std::uint32_t>(i + 1));
+	}
+	word(good, kFirst + 4, 50u << 16);
+	word(good, kFirst + 8, 350);
+	word(good, kFirst + 48 + 0x14, 77);
+	good[kFirst + 48 + 0x11] = std::byte{0x20};
+	word(good, kFirst + 96 + 0x14, 78);
+	word(good, kFirst + 96 + 0x18, 79);
+	good[kFirst + 96 + 0x0B] = std::byte{6};
+	good[kFirst + 96 + 0x11] = std::byte{0x32};
+	word(good, kChoice + 0x30, static_cast<std::uint32_t>(kChoice + 0x50));
+	word(good, kChoice + 0x34, static_cast<std::uint32_t>(kChoice + 0x58));
+	word(good, kChoice + 0x50, static_cast<std::uint32_t>(kFirst));
+	word(good, kChoice + 0x54, static_cast<std::uint32_t>(kFirst + 48));
+	word(good, kSequence + 0x44, std::bit_cast<std::uint32_t>(16.0F));
+	word(good, kSequence + 0x4C, static_cast<std::uint32_t>(kFirst + 96));
+	const auto list = formats::parseSoundListInline(good);
+	check(list && list->size() == 5 && list->at(1).kind == Kind::Bank && list->at(1).near == 50 && list->at(1).far == 350 && list->at(2).kind == Kind::Stream &&
+			  list->at(2).file == 77 && list->at(2).part == Part::Music && list->at(2).text == 0 && list->at(3).file == 78 && list->at(3).text == 79 &&
+			  list->at(3).shown == 6 && list->at(3).part == Part::Speech && list->at(4).kind == Kind::Choice && list->at(4).choices == std::vector<std::uint32_t>{1, 2} &&
+			  list->at(5).kind == Kind::Sequence && list->at(5).steps == std::vector<formats::ListedSound::Step>{{0, 16}, {3, 0}},
+		  "Fireteam Bravo 1's list of sounds" + (list ? std::string() : ": " + list.error().message));
+	Bytes other = good;
+	word(other, kFirst, 0x912A28);
+	check(formats::SoundListInline{}.list(good) && !formats::SoundListTable{}.list(good) && !formats::parseSoundListInline(other), "each game's list is read by its own reader only");
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!formats::parseSoundListInline(std::span(good).first(size)), "Fireteam Bravo 1's list cut off at " + std::to_string(size));
+	}
+	Bytes far = good;
+	word(far, kChoice + 0x34, 0xFFFFFFF0);
+	check(!formats::parseSoundListInline(far), "choices outside");
+	far = good;
+	word(far, kSequence + 0x44, std::bit_cast<std::uint32_t>(-1.0F));
+	check(!formats::parseSoundListInline(far), "a step of no time");
+	std::mt19937 random(11);
+	for (int i = 0; i < 4000; ++i) {
+		Bytes changed = good;
+		changed[random() % changed.size()] = static_cast<std::byte>(random());
+		(void)formats::parseSoundListInline(changed);
+	}
+}
+
 // What a mission says of its sounds.
 void testMissionLists() {
 	const auto word = [](Bytes &out, std::size_t at, std::uint32_t value) {
@@ -756,7 +815,16 @@ void testMissionLists() {
 			out[at + i] = static_cast<std::byte>(value >> (8 * i));
 		}
 	};
+	Bytes longer(0x18 + 28);
+	word(longer, 0, 0x14);
+	word(longer, 0x14, 1);
+	std::memcpy(longer.data() + 0x18, "A_P331", 6);
+	const auto older = formats::parseBankNames(longer);
+	check(older && *older == std::vector<std::string>{"A_P331"}, "names of banks after a longer header, as Fireteam Bravo 1's");
+	word(longer, 0, 2);
+	check(!formats::parseBankNames(longer), "a number of banks inside the first word");
 	Bytes banks(0x14 + 2 * 28);
+	word(banks, 0, 0x10);
 	word(banks, 0x10, 2);
 	std::memcpy(banks.data() + 0x14, "FX_A2", 5);
 	std::memcpy(banks.data() + 0x30, "HUD", 3);
@@ -919,6 +987,7 @@ int main() {
 	testStreams();
 	testDecoder();
 	testList();
+	testInlineList();
 	testMissionLists();
 	testPlaces();
 	testPlaced();

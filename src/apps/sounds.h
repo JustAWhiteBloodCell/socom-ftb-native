@@ -13,14 +13,19 @@
 
 namespace socom::apps {
 
+// The disc's list of sounds, read as its game's reader reads it.
+[[nodiscard]] std::expected<formats::SoundList, formats::Error> listOfSounds(vfs::Tree &tree, const formats::SoundListReader &reader);
+
 // What is heard of a disc: sounds of banks, and streams, by their names. Without a device, or what is needed, it goes on quietly and tells so.
 class Sounds {
 public:
-	// The tree may not go before it.
-	Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks);
+	// The tree may not go before it. The list of sounds is read by the game's reader.
+	Sounds(vfs::Tree &tree, const formats::SoundListReader &list, bool wanted, const std::vector<std::string> &banks);
+	// Of Fireteam Bravo 2, for its menus.
+	Sounds(vfs::Tree &tree, bool wanted, const std::vector<std::string> &banks) : Sounds(tree, formats::SoundListTable{}, wanted, banks) {}
 	// Without a device: what would be heard is mixed by hear, so that a check can listen.
 	struct Captured {};
-	Sounds(vfs::Tree &tree, Captured, const std::vector<std::string> &banks);
+	Sounds(vfs::Tree &tree, const formats::SoundListReader &list, Captured, const std::vector<std::string> &banks);
 	Sounds(const Sounds &) = delete;
 	Sounds &operator=(const Sounds &) = delete;
 
@@ -81,7 +86,7 @@ private:
 		float volume = 1;
 		int pan = 0;
 	};
-	void load(vfs::Tree &tree, const std::vector<std::string> &banks);
+	void load(vfs::Tree &tree, const formats::SoundListReader &reader, const std::vector<std::string> &banks);
 	[[nodiscard]] bool audible() const { return output_.has_value() || captured_; }
 	void play(std::uint32_t name, const std::optional<Point> &at, float part, int depth, bool said = false, std::uint32_t tag = 0);
 	std::expected<void, formats::Error> playStream(std::uint32_t name, const formats::ListedSound &sound, float part, std::uint32_t tag);
