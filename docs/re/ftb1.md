@@ -61,6 +61,22 @@ and the list at 80 that returns, 11,073 of 11,073), but what follows differs:
 
 The 890 others (word 70 not of that form) were not looked at; likely those with weights.
 
+## Menus
+
+FTB1 has no movies (FSHl). Its menus are scenes, each a file of `RUN/UI` with an ISLE, a ZANM, a UI__ entry, an SKB_ and an MSNi, as a level is:
+`UISP.ZDB` (single player, its UI__ 292,520 bytes), `UIMP`, `UILAN`, `UIPN`, `UINL`, `GAMELOBB`, `GAMECOMP`, `ROUNDCOM`, `OCN_2`, `UIMOVIE`, `UIPATCHE`; `UI.ZDB` has a ZRDR
+`UIParams.rdr` of 204,320 bytes. The UI__ entries of the levels are 16 bytes and empty (`10 10 10 0`), but for `OCN_2` and `RoundComplete` in each multiplayer level.
+
+| Finding | Confidence |
+|---|---|
+| A UI__ entry begins with 10, then offsets of its tables (`uisp.src`: 28, 28, 47698, 28, 1FD88, 216E8, ...) | static, one entry |
+| It holds the menu's widgets by name: dialogs (`dlgMenu.rdr`), buttons `BC_Button1` to `5` with their words written in them ("INSTANT ACTION", "CAMPAIGN", "INFRASTRUCTURE", "AD HOC", "SETTINGS"), each at a node `Spawn1` to `5` | static, its strings; the words are in the entry and not in the table of texts, which has 7,796 bytes against FTB2's 262,416 |
+| Booted in PPSSPP: a message of the memory stick, the publisher's card, the title over a moving picture with "START GAME", then Create a New Profile with a keyboard of the screen (likely the SKB_ entries) | seen, pictures of `.harness/ftb1boot.py` |
+| A frame of that profile page draws 225 things: 127 of the vertex formats of FTB1's meshes above (1A2, 1BE: strips and triangles), 81 sprites of format 19F with floats (likely the letters), and only 17 sprites in the screen's own pixels | one frame, `.harness/ftb1draws.py`; the display list is FTB1's call of `sceGeListEnQueue` at 08BF199C |
+
+So the menus are drawn as scenes of meshes, with words and buttons placed at their nodes, and run by their ZANM scripts (likely, as the levels' are); nothing of FTB2's movie player applies.
+How a button is chosen and what its script does, the title's moving picture and the mission select (reached through Campaign) were not looked at.
+
 ## The first fix
 
 Read FTB1's meshes: blocks of 180 from 80 to word 70, each with its draw and vertex format, and the vertices after them. Without them no level or
