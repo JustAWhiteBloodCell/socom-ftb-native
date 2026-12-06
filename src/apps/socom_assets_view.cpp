@@ -208,7 +208,7 @@ int main(int argc, char **argv) {
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
-	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
+	auto read = game::lookOver(std::move(opened->tree), opened->disc, std::move(*store));
 	if (!read) {
 		return fail(read.error().message);
 	}

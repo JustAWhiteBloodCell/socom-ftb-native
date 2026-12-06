@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
 		std::fprintf(stderr, "%s\n", store.error().c_str());
 		return 1;
 	}
-	auto library = game::openLibrary(argv[1], std::move(*store));
+	auto library = game::lookAt(argv[1], std::move(*store));
 	if (!library) {
 		std::fprintf(stderr, "%s\n", library.error().message.c_str());
 		return 1;

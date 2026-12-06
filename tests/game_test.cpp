@@ -41,7 +41,9 @@ int main() {
 
 	// Fireteam Bravo 1: a profile by its title, though its disc does not play.
 	const auto ftb1 = game::profileFor(game::Title::Ftb1);
-	check(ftb1->title() == game::Title::Ftb1 && !game::profileFor("UCUS-98615"), "Fireteam Bravo 1 by its title only");
+	check(ftb1->title() == game::Title::Ftb1 && !game::profileFor("UCUS-98615") && !game::identify("UCUS-98615"), "Fireteam Bravo 1 does not play");
+	check(game::known("UCUS-98615") == game::Title::Ftb1 && game::known("UCUS-98645") == game::Title::Ftb2 && !game::known("TEST-00001"), "but is known, to be looked at");
+	check(game::playable() == "Fireteam Bravo 2 (UCUS-98645)", "only what plays is told as playable");
 	const formats::Readers &first = ftb1->assets().readers;
 	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
 	const auto level = first.level->read({}, {}, {}, {});
@@ -52,8 +54,10 @@ int main() {
 	check(ftb1->assets().files.missions.empty(), "no mission files it can name");
 
 	for (const game::Release &release : game::kReleases) {
-		const auto profile = game::profileFor(release.id);
-		check(profile && (*profile)->title() == release.title && (*profile)->name() == release.name, "every release has its profile: " + std::string(release.id));
+		const auto title = game::known(release.id);
+		const auto profile = title ? game::profileFor(*title) : nullptr;
+		check(profile && profile->title() == release.title && profile->name() == release.name && game::identify(release.id).has_value() == release.plays,
+			  "every release has its profile: " + std::string(release.id));
 	}
 
 	if (failures == 0) {
