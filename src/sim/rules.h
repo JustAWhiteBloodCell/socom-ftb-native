@@ -165,7 +165,8 @@ inline constexpr float kToPlayer = 0.55f;  // of what others would lose
 inline constexpr float kRestingCone = 1.1f;  // times the weapon's
 inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast as one can
 inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
-inline constexpr float kLockAngle = 43.5f * 0.0174533f, kLockTurn = 0.2f;
+// By Assist: Off never locks; Light, ours, turns half as far aside, three times as slowly.
+inline constexpr std::array<float, 3> kLockAngle{0, 21.75f * 0.0174533f, 43.5f * 0.0174533f}, kLockTurn{0, 0.6f, 0.2f};
 inline constexpr float kChest = 13.5f;  // ours: what is aimed at with target lock
 // gameplay-missions.md
 inline constexpr float kStabReach = 18, kStabbing = 3.4f, kStabbed = 0.25f, kStrikeReach = 22, kStriking = 1.7f, kStrikes = 0.05f, kStruck = 1.6f;  // the reaches are ours, within what was seen

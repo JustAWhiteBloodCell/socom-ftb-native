@@ -108,6 +108,7 @@ struct Player {
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
 	float lockTurn = 0;                // how long turning to them still takes
+	float lockRate = 0;                // how fast the lock turned the player in the last step, in radians a second
 	std::uint8_t scope = 0;            // a step of what the weapon is looked through, from 1 on. The first is only the view from the head
 	std::uint8_t heldScope = 0;        // in the step before: a bit for in and one for out
 	float nearer = 0;                  // how many times the step brings things nearer
@@ -281,6 +282,8 @@ inline constexpr std::size_t kMostShots = 16;
 
 // Why a mission has failed.
 enum class Failure : std::uint8_t { None, Player, Teammate, Objective };
+// How much target lock helps: the player's setting. Game is as the game does (docs/re/weapons.md); Light is ours, for who finds that too much.
+enum class Assist : std::uint8_t { Off, Light, Game };
 
 // Everything the simulation reads besides the ground and the input. A new field needs its line in save.cpp.
 // A node of the level that a script has shown or hidden.
@@ -390,6 +393,7 @@ inline constexpr std::size_t kMostFired = 64;
 
 struct State {
 	std::uint64_t tick = 0;
+	Assist assist = Assist::Game;
 	Player player;
 	std::vector<Person> people;
 	script::State scripts;  // of the story, with its variables

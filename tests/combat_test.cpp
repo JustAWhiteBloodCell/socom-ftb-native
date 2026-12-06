@@ -1044,6 +1044,26 @@ void testLock() {
 		State halfway = state;
 		run(ground, arsenal, halfway, hold, 6);
 		check(close(std::remainder(halfway.player.yaw, 6.2831853f), off / 2, 0.04f), "in 0.2 s");
+		// As in the game, the turn opens the cone as a turn of the stick as fast would, and it closes after.
+		State rest = state;
+		rest.player.gun.cone = 4.4f;
+		run(ground, arsenal, rest, hold, 12);
+		check(rest.player.gun.cone > 5.1f && rest.player.gun.cone < 6.1f, "and the cone opens meanwhile");
+		run(ground, arsenal, rest, hold, 60);
+		check(close(rest.player.gun.cone, 4.4f) && close(rest.player.lockRate, 0, 0.01f), "and closes when they stand still");
+	}
+	{
+		State none = state;
+		none.assist = Assist::Off;
+		check(close(turned(none, ground), 0), "with the assist off, never");
+		State light = state;
+		light.assist = Assist::Light;
+		check(close(turned(light, ground), 0), "light, not so far aside");
+		light.people[0].position = {-30, 0, 130};
+		const float to = turned(light, ground);
+		State third = light;
+		run(ground, arsenal, third, hold, 12);
+		check(to < -0.1f && close(std::remainder(third.player.yaw, 6.2831853f), to / 3, 0.03f), "but nearer, three times as slowly");
 	}
 	const auto not_ = [&](const std::string &what, const std::function<void(State &)> &change, const Ground &on) {
 		State other = state;
@@ -1071,8 +1091,10 @@ void testLock() {
 		Input both = hold;
 		both.stickX = 255;
 		swapped.player.gun.cone = 4.4f;
+		State still = swapped;
 		run(ground, arsenal, swapped, both, 30);
-		check(close(swapped.player.gun.cone, 4.4f), "the stick does not turn then");
+		run(ground, arsenal, still, hold, 30);
+		check(close(swapped.player.yaw, still.player.yaw) && close(swapped.player.gun.cone, still.player.gun.cone), "the stick does not turn then, nor open the cone");
 	}
 	// Not to another one while it is held.
 	run(ground, arsenal, state, hold, 5);

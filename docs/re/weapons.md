@@ -130,9 +130,16 @@ In the engine others stand still and do not shoot meanwhile (ours), and the team
 |---|---|
 | With R held the player turns to an enemy to 43 degrees aside of the facing, seen from the feet (42.9 yes, 44.9 no), and follows them, with the reticle on them | confirmed up to 40 and not at 48 |
 | It takes about 0.2 s whatever the angle | confirmed for 25 degrees |
+| At an even rate over those 0.2 s, after a frame or two: 10, 25 and 40 degrees each turned in 12 to 13 frames of 1/60 s | one-off, `.harness/lock/probe.py` (scratch), crouching 106 from them in the second mission |
+| Meanwhile the cone opens as it does for a turn of the stick as fast: by 0.78, 1.89 and 2.03 degrees for those three, where a stick turning as fast would open it at 3.0, 7.9 and 10 a second (0.66, 1.74, 2.2 in 0.22 s). After the turn it stays 0.2 s, then closes as usual | likely: the one run, and the model is ours |
+| Following someone who moves aside opens it too: 1.4 degrees a second at 30 a second, 3.6 at 120, 106 away; the stick's rule would give 0 and 5 | one-off; why it differs is not known |
+| Shots while locked add the usual 0.36 each | one-off |
 | Not to hostages, the dead, or those who sleep | confirmed |
 | A shot then hits though the enemy is up to 26 lower | confirmed |
 | Who of several is chosen, whether a wall prevents it, and what the camera's pitch does | unknown |
+
+In the engine the turn's cone follows the stick's rule, also while following (ours, from the rows above). The controls page's Aim assist
+setting is ours: "As in the game" as above, Light half as far aside and three times as slow, Off never.
 
 ## The wheel
 

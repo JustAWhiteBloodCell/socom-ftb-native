@@ -34,7 +34,7 @@ public:
 
 private:
 	struct Item {
-		enum class Kind { Speed, Action, Reset };
+		enum class Kind { Speed, Assist, Action, Reset };
 		Kind kind;
 		Action action{};
 		int Speeds::*speed = nullptr;

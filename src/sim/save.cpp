@@ -102,6 +102,8 @@ void fields(Archive &archive, S &state) {
 	}
 	archive(p.lockedOn);
 	archive(p.lockTurn);
+	archive(p.lockRate);
+	archive(state.assist);
 	archive(p.scope);
 	archive(p.heldScope);
 	archive(p.nearer);
@@ -467,6 +469,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Act::Mine);
 			value = good ? static_cast<Act>(raw) : Act::None;
+		} else if constexpr (std::is_same_v<T, Assist>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw <= static_cast<std::uint64_t>(Assist::Game);
+			value = good ? static_cast<Assist>(raw) : Assist::Game;
 		} else if constexpr (std::is_same_v<T, Failure>) {
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Failure::Objective);

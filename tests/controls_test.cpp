@@ -144,7 +144,9 @@ void testFile() {
 	check(modern.bind(Action::Fire, {Source::Kind::Trigger, SDL_GAMEPAD_AXIS_LEFT_TRIGGER}) && modern.bind(Action::Map, key(SDL_SCANCODE_COMMA)) && modern.bind(Action::Reload, click(4)), "changed");
 	modern.clear(Action::Stance, Device::Keyboard);
 	modern.speeds = {15, 7, 3};
+	modern.assist = sim::Assist::Light;
 	legacy.speeds.stick = 1;
+	legacy.assist = sim::Assist::Off;
 	check(legacy.bind(Action::StepLeft, key(SDL_SCANCODE_LCTRL)), "the other too");
 	check(platform::writeLayout(file, modern).empty() && platform::writeLayout(file, legacy).empty() && platform::writeLayout(file, modern).empty(), "kept");
 	check(platform::readLayout(file, Scheme::Modern) == modern && platform::readLayout(file, Scheme::Legacy) == legacy, "and read, each its own");
@@ -157,7 +159,7 @@ void testFile() {
 	};
 	const Layout usual(Scheme::Modern);
 	for (const std::string bad : {"", "\n\n=", "modern.", "modern.=", "modern.nothing=key4", "modern.help=key4", "modern.quit=", "legacy.fire=key4", "fire=key4", "modern.step-left=key4", "modern.mouse-speed=0", "modern.mouse-speed=41", "modern.mouse-speed=-3",
-							  "modern.mouse-speed=99999999999", "modern.mouse-speed=1x", "modern.stick-speed="}) {
+							  "modern.mouse-speed=99999999999", "modern.mouse-speed=1x", "modern.stick-speed=", "modern.aim-assist=strong", "modern.aim-assist=", "legacy.aim-assist=off"}) {
 		check(read(bad) == usual, "left as it is: " + bad);
 	}
 	Layout none = usual;
@@ -425,6 +427,16 @@ void testPage() {
 		}
 		check(shown("+" + name), "found: " + name);
 	};
+	to("Aim assist");
+	check(shown("As in the game"), "the aim assist, as the game's at first");
+	for (int i = 0; i < 3; ++i) {
+		(void)down(SDL_SCANCODE_LEFT);
+	}
+	check(layout.assist == sim::Assist::Off && shown("Off") && page.takeChanged(), "less, to none");
+	(void)down(SDL_SCANCODE_RIGHT);
+	check(layout.assist == sim::Assist::Light && shown("Light"), "light");
+	(void)down(SDL_SCANCODE_DELETE);
+	check(layout.assist == sim::Assist::Game && page.takeChanged(), "as at first");
 	to("Fire, throw");
 	(void)down(SDL_SCANCODE_RETURN);
 	check(shown("press it"), "waits");

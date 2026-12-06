@@ -126,16 +126,18 @@ bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &pla
 void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input) {
 	Player &player = state.player;
 	// Through a scope the same button aims steadily.
-	if (!input.lock || zoomed(player)) {
+	player.lockRate = 0;
+	if (!input.lock || zoomed(player) || state.assist == Assist::Off) {
 		player.lockedOn = kNobody;
 		return;
 	}
+	const auto assist = static_cast<std::size_t>(state.assist);
 	if (player.lockedOn < state.people.size() && !canBeLocked(ground, arsenal, player, state.people[player.lockedOn])) {
 		player.lockedOn = kNobody;
 	}
 	if (player.lockedOn >= state.people.size()) {
 		player.lockedOn = kNobody;
-		float best = rules::kLockAngle;
+		float best = rules::kLockAngle[assist];
 		for (std::size_t i = 0; i < state.people.size(); ++i) {
 			const float off = offAxis(player, state.people[i]);
 			if (off < best && canBeLocked(ground, arsenal, player, state.people[i])) {
@@ -143,7 +145,7 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 				player.lockedOn = static_cast<std::uint32_t>(i);
 			}
 		}
-		player.lockTurn = rules::kLockTurn;
+		player.lockTurn = rules::kLockTurn[assist];
 	}
 	if (player.lockedOn == kNobody) {
 		return;
@@ -154,7 +156,9 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	const float wanted = std::atan2(to[0], to[2]) + std::asin(rules::kEyeRight / away);
 	const float part = std::min(rules::kStep / std::max(player.lockTurn, rules::kStep), 1.0f);
 	player.lockTurn = std::max(player.lockTurn - rules::kStep, 0.0f);
-	player.yaw += std::remainder(wanted - player.yaw, 2 * rules::kHalfTurn) * part;
+	const float turn = std::remainder(wanted - player.yaw, 2 * rules::kHalfTurn) * part;
+	player.yaw += turn;
+	player.lockRate = std::abs(turn) / rules::kStep;
 	player.yaw -= 2 * rules::kHalfTurn * std::floor(player.yaw / (2 * rules::kHalfTurn));
 }
 
@@ -302,7 +306,8 @@ float unsteadiness(const Player &player, const Input &input) {
 		const float aside = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) * player.nearer / rules::kScopeTurn / rules::kStep) : std::abs(deflection(input.stickX));
 		return (aside * still / player.nearer - rules::kScopeSteady) / (1 - rules::kScopeSteady);
 	}
-	const float turning = player.lockedOn != kNobody ? 0 : (turn - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
+	// The lock's turning opens it as the stick's would, and the stick does not turn then.
+	const float turning = ((player.lockedOn != kNobody ? asStick(player.stance, player.lockRate) : turn) - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
 	return std::max(speed, turning);
 }
 

@@ -292,11 +292,24 @@ void Layout::reset(Action action, Device device) {
 	}
 }
 
+// In the order of sim::Assist, in a file.
+constexpr std::array<std::string_view, 3> kAssistNames{"off", "light", "game"};
+
+std::string_view nameOf(sim::Assist assist) {
+	switch (assist) {
+	case sim::Assist::Off: return "Off";
+	case sim::Assist::Light: return "Light";
+	case sim::Assist::Game: return "As in the game";
+	}
+	return {};
+}
+
 std::string Layout::write() const {
 	std::string out;
 	const std::string_view prefix = prefixOf(scheme_);
 	if (scheme_ != Scheme::Menus) {
 		out += std::format("{}mouse-speed={}\n{}stick-speed={}\n{}binoculars-speed={}\n", prefix, speeds.mouse, prefix, speeds.stick, prefix, speeds.binoculars);
+		out += std::format("{}aim-assist={}\n", prefix, kAssistNames[static_cast<std::size_t>(assist)]);
 	}
 	for (const Action action : actions()) {
 		if (!changeable(action)) {
@@ -339,6 +352,9 @@ void Layout::read(std::string_view text) {
 		speed("mouse-speed", speeds.mouse);
 		speed("stick-speed", speeds.stick);
 		speed("binoculars-speed", speeds.binoculars);
+		if (const auto named = std::ranges::find(kAssistNames, value); name == "aim-assist" && scheme_ != Scheme::Menus && named != kAssistNames.end()) {
+			assist = static_cast<sim::Assist>(named - kAssistNames.begin());
+		}
 		const auto at = std::ranges::find(kFileNames, name);
 		const auto action = static_cast<Action>(at - kFileNames.begin());
 		if (at != kFileNames.end() && changeable(action) && std::ranges::find(mine, action) != mine.end() && std::ranges::find(found, action, &std::pair<Action, std::string_view>::first) == found.end()) {

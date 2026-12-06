@@ -33,6 +33,7 @@ struct MissionOptions {
 	Sounds::Volumes volumes = Sounds::kUsual;
 	hud::Page page = hud::Page::Playing;
 	platform::Scheme scheme = platform::Scheme::Modern;
+	sim::Assist assist = sim::Assist::Game;  // of a run with a script; one that is played has the player's, of the controls
 	std::vector<std::pair<int, sim::Input>> script;  // what is done before a picture
 	std::string image;
 	std::string levelText;  // any part of the path of a file with a level

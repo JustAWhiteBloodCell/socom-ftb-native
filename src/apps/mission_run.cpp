@@ -395,6 +395,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		return out;
 	};
 	bool inverted = false;
+	sim::Assist assist = options.assist;
 	hud::Buttons menu;  // of the team menu, in the step that is
 	const auto look = [&](const hud::Buttons &buttons) {
 		if (!hud) {
@@ -558,6 +559,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 	};
 	const auto advance = [&](sim::Input input) {
+		state.assist = assist;
 		if (inverted && (input.twoSticks || state.player.freeLook)) {
 			// What the stick or the look does up and down.
 			if (input.twoSticks) {
@@ -825,6 +827,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		return fail(std::string("no gamepads: ") + SDL_GetError());
 	}
 	const MouseRelease mouse(*controls);
+	assist = controls->layout().assist;
 	std::optional<render::Renderer> renderer;
 	std::optional<apps::Scenery> scenery;
 	const apps::HudRelease release(hud);
@@ -858,6 +861,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	platform::ControlsPage controlsPage(controls->layout());
 	const auto closeControls = [&] {
 		helping = false;
+		assist = controls->layout().assist;
 		if (controlsPage.takeChanged()) {
 			const std::string problem = controlsFile ? platform::writeLayout(*controlsFile, controls->layout()) : "no directory: set XDG_DATA_HOME or HOME, or on Windows LOCALAPPDATA";
 			if (!problem.empty()) {

@@ -74,6 +74,9 @@ std::vector<ControlsPage::Item> ControlsPage::items(Device device) const {
 		out.push_back(device == Device::Keyboard ? Item{Item::Kind::Speed, {}, &Speeds::mouse, "Mouse speed"} : Item{Item::Kind::Speed, {}, &Speeds::stick, "Stick speed"});
 		out.push_back({Item::Kind::Speed, {}, &Speeds::binoculars, "With binoculars"});
 	}
+	if (layout_.scheme() != Scheme::Menus) {
+		out.push_back({Item::Kind::Assist, {}, nullptr, "Aim assist"});
+	}
 	for (const Action action : layout_.actions()) {
 		// What cannot be changed is only told of where there is something.
 		if (Layout::changeable(action) || std::ranges::any_of(layout_.rows(), [&](const Binding &row) { return row.action == action && row.source.device() == device; })) {
@@ -87,6 +90,9 @@ std::vector<ControlsPage::Item> ControlsPage::items(Device device) const {
 std::string ControlsPage::valueOf(const Item &item, Device device) const {
 	if (item.kind == Item::Kind::Speed) {
 		return std::format("{}%", layout_.speeds.*item.speed * 10);
+	}
+	if (item.kind == Item::Kind::Assist) {
+		return std::string(nameOf(layout_.assist));
 	}
 	if (item.kind == Item::Kind::Reset) {
 		return {};
@@ -119,6 +125,12 @@ void ControlsPage::move(int by) {
 
 void ControlsPage::change(int by) {
 	const Item item = items(device_)[at_];
+	if (item.kind == Item::Kind::Assist) {
+		const int wanted = std::clamp(static_cast<int>(layout_.assist) + by, 0, static_cast<int>(sim::Assist::Game));
+		changed_ = changed_ || wanted != static_cast<int>(layout_.assist);
+		layout_.assist = static_cast<sim::Assist>(wanted);
+		return;
+	}
 	if (item.kind != Item::Kind::Speed && listed_) {
 		return;
 	}
@@ -193,6 +205,8 @@ ControlsPage::Result ControlsPage::handle(const SDL_Event &event) {
 			layout_.reset(item.action, device_);
 		} else if (item.kind == Item::Kind::Speed) {
 			layout_.speeds.*item.speed = Speeds{}.*item.speed;
+		} else if (item.kind == Item::Kind::Assist) {
+			layout_.assist = sim::Assist::Game;
 		}
 		changed_ = true;
 		break;

@@ -18,13 +18,14 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people. --dynamic plays a mission that is made up by it.\n"
 	"  --items: what the player takes, as hashes of names: two weapons, three pieces of equipment, two attachments of the first weapon and one of the second. Without it what the mission gives.\n"
 	"  --sidekick: the teammate, as the team screen chooses: 0 Lonestar, 1 Wraith (as without it), 2 Bronco.\n"
 	"  --controls: modern, as it is without, goes with W A S D or the left stick and looks with the mouse or the right one. legacy is as on a PSP.\n"
+	"  --assist: how much target lock helps in a run with --do: game, as it is without, as the game does; light turns half as far and three times as slowly; off never. A played mission has the controls' own.\n"
 	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use, where they and the speeds of looking can be changed. Escape closes a page, and else asks whether to quit, but not with --frames or --do.\n"
 	"  What is changed is kept in controls.conf of the data directory, on Linux ~/.local/share/socom-me.\n"
 	"  A tap of the button to act restrains, plants a charge or picks up what is in front of the player; held, it reloads. The one for the mode, held, opens the wheel.\n"
@@ -79,6 +80,12 @@ int main(int argc, char **argv) {
 			out.showControls = which == "controls";
 			out.showQuestion = which == "quit";
 			out.page = out.showControls || out.showQuestion ? hud::Page::Playing : which == "map" ? hud::Page::Map : which == "pause" ? hud::Page::Pause : hud::Page::Team;
+		} else if (arg == "--assist" && i + 1 < argc) {
+			const std::string which = argv[++i];
+			if (which != "off" && which != "light" && which != "game") {
+				return fail(kUsage);
+			}
+			out.assist = which == "off" ? sim::Assist::Off : which == "light" ? sim::Assist::Light : sim::Assist::Game;
 		} else if (arg == "--controls" && i + 1 < argc) {
 			const std::string which = argv[++i];
 			if (which != "modern" && which != "legacy") {

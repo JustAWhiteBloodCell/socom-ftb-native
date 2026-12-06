@@ -76,6 +76,7 @@ public:
 	void read(std::string_view text);
 
 	Speeds speeds;
+	sim::Assist assist = sim::Assist::Game;  // of target lock, in missions
 	bool operator==(const Layout &) const = default;
 
 private:
@@ -91,6 +92,7 @@ private:
 [[nodiscard]] std::string writeLayout(const std::filesystem::path &file, const Layout &layout);
 
 [[nodiscard]] std::string_view nameOf(Action action, Scheme scheme);
+[[nodiscard]] std::string_view nameOf(sim::Assist assist);
 [[nodiscard]] std::string nameOf(const Source &source);
 
 // What goes down with the event. Of an axis, when it is far enough.
