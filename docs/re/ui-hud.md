@@ -81,7 +81,10 @@ The engine goes to regions, people and areas as above, of several people to rest
 
 Start opens it. The movie pausemenu asks for `PauseMenu_Count`, `_Item_N` and `_DisplayableSelection`, and gives `_PreviousSelection` or `_NextSelection` to `hudPausemenu_move`; choosing is `PauseMenu_ExecuteSelection`
 (confirmed by `compare_hud.py` with seven items, 124 of 125 frames, the other being a press seen a frame early; the map's movie is 126 of 126. In later runs the game drew every second frame of the
-pause menu's opening, 119 of 127, and the map's is 126 of 127; why is not known). What the checker allows since: the pause menu's first 8 frames are not counted; the map's end may differ in frames up to the eighth after
+pause menu's opening, 119 of 127, and the map's is 126 of 127; why is not known. Measured again on another machine (2026-12-06, `.harness/pausemap.py`): the game's first five frames of the
+pause menu are the movie's frames 1, 3, 5, 7 and 9 as the engine draws them, and from then on it stands, so its opening goes at two frames a frame, every time from that state; the
+movie's rate (30) is that of `actions`, which does not do so, and the map's is 24. In that run the game's frames are 9.5 to 12.6 ms of the PSP's apart, never 16.7, so how often the game
+steps a movie on a real PSP (O2) decides which is right; the engine steps one a frame). What the checker allows since: the pause menu's first 8 frames are not counted; the map's end may differ in frames up to the eighth after
 the press that closes it, where one does (115), as against five after the other presses; two other frames of a page may differ, as before. It tries up to 6 steps of lead, 3 of delay and, for the map, 4 of the
 closing press's delay, where it tried 4 and 4.
 
