@@ -37,3 +37,22 @@ the right, while the wanted eye (09BC7E8C) stayed at 17.75 (one-off). How it is 
 unresolved. In the open the two differ by at most one frame's movement.
 
 The eye read at any time may belong to the frame before the matrix: 09BC95F4 then appears to lag by one frame.
+
+## Fireteam Bravo 1
+
+UCUS98615, `ftb1-play.ppst`, scratch scripts (`.harness/f1eyes.py`, `f1crouch.py`, `f1pitch2.py`), each also run on
+Fireteam Bravo 2's mission state, whose numbers it reproduced (3.99, 17.75, the crouched table and the pitched points
+above within 0.1). Eye at 08D2A7E8, its matrix at 08D57790, the player's facing at 08D2A940 (rows right, up, back),
+position at 08D55360. One run each, so `likely` at most.
+
+| Finding | Confidence |
+|---|---|
+| The eye is **3.96 right and 18.17 behind** crouched and still, 18.35 standing (FTB2 3.99 and 17.75 in both) | likely |
+| Standing still it is 19.76 over the position (FTB2 19.66); prone 8.91 (9.03) | likely |
+| Crouched and still it is not one height: 14.00 from the saved state, 13.25 and 12.77 after two cycles of triangle. FTB2's is 13.25 every time. Whether 08D55360 is at the feet, and what moves it, was not found | one run each |
+| Crouched and moving it rises as FTB2's: 17.21 at 7.8 a second, 17.68 at 23, 18.72 at 42, 18.88 at 60, 19.18 going back at 35 (FTB2 by the same script 16.68, 17.44, 18.77, 18.85, 19.17). It also goes 0.15 farther back (18.32) | likely |
+| At rest it looks 1.73 degrees down, as FTB2 | likely |
+| **Pitched, it moves the other way along the facing.** Looking up it comes down and forward: (right, up, back) 13.1 degrees (3.86, 15.37, 13.34), 27.9 (3.75, 11.74, 8.26), 42.6 (3.66, 8.98, 3.59), 57.4 (3.59, 7.05, -0.41), limit 59.44 (3.58, 6.85, -0.90). Looking down it rises and goes back: -14.7 (3.86, 23.54, 20.05), -29.4 (3.76, 27.13, 22.22), -44.2 (3.68, 29.88, 24.79), -59.0 (3.61, 31.78, 27.68), limit -70.56 (3.59, 32.67, 30.02). FTB2's by the same script: up 59.44 (3.61, 6.75, 9.82), down -70.56 (3.58, 32.63, -2.62) | likely, one run |
+
+The engine has none of this yet: `sim::eyeOf` uses FTB2's points (rules.h kEyePoints, kEyeBack) for every game, and
+shots and sight start from it too. Whether FTB1's shots also start from this eye was not looked at.
