@@ -328,7 +328,8 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	player.yaw = yaw;
 	player.pitch = rules::kPitchRest;
 	player.stance = player.next = stance;
-	if (const auto support = ground.stand(position[0], position[2], position[1] + rules::kClimb)) {
+	// The player's body is a sphere, at the start as when they walk: it may rest on an edge (re/gameplay-collision.md).
+	if (const auto support = ground.support(position[0], position[2], position[1] + rules::kClimb)) {
 		player.position[1] = support->feet;
 		player.grounded = true;
 	}

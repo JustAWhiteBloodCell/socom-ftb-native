@@ -46,10 +46,9 @@ public:
 	};
 	// The highest place at x and z with feet no higher than that. Water is looked through, if there is anything below.
 	[[nodiscard]] std::optional<Support> support(float x, float z, float highest) const;
-	// Where someone stands at x and z, no higher than highest: as support, but the sphere that rests on the edge of a desk or a log with
-	// its middle beside it would stand in the air over the floor (O38). Such an edge, leaning from the middle more than about 14 degrees,
-	// is passed over for a face below it as far down as a step: the feet are on the floor beside the desk. A ridge has no face so near
-	// under its top, and is stood on.
+	// Where someone stands at x and z, no higher than highest: on the face right under that point, as the game's teammate does
+	// (re/gameplay-ai.md, "On edges, steps and walls"), not on an edge that the sphere of the body would rest on beside a desk or a log.
+	// Where no face is under it, as support.
 	[[nodiscard]] std::optional<Support> stand(float x, float z, float highest) const;
 
 	// The lowest water over a point of the ground.

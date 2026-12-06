@@ -325,6 +325,23 @@ In the engine our teammate, told so from four places 20 to 106 from the bridge, 
 
 In the engine so; a hurt teammate is offered only where nothing else is, and for 4 s the player can do nothing else (both ours).
 
+### On edges, steps and walls
+
+`tools/harness/watch_gameplay_mate_edges.py`, 5 of 5 claims, in the first mission. It builds a step (an upright face and a floor on top) 12 ahead of the
+player's start and writes the teammate's place (character + 18). The player's body rests on edges in the air ([gameplay-collision.md](gameplay-collision.md),
+"Edges are stood on, in the air"); the teammate's does not.
+
+| Finding | Confidence |
+|---|---|
+| Put still in the air 0.5 to 5 in front of a desk 5 or 9 high, where a sphere of 6 would rest on its edge, it is on the floor within 1 s. Put 1 or 2 over its top, it stays on the top | confirmed, two runs |
+| Following the player, it walks on the floor up to 0.06 to 0.12 from the riser of a step of 5 or 6, and is then on its top at once: it stands on what is right under it | confirmed, three runs for 5, two for 6 |
+| It does not go up a step of 7 or 9; it rested 4.9 in front of it, as far as it rests from its place (see Following), not held by the riser | confirmed that it does not go up; why it rests there likely |
+| A wall 40 high: it came to 2.35 and 3.94 of it, following a player beyond it | one-off, two starts |
+
+Not watched: slopes, on which a body's sphere and the point under it stand at heights that differ a little (0.4 at 20 degrees).
+
+In the engine everyone but the player stands so (`Ground::stand`), goes up a riser within a step at once (`go()` in `sim/ai.cpp`), and comes to no nearer than 2.3 of a wall.
+
 ## Friends
 
 `tools/harness/watch_gameplay_friends.py`, 7 of 7 claims with nothing drawn, in the seventh mission (VILLAGE_SP1). A friend (84000000, [people.md](people.md)) and an enemy are put before each other,

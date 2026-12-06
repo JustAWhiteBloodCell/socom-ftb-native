@@ -240,14 +240,22 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 }
 
 std::optional<Ground::Support> Ground::stand(float x, float z, float highest) const {
-	constexpr float kLeans = 0.97f, kLedge = 0.4f;
-	const auto rest = support(x, z, highest);
-	if (!rest || rest->face || rest->normal[1] >= kLeans) {
-		return rest;
-	}
-	const auto below = support(x, z, rest->feet - 0.01f);
-	const float drop = below ? rest->feet - below->feet : 0;
-	return below && below->face && drop >= kLedge && drop <= rules::kClimb ? below : rest;
+	std::optional<Support> best, water;
+	near(x, z, x, z, [&](const Triangle &triangle) {
+		const auto &c = triangle.corners;
+		const Vector &n = triangle.normal;
+		if (n[1] < rules::kHolds || !insideFromAbove(c, x, z)) {
+			return;
+		}
+		auto &found = triangle.material == rules::kWater ? water : best;
+		const float sink = triangle.material == rules::kSoft ? rules::kSink : 0;
+		const float feet = c[0][1] - (n[0] * (x - c[0][0]) + n[2] * (z - c[0][2])) / n[1] - sink;
+		if (feet <= highest && (!found || feet > found->feet)) {
+			found = Support{feet, n, true, triangle.ambience};
+		}
+	});
+	// Where no face is under the point, as on the seam of a ridge or at a gap of the level's own, the body's sphere rests on what is near.
+	return best ? best : water ? water : support(x, z, highest);
 }
 
 std::optional<float> Ground::water(float x, float z, float lowest) const {

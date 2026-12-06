@@ -427,28 +427,47 @@ void testRunning() {
 	const Ground shut = flat(50);
 	state = scene(shut, {someone(0, 150, 180)});
 	state.people[0].mind.alarmed = true;
-	going(shut, all, state, 480);
-	check(state.people[0].position[2] > 49, "not through a wall");
-	// Nor onto a desk or a log lower than a step, where the grid is open. The player's body keeps off its upright sides;
-	// one who rolled over its edge on the sphere of their feet stood beside it in the air.
-	std::vector<formats::CollisionPolygon> desk{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
-	const std::array<Vector, 4> top{{{-100, 5, 40}, {-100, 5, 80}, {100, 5, 80}, {100, 5, 40}}};
-	desk.push_back({{top[0], top[1], top[2], top[3]}, 12});
-	for (std::size_t i = 0; i < 4; ++i) {
-		const Vector &a = top[i], &b = top[(i + 1) % 4];
-		const Vector low{a[0], 0, a[2]}, lowB{b[0], 0, b[2]};
-		desk.push_back({{a, b, lowB, low}, 12});
-		desk.push_back({{low, lowB, b, a}, 12});
-	}
-	const Ground onDesk(desk);
-	state = scene(onDesk, {someone(0, 150, 180)});
-	state.people[0].mind.alarmed = true;
-	float highest = 0;
+	float nearestWall = 150;
 	for (int i = 0; i < 480; ++i) {
-		going(onDesk, all, state, 1);
-		highest = std::max(highest, state.people[0].position[1]);
+		going(shut, all, state, 1);
+		nearestWall = std::min(nearestWall, state.people[0].position[2] - 50);
 	}
-	check(highest < 0.5f, "not onto a desk: " + std::to_string(highest));
+	// The game's teammate came to 2.35 of a wall (re/gameplay-ai.md, "On edges, steps and walls").
+	check(nearestWall > 2.2f && nearestWall < 3, "not through a wall, and up to 2.3 of it: " + std::to_string(nearestWall));
+	// Over a desk 5 or 6 high, as the game's teammate goes up one: on the floor up to its side, then on its top at once, and never in
+	// the air beside it, where the sphere of the body would rest on its edge (O38). One of 7 they do not go up. (re/gameplay-ai.md,
+	// "On edges, steps and walls")
+	const auto overDesk = [&](float high) {
+		std::vector<formats::CollisionPolygon> desk{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+		const std::array<Vector, 4> top{{{-100, high, 40}, {-100, high, 80}, {100, high, 80}, {100, high, 40}}};
+		desk.push_back({{top[0], top[1], top[2], top[3]}, 12});
+		for (std::size_t i = 0; i < 4; ++i) {
+			const Vector &a = top[i], &b = top[(i + 1) % 4];
+			const Vector low{a[0], 0, a[2]}, lowB{b[0], 0, b[2]};
+			desk.push_back({{a, b, lowB, low}, 12});
+			desk.push_back({{low, lowB, b, a}, 12});
+		}
+		const Ground onDesk(desk);
+		State there = scene(onDesk, {someone(0, 150, 180)});
+		there.people[0].mind.alarmed = true;
+		std::string aloft;
+		float nearest = 150;
+		for (int i = 0; i < 480 && aloft.empty(); ++i) {
+			going(onDesk, all, there, 1);
+			const Vector &at = there.people[0].position;
+			if (!(at[1] == 0 || (at[2] >= 40 && at[2] <= 80 && at[1] == high))) {
+				aloft = std::to_string(at[1]) + " at " + std::to_string(at[2]);
+			}
+			nearest = std::min(nearest, at[2]);
+		}
+		return std::pair{aloft, nearest};
+	};
+	for (const float high : {5.0f, 6.0f}) {
+		const auto [aloft, nearest] = overDesk(high);
+		check(aloft.empty() && nearest < 40, "over a desk " + std::to_string(high) + " high, on its top or on the floor: " + aloft + ", got to " + std::to_string(nearest));
+	}
+	const auto [aloft7, nearest7] = overDesk(7);
+	check(aloft7.empty() && nearest7 > 80, "not over a desk 7 high: got to " + std::to_string(nearest7) + aloft7);
 	// Over a ridge of two slopes of 20 degrees, whose top is an edge the body rests on as it crosses: they go on over it, though a floor is
 	// far under it.
 	const float rise = 45 * std::tan(20 * rules::kHalfTurn / 180);

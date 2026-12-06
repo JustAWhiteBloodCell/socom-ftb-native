@@ -284,6 +284,20 @@ bool meets(const Ground &ground, const Doors &doors, const State &state, Person 
 	return true;
 }
 
+// Whether the wall that pushes feet the other way is the riser of a step: within kWall that way a face is stood on that is from 0.4 to
+// a step higher, and from on it nothing pushes.
+bool stepUp(const Ground &ground, const Vector &feet, const std::array<float, 2> &toward) {
+	constexpr float kLook = 0.5f, kLow = 0.4f;
+	for (float ahead = kLook; ahead <= rules::kWall; ahead += kLook) {
+		const auto top = ground.stand(feet[0] + toward[0] * ahead, feet[2] + toward[1] * ahead, feet[1] + rules::kClimb);
+		if (top && top->feet >= feet[1] + kLow) {
+			const auto from = ground.clear({feet[0], top->feet, feet[2]});
+			return std::hypot(from[0], from[1]) <= rules::kBeside / 2;
+		}
+	}
+	return false;
+}
+
 // Goes to a place, over the grid.
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
 	Person &person = state.people[who];
@@ -311,12 +325,13 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		return;
 	}
 	to[1] = support->feet;
-	// A wall in the way ends the walk, unless they already stand in one: narrow passages are squeezed through. Nor do they go up more
-	// than half a step at once: what is so high under the middle of the body is a desk or a log, not a stair. Without this they rolled
-	// up its edge, and on up any height, a little at each step.
+	// No step goes deeper into a wall than a push of 4, nearer than 2.3 to it; the game's teammate came to 2.35 of one. Who already
+	// stands so far in may step out, or along it, as in a narrow passage. What has a top within a step is not a wall but a step: the
+	// game's teammate walks up to the riser of one 5 or 6 high and is on its top at once, and does not go up 7 (re/gameplay-ai.md,
+	// "On edges, steps and walls"). Its upper edge pushes the lower sphere of the body from 5.5 up.
 	const auto push = ground.clear(to), now = ground.clear(person.position);
 	const float pushed = std::hypot(push[0], push[1]);
-	if ((pushed > rules::kBeside / 2 && pushed > std::hypot(now[0], now[1]) + 1) || to[1] - person.position[1] > rules::kClimb / 2) {
+	if (pushed > rules::kBeside / 2 && pushed > std::hypot(now[0], now[1]) + far / 4 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
 		mind.going = false;
 		return;
 	}
