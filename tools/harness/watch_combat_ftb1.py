@@ -2,7 +2,9 @@
 """Check what docs/re/weapons.md, "Fireteam Bravo 1", says of what a hit of the player's M4A1 takes from an enemy. Takes an
 FTB1 ISO and a state of CHILE_VILLAGE in which the player has the rifle raised (as for watch_effects_ftb1.py). An enemy is
 put 30 ahead of the player; the view is raised by free look (right, then the stick up for so long) to hit a leg, the torso
-or the head, and the parts, armour and health are read from the enemy's object before and after each shot.
+or the head, and the parts, armour and health are read from the enemy's object before and after each shot. Then, from the same
+state, the player walks on 3.3 s and waits until the mission's hints stop the game, and each is closed with cross (which also fires,
+as it does once they are gone); the sentries ahead come, and the player's own object is read each frame for their hits.
 """
 import pathlib
 import struct
@@ -18,10 +20,12 @@ ENEMY = 0x09B8FAA8
 AHEAD = 30.0  # +x is ahead in this state
 SHOT = 35.0  # the M4A1's: 35 points x 1000 thousandths x 1000 thousandths
 STOPS, WEARS = 0.5, 0.25  # of armour, as the spec has it
+PLAYER = 0x09B73928  # the player's object, as an enemy's laid out
+SHARE = 0.65  # of what its armour does not stop, the player takes
 
 
-def body(psp):
-    v = struct.unpack("<19f", psp.read(ENEMY, 76))
+def body(psp, at=ENEMY):
+    v = struct.unpack("<19f", psp.read(at, 76))
     return list(v[:6]), list(v[12:18]), v[18]
 
 
@@ -47,6 +51,27 @@ def shots(psp, state, raised, count):
         psp.run_for(500_000)
         out.append(body(psp))
     return out
+
+
+def hits_taken(psp, state):
+    """The player's body at each frame it changed, from the first."""
+    psp.load(state)
+    stick(psp)
+    psp.run_for(33_000)
+    stick(psp, 0, 1.0)
+    psp.run_for(3_300_000)
+    stick(psp)
+    psp.run_for(23_000_000)
+    seen = [body(psp, PLAYER)]
+    for _ in range(8):
+        for frame in range(90):
+            if frame in (0, 6):
+                buttons(psp, cross=frame == 0)
+            psp.run_for(16_667)
+            now = body(psp, PLAYER)
+            if now != seen[-1]:
+                seen.append(now)
+    return seen
 
 
 def near(a, b):
@@ -78,6 +103,16 @@ def main(disc, state):
         claims.check(p1[0] == 0 and h1 == 0, "one round takes the head's points, and who has none is dead")
         claims.check(near(p1[3], torso - (SHOT - p0[0])) and near(a1[3], a0[3] - a0[3] * STOPS * WEARS),
                      "it went through the torso first: a torso hit, then the head's, whose rest the torso takes")
+
+        seen = hits_taken(psp, state)
+        claims.check(len(seen) == 3, f"the player is hit twice by the sentries: {len(seen) - 1} changes")
+        for (p0, a0, _), (p1, a1, h1) in zip(seen, seen[1:]):
+            print(f"      the player's torso: {p0[3]:.4f} armour {a0[3]:.4f} -> {p1[3]:.4f} armour {a1[3]:.4f}, health {h1:.4f}")
+            taken = p0[3] - p1[3]
+            claims.check(p1[0] == p0[0] and a1[:3] + a1[4:] == a0[:3] + a0[4:], "a torso hit: the head's points and the other armour are kept")
+            claims.check(near(taken, SHARE * (SHOT - a0[3])), f"armour of {a0[3]:.3f} takes all of itself off a round of 35, and the player {SHARE} of the rest")
+            claims.check(near(a1[3], a0[3] - WEARS * (SHOT - taken)), f"armour loses {WEARS} of all the player did not take")
+            claims.check(near(h1, p1[3] / 210) and all(near(p1[i], 14 * h1) for i in (1, 2, 4, 5)), "health and limbs as an enemy's")
     return claims.done()
 
 
