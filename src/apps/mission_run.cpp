@@ -742,7 +742,16 @@ int runMission(MissionOptions options, platform::Window *given) {
 							const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
 							std::printf(" mate %.1f %.1f %.1f over %.1f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
 						}
-						std::printf("\n");
+						std::printf(" player's health %.3f\n", static_cast<double>(state.player.health));
+						// And who else is within SOCOM_TRACE_NEAR of the player, by their place in the list: to compare what enemies do with the game's.
+						const float near = std::getenv("SOCOM_TRACE_NEAR") != nullptr ? std::strtof(std::getenv("SOCOM_TRACE_NEAR"), nullptr) : 0;
+						for (std::size_t k = 0; k < state.people.size(); ++k) {
+							const sim::Person &one = state.people[k];
+							if (near > 0 && one.name != kTeammateName && std::hypot(one.position[0] - p[0], one.position[1] - p[1], one.position[2] - p[2]) <= near) {
+								std::printf("  %zu at %.1f %.1f %.1f health %.3f%s\n", k, static_cast<double>(one.position[0]), static_cast<double>(one.position[1]), static_cast<double>(one.position[2]),
+								            static_cast<double>(one.health), one.mind.alarmed ? " alarmed" : "");
+							}
+						}
 					}
 				}
 			}

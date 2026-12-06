@@ -286,13 +286,23 @@ Each of the 14 run in `socom_play IMAGE LEVEL --no-hud --no-sound --do 300,0,0,-
 | P321 | BANG_VILLAGE | 28 | a jungle path, the teammate ahead | looks right; it was refused, as one block crosses an IF and a WHILE (*Scripts*), until 6a413dd |
 | P322 | BANG_CHEMICAL | 30 | a jungle path by a cliff, the teammate 2.7 over the ground below | looks right |
 | P323 | BANG_BUNKER | 31 | a dune by the sea, a bunker ahead | looks right; it was refused, as a motion key of 1/30 s has a cubic power over a million ([scenes.md](scenes.md)), until e7caf7f |
-| P331 | CHILE_VILLAGE | 36 | the valley of the start, the teammate's rifle beside | looks right; the mission measured most |
+| P331 | CHILE_VILLAGE | 36 | the valley of the start, the teammate's rifle beside | the start as the game's; past it two differences, below: its first two guards walk toward the player and shoot, where the engine's stand |
 | P332 | CHILE_HUNTING | 43 | a sandy pass, the teammate and two others ahead | looks right |
 | P333 | CHILE_RESCUE | 53 | a lit tunnel | looks right |
 | P334 | CHILE_RAIL | 41 | a wall over the rails, a tower behind | looks right |
 | P341 | POLAND_DOCK | 39 | a quay at night, cranes and a ship | looks right |
 | P342 | POLAND_MINE | 31 | the mouth of a mine, a crate | looks right |
 | P343 | POLAND_MILK | 40 | a road at night, trees | looks right |
+
+**CHILE_VILLAGE past the start.** The player walks ahead 3.3 s and waits, in PPSSPP (`ftb1-o39-free.ppst`, hints closed with cross as
+they come, `watch_combat_ftb1.py`) and in the engine (`--do 198,0,1,- --do 2400,0,0,-`, with `SOCOM_TRACE=60 SOCOM_TRACE_NEAR=450`,
+which print the player and everybody within 450 every 60 steps). Both stop near (2140, -49, 2453).
+
+| | PPSSPP | Engine | Confidence |
+|---|---|---|---|
+| The two guards on the slope north of the start (the game's first two enemy objects, the engine's people 4 and 5) | walk: from (2307, 2669) and (2343, 2651) to (2169, 2522) and (2154, 2563) in some 20 s, then stand, 76 and 112 from the player, and later come to about 55 and 70 | stand where the mission puts them, (2165, 2655) and (2185, 2665), 200 away, their backs to the start, for the 43 s | likely, one run each. How FTB1's guards patrol is not known ([gameplay-ai.md](gameplay-ai.md): its maps have no routes) |
+| What they then do | the second shoots the player twice in 0.1 s, from about 70 (*Fireteam Bravo 1: what a hit does* in [weapons.md](weapons.md)) | nothing: they never see the player there | one run |
+| With the player put before them, 30 to 40 off (`--at`) | not tried | they notice within 1 s and kill the player within 10 s; the player's first second loses 0.21 of health, where the game's two hits took 0.15 | one run; how much a hit takes is O47 |
 
 **Another mission in PPSSPP**: a new campaign begins with the record of `missionlist.rdr` ([ftb1.md](ftb1.md)) whose file is `p331.zdb`.
 With the 20 bytes from that file name (file and word) written over by another record's in RAM at the main menu (`ftb1-main.ppst`; p331's at
