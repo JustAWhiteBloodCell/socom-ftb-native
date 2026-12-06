@@ -53,6 +53,8 @@ public:
 	std::optional<std::uint64_t> dynamic() const { return dynamic_; }
 	// What the player takes into it, as names, if that is not what it gives.
 	std::vector<std::uint32_t> items() const;
+	// Whom the team screen chose as teammate, by gv_Sidekick: 0 Lonestar, 1 Wraith, 2 Bronco. docs/re/ui-missions.md
+	std::uint32_t sidekick() const;
 	// And how many air strikes.
 	std::uint8_t strikes() const { return strikes_; }
 	// And supply drops.

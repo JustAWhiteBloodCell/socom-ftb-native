@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/library.h"
 #include "hud/hud.h"
 #include "overrides/open.h"
 #include "platform/bindings.h"
@@ -42,6 +43,7 @@ struct MissionOptions {
 	std::optional<std::array<float, 4>> at;
 	std::optional<std::uint64_t> seed = 1;
 	std::vector<std::uint32_t> items;  // that the player takes, by names; none: what the mission gives
+	std::uint32_t sidekick = assets::Library::kSidekick;  // the teammate, as the team screen chose by gv_Sidekick
 	std::uint8_t strikes = 1;  // that can be called at most
 	std::uint8_t drops = 1;    // supply drops, the same
 	// What a supply drop's armory shows and offers: the player's command equity, influence and its word, and what was bought.

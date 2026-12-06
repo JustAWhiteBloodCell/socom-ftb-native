@@ -225,7 +225,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
-		const auto type = library.teammate(*levelFile);
+		const auto type = library.teammate(*levelFile, options.sidekick);
 		const auto there = library.start(*levelFile, kTeammateName);
 		if (!there) {
 			return fail(there.error().message);
@@ -784,6 +784,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const sim::Player &p = state.player;
 		std::printf("at %.2f %.2f %.2f\n", static_cast<double>(p.position[0]), static_cast<double>(p.position[1]), static_cast<double>(p.position[2]));
 		std::printf("people %zu\n", state.people.size());
+		// The teammate, and how high above the next thing under them.
+		if (const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name); mate != state.people.end()) {
+			const sim::Vector &m = mate->position;
+			const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
+			std::printf("mate at %.2f %.2f %.2f, %.2f over what is below\n", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
+		}
 		return out.flush() ? 0 : fail(picture + ": cannot write");
 	}
 

@@ -7,6 +7,7 @@
 #include <span>
 
 #include "armory.h"
+#include "assets/library.h"
 #include "formats/names.h"
 #include "sim/people.h"
 #include "sim/tally.h"
@@ -867,6 +868,12 @@ bool MenuProgram::changeStrikes(std::uint32_t who) {
 	}
 	// What else is shown is for who comes after.
 	return changed;
+}
+
+std::uint32_t MenuProgram::sidekick() const {
+	// Whatever else a script left in the variable, only the three choices are teammates; Wraith is what the disc starts with.
+	const std::uint32_t chosen = scripts_.variable(formats::nameHash("gv_Sidekick"));
+	return chosen < 3 ? chosen : assets::Library::kSidekick;
 }
 
 std::vector<std::uint32_t> MenuProgram::items() const {

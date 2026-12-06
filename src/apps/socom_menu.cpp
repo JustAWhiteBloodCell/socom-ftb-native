@@ -602,6 +602,7 @@ std::expected<std::optional<apps::MenuProgram::Over>, std::string> playMission(c
 	const auto dynamic = program.dynamic();
 	mission.dynamic = dynamic.has_value();
 	mission.items = program.items();
+	mission.sidekick = program.sidekick();
 	mission.strikes = program.strikes();
 	mission.drops = program.drops();
 	const apps::Campaign campaign = program.campaign();

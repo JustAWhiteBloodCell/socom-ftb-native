@@ -145,8 +145,12 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> person(const std::string &level, std::uint32_t type);
 	// One of its characters by their place in its CHAR entry, the player first, with these weapons and attachments in place of theirs (as a loadout has them).
 	[[nodiscard]] std::expected<Asset, Error> dressed(const std::string &level, std::size_t place, std::span<const std::uint32_t> items);
-	// The type of the player's teammate.
-	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level);
+	// What gv_Sidekick starts with, in GLOBAL.ZDB's VALV entry: the third character. docs/re/ui-missions.md
+	static constexpr std::uint32_t kSidekick = 1;
+	// The type of the player's teammate, whom the team screen chose by gv_Sidekick: 0 to 2, the second to the fourth character.
+	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level, std::uint32_t sidekick = kSidekick);
+	// Which of so many characters the teammate is, by gv_Sidekick; none if there is no such one.
+	[[nodiscard]] static std::optional<std::size_t> mate(std::uint32_t sidekick, std::size_t characters);
 	// Who is in a mission and what they can take, and what weapons do.
 	struct Arms {
 		formats::Characters characters;

@@ -11,6 +11,7 @@
 #include "apps/hud_view.h"
 #include "apps/overlay.h"
 #include "apps/scenes.h"
+#include "assets/library.h"
 #include "sim/rules.h"
 
 using namespace socom;
@@ -29,6 +30,14 @@ void check(bool ok, const std::string &what) {
 }
 
 bool close(float a, float b, float by = 1e-2f) { return std::abs(a - b) < by; }
+
+void testSidekick() {
+	// The team screen's choice is the teammate: Lonestar 0, Wraith 1, Bronco 2 are the second to the fourth character.
+	using assets::Library;
+	check(Library::mate(0, 4) == 1 && Library::mate(1, 4) == 2 && Library::mate(2, 4) == 3, "the chosen teammate");
+	check(Library::mate(Library::kSidekick, 6) == 2, "Wraith without a choice");
+	check(!Library::mate(3, 6) && !Library::mate(0, 3), "no such teammate");
+}
 
 void testOffer() {
 	sim::Story story;
@@ -596,6 +605,7 @@ int main() {
 	testWorn();
 	testOver();
 	testOffer();
+	testSidekick();
 	testObjectivePlace();
 	testTumbling();
 	testChoose();

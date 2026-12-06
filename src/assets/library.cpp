@@ -475,17 +475,26 @@ std::expected<Asset, Error> Library::round(const std::string &level, std::uint32
 	return asset;
 }
 
-std::expected<std::uint32_t, Error> Library::teammate(const std::string &level) {
+std::optional<std::size_t> Library::mate(std::uint32_t sidekick, std::size_t characters) {
+	// The three to choose from follow the player; the first four are two teams of two, so one without four has no teammate.
+	constexpr std::uint32_t kChoices = 3;
+	if (sidekick >= kChoices || characters < kChoices + 1) {
+		return std::nullopt;
+	}
+	return sidekick + 1;
+}
+
+std::expected<std::uint32_t, Error> Library::teammate(const std::string &level, std::uint32_t sidekick) {
 	const auto files = missionFiles(level);
 	const auto all = files ? characters(*files) : std::unexpected(files.error());
 	if (!all) {
 		return std::unexpected(all.error());
 	}
-	// The first four are two teams of two, the player's first and third.
-	if (all->types.size() < 4) {
-		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no teammate"});
+	const auto at = mate(sidekick, all->types.size());
+	if (!at) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no teammate " + std::to_string(sidekick)});
 	}
-	return all->types[2].name;
+	return all->types[*at].name;
 }
 
 std::expected<Library::Arms, Error> Library::arms(const std::string &level) {

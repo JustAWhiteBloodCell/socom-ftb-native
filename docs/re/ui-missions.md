@@ -67,6 +67,7 @@ PPSSPP**, and are empty in `socom_menu`. Draws have no pictures in them, nor the
 | They are shown in this order: primary, secondary, three pieces of equipment; two attachments of the primary, one of the secondary. Their names are the texts at 198 in the WEAP entry | confirmed for the player in "lobby"; the third character's by a picture (one-off) |
 | How many of a piece: the weapon's magazines ([weapons.md](weapons.md)), as `x 5` | confirmed for three of the player's; three of the third character's one-off |
 | The teammate is chosen by `gv_Sidekick`: 0, 1, 2 are the second, third and fourth character. It starts with 1, in the VALV entry of `GLOBAL.ZDB`, with other variables that menus use | confirmed for 1; the rest by the movie's own texts (likely) |
+| The engine plays the teammate that `gv_Sidekick` names: Lonestar, Wraith, Bronco are the second to fourth character. Until 2026-12-06 it always took the third, so a pick of Lonestar or Bronco brought Wraith (a player's report, a Steam Deck; fixed with a test) | likely: the number's meaning is the movie's, the mission's teammate was not compared with the game's |
 | The picture of the soldier, `teamsummary_*` | see below |
 
 **The soldier on the team screen** (`ui-team.ppst`, frames read from the display list, one-off): the movie calls `teamsummary_SetRenderTarget myRenderTarget` and

@@ -194,6 +194,12 @@ void testBuying() {
 	program.call("teamsummary_RenderPlayer", "");
 	check(program.soldier() == 1, "the player");
 	program.set("valve_gv_Sidekick", 1.0);
+	check(program.sidekick() == 1, "Wraith");
+	program.set("valve_gv_Sidekick", 0.0);
+	check(program.sidekick() == 0, "Lonestar goes into the mission");
+	program.set("valve_gv_Sidekick", 7.0);
+	check(program.sidekick() == 1, "no such teammate: Wraith");
+	program.set("valve_gv_Sidekick", 1.0);
 	program.call("teamsummary_RenderBuddy", "");
 	check(program.soldier() == 3, "the teammate");
 	program.call("teamsummary_RenderBuddy3", "");
