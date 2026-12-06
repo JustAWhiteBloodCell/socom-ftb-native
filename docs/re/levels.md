@@ -94,6 +94,22 @@ There are 6,749 on the disc, 6,065 of them pure rotations, the rest scaled or sh
 listed twice. **Every mesh of a level is exactly one of listed, placed or on a node**: 3,815, 611 and 835 (confirmed,
 29 of 29 levels).
 
+## Fireteam Bravo 1
+
+FTB1's levels have the same parts, scene nodes and world as FTB2's ([ftb1.md](ftb1.md): one part with a world in each of its 61 ISLE entries),
+but **no regions**. Static, all 61, by the parser of `tools/re/check_levels.py` (one-off scripts, not kept):
+
+| Finding | Confidence |
+|---|---|
+| The world's words 140 to 150 are as FTB2's: 0, then three times one offset, then 0 | static, 61 of 61 |
+| Word 154 is not 64: it differs in each level, and in 33 of 61 it lies between 08000000 and 08800000, as if it were an address of memory left in the file. Word 158 repeats word 14C in 57, and word 15C is 0 in 57 | static |
+| There is no table of regions: words 164 to 190 are 0 in all 61, where FTB2 has the offsets of its regions from 160 on | static, 61 of 61 |
+| So none of a level's meshes is listed in a region or placed by one: all 8,213 are on nodes ([ftb1.md](ftb1.md)) | static |
+
+So for FTB1 a level is its tree of nodes alone: what [Region](#region), [Cell](#cell-twelve-16-bit-words) and
+[Placement](#placement-60-bytes) say is FTB2's, and a reader of FTB1's levels must not ask for them. What FTB1 has in their place, and how its
+game decides what to draw, was not looked at; that its draws use the nodes' matrices was not seen in PPSSPP.
+
 ## Live
 
 One mission, three places in it, one frame each (`watch_levels.py`). All of: 1,904 draws of listed meshes used the
