@@ -7,6 +7,7 @@
 
 #include "formats/actions.h"
 #include "formats/level.h"
+#include "formats/level_regions.h"
 #include "formats/names.h"
 
 using namespace socom::formats;
@@ -142,6 +143,16 @@ void testLevel() {
 		return;
 	}
 	check((*level)->part == 1 && (*level)->regions == 3, "world");
+	// FTB2's reader is the parser: the same level, and the same refusals.
+	const LevelRegions regions;
+	const LevelReader &reader = regions;
+	const auto read = reader.read(entry, makeParts(), {}, {});
+	check(reader.layout() == "level-regions" && read && *read && (*read)->order == (*level)->order && (*read)->placements.size() == (*level)->placements.size() &&
+			  (*read)->objects.size() == (*level)->objects.size() && (*read)->places == (*level)->places,
+		  "LevelRegions reads as parseLevel");
+	const auto cut = reader.read(std::span(entry).first(entry.size() / 2), makeParts(), {}, {});
+	const auto cutParsed = parseLevel(std::span(entry).first(entry.size() / 2), makeParts());
+	check(cut.has_value() == cutParsed.has_value() && (cut || cut.error().message == cutParsed.error().message), "LevelRegions refuses as parseLevel");
 	const std::vector<Step> order{{false, 0}, {false, 1}, {true, 2}, {true, 0}, {true, 1}, {true, 3}, {false, 2}};
 	check((*level)->order == order && (*level)->far == 5, "order");
 	check((*level)->earlyObjects.empty(), "no early objects");

@@ -4,6 +4,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string_view>
 
 #include "formats/parts.h"
 
@@ -39,6 +40,8 @@ struct Apart {
 	bool operator==(const Apart &) const = default;
 };
 
+// What a level draws. A game whose levels have no regions (Fireteam Bravo 1, docs/re/levels.md) leaves regions, meshes,
+// placements and order empty and far 0: it draws its early objects and objects, which are its nodes' meshes.
 struct Level {
 	std::size_t part = 0;             // index of the part that has the world
 	std::size_t regions = 0;
@@ -60,6 +63,17 @@ struct Level {
 // file hides. Objects tell which of the nodes in apart they belong to; those are there though they are hidden, if nothing else above them is.
 [[nodiscard]] std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
 																	 const std::set<std::uint32_t> &hide = {}, const std::set<std::uint32_t> &apart = {});
+
+// What every layout of levels gives; a game's profile picks the layout (docs/design/games.md). Keeps nothing.
+class LevelReader {
+public:
+	virtual ~LevelReader() = default;
+	// As parseLevel says. Bytes that are not of this layout are an error that names it.
+	[[nodiscard]] virtual std::expected<std::optional<Level>, Error> read(std::span<const std::byte> entry, const std::vector<Part> &parts,
+																		  const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) const = 0;
+	// Such as "level-regions", for messages and cache keys.
+	[[nodiscard]] virtual std::string_view layout() const = 0;
+};
 
 // Where a part's world is: the only child of its last second-table object, if it has the part's hash.
 [[nodiscard]] std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part);

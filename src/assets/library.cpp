@@ -958,7 +958,7 @@ std::expected<std::optional<formats::Placing>, Error> Library::start(const std::
 std::expected<std::map<std::uint32_t, std::array<float, 3>>, Error> Library::places(const std::string &file, std::size_t index) {
 	const auto data = read(file, index);
 	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
-	auto level = parts ? formats::parseLevel(*data, *parts) : std::unexpected(parts.error());
+	auto level = parts ? game_.readers.level->read(*data, *parts, {}, {}) : std::unexpected(parts.error());
 	if (!level) {
 		return std::unexpected(level.error());
 	}
@@ -1006,7 +1006,7 @@ std::expected<std::map<std::uint32_t, formats::Apart>, Error> Library::apart(con
 	const auto data = read(file, index);
 	const auto parts = data ? formats::parseParts(*data) : std::unexpected(data.error());
 	std::map<std::string, int> refused;
-	auto level = parts ? formats::parseLevel(*data, *parts, hiddenAtStart(file, refused), nodes) : std::unexpected(parts.error());
+	auto level = parts ? game_.readers.level->read(*data, *parts, hiddenAtStart(file, refused), nodes) : std::unexpected(parts.error());
 	if (!level) {
 		return std::unexpected(level.error());
 	}
@@ -1171,9 +1171,9 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 		return std::unexpected(parts.error());
 	}
 	Asset asset;
-	auto level = formats::parseLevel(*data, *parts);
+	auto level = game_.readers.level->read(*data, *parts, {}, {});
 	if (level && *level) {
-		level = formats::parseLevel(*data, *parts, atStart ? hiddenAtStart(file, asset.refused) : std::set<std::uint32_t>{}, apart);
+		level = game_.readers.level->read(*data, *parts, atStart ? hiddenAtStart(file, asset.refused) : std::set<std::uint32_t>{}, apart);
 	}
 	if (!level) {
 		return std::unexpected(level.error());

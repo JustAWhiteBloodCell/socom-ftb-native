@@ -1,6 +1,6 @@
 # Several games
 
-Status: design; steps 1 to 3 and 5 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`, `formats::CommandWords`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
+Status: design; steps 1 to 5 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`, `formats::LevelReader`, `formats::CommandWords`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
 by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 
@@ -216,8 +216,12 @@ the existing `disc_*` counts and tests before and after.
    reads vertices by their draw lists, which every layout fills alike. The tests of `parseMesh` stay, and a test
    shows that `Mesh140` gives the same result. The checkers of the disc (`disc_meshes`, `vertex_decode`) keep
    calling `parseMesh`, as they check FTB2's layout itself.
-4. **Levels**, then each format that FTB1 shows to differ, one per commit, in the same way. Formats that are the
-   same on both discs stay plain functions.
+4. **Levels.** `formats::LevelReader` and `LevelRegions`, FTB2's layout, which is today's `parseLevel`. The
+   interface assumes no regions: FTB1's levels have none, nor cells or placements, and are their tree of nodes
+   alone (docs/re/levels.md), so its reader leaves those fields of `Level` empty, and the library then draws the
+   nodes' meshes, as it already does with FTB2's objects. `findWorld`, which collision uses, is the same on both
+   and stays a function. Then each format that FTB1 shows to differ, one per commit, in the same way. Formats that
+   are the same on both discs stay plain functions.
 5. **Script commands.** `formats::CommandWords` with FTB2's table (every number as it is, WAIT_UNTIL of two
    words) among the profile's readers, and the library parses scripts with it. The runner and the story already
    speak `Op`, so they do not change. The mission language writes FTB2's bytes and keeps its own numbers: it is

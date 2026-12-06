@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "formats/level.h"
 #include "formats/mesh.h"
 #include "formats/program.h"
 
@@ -11,6 +12,7 @@ namespace socom::formats {
 
 struct Readers {
 	std::shared_ptr<const MeshReader> mesh;       // not null
+	std::shared_ptr<const LevelReader> level;     // not null
 	std::shared_ptr<const CommandWords> commands;  // of its scripts; not null
 };
 
