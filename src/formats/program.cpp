@@ -50,61 +50,60 @@ std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::by
 	return out;
 }
 
-// Finds where each command leads. False if they do not nest.
+// Finds where each command leads. False if an If or a While is not closed in order with its own kind. The two kinds are matched
+// apart, as the game marks them: an If and its arms by their depth in Ifs, a While by where its end is. So one may close inside the
+// other: the first disc's BANG_VILLAGE has an If whose EndIf is in a While begun after it (docs/re/missions-ftb1.md).
 bool join(std::vector<Command> &commands) {
-	struct Open {
-		bool loop;
-		std::vector<std::uint32_t> arms;    // of an If
-		std::vector<std::uint32_t> breaks;  // of a While, which is the first arm
+	std::vector<std::vector<std::uint32_t>> ifs;    // the arms of each open If
+	struct Loop {
+		std::uint32_t at;
+		std::vector<std::uint32_t> breaks;
 	};
-	std::vector<Open> open;
+	std::vector<Loop> loops;
 	for (std::uint32_t i = 0; i < commands.size(); ++i) {
 		Command &command = commands[i];
-		const bool inIf = !open.empty() && !open.back().loop;
-		if (command.is(Op::If) || command.is(Op::While)) {
-			open.push_back({command.is(Op::While), {i}, {}});
-			if (open.size() > kDeepest) {
-				return false;
-			}
+		if (command.is(Op::If)) {
+			ifs.push_back({i});
+		} else if (command.is(Op::While)) {
+			loops.push_back({i, {}});
 		} else if (command.is(Op::ElseIf) || command.is(Op::Else)) {
-			if (!inIf || commands[open.back().arms.back()].is(Op::Else)) {
+			if (ifs.empty() || commands[ifs.back().back()].is(Op::Else)) {
 				return false;
 			}
-			commands[open.back().arms.back()].next = i;
-			open.back().arms.push_back(i);
+			commands[ifs.back().back()].next = i;
+			ifs.back().push_back(i);
 		} else if (command.is(Op::EndIf)) {
-			if (!inIf) {
+			if (ifs.empty()) {
 				return false;
 			}
-			commands[open.back().arms.back()].next = i;
-			for (const std::uint32_t arm : open.back().arms) {
+			commands[ifs.back().back()].next = i;
+			for (const std::uint32_t arm : ifs.back()) {
 				commands[arm].end = i;
 			}
-			open.pop_back();
+			ifs.pop_back();
 		} else if (command.is(Op::EndWhile)) {
-			if (open.empty() || !open.back().loop) {
+			if (loops.empty()) {
 				return false;
 			}
-			commands[open.back().arms.front()].next = i;
-			command.next = open.back().arms.front();
-			for (const std::uint32_t one : open.back().breaks) {
+			commands[loops.back().at].next = i;
+			command.next = loops.back().at;
+			for (const std::uint32_t one : loops.back().breaks) {
 				commands[one].next = i;
 			}
-			open.pop_back();
+			loops.pop_back();
 		} else if (command.is(Op::Break)) {
-			std::size_t loop = open.size();
-			while (loop > 0 && !open[loop - 1].loop) {
-				--loop;
-			}
-			if (loop == 0) {
+			if (loops.empty()) {
 				// Out of something that is not known here. It then ends its block.
 				command.next = static_cast<std::uint32_t>(commands.size());
 			} else {
-				open[loop - 1].breaks.push_back(i);
+				loops.back().breaks.push_back(i);
 			}
 		}
+		if (ifs.size() + loops.size() > kDeepest) {
+			return false;
+		}
 	}
-	return open.empty();
+	return ifs.empty() && loops.empty();
 }
 
 }  // namespace

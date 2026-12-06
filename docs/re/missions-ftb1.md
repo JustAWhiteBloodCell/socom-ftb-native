@@ -74,8 +74,14 @@ FTB2's commands.
 | IF, ELSEIF and WHILE are as FTB2's, conditions 8 bytes in (11,067, 2,430 and 6,206 of as many) | static, all |
 | How often FTB1 looks again in a WAIT_UNTIL was not looked at (every frame, likely) | guess |
 
-The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, not looked at, and the ACTN
-entries, whose layout is not FTB2's (0 of 61).
+The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, and the ACTN entries, whose
+layout is not FTB2's (0 of 61).
+
+**That block crosses an IF and a WHILE.** In BANG_VILLAGE (P321.ZDB, `mission.rdr`, the block at 781C of its entry) an IF comes, then a WHILE,
+then the IF's ENDIF inside the loop, then END_WHILE. The words the game marks them with match each kind apart: the IF and the ENDIF both
+carry IF depth 1, the WHILE carries F8, where its END_WHILE is, and the END_WHILE A8, where its WHILE is, as in FTB2. So the IF, false,
+goes to its ENDIF in the loop, and the loop runs either way (static, the one block; how the game runs it was not watched). The engine matches
+IFs with IFs and WHILEs with WHILEs, and so reads the mission; before, it refused it as commands that do not nest.
 
 ## Weapons and characters
 

@@ -210,7 +210,8 @@ void testParse() {
 	const Words yes = when({is(kA, 0)}), round = during({is(kA, 0)});
 	check(refused({kEndIf}) && refused({kElse}) && refused({kEndWhile}) && refused({yes}) && refused({round}), "ends without a beginning, or the other way round");
 	check(refused({yes, kElse, kElse, kEndIf}) && refused({yes, kElse, orWhen({}), kEndIf}), "arms after the last");
-	check(refused({yes, round, kEndIf, kEndWhile}) && refused({round, kElse, kEndWhile}), "crossing");
+	check(refused({round, kElse, kEndWhile}) && refused({yes, round, kEndWhile, kEndWhile}) && refused({yes, round, kEndIf, kEndIf}), "an arm outside an If, and ends of the wrong kind");
+	check(!refused({yes, round, kEndIf, kEndWhile}), "an If may end inside a While begun after it, as the game matches each kind apart");
 	check(refused({when({when({})})}), "conditions in conditions");
 	check(refused({make(Op::WaitUntil, {1})}), "a wait for no more than a word");
 	std::vector<Words> deep;
@@ -313,6 +314,12 @@ void testFlow() {
 	check(after(loop, 3) == Values{3, 0, 0} && after(loop, 4) == Values{3, 1, 0}, "once a step");
 	check(after({during({}), valve(kA, 1, kAdd), when({is(kA, 2)}), kBreak, kEndIf, kEndWhile, valve(kB, 1)}, 9) == Values{2, 1, 0}, "out of a loop");
 	check(after({valve(kA, 1), kBreak, valve(kB, 1)}, 3) == Values{1, 0, 0}, "out of what is none");
+	// As the first disc's BANG_VILLAGE has it: the If's EndIf is in the loop, so either way the loop runs, and its body once a step.
+	const std::vector<Words> crossed{when({is(kA, 1)}), valve(kB, 1), during({}), valve(kC, 1, kAdd), kEndIf, kEndWhile};
+	std::vector<Words> set{valve(kA, 1)};
+	set.insert(set.end(), crossed.begin(), crossed.end());
+	const Values skipped = after(crossed, 3), taken = after(set, 3);
+	check(skipped[1] == 0 && skipped[2] > 0 && taken[1] == 1 && taken[2] > 0, "an If that ends in a loop");
 	check(after({valve(kA, 1, kAdd), make(Op::Loop, {1, 0xFFFFFFFF}), valve(kB, 1)}, 5) == Values{5, 0, 0}, "the block again, once a step");
 	check(after({make(Op::Loop, {1, 3}), Words{1u << 20 | 0x10}, valve(kB, 1)}, 1, 2) == Values{0, 1, 0}, "another number of times is not known");
 	const std::vector<Words> late{valve(kA, 1), wait(0.1f), valve(kB, 1)};
