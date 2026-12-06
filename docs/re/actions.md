@@ -47,7 +47,13 @@ tells which layout it has (`tools/re/check_actions.py` on all of them: confirmed
 | 18, 2C, 30 | Values that look like what was in memory when the file was written: addresses and pieces of text | guess |
 
 Whether a satchel is taken is not in word 34 as on FTB2: its bit 18 is part of the way, so the engine says no.
-None of this was watched in PPSSPP: that a door's script opens it in our engine as the game does is not shown.
+One door was watched in PPSSPP (one-off): the door of CHILE_VILLAGE whose node's translation is about (2617, 0, 2322), used from 18
+in front of it with square held 0.15 s, from the state `ftb1-play.ppst`. The player's position that moves them is at 9B72FC8 in
+that state; the record's word 20 holds the address of the variable's slot in RAM, whose top byte is its value. The variable
+became 1 between 0.85 and 0.95 s after the press, and the door turned 90 degrees, away from the player, at a steady rate
+in 1.0 s, as its script's turn (command 19) says. The script first plays (command 90, whose fourth operand is 0.65 s) and
+then sets the variable, so the game starts the script some 0.05 to 0.15 s after the button is let go, where FTB2's
+starts after 0.7 s (likely). Our engine waits FTB2's 0.7 s on both discs, so its FTB1 doors start 0.6 s late (O44).
 
 ## The rule
 
