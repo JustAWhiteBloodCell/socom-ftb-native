@@ -65,6 +65,8 @@ void applyScrolls(Mesh &mesh, std::span<const Scroll> scrolls);
 
 // Parses one object of the first table. Vertices of every list are inside the object.
 [[nodiscard]] std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object);
+// The same of the layout with state blocks of 0x180, which hold their own draws (docs/re/ftb1.md). One list a block, all in the first group.
+[[nodiscard]] std::expected<Mesh, Error> parseMesh180(std::span<const std::byte> object);
 
 // What every layout of meshes gives; a game's profile picks the layout (docs/design/games.md). Keeps nothing.
 class MeshReader {

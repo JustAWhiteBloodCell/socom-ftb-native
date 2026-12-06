@@ -68,6 +68,14 @@ others likely from files that were not looked through).
 
 What the state commands of a block set, word 6C, and the flags 2, 10 and 12 were not looked at.
 
+What a block says of its material is where FTB2's block says it, moved (by the values each word has over all blocks of both discs, `.harness` probe):
+fog at 00 (FTB2 04), the alpha state at 08 (6C), culling at 18 (0C), writing depth at 20 (14), the texture at B0 (74), the corners of the block's box at C0 (80),
+the color at 150 (FC), the texture's scale at 138 (100) and its offset at 140 (108). FTB2's flag of being translucent, its word 118, has no place found (likely).
+
+**In the engine** `formats::Mesh180` (`parseMesh180`) reads this layout, beside `Mesh140`, as the games design has it: a list and a material for each block,
+the bones of weighted ones, the vertices after them. On the disc it reads all 11,073 objects (43,043 lists, 13,569 weighted), the counts of `check_meshes.py ftb1`;
+`tests/mesh_test.cpp` has its synthetic meshes, truncated, corrupt and damaged ones. No profile hands it over yet.
+
 ## Textures
 
 The texture records are the objects of each part's third table, as on FTB2 ([parts.md](parts.md), [textures.md](textures.md)). Evidence: a copy of
@@ -110,5 +118,4 @@ How a button is chosen and what its script does, the title's moving picture and 
 
 ## The first fix
 
-Read FTB1's meshes as above (a reader of its own beside FTB2's, as the games design has it). Without them no level or model of FTB1 shows anything,
-whatever the levels' word 154 is. Then the levels' word 154.
+FTB1's meshes are read (`formats::Mesh180`); next, a profile of FTB1 that hands it over, and the levels, whose word 154 the reader of levels refuses.

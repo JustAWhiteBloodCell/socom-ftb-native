@@ -143,23 +143,125 @@ Material readMaterial(std::span<const std::byte> block) {
 	return material;
 }
 
-}  // namespace
-
-std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
-	if (object.size() < kHeader) {
-		return std::unexpected(corrupt("shorter than its header"));
-	}
-	// The Fireteam Bravo 1 layout differs here, and is not known.
-	if (le32(object, 0x6C) != kHeader || le32(object, 0x78) != 0xFFFFFFFF) {
-		return std::unexpected(unsupported("not the known layout"));
-	}
-	Mesh mesh;
+// The box of the whole mesh, eight corners at 0C: the same in every layout.
+void readBox(std::span<const std::byte> object, Mesh &mesh) {
 	mesh.hash = le32(object, 0x08);
 	for (std::size_t corner = 0; corner < mesh.box.size(); ++corner) {
 		for (std::size_t axis = 0; axis < 3; ++axis) {
 			mesh.box[corner][axis] = readFloat(object, 0x0C + 12 * corner + 4 * axis);
 		}
 	}
+}
+
+// Where a block of 0x180 keeps what a material is made of; docs/re/ftb1.md, by the values that FTB2's have at theirs.
+struct Fields180 {
+	static constexpr std::size_t kFog = 0x00, kCull = 0x18, kDepthMask = 0x20, kAlpha = 0x08, kTexture = 0xB0, kCorners = 0xC0, kColor = 0x150, kUvScale = 0x138,
+								 kUvOffset = 0x140, kDraw = 0x128, kFormat = 0x12C;
+};
+
+Material readMaterial180(std::span<const std::byte> block) {
+	using F = Fields180;
+	Material material;
+	material.texture = le32(block, F::kTexture);
+	material.culled = (le32(block, F::kCull) & 1) != 0;
+	material.writesDepth = (le32(block, F::kDepthMask) & 1) == 0;
+	// FTB2's flag of being translucent (its word 118) has no place found in these blocks; the alpha of the state is used alone.
+	material.translucent = (le32(block, F::kAlpha) & 0xFF) != 0xFF;
+	for (std::size_t corner = 0; corner < 8; ++corner) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			material.middle[axis] += readFloat(block, F::kCorners + 12 * corner + 4 * axis) / 8;
+		}
+	}
+	material.fogged = (le32(block, F::kFog) & 1) != 0;
+	material.uvScale = {readFloat(block, F::kUvScale), readFloat(block, F::kUvScale + 4)};
+	material.uvOffset = {readFloat(block, F::kUvOffset), readFloat(block, F::kUvOffset + 4)};
+	const std::uint32_t color = le32(block, F::kColor);
+	for (unsigned i = 0; i < 4; ++i) {
+		constexpr unsigned kShift[] = {16, 8, 0, 24};
+		material.color[i] = static_cast<std::uint8_t>(color >> kShift[i]);
+	}
+	return material;
+}
+
+Error notOf180(const std::string &what) { return Error{ErrorCode::Unsupported, "mesh-180: " + what}; }
+Error corrupt180(const std::string &what) { return Error{ErrorCode::Corrupt, "mesh-180: " + what}; }
+
+}  // namespace
+
+std::expected<Mesh, Error> parseMesh180(std::span<const std::byte> object) {
+	constexpr std::size_t kBlock180 = 0x180, kBonesAlign = 16;
+	constexpr std::uint32_t kWeighted = 4;  // of the flags in word 78's high half
+	if (object.size() < kHeader) {
+		return std::unexpected(corrupt180("shorter than its header"));
+	}
+	if (le32(object, 0x74) != kHeader) {
+		return std::unexpected(notOf180("not the mesh-180 layout"));
+	}
+	const std::uint32_t blocksWord = le32(object, 0x78);
+	const std::size_t blocks = blocksWord & 0xFFFF;
+	const std::size_t vertices = le32(object, 0x70);
+	if (blocks == 0 || blocks > (object.size() - kHeader) / kBlock180 || vertices < kHeader + kBlock180 * blocks || vertices > object.size()) {
+		return std::unexpected(corrupt180("state block count, or where the vertices start"));
+	}
+	Mesh mesh;
+	readBox(object, mesh);
+	mesh.firstGroup = blocks;
+	std::size_t weights = 0;
+	for (std::size_t i = 0; i < blocks; ++i) {
+		const auto block = object.subspan(kHeader + kBlock180 * i, kBlock180);
+		mesh.materials.push_back(readMaterial180(block));
+		auto format = decodeFormat(le32(block, Fields180::kFormat));
+		if (!format) {
+			// Named by this layout, as every error of it is.
+			return std::unexpected(Error{format.error().code, "mesh-180: " + format.error().message.substr(std::string_view("mesh: ").size())});
+		}
+		const std::uint32_t draw = le32(block, Fields180::kDraw);
+		const unsigned primitive = (draw >> 16) & 0xFF;
+		if (primitive > 6) {
+			return std::unexpected(notOf180("primitive type"));
+		}
+		if ((draw >> 24) != format->stride) {
+			return std::unexpected(corrupt180("a draw's vertex size is not its format's"));
+		}
+		DrawList list{.format = *format, .vertices = 0, .count = draw & 0xFFFF, .draws = {{static_cast<std::uint8_t>(primitive), static_cast<std::uint16_t>(draw & 0xFFFF)}}, .bones = {}};
+		weights += list.format.weights;
+		mesh.lists.push_back(std::move(list));
+	}
+	const bool weighted = weights != 0;
+	if (weighted != ((blocksWord >> 16 & kWeighted) != 0)) {
+		return std::unexpected(corrupt180("the flag of weights is not what the blocks have"));
+	}
+	// A byte for each weight of each block, after the blocks, then the vertices.
+	std::size_t bones = kHeader + kBlock180 * blocks;
+	if (vertices - bones != (weights + kBonesAlign - 1) / kBonesAlign * kBonesAlign) {
+		return std::unexpected(corrupt180("the bones do not fill what is between the blocks and the vertices"));
+	}
+	std::size_t at = vertices;
+	for (DrawList &list : mesh.lists) {
+		for (const std::byte bone : object.subspan(bones, list.format.weights)) {
+			list.bones.push_back(std::to_integer<std::uint8_t>(bone));
+		}
+		bones += list.format.weights;
+		list.vertices = at;
+		const std::size_t bytes = list.format.stride * list.count;
+		if (bytes > object.size() - at) {
+			return std::unexpected(corrupt180("vertices outside the object"));
+		}
+		at += bytes;
+	}
+	return mesh;
+}
+
+std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object) {
+	if (object.size() < kHeader) {
+		return std::unexpected(corrupt("shorter than its header"));
+	}
+	// Fireteam Bravo 1's layout differs here: parseMesh180.
+	if (le32(object, 0x6C) != kHeader || le32(object, 0x78) != 0xFFFFFFFF) {
+		return std::unexpected(unsupported("not the known layout"));
+	}
+	Mesh mesh;
+	readBox(object, mesh);
 	const std::uint32_t counts = le32(object, 0x70);
 	mesh.firstGroup = counts & 0xFFFF;
 	const std::size_t secondGroup = counts >> 16;

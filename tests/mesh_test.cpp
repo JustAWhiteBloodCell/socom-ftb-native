@@ -7,6 +7,7 @@
 
 #include "formats/mesh.h"
 #include "formats/mesh_140.h"
+#include "formats/mesh_180.h"
 #include "formats/parts.h"
 
 using namespace socom::formats;
@@ -486,6 +487,156 @@ void testDamage() {
 	}
 }
 
+// The layout of 0x180 (docs/re/ftb1.md): blocks with their draw and format, a byte for each weight after them, padded to 16, then the vertices.
+struct Block180 {
+	std::uint32_t format = kPlain;
+	std::uint32_t primitive = 4;
+	std::uint32_t count = 3;
+	std::vector<std::uint8_t> bones;  // as many as the format's weights
+};
+
+std::size_t stride180(std::uint32_t format) {
+	const std::size_t weights = (format >> 9 & 3) != 0 ? (format >> 14 & 7) + 1 : 0;
+	std::size_t offset = weights;
+	if ((format & 3) == 2) {
+		offset = (offset + 1) / 2 * 2 + 4;
+	}
+	if (const std::uint32_t color = format >> 2 & 7; color == 7) {
+		offset = (offset + 3) / 4 * 4 + 4;
+	} else if (color >= 4) {
+		offset = (offset + 1) / 2 * 2 + 2;
+	}
+	if ((format >> 5 & 3) == 1) {
+		offset += 3;
+	}
+	return (offset + 3) / 4 * 4 + 12;
+}
+
+Bytes make180(const std::vector<Block180> &blocks, std::size_t extraVertices = 0) {
+	std::size_t bones = 0, vertices = 0;
+	for (const Block180 &b : blocks) {
+		bones += b.bones.size();
+		vertices += stride180(b.format) * b.count;
+	}
+	const std::size_t start = 0x80 + 0x180 * blocks.size() + (bones + 15) / 16 * 16;
+	Bytes out(start + vertices + extraVertices, std::byte{0});
+	for (std::size_t corner = 0; corner < 8; ++corner) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			putFloat(out, 0x0C + 12 * corner + 4 * axis, (corner >> axis & 1) != 0 ? 2.0f : -1.0f);
+		}
+	}
+	put(out, 0x08, 0xABCDEF01);
+	put(out, 0x70, static_cast<std::uint32_t>(start));
+	put(out, 0x74, 0x80);
+	put(out, 0x78, static_cast<std::uint32_t>(blocks.size()) | (bones != 0 ? 4u << 16 : 0u));
+	std::size_t bone = 0x80 + 0x180 * blocks.size();
+	for (std::size_t i = 0; i < blocks.size(); ++i) {
+		const Block180 &b = blocks[i];
+		const std::size_t at = 0x80 + 0x180 * i;
+		put(out, at + 0x00, 0x1F000001);
+		put(out, at + 0x08, 0x580000FF);
+		put(out, at + 0x18, 0x1D000001);
+		put(out, at + 0x20, 0xE7000000);
+		put(out, at + 0xB0, 0x1000 + static_cast<std::uint32_t>(i));
+		put(out, at + 0x128, static_cast<std::uint32_t>(stride180(b.format)) << 24 | b.primitive << 16 | b.count);
+		put(out, at + 0x12C, b.format);
+		putFloat(out, at + 0x138, 13);
+		putFloat(out, at + 0x13C, 14);
+		put(out, at + 0x150, 0xFF7F7F7F);
+		for (const std::uint8_t one : b.bones) {
+			out[bone++] = static_cast<std::byte>(one);
+		}
+	}
+	for (std::size_t i = start; i + 4 <= start + vertices; i += 4) {
+		putFloat(out, i, static_cast<float>(i - start));
+	}
+	return out;
+}
+
+void testMesh180() {
+	const Mesh180 reader;
+	check(reader.layout() == "mesh-180", "180: its layout's name");
+	// A plain block of a strip of 3, and one of 2 triangles' 6 with color: one list each, the vertices one after the other.
+	const Bytes bytes = make180({{kPlain, 4, 3, {}}, {kFull, 3, 6, {}}});
+	const auto mesh = reader.read(bytes);
+	check(mesh.has_value(), "180: parses" + (mesh ? "" : ": " + mesh.error().message));
+	if (!mesh) {
+		return;
+	}
+	check(mesh->hash == 0xABCDEF01 && mesh->box[7] == std::array{2.0f, 2.0f, 2.0f} && mesh->box[0] == std::array{-1.0f, -1.0f, -1.0f}, "180: hash and box");
+	check(mesh->lists.size() == 2 && mesh->materials.size() == 2 && mesh->firstGroup == 2, "180: a list and a material a block");
+	const DrawList &a = mesh->lists[0], &b = mesh->lists[1];
+	const std::size_t start = 0x80 + 0x180 * 2;
+	check(a.vertices == start && a.count == 3 && a.draws.size() == 1 && a.draws[0].primitive == 4 && a.format.stride == 12, "180: the first list");
+	check(b.vertices == start + 36 && b.count == 6 && b.draws[0].primitive == 3 && b.format.stride == 24, "180: the second right after it");
+	check(position(bytes, a, 1) == std::array{12.0f, 16.0f, 20.0f}, "180: a position");
+	const Material &m = mesh->materials[1];
+	check(m.texture == 0x1001 && m.culled && m.writesDepth && m.fogged && !m.translucent && m.uvScale == std::array{13.0f, 14.0f} &&
+			  m.color == std::array<std::uint8_t, 4>{0x7F, 0x7F, 0x7F, 0xFF},
+		  "180: what a block says of its material");
+	// Weighted: two blocks of 2 and 3 weights, their bytes after the blocks and padded to 16.
+	constexpr std::uint32_t kTwo = 0x3BA | 1u << 14, kThree = 0x3BA | 2u << 14;
+	const Bytes weighted = make180({{kTwo, 4, 2, {5, 6}}, {kThree, 4, 2, {7, 8, 9}}});
+	const auto skinned = reader.read(weighted);
+	check(skinned && skinned->lists[0].bones == std::vector<std::uint8_t>{5, 6} && skinned->lists[1].bones == std::vector<std::uint8_t>{7, 8, 9} &&
+			  skinned->lists[0].format.weights == 2 && skinned->lists[0].vertices == 0x80 + 0x180 * 2 + 16,
+		  "180: bones of weighted blocks, then their vertices");
+	// FTB2's layout is not this one, and the other way round.
+	check(!reader.read(makeMesh(twoLists())) && !parseMesh(bytes), "180 and 140 do not take each other's");
+}
+
+void reject180(const std::string &what, ErrorCode code, const std::string &reason, const std::function<void(Bytes &)> &damage,
+			   const std::vector<Block180> &blocks = {{kPlain, 4, 3, {}}}) {
+	Bytes bytes = make180(blocks);
+	damage(bytes);
+	const auto mesh = parseMesh180(bytes);
+	check(!mesh && mesh.error().code == code && mesh.error().message.contains(reason) && mesh.error().message.starts_with("mesh-180"),
+		  "180 " + what + (mesh ? " (parsed)" : ": " + mesh.error().message));
+}
+
+void testMesh180Rejects() {
+	const auto corrupt = ErrorCode::Corrupt, unsupported = ErrorCode::Unsupported;
+	reject180("short", corrupt, "shorter", [](Bytes &b) { b.resize(0x7F); });
+	reject180("word 74", unsupported, "not the mesh-180 layout", [](Bytes &b) { put(b, 0x74, 0); });
+	reject180("no blocks", corrupt, "count", [](Bytes &b) { put(b, 0x78, 0); });
+	reject180("too many blocks", corrupt, "count", [](Bytes &b) { put(b, 0x78, 2); });
+	reject180("vertices before the blocks end", corrupt, "vertices start", [](Bytes &b) { put(b, 0x70, 0x100); });
+	reject180("vertices after the end", corrupt, "vertices start", [](Bytes &b) { put(b, 0x70, static_cast<std::uint32_t>(b.size() + 1)); });
+	reject180("cut in the vertices", corrupt, "outside", [](Bytes &b) { b.resize(b.size() - 1); });
+	reject180("count too large", corrupt, "outside", [](Bytes &b) { put(b, 0x80 + 0x128, 12u << 24 | 4u << 16 | 4); });
+	reject180("vertex size", corrupt, "vertex size", [](Bytes &b) { put(b, 0x80 + 0x128, 16u << 24 | 4u << 16 | 3); });
+	reject180("primitive", unsupported, "primitive", [](Bytes &b) { put(b, 0x80 + 0x128, 12u << 24 | 7u << 16 | 3); });
+	reject180("format", unsupported, "not floats", [](Bytes &b) { put(b, 0x80 + 0x12C, 0x100); });
+	reject180("flag without weights", corrupt, "flag of weights", [](Bytes &b) { put(b, 0x78, 1u | 4u << 16); });
+	reject180("weights without the flag", corrupt, "flag of weights", [](Bytes &b) { put(b, 0x78, 1); }, {{0x3BA, 4, 2, {1}}});
+	reject180("room for bones", corrupt, "bones", [](Bytes &b) { put(b, 0x70, 0x80 + 0x180 + 32); }, {{0x3BA, 4, 2, {1}}});
+	check(parseMesh180(make180({{kPlain, 4, 3, {}}})).has_value(), "180: vertices that just fit");
+}
+
+void testMesh180Damage() {
+	std::mt19937 random(5);
+	const Bytes mesh = make180({{0x3BA | 1u << 14, 4, 2, {5, 6}}, {kFull, 3, 6, {}}});
+	const auto use = [](const Bytes &bytes) {
+		if (const auto parsed = parseMesh180(bytes)) {
+			for (const DrawList &l : parsed->lists) {
+				for (std::size_t i = 0; i < l.count; ++i) {
+					(void)vertex(bytes, l, i);
+				}
+			}
+		}
+	};
+	for (std::size_t size = 0; size < mesh.size(); ++size) {
+		use(Bytes(mesh.begin(), mesh.begin() + static_cast<std::ptrdiff_t>(size)));
+	}
+	for (int n = 0; n < 40000; ++n) {
+		Bytes a = mesh;
+		for (int k = 0; k < 2; ++k) {
+			a[0x6C + random() % (a.size() - 0x6C)] = static_cast<std::byte>(random());
+		}
+		use(a);
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -496,5 +647,8 @@ int main() {
 	testParts();
 	testScrolls();
 	testDamage();
+	testMesh180();
+	testMesh180Rejects();
+	testMesh180Damage();
 	return failures == 0 ? 0 : 1;
 }
