@@ -164,12 +164,17 @@ in `AUX_GZAN.ZDB`'s first entry on both discs.
 | In each entry, the names both discs have come in the same order; FTB1's number of a name is FTB2's less 0 to 14 (1, 2, 5, 6, 9 or 14 in all but one) | confirmed, checker |
 | So FTB2's numbers name other clips on FTB1: FTB2's standing still 5 is FTB1's 4, walking 12 is 11, crouching still 9 is 8, the blow 223 is 218, the stab 222 is 217, the one stabbed 266 is 261, the falls 367 to 399 are 353 to 385 | confirmed, checker |
 | Every name the engine plays (`kClipNames`, `src/sim/clips.h`) has one number on each disc, but FTB1 has no clip of the name of FTB2's 323 (getting up, helped) or 410 (helping a teammate up) | confirmed, checker |
+| FTB1 has nothing to play there, as it has no helping up: its teammate whose health comes to 0 is killed, and the mission fails at once ("MISSION FAILED", the teammate's name and "killed"). Seen twice in CHILE_VILLAGE, shot by the player and by an enemy; the teammate never lay down to be helped. Its texts have no word for it, where FTB2's have | likely: PPSSPP, two runs |
 | A clip of the same name is the same motion: same frames and length in nearly all; of those the engine plays, 371 (13 frames against 11) and 266 (30 frames, 3.0 s against 27, 3.5 s) differ | likely: names match, tracks not compared |
 
 The engine knows clips by name (`sim::Clip`): the simulation keeps them so in its state, and what shows them asks the
 disc for their numbers (`apps::clipNumbers`), as do the falls the simulation is given (`apps::falls`). A clip the disc
 lacks has the number 0, which plays nothing new, and the simulation is given no fall of it
 ([open-items.md](../open-items.md) O43).
+
+How it was watched: in CHILE_VILLAGE FTB1 keeps its people as a list of pointers, the player first and the teammate
+second, each with its place at 18 as FTB2's, and its health as a float from 1 at 9C0, worked out from the parts' at 978 to
+9B4 when it is hit (a write to 9C0 alone moves the HUD's bar of them, and 0 there does not kill). Likely, one mission.
 
 FTB1's crouched-still eye settles at one of three heights by how long the walk before it was
 ([gameplay-camera.md](gameplay-camera.md)). FTB1 keeps no live clip slots where FTB2 has them: over all of RAM, no word
