@@ -1303,6 +1303,48 @@ void testOwnScripts() {
 	check(begun(0).people[1].mind.route != 1, "who has none does nothing");
 }
 
+// The game's team counts, aiteam_00 to aiteam_31 (missions-ftb1.md, Team counts): how many of each bit of a side there are, the
+// player and the teammate by their records, and one off for each death.
+void testTeams() {
+	sim::Story story = plot();
+	const auto team = [](int n) { return formats::nameHash((n < 10 ? "aiteam_0" : "aiteam_") + std::to_string(n)); };
+	const auto named = [](const std::string &name, std::uint32_t side) { return formats::Mission::Named{formats::nameHash(name), 0, {}, {}, 0, side, 0}; };
+	story.mission.named = {named("player", 0x80000006), named("other", 0), named("mate", 0x80000006), named("other2", 0), named("a", 0x40000020),
+						   named("b", 0x40000020), named("civilian", 0xD0001000)};
+	story.teammate = formats::nameHash("mate");
+	sim::State state;
+	state.people = {someone("mate"), someone("a"), someone("b"), someone("civilian")};
+	state.people[0].side = sim::kMateSide;
+	state.people[1].side = state.people[2].side = 0x40000020;
+	state.people[3].side = 0xD0001000 | sim::kWithFriends;
+	sim::begin(story, state);
+	const auto left = [&](int n) { return state.scripts.variable(team(n)); };
+	check(left(5) == 2 && left(30) == 3 && left(12) == 1 && left(1) == 2 && left(31) == 3, "each is how many have its bit");
+	check(left(26) == 3, "friends, the player too, are in team 26");
+	check(left(21) == 0 && left(20) == 0, "the player and the teammate by their records, not the engine's sides");
+	check(left(0) == 0 && state.scripts.variables.contains(team(0)), "and every team has one, also of none");
+	sim::Skipped skipped;
+	state.people[1].health = 0;
+	sim::step(story, kRules, state, skipped);
+	check(left(5) == 1 && left(30) == 2 && left(12) == 1 && left(31) == 3, "a death takes one off each team of the dead");
+	sim::step(story, kRules, state, skipped);
+	check(left(5) == 1, "and once");
+	state.people[0].health = 0;
+	sim::step(story, kRules, state, skipped);
+	check(left(1) == 1 && left(26) == 2 && left(21) == 0, "the teammate's, by their record");
+}
+
+// FALSE is never true, and is not a command the engine does not know.
+void testFalse() {
+	sim::Story story = storyOf();
+	story.program.scripts[0].blocks = {{10, true, when(made(Op::False), set(3, 1))}};
+	sim::State state;
+	sim::begin(story, state);
+	sim::Skipped skipped;
+	sim::step(story, kRules, state, skipped);
+	check(state.scripts.variable(103) == 0 && skipped.empty(), "FALSE: not true, and not skipped");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -1504,6 +1546,8 @@ int main() {
 	testCounts();
 	testGoTo();
 	testOwnScripts();
+	testTeams();
+	testFalse();
 	testTold();
 	testObjectives();
 	testEarned();

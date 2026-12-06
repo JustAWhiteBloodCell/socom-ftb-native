@@ -174,6 +174,8 @@ struct Mind {
 // Bits of whose side someone is on. Those that stand for neither have both.
 inline constexpr std::uint32_t kFriend = 0x80000000, kEnemy = 0x40000000;
 inline constexpr std::uint32_t kPlayerSide = 0x84100006, kMateSide = 0x84200006;
+// What a friend's side has besides what their record says: the game counts them in team 26 (missions-ftb1.md, Team counts).
+inline constexpr std::uint32_t kWithFriends = 0x04000000;
 
 inline constexpr float kOnAndOn = 1e6f;
 

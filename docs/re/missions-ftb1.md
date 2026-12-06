@@ -281,16 +281,17 @@ the scripts' tables of symbols: the game makes them.
 | Finding | Confidence |
 |---|---|
 | At the start of CHILE_VILLAGE each of the 32 is the number of named with its bit, 31 of 32: team 8 is 7 (`churchpatrol` and six others), team 30, which every enemy has, 35, and so on | confirmed: `tools/harness/watch_ftb1_teams.py` (6 of 6 claims, `ftb1-second.ppst`) |
-| **Team 26 is 5 there, though no named person has bit 26.** As many as team 31 (the two of the team and the three civilians) | one-off; why is not known |
+| **Team 26 is 5 there, though no named person has bit 26.** As many as team 31, those with the friend's bit (the two of the team and the three civilians): the game counts friends in 26, as the engine already gives friends that bit (`kWithFriends`) | likely: one mission's counts |
 | One enemy shot dead (the first enemy object, of team 5): team 5 goes from 2 to 1 and team 30 from 35 to 34 within half a second; no other changes | confirmed: the same script |
 | In memory each is a record of FTB2's kind ([gameplay-script.md](gameplay-script.md)), the hash then a word whose top byte is 1 and whose low 16 bits are the count. Its second byte is 2 but in teams 0 and 8 (1); what it means is not known | static, one state |
 | Whether restraining somebody takes them off was not watched | not looked at |
 | **Scripts wait on them.** 115 conditions in 13 of the 14 campaign missions read one, 90 of them whether it is 0: a group has been dealt with | static, all |
 | FTB2's scripts name three of them (teams 0, 8 and 21), in 15 files each | static, the hashes |
 
-**What the engine does wrong without them.** It does not keep them, so they read 0 from the start, and a script that waits for a team to
-be gone goes on at once. CHILE_RAIL's mission marks four objectives done with the player standing still at the start (`disc_story`, 60 s):
-the warehouse's, for one, waits on five variables being 0: teams 9, 13 and 15, and two that no script sets either, hashes E1A2A94F and
+**In the engine.** `sim::begin` sets the 32 from the player's record, the teammate's record and the side of everybody else, and
+`note` takes one off each team of one who has just died; one helped up is not put back (not watched). Before, it did not keep them, so
+they read 0, and a script that waits for a team to be gone went on at once: with the player standing still 60 s (`disc_story`, after
+a941b16), nine missions marked objectives done, CHILE_RAIL four; now only CHILE_RAIL, two. Of its four, the warehouse's waits on five variables being 0: teams 9, 13 and 15, and two that no script sets either, hashes E1A2A94F and
 5C68C581, which are not teams and were not named (static, traced from the objective's variable back to the WAIT; the other three
 objectives were not traced).
 
