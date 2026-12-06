@@ -222,6 +222,22 @@ texts' nodes, and draws the words of those that are shown after the meshes (`app
 PPSSPP has them, START GAME and the ✕ in their places. The first shown button's words pulse (`apps::chosenAlpha`), counted from the
 scene's opening; with more buttons, which is chosen waits on input.
 
+### The title's button
+
+Evidence: PPSSPP from the title (`ftb1-title`): `.harness/ft/press.py BUTTON` presses one button and lists the scripts of `UISP`'s ZANM whose words
+in memory changed (the ZANM is at 094C1C90 there); `menu.py` saves the main menu after cross (`ftb1-menu`). The engine's picture after
+`--press 1800:cross` was compared with PPSSPP's main menu by eye.
+
+| Finding | Confidence |
+|---|---|
+| START GAME's button is a record of kind FAD226AE, the only one of that kind on the disc: an empty list at C, and at 28 the begin and end of its slots, 50 bytes each with a script's hash at 4, as a dialog's are. Its words (the text record at 2CE0, node `75e10828`) lie between its head and its slots | static, the one record |
+| A slot's place is its event: cross runs slot 1 (`48451fea`), triangle slot 7 (`b371ca05`); start, circle and square ran nothing more. Slot 0 is of kind 1, as the scripts a dialog runs when it opens | confirmed for cross and triangle (`press.py`); slot 0 likely |
+| `48451fea` starts `b371ca05` and `71c4d333`. That one sets `vMenuIdx` to 0, stops `InitializeMainMenu` and the title's `84de56b6`, and starts `InitializeMainMenu` again, which then takes the main menu's branch: no request to the program switches the menu here | confirmed: the scripts that changed after cross are these and those they start |
+| The main menu's list of buttons, its caption (MAIN MENU) and the line under it are not nodes that the scripts show: they come with the program's requests (`7F525F5E`, `CAPTION`) | likely: the engine, running only the scripts, draws the main menu's frame without them |
+
+In the engine, `formats::uiButtons` reads such buttons, and cross runs the chosen button's slot 1 in `Ftb1Scene`, from the window or
+`--press`. After it the engine draws the main menu's frame, its OCN corner and SELECT, but not its buttons or captions.
+
 ## The first fix
 
 FTB1's meshes are read (`formats::Mesh180`); next, a profile of FTB1 that hands it over, and the levels, whose word 154 the reader of levels refuses.

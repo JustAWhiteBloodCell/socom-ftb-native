@@ -22,7 +22,42 @@ constexpr std::array<std::uint32_t, 2> kTextKinds{0x5C6A450F, 0x5E6A383A};  // t
 constexpr std::uint32_t kLinked = 0xEEC2DA6D, kListEnd = 0x8D288C;
 constexpr std::size_t kText = 0xE0, kNode = 0x08, kList = 0x0C, kChars = 0x20, kRoom = 0x24, kLength = 0x28, kFont = 0x30, kSize = 0x48, kColor = 0x60;
 
-disc::Error error(disc::ErrorCode code, const std::string &what) { return {code, "dialogs of a scene: " + what}; }
+// A button of the title's kind: its kind, a word, and an empty list at C; its slots' begin and end at 28, each slot 50 bytes with the
+// script at 4. Its words are the text record between its head and its slots.
+constexpr std::uint32_t kButtonKind = 0xFAD226AE;
+constexpr std::size_t kButton = 0x30, kSlots = 0x28, kSlotScript = 4;
+
+bool listAt(std::span<const std::byte> entry, std::size_t at) {
+	return le32(entry, at) == at && le32(entry, at + 4) == at && le32(entry, at + 8) == 0x8D288C;
+}
+
+disc::Error error(disc::ErrorCode code, const std::string &what) { return {code, "the UI entry of a scene: " + what}; }
+
+std::expected<std::vector<std::pair<std::size_t, UiText>>, disc::Error> uiTextPlaces(std::span<const std::byte> entry) {
+	std::vector<std::pair<std::size_t, UiText>> out;
+	for (std::size_t at = 0; entry.size() >= kText && at <= entry.size() - kText; at += 4) {
+		if (std::ranges::find(kTextKinds, le32(entry, at)) == kTextKinds.end() || le32(entry, at + 4) != kLinked || !listAt(entry, at + kList)) {
+			continue;
+		}
+		UiText text;
+		text.node = le32(entry, at + kNode);
+		text.button = le32(entry, at) == kTextKinds[1];
+		const std::size_t chars = le32(entry, at + kChars), room = le32(entry, at + kRoom), length = le32(entry, at + kLength);
+		if (length > room || (length != 0 && (chars > entry.size() || length > entry.size() - chars))) {
+			return std::unexpected(error(disc::ErrorCode::Corrupt, "the characters of a text"));
+		}
+		for (std::size_t i = 0; i < length; ++i) {
+			text.chars.push_back(static_cast<char>(entry[chars + i]));
+		}
+		text.font = le32(entry, at + kFont);
+		text.size = std::bit_cast<float>(le32(entry, at + kSize));
+		for (std::size_t i = 0; i < text.color.size(); ++i) {
+			text.color[i] = std::bit_cast<float>(le32(entry, at + kColor + 4 * i));
+		}
+		out.emplace_back(at, std::move(text));
+	}
+	return out;
+}
 
 }  // namespace
 
@@ -56,28 +91,41 @@ std::expected<std::vector<std::uint32_t>, disc::Error> dialogScripts(std::span<c
 	return std::unexpected(error(disc::ErrorCode::Corrupt, "no dialog " + std::string(dialog)));
 }
 
-std::expected<std::vector<UiText>, disc::Error> uiTexts(std::span<const std::byte> entry) {
-	std::vector<UiText> out;
-	for (std::size_t at = 0; entry.size() >= kText && at <= entry.size() - kText; at += 4) {
-		if (std::ranges::find(kTextKinds, le32(entry, at)) == kTextKinds.end() || le32(entry, at + 4) != kLinked || le32(entry, at + kList) != at + kList ||
-			le32(entry, at + kList + 4) != at + kList || le32(entry, at + kList + 8) != kListEnd) {
+std::expected<std::vector<UiButton>, disc::Error> uiButtons(std::span<const std::byte> entry) {
+	const auto texts = uiTextPlaces(entry);
+	if (!texts) {
+		return std::unexpected(texts.error());
+	}
+	std::vector<UiButton> out;
+	for (std::size_t at = 0; entry.size() >= kButton && at <= entry.size() - kButton; at += 4) {
+		if (le32(entry, at) != kButtonKind || !listAt(entry, at + kList)) {
 			continue;
 		}
-		UiText text;
-		text.node = le32(entry, at + kNode);
-		text.button = le32(entry, at) == kTextKinds[1];
-		const std::size_t chars = le32(entry, at + kChars), room = le32(entry, at + kRoom), length = le32(entry, at + kLength);
-		if (length > room || (length != 0 && (chars > entry.size() || length > entry.size() - chars))) {
-			return std::unexpected(error(disc::ErrorCode::Corrupt, "the characters of a text"));
+		const std::size_t begin = le32(entry, at + kSlots), end = le32(entry, at + kSlots + 4);
+		if (begin < at || begin > end || end > entry.size() || (end - begin) % kSlot != 0) {
+			return std::unexpected(error(disc::ErrorCode::Corrupt, "the slots of a button"));
 		}
-		for (std::size_t i = 0; i < length; ++i) {
-			text.chars.push_back(static_cast<char>(entry[chars + i]));
+		UiButton button;
+		for (std::size_t slot = begin; slot < end; slot += kSlot) {
+			button.slots.push_back(le32(entry, slot + kSlotScript));
 		}
-		text.font = le32(entry, at + kFont);
-		text.size = std::bit_cast<float>(le32(entry, at + kSize));
-		for (std::size_t i = 0; i < text.color.size(); ++i) {
-			text.color[i] = std::bit_cast<float>(le32(entry, at + kColor + 4 * i));
+		for (const auto &[place, text] : *texts) {
+			if (place > at && place < begin) {
+				button.words = text.node;
+			}
 		}
+		out.push_back(std::move(button));
+	}
+	return out;
+}
+
+std::expected<std::vector<UiText>, disc::Error> uiTexts(std::span<const std::byte> entry) {
+	auto placed = uiTextPlaces(entry);
+	if (!placed) {
+		return std::unexpected(placed.error());
+	}
+	std::vector<UiText> out;
+	for (auto &[place, text] : *placed) {
 		out.push_back(std::move(text));
 	}
 	return out;

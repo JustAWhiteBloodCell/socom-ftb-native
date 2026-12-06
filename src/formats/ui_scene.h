@@ -27,6 +27,15 @@ struct UiText {
 	bool button = false;           // a button's words: of the kind that the chosen button's are
 };
 
+// A button of the title's kind: the node of its words, which its record holds, and the script that each event runs, by the event's
+// number (0 none). Event 0 runs when it opens, 1 when cross is pressed on it, 7 triangle.
+struct UiButton {
+	std::uint32_t words = 0;
+	std::vector<std::uint32_t> slots;
+};
+
+[[nodiscard]] std::expected<std::vector<UiButton>, disc::Error> uiButtons(std::span<const std::byte> entry);
+
 // Every text record of the entry, in the entry's order. Their characters outside the entry, or longer than their room, are an error.
 [[nodiscard]] std::expected<std::vector<UiText>, disc::Error> uiTexts(std::span<const std::byte> entry);
 

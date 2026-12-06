@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <fstream>
 #include <set>
+#include <utility>
 
 #include "drawable.h"
 #include "ftb1_scene.h"
@@ -14,8 +15,10 @@
 #include "formats/ui_scene.h"
 #include "formats/zdb.h"
 #include "game/open.h"
+#include "menu_input.h"
 #include "platform/controls.h"
 #include "platform/window.h"
+#include "ui/player.h"
 #include "render/backend.h"
 #include "user/directories.h"
 
@@ -45,6 +48,7 @@ struct Loaded {
 	formats::Program program;
 	std::vector<std::uint32_t> opening;  // the scripts that opening the first dialog runs
 	std::vector<formats::UiText> texts;
+	std::vector<formats::UiButton> buttons;
 };
 
 constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
@@ -118,6 +122,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	std::optional<formats::Program> program;
 	std::optional<std::vector<std::uint32_t>> opening;
 	std::vector<formats::UiText> texts;
+	std::vector<formats::UiButton> buttons;
 	for (std::size_t i = 0; i < zdb->entries().size(); ++i) {
 		const formats::ZdbEntry &entry = zdb->entries()[i];
 		if (entry.typeName() == "ISLE" && !isle) {
@@ -133,11 +138,13 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 			auto bytes = zdb->load(entry);
 			auto read = bytes ? formats::dialogScripts(*bytes, kFirstDialog) : std::unexpected(bytes.error());
 			auto words = bytes ? formats::uiTexts(*bytes) : std::unexpected(bytes.error());
-			if (!read || !words) {
-				return std::unexpected(std::string(kScene) + ": " + (read ? words.error() : read.error()).message);
+			auto pressed = bytes ? formats::uiButtons(*bytes) : std::unexpected(bytes.error());
+			if (!read || !words || !pressed) {
+				return std::unexpected(std::string(kScene) + ": " + (!read ? read.error() : !words ? words.error() : pressed.error()).message);
 			}
 			opening = std::move(*read);
 			texts = std::move(*words);
+			buttons = std::move(*pressed);
 		}
 	}
 	if (!isle || !program || !opening) {
@@ -161,7 +168,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	if (!level) {
 		return std::unexpected(std::string(kScene) + ": " + level.error().message);
 	}
-	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts)};
+	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts), std::move(buttons)};
 }
 
 std::expected<void, std::string> write(const render::Picture &picture, const std::string &path) {
@@ -173,6 +180,32 @@ std::expected<void, std::string> write(const render::Picture &picture, const std
 		}
 	}
 	return out.flush() ? std::expected<void, std::string>() : std::unexpected(path + ": cannot write");
+}
+
+// The node of the chosen button's words: the first shown, as the title has one; choosing among more waits on input (O40). 0 if none.
+std::uint32_t chosenWords(const Loaded &loaded, const Ftb1Scene &scene) {
+	for (const formats::UiText &text : loaded.texts) {
+		if (text.button && !text.chars.empty() && loaded.level.apart.contains(text.node) && scene.shown(text.node)) {
+			return text.node;
+		}
+	}
+	return 0;
+}
+
+// What pressed buttons start: cross runs the chosen button's script of event 1 (docs/re/ftb1.md, the title's button). False if the
+// script is not in the program.
+bool press(const Loaded &loaded, Ftb1Scene &scene, std::uint32_t buttons) {
+	constexpr std::size_t kCrossEvent = 1;
+	const std::uint32_t chosen = (buttons & ui::kCross) != 0 ? chosenWords(loaded, scene) : 0;
+	if (chosen == 0) {
+		return true;
+	}
+	const auto button = std::ranges::find(loaded.buttons, chosen, &formats::UiButton::words);
+	if (button == loaded.buttons.end() || button->slots.size() <= kCrossEvent || button->slots[kCrossEvent] == 0) {
+		return true;
+	}
+	const std::array<std::uint32_t, 1> script{button->slots[kCrossEvent]};
+	return scene.open(script);
 }
 
 // The title in one renderer's terms: the level's meshes made once, the words made again for each picture, as the chosen button's pulse.
@@ -210,9 +243,8 @@ public:
 				batches_.push_back(batch);
 			}
 		}
-		// The words of the texts whose nodes are shown, after the meshes, in the entry's order. The chosen button's pulse: the first
-		// shown, as the title has one; choosing among more waits on input (O40).
-		bool chosen = false;
+		// The words of the texts whose nodes are shown, after the meshes, in the entry's order, the chosen button's pulsing.
+		const std::uint32_t chosen = chosenWords(*loaded_, scene);
 		for (const formats::UiText &text : loaded_->texts) {
 			const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
 			const auto place = loaded_->level.apart.find(text.node);
@@ -233,8 +265,7 @@ public:
 				}
 			}
 			std::optional<float> alpha;
-			if (text.button && !chosen) {
-				chosen = true;
+			if (text.node == chosen) {
 				alpha = chosenAlpha(steps);
 			}
 			const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
@@ -277,7 +308,7 @@ private:
 // What the scene asked that is not done yet, so that nobody takes what is shown for the whole front end.
 void tellUndone(const Ftb1Scene &scene) {
 	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: fades, input");
+	std::fprintf(stderr, "not done yet: fades, buttons but the title's");
 	for (const auto &[number, count] : asked.commands) {
 		std::fprintf(stderr, "; command %X (%u)", number, count);
 	}
@@ -311,6 +342,7 @@ int play(const MenuOptions &options, Ftb1Scene &scene, const Loaded &loaded, con
 	std::printf("drawn by %s\n", (*window)->device().name().c_str());
 	constexpr std::uint64_t kSecond = 1'000'000'000;
 	std::uint64_t steps = 0, before = SDL_GetTicksNS(), owed = kSecond / 60;
+	std::uint32_t pressed = 0;
 	while (options.frames < 0 || steps < static_cast<std::uint64_t>(options.frames)) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
@@ -319,12 +351,17 @@ int play(const MenuOptions &options, Ftb1Scene &scene, const Loaded &loaded, con
 				tellUndone(scene);
 				return 0;
 			}
+			pressed |= menuButtons(actions);
 		}
 		const std::uint64_t now = SDL_GetTicksNS();
 		// After a long pause, as of a window that is moved, it does not catch up.
 		owed += std::min(now - before, kSecond / 10);
 		before = now;
 		for (; owed >= kSecond / 60 && (options.frames < 0 || steps < static_cast<std::uint64_t>(options.frames)); owed -= kSecond / 60) {
+			const auto made = options.presses.find(static_cast<std::uint32_t>(steps));
+			if (!press(loaded, scene, std::exchange(pressed, 0) | (made != options.presses.end() ? made->second : 0))) {
+				return fail(std::string(kScene) + ": a button names a script that is not there");
+			}
 			scene.step();
 			++steps;
 		}
@@ -393,6 +430,10 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	}
 
 	for (long i = 0; i < options.frames; ++i) {
+		const auto made = options.presses.find(static_cast<std::uint32_t>(i));
+		if (made != options.presses.end() && !press(*loaded, scene, made->second)) {
+			return fail(std::string(kScene) + ": a button names a script that is not there");
+		}
 		scene.step();
 	}
 	auto device = render::Device::create({});

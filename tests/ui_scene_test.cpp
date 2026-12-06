@@ -102,10 +102,43 @@ void testTexts() {
 	}
 }
 
+// A button of the title's kind at 10: its words' record at 40, two slots at 200, the second the script of cross.
+void testButtons() {
+	Bytes bytes(0x300);
+	put(bytes, 0x10, 0xFAD226AE);
+	put(bytes, 0x1C, 0x1C);
+	put(bytes, 0x20, 0x1C);
+	put(bytes, 0x24, 0x8D288C);
+	put(bytes, 0x10 + 0x28, 0x200);
+	put(bytes, 0x10 + 0x2C, 0x2A0);
+	text(bytes, 0x40, 0x5E6A383A, "GO", 2);
+	put(bytes, 0x200, 1);
+	put(bytes, 0x204, 0xAAAA);
+	put(bytes, 0x254, 0xBBBB);
+	const auto buttons = formats::uiButtons(bytes);
+	check(buttons && buttons->size() == 1, "a button");
+	if (buttons && buttons->size() == 1) {
+		check(buttons->front().words == 0x51, "the node of the words it holds");
+		check(buttons->front().slots == std::vector<std::uint32_t>{0xAAAA, 0xBBBB}, "the scripts of its events, in order");
+	}
+	Bytes bad = bytes;
+	put(bad, 0x10 + 0x2C, 0x2A0 + 0x10);
+	check(!formats::uiButtons(bad), "slots that are not whole");
+	put(bad, 0x10 + 0x2C, 0x1000);
+	check(!formats::uiButtons(bad), "slots past the end");
+	put(bad, 0x10 + 0x28, 0x4);
+	put(bad, 0x10 + 0x2C, 0x54);
+	check(!formats::uiButtons(bad), "slots before the button");
+	for (std::size_t n = 0; n <= bytes.size(); n += 3) {
+		(void)formats::uiButtons(std::span(bytes).first(n));
+	}
+}
+
 }  // namespace
 
 int main() {
 	testTexts();
+	testButtons();
 	const Bytes bytes = entry();
 	const auto menu = formats::dialogScripts(bytes, "dlgMenu.rdr");
 	check(menu && *menu == std::vector<std::uint32_t>{0xAAAA, 0xCCCC}, "the scripts of a dialog, in order, without slots of another kind");
