@@ -25,6 +25,34 @@ A table is its buckets, 12 bytes each, then its nodes, 16 bytes each: two links,
 
 56 actions have the same hash as a clip. That the keys of kinds mean kinds of character is likely.
 
+## Kinds of character
+
+A character's kind is the one name of its vector at 2EC (FTB2's records) or 280 (FTB1's) ([characters.md](characters.md),
+[missions-ftb1.md](missions-ftb1.md)): on FTB2, 1,462 of 5,881 characters name one of the 14 kinds and the other 4,419 the hash of `test`,
+which stands for nothing there as in their lists of weapons (confirmed, static: every CHAR entry, `check_animsets.py`); on FTB1, 208 of 252
+name a kind and 44 another name (static, one count). By hash, kind 1 is `SOLDIER`, 2 `SEAL` and 3 `GUARD`; 4 is FD7044E7, whose
+people are civilians ([people.md](people.md), side C4000000 and D4000000).
+
+What a kind plays for the same action differs, on both discs (static, the uses of all kinds, one count):
+
+| Action, as the SEAL kind plays it (FTB2's numbers; FTB1's) | GUARD | Kind 4, civilians |
+|---|---|---|
+| Standing still, 4 or 5; 3 | 1 | 315; 306 |
+| Walking ahead, back, right, left: 12, 44, 42, 40; 11, 43, 41, 39 | 11, 44, 42, 40; 10, 43, 41, 39 | 309, 312, 310, 311; 300, 303, 301, 302 |
+| From standing, 73; 72 | 72; 71 | 319; 310 |
+| Lying still, 81; 80 | 81; 80 | 320; 311 |
+| Still with the weapon up 7, crouched walking 34 and the other crouched ways, lying ways 83 to 85 | the same | none |
+| Falls 367, 368, 370, 374; getting up helped 323 | the same | the same |
+
+That civilians in the game stand and walk by these clips, without a weapon, is likely: they are the kind's, and civilians hold none; it was not watched.
+
+In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
+by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind
+whose clips the names are plays it for (in its record or among its styles), and this kind's clip for that action. Where it has none,
+the named clip. Every character is shown so, the player too, whose kind is SEAL, and the crowd's falls, flinches and clips of the
+restrained and surrendered by the numbers of each one's kind. In VILLAGE_SP1 (FTB2) the civilians stood with their arms down where
+they had held empty hands up as with a rifle, and so did CHILE_VILLAGE's (FTB1) (`socom_play --picture`, one-off each).
+
 ## Records
 
 From 170, 16 bytes; 419 are used.

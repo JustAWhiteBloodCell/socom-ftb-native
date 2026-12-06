@@ -35,6 +35,7 @@ struct Characters {
 		std::vector<std::size_t> gear;     // places in gear
 		std::array<float, 6> whole{}, armour{};  // points of the parts of the body: head, two limbs, torso, two limbs
 		float concealment = 0;  // its own part of how well it is hidden, docs/re/ui-hud.md
+		std::uint32_t kind = 0;  // the one name of its kind of character in the ANMS entry, or 0 for none. docs/re/animsets.md
 	};
 	std::vector<Type> types;
 	std::vector<Gear> gear;

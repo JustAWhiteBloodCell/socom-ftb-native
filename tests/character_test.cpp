@@ -82,7 +82,8 @@ Bytes makeCharacters() {
 	putVector(out, kTypes + 0x2D8, kLists, {1, 2, 3, 4});
 	putVector(out, kTypes + 0x300, kLists + 0x20, {0x55, 0x66, 0x77});
 	putVector(out, kTypes + 0x32C, kLists + 0x40, {1, 0});
-	for (const std::size_t at : {0x2D8u, 0x300u, 0x32Cu}) {
+	putVector(out, kTypes + 0x2EC, kLists + 0x48, {0x2EC0});  // its kind
+	for (const std::size_t at : {0x2D8u, 0x2ECu, 0x300u, 0x32Cu}) {
 		putVector(out, kTypes + 0x4D4 + at, kLists + 0x50, {});
 	}
 	return out;
@@ -153,6 +154,7 @@ void testCharacters() {
 	check(read->types[0].items == std::vector<std::uint32_t>{0x55, 0x66, 0x77} && read->types[0].gear == std::vector<std::size_t>{1, 0}, "items and gear");
 	check(read->types[0].whole == std::array<float, 6>{7, 8, 9, 140, 10, 11} && close(read->types[1].whole[5], 12) && read->types[1].armour == std::array<float, 6>{1, 2, 3, 14, 4, 5}, "health");
 	check(read->types[0].concealment == 0.5f && read->types[1].concealment == 1.0f, "concealment");
+	check(read->types[0].kind == 0x2EC0 && read->types[1].kind == 0, "kind, one name at 2EC or none");
 	check(read->gear.size() == 2 && read->gear[1].name == 0xC1 && read->gear[1].model == 0xD1 && read->gear[1].mount == 0xE1, "gear");
 	check(read->mounts.size() == 2 && read->mounts[1].name == 0xE1 && read->mounts[1].bone == 0xF1 && close(read->mounts[1].place[14], 4), "mounts");
 	hostile(good, [](const Bytes &bytes) { return formats::parseCharacters(bytes).has_value(); }, "characters", kLists + 0x50);
@@ -180,7 +182,7 @@ void testCharacters() {
 	Bytes late = good;
 	const std::size_t start = late.size();
 	late.resize(start + 0x400);
-	for (const std::size_t at : {0x2D8u, 0x300u, 0x32Cu}) {
+	for (const std::size_t at : {0x2D8u, 0x2ECu, 0x300u, 0x32Cu}) {
 		putVector(late, start + at, kLists + 0x50, {});
 	}
 	put(late, 0x84, static_cast<std::uint32_t>(start));

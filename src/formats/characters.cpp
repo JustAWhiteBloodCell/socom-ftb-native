@@ -73,11 +73,11 @@ namespace {
 
 // Where a game keeps the parts of a character that are read, from its start. docs/re/characters.md, docs/re/missions-ftb1.md
 struct TypeLayout {
-	std::size_t size, textures, items, worn, whole, armour, concealment;
+	std::size_t size, textures, kind, items, worn, whole, armour, concealment;
 	std::optional<std::size_t> own;  // where it has its own place, if it is checked
 };
-constexpr TypeLayout kFtb2Type{kType, 0x2D8, 0x300, 0x32C, 0x40C, 0x424, 0x3B8, std::nullopt};
-constexpr TypeLayout kFtb1Type{0x3C0, 0x26C, 0x294, 0x2C0, 0x340, 0x358, 0x338, 0x3BC};
+constexpr TypeLayout kFtb2Type{kType, 0x2D8, 0x2EC, 0x300, 0x32C, 0x40C, 0x424, 0x3B8, std::nullopt};
+constexpr TypeLayout kFtb1Type{0x3C0, 0x26C, 0x280, 0x294, 0x2C0, 0x340, 0x358, 0x338, 0x3BC};
 
 std::expected<void, Error> readTypes(std::span<const std::byte> entry, const std::vector<std::size_t> &types, const TypeLayout &layout, Characters &out) {
 	std::size_t listed = 0;
@@ -86,11 +86,12 @@ std::expected<void, Error> readTypes(std::span<const std::byte> entry, const std
 			return std::unexpected(corrupt("record"));
 		}
 		const auto textures = readVector(entry, at + layout.textures), items = readVector(entry, at + layout.items), worn = readVector(entry, at + layout.worn);
-		if (!textures || !items || !worn || textures->size() % 2 != 0) {
+		const auto kind = readVector(entry, at + layout.kind);
+		if (!textures || !items || !worn || !kind || kind->size() > 1 || textures->size() % 2 != 0) {
 			return std::unexpected(corrupt("list of a character"));
 		}
 		// Hostile characters could share lists, and so ask for far more memory than the entry has.
-		listed += textures->size() + items->size() + worn->size();
+		listed += textures->size() + items->size() + worn->size() + kind->size();
 		if (listed > entry.size() / 4) {
 			return std::unexpected(corrupt("lists of characters"));
 		}
@@ -110,6 +111,7 @@ std::expected<void, Error> readTypes(std::span<const std::byte> entry, const std
 		if (!(type.concealment >= 0 && type.concealment <= kMostConcealment)) {
 			return std::unexpected(corrupt("concealment of a character"));
 		}
+		type.kind = kind->empty() ? 0 : static_cast<std::uint32_t>(kind->front());
 		for (const std::size_t item : *items) {
 			type.items.push_back(static_cast<std::uint32_t>(item));
 		}

@@ -847,6 +847,7 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 		return std::unexpected(weapons.error());
 	}
 	Asset asset;
+	asset.kind = type.kind;
 	const auto *universe = universeFor(level);
 	asset.lights = universe != nullptr ? universe->first : "";
 	if (universe != nullptr) {

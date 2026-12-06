@@ -160,6 +160,24 @@ void testClipNumbers() {
 	check(Character::choose(player, {}, other).number == 4, "the disc's number");
 }
 
+void testOfKind() {
+	constexpr std::uint32_t kSeal = 0x51, kGuard = 0x52, kCivilian = 0x53;
+	formats::AnimationSet set;
+	set.kinds = {kGuard, kSeal, kCivilian};
+	set.records = {{4, {{0, {{4, 0.5F}, {5, 0.5F}}}}}, {315, {}}, {12, {}}, {309, {}}, {7, {}}, {12, {}}};
+	set.uses = {{{1, 10}, 0}, {{2, 10}, 1}, {{1, 11}, 2}, {{2, 11}, 3}, {{1, 12}, 4}, {{0, 20}, 5}};
+	const sim::ClipNumbers civilian = apps::ofKind(kFtb2, set, kCivilian);
+	check(civilian[sim::Clip::Still] == 315 && civilian[sim::Clip::FirstStill] == 315, "a civilian stands still as its kind does, of a clip among the styles too");
+	check(civilian[sim::Clip::Forward] == 309, "and walks so");
+	check(civilian[sim::Clip::Raised] == 7 && civilian[sim::Clip::Back] == 44, "the named clip where the kind has nothing of its own");
+	check(apps::ofKind(kFtb2, set, kSeal) == kFtb2, "the kind whose clips the names are plays them");
+	check(apps::ofKind(kFtb2, set, 0) == kFtb2 && apps::ofKind(kFtb2, set, 0x99) == kFtb2, "no kind, or one the disc lacks, plays the named clips");
+	set.uses.erase({1, 11});
+	check(apps::ofKind(kFtb2, set, kCivilian)[sim::Clip::Forward] == 12, "an action of the other kind alone changes nothing");
+	set.uses[{2, 12}] = 99;
+	check(apps::ofKind(kFtb2, set, kCivilian)[sim::Clip::Raised] == 7, "a use of no record is skipped");
+}
+
 void testOver() {
 	sim::Player player;
 	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}, kFtb2); };
@@ -694,6 +712,7 @@ int main() {
 	testPeople();
 	testWorn();
 	testClipNumbers();
+	testOfKind();
 	testOver();
 	testOffer();
 	testSidekick();

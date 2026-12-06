@@ -189,7 +189,7 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
 			const auto only = onlyOf(pose);
-			shown.emplace(person.type, Character(*library_, std::move(asset), only ? std::optional<std::uint32_t>(numbers_[*only]) : std::nullopt));
+			shown.emplace(person.type, Character(*library_, std::move(asset), only ? std::optional<std::uint32_t>(found->second.numbers()[*only]) : std::nullopt));
 		}
 	}
 	for (auto &[pose, all] : others_) {
@@ -242,7 +242,8 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (pose == Pose::Flinching || pose == Pose::Dying) {
 			const Character *low = person.stance == sim::Stance::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
 			const Character *from = low != nullptr ? low : shownAs(person.type, Pose::Standing);
-			out.push_back({person.type, pose == Pose::Dying ? from->after(at, numbers_[person.death], person.dying, std::nullopt, numbers_[clipBefore(person.death)]) : from->after(at, numbers_[person.flinch], person.flinched, person.reels, numbers_[clipBefore(person.flinch)])});
+			const sim::ClipNumbers &n = from->numbers();  // of its kind
+			out.push_back({person.type, pose == Pose::Dying ? from->after(at, n[person.death], person.dying, std::nullopt, n[clipBefore(person.death)]) : from->after(at, n[person.flinch], person.flinched, person.reels, n[clipBefore(person.flinch)])});
 			continue;
 		}
 		const Character *shown = shownAs(person.type, pose);

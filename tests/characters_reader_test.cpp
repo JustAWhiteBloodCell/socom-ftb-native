@@ -50,9 +50,10 @@ Bytes makeFtb1() {
 	put(out, kGearTable, kGear);
 	put(out, kCharacter, kName);
 	put(out, kCharacter + 4, kModel);
-	for (const std::uint32_t empty : {0x258u, 0x26Cu, 0x280u, 0x2A8u}) {
+	for (const std::uint32_t empty : {0x258u, 0x26Cu, 0x2A8u}) {
 		vector(out, kCharacter + empty, kItems, 0);
 	}
+	vector(out, kCharacter + 0x280, kItems, 1);  // its kind's name, the first item's word as it happens
 	vector(out, kCharacter + 0x294, kItems, 2);
 	put(out, kItems, 0xAAAA);
 	put(out, kItems + 4, 0xBBBB);
@@ -88,6 +89,7 @@ void testFtb1() {
 	const Characters::Type &type = read->types.front();
 	check(type.name == kName && type.model == kModel, "name and model");
 	check(type.items == std::vector<std::uint32_t>{0xAAAA, 0xBBBB} && type.gear == std::vector<std::size_t>{0} && type.textures.empty(), "its lists");
+	check(type.kind == 0xAAAA, "its kind, the one name at 280");
 	check(type.whole[0] == 10 && type.whole[5] == 15 && type.armour[0] == 20 && type.armour[5] == 25 && type.concealment == 0.5f, "its numbers");
 	// The piece has a mount of its own name, on its bone, at its place.
 	const Characters::Gear &gear = read->gear.front();
@@ -103,6 +105,13 @@ void testFtb2() {
 	const auto parsed = parseCharacters(bytes);
 	check(!read && !parsed && read.error().message == parsed.error().message, "FTB2's is parseCharacters");
 	check(Characters4d4().layout() != Characters3c0().layout(), "two layouts");
+}
+
+void testNoKind() {
+	Bytes bytes = makeFtb1();
+	vector(bytes, kCharacter + 0x280, kItems, 0);
+	const auto read = Characters3c0().read(bytes);
+	check(read && read->types.size() == 1 && read->types.front().kind == 0, "no kind is 0");
 }
 
 void testHostile() {
@@ -122,6 +131,8 @@ void testHostile() {
 	reject("gear's own place", [](Bytes &b) { put(b, kGear + 0x28, 0); });
 	reject("gear not there", [](Bytes &b) { put(b, kWorn, 1); });
 	reject("items outside", [](Bytes &b) { put(b, kCharacter + 0x294 + 4, 0xFFFFFFF0); });
+	reject("two kinds", [](Bytes &b) { vector(b, kCharacter + 0x280, kItems, 2); });
+	reject("a kind outside", [](Bytes &b) { put(b, kCharacter + 0x280, 0xFFFFFFF0); });
 	reject("no number for health", [](Bytes &b) { put(b, kCharacter + 0x340, 0x7FC00000); });
 	reject("health below nothing", [](Bytes &b) { putFloat(b, kCharacter + 0x358, -1); });
 	reject("concealment far off", [](Bytes &b) { putFloat(b, kCharacter + 0x338, 1e9f); });
@@ -133,6 +144,7 @@ void testHostile() {
 int main() {
 	testFtb1();
 	testFtb2();
+	testNoKind();
 	testHostile();
 	if (failures != 0) {
 		std::fprintf(stderr, "%d failed\n", failures);

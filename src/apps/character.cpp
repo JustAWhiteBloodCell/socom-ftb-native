@@ -64,6 +64,10 @@ convert::Matrix pointed(const sim::Thrown &one) {
 
 Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only)
 	: library_(&library), numbers_(clipNumbers(library.animations()).numbers), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
+	// Each kind of character plays its own clips: civilians stand without a weapon (docs/re/animsets.md).
+	if (const auto &set = library.animationSet(); set) {
+		numbers_ = ofKind(numbers_, *set, asset_.kind);
+	}
 	// A weapon points along x. What is on its barrel is a piece of its own, moved to its place.
 	float farthest = 0;
 	for (std::size_t i = 0; i < asset_.pieces.size(); ++i) {

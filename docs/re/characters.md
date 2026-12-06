@@ -40,7 +40,7 @@ A character:
 | 00 | Name | likely |
 | 04 | Model: the hash of an object of the second table ([parts.md](parts.md)), or 0 | confirmed |
 | 2D8 | Vector of textures in pairs: the second in place of the first | confirmed pairs; that it is drawn so was only seen (one-off) |
-| 2EC | Vector with one name, as SEAL | likely |
+| 2EC | Vector with one name: its kind of character in the ANMS entry, as SEAL, or `test` for none ([animsets.md](animsets.md), *Kinds of character*) | confirmed, `check_animsets.py` |
 | 300 | Vector of weapons and attachments by their names. The CRC-32 of `test` stands for nothing | confirmed |
 | 32C | Vector of numbers of gear | confirmed |
 | 3B8 | Its own part of concealment, a factor (below) | confirmed for the player in the first mission: set to its range alone, the game's concealment is it (`.harness` probe, one-off); on the disc 949 characters have 1, 4,790 0.5, 28 0.3, 113 0 and one 50 (static) |

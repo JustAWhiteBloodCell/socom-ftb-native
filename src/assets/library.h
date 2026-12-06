@@ -71,6 +71,7 @@ struct Asset {
 	std::vector<Piece> pieces;
 	std::optional<formats::Universe> universe;  // that lights them
 	std::uint32_t weapon = 0;  // that a character holds, by its name
+	std::uint32_t kind = 0;    // of a character in the ANMS entry, by name: what it plays
 	bool quiet = false;        // with a suppressor
 	std::map<std::string, int> refused;  // what could not be read, and how often
 };

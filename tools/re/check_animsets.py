@@ -8,14 +8,17 @@ import math
 import pathlib
 import struct
 import sys
+import zlib
 
 from check_actions import raw
 from check_animations import clips
+from check_characters import every_entry, word
 
 # Where the header has each table's place, buckets and nodes; the buckets are 12 bytes, the nodes 16.
 USES, ACTIONS, STYLES = 0x18, 0x40, 0x54
 KINDS, KIND, RECORD, CHOICE = 14, 16, 16, 8
 NONE = 0xFFFF
+KIND_OF_CHARACTER, NOTHING = 0x2EC, zlib.crc32(b"test")  # a character's vector of one name; what stands for none
 
 
 def table(entry, header):
@@ -128,6 +131,18 @@ def main():
         totals["clip numbers used"] += len(used)
         totals["of them, numbers of clips on the disc"] += len(used & set(by_number))
         totals["actions with the hash of a clip"] += len(set(action) & {f[0][2] for f in by_number.values()})
+    kinds = {struct.unpack_from("<I", e, struct.unpack_from("<I", e)[0] + KIND * k)[0] for e in animsets(directory)[:1] for k in range(KINDS)}
+    for path in sorted(directory.rglob("*")):
+        if path.suffix.lower() != ".zdb":
+            continue
+        for tag, entry in every_entry(path.read_bytes()):
+            if tag != "CHAR":
+                continue
+            for place in range(word(entry, 0x24), word(entry, 0x28), 4):
+                at = word(entry, place) + KIND_OF_CHARACTER
+                begin, end = word(entry, at), word(entry, at + 4)
+                claim(end - begin == 4 and word(entry, begin) in kinds | {NOTHING}, "a character's 2EC is one name: a kind, or test for none")
+                totals["characters of a kind"] += word(entry, begin) in kinds
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     for what, n in totals.items():
