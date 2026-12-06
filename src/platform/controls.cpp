@@ -37,13 +37,21 @@ std::optional<Controls> Controls::create(Layout layout) {
 		return std::nullopt;
 	}
 	Controls out(std::move(layout));
+	// A gamepad that was there before is told of once, to whoever read the events then: the menus, before a mission's controls are made.
+	int pads = 0;
+	if (SDL_JoystickID *ids = SDL_GetGamepads(&pads); ids != nullptr) {
+		if (pads > 0) {
+			out.gamepad_ = SDL_OpenGamepad(ids[0]);
+		}
+		SDL_free(ids);
+	}
 	// For finding out what a device sends, where nobody here has one: a Steam Deck's stick, for one.
 	const char *logging = std::getenv("SOCOM_LOG_INPUT");
 	out.log_ = logging != nullptr && std::string_view(logging) != "" && std::string_view(logging) != "0";
 	if (out.log_) {
 		int count = 0;
 		SDL_JoystickID *all = SDL_GetJoysticks(&count);
-		std::fprintf(stderr, "input: %d joysticks at the start\n", count);
+		std::fprintf(stderr, "input: %d joysticks at the start, gamepad %u is ours\n", count, out.gamepad_ != nullptr ? static_cast<unsigned>(SDL_GetGamepadID(out.gamepad_)) : 0u);
 		for (int i = 0; all != nullptr && i < count; ++i) {
 			const SDL_JoystickID id = all[i];
 			const char *name = SDL_GetJoystickNameForID(id);

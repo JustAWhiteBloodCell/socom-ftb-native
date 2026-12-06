@@ -365,6 +365,43 @@ void testGamepad() {
 	check(controls->read() == sim::Input{.twoSticks = true} && controls->device() == Device::Keyboard, "gone, with all that it held");
 }
 
+// Controls made after a gamepad was plugged in, whose event others read, as a mission's are after the menus.
+void testGamepadBefore() {
+	SDL_VirtualJoystickDesc about;
+	SDL_INIT_INTERFACE(&about);
+	about.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+	about.naxes = SDL_GAMEPAD_AXIS_COUNT;
+	about.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+	check(SDL_InitSubSystem(SDL_INIT_GAMEPAD), "gamepads");
+	const SDL_JoystickID id = SDL_AttachVirtualJoystick(&about);
+	SDL_Joystick *joystick = SDL_OpenJoystick(id);
+	{
+		auto menus = platform::Controls::create(Scheme::Menus);
+		SDL_UpdateJoysticks();
+		if (menus) {
+			pass(*menus);
+		}
+	}
+	auto controls = platform::Controls::create(Scheme::Modern);
+	if (!controls || joystick == nullptr) {
+		check(false, "opened");
+		return;
+	}
+	SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, -32768);
+	SDL_UpdateJoysticks();
+	pass(*controls);
+	check(controls->read().stickY == 0, "the stick of a gamepad that was there before");
+	SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+	SDL_UpdateJoysticks();
+	pass(*controls);
+	check(controls->read().fire && controls->device() == Device::Gamepad, "and its buttons");
+	SDL_CloseJoystick(joystick);
+	SDL_DetachVirtualJoystick(id);
+	SDL_UpdateJoysticks();
+	pass(*controls);
+	SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+}
+
 void testPage() {
 	Layout layout(Scheme::Modern);
 	ControlsPage page(layout);
@@ -646,6 +683,7 @@ int main() {
 	testTaps();
 	testMouse();
 	testGamepad();
+	testGamepadBefore();
 	testPage();
 	testList();
 	testPages();
