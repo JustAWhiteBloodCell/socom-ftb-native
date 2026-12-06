@@ -10,6 +10,7 @@
 #include "formats/mesh_140.h"
 #include "formats/mesh_180.h"
 #include "game/identify.h"
+#include "sim/combat_scatter.h"
 #include "sim/rules.h"
 #include "sim/tally.h"
 
@@ -29,6 +30,8 @@ public:
 	[[nodiscard]] virtual std::expected<sim::Rules, Error> rules() const = 0;
 	// How a mission is graded; the same for a game whose grading is not known.
 	[[nodiscard]] virtual std::expected<const sim::Grading *, Error> grading() const = 0;
+	// How its shots scatter: each game has its own model (docs/re/weapons.md, missions-ftb1.md).
+	[[nodiscard]] virtual const sim::Scatter &scatter() const = 0;
 };
 
 // Fireteam Bravo 2's grades: those of sim/tally.h (docs/re/gameplay-stats.md).
@@ -45,9 +48,12 @@ public:
 	// The numbers of sim/rules.h, all measured on this game.
 	[[nodiscard]] std::expected<sim::Rules, Error> rules() const override { return sim::rules::all(); }
 	[[nodiscard]] std::expected<const sim::Grading *, Error> grading() const override { return &grading_; }
+	// A cone that opens as the player moves and turns, and closes when steady.
+	[[nodiscard]] const sim::Scatter &scatter() const override { return scatter_; }
 
 private:
 	Ftb2Grading grading_;
+	sim::ConeScatter scatter_;
 	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
 						 .readers = {.mesh = std::make_shared<const formats::Mesh140>(),
 									  .level = std::make_shared<const formats::LevelRegions>(),
@@ -72,9 +78,12 @@ public:
 	// Measured in PPSSPP against Fireteam Bravo 2's by the same scripts (docs/re/gameplay-player.md).
 	[[nodiscard]] std::expected<sim::Rules, Error> rules() const override;
 	[[nodiscard]] std::expected<const sim::Grading *, Error> grading() const override;
+	// A cone, and inside it each shot thrown off by the weapon's accuracy.
+	[[nodiscard]] const sim::Scatter &scatter() const override { return scatter_; }
 
 private:
 	assets::Game assets_;
+	sim::AccuracyScatter scatter_;
 };
 
 [[nodiscard]] std::unique_ptr<const Profile> profileFor(Title title);

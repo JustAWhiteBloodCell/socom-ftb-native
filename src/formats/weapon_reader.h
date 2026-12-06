@@ -35,7 +35,7 @@ public:
 class Weapons004 final : public WeaponsReader {
 public:
 	[[nodiscard]] std::expected<Weapons, Error> models(std::span<const std::byte> entry) const override;
-	// Unsupported: how its shots scatter is not known (docs/open-items.md O39).
+	// With FTB1's cones and accuracy, for sim::AccuracyScatter; no scopes, no costs, and nothing dazzles (not known).
 	[[nodiscard]] std::expected<Firearms, Error> firearms(std::span<const std::byte> entry) const override;
 	[[nodiscard]] std::string_view layout() const override { return "weapons-004"; }
 };

@@ -167,6 +167,16 @@ of the program (0.1134 radians).
 
 The cone the HUD draws is 1.75 times this cone, seen through the camera's angle of view (70 degrees); it is drawing only (one-off).
 
+**What the engine reads.** `formats::Weapons004::firearms` reads the parameters at FTB2's places less 4 from C, as above, and before C
+at FTB2's: the ammunition's number in the list at 74 is the word at 4 (static: it names the same kind of ammunition by its hash in 26 of
+the 27 weapons that both games have) and the damage is the low half of the word at 8, in thousandths (static: the same in 19 of 27). A
+kind of ammunition's damage is the low half of the word at 20 of its 60 bytes (static: the same as FTB2's in 24 of 26). The stance records
+become `Firearm::Cone` (rest A/4, most B, kick 7/4, opening 8/4 a frame, closing 9 a second), and bytes 1D, 1E and the float at 20 the
+weapon's `accuracy` and `wander`; read so, the M4A1's three records give the bytes above. `sim::AccuracyScatter` is the model of this
+section. Its opening pace takes a frame as 1/60 s (guess: the probes stepped the emulator by 1/60 s, and how many of the game's
+frames that is was not settled). Not read, as not known: which kind of ammunition dazzles, scopes, the view's swing (bytes 4 to 6), the
+kick of shots in a row and bytes C to 14.
+
 ## Things to use: ACTN
 
 FTB1's ACTN entries ([actions.md](actions.md)) have FTB2's head and list of offsets (61 of 61), but records of 116 bytes, not 100: all 440 of

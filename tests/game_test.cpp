@@ -61,11 +61,15 @@ int main() {
 		  "its camera comes forward looking up and goes back looking down");
 	check(olderRules && sim::viewOf(*rules, looking, 19.7f) == sim::eyeOf(looking, 19.7f) && sim::eyeOf(looking, 19.7f)[2] > 0,
 		  "the second game's camera is where its sight starts; the first's sight keeps it (O42)");
+	check(olderRules && rules && olderRules->shotStarts != rules->shotStarts && olderRules->shotStarts[0] == sim::rules::ShotStart{16.00f, 3.02f},
+		  "its shots start from its own points on the body");
 	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "its grading is not known");
 
 	check((*ftb2)->assets().readers.weapons && (*ftb2)->assets().readers.weapons->layout() == "weapons-190" && older->assets().readers.weapons &&
 			  older->assets().readers.weapons->layout() == "weapons-004",
 		  "each game's WEAP layout");
+	check(dynamic_cast<const sim::ConeScatter *>(&(*ftb2)->scatter()) != nullptr && dynamic_cast<const sim::AccuracyScatter *>(&older->scatter()) != nullptr,
+		  "each game's scatter model");
 
 	// Where Fireteam Bravo 2 keeps a mission's files, as the library read them before profiles.
 	const auto &files = (*ftb2)->assets().files;

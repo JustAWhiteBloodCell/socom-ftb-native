@@ -36,7 +36,6 @@
 #include "sim/ai.h"
 #include "sim/ai_doors.h"
 #include "sim/combat.h"
-#include "sim/combat_scatter.h"
 #include "sim/concealment.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -137,8 +136,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (!rules) {
 		return fail(rules.error().message);
 	}
-	// And how its shots scatter: FTB2's model until the profile hands over its game's (docs/open-items.md O39).
-	const sim::ConeScatter scatter;
+	// And how its shots scatter, by the game's own model.
+	const sim::Scatter &scatter = (*profile)->scatter();
 	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
 	if (!read) {
 		return fail(read.error().message);
