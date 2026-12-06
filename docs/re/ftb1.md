@@ -120,7 +120,29 @@ FTB1 has no movies (FSHl). Its menus are scenes, each a file of `RUN/UI` with an
 | A frame of that profile page draws 225 things: 127 of the vertex formats of FTB1's meshes above (1A2, 1BE: strips and triangles), 81 sprites of format 19F with floats (likely the letters), and only 17 sprites in the screen's own pixels | one frame, `.harness/ftb1draws.py`; the display list is FTB1's call of `sceGeListEnQueue` at 08BF199C |
 
 So the menus are drawn as scenes of meshes, with words and buttons placed at their nodes, and run by their ZANM scripts (likely, as the levels' are); nothing of FTB2's movie player applies.
-How a button is chosen and what its script does, the title's moving picture and the mission select (reached through Campaign) were not looked at.
+How a button is chosen and what its script does: see the front end, below.
+
+## The front end: how its scenes are driven
+
+Evidence: static, the probes `.harness/fe4.py` (a scene's scripts, with names by CRC-32 of the strings of `RUN/UI`, both EBOOTs and FTB2's files) and
+`.harness/fe3.py` (words of an entry); nothing of this was run in PPSSPP. All in `UISP.ZDB`, the single player scene, whose dialogs are the title,
+the main menu, campaign, mission select, instant action and options.
+
+| Finding | Confidence |
+|---|---|
+| A ZANM's header word 4 is 14 plus 4 for each extra word after word 4: 14, 18, 1C, 20, 28 or 30 on the disc. With the rest of the header read after those words, every one of the disc's 242 ZANM entries reads with FTB2's layout ([gameplay-script.md](gameplay-script.md)): symbols, animations, blocks, commands | static, 242 of 242 |
+| In the scenes of `RUN/UI` the extra words are places of **modules**: each a header of FTB2's shape from its word 5 on, its word 6 the hash of a dialog's name, with its own symbols and scripts. `UISP`'s are `UI` (34 scripts: sounds, popups, the network), `dlgMenu.rdr` (167: main menu, campaign, mission select), `dlgIntroScreen.rdr` (6, the title), `dlgInstantAction.rdr` (128), `dlgUIMovie.rdr` (6), `dlgMissionMenu.rdr` (126), `dlgUI_Options.rdr` (52); the entry's own header has 6 more | static, one entry; the names are CRC-32 of strings in the UI__ entry |
+| The UI__ entry holds a record of 2D0 bytes for each button: its node (`Spawn1`), its name (`BC_Button1`), its words, and two slots of a script hash each. Over the whole entry, 543 words are the hash of a script of the ZANM's modules and 286 that of another of their symbols | static, one entry |
+| Of a button's two scripts one sets a valve to a number and calls a script that writes the help line (`CAPTION`) for that number ("DEPLOY TO INSTANT ACTION MISSION" for 3, ...): the script of being highlighted. The other plays `.NAV_FORWARD` and does what the button says: the script of being pressed. Which slot is which differs between buttons (first and second for Instant Action and Campaign, the other way for Infrastructure and Ad Hoc), with the words before them (1, then 1 2 0; or 0, then 1 9 1), which are not understood | likely, from what the scripts do; 4 buttons read |
+| A dialog changes by command 44 (asking the program by name, as on FTB2) `SwitchMenu` with the next dialog's name: the title's script goes to `dlgMenu.rdr`, Instant Action to `dlgInstantAction.rdr` (unless no campaign mission was played: a popup says so), Infrastructure to `dlgNetAuthenticate.rdr` | static, three scripts |
+| Within a dialog, a page changes without `SwitchMenu`: Campaign's press sets `vMenuIdx` to 4, shows and hides the dialog's objects with command 14 (FTB2's OBJECT_ACTIVE_STATE), writes the caption "CAMPAIGN MENU" and calls `StartTitleTheme` | static, one script |
+| Mission select: the buttons `SP_Mission0` to `13` each have a highlight script setting one valve to its index; the press script, shared by all, asks `SetMission` with one of 14 symbols chosen by that valve, then calls further scripts (not read). The 14 names are not among the strings tried | static; the names unknown |
+| Command 5B is FTB1's VALVE (FTB2's 63): a symbol, a value, and 20B to set it; inside an IF, 5B with 202 compares a valve with a value (equal). Command 21 plays a sound named by a symbol (`.NAV_FORWARD`) | likely, from their use in these scripts |
+| The scripts' and the objects' own names are mostly not on the disc as strings: of the 1,690 symbols of `UISP`'s modules 363 were named (99 of `UI`'s 105, 4 of `dlgIntroScreen`'s 46) | static |
+
+So FTB1's front end is a scene with a script module for each dialog; buttons are records of the UI__ entry that name their scripts, and the scripts
+switch dialogs and missions by asking the program by name, as FTB2's movies do. Not looked at: how the program finds the highlighted button and its
+moves (the d-pad), what the extra words of the UI__ records mean, the title's moving picture, and anything live.
 
 ## The first fix
 
