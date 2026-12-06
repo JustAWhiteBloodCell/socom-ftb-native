@@ -8,12 +8,15 @@
 
 #include "sim/action.h"
 #include "sim/combat.h"
+#include "sim/combat_scatter.h"
 #include "sim/people.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
 using namespace socom;
 using namespace socom::sim;
+
+const ConeScatter kScatter;
 using formats::Mission;
 
 namespace {
@@ -84,7 +87,7 @@ struct World {
 	void run(const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
 			step(ground, kRules, state, input);
-			step(ground, kRules, arsenal, state, input);
+			step(ground, kRules, kScatter, arsenal, state, input);
 			act(ground, of, state, input);
 			step(of, state, skipped);
 		}

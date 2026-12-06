@@ -231,7 +231,7 @@ add_executable(pixels_test tests/pixels_test.cpp)
 target_link_libraries(pixels_test PRIVATE socom_formats)
 add_test(NAME pixels COMMAND pixels_test)
 
-add_library(socom_sim STATIC src/sim/action.cpp src/sim/ai.cpp src/sim/ai_doors.cpp src/sim/ai_way.cpp src/sim/combat.cpp src/sim/concealment.cpp src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp src/sim/tally.cpp)
+add_library(socom_sim STATIC src/sim/action.cpp src/sim/ai.cpp src/sim/ai_doors.cpp src/sim/ai_way.cpp src/sim/combat.cpp src/sim/combat_scatter.cpp src/sim/concealment.cpp src/sim/ground.cpp src/sim/people.cpp src/sim/save.cpp src/sim/simulation.cpp src/sim/story.cpp src/sim/tally.cpp)
 target_link_libraries(socom_sim PUBLIC socom_script PRIVATE ZLIB::ZLIB)
 add_executable(sim_test tests/sim_test.cpp)
 target_link_libraries(sim_test PRIVATE socom_sim ZLIB::ZLIB)

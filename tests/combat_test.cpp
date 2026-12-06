@@ -6,11 +6,14 @@
 
 #include "sim/action.h"
 #include "sim/combat.h"
+#include "sim/combat_scatter.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
 using namespace socom;
 using namespace socom::sim;
+
+const ConeScatter kScatter;
 
 namespace {
 
@@ -71,7 +74,7 @@ State scene(const Ground &ground, const Arsenal &arsenal, float away, std::uint3
 	person.position = {-right, 0, away};
 	person.asleep = false;
 	state.people = {person};
-	arm(arsenal, state);
+	arm(kScatter, arsenal, state);
 	return state;
 }
 
@@ -85,7 +88,7 @@ Input press() {
 std::vector<int> run(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input, int steps) {
 	std::vector<int> out;
 	for (int i = 0; i < steps; ++i) {
-		step(ground, kRules, arsenal, state, input);
+		step(ground, kRules, kScatter, arsenal, state, input);
 		if (!state.shots.empty()) {
 			out.push_back(i);
 		}
@@ -404,7 +407,7 @@ void testGrenades() {
 			strong.parts = arsenal.bodies.at(kEnemy).whole;
 			one.people = {strong};
 			one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
-			step(on, kRules, arsenal, one, {});
+			step(on, kRules, kScatter, arsenal, one, {});
 			check(one.blasts.size() == 1 && one.thrown.empty(), "it goes off");
 			check(one.tally.blastKills == (one.people[0].health <= 0 ? 1 : 0) && one.tally.kills == one.tally.blastKills, "the player's grenade kill is counted");
 			sum += 1 - one.people[0].health;
@@ -426,7 +429,7 @@ void testGrenades() {
 		one.people = {strong};
 		one.player.position = {0, 0, -1000};
 		one.fired = {{weapon, {0, 0, 100}}};
-		step(ground, kRules, bombs, one, {});
+		step(ground, kRules, kScatter, bombs, one, {});
 		check((one.people[0].health <= 0) == dead && one.fired.empty() && one.blasts.size() == (weapon == 55 ? 1u : 0u), "a bomb");
 		check(one.tally.blastKills == 0, "a strike's is not the player's grenade or rocket");
 	}
@@ -449,7 +452,7 @@ void testGrenades() {
 		one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
 		float high = 0;
 		for (int i = 0; i < count; ++i) {
-			step(ground, kRules, with, one, {});
+			step(ground, kRules, kScatter, with, one, {});
 			high = std::max(high, one.people[0].position[1]);
 		}
 		check(!known || count < 20 || (high > 4 && high < 5), "up by 4.5");
@@ -466,13 +469,13 @@ void testGrenades() {
 	// The player too, and less.
 	state = scene(ground, arsenal, 500);
 	state.thrown = {{0, {0, 0.5f, 50}, {}, 0.001f}};
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.player.health < 1 && state.player.health > 0.05f, "its own thrower: " + std::to_string(state.player.health));
 	state = scene(ground, arsenal, 500);
 	state.player.position = {0, 0, 0};
 	state.player.armour = {};
 	state.thrown = {{0, {0, 0.5f, 70}, {}, 0.001f}};
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.player.health > 1 - 53.95f / 210 && state.player.health < 1, "by 0.55 of it");
 	// It comes to rest, and stays.
 	state = scene(ground, arsenal, 500);
@@ -517,16 +520,16 @@ void testGrenades() {
 	state.thrown = {{0, {0, 12, 30}, {0, 20, 110}, 2}};
 	float most = 0;
 	for (int i = 0; i < 90 && !state.thrown.empty(); ++i) {
-		step(walled, kRules, arsenal, state, {});
+		step(walled, kRules, kScatter, arsenal, state, {});
 		most = state.thrown.empty() ? most : std::max(most, state.thrown[0].position[2]);
 	}
 	check(most < 50 && !state.thrown.empty() && state.thrown[0].position[2] < 48, "off a wall");
 	const Ground empty(std::vector<formats::CollisionPolygon>{});
 	state = start(empty, {0, 0, 0}, 0);
-	arm(arsenal, state);
+	arm(kScatter, arsenal, state);
 	state.thrown = {{0, {0, -rules::kLowest + 1, 0}, {0, -500, 0}, 2}, {7, {}, {}, 2}};
-	step(empty, kRules, arsenal, state, {});
-	step(empty, kRules, arsenal, state, {});
+	step(empty, kRules, kScatter, arsenal, state, {});
+	step(empty, kRules, kScatter, arsenal, state, {});
 	check(state.thrown.empty() && state.blasts.empty(), "out of the level, and what no one has");
 }
 
@@ -546,7 +549,7 @@ void testThrowFrom() {
 	float landed = 0;
 	for (int i = 0; i < 400 && state.blasts.empty(); ++i) {
 		landed = state.thrown.empty() ? landed : state.thrown[0].position[2];
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 	}
 	check(state.blasts.size() == 1 && landed > 80, "where it goes off: " + std::to_string(landed));
 	State full = scene(ground, arsenal, 400);
@@ -647,7 +650,7 @@ void testRounds() {
 	check(steps < 20 && state.people[0].health < 1, "who is hurt by it");
 	const Ground empty(std::vector<formats::CollisionPolygon>{});
 	state = start(empty, {0, 0, 0}, 0);
-	arm(arsenal, state);
+	arm(kScatter, arsenal, state);
 	state.thrown = {{kFired, {0, 0, 0}, {0, 0, 400}, 5}, {kFired + 1, {}, {}, 5}};
 	run(empty, arsenal, state, {}, 1);
 	check(state.thrown.size() == 1, "not what no weapon fires");
@@ -710,7 +713,7 @@ void testHitting() {
 	const auto shootAt = [&](const Ground &on, State &state, int pitch = 0) {
 		raise(on, arsenal, state);
 		state.player.pitch += static_cast<float>(pitch) * 0.0174533f;
-		step(on, kRules, arsenal, state, press());
+		step(on, kRules, kScatter, arsenal, state, press());
 		return state.shots.empty() ? Shot{} : state.shots.front();
 	};
 	State state = scene(ground, arsenal, 60);
@@ -741,7 +744,7 @@ void testHitting() {
 		state.people = {Person{}};
 		state.people[0].type = 77;
 		state.people[0].position = {-3.99f, far == 60 ? 0 : -17.5f, far};
-		arm(arsenal, state);
+		arm(kScatter, arsenal, state);
 		check((shootAt(empty, state).who == 0) == (far == 60), "of others those far away, " + std::to_string(far));
 	}
 	state = scene(ground, arsenal, 60);
@@ -754,7 +757,7 @@ void testHitting() {
 		state.people[0].position[1] = up;
 		raise(ground, arsenal, state);
 		state.player.pitch = 0;
-		step(ground, kRules, arsenal, state, press());
+		step(ground, kRules, kScatter, arsenal, state, press());
 		check((state.shots.front().who == 0) == (up == 0), "level, " + std::to_string(up));
 	}
 	for (const float aside : {0.0f, 9.0f}) {
@@ -763,10 +766,10 @@ void testHitting() {
 		state.people[0].type = kEnemy;
 		state.people[0].asleep = false;
 		state.people[0].position = {-3.99f + aside, -60, 2.6f};
-		arm(arsenal, state);
+		arm(kScatter, arsenal, state);
 		raise(empty, arsenal, state);
 		state.player.pitch = -rules::kHalfTurn / 2;
-		step(empty, kRules, arsenal, state, press());
+		step(empty, kRules, kScatter, arsenal, state, press());
 		check((state.shots.front().who == 0) == (aside == 0), "straight down, " + std::to_string(aside));
 	}
 
@@ -785,7 +788,7 @@ void testHitting() {
 	check(shootAt(ground, state).who == 1, "the nearer one");
 	state.people[1].health = 0;
 	run(ground, arsenal, state, {}, 10);
-	step(ground, kRules, arsenal, state, press());
+	step(ground, kRules, kScatter, arsenal, state, press());
 	check(!state.shots.empty() && state.shots.front().who == 0, "the dead are not in the way");
 	state = scene(ground, arsenal, 810, kEnemy);
 	check(shootAt(ground, state).who == kNobody, "beyond the farthest");
@@ -891,7 +894,7 @@ void testCone() {
 	State state = scene(ground, arsenal, 100);
 	check(close(state.player.gun.cone, 4.4f), "at rest");
 	raise(ground, arsenal, state);
-	step(ground, kRules, arsenal, state, press());
+	step(ground, kRules, kScatter, arsenal, state, press());
 	check(close(state.player.gun.cone, 4.76f), "a shot opens it");
 	run(ground, arsenal, state, press(), 10);
 	check(close(state.player.gun.cone, 5.48f), "three do");
@@ -902,7 +905,7 @@ void testCone() {
 	run(ground, arsenal, state, {}, 30);
 	check(close(state.player.gun.cone, 4.4f), "to what it was");
 	state.player.gun.cone = 9.9f;
-	step(ground, kRules, arsenal, state, press());
+	step(ground, kRules, kScatter, arsenal, state, press());
 	check(close(state.player.gun.cone, 10, 0.01f), "shots open it only so far");
 
 	Input going;
@@ -936,7 +939,7 @@ void testCone() {
 	check(close(turning(255), 4.89f, 0.01f) && close(turning(204), 0) && turning(230) > 1.8f && turning(230) < 2.6f, "turning, if it is fast");
 	state = scene(ground, arsenal, 100);
 	state.player.stance = Stance::Standing;
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(close(state.player.gun.cone, 6.6f), "standing");
 
 	// Every shot is in the cone, and they are spread over it.
@@ -946,7 +949,7 @@ void testCone() {
 	}
 	const Ground empty(std::vector<formats::CollisionPolygon>{});
 	state = start(empty, {0, 0, 0}, 0, Stance::Crouching);
-	arm(wide, state);
+	arm(kScatter, wide, state);
 	raise(empty, wide, state);
 	float widest = 0, sum = 0;
 	std::array<int, 4> quarters{};
@@ -954,7 +957,7 @@ void testCone() {
 	for (int i = 0; i < kShots; ++i) {
 		state.player.gun.rounds = 30;
 		state.player.gun.wait = 0;
-		step(empty, kRules, wide, state, press());
+		step(empty, kRules, kScatter, wide, state, press());
 		const Vector &from = state.shots.front().from, &to = state.shots.front().to;
 		const float x = to[0] - from[0], y = std::atan2(to[1] - from[1], to[2] - from[2]);
 		const Vector aim{0, -std::sin(1.7f * 0.0174533f), std::cos(1.7f * 0.0174533f)};
@@ -964,7 +967,7 @@ void testCone() {
 		widest = std::max(widest, off);
 		sum += off;
 		++quarters[static_cast<std::size_t>(x > 0) + 2 * static_cast<std::size_t>(y > std::atan2(aim[1], aim[2]))];
-		step(empty, kRules, wide, state, {});
+		step(empty, kRules, kScatter, wide, state, {});
 	}
 	check(widest > 4.2f && widest < 4.45f && close(sum / kShots, 2.2f, 0.1f), "within the cone, " + std::to_string(widest) + " and " + std::to_string(sum / kShots));
 	check(std::ranges::all_of(quarters, [](int n) { return n > kShots / 5 && n < kShots * 3 / 10; }), "on every side");
@@ -1037,7 +1040,7 @@ void testLock() {
 		both.fire = true;
 		run(empty, steady, after, both, 3);
 		run(empty, steady, after, hold, 3);
-		step(empty, kRules, steady, after, both);
+		step(empty, kRules, kScatter, steady, after, both);
 		check(after.shots.size() == 1 && after.shots[0].who == 0 && close(after.people[0].health, 0.849f), "and shots go to them");
 		run(empty, steady, after, {}, 1);
 		check(after.player.lockedOn == kNobody, "until it is let go of");
@@ -1231,7 +1234,7 @@ void testAgain() {
 		input.stickX = static_cast<std::uint8_t>(i * 37);
 		for (State *state : {&a, &b}) {
 			step(ground, kRules, *state, input);
-			step(ground, kRules, arsenal, *state, input);
+			step(ground, kRules, kScatter, arsenal, *state, input);
 		}
 		const auto loaded = load(save(b, origin), origin);
 		if (!loaded) {
@@ -1276,7 +1279,7 @@ void testDazzling() {
 		state.player.yaw = yaw;
 		change(state);
 		state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + away}, {}, rules::kStep / 2}};
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 		return state;
 	};
 	const auto same = [](State &) {};
@@ -1292,7 +1295,7 @@ void testDazzling() {
 	check(given > 8 && given < 32, "some who fight give up");
 	State state = near;
 	for (int i = 0; i < 400; ++i) {
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 	}
 	check(state.player.dazzle == 0 && state.people[0].flinch == 0, "and it passes");
 	// How long until it goes off is its own.
@@ -1315,7 +1318,7 @@ void testGas() {
 	state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + 20}, {}, rules::kStep / 2}};
 	const auto go = [&](float seconds) {
 		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
-			step(ground, kRules, arsenal, state, {});
+			step(ground, kRules, kScatter, arsenal, state, {});
 		}
 	};
 	go(0.5f);
@@ -1357,7 +1360,7 @@ void testThrown() {
 		change(person);
 		throwBack(person, {0, 0, 290});
 		for (int i = 0; i < steps; ++i) {
-			step(ground, kRules, with, state, {});
+			step(ground, kRules, kScatter, with, state, {});
 			each(state.people[0]);
 		}
 		return state.people[0];
@@ -1417,7 +1420,7 @@ void testKnocked() {
 			Input input;
 			input.stickY = 0;
 			step(ground, kRules, state, input);
-			step(ground, kRules, with, state, input);
+			step(ground, kRules, kScatter, with, state, input);
 			check(load(save(state, {}), {}) == state, "saved");
 			out.high = std::max(out.high, state.player.position[1]);
 			if (state.player.reels > 0) {
@@ -1459,7 +1462,7 @@ void testStinger() {
 		state.people[0].position = {0, 0, z};
 		state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
 		for (int i = 0; i < steps; ++i) {
-			step(on, kRules, arsenal, state, {});
+			step(on, kRules, kScatter, arsenal, state, {});
 		}
 		check(state.blasts.empty() && state.player.health == 1 && state.people[0].health == 1, "hurts nobody");
 		return state.people[0];
@@ -1480,7 +1483,7 @@ void testSmoke() {
 	state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
 	const auto go = [&](float seconds) {
 		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
-			step(ground, kRules, arsenal, state, {});
+			step(ground, kRules, kScatter, arsenal, state, {});
 		}
 	};
 	go(0.1f);
@@ -1527,16 +1530,16 @@ void testFlinches() {
 	State state = start(ground, {200, 1, 200}, 0);
 	state.people = {head};
 	for (int i = 0; i < 30; ++i) {
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 	}
 	check(close(state.people[0].flinched, 0.5f, 0.02f) && state.people[0].flinch == head.flinch, "for a while");
 	for (int i = 0; i < 30; ++i) {
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 	}
 	check(state.people[0].flinch == 0 && state.people[0].flinched == 0 && state.people[0].reels == 0, "and no longer");
 	state.people = {head};
 	state.people[0].health = 0;
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.people[0].flinch == 0, "not who dies");
 	arsenal.falls.clear();
 	check(after(kHead, same).reels == 0, "not without the disc's");
@@ -1563,7 +1566,7 @@ void testFalls() {
 		state.people = {person};
 		state.random = 5;
 		for (int i = 0; i < steps; ++i) {
-			step(ground, kRules, arsenal, state, {});
+			step(ground, kRules, kScatter, arsenal, state, {});
 		}
 		return state;
 	};
@@ -1583,7 +1586,7 @@ void testFalls() {
 		State of = dead({0, 7, 7, 0, 7, 7}, {0, 0, 100}, 0, 0);
 		of.random = random * 0x9E3779B97F4A7C15;
 		for (int i = 0; i < 200; ++i) {
-			step(ground, kRules, arsenal, of, {});
+			step(ground, kRules, kScatter, arsenal, of, {});
 		}
 		const bool mine = of.people[0].death == kFallsOfHead[0];
 		own = own || mine;
@@ -1594,7 +1597,7 @@ void testFalls() {
 		State of = dead({}, {0, 0, 100}, 0, 0);
 		of.people[0].stance = stance;
 		for (int i = 0; i < 30; ++i) {
-			step(ground, kRules, arsenal, of, {});
+			step(ground, kRules, kScatter, arsenal, of, {});
 		}
 		return of.people[0];
 	};
@@ -1605,26 +1608,26 @@ void testFalls() {
 	for (std::uint64_t random = 1; random <= 40; ++random) {
 		state.people[0].death = 0;
 		state.random = random * 0x9E3779B97F4A7C15;
-		step(ground, kRules, arsenal, state, {});
+		step(ground, kRules, kScatter, arsenal, state, {});
 		legs += state.people[0].death == kFallsOfLimb[0] ? 1 : 0;
 	}
 	check(legs > 22 && legs < 40, "of a leg, mostly one");
 	check(dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200) == dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200), "the same again");
 	state = dead({}, {0, 0, 100}, 0, 30);
 	state.people[0].health = 1;
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.people[0].death == 0 && state.people[0].dying == 0, "up again");
 	state.player.health = 0;
 	state.player.parts = {};
 	const Vector there = state.player.position;
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(std::ranges::contains(kFalls, state.player.death) && state.player.position == there, "the player too, where they are");
 	state = dead({}, {0, 0, 100}, 0, 1);
 	arsenal.falls.clear();
 	const State without = dead({}, {0, 0, 100}, 0, 100);
 	check(without.people[0].death == 0 && without.people[0].position[2] == 100, "not without the disc's");
 	state.people[0].death = 9999;
-	step(ground, kRules, arsenal, state, {});
+	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.people[0].position[2] > 80, "one that there is not");
 }
 
@@ -1647,7 +1650,7 @@ void testRearm() {
 	Arsenal other = arsenal;
 	other.rounds[2] = {75, 500, 150, 2};
 	other.rounds[2].speed = 1500;
-	rearm(other, state);
+	rearm(kScatter, other, state);
 	State fresh = scene(ground, other, 900);
 	check(state.player.gun == fresh.player.gun && state.player.grenades == fresh.player.grenades && state.player.rockets == 2, "full loads of the new");
 	check(state.player.parts[0] == 1 && (state.people.empty() || state.people[0].parts[1] == 2), "the body as it was");
@@ -1667,7 +1670,7 @@ void testMines() {
 	const Story story;
 	const auto both = [&](const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
-			step(ground, kRules, arsenal, state, input);
+			step(ground, kRules, kScatter, arsenal, state, input);
 			act(ground, story, state, input);
 		}
 	};
@@ -1702,6 +1705,59 @@ void testMines() {
 	check(useOf(claymore, {}) == Use::Mine, "known by its name");
 }
 
+// FTB1's model (docs/re/missions-ftb1.md): a crouched M4A1's numbers, made up as the spec lays them out.
+void testAccuracyScatter() {
+	const AccuracyScatter scatter;
+	formats::Firearm weapon;
+	weapon.accuracy = {0.8f, 0.9f};
+	weapon.wander = 0.5f;
+	weapon.cones[1] = {.base = 1, .most = 25, .recovery = 30, .kick = 7, .opens = 60};
+	const Stance crouched = Stance::Crouching;
+	Gun gun;
+	gun.cone = scatter.rest(weapon, crouched);
+	check(close(gun.cone, 1), "FTB1: at rest, the rest byte's quarter");
+	// Moving all out aims at half the way to the most, and opens towards it by its pace, a step at a time.
+	scatter.follow(weapon, crouched, {1, 0, std::nullopt}, gun);
+	check(close(gun.cone, 2), "FTB1: opens by its pace");
+	for (int i = 0; i < 60; ++i) {
+		scatter.follow(weapon, crouched, {1, 0, std::nullopt}, gun);
+	}
+	check(close(gun.cone, 13), "FTB1: stops at rest + (most - rest) / 2");
+	for (int i = 0; i < 60; ++i) {
+		scatter.follow(weapon, crouched, {1, 1, std::nullopt}, gun);
+	}
+	check(close(gun.cone, 1 + 24 * 0.8f), "FTB1: turning too adds 0.3 of the way");
+	scatter.follow(weapon, crouched, {}, gun);
+	check(close(gun.cone, 1 + 24 * 0.8f - 0.5f) && gun.settle == 0, "FTB1: closes by its pace with no wait");
+	gun.cone = 1;
+	scatter.kick(weapon, crouched, gun);
+	check(close(gun.cone, 8), "FTB1: a shot adds its kick as it is");
+	gun.cone = 24;
+	scatter.kick(weapon, crouched, gun);
+	check(close(gun.cone, 25), "FTB1: never past the most");
+	// A shot from rest goes at most 13 degrees times what the weapon misses by, each way; an open cone adds to that.
+	constexpr float kDeg = rules::kHalfTurn / 180;
+	const auto widest = [&](float cone) {
+		Gun at;
+		at.cone = cone;
+		std::uint64_t random = 7;
+		float most = 0;
+		for (int i = 0; i < 4000; ++i) {
+			const auto aside = scatter.aside(weapon, crouched, at, random);
+			most = std::max({most, std::abs(std::atan(aside[0])), std::abs(std::atan(aside[1]))});
+		}
+		return most / kDeg;
+	};
+	const float atRest = widest(1), open = widest(25);
+	check(atRest <= 13 * 0.2f + 1e-3f && atRest > 13 * 0.1f, "FTB1: at rest, by the weapon's accuracy");
+	check(open <= 13 * 0.7f + 1e-3f && open > 13 * 0.6f, "FTB1: the open cone adds the weapon's wander");
+	std::uint64_t one = 99, two = 99;
+	check(scatter.aside(weapon, crouched, gun, one) == scatter.aside(weapon, crouched, gun, two) && one == two, "FTB1: the same seed, the same shot");
+	// Through the whole step, with no if of a game: the model is what decides.
+	const ConeScatter ftb2;
+	check(ftb2.rest(weapon, crouched) != scatter.rest(weapon, crouched), "two models, two rests");
+}
+
 int main() {
 	testRearm();
 	testFalls();
@@ -1727,6 +1783,7 @@ int main() {
 	testHitting();
 	testScopes();
 	testCone();
+	testAccuracyScatter();
 	testLock();
 	testArsenal();
 	testAgain();

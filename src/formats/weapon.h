@@ -13,13 +13,14 @@ namespace socom::formats {
 
 // What a WEAP entry says about shooting. docs/re/weapons.md. Names are the CRC-32 of a text.
 struct Firearm {
-	// How far shots scatter in a stance, in degrees across.
+	// How far shots scatter in a stance: FTB2's cone in degrees across, FTB1's in a measure of its own (sim::Scatter).
 	struct Cone {
 		float base = 0, most = 0;
 		float recovery = 0;  // per second
-		float kick = 0;      // of a shot, before it is squared
+		float kick = 0;      // of a shot: FTB2 squares it, FTB1 adds it as it is
 		// What a shot does to the view through a scope, in degrees, and how fast that comes and goes, by the second.
 		float climb = 0, climbMore = 0, falls = 0, rises = 0;
+		float opens = 0;  // per second, towards where moving and turning take it: FTB1's only
 		bool operator==(const Cone &) const = default;
 	};
 	std::uint32_t name = 0;
@@ -31,6 +32,10 @@ struct Firearm {
 	float interval = 0;          // seconds between shots
 	float farthest = 0, effective = 0, lock = 0;  // ranges
 	float settle = 0;            // seconds before the cone gets smaller
+	// FTB1's: how true a shot goes, from 0 to 1, lowest and highest (a shot's is between), and how much more an open cone
+	// scatters. docs/re/missions-ftb1.md
+	std::array<float, 2> accuracy{};
+	float wander = 0;
 	std::array<Cone, 3> cones{};  // standing, crouching, prone
 	std::uint32_t text = 0;       // what it is called, of the table of texts
 	std::uint32_t title = 0, about = 0;  // what the armory's more info says of it, of the table: its sort and name, and a description; or 0

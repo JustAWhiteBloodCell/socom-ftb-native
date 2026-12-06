@@ -347,10 +347,9 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 	facts.player = {name(playerType_), state.player.health, static_cast<int>(state.player.stance), shown(state.player.concealment)};
 	if (seen.arsenal != nullptr && seen.arsenal->weapon) {
 		const sim::Gun &gun = state.player.gun;
-		const auto stance = static_cast<std::size_t>(state.player.stance);
 		facts.ammunition = std::to_string(gun.rounds) + "/" + std::to_string(gun.reserve);
 		facts.fireMode = std::bit_width(gun.mode);  // 1 single, 3 bursts; 4 automatic is a guess
-		facts.opened = gun.cone - sim::rules::kRestingCone * seen.arsenal->weapon->cones[std::min(stance, seen.arsenal->weapon->cones.size() - 1)].base;
+		facts.opened = seen.scatter != nullptr ? gun.cone - seen.scatter->rest(*seen.arsenal->weapon, state.player.stance) : 0;
 	}
 	const sim::Player &player = state.player;
 	if (seen.arsenal != nullptr) {

@@ -32,6 +32,7 @@ public:
 	// What the HUD is told besides the state.
 	struct Seen {
 		const sim::Arsenal *arsenal = nullptr;  // of the mission, if it has one
+		const sim::Scatter *scatter = nullptr;  // the game's, with the arsenal
 		const sim::Story *story = nullptr;
 		const sim::Person *mate = nullptr;  // who is the teammate, if there is one
 		bool plants = false;  // whether the crosshair is where the teammate can plant a satchel

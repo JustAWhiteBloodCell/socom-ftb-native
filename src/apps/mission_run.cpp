@@ -36,6 +36,7 @@
 #include "sim/ai.h"
 #include "sim/ai_doors.h"
 #include "sim/combat.h"
+#include "sim/combat_scatter.h"
 #include "sim/concealment.h"
 #include "sim/people.h"
 #include "sim/rules.h"
@@ -136,6 +137,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (!rules) {
 		return fail(rules.error().message);
 	}
+	// And how its shots scatter: FTB2's model until the profile hands over its game's (docs/open-items.md O39).
+	const sim::ConeScatter scatter;
 	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
 	if (!read) {
 		return fail(read.error().message);
@@ -278,7 +281,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	}
 	auto armoryLoaded = assets::loadArmory(library.tree());
 	const assets::Armory *armory = armoryLoaded ? &*armoryLoaded : nullptr;
-	sim::arm(arsenal, state);
+	sim::arm(scatter, arsenal, state);
 	state.scripts.random ^= seed.value_or(0) << 8;
 	state.random = seed.value_or(0);
 	story.teammate = kTeammateName;
@@ -435,7 +438,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const std::uint32_t place = mate == state.people.end() ? 0 : sim::plantable(ground, story, state);
 		const auto usable = std::ranges::find(story.usables, place, &formats::Usable::node);
 		const std::uint32_t placeText = place != 0 && usable != story.usables.end() ? usable->text : 0;
-		if (const auto done = hud->step(state, {&arsenal, &story, mate == state.people.end() ? nullptr : &*mate, place != 0, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer, options.strikes, placeText, options.drops}); !done) {
+		if (const auto done = hud->step(state, {&arsenal, &scatter, &story, mate == state.people.end() ? nullptr : &*mate, place != 0, over, sim::throwPath(ground, state.player), range, photo, told, buttons, inverted, offer, options.strikes, placeText, options.drops}); !done) {
 			std::fprintf(stderr, "no HUD: %s\n", done.error().c_str());
 			hud.reset();
 		}
@@ -615,7 +618,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		} else {
 			sim::step(ground, *rules, state, input);
 			const std::vector<bool> living = sim::alive(state);
-			sim::step(ground, *rules, arsenal, state, input);
+			sim::step(ground, *rules, scatter, arsenal, state, input);
 			const auto teammate = std::ranges::find(state.people, story.teammate, &sim::Person::name);
 			sim::count(state, living, story.teammate != 0 && teammate != state.people.end() ? static_cast<std::uint32_t>(teammate - state.people.begin()) : sim::kNobody);
 			sim::act(ground, story, state, input);
@@ -1097,7 +1100,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 						if (const auto arms = library.arms(*levelFile)) {
 							arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters));
 							arsenal.falls = apps::falls(library);
-							sim::rearm(arsenal, state);
+							sim::rearm(scatter, arsenal, state);
 						}
 					}
 					sim::leaveDrop(state);

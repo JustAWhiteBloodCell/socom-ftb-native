@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <map>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -70,6 +72,28 @@ struct Arsenal {
 // From 0 to 1, without 1.
 [[nodiscard]] float chance(std::uint64_t &random);
 
+// What opens the player's cone in a step, each from 0 to 1: how fast they move, how far the stick turns them (or a turn
+// as fast, of the other stick or the lock), and through a scope a measure of FTB2's own.
+struct Unsteady {
+	float moving = 0, turning = 0;
+	std::optional<float> scoped{};
+};
+
+// How a game's shots scatter, and how what the player does opens and closes the cone that is a gun's (Gun::cone, which
+// is all the state it keeps). Each game has its own (sim/combat_scatter.h), which its profile hands over beside its Rules.
+class Scatter {
+public:
+	virtual ~Scatter() = default;
+	// The cone of a weapon at rest in a stance.
+	[[nodiscard]] virtual float rest(const formats::Firearm &weapon, Stance stance) const = 0;
+	// One step of the cone.
+	virtual void follow(const formats::Firearm &weapon, Stance stance, const Unsteady &how, Gun &gun) const = 0;
+	// What a shot does to it, after the shot.
+	virtual void kick(const formats::Firearm &weapon, Stance stance, Gun &gun) const = 0;
+	// How far from where it is aimed a shot goes: tangents of the angles to the right and up.
+	[[nodiscard]] virtual std::array<float, 2> aside(const formats::Firearm &weapon, Stance stance, const Gun &gun, std::uint64_t &random) const = 0;
+};
+
 // What one thing of the player's is to a mission. What is nothing is carried for no use yet: what is fired at a distance and goes off.
 enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher, Mine };
 [[nodiscard]] Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition);
@@ -122,13 +146,13 @@ void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint6
 [[nodiscard]] bool hostile(const Arsenal &arsenal, const Person &person);
 
 // Gives the player of a state that begins full magazines, and everyone there their parts and armour.
-void arm(const Arsenal &arsenal, State &state);
+void arm(const Scatter &scatter, const Arsenal &arsenal, State &state);
 // Gives the player what a new arsenal has, with full loads, from a supply drop: the body stays as it is, and the first weapon is in the hands.
 // docs/re/ui-missions.md
-void rearm(const Arsenal &arsenal, State &state);
+void rearm(const Scatter &scatter, const Arsenal &arsenal, State &state);
 
 // Goes on by one step: the player's weapon, and what it hits. After the step that moves the player.
-void step(const Ground &ground, const Rules &rules, const Arsenal &arsenal, State &state, const Input &input);
+void step(const Ground &ground, const Rules &rules, const Scatter &scatter, const Arsenal &arsenal, State &state, const Input &input);
 
 // Takes points off one part of someone.
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points);

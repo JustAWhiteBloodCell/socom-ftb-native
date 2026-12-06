@@ -161,7 +161,7 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	player.yaw -= 2 * rules::kHalfTurn * std::floor(player.yaw / (2 * rules::kHalfTurn));
 }
 
-void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
+void shoot(const Ground &ground, const Scatter &scatter, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
 	const Vector eye = eyeOf(player, eyeHeight(player));
@@ -174,12 +174,11 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 		way = length(to) > 1e-3f ? scaled(to, 1 / length(to)) : facing;
 	}
 
-	// Anywhere in the cone, nearer its middle more often.
-	const float off = std::tan(chance(state.random) * player.gun.cone / 2 * kDegree), turn = chance(state.random) * 2 * rules::kHalfTurn;
+	const std::array<float, 2> aside = scatter.aside(weapon, player.stance, player.gun, state.random);
 	Vector right = cross(way, {0, 1, 0});
 	right = length(right) > 1e-3f ? scaled(right, 1 / length(right)) : Vector{1, 0, 0};
 	const Vector up = cross(right, way);
-	way = plus(plus(way, right, off * std::cos(turn)), up, off * std::sin(turn));
+	way = plus(plus(way, right, aside[0]), up, aside[1]);
 	way = scaled(way, 1 / length(way));
 
 	if (const Arsenal::Grenade &round = arsenal.rounds[player.second ? 1 : 0]; round.speed > 0) {
@@ -208,9 +207,8 @@ void shoot(const Ground &ground, const Arsenal &arsenal, State &state) {
 		state.shots.push_back({from, hit, met.who, kThePlayer});
 	}
 
+	scatter.kick(weapon, player.stance, player.gun);
 	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
-	player.gun.cone = std::max(player.gun.cone, std::min(player.gun.cone + cone.kick * cone.kick, cone.most));
-	player.gun.settle = weapon.settle;
 	if (zoomed(player)) {
 		player.climbing += (cone.climb + cone.climbMore * chance(state.random)) * kDegree;
 	}
@@ -293,8 +291,8 @@ float asStick(const Rules &r, Stance stance, float rate) {
 	return high;
 }
 
-// How much of what opens the cone is going on, 0 to 1.
-float unsteadiness(const Rules &r, const Player &player, const Input &input) {
+// What opens the cone in this step.
+Unsteady unsteadiness(const Rules &r, const Player &player, const Input &input) {
 	const Input moving = going(player, input);
 	const float x = deflection(moving.stickX), y = deflection(moving.stickY);
 	const float speed = std::min(std::hypot(sideways(input) ? x : 0, y), 1.0f) * (input.lock ? rules::kLocked : 1);
@@ -303,27 +301,12 @@ float unsteadiness(const Rules &r, const Player &player, const Input &input) {
 		// The nearer things are brought, the less.
 		const float still = input.lock ? rules::kSteadyAim : 1;
 		const float aside = input.twoSticks ? asStick(r, player.stance, lookOf(input.lookX) * player.nearer / rules::kScopeTurn / rules::kStep) : std::abs(deflection(input.stickX));
-		return (aside * still / player.nearer - rules::kScopeSteady) / (1 - rules::kScopeSteady);
+		return {speed, turn, (aside * still / player.nearer - rules::kScopeSteady) / (1 - rules::kScopeSteady)};
 	}
 	// The lock's turning opens it as the stick's would, and the stick does not turn then.
-	const float turning = ((player.lockedOn != kNobody ? asStick(r, player.stance, player.lockRate) : turn) - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
-	return std::max(speed, turning);
+	return {speed, player.lockedOn != kNobody ? asStick(r, player.stance, player.lockRate) : turn, std::nullopt};
 }
 
-void steady(const Rules &r, const formats::Firearm &weapon, Player &player, const Input &input) {
-	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
-	Gun &gun = player.gun;
-	if (const float off = unsteadiness(r, player, input); off > 0) {
-		const float most = rules::kRestingCone * cone.most;
-		gun.cone = std::max(gun.cone, std::min(gun.cone + rules::kConeGrowth * off * rules::kStep, most));
-		gun.settle = weapon.settle;
-	} else if (gun.settle > 0) {
-		gun.settle = std::max(gun.settle - rules::kStep, 0.0f);
-	} else {
-		gun.cone -= cone.recovery * rules::kStep;
-	}
-	gun.cone = std::max(gun.cone, rules::kRestingCone * cone.base);
-}
 
 template <typename Someone>
 void hurtBody(const Arsenal::Body &body, Someone &person, std::size_t part, float points) {
@@ -1076,7 +1059,7 @@ bool hostile(const Arsenal &arsenal, const Person &person) {
 	return body != arsenal.bodies.end() && body->second.hostile && (person.side & kFriend) == 0;
 }
 
-void arm(const Arsenal &arsenal, State &state) {
+void arm(const Scatter &scatter, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const auto loaded = [&](const std::optional<formats::Firearm> &weapon) {
 		Gun gun;
@@ -1084,7 +1067,7 @@ void arm(const Arsenal &arsenal, State &state) {
 			gun.rounds = weapon->rounds;
 			gun.mode = firstMode(weapon->modes);
 			gun.reserve = static_cast<std::uint16_t>(std::clamp(weapon->magazines * weapon->rounds - weapon->rounds, 0, 0xFFFF));
-			gun.cone = rules::kRestingCone * weapon->cones[of(player.stance)].base;
+			gun.cone = scatter.rest(*weapon, player.stance);
 		}
 		return gun;
 	};
@@ -1104,14 +1087,14 @@ void arm(const Arsenal &arsenal, State &state) {
 	}
 }
 
-void rearm(const Arsenal &arsenal, State &state) {
+void rearm(const Scatter &scatter, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const auto parts = player.parts, armour = player.armour;
 	std::vector<std::pair<std::array<float, kParts>, std::array<float, kParts>>> others;
 	for (const Person &person : state.people) {
 		others.emplace_back(person.parts, person.armour);
 	}
-	arm(arsenal, state);
+	arm(scatter, arsenal, state);
 	player.parts = parts;
 	player.armour = armour;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
@@ -1158,7 +1141,7 @@ float throwSpeed(float held) {
 	return a.speed + (b.speed - a.speed) * std::clamp((held - a.held) / (b.held - a.held), 0.0f, 1.0f);
 }
 
-void step(const Ground &ground, const Rules &r, const Arsenal &arsenal, State &state, const Input &raw) {
+void step(const Ground &ground, const Rules &r, const Scatter &scatter, const Arsenal &arsenal, State &state, const Input &raw) {
 	state.shots.clear();
 	state.blasts.clear();
 	for (const Fired &one : state.fired) {
@@ -1200,7 +1183,7 @@ void step(const Ground &ground, const Rules &r, const Arsenal &arsenal, State &s
 	gun.wait = std::max(gun.wait - rules::kStep, 0.0f);
 	gun.ready = std::max(gun.ready - rules::kStep, 0.0f);
 	gun.reload = std::max(gun.reload - rules::kStep, 0.0f);
-	steady(r, weapon, player, input);
+	scatter.follow(weapon, player.stance, unsteadiness(r, player, input), gun);
 
 	// Once for each time that it is held.
 	const float held = input.reload ? std::min(gun.reloadHeld + rules::kStep, rules::kReloadHeld) : 0;
@@ -1266,7 +1249,7 @@ void step(const Ground &ground, const Rules &r, const Arsenal &arsenal, State &s
 		return;
 	}
 	if (gun.rounds > 0) {
-		shoot(ground, arsenal, state);
+		shoot(ground, scatter, arsenal, state);
 		--gun.rounds;
 		gun.burst = gun.burst == kEndless ? gun.burst : static_cast<std::uint8_t>(gun.burst - 1);
 		gun.wait = harmless(arsenal, player) ? rules::kPump : weapon.interval;

@@ -9,12 +9,15 @@
 #include "formats/ai_grid.h"
 #include "sim/ai.h"
 #include "sim/ai_doors.h"
+#include "sim/combat_scatter.h"
 #include "sim/ai_way.h"
 #include "sim/rules.h"
 #include "sim/save.h"
 
 using namespace socom;
 using namespace socom::sim;
+
+const ConeScatter kScatter;
 
 namespace {
 
@@ -65,7 +68,7 @@ Person someone(float x, float z, float degrees, std::uint32_t type = kGuard) {
 State scene(const Ground &ground, std::vector<Person> people) {
 	State state = start(ground, {0, 1, 0}, 0);
 	state.people = std::move(people);
-	arm(makeArsenal(), state);
+	arm(kScatter, makeArsenal(), state);
 	return state;
 }
 
@@ -906,7 +909,7 @@ void testMate() {
 		others.insert(others.begin(), mate);
 		State state = start(open, {0, 1, 0}, 0);
 		state.people = std::move(others);
-		arm(arsenal, state);
+		arm(kScatter, arsenal, state);
 		return state;
 	};
 	float fastest = 0;
