@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <random>
 #include <sstream>
 
@@ -184,15 +185,22 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 	}
 	// Who rests on the edge of something with their feet beside it, in the air: a body is a sphere, and one that rests on the edge of a desk
 	// or a log has its middle, and its feet, over the floor beside it (O38). Where it touches is so far aside that its way to it, from the
-	// middle, leans more than about 25 degrees. A second's look, as a fall goes by in less.
+	// middle, leans more than about 25 degrees. Told of who so stands still for a second: one who walks over a ridge rests on its top
+	// edge as they pass, and a fall goes by in less.
 	if (state.tick % 60 == 0) {
+		std::map<std::uint32_t, sim::Vector> onEdge;
 		const auto inAir = [&](std::uint32_t who, const sim::Vector &feet, const std::string &name) {
 			constexpr float kLeans = 0.9f;
 			if (inAir_.contains(who)) {
 				return;
 			}
 			const auto rest = ground_->support(feet[0], feet[2], feet[1] + 0.5f);
-			if (rest && !rest->face && rest->normal[1] < kLeans && std::abs(feet[1] - rest->feet) < 1) {
+			if (!rest || rest->face || rest->normal[1] >= kLeans || std::abs(feet[1] - rest->feet) >= 1) {
+				return;
+			}
+			onEdge[who] = feet;
+			const auto before = onEdge_.find(who);
+			if (before != onEdge_.end() && std::hypot(feet[0] - before->second[0], feet[2] - before->second[2]) < 1) {
 				inAir_.insert(who);
 				const float aside = sim::rules::kBody * std::sqrt(std::max(0.0f, 1 - rest->normal[1] * rest->normal[1]));
 				char what[64];
@@ -208,6 +216,7 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 				inAir(static_cast<std::uint32_t>(i), state.people[i].position, state.people[i].name == mate_ && mate_ != 0 ? "the teammate" : "person " + std::to_string(i));
 			}
 		}
+		onEdge_ = std::move(onEdge);
 	}
 	// The teammate who does not come, far from the player, for twenty seconds.
 	const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);

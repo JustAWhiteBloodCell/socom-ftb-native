@@ -80,16 +80,23 @@ void testInAir() {
 	beside.position = {96, 5 + std::sqrt(20.0f) - 6, 0};  // as a body of radius 6 rests on the edge, 4 from it
 	state.people = {on};
 	fuzz::Watch quiet(ground, std::nullopt, 7);
+	(void)quiet.look(state);
+	state.tick = 660;
 	check(quiet.look(state).empty(), "on the desk and on the floor is quiet");
+	state.tick = 600;
 	state.people.push_back(beside);
 	fuzz::Watch watch(ground, std::nullopt, 7);
+	check(watch.look(state).empty(), "not at the first look: one who walks over a ridge rests on its top as they pass");
+	state.tick = 660;
 	const auto said = watch.look(state);
 	check(said.size() == 1 && said.front().find("person 1 rests on an edge 4.0 beside") != std::string::npos, "beside the desk, in the air: " + (said.empty() ? std::string("nothing") : said.front()));
-	state.tick = 660;
+	state.tick = 720;
 	check(watch.look(state).empty(), "told once");
 	state.people = {on};
 	state.people.front().position = beside.position;
 	fuzz::Watch mate(ground, std::nullopt, 7);
+	(void)mate.look(state);
+	state.tick = 780;
 	const auto told = mate.look(state);
 	check(!told.empty() && told.front().find("the teammate rests") != std::string::npos, "the teammate is named");
 }
