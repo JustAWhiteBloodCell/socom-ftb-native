@@ -236,7 +236,7 @@ void Library::addModel(Asset &asset, std::uint32_t hash, std::span<const std::st
 			for (const formats::ModelMesh &there : **found) {
 				const auto size = sizes.find(there.mesh);
 				const auto object = size == sizes.end() ? std::span<const std::byte>{} : std::span<const std::byte>(data).subspan(there.mesh, size->second);
-				const auto mesh = formats::parseMesh(object);
+				const auto mesh = game_.readers.mesh->read(object);
 				const auto skeleton = mesh && !carried ? formats::findSkeleton(data, *parts, there.mesh) : std::optional<formats::Skeleton>{};
 				if (!mesh || !skeleton) {
 					++asset.refused[!mesh ? mesh.error().message : skeleton.error().message];
@@ -1186,7 +1186,7 @@ std::expected<Asset, Error> Library::load(const std::string &file, std::size_t i
 	}
 	const auto add = [&](std::size_t offset, const formats::Placement *placement) {
 		const auto object = std::span<const std::byte>(*data).subspan(offset, sizes.at(offset));
-		auto mesh = formats::parseMesh(object);
+		auto mesh = game_.readers.mesh->read(object);
 		if (mesh) {
 			for (const formats::Part &part : *parts) {
 				formats::applyScrolls(*mesh, part.scrolls);

@@ -6,6 +6,7 @@
 #include <string>
 
 #include "formats/mesh.h"
+#include "formats/mesh_140.h"
 #include "formats/parts.h"
 
 using namespace socom::formats;
@@ -109,6 +110,17 @@ void testMesh() {
 	check(a.vertices == up(listsStart(twoLists()) + 64 + 12) && b.vertices == a.vertices + 36, "lists are packed");
 	check(position(bytes, a, 2) == std::array{24.0f, 28.0f, 32.0f}, "position");
 	check(position(bytes, b, 1) == std::array{36.0f + 36, 36.0f + 40, 36.0f + 44}, "position in the second list");
+
+	// FTB2's reader is the parser: the same lists, and the same refusals, by its layout's name.
+	const Mesh140 reader;
+	const MeshReader &asked = reader;
+	const auto read = asked.read(bytes);
+	check(asked.layout() == "mesh-140" && read && read->lists.size() == mesh->lists.size() && read->firstGroup == mesh->firstGroup &&
+			  read->lists[1].vertices == b.vertices && read->materials.size() == mesh->materials.size(),
+		  "Mesh140 reads as parseMesh");
+	const auto cut = asked.read(std::span(bytes).first(bytes.size() / 2));
+	const auto cutParsed = parseMesh(std::span(bytes).first(bytes.size() / 2));
+	check(!cut && !cutParsed && cut.error().message == cutParsed.error().message, "Mesh140 refuses as parseMesh");
 
 	const auto both = parseMesh(makeMesh({{list(kPlain, {kAddress0, 0x04000002}), list(kPlain, {kAddress0, 0x04000001})}, 2, 0, 36}));
 	check(both && both->lists[1].vertices == both->lists[0].vertices + 24, "a zero address does not restart");

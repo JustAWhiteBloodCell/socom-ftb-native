@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "assets/game.h"
+#include "formats/mesh_140.h"
 #include "game/identify.h"
 
 // What differs between games, behind one class for each (docs/design/games.md). A profile is made when a disc is
@@ -28,7 +29,8 @@ public:
 	[[nodiscard]] const assets::Game &assets() const override { return assets_; }
 
 private:
-	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"}};
+	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
+						 .readers = {.mesh = std::make_shared<const formats::Mesh140>()}};
 };
 
 [[nodiscard]] std::unique_ptr<const Profile> profileFor(Title title);

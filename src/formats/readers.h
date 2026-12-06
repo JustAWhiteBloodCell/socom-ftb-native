@@ -1,0 +1,15 @@
+#pragma once
+
+#include <memory>
+
+#include "formats/mesh.h"
+
+// The readers of one game's formats, which its profile hands over (docs/design/games.md). A format that is the
+// same on every disc known is a plain function and has no reader here.
+namespace socom::formats {
+
+struct Readers {
+	std::shared_ptr<const MeshReader> mesh;  // not null
+};
+
+}  // namespace socom::formats

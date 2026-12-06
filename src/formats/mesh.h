@@ -5,6 +5,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "formats/parts.h"
@@ -64,6 +65,16 @@ void applyScrolls(Mesh &mesh, std::span<const Scroll> scrolls);
 
 // Parses one object of the first table. Vertices of every list are inside the object.
 [[nodiscard]] std::expected<Mesh, Error> parseMesh(std::span<const std::byte> object);
+
+// What every layout of meshes gives; a game's profile picks the layout (docs/design/games.md). Keeps nothing.
+class MeshReader {
+public:
+	virtual ~MeshReader() = default;
+	// One object of the first table. Bytes that are not of this layout are an error that names it.
+	[[nodiscard]] virtual std::expected<Mesh, Error> read(std::span<const std::byte> object) const = 0;
+	// Such as "mesh-140", for messages and cache keys.
+	[[nodiscard]] virtual std::string_view layout() const = 0;
+};
 
 // index must be below list.count, and object the one the list was parsed from.
 [[nodiscard]] std::array<float, 3> position(std::span<const std::byte> object, const DrawList &list, std::size_t index);

@@ -1,6 +1,6 @@
 # Several games
 
-Status: design; steps 1 and 2 of section 8 are built (`src/game`, `assets::Game`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
+Status: design; steps 1 to 3 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
 by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 
@@ -60,10 +60,8 @@ what the format means. The implementation is about where the bytes are.
 
     // src/formats/readers.h: what a profile hands over
     struct Readers {
-        const MeshReader &mesh;
-        const LevelReader &level;
-        const MissionReader &missions;
-        // ... one for each format that differs between games
+        std::shared_ptr<const MeshReader> mesh;
+        // ... one for each format that differs between games: level, missions
     };
 
 Rules for readers:
@@ -80,8 +78,9 @@ Rules for readers:
 - **The pieces inside are shared.** Two layouts that differ in one block share the rest: helpers that read the
   common part (the box at 0C, the list at 80 of meshes) are plain functions in the format's own `.cpp`, used by both
   classes. Inheritance between layouts (`Mesh180 : Mesh140`) is not used: a change to one must not change the other.
-- **Readers have no state.** `read` is `const` and keeps nothing, so one instance in the profile is enough and two
-  threads may use it.
+- **Readers have no state.** `read` is `const` and keeps nothing, so one instance is enough and two threads may use
+  it. `Readers` shares them (`shared_ptr` to const), so a library that is handed them does not depend on how long
+  the profile lives.
 - **Hostile input as always.** Each layout has its own tests with synthetic fixtures, truncated and corrupt ones
   included (rule 5), and its own checker, or checker mode, in `tools/re/` (`check_meshes.py ftb1`).
 
@@ -211,8 +210,10 @@ the existing `disc_*` counts and tests before and after.
 2. **File layout.** `Library::missionFiles`'s names (`SP.ZDB`, `VCOMMON_`, `GLOBAL.ZDB`) move into `assets::Layout`.
    The library is given that when it is made. `Ftb2` supplies today's values.
 3. **The first interface: meshes.** Add `MeshReader` and `Mesh140`, which calls today's `parseMesh` unchanged.
-   `Library` and `convert` take a `formats::Readers`. The tests of `parseMesh` stay, and a test shows that `Mesh140`
-   gives the same result.
+   `Library` takes a `formats::Readers` in its `assets::Game`. `convert` needs none: it takes parsed meshes, and
+   reads vertices by their draw lists, which every layout fills alike. The tests of `parseMesh` stay, and a test
+   shows that `Mesh140` gives the same result. The checkers of the disc (`disc_meshes`, `vertex_decode`) keep
+   calling `parseMesh`, as they check FTB2's layout itself.
 4. **Levels**, then each format that FTB1 shows to differ, one per commit, in the same way. Formats that are the
    same on both discs stay plain functions.
 5. **Script commands.** Today's numbers become `script::Command` names, and FTB2's table maps them. The runner, the

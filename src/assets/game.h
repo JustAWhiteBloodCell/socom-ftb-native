@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "formats/readers.h"
+
 // What the library needs to know of the game it reads, handed to it by the game's profile (docs/design/games.md).
 namespace socom::assets {
 
@@ -16,6 +18,7 @@ struct Layout {
 
 struct Game {
 	Layout files;
+	formats::Readers readers;  // all of them set
 };
 
 }  // namespace socom::assets
