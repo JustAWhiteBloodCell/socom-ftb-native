@@ -278,7 +278,11 @@ void testViews() {
 		// Claymores, also chosen by square, keep the usual one.
 		launching.facts.launching = false;
 		const auto usual = Hud::pieces(launching);
-		check(std::ranges::none_of(usual, [](const auto &one) { return one.what == hud::Hud::Piece::What::Launcher; }), "Claymores' reticle is the usual one");
+		check(std::ranges::none_of(usual, [](const auto &one) { return one.what == hud::Hud::Piece::What::Launcher; }) && std::ranges::any_of(usual, [](const auto &one) { return one.what == hud::Hud::Piece::What::Dot; }), "the square's slot alone gives no launcher's reticle");
+		// Claymores have none.
+		launching.facts.aimed = false;
+		const auto none = Hud::pieces(launching);
+		check(std::ranges::none_of(none, [](const auto &one) { return one.what == hud::Hud::Piece::What::Dot || one.what == hud::Hud::Piece::What::Up || one.what == hud::Hud::Piece::What::Launcher; }), "no reticle for what is not aimed");
 	}
 	facts.view = hud::View::Sight;
 	facts.zoom = 1.5f;

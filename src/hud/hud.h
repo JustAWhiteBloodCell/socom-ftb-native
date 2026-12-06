@@ -73,6 +73,7 @@ struct Facts {
 	std::array<Item, 6> items;
 	int inHands = 0;     // which of them
 	bool launching = false;  // what is in the hands launches rockets: it has a reticle of its own
+	bool aimed = true;       // what is in the hands is aimed: without, there is no reticle
 	float zoom = 1;      // how many times, of the binoculars or a scope
 	std::string range;   // to what is in the middle of them
 	bool photo = false;  // whether one can be taken

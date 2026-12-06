@@ -463,6 +463,10 @@ std::vector<Hud::Piece> Hud::pieces(const State &state) {
 		out.push_back({What::Launcher, {}, {}, 0, std::array<std::uint8_t, 4>{0xE0, 0xE0, 0xE0, 255}, kLarger});
 		return out;
 	}
+	// docs/re/weapons.md: a Claymore in the hands has none.
+	if (!f.aimed) {
+		return out;
+	}
 	out.push_back({What::Dot, {}, {}, 0, {}});
 	out.push_back({What::Up, {0, s}, {}, 0, ticks});
 	out.push_back({What::Down, {0, -s}, {}, 0, ticks});

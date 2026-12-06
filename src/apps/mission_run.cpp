@@ -652,9 +652,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			}
 		}
 		if (const auto mine = things.find(kMine); mine != things.end()) {
-			// Which way the model's front is was not seen: it is taken to look along -z, as a character does.
+			// docs/re/weapons.md: its lettered front faces where the player looked. The model's front is along +z, so it is turned the other way from a character.
 			for (const sim::Mine &one : state.mines) {
-				out.push_back({kMine, {assets::palette(*mine->second, {}, std::vector<convert::Matrix>(mine->second->pieces.size(), apps::turned(one.yaw))), one.at, apps::Character::Posed{}.reach}});
+				out.push_back({kMine, {assets::palette(*mine->second, {}, std::vector<convert::Matrix>(mine->second->pieces.size(), apps::turned(one.yaw + sim::rules::kHalfTurn))), one.at, apps::Character::Posed{}.reach}});
 			}
 		}
 		return out;

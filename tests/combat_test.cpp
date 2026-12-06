@@ -1621,6 +1621,7 @@ void testMines() {
 	arsenal.mines = 2;
 	State state = scene(ground, arsenal, 900);
 	state.people.clear();
+	state.player.stance = Stance::Standing;
 	check(state.player.mines == 2, "carried");
 	// Laying is an act, which sim::act counts down.
 	const Story story;
@@ -1641,6 +1642,7 @@ void testMines() {
 	const Vector feet = state.player.position;
 	both(press(), 1);
 	check(state.player.acting == Act::Mine && state.mines.empty(), "a press kneels");
+	check(eyeHeight(state.player) == eyeHeight(Stance::Crouching), "and the view goes down");
 	check(load(save(state, {}), {}) == state, "saved while laying");
 	both({}, static_cast<int>(rules::kLaying / rules::kStep) - 3);
 	check(state.mines.empty(), "nothing yet");
@@ -1648,8 +1650,10 @@ void testMines() {
 	check(state.mines.size() == 1 && state.mines[0].at == feet && state.mines[0].yaw == 0.5f && state.player.mines == 1 && state.player.acting == Act::None, "one at the feet, facing where they looked");
 	check(load(save(state, {}), {}) == state, "saved");
 	both(press(), 1);
-	both({}, static_cast<int>((rules::kLaying + rules::kSwap) / rules::kStep) + 2);
-	check(state.mines.size() == 2 && state.player.mines == 0 && state.player.hands == Hands::First, "after the last the weapon again");
+	both({}, static_cast<int>(rules::kLaying / rules::kStep) + 2);
+	check(state.mines.size() == 2 && state.player.mines == 0 && state.player.hands == Hands::Mine, "after the last still in the hands");
+	both(press(), 1);
+	check(state.player.acting == Act::None, "and none to lay");
 	both({}, 600);
 	check(state.mines.size() == 2 && state.blasts.empty(), "nothing sets them off");
 	formats::Firearm claymore = rifle();

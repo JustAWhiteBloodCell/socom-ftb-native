@@ -220,7 +220,13 @@ float turnRate(Stance stance, float deflection, float forward) {
 
 float eyeHeight(Stance stance) { return rules::kEyeHeights[of(stance)]; }
 
-float eyeHeight(const Player &player) { return eyeHeight(player.change > 0 ? player.next : player.stance); }
+float eyeHeight(const Player &player) {
+	// docs/re/weapons.md: laying a Claymore kneels, and the view goes down as for crouching.
+	if (player.acting == Act::Mine) {
+		return eyeHeight(Stance::Crouching);
+	}
+	return eyeHeight(player.change > 0 ? player.next : player.stance);
+}
 
 float cameraHeight(const Player &player) {
 	if (player.change > 0 || player.stance != Stance::Crouching) {

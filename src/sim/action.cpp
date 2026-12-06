@@ -288,11 +288,7 @@ void finish(const Story &story, State &state) {
 			state.mines.push_back({player.position, player.yaw});
 			--player.mines;
 		}
-		// After the last the weapon again, as after a launcher's last.
-		if (player.mines == 0 && player.hands == Hands::Mine) {
-			player.hands = player.second ? Hands::Second : Hands::First;
-			player.swap = rules::kSwap;
-		}
+		// docs/re/weapons.md: after the last it stays in the hands, none left, until something else is chosen.
 		break;
 	}
 	case Act::None: break;

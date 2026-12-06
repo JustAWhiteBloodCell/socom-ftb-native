@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "formats/hud_scene.h"
+#include "formats/mesh.h"
 #include "formats/names.h"
 #include "sim/rules.h"
 
@@ -363,6 +364,12 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		// The wheel's slots: Claymores are the square's, as a launcher is.
 		facts.inHands = player.hands == sim::Hands::Mine ? 4 : static_cast<int>(player.hands);
 		facts.launching = player.hands == sim::Hands::Launcher;
+		facts.aimed = player.hands != sim::Hands::Mine;
+		// docs/re/weapons.md: how many Claymores are left and what they are, none left too.
+		if (player.hands == sim::Hands::Mine) {
+			facts.ammunition = "x" + std::to_string(player.mines) + " " + said(seen.arsenal->mineText);
+			facts.fireMode = 0;
+		}
 	}
 	constexpr std::array<float, 4> kTimes{1, 4, 6, 8};
 	facts.view = player.binoculars ? hud::View::Scopes : sim::zoomed(player) ? hud::View::Sight : player.gun.modeHeld >= sim::rules::kModeHeld && !player.chosen ? hud::View::Wheel : hud::View::Usual;
@@ -552,14 +559,39 @@ std::expected<void, render::Error> HudView::prepare(render::Renderer &renderer) 
 	return {};
 }
 
+namespace {
+
+// Halfway between the lowest and highest of a model, in its own space.
+float middle(const assets::Asset &asset) {
+	float low = 0, high = 0;
+	bool any = false;
+	for (const assets::Piece &piece : asset.pieces) {
+		for (const formats::DrawList &list : piece.mesh.lists) {
+			for (std::size_t k = 0; k < list.count; ++k) {
+				const float y = formats::position(piece.object, list, k)[1];
+				low = any ? std::min(low, y) : y;
+				high = any ? std::max(high, y) : y;
+				any = true;
+			}
+		}
+	}
+	return (low + high) / 2;
+}
+
+}  // namespace
+
 void HudView::picture(assets::Library &library, const std::string &level, const sim::Arsenal &arsenal) {
 	library_ = &library;
 	level_ = level;
-	const std::array<std::uint32_t, 6> texts{arsenal.weapon ? arsenal.weapon->text : 0, arsenal.second ? arsenal.second->text : 0, arsenal.grenades[0].text, arsenal.grenades[1].text, arsenal.medkitText, kBinoculars};
+	const std::array<std::uint32_t, 6> texts{arsenal.weapon ? arsenal.weapon->text : 0, arsenal.second ? arsenal.second->text : 0, arsenal.grenades[0].text, arsenal.grenades[1].text, arsenal.medkitText != 0 ? arsenal.medkitText : arsenal.mineText, kBinoculars};
 	for (std::size_t i = 0; i < texts.size(); ++i) {
 		pictures_[i].clear();
 		if (auto parts = texts[i] != 0 ? library.pictured(level, texts[i]) : std::unexpected(assets::Error{})) {
 			for (assets::Library::Pictured &part : *parts) {
+				// The game draws a Claymore in the middle of its slot (pictures, docs/re/weapons.md); its model stands on its origin.
+				if (i == 4 && texts[i] == arsenal.mineText) {
+					part.place[13] -= middle(part.asset);
+				}
 				pictures_[i].push_back({std::move(part.asset), part.place, {}});
 			}
 		}
