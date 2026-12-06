@@ -55,7 +55,7 @@ other words did nothing to the damage (one-off).
 | A shot with a cone of 0 goes where the reticle is. Others go off by at most **half the cone**, and by the sideways spread nearer to the middle more often, as if the distance from it were even | confirmed for the first and the half: 168 shots each at two cones, at most 0.515 of it to the side; the evenness likely: deviation 0.22 of the cone, where 0.204 is expected |
 | The scatter starts near the player's own body, not at the eye: on the ground at 19, 66 and 105 ahead it was 0.26, 1.1 and 1.7 units | one-off |
 | The aim does not move with shots | one-off |
-| Where along the reticle's line a shot starts, and whether what stands beside the player's weapon stops it | unknown |
+| A shot starts at the body, 15.9 over the feet and 3.5 ahead standing (crouched 9.2, prone 4.0 and 4.54 ahead), and goes towards where the reticle's line meets the world, before its scatter: [gameplay-camera.md](gameplay-camera.md). Whether what stands beside the player's weapon stops it | likely; the second unknown |
 
 **Animations** (two short runs, `watch` scripts not kept, so one-off): while one stands still, reloading plays clip 128 crouching and 129 standing, changing weapons 191 crouching, and throwing 157 crouching, by the numbers of
 [animations.md](animations.md). Who goes, standing or crouching, has another clip over those of going, in a slot of its own whose weight is 0: 135 to reload, 143 to throw and 170 to change weapons, which move only the bones of the upper body

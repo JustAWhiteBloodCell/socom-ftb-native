@@ -55,4 +55,23 @@ position at 08D55360. One run each, so `likely` at most.
 | **Pitched, it moves the other way along the facing.** Looking up it comes down and forward: (right, up, back) 13.1 degrees (3.86, 15.37, 13.34), 27.9 (3.75, 11.74, 8.26), 42.6 (3.66, 8.98, 3.59), 57.4 (3.59, 7.05, -0.41), limit 59.44 (3.58, 6.85, -0.90). Looking down it rises and goes back: -14.7 (3.86, 23.54, 20.05), -29.4 (3.76, 27.13, 22.22), -44.2 (3.68, 29.88, 24.79), -59.0 (3.61, 31.78, 27.68), limit -70.56 (3.59, 32.67, 30.02). FTB2's by the same script: up 59.44 (3.61, 6.75, 9.82), down -70.56 (3.58, 32.63, -2.62) | likely, one run |
 
 In the engine the camera takes the game's points (`sim::viewOf`, `Rules::eyePoints`, FTB1's from the table above). Sight
-and shots keep FTB2's (`sim::eyeOf`): whether FTB1's start from this eye was not looked at (docs/open-items.md O42).
+and shots keep FTB2's eye (`sim::eyeOf`), which is not where either game's shots start (below; docs/open-items.md O42).
+
+## Sight and shots, both games
+
+A shot in each game, from saved states with the rifle (FTB1 `ftb1-o39-free.ppst`, FTB2 `mission-stand.ppst`), stance
+changed with triangle and the rifle raised by a first tap of cross; scratch scripts `.harness/o42start.py` (FTB1: stops
+in the routine that reads the weapon's accuracy, at 089DD610, found by gameplay-re, and reads the start at a1+104 and
+the way at a1+110), `.harness/o42f2rays.py` (FTB2: the ray written at 08E0163C, start and end, after each of 4 shots
+in each stance).
+
+| Finding | Confidence |
+|---|---|
+| **The sight** is a line from the camera's eye along its axis, 800 long in FTB1 (08DCC1E4, start and end; FTB2's was not looked for). Where it first meets the world is kept (FTB1 08DCC280, FTB2 09BCC25C): on the axis within 0.01, 64 to 185 along it in the places tried | likely: the point in both games, one place and three stances each |
+| **A shot starts at the body**, in the middle (0 to the right, not the eye's 3.96) and a little ahead, at a height by stance. From the feet, up and ahead: FTB2 standing 15.90 and 3.50, crouched 9.20 and 3.50, prone 4.00 and 4.54; FTB1 16.00 and 3.02, 9.30 and 3.22, 4.19 and 4.89 | likely: the same in every shot of a stance, both games; one place each, at rest, the view not pitched |
+| **It aims at where the sight meets the world**: FTB1's way, read before the scatter turns it, points from the start at that point within 0.001 degrees in all three stances. FTB2's ray, read after the scatter, is 0.1 to 3.2 degrees off that line, shot by shot, more standing, as its scatter is ([weapons.md](weapons.md)) | FTB1 likely, three shots; FTB2 likely, 12 shots |
+| The shot's ray is 800 long in both | likely |
+
+Not looked at: whether the start moves with the view's pitch or while going, where a shot aims when the sight meets
+nothing within 800, and what the enemies' sight is.
+
