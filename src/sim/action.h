@@ -28,6 +28,6 @@ struct Offer {
 void heal(State &state, std::size_t person);
 
 // Goes on by one step: what is begun, and goes on, by hand. After the steps that move the player and shoot, before the story's.
-void act(const Ground &ground, const Story &story, State &state, const Input &input);
+void act(const Ground &ground, const Rules &rules, const Story &story, State &state, const Input &input);
 
 }  // namespace socom::sim

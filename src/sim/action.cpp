@@ -296,7 +296,7 @@ void finish(const Story &story, State &state) {
 	state.player.acting = Act::None;
 }
 
-float takes(const Ground &ground, const Story &story, const Offer &offer) {
+float takes(const Ground &ground, const Rules &r, const Story &story, const Offer &offer) {
 	switch (offer.act) {
 	case Act::Restrain: return rules::kRestraining;
 	case Act::Strike: return rules::kStriking;
@@ -304,7 +304,7 @@ float takes(const Ground &ground, const Story &story, const Offer &offer) {
 	case Act::Heal: return rules::kHealing;
 	case Act::Charge: return rules::kPlanting;
 	case Act::Intel: return rules::kPicking;
-	case Act::Use: return forSatchel(story.usables[offer.which]) ? rules::kMatePlants : isDoor(ground, story.usables[offer.which]) ? rules::kOpening : rules::kPicking;
+	case Act::Use: return forSatchel(story.usables[offer.which]) ? rules::kMatePlants : isDoor(ground, story.usables[offer.which]) ? r.opening : rules::kPicking;
 	default: return 0;
 	}
 }
@@ -483,7 +483,7 @@ void call(const Ground &ground, const Story &story, State &state, bool held, boo
 	}
 }
 
-void act(const Ground &ground, const Story &story, State &state, const Input &raw) {
+void act(const Ground &ground, const Rules &r, const Story &story, State &state, const Input &raw) {
 	Player &player = state.player;
 	for (Charge &charge : state.charges) {
 		charge.left -= rules::kStep;
@@ -545,7 +545,7 @@ void act(const Ground &ground, const Story &story, State &state, const Input &ra
 	if (offer.act != Act::None && (offer.act != Act::Use || !forSatchel(story.usables[offer.which]) || player.satchel)) {
 		player.acting = offer.act;
 		player.actingOn = offer.which;
-		player.actingLeft = takes(ground, story, offer);
+		player.actingLeft = takes(ground, r, story, offer);
 		if (offer.act == Act::Heal) {
 			heal(state, offer.which);
 		}

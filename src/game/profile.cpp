@@ -46,6 +46,8 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 						{96, 1.0875f, 1.6580f},
 						{102, 1.3372f, 2.1842f}};
 	rules.pitchRate = 49.27f * 0.0174533f;
+	// docs/re/actions.md: a door's script starts about 0.1 s after the button is let go.
+	rules.opening = 0.1f;
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
 	// its heights over the feet there.
 	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};

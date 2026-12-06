@@ -68,6 +68,7 @@ struct World {
 	State state;
 	Arsenal arsenal;
 	Skipped skipped;
+	Rules rules = kRules;
 
 	World() { restart(); }
 	void restart() {
@@ -86,9 +87,9 @@ struct World {
 	}
 	void run(const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
-			step(ground, kRules, state, input);
-			step(ground, kRules, kScatter, arsenal, state, input);
-			act(ground, of, state, input);
+			step(ground, rules, state, input);
+			step(ground, rules, kScatter, arsenal, state, input);
+			act(ground, rules, of, state, input);
 			step(of, state, skipped);
 		}
 	}
@@ -420,6 +421,15 @@ void testUsing() {
 		check(value(d.state, 300) == 0, "it takes a while");
 		d.run({}, 15);
 		check(value(d.state, 300) == 1 && d.offer() == Offer{Act::Use, 0}, "and again");
+		// A game whose doors open sooner.
+		d.rules.opening = 0.1f;
+		check(at(-10, 0), "another game's door");
+		d.tap();
+		d.run({}, 1);
+		check(value(d.state, 300) == 0, "is not opened at once");
+		d.run({}, 6);
+		check(value(d.state, 300) == 1, "but sooner, by its rules");
+		d.rules = kRules;
 		for (const std::uint32_t no : {2u, 3u}) {
 			d.state.scripts.set(300, no);
 			check(d.offer().act == Act::None, "not when its variable is " + std::to_string(no));

@@ -201,6 +201,7 @@ inline constexpr float kRestrainReach = 25, kRestrainAngle = 75 * 0.0174533f, kR
 inline constexpr float kPickReach = 28, kPickRight = 3, kPickAside = 6.5f, kPicking = 1;  // the time is ours
 inline constexpr float kChargeReach = 26, kChargeAside = 8, kPlanting = 1, kCharge = 9.62f - kPlanting;  // ours but for how long from the press it goes off
 inline constexpr float kReachUp = 20;  // ours
+// kOpening: from the button to the door's script, Fireteam Bravo 2's (Rules::opening).
 inline constexpr float kDoorReach = 40.5f, kOpening = 0.7f;
 // A strike: how long the button is held, how long until it can be again, how far one looks, and how far those land round the place whose way the engine does not have.
 inline constexpr float kCalling = 3, kCallsAgain = 17, kCallReach = 4000, kScattered = 80;  // the last two are ours
@@ -274,6 +275,8 @@ struct Rules {
 	// By the eye's height, rising; none is nowhere nearer, as Fireteam Bravo 2's.
 	std::vector<rules::EyeNearer> eyeNearer;
 	std::array<rules::ShotStart, 3> shotStarts;
+	// How long after the button a door's script starts, in seconds (actions.md).
+	float opening;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -282,7 +285,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

@@ -85,7 +85,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::Ru
 			const auto go = [&](const sim::Input &input, int steps) {
 				for (int i = 0; i < steps; ++i) {
 					sim::step(ground, rules, state, input);
-					sim::act(ground, story, state, input);
+					sim::act(ground, rules, story, state, input);
 					sim::step(story, state, skipped, &ground);
 				}
 			};

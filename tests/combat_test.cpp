@@ -1697,7 +1697,7 @@ void testMines() {
 	const auto both = [&](const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
 			step(ground, kRules, kScatter, arsenal, state, input);
-			act(ground, story, state, input);
+			act(ground, kRules, story, state, input);
 		}
 	};
 	Input wheel;

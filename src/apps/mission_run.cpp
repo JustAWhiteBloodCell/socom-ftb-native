@@ -623,7 +623,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::step(ground, *rules, scatter, arsenal, state, input);
 			const auto teammate = std::ranges::find(state.people, story.teammate, &sim::Person::name);
 			sim::count(state, living, story.teammate != 0 && teammate != state.people.end() ? static_cast<std::uint32_t>(teammate - state.people.begin()) : sim::kNobody);
-			sim::act(ground, story, state, input);
+			sim::act(ground, *rules, story, state, input);
 			sim::openDoors(story, state);
 			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
 			sim::hide(hiding, ways, state, sim::rules::kStep);
