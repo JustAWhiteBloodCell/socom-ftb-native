@@ -73,6 +73,7 @@ FTB2's commands.
 | **WAIT_UNTIL has one word before its conditions**, always 0 (9,674 of 9,674); FTB2's has two, the first how often it looks (300, 400, 500 ...) and the second 0. So FTB1's conditions begin 8 bytes in, FTB2's 12 | confirmed static: all of FTB1's parse so, as commands that use up the WAIT_UNTIL |
 | IF, ELSEIF and WHILE are as FTB2's, conditions 8 bytes in (11,067, 2,430 and 6,206 of as many) | static, all |
 | How often FTB1 looks again in a WAIT_UNTIL was not looked at (every frame, likely) | guess |
+| **INSTATE asks state 17 where FTB2 asks 16, restrained.** FTB1's INSTATE (its 7E) asks 17 hexadecimal 123 times and 16 never. In CHILE_VILLAGE, the block that says a terrorist is secured for questioning, a secondary objective, waits on any of the enemies being in 17; three other blocks wait on the drunk and the two civilians being in it | likely: static, the uses; not watched in the game. The engine knows only FTB2's 16, so FTB1's restraint objectives are never done |
 
 The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, and the ACTN entries, whose
 layout is not FTB2's (0 of 61).
@@ -256,7 +257,7 @@ where FTB2 has 8 bytes, the callsign as text, 32 bytes at 20:
 | 50, 16 bytes | 38 | Name of a place of the mission's AIMm, or none | static, 2,060; the places below |
 | 60 to 68 | 48 to 50 | A position, 0 for those with a place | static: floats in range in 2,060 |
 | 6C | 54 | The way they look, 0 to 7, eighths of a turn from -z to the right as FTB2's | likely: in the first mission 2 for both, and both faced +x |
-| 154 | 13C | Whose side they are on: 40000020 in 1,280, 80000006 in 235, others | likely, by the values, which are FTB2's kind |
+| 154 | 13C | Whose side they are on, and their teams: one bit for each, counted by `aiteam_NN` (*Team counts*). 40000020 in 1,280, 80000006 in 235, others | sides likely, by the values, which are FTB2's kind; teams confirmed |
 | 160 on | 148 on | The same floats (0.8, 0.6, 1, 400, 60, 70) in the first two records of a mission of each | static, examples |
 
 FTB1's record is 1C bytes shorter in all, so it lacks 34 bytes after these; where was not looked at.
@@ -269,6 +270,29 @@ whose `team()` says so (`src/formats/mission_reader.*`).
 so FTB1 has no such variable and the teammate is always the second record (likely: a search of the whole image, where a compressed file
 would hide it; no team screen was looked for in the game). `Mission::Team::choices` carries it, 3 for FTB2 and 0 for FTB1, and
 `Library::teammate` takes the mate where it is 0.
+
+## Team counts
+
+The game keeps 32 script variables of its own, named `aiteam_00` to `aiteam_31` (a format string of that shape is in the game's memory,
+and the CRC-32 of each name is the hash the scripts use). Each counts the named people of the mission whose word at 154 of their MSNv
+record has bit NN; a death takes one off each team the dead was in. No script sets them, and no file of the disc has their hashes but
+the scripts' tables of symbols: the game makes them.
+
+| Finding | Confidence |
+|---|---|
+| At the start of CHILE_VILLAGE each of the 32 is the number of named with its bit, 31 of 32: team 8 is 7 (`churchpatrol` and six others), team 30, which every enemy has, 35, and so on | confirmed: `tools/harness/watch_ftb1_teams.py` (6 of 6 claims, `ftb1-second.ppst`) |
+| **Team 26 is 5 there, though no named person has bit 26.** As many as team 31 (the two of the team and the three civilians) | one-off; why is not known |
+| One enemy shot dead (the first enemy object, of team 5): team 5 goes from 2 to 1 and team 30 from 35 to 34 within half a second; no other changes | confirmed: the same script |
+| In memory each is a record of FTB2's kind ([gameplay-script.md](gameplay-script.md)), the hash then a word whose top byte is 1 and whose low 16 bits are the count. Its second byte is 2 but in teams 0 and 8 (1); what it means is not known | static, one state |
+| Whether restraining somebody takes them off was not watched | not looked at |
+| **Scripts wait on them.** 115 conditions in 13 of the 14 campaign missions read one, 90 of them whether it is 0: a group has been dealt with | static, all |
+| FTB2's scripts name three of them (teams 0, 8 and 21), in 15 files each | static, the hashes |
+
+**What the engine does wrong without them.** It does not keep them, so they read 0 from the start, and a script that waits for a team to
+be gone goes on at once. CHILE_RAIL's mission marks four objectives done with the player standing still at the start (`disc_story`, 60 s):
+the warehouse's, for one, waits on five variables being 0: teams 9, 13 and 15, and two that no script sets either, hashes E1A2A94F and
+5C68C581, which are not teams and were not named (static, traced from the objective's variable back to the WAIT; the other three
+objectives were not traced).
 
 ## Where the player begins
 
