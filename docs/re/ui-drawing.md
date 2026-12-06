@@ -30,7 +30,15 @@ of 1/20 pixel, the same textures (but for one picture of a mission) and colors w
 code sets, values of variables. The frames are found by which fit best, so that they fit says little; that all draws then fit says much.
 
 The pictures are alike (0.995 and 0.997 of correlation where nothing else is on the screen) but PPSSPP's are darker: the game draws into
-**16-bit colors (565) with dithering on** (one-off, read in two frames), and each blend is cut again. The engine does neither.
+**16-bit colors (565) with dithering on** (one-off, read in two frames), and each blend is cut again.
+
+| Finding | Confidence |
+|---|---|
+| In a picture of the game's armory (PPSSPP) every red and blue is a multiple of 8 with its top bits again below (0, 8, 16, 24, 33, 41 ... 247, 255) and every green one of 4 the same way (0, 4, 8 ... 251, 255): colors of 5, 6 and 5 bits shown in 8 | one-off, all of one picture |
+| Flat panels there have a pattern of four by four pixels, whose brighter ones in the first row are the second and fourth: as the matrix -4 0 -3 1 / 2 -2 3 -1 / -3 1 -4 0 / 3 -1 2 -2, added before the cut, does | the pattern one-off; the matrix is the PSP's SDK's usual one and was not read from the game (the only one found in its memory was all 0), so likely |
+
+**In the engine** Accurate does the same for what each draw puts out (`Settings::sixteenBit`, in both renderers' fragment shaders), so opaque draws look as the game's; blends are of 8 bits
+and not cut again, so translucent ones differ by a step or so (ours). Enhanced keeps 8 bits.
 
 ## Not drawn by movies
 

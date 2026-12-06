@@ -66,7 +66,10 @@ assets::Asset triangle(Color color) {
 }
 
 void test(const render::Device &device, const std::string &name) {
-	auto renderer = render::Renderer::create(device, render::Settings::accurate());
+	// Colors are told apart exactly, so of 8 bits (render_test has the 16).
+	render::Settings settings = render::Settings::accurate();
+	settings.sixteenBit = false;
+	auto renderer = render::Renderer::create(device, settings);
 	if (!renderer) {
 		check(false, name + renderer.error().message);
 		return;

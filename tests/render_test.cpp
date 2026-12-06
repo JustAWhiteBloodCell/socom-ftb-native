@@ -386,6 +386,35 @@ void testFrustum() {
 	check(box.low == std::array{-1.0f, -2.0f, 3.0f} && box.high == std::array{1.0f, 2.0f, 4.0f}, "a box of points");
 }
 
+// The PSP's colors of 16 bits: a flat gray, dithered by where each pixel is and cut to 5, 6 and 5 bits, shown with their top bits again below.
+void testSixteenBit(const render::Device &device, const std::string &name) {
+	auto renderer = render::Renderer::create(device, render::Settings::accurate());
+	check(renderer.has_value(), name + " sixteen bits" + (renderer ? "" : ": " + renderer.error().message));
+	if (!renderer) {
+		return;
+	}
+	constexpr std::uint8_t kGray = 102;
+	std::vector<Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	quad(vertices, indices, -1, -1, 1, 1, 0.5f, Color{kGray, kGray, kGray, 255});
+	const auto p = draw(*renderer, vertices, indices);
+	check(p.has_value(), name + " sixteen bits drawn");
+	if (!p) {
+		return;
+	}
+	constexpr std::array<int, 16> kDither{-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2};
+	bool all = true;
+	for (std::size_t y = 0; y < 8; ++y) {
+		for (std::size_t x = 0; x < 8; ++x) {
+			const int shade = std::clamp(kGray + kDither[(y % 4) * 4 + x % 4], 0, 255);
+			const int red = shade / 8, green = shade / 4;
+			const std::size_t i = 4 * ((100 + y) * p->extent.width + 200 + x);
+			all = all && p->rgba[i] == red * 8 + red / 4 && p->rgba[i + 1] == green * 4 + green / 16 && p->rgba[i + 2] == p->rgba[i];
+		}
+	}
+	check(all, name + " sixteen bits, dithered as the PSP does");
+}
+
 void testMode(const render::Device &device, const render::Settings &settings, const std::string &name) {
 	auto renderer = render::Renderer::create(device, settings);
 	check(renderer.has_value(), name + (renderer ? "" : ": " + renderer.error().message));
@@ -542,7 +571,11 @@ int main() {
 		}
 		std::printf("device: %s\n", (*device)->name().c_str());
 		check((*device)->api() == api && !(*device)->hardware(), name + "device");
-		testMode(**device, render::Settings::accurate(), name + "accurate");
+		// The rest of what is drawn is told apart in colors of 8 bits.
+		render::Settings accurate = render::Settings::accurate();
+		accurate.sixteenBit = false;
+		testMode(**device, accurate, name + "accurate");
+		testSixteenBit(**device, name + "accurate");
 		testMode(**device, render::Settings::enhanced(), name + "enhanced");
 		check(!render::Renderer::create(**device, {.scale = 0}) && !render::Renderer::create(**device, {.scale = 9}), name + "scale limits");
 	}

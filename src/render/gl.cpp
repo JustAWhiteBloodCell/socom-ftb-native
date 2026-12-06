@@ -17,7 +17,7 @@ namespace {
 
 // The same as shaders/, for what OpenGL 3.3 takes. Its depth goes from -1 to 1. Rows go upwards in its images, and so do its clip
 // coordinates, so a picture comes out with its first row the uppermost without turning anything, only seen from behind.
-constexpr const char *kHead = "#version 330 core\n", *kDiscards = "#define DISCARDS\n", *kBodies = "#define BODIES\n";
+constexpr const char *kHead = "#version 330 core\n", *kDiscards = "#define DISCARDS\n", *kBodies = "#define BODIES\n", *kSixteenBit = "#define SIXTEEN_BIT\n";
 constexpr const char *kVertexCode = R"(layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 color;
 layout(location = 2) in vec2 uv;
@@ -89,6 +89,16 @@ void main() {
 	}
 #endif
 	outColor.rgb = mix(fogColor, outColor.rgb, seen);
+#ifdef SIXTEEN_BIT
+	// As color.frag.
+	const float kDither[16] = float[16](-4.0, 0.0, -3.0, 1.0, 2.0, -2.0, 3.0, -1.0, -3.0, 1.0, -4.0, 0.0, 3.0, -1.0, 2.0, -2.0);
+	ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+	const vec3 steps = vec3(8.0, 4.0, 8.0);
+	vec3 shade = clamp(floor(outColor.rgb * 255.0 + 0.5) + kDither[at.y * 4 + at.x], 0.0, 255.0);
+	// Back to 8 bits as the PSP shows them: the top bits again below.
+	vec3 kept = floor(shade / steps);
+	outColor.rgb = (kept * steps + floor(kept / vec3(4.0, 16.0, 4.0))) / 255.0;
+#endif
 }
 )";
 
@@ -300,7 +310,7 @@ std::expected<void, Error> GlRenderer::makeProgram(Program &program, bool bodies
 	const GlFunctions &gl = device_->gl();
 	program.name = gl.CreateProgram();
 	const std::array<const char *, 3> vertex{kHead, bodies ? kBodies : "", kVertexCode};
-	const std::array<const char *, 3> fragment{kHead, leastAlpha > 0 ? kDiscards : "", kFragmentCode};
+	const std::array<const char *, 4> fragment{kHead, leastAlpha > 0 ? kDiscards : "", settings_.sixteenBit ? kSixteenBit : "", kFragmentCode};
 	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, std::span<const char *const>(vertex)}, std::pair{GL_FRAGMENT_SHADER, std::span<const char *const>(fragment)}}) {
 		const GLuint shader = gl.CreateShader(static_cast<GLenum>(kind));
 		gl.ShaderSource(shader, static_cast<GLsizei>(code.size()), code.data(), nullptr);

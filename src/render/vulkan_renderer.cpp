@@ -280,9 +280,13 @@ std::expected<void, Error> VulkanRenderer::makePipeline() {
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
 	// A shader that can discard keeps the card from dropping what is hidden before it is shaded, so there is one that cannot.
-	const VkSpecializationMapEntry entry{0, 0, sizeof(float)};
-	float least = 0;
-	const VkSpecializationInfo special{1, &entry, sizeof(least), &least};
+	struct Special {
+		float least = 0;
+		VkBool32 sixteenBit = VK_FALSE;
+	} constants{0, settings_.sixteenBit ? VK_TRUE : VK_FALSE};
+	const std::array<VkSpecializationMapEntry, 2> entries{{{0, offsetof(Special, least), sizeof(float)}, {1, offsetof(Special, sixteenBit), sizeof(VkBool32)}}};
+	float &least = constants.least;
+	const VkSpecializationInfo special{static_cast<std::uint32_t>(entries.size()), entries.data(), sizeof(constants), &constants};
 	stages[1].pSpecializationInfo = &special;
 	constexpr std::size_t kBlends = 5;
 	for (std::size_t i = 0; i < kBlends * kLeastAlpha.size() * pipelines_.size(); ++i) {

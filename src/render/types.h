@@ -26,9 +26,10 @@ struct Settings {
 	std::uint32_t samples = 1;  // multisample antialiasing: 1, 2, 4 or 8, lowered to what the device has
 	bool smoothUpscale = false;
 	bool fineDepth = false;  // 32-bit depth instead of the PSP's 16
+	bool sixteenBit = true;  // the PSP's colors of 5, 6 and 5 bits, dithered as it does, docs/re/ui-drawing.md
 
 	static Settings accurate() { return {}; }
-	static Settings enhanced() { return {.scale = 3, .samples = 4, .smoothUpscale = true, .fineDepth = true}; }
+	static Settings enhanced() { return {.scale = 3, .samples = 4, .smoothUpscale = true, .fineDepth = true, .sixteenBit = false}; }
 	bool operator==(const Settings &) const = default;
 };
 
