@@ -139,3 +139,31 @@ A BANK entry has at 8 the offset of two counts and a word, and then 12 bytes eac
 | Whether the track before fades | unknown |
 
 In the engine A is the number of enemies awake who fight the player's side, and B is 0, as its enemies either fight or have noticed nothing; the track before fades in a second, as elsewhere.
+
+## Fireteam Bravo 1
+
+FTB1 (UCUS-98615). `GLOBAL.ZDB` has one ZSND entry too, laid out otherwise. Static, `tools/re/check_sound_list.py` on the extracted disc, all claims below.
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | Number of sounds, 6,402 | confirmed |
+| 04-40 | Offsets of 16 further tables, all after the sounds' offsets | confirmed inside |
+| 44 | One offset per sound, ascending; there is no table of settings | confirmed |
+
+A sound is 48 bytes or more, and has its settings in it:
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00 | One value for each of five kinds | confirmed; the kinds below |
+| 04-0B | Bytes 0 to 7 of FTB2's settings: the near distance at 06, the far one at 08, byte 0B as FTB2's byte 7 | confirmed as laid out; the distances likely, as FTB2's (not heard) |
+| 0C | CRC-32 of its name, ascending | confirmed, 347 of the 498 names in the banks |
+| 10-13 | Bytes 8 to 11 of FTB2's settings; 11 is FTB2's byte 9: 20, or 30 to 35, for streams | confirmed as values; that they mean as FTB2's is likely |
+| 14 | Of a stream: CRC-32 of its file's name in VAGSTORE | confirmed, 3,929 of 5,247 |
+| 18 | Of 38 streams: the hash of a text; byte 0B is then 2 to 16, and 3 for all other streams. The hashes are in `AUX_STAT.ZDB`, whose LOCZ is not laid out here | confirmed as values; the text likely |
+
+Kinds, by their first word: a sound of a bank (479, 85BDE8), a stream (5,243, 85C4B0, and 4, 85C408), a choice (668, 85C8D0) and 8 sequences (85C748). So all is as FTB2's 0C bytes further on but
+the name and settings: a choice has at 30 and 34 the begin and end of a list of offsets of sounds, all in the table, and at 40 and 44 as many weights that add up to 1. A sequence has two steps of 12 bytes at 40,
+each the offset of a sound or 0 and a time in seconds: four are 16 s of silence and a sound, four a sound and 30 s. There are no voices of three. The table at 8 holds the sounds of banks by their places as
+in FTB2, for 51 banks: 2,439 sounds, 1,978 of them with a name of a bank. FTB1's archives of speech (`VAGS_*.ZAR`) are 4,096 bytes and hold nothing; VAGSTORE has 5,320 files.
+
+In the engine FTB1's list is refused as a kind that is not known, so a mission of it has no streams, choices or sequences (`disc_sounds`: 0 of its 5,320 files listed).

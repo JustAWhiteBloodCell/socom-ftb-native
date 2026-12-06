@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check every claim marked confirmed in docs/re/sound-list.md. Takes the directory of an extracted disc (FTB2)."""
+"""Check every claim marked confirmed in docs/re/sound-list.md. Takes the directory of an extracted disc, FTB2 or FTB1
+(whose list has its offsets at 44 and the settings in each sound)."""
 import collections
 import pathlib
 import struct
@@ -45,6 +46,47 @@ def bank_names(path):
             yield name
 
 
+def first_disc(data, sounds, claim):
+    """FTB1: a sound has its settings in it, and the list its offsets at 44."""
+    count, = struct.unpack_from("<I", data, 0)
+    word = lambda at: struct.unpack_from("<I", data, at)[0]
+    claim(count == 6402, "FTB1: 6,402 sounds")
+    claim(all(0x44 + 4 * count < word(at) < len(data) for at in range(4, 0x44, 4)), "FTB1: 16 tables inside, after the sounds' offsets")
+    at = struct.unpack_from(f"<{count}I", data, 0x44)
+    claim(at[0] == 0x44 + 4 * count + 4 and all(a + 48 <= b for a, b in zip(at, at[1:])), "FTB1: offsets ascend, 48 bytes apart or more, and begin after the table")
+    claim(all(word(a + 12) < word(b + 12) for a, b in zip(at, at[1:])), "FTB1: hashes at C ascend")
+    kinds = collections.Counter(word(a) for a in at)
+    by = {n: k for k, n in kinds.items()}
+    claim(sorted(kinds.values()) == [4, 8, 479, 668, 5243], "FTB1: five kinds")
+    bank, streams, choice, steps = by[479], {by[5243], by[4]}, by[668], by[8]
+    names = {zlib.crc32(n) for p in sorted(sounds.glob("*.[bB][nN][kK]")) for n in bank_names(p)}
+    known = [a for a in at if word(a + 12) in names]
+    claim(len(names) == 498 and len(known) == 347 and {word(a) for a in known} == {bank}, "FTB1: 347 of 498 names of banks are sounds, all of one kind")
+    files = {zlib.crc32(file) for file, _ in archive(sounds / "VAGSTORE.ZAR")}
+    used = [word(a + 0x14) for a in at if word(a) in streams]
+    claim(all(word(a + 0x14) == word(a + 0x18) == 0 for a in at if word(a) not in streams), "FTB1: only streams have a file at 14 and a text at 18")
+    claim(len(files) == 5320 and sum(h in files for h in used) == 3929, f"FTB1: {sum(h in files for h in used)} of {len(used)} streams name a file of VAGSTORE")
+    listed = set(at)
+    fine = 0
+    for a in (a for a in at if word(a) == choice):
+        begin, end, weights, last = word(a + 0x30), word(a + 0x34), word(a + 0x40), word(a + 0x44)
+        total = sum(struct.unpack_from(f"<{(last - weights) // 4}f", data, weights)) if last > weights else 0
+        fine += begin < end and all(word(k) in listed for k in range(begin, end, 4)) and last - weights == end - begin and abs(total - 1) < 1e-4
+    claim(fine == 668, "FTB1: every choice lists sounds of the list at 30 and 34, and as many weights at 40 and 44 that add up to 1")
+    timed = [[struct.unpack_from("<If", data, a + 0x40 + 12 * k) for k in range(2)] for a in at if word(a) == steps]
+    claim(all(all((s == 0 or s in listed) and 0 <= t <= 600 for s, t in pair) for pair in timed) and
+          sorted(sorted(t for _, t in pair) for pair in timed) == [[0, 16]] * 4 + [[0, 30]] * 4, "FTB1: sequences, two steps of 12 bytes at 40: a sound or 0, and seconds")
+    said = [a for a in at if word(a) in streams and word(a + 0x18)]
+    claim(len(said) == 38 and {data[a + 0x0B] for a in at if word(a) in streams and not word(a + 0x18)} == {3} and min(data[a + 0x0B] for a in said) >= 2,
+          "FTB1: 38 streams have a text at 18; byte B is 3 for other streams")
+    claim({data[a + 0x11] for a in at if word(a) in streams} == {0x20, 0x30, 0x32, 0x33, 0x35}, "FTB1: byte 11 of a stream is 20 or 30 to 35")
+    lists = word(8)
+    banks = [word(k) for k in range(word(lists), word(lists + 4), 4)]
+    of_banks = [word(m) for b in banks for m in range(word(b), word(b + 4), 4)]
+    claim(len(banks) == 51 and len(of_banks) == 2439 and sum(word(s) in names for s in of_banks) == 1978,
+          "FTB1: the table at 8 has 51 banks, 2,439 sounds, 1,978 of them named")
+
+
 def main():
     root = pathlib.Path(sys.argv[1])
     sounds = next(root.rglob("SOUNDS/VAGSTORE.ZAR")).parent
@@ -55,6 +97,10 @@ def main():
         nonlocal failed
         failed += not ok
         print(f"  {'ok ' if ok else 'BAD'} {what}")
+
+    if struct.unpack_from("<I", data, 0x44)[0] == 0x48 + 4 * struct.unpack_from("<I", data, 0)[0]:
+        first_disc(data, sounds, claim)
+        return 1 if failed else 0
 
     head = struct.unpack_from("<20I", data, 0)
     count, (settings, number, table) = head[0], head[17:20]
