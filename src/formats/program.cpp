@@ -122,13 +122,11 @@ CommandWords ftb2Words() { return CommandWords({{0, 0xFFFF, 0}}, 2); }
 
 std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) { return readProgram(entry, ftb2Words()); }
 
-std::expected<Program, Error> readProgram(std::span<const std::byte> entry, const CommandWords &table) {
-	if (entry.size() < kHeader + 4) {
-		return std::unexpected(corrupt("shorter than its header"));
-	}
-	// Some have a word more.
-	const std::size_t shift = le32(entry, 4) == 0x18 ? 4 : 0;
-	const std::size_t symbolList = le32(entry, 0x20 + shift);
+namespace {
+
+// The scripts of one header of FTB2's layout at base, as part of a dialog (0 for the entry's own).
+std::expected<void, Error> readScripts(std::span<const std::byte> entry, std::size_t base, std::uint32_t dialog, const CommandWords &table, Program &out) {
+	const std::size_t symbolList = le32(entry, base + 0x20);
 	if (!node::fits(entry, symbolList, 8)) {
 		return std::unexpected(corrupt("symbols"));
 	}
@@ -136,11 +134,10 @@ std::expected<Program, Error> readProgram(std::span<const std::byte> entry, cons
 	if (symbolCount > entry.size() / 4 || !node::fits(entry, symbols, 4 * symbolCount)) {
 		return std::unexpected(corrupt("symbols"));
 	}
-	const auto places = node::readList(entry, 0x40 + shift);
+	const auto places = node::readList(entry, base + 0x40);
 	if (!places) {
 		return std::unexpected(places.error());
 	}
-	Program out;
 	// Hostile scripts could share what they are made of.
 	std::size_t budget = entry.size();
 	for (const std::size_t at : *places) {
@@ -154,6 +151,7 @@ std::expected<Program, Error> readProgram(std::span<const std::byte> entry, cons
 		budget -= kAnimation + 2 * ownCount + length;
 		Script script;
 		script.starts = (le32(entry, at + 4) & 0xF) == kStartsWhenLoaded;
+		script.dialog = dialog;
 		for (std::size_t i = 0; i < ownCount; ++i) {
 			const std::size_t number = le16(entry, own + 2 * i);
 			if (number >= symbolCount) {
@@ -194,11 +192,48 @@ std::expected<Program, Error> readProgram(std::span<const std::byte> entry, cons
 		}
 		out.scripts.push_back(std::move(script));
 	}
+	return {};
+}
+
+}  // namespace
+
+std::expected<Program, Error> readProgram(std::span<const std::byte> entry, const CommandWords &table) {
+	if (entry.size() < kHeader + 4) {
+		return std::unexpected(corrupt("shorter than its header"));
+	}
+	const auto shift = headerShift(entry);
+	if (!shift) {
+		return std::unexpected(corrupt("size of its header"));
+	}
+	Program out;
+	if (auto scripts = readScripts(entry, *shift, 0, table, out); !scripts) {
+		return std::unexpected(scripts.error());
+	}
 	auto motions = parseMotions(entry);
 	if (!motions) {
 		return std::unexpected(motions.error());
 	}
 	out.motions = std::move(*motions);
+	return out;
+}
+
+std::expected<Program, Error> readScene(std::span<const std::byte> entry, const CommandWords &table) {
+	auto out = readProgram(entry, table);
+	if (!out) {
+		return out;
+	}
+	// The words more are where the dialogs' modules are: each a header of FTB2's layout from its word 5, whose word 6 is the dialog's name.
+	constexpr std::size_t kModule = 0x14;
+	for (std::size_t word = 0x14; word < 0x14 + *headerShift(entry); word += 4) {
+		const std::size_t at = le32(entry, word);
+		if (at < kModule || !node::fits(entry, at - kModule, kHeader + 4)) {
+			return std::unexpected(corrupt("a dialog's scripts outside the entry"));
+		}
+		const std::size_t base = at - kModule;
+		if (auto scripts = readScripts(entry, base, le32(entry, base + 0x18), table, *out); !scripts) {
+			return std::unexpected(scripts.error());
+		}
+	}
 	return out;
 }
 

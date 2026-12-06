@@ -26,7 +26,8 @@ const char *const kUsage =
 	"  The campaign is kept in campaign.save of the data directory, on Linux ~/.local/share/socom-me, but not with --press or --frames. --new begins another one in its place.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
-	"  --list tells which movies are open when that changes.\n";
+	"  --list tells which movies are open when that changes.\n"
+	"  Of Fireteam Bravo only the title is drawn yet, as a picture: --frames N --picture OUT.ppm.\n";
 
 int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
@@ -114,13 +115,10 @@ int main(int argc, char **argv) {
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
-	const auto profile = game::profileFor(opened->disc);
-	if (!profile) {
-		return fail(profile.error().message);
+	// A game that does not play yet shows as much of its front end as there is.
+	const auto title = game::known(opened->disc);
+	if (!title) {
+		return fail(title.error().message);
 	}
-	const auto frontend = apps::frontendFor(**profile);
-	if (!frontend) {
-		return fail(frontend.error());
-	}
-	return (*frontend)->run(*options, std::move(*opened));
+	return apps::frontendFor(*game::profileFor(*title))->run(*options, std::move(*opened));
 }

@@ -112,13 +112,24 @@ std::optional<Motion::Quaternion> Motion::turnAt(float time) const {
 	return Quaternion{w * a + x * d + y * c - z * b, w * b - x * c + y * d + z * a, w * c + x * b - y * a + z * d, w * d - x * a - y * b - z * c};
 }
 
+std::optional<std::size_t> headerShift(std::span<const std::byte> entry) {
+	constexpr std::size_t kPlain = 0x14, kMost = 0x40;
+	const std::size_t size = entry.size() >= 8 ? le32(entry, 4) : 0;
+	if (size < kPlain || size > kPlain + kMost || size % 4 != 0 || entry.size() < kHeader + 4 + (size - kPlain)) {
+		return std::nullopt;
+	}
+	return size - kPlain;
+}
+
 std::expected<std::vector<Motion>, disc::Error> parseMotions(std::span<const std::byte> entry) {
 	if (entry.size() < kHeader + 4) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
-	// Some have a word more.
-	const std::size_t shift = le32(entry, 4) == 0x18 ? 4 : 0;
-	const std::size_t begin = le32(entry, 0x24 + shift), end = le32(entry, 0x28 + shift);
+	const auto shift = headerShift(entry);
+	if (!shift) {
+		return std::unexpected(corrupt("size of its header"));
+	}
+	const std::size_t begin = le32(entry, 0x24 + *shift), end = le32(entry, 0x28 + *shift);
 	if (begin > end || end > entry.size() || (end - begin) % 4 != 0) {
 		return std::unexpected(corrupt("list of tracks"));
 	}

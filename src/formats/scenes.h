@@ -37,4 +37,8 @@ struct Motion {
 // Those of a ZANM entry, in their order. Entries may have none.
 [[nodiscard]] std::expected<std::vector<Motion>, disc::Error> parseMotions(std::span<const std::byte> entry);
 
+// Where the words of a ZANM's header that FTB2's layout has begin: after word 4, which is 14 and 4 for each word more
+// there is (docs/re/ftb1.md, the front end). Nothing if word 4 is not so, or the header does not fit.
+[[nodiscard]] std::optional<std::size_t> headerShift(std::span<const std::byte> entry);
+
 }  // namespace socom::formats

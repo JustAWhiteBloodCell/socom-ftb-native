@@ -4,6 +4,7 @@
 #include <string>
 
 #include "formats/node.h"
+#include "formats/scenes.h"
 
 namespace socom::formats {
 
@@ -33,9 +34,11 @@ std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::by
 	if (entry.size() < kHeader) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
-	// Some have a word more.
-	const std::size_t shift = le32(entry, 4) == 0x18 ? 4 : 0;
-	const std::size_t symbolList = le32(entry, 0x20 + shift);
+	const auto shift = headerShift(entry);
+	if (!shift) {
+		return std::unexpected(corrupt("size of its header"));
+	}
+	const std::size_t symbolList = le32(entry, 0x20 + *shift);
 	if (!node::fits(entry, symbolList, 8)) {
 		return std::unexpected(corrupt("symbols"));
 	}
@@ -43,7 +46,7 @@ std::expected<std::optional<Placing>, Error> findPlacing(std::span<const std::by
 	if (symbolCount > entry.size() / 4 || !node::fits(entry, symbols, 4 * symbolCount)) {
 		return std::unexpected(corrupt("symbols"));
 	}
-	const auto animations = node::readList(entry, 0x40 + shift);
+	const auto animations = node::readList(entry, 0x40 + *shift);
 	if (!animations) {
 		return std::unexpected(animations.error());
 	}

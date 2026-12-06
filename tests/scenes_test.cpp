@@ -106,6 +106,8 @@ void testHostile() {
 		check(!parseMotions(std::span(good).first(size)), "cut off at " + std::to_string(size));
 	}
 	Bytes none(0x60);
+	check(!parseMotions(none), "a header of no size");
+	put(none, 4, 0x14);
 	check(parseMotions(none) && parseMotions(none)->empty(), "no tracks");
 	const auto with = [&](std::size_t at, std::uint32_t value) {
 		Bytes bad = good;

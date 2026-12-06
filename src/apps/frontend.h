@@ -45,7 +45,7 @@ public:
 	[[nodiscard]] virtual int run(const MenuOptions &options, overrides::Opened opened) const = 0;
 };
 
-// The front end of the profile's game; one that has none yet is an error that names it.
-[[nodiscard]] std::expected<std::unique_ptr<const Frontend>, std::string> frontendFor(const game::Profile &profile);
+// The front end of the profile's game.
+[[nodiscard]] std::unique_ptr<const Frontend> frontendFor(const game::Profile &profile);
 
 }  // namespace socom::apps

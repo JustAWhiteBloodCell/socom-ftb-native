@@ -641,9 +641,46 @@ void testWords() {
 	}
 }
 
+// A scene of menus whose header has a word more for a dialog's module, as Fireteam Bravo 1's: a header of the same layout
+// from its word 5, word 6 the dialog's name. Here it shares the entry's symbols and scripts.
+void testScene() {
+	constexpr std::uint32_t kDialog = 0xD1A106;
+	Bytes bytes = entry({plain({valve(kA, 1)}), plain({}, kSecond)}, 4);
+	const std::size_t module = bytes.size();
+	bytes.resize(module + 0x60);
+	put(bytes, module + 0x18, kDialog);
+	put(bytes, module + 0x20, formats::le32(bytes, 0x24));
+	put(bytes, module + 0x40, formats::le32(bytes, 0x44));
+	put(bytes, module + 0x44, formats::le32(bytes, 0x48));
+	put(bytes, 0x14, static_cast<std::uint32_t>(module + 0x14));
+	const auto scene = formats::readScene(bytes, formats::ftb2Words());
+	check(scene && scene->scripts.size() == 4, "the entry's scripts and the module's");
+	if (scene && scene->scripts.size() == 4) {
+		check(scene->scripts[0].dialog == 0 && scene->scripts[1].dialog == 0 && scene->scripts[2].dialog == kDialog && scene->scripts[3].dialog == kDialog, "which dialog each is of");
+		check(scene->scripts[2].name == hash(kFirst) && scene->scripts[3].name == hash(kSecond) && scene->scripts[2].blocks.size() == 1, "the module's scripts");
+	}
+	const auto program = formats::readProgram(bytes, formats::ftb2Words());
+	check(program && program->scripts.size() == 2, "a program without its modules");
+
+	Bytes outside = bytes;
+	put(outside, 0x14, static_cast<std::uint32_t>(outside.size()));
+	check(!formats::readScene(outside, formats::ftb2Words()), "a module outside the entry");
+	put(outside, 0x14, 0x10);
+	check(!formats::readScene(outside, formats::ftb2Words()), "a module before the entry");
+	for (const std::uint32_t size : {0x10u, 0x1Au, 0x58u}) {
+		Bytes odd = bytes;
+		put(odd, 4, size);
+		check(!formats::readScene(odd, formats::ftb2Words()) && !formats::readProgram(odd, formats::ftb2Words()), "a header of size " + std::to_string(size));
+	}
+	for (std::size_t n = 0; n < bytes.size(); n += 7) {
+		(void)formats::readScene(std::span(bytes).first(n), formats::ftb2Words());
+	}
+}
+
 int main() {
 	testParse();
 	testWords();
+	testScene();
 	testReached();
 	testSceneEnd();
 	testValves();

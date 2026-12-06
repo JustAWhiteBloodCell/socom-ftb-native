@@ -51,6 +51,7 @@ struct Script {
 	std::vector<std::uint32_t> objects = {};  // hashes, which operands number too; 0 for none
 	std::size_t scenes = 0;                   // which of the files of scenes it is from, from 1; 0: from none
 	std::size_t motions = 0;                  // where in the program those begin that operands number
+	std::uint32_t dialog = 0;                 // the hash of the name of the dialog whose module it is in, of a scene of menus; 0: of the entry
 };
 
 // What Say names, and Sound where it has words: which sound of the list that is, and how long it takes.
@@ -98,6 +99,9 @@ private:
 [[nodiscard]] std::expected<Program, Error> readProgram(std::span<const std::byte> entry, const CommandWords &table);
 // The same with Fireteam Bravo 2's table, for what only that game reads: its menus, and overrides.
 [[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
+// readProgram with the scripts of the modules of a scene of menus, one for each dialog, as Fireteam Bravo 1's are (docs/re/ftb1.md).
+// Motions are the entry's own only.
+[[nodiscard]] std::expected<Program, Error> readScene(std::span<const std::byte> entry, const CommandWords &table);
 
 // The blocks that run at all, by their script's name and their place in it: those that start with a script that starts by itself or that a
 // block that runs calls; the last of those that wait of one that such a block shows as a scene, which runs as the scene ends; and those that a

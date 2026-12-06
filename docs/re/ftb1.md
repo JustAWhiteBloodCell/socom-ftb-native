@@ -177,6 +177,26 @@ scripts: the one marked 1 on reaching a button, the one marked 0 on cross. The s
 (`SetMission` with a key of the mission list) by asking the program by name. Not looked at: the title's moving picture, the second slot's words,
 dialogs other than the main and campaign pages, and how the program finds a dialog's buttons (likely the UI__ records in order).
 
+### The title
+
+Evidence: PPSSPP from the disc. `.harness/ft/title.py`, `cam.py` and `tex.py` record one frame of the title as it draws and decode its textures.
+`fetrace.py` traces commands from 2.3 s after boot (`ftb1-boot23`), when `UISP` is loaded. `who.py` to `who3.py` set breakpoints on reads of a
+script's header. The engine's picture (`socom_menu IMAGE --frames 1800 --picture OUT`) was compared with PPSSPP's title by eye.
+
+| Finding | Confidence |
+|---|---|
+| The title is drawn as a scene. One photograph (texture `d94e6a59`) and the logo (`231c0305`, 32-bit, a strip) are meshes of nodes below `bd753c2d`. Behind them is one of 12 pictures that change, objects `6e975920` to `21d5099c` (the frame had `87f4fc15`). The words and the ✕ are drawn by the program: sprites of the font `b73033ab`, and the 256×64 picture of the buttons, `24a54e84` | confirmed, one frame: each texture's record found in RAM, its vertices in `UISP`'s entry |
+| The scene's camera: every node is drawn 21 units ahead along -z, with a projection of 2.52 high and 1.428 wide for 1 ahead, near 4 and far about 8,000 (the matrix rounded to 3 places) | confirmed for the matrices of the frame; the engine's picture lines up with PPSSPP's |
+| At boot the program opens the modules of `dlgIntroScreen.rdr` and `dlgMenu.rdr`, by their names' hashes, and readies every script in them. It then runs the scripts of the dialog's own list in `UI__`: the list's begin and end are 10 bytes before the dialog's name (`dlgMenu.rdr`), and each slot is 50 bytes, a 1 and a script's hash. For `dlgMenu.rdr` these are `a088796a` and `InitializeMainMenu`, the two that ran first | confirmed for `dlgMenu.rdr`: the scripts ran in that order. The layout of the list holds for `dlgIntroScreen.rdr` too (5 slots), whose scripts were not seen to run |
+| `InitializeMainMenu` takes the title's branch only when `vMenuIdx` is 99. That is its starting value in `GLOBAL.ZDB`'s `global_valves.rdr`, where each value is in the low half of its word: bits 16 to 23 are 1 or 3 in all 295 records, where FTB2 has 0 | likely: the value is seen as 99 live; the split of the word is from the census |
+| `84de56b6`, which `InitializeMainMenu` calls, shows the publisher's card, explains saving, then shows the title group (`497bd126` shows `bd753c2d`). It starts the pictures behind (`a13ba522`, then `4350129e` every 20 s), each faded in by command 4A over 0.5 s | confirmed: the trace |
+| Command 14's high half is the place of the object among the script's objects, whose first is the scene itself (`2ef80172`, the name in the entry's header). The low half is 1 to show and 0 to hide | confirmed: `497bd126`'s object 1 is `bd753c2d`, which the title shows, and `c9130fb3` hides 13 objects, its 14 less the scene |
+| A ZANM header with word 4 above 18 (on FTB1: 1C, 20, 28, 30) is read as FTB2's after its extra words. The engine reads the modules of `RUN/UI`'s scenes with `formats::readScene` | static: `disc_scripts` reads 35 more of FTB1's entries than before, and FTB2's 241 as before |
+
+In the engine, `Ftb1Frontend` draws `UISP`'s level with that camera. It opens `dlgMenu.rdr`, runs the scripts at 60 steps a second from the
+starting values, and draws the nodes that command 14 leaves shown. After 1,800 steps its picture has the title's photograph, logo and the
+picture behind as PPSSPP has them. Not done yet: the words, the ✕, command 4A's fades, and a window.
+
 ## The first fix
 
 FTB1's meshes are read (`formats::Mesh180`); next, a profile of FTB1 that hands it over, and the levels, whose word 154 the reader of levels refuses.
