@@ -55,8 +55,8 @@ position at 08D55360. One run each, so `likely` at most.
 | **Pitched, it moves the other way along the facing.** Looking up it comes down and forward: (right, up, back) 13.1 degrees (3.86, 15.37, 13.34), 27.9 (3.75, 11.74, 8.26), 42.6 (3.66, 8.98, 3.59), 57.4 (3.59, 7.05, -0.41), limit 59.44 (3.58, 6.85, -0.90). Looking down it rises and goes back: -14.7 (3.86, 23.54, 20.05), -29.4 (3.76, 27.13, 22.22), -44.2 (3.68, 29.88, 24.79), -59.0 (3.61, 31.78, 27.68), limit -70.56 (3.59, 32.67, 30.02). FTB2's by the same script: up 59.44 (3.61, 6.75, 9.82), down -70.56 (3.58, 32.63, -2.62) | likely, one run |
 
 In the engine the camera takes the game's points (`sim::viewOf`, `Rules::eyePoints`, FTB1's from the table above), and so
-do the player's sight and lock-on. The player's shots start at the body as below (`Rules::shotStarts`); FTB1's numbers are not
-in its rules yet (docs/open-items.md O42).
+do the player's sight and lock-on. The player's shots start at the body as below (`Rules::shotStarts`), each game's from its own
+row of the table.
 
 ## Sight and shots, both games
 

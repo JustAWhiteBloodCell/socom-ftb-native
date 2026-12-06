@@ -138,7 +138,8 @@ Frame time 08CF33D8, its clock 08CF33DC, stick bytes 09B5CFD8.
 ## Fireteam Bravo 1
 
 UCUS98615, from the saved state `ftb1-play.ppst` (crouched, in the open, on ground that climbs about 0.14 a unit). The
-scripts were scratch (`.harness/f1*.py`, not kept), so all of this is at most `likely`. Every number was read by the
+first scripts were scratch (`.harness/f1*.py`, not kept). `tools/harness/watch_ftb1_player.py` reproduces the rows marked
+confirmed, each per update by a write breakpoint on the position or the facing; the rest are at most `likely`. Every number was read by the
 same script on Fireteam Bravo 2's mission state too, and **the games are compared through that script**, not through
 the numbers above: it reads 0.990 of each FTB2 speed (64.37 for 65, 36.64 for 37, 10.893 for 11).
 
@@ -149,14 +150,15 @@ frame's time gives speeds and turn rates, each frame within 0.01% unless said.
 
 | Finding | Confidence |
 |---|---|
-| **Forward on level ground: 64.370**, every frame between 64.35 and 64.38 in two headings, as FTB2's 64.37. Up a slope of 0.1 to 0.17 it is 62.3 to 64.0; how slope slows it is not worked out | likely, one run |
-| Backward: 36.645, as FTB2's 36.64. Half stick forward 24.2 (FTB2 24.61), and prone forward 10.75 (FTB2 10.89), both only on the slope | likely, one run each |
-| Turning in place, crouched, by t = counts past the dead zone over 103: **0.46438 t + 2.32201 t^5, at most 2.3220 rad/s** (10 points from 7 to 96 counts within 0.0001; 102 counts gives 2.3220, where the curve would give 2.67). FTB2's is 0.64138 t + 2.30563 t^5, and reaches 2.831 | likely, one run |
-| Standing turns 4/3 of that, prone 2/3, the cap with it (3.0960, 1.5480 at 102 counts), as FTB2's stances | likely |
+| **Forward: 64.370** going down a gentle slope (0.04 to 0.13 of the way), 64.365 to 64.375 in five headings, as FTB2's 64.37. Any climb slows it: 64.30 rising 0.01 to 0.05, 63.0 rising 0.12 to 0.17; how is not worked out, nor whether level ground is the full speed | confirmed, `tools/harness/watch_ftb1_player.py` |
+| Backward: 36.645 going down a gentle slope, 36.640 to 36.649 in eight headings, as FTB2's 36.64; climbing it is slower too | confirmed, `tools/harness/watch_ftb1_player.py` |
+| Half stick forward 24.2 (FTB2 24.61), and prone forward 10.75 (FTB2 10.89), both only on the slope | likely, one run each |
+| Turning in place, crouched, by t = counts past the dead zone over 103: **0.46438 t + 2.32201 t^5, at most 2.3220 rad/s** (10 points from 7 to 96 counts within 0.0001; 102 counts gives 2.3220, where the curve would give 2.67). FTB2's is 0.64138 t + 2.30563 t^5, and reaches 2.831 | confirmed, `tools/harness/watch_ftb1_player.py` at 7, 32, 71 and 102 counts; the other points likely, one run |
+| Standing turns 4/3 of that, prone 2/3, the cap with it (3.0960, 1.5480 at 102 counts), as FTB2's stances | confirmed, `tools/harness/watch_ftb1_player.py` at 102 counts |
 | Turning while going forward, rad/s, crouched; standing the same at full speed, prone half; at half speed each stance by its still share (standing 4/3, prone 2/3), as FTB2 (above) | likely, one run |
 | The stick at x moves FTB2's and FTB1's counts alike: (x*128) - 25 | likely, from the counts above |
-| Free look (right on the pad): stick y pitches at **49.27 degrees/s**, every frame, to 59.45 up and -70.56 down; at rest -1.73. FTB2's limits and rest read the same by this script; its rate is 60 | likely, one run |
-| Triangle goes crouch, prone, stand, crouch, as FTB2. The eye's height over the position settles at 8.91 prone, 19.76 standing, 13.254 crouched (FTB2 9.03, 19.66, 13.254) | likely, one run |
+| Free look (right on the pad): stick y pitches at **49.27 degrees/s**, every frame, to 59.45 up and -70.56 down; at rest -1.73. FTB2's limits and rest read the same by this script; its rate is 60 | confirmed, `tools/harness/watch_ftb1_player.py` (down it reads 49.32, within 0.1%) |
+| Triangle goes crouch, prone, stand, crouch, as FTB2. The eye's height over the position settles at 8.91 prone, 19.76 standing, 13.254 crouched (FTB2 9.03, 19.66, 13.254) | confirmed, `tools/harness/watch_ftb1_player.py` for prone and standing; crouched likely (it settles at one of three, gameplay-camera.md) |
 | A change of stance takes about as long as FTB2's: 90% of the eye's move in 1.20, 1.00 and 0.73 s (crouch to prone, prone to standing, standing to crouch) against 1.00, 0.97 and 0.71 in FTB2's clock. The first started from an eye of 14.0, not 13.25, which may explain its 0.2 s | one run |
 | The camera's eye, crouched and still: 3.96 right, 17.76 behind (FTB2 3.99, 17.75). Moving crouched it rises to 18.9, as FTB2's | likely, one run |
 | Stick left or right turns in place, as in FTB2 | likely |
@@ -175,7 +177,10 @@ when the stick is not exactly at these counts (the engine interpolates between t
 
 - Gravity was first put at 240. The frame time had been paired with the wrong step, which scatters by 10%.
 - Turning was first measured over 0.8 s windows, which is off by up to a frame; per frame it is exact.
-- FTB1's forward speed first read 2% under FTB2's: it was measured up a slope. On level ground it is the same.
+- FTB1's forward speed first read 2% under FTB2's: it was measured up a slope. Going down a gentle one it is the same.
+- The kept check first sampled every 1/60 s and paired each change with the frame time after it: turning read up to 1.2%
+  low. Per update, by a write breakpoint, it is exact. It also first took frames whose rise was under 2% as level, which
+  kept frames of the player against something, and read backward at 30.7.
 - FTB1's stance changes first read 1.5 times as long as FTB2's: FTB2's time was summed from one frame time per sample of
   1/60 s, where it often runs two frames. Its own clock (08CF33DC) gives the times above.
 - A matrix at 08D2AF70 turns with the player in place but not while it walks: it is not the facing (08D2A940 is).
