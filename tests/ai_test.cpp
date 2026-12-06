@@ -437,9 +437,9 @@ void testRunning() {
 	// Over a desk 5 or 6 high, as the game's teammate goes up one: on the floor up to its side, then on its top at once, and never in
 	// the air beside it, where the sphere of the body would rest on its edge (O38). One of 7 they do not go up. (re/gameplay-ai.md,
 	// "On edges, steps and walls")
-	const auto overDesk = [&](float high) {
+	const auto overDesk = [&](float high, float deep = 40) {
 		std::vector<formats::CollisionPolygon> desk{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
-		const std::array<Vector, 4> top{{{-100, high, 40}, {-100, high, 80}, {100, high, 80}, {100, high, 40}}};
+		const std::array<Vector, 4> top{{{-100, high, 40}, {-100, high, 40 + deep}, {100, high, 40 + deep}, {100, high, 40}}};
 		desk.push_back({{top[0], top[1], top[2], top[3]}, 12});
 		for (std::size_t i = 0; i < 4; ++i) {
 			const Vector &a = top[i], &b = top[(i + 1) % 4];
@@ -455,7 +455,7 @@ void testRunning() {
 		for (int i = 0; i < 480 && aloft.empty(); ++i) {
 			going(onDesk, all, there, 1);
 			const Vector &at = there.people[0].position;
-			if (!(at[1] == 0 || (at[2] >= 40 && at[2] <= 80 && at[1] == high))) {
+			if (!(at[1] == 0 || (at[2] >= 40 && at[2] <= 40 + deep && at[1] == high))) {
 				aloft = std::to_string(at[1]) + " at " + std::to_string(at[2]);
 			}
 			nearest = std::min(nearest, at[2]);
@@ -468,6 +468,10 @@ void testRunning() {
 	}
 	const auto [aloft7, nearest7] = overDesk(7);
 	check(aloft7.empty() && nearest7 > 80, "not over a desk 7 high: got to " + std::to_string(nearest7) + aloft7);
+	// Nor into a box 11.3 high and 3.4 thick, as the teammate went into one in the second mission (user report): its side pushed
+	// the body a little more at each step, never more than 1 more, until the middle of the body was behind it.
+	const auto [aloftBox, nearestBox] = overDesk(11.3f, 3.4f);
+	check(aloftBox.empty() && nearestBox > 43.4f + 2.2f, "not into a thin box 11 high: got to " + std::to_string(nearestBox) + aloftBox);
 	// Over a ridge of two slopes of 20 degrees, whose top is an edge the body rests on as it crosses: they go on over it, though a floor is
 	// far under it.
 	const float rise = 45 * std::tan(20 * rules::kHalfTurn / 180);

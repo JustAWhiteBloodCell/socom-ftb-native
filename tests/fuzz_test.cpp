@@ -132,6 +132,18 @@ void testInAir() {
 	(void)near.look(inWall);
 	inWall.tick = 120;
 	check(std::ranges::none_of(near.look(inWall), [](const std::string &one) { return one.find("into a wall") != std::string::npos; }), "2.4 from it is not");
+	// One 2 under a floor is in the ground; one on it is not.
+	const auto grounded = [&](float height) {
+		sim::State under = state;
+		under.people = {beside};
+		under.people.front().position = {20, height, 20};
+		fuzz::Watch looks(ground, std::nullopt, 0);
+		under.tick = 0;
+		(void)looks.look(under);
+		under.tick = 120;
+		return std::ranges::any_of(looks.look(under), [](const std::string &one) { return one.find("under the ground") != std::string::npos; });
+	};
+	check(grounded(-2) && !grounded(0), "under the ground, and not on it");
 }
 
 }  // namespace

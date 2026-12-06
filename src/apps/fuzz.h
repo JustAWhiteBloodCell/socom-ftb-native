@@ -48,6 +48,7 @@ private:
 	sim::Vector mateAt_{};
 	std::uint64_t mateSince_ = 0;
 	std::set<std::uint32_t> inWalls_;  // places among the people that were reported
+	std::set<std::uint32_t> inGround_;  // as well
 	std::set<std::uint32_t> inAir_;    // as well, and the player as kNobody
 	std::map<std::uint32_t, sim::Vector> onEdge_;  // who rested on an edge at the last look, and where
 	std::uint64_t outsideAt_ = 0;

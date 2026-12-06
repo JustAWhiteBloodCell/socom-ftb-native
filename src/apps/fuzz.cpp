@@ -227,6 +227,24 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 		}
 		onEdge_ = std::move(onEdge);
 	}
+	// Who is in the ground: the face right under them, where people stand (Ground::stand), is over their feet, within a step.
+	// Told once for each, from 60 steps after the first look.
+	if (state.tick % 60 == 0 && state.tick > *first_ + 60) {
+		for (std::size_t i = 0; i < state.people.size(); ++i) {
+			const sim::Person &person = state.people[i];
+			const auto who = static_cast<std::uint32_t>(i);
+			if (person.health <= 0 || !finite(person.position) || inGround_.contains(who)) {
+				continue;
+			}
+			const auto over = ground_->stand(person.position[0], person.position[2], person.position[1] + sim::rules::kClimb);
+			if (over && over->feet > person.position[1] + 0.5f) {
+				inGround_.insert(who);
+				char what[64];
+				std::snprintf(what, sizeof what, " is %.1f under the ground", static_cast<double>(over->feet - person.position[1]));
+				say((person.name == mate_ && mate_ != 0 ? std::string("the teammate") : "person " + std::to_string(i)) + what, person.position);
+			}
+		}
+	}
 	// The teammate who does not come, far from the player, for twenty seconds.
 	const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);
 	if (mate != state.people.end() && mate->health > 0 && !scene) {
