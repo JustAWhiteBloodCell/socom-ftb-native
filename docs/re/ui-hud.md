@@ -3,6 +3,7 @@
 FTB2, first campaign mission, `tools/harness/watch_ui_hud.py`, 38 of 38 claims. The engine's HUD movies against PPSSPP's: `compare_hud.py`, 6 of 6: 146 of 150 frames, the 4 others being among the 5 in which a sign for concealment changes, whose time of telling is not known. Static:
 `tools/re/check_ui_hud.py`, all 14 missions. Movies are of `FLASH.ZDB`. A movie's values come as
 variables with the prefix `hud` and its name ([ui-menus.md](ui-menus.md)).
+Fireteam Bravo 1 has no movies; its HUD is one model: [ui-hud-ftb1.md](ui-hud-ftb1.md).
 
 ## What is shown when
 
