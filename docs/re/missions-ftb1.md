@@ -271,6 +271,32 @@ FTB1's MISN entries (152, 795 to 2,683 bytes) have another head than FTB2's: wor
 ([characters.md](characters.md)), and no offset of the head leads to a number between 0.35 and 0.7 (static, all). FTB2's float 10 at 58 is at 48
 in FTB1. Whether FTB1's levels have a concealment of their own was not found.
 
+## Each campaign mission in the engine
+
+Each of the 14 run in `socom_play IMAGE LEVEL --no-hud --no-sound --do 300,0,0,- --picture`, with what the mission gives the player,
+5 s with the stick at rest, and the picture looked at (2026-12-06, after e7caf7f and 6a413dd). People are the others the engine placed.
+"Looks right" is at a glance only: none was compared with PPSSPP but CHILE_VILLAGE.
+
+| Mission | Level | People | At 300 steps | State |
+|---|---|---|---|---|
+| P311 | MOROCCO_VILLAGE | 26 | the player on a path by houses at night, the teammate beside | looks right |
+| P312 | MOROCCO_GRAND | 25 | its opening scene: the camera over the walls, the mission's clock still at tick 1; at step 1 the player is in an alley | looks right |
+| P313 | MOROCCO_CONVOY | 33 | both on a bare dune at -150 before a dark slope, the teammate 2.3 over the ground below | not known: nothing to tell it by; to compare in PPSSPP |
+| P314 | MOROCCO_CASBAH | 18 | by a wall with a lamp, night | looks right |
+| P321 | BANG_VILLAGE | 28 | a jungle path, the teammate ahead | looks right; it was refused, as one block crosses an IF and a WHILE (*Scripts*), until 6a413dd |
+| P322 | BANG_CHEMICAL | 30 | a jungle path by a cliff, the teammate 2.7 over the ground below | looks right |
+| P323 | BANG_BUNKER | 31 | a dune by the sea, a bunker ahead | looks right; it was refused, as a motion key of 1/30 s has a cubic power over a million ([scenes.md](scenes.md)), until e7caf7f |
+| P331 | CHILE_VILLAGE | 36 | the valley of the start, the teammate's rifle beside | looks right; the mission measured most |
+| P332 | CHILE_HUNTING | 43 | a sandy pass, the teammate and two others ahead | looks right |
+| P333 | CHILE_RESCUE | 53 | a lit tunnel | looks right |
+| P334 | CHILE_RAIL | 41 | a wall over the rails, a tower behind | looks right |
+| P341 | POLAND_DOCK | 39 | a quay at night, cranes and a ship | looks right |
+| P342 | POLAND_MINE | 31 | the mouth of a mine, a crate | looks right |
+| P343 | POLAND_MILK | 40 | a road at night, trees | looks right |
+
+In no picture is the player falling or under the level; in the two also run for one step their place was the same after 300. Not looked at: whether the enemies are where the game has
+them, and anything after the first 5 s.
+
 ## Not looked at
 
 The rest of FTB1's characters (between 8 and 258, and after 388) and of its MISN, whether `valves` gives variables their first values as FTB2's
