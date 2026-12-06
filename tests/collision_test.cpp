@@ -117,6 +117,32 @@ void testRead() {
 	check(none && none->empty(), "no world");
 }
 
+// FTB1 has a floor of 11 corners, and its corners' fourth words are mostly not zero (docs/re/gameplay-collision.md).
+void testManyCorners() {
+	Bytes entry = makeEntry();
+	const auto word = [&](std::size_t at) {
+		std::uint32_t value = 0;
+		for (std::size_t i = 0; i < 4; ++i) {
+			value |= std::to_integer<std::uint32_t>(entry[at + i]) << (8 * i);
+		}
+		return value;
+	};
+	// Eleven corners of a flat floor, put at the end of the entry.
+	put(entry, kFirst + 0xC, (word(kFirst + 0xC) & ~(0xFFu << 2)) | 11u << 2);
+	const auto at = static_cast<std::uint32_t>(entry.size());
+	entry.resize(at + 16 * 11);
+	put(entry, kFirst + 0x14, at);
+	for (std::uint32_t k = 0; k < 11; ++k) {
+		putFloat(entry, at + 16 * k, static_cast<float>(k));
+		put(entry, at + 16 * k + 12, 0x10001000);
+	}
+	const auto read = parseCollision(entry, makeParts());
+	check(read && read->size() == 2 && (*read)[0].corners.size() == 11 && (*read)[0].corners[10][0] == 20 && (*read)[0].material == 12, "more corners, fourth words not zero");
+	put(entry, kFirst + 0xC, 0xFFu << 2);
+	const auto many = parseCollision(entry, makeParts());
+	check(!many && many.error().message.contains("corners"), "255 corners do not fit");
+}
+
 void testHostile() {
 	const Bytes good = makeEntry();
 	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
@@ -138,7 +164,6 @@ void testHostile() {
 	reject("polygons outside", "list", [](Bytes &b) { put(b, kA + 0x64, 0xFFFFFFF0); });
 	reject("polygon outside", "polygon outside", [](Bytes &b) { put(b, kLists + 16, kEnd - 0x17); });
 	reject("two corners", "corners", [](Bytes &b) { put(b, kFirst + 0xC, 2 << 2); });
-	reject("nine corners", "corners", [](Bytes &b) { put(b, kFirst + 0xC, 9 << 2); });
 	reject("corners outside", "corners", [](Bytes &b) { put(b, kFirst + 0x14, kEnd - 47); });
 	reject("no number", "corner", [](Bytes &b) { put(b, kFirst + 0x20, 0x7FC00000); });
 	reject("endless", "corner", [](Bytes &b) { put(b, kFirst + 0x20, 0x7F800000); });
@@ -187,6 +212,7 @@ void testHostile() {
 
 int main() {
 	testRead();
+	testManyCorners();
 	testHostile();
 	return failures == 0 ? 0 : 1;
 }

@@ -2,7 +2,7 @@
 
 Evidence: static, `tools/re/check_gameplay_collision.py` on all 29 ISLE entries of FTB2, no exceptions; live,
 `tools/harness/watch_gameplay_collision.py` in one mission, 17 of 17 claims on three runs, which walk different ways. Little-endian, offsets from the start of the
-entry. Parts and second-table objects are in [parts.md](parts.md). FTB1 was not looked at.
+entry. Parts and second-table objects are in [parts.md](parts.md). FTB1's layout is the same; its differences are below the polygon table.
 
 ## Where it is
 
@@ -26,7 +26,7 @@ between list and polygons look like another (`guess`).
 |---|---|---|
 | 00 | Class marker, one value | likely |
 | 04, 08 | Unknown; 04 looks like a set of bits, 08 may say which word of it | unknown |
-| 0C | Bits 2 to 9: number of corners, 3 to 8. Bits 10 to 15: material. Bits 27 to 31: the record of the ambient palette that plays over it, 0 for none ([sound-list.md](sound-list.md)). Rest unknown | corners confirmed; the palette's bits confirmed |
+| 0C | Bits 2 to 9: number of corners, 3 to 8 in FTB2 (FTB1 below). Bits 10 to 15: material. Bits 27 to 31: the record of the ambient palette that plays over it, 0 for none ([sound-list.md](sound-list.md)). Rest unknown | corners confirmed; the palette's bits confirmed |
 | 10 | Unknown; a bit is set at run time | unknown |
 | 14 | Offset of the corners: the next multiple of 16 after offset 18 of the polygon | confirmed |
 
@@ -34,6 +34,14 @@ A corner is three floats and a zero word. The next polygon starts where the corn
 controls (the count one bit up, 12 bytes per corner) match none. Every corner is in its node's box. 543 of the 62,449
 polygons with more than three corners are more than 0.5 from flat, so treat them as triangles. Winding is not reliable
 as up or down.
+
+FTB1's polygons are laid out the same way, with two differences in what they hold. `check_gameplay_collision.py` run on its
+disc passes every layout claim over 189,363 polygons in 61 worlds, the controls included, but these two:
+
+| Finding | Confidence |
+|---|---|
+| One polygon has 11 corners: a flat floor at height 2.7 in MOROCCO_GRAND's ISLAND_G, its corners going round its edge. The rest have 3 to 8. So 8 is not a limit of the format; a reader takes the count's eight bits as they are | static: the next polygon starts where its 11 corners end, and they lie in their node's box |
+| The fourth word of a corner is zero in only 454 of FTB1's polygons, against all of FTB2's. Most values are a few bits (1000, 10000000, 10001000 and the like, in hex), some look like leftover bytes. Whether the game reads it was not looked at; the engine does not | static, the count; what it is unknown |
 
 Nothing in the polygon was found to say who collides with it. Walls with different values in bit 0 of word 10, in bits 0
 and 1 of 0C, and in its upper half all stopped the player (one-off, 24 walls).
@@ -73,4 +81,4 @@ Material 9 behaved like 21 in one test; a number that no polygon of the level us
   dropped from 6 above. Probably an effect of the test (`guess`).
 - Height of the body, ceilings, other characters, doors and other moving things, sliding along walls at an angle (seen,
   not measured), and what the camera collides with.
-- What the other materials stand for. FTB1.
+- What the other materials stand for. What the fourth word of FTB1's corners holds, and whether its materials are FTB2's.

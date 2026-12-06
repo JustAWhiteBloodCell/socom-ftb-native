@@ -16,7 +16,8 @@ constexpr std::size_t kPolygons = 0x60;   // of a node
 constexpr std::size_t kPrototype = 0x88;
 constexpr std::size_t kPolygon = 0x18;
 constexpr std::size_t kCorner = 16;
-constexpr std::size_t kMinCorners = 3, kMaxCorners = 8;
+// FTB2 has 3 to 8 and FTB1 one of 11 (docs/re/gameplay-collision.md); the count's 8 bits are the only limit, as each is bounds-checked.
+constexpr std::size_t kMinCorners = 3;
 
 using node::Matrix;
 
@@ -106,7 +107,7 @@ private:
 			}
 			const std::uint32_t word = le32(entry_, polygon + 0xC);
 			const std::size_t count = word >> 2 & 0xFF, at = le32(entry_, polygon + 0x14);
-			if (count < kMinCorners || count > kMaxCorners || !node::fits(entry_, at, kCorner * count)) {
+			if (count < kMinCorners || !node::fits(entry_, at, kCorner * count)) {
 				return std::unexpected(corrupt("corners"));
 			}
 			if (!spend(kPolygon + kCorner * count)) {
