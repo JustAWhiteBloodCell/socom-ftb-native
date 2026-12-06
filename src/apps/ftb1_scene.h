@@ -2,11 +2,13 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <utility>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "ftb1_keyboard.h"
 #include "formats/level.h"
 #include "formats/program.h"
 #include "formats/ui_scene.h"
@@ -17,11 +19,18 @@ namespace socom::apps {
 
 class Ftb1Scene {
 public:
+	// A keyboard on the screen that the program can open, and the object that draws it, shown only while it is open.
+	struct Keyboard {
+		formats::SoftKeyboard keys;
+		std::uint32_t object = 0;
+	};
+
 	// objects: the scene's nodes that its scripts name, as the library found them, with whether each is shown at first; for the buttons of
 	// menus also their nodes and their states' (stateOf). variables: what they start with, by their names' hashes. menus: the lists of
-	// buttons that the program can be asked to take. The program must outlive it.
+	// buttons that the program can be asked to take. keyboards: those that it can open, by the names that it gives them. The program
+	// must outlive it.
 	Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables = {},
-			  std::vector<formats::UiMenu> menus = {});
+			  std::vector<formats::UiMenu> menus = {}, std::map<std::string, Keyboard, std::less<>> keyboards = {});
 
 	// The object of a button's node in one of its states (docs/re/ftb1.md, the main menu): each button's nodes of states have the same names.
 	enum class State { Normal, Active, Pressed, Disabled };
@@ -48,6 +57,24 @@ public:
 	// What the program last wrote into the text of a node (request CAPTION), or none.
 	[[nodiscard]] const std::string *caption(std::uint32_t node) const;
 
+	// The keyboard that the program opened (request C6450278), while it is open (docs/re/ftb1.md, the screen keyboard).
+	struct Typing {
+		Ftb1Keyboard keyboard;
+		std::string prompt;
+		std::uint32_t object = 0;    // that draws it
+		std::uint32_t variable = 0;  // the hash of the one that takes the line
+		std::uint32_t entered = 0;   // the script of Enter with a line
+		std::uint32_t none = 0;      // and with none
+	};
+	[[nodiscard]] const Typing *typing() const { return typing_ ? &*typing_ : nullptr; }
+	// Moves its cursor; nothing if none is open.
+	void moveKey(int across, int down);
+	// Cross on its key. Enter closes it and starts at the next step the script of Enter with a line, which goes into the variable, or
+	// that of none. False if that script is not in the program. A key whose work is not done here is told in asked().
+	bool pressKey();
+	// What the program's keyboard put into a variable, or none.
+	[[nodiscard]] const std::string *line(std::uint32_t variable) const;
+
 	// What its scripts asked for that is not done here yet: commands by their shared number, and of 44 the hash of the request,
 	// with how often each was asked.
 	struct Asked {
@@ -55,6 +82,7 @@ public:
 		std::map<std::uint32_t, std::uint32_t> requests;
 		std::uint32_t objects = 0;  // shown or hidden that are not in the scene
 		std::uint32_t scripts = 0;  // started by the program's requests that are not in the program
+		std::uint32_t keys = 0;     // presses of keys of the keyboard whose work is not done here
 	};
 	[[nodiscard]] const Asked &asked() const { return asked_; }
 	[[nodiscard]] const script::State &scripts() const { return state_; }
@@ -70,6 +98,12 @@ private:
 	std::size_t highlighted_ = 0;
 	std::map<std::uint32_t, std::string> captions_;
 	std::vector<std::uint32_t> pending_;  // scripts that the program starts at the next step
+	std::map<std::string, Keyboard, std::less<>> keyboards_;
+	std::optional<Typing> typing_;
+	std::map<std::uint32_t, std::string> lines_;  // by the variable's hash
+
+	// Request C6450278 in a script: opens the keyboard it names. False if it is not one of the keyboards.
+	bool openKeyboard(const formats::Script &script, std::span<const std::uint32_t> operands);
 
 	// Starts a script of a button at the next step; 0 is none. False if it is not in the program.
 	bool later(std::uint32_t script);

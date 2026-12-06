@@ -1,4 +1,5 @@
 // Fireteam Bravo 1's scenes of menus: scripts that show and hide objects, and what is drawn of them.
+#include <array>
 #include <bit>
 #include <cstdio>
 #include <string>
@@ -117,6 +118,90 @@ void testMenu() {
 	check(scene.move(1) && scene.highlighted() == 0, "down from the last comes round to the first");
 }
 
+// Characters into whole words, from a byte of the first, padded with zeros to so many words.
+void putText(std::vector<std::uint32_t> &words, std::size_t at, const std::string &text) {
+	for (std::size_t i = 0; i < text.size(); ++i) {
+		words[at + i / 4] |= static_cast<std::uint32_t>(static_cast<unsigned char>(text[i])) << (8 * (i % 4));
+	}
+}
+
+// Request C6450278 that opens the made-up keyboard MADE for the variable of symbol 4, at most 2 characters, Enter with a line running
+// the script of symbol 5 and with none that of symbol 6.
+formats::Command openKeyboard(const std::string &keyboard) {
+	std::vector<std::uint32_t> operands(62);
+	operands[0] = 3;
+	operands[3] = 4u << 16;
+	putText(operands, 4, "Name?");
+	putText(operands, 20, "VAR");
+	operands[36] = operands[37] = 0xFFFFFFFF;
+	putText(operands, 38, keyboard);
+	operands[55] = 2;
+	operands[59] = 5;
+	operands[60] = 6;
+	return command(static_cast<std::uint16_t>(Op::Program), operands);
+}
+
+void testKeyboard() {
+	constexpr std::uint32_t kVariable = 0x7A, kEntered = 0xE1, kNone = 0xE2, kBoard = 0x900, kLine = 0x73;
+	formats::Program program;
+	formats::Script open = called(0xA, {0, 0xA, 0, 0xC6450278, kVariable, kEntered, kNone}, {0x2EF8}, {openKeyboard("MADE")});
+	open.starts = true;
+	program.scripts.push_back(open);
+	program.scripts.push_back(called(kEntered, {0, kEntered, 0, kCaption}, {0x2EF8, kLine}, {caption(3, 1, "ENTERED")}));
+	program.scripts.push_back(called(kNone, {0, kNone, 0, kCaption}, {0x2EF8, kLine}, {caption(3, 1, "NONE")}));
+	// Whether the variable holds a line (request A0BC6092 in a condition), written into the line.
+	constexpr std::uint32_t kAsk = 0xC0;
+	formats::Command ask = command(static_cast<std::uint16_t>(Op::If), {}), otherwise = command(static_cast<std::uint16_t>(Op::Else), {}),
+					 end = command(static_cast<std::uint16_t>(Op::EndIf), {});
+	ask.conditions = {command(static_cast<std::uint16_t>(Op::Program), {4, 5, 0, 0})};
+	ask.next = 2;
+	ask.end = otherwise.end = otherwise.next = 4;
+	program.scripts.push_back(called(kAsk, {0, kAsk, 0, kCaption, 0xA0BC6092, kVariable}, {0x2EF8, kLine}, {ask, caption(3, 1, "HELD"), otherwise, caption(3, 1, "EMPTY"), end}));
+	const std::array<std::uint32_t, 1> asking{kAsk};
+	std::map<std::uint32_t, formats::Apart> objects;
+	objects[kBoard] = {.above = 0, .shown = true};
+	std::map<std::string, apps::Ftb1Scene::Keyboard, std::less<>> keyboards;
+	keyboards.emplace("MADE", apps::Ftb1Scene::Keyboard{{"MADE", {{"a", "b", "Enter"}}, ""}, kBoard});
+	apps::Ftb1Scene scene(program, objects, {}, {}, keyboards);
+	check(!scene.shown(kBoard) && scene.typing() == nullptr, "a keyboard's object is hidden until it opens");
+	scene.moveKey(1, 0);
+	check(scene.pressKey(), "the pad does nothing on no keyboard");
+	scene.step();
+	const apps::Ftb1Scene::Typing *typing = scene.typing();
+	check(typing != nullptr && scene.shown(kBoard), "the request opens it and shows its object");
+	if (typing == nullptr) {
+		return;
+	}
+	check(typing->prompt == "Name?" && typing->variable == kVariable && typing->entered == kEntered && typing->none == kNone, "its prompt, variable and scripts");
+	scene.pressKey();
+	scene.moveKey(1, 0);
+	scene.pressKey();
+	scene.pressKey();
+	check(scene.typing()->keyboard.line() == "ab", "typing, no more than the most");
+	scene.moveKey(1, 0);
+	check(scene.pressKey() && scene.typing() == nullptr && !scene.shown(kBoard), "Enter closes it");
+	check(scene.line(kVariable) != nullptr && *scene.line(kVariable) == "ab", "and puts the line into the variable");
+	scene.step();
+	check(scene.caption(kLine) != nullptr && *scene.caption(kLine) == "ENTERED", "its script of Enter with a line runs");
+	scene.open(asking);
+	scene.step();
+	check(*scene.caption(kLine) == "HELD", "the variable holds a line");
+
+	apps::Ftb1Scene empty(program, objects, {}, {}, keyboards);
+	empty.step();
+	empty.moveKey(-1, 0);
+	empty.pressKey();
+	empty.step();
+	check(empty.line(kVariable) == nullptr && empty.caption(kLine) != nullptr && *empty.caption(kLine) == "NONE", "Enter with none runs the other");
+	empty.open(asking);
+	empty.step();
+	check(*empty.caption(kLine) == "EMPTY", "and the variable holds none");
+
+	apps::Ftb1Scene none(program, objects, {}, {}, {});
+	none.step();
+	check(none.typing() == nullptr && none.asked().requests.count(0xC6450278) == 1, "a keyboard that it does not have is told");
+}
+
 }  // namespace
 
 int main() {
@@ -157,6 +242,7 @@ int main() {
 	check(asked.commands.count(0x4A) == 1 && asked.commands.count(0x99) == 1, "commands that are not done are told");
 
 	testMenu();
+	testKeyboard();
 	if (failures == 0) {
 		std::printf("ftb1_scene: all passed\n");
 	}

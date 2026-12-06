@@ -11,9 +11,12 @@
 #include "ftb1_words.h"
 #include "cache/store.h"
 #include "formats/font.h"
+#include "formats/names.h"
+#include "formats/soft_keyboard.h"
 #include "formats/source.h"
 #include "formats/ui_scene.h"
 #include "formats/zdb.h"
+#include "formats/zrdr.h"
 #include "game/open.h"
 #include "menu_input.h"
 #include "platform/controls.h"
@@ -42,6 +45,44 @@ std::string hex(std::uint32_t value) {
 	return text.data();
 }
 
+// The scene's keyboard that the program's keyboard, KEYBOARD, is drawn with (docs/re/ftb1.md, the screen keyboard), and the nodes under it of
+// its prompt and its typed line.
+constexpr std::uint32_t kKeyboardNode = 0xED595888, kPromptNode = 0x20E795B9, kLineNode = 0x0D41FF05;
+// What the program names the keyboard that it opens, and that keyboard's name in UIParams.rdr (likely: the cursor's walk follows its grid).
+constexpr std::string_view kProgramsKeyboard = "SKB_English", kKeyboard = "KEYBOARD";
+constexpr const char *kParameters = "PSP_GAME/USRDIR/RUN/UI/UI.ZDB", *kParametersEntry = "UIParams.rdr";
+// The texts that the program writes on the keyboard, as it has them in RAM: its prompt and line white and left of their node with their
+// tops 25 texels up, the keys' labels centred on their key, 15 up, light grey but the highlighted one's white; all in font_text_01. The
+// highlighted key's meshes are darker.
+constexpr std::string_view kKeyboardFont = "font_text_01";
+constexpr float kTextSize = 0.0321428f, kLabelGrey = 200.0f / 255.0f, kHighlightShade = 0x8C / 255.0f;
+constexpr std::uint32_t kLabelAbove = 15, kLineAbove = 25;
+
+// The scene's node of a key of KEYBOARD, as a part of the keyboard's node: named by hand, a letter's and a digit's key_ and it, the others
+// as below; four whose names were not found by their hashes.
+std::uint32_t keyNode(std::string_view key) {
+	static constexpr auto kNames = std::to_array<std::pair<std::string_view, std::string_view>>({
+		{"BackSpace", "key_backspace"}, {"Legend", "key_legend"}, {"Enter", "key_ENTER"}, {"Shift", "key_SHIFT"}, {"Exit", "key_EXIT"},
+		{"CapsLock", "key_CAPS_LOCK"}, {"Space", "key_spacebar"}, {"~", "key_tilde"}, {"!", "key_exclamation"}, {"@", "key_at"},
+		{"#", "key_pound"}, {"$", "key_dollar"}, {"%", "key_percent"}, {"^", "key_caret"}, {"&", "key_and"}, {"*", "key_asterisk"},
+		{"ParenL", "key_left_parenthesis"}, {"ParenR", "key_right_parenthesis"}, {"_", "key_underscore"}, {"+", "key_plus"},
+		{"`", "key_accent"}, {"-", "key_dash"}, {"=", "key_equals"}, {"[", "key_left_bracket"}, {"]", "key_right_bracket"},
+		{"\\", "key_backslash"}, {";", "key_semicolon"}, {"Quote1", "key_apostrophe"}, {",", "key_comma"}, {".", "key_period"},
+		{"/", "key_forwardslash"}, {":", "key_colon"}, {"34", "key_quote"}, {"<", "key_less_than"}, {">", "key_greater_than"},
+		{"?", "key_question"}, {"|", "key_vertical_line"}});
+	static constexpr auto kUnnamed = std::to_array<std::pair<std::string_view, std::uint32_t>>(
+		{{"Recip", 0x74729062}, {"Switch1", 0x73279A2C}, {"{", 0x3CD1DB80}, {"}", 0x62602AD1}});
+	std::uint32_t hash = 0;
+	if (const auto named = std::ranges::find(kNames, key, &std::pair<std::string_view, std::string_view>::first); named != kNames.end()) {
+		hash = formats::nameHash(named->second);
+	} else if (const auto unnamed = std::ranges::find(kUnnamed, key, &std::pair<std::string_view, std::uint32_t>::first); unnamed != kUnnamed.end()) {
+		hash = unnamed->second;
+	} else {
+		hash = formats::nameHash("key_" + std::string(key));
+	}
+	return formats::partOf(kKeyboardNode, hash);
+}
+
 // The scene's level and the scripts of its ZANM, which share the file.
 struct Loaded {
 	assets::Asset level;
@@ -50,12 +91,13 @@ struct Loaded {
 	std::vector<formats::UiText> texts;
 	std::vector<formats::UiButton> buttons;  // of the title's kind
 	std::vector<formats::UiMenu> menus;
+	formats::SoftKeyboard keyboard;  // the one the program opens
 };
 
 constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
 
-// The first entry of a type in a file of the disc.
-std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, const char *path, std::string_view type) {
+// The first entry of a type, or of a name, in a file of the disc.
+std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, const char *path, std::string_view type, std::string_view name = {}) {
 	const vfs::Entry *file = tree.find(path);
 	if (file == nullptr) {
 		return std::unexpected(std::string("no ") + path + " on the disc");
@@ -66,7 +108,7 @@ std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, cons
 		return std::unexpected(std::string(path) + ": " + zdb.error().message);
 	}
 	for (const formats::ZdbEntry &entry : zdb->entries()) {
-		if (entry.typeName() == type) {
+		if ((type.empty() || entry.typeName() == type) && (name.empty() || entry.name == name)) {
 			auto bytes = zdb->load(entry);
 			if (!bytes) {
 				return std::unexpected(std::string(path) + ": " + bytes.error().message);
@@ -74,7 +116,25 @@ std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, cons
 			return std::move(*bytes);
 		}
 	}
-	return std::unexpected(std::string(path) + ": no " + std::string(type) + " entry");
+	return std::unexpected(std::string(path) + ": no " + std::string(name.empty() ? type : name) + " entry");
+}
+
+// The keyboard on the screen that the program opens, from UI.ZDB's UIParams.rdr.
+std::expected<formats::SoftKeyboard, std::string> keyboard(vfs::Tree &tree) {
+	const auto bytes = firstOf(tree, kParameters, {}, kParametersEntry);
+	auto params = bytes ? formats::readZrdr(*bytes) : std::unexpected(bytes.error());
+	if (!params) {
+		return std::unexpected(std::string(kParameters) + ", " + kParametersEntry + ": " + params.error());
+	}
+	auto all = formats::softKeyboards(*params);
+	if (!all) {
+		return std::unexpected(std::string(kParameters) + ": " + all.error().message);
+	}
+	const auto found = std::ranges::find(*all, kKeyboard, &formats::SoftKeyboard::name);
+	if (found == all->end()) {
+		return std::unexpected(std::string(kParameters) + ": no keyboard " + std::string(kKeyboard));
+	}
+	return std::move(*found);
 }
 
 // What the game's variables start with: GLOBAL.ZDB's VALV entry, whose words keep the value in their low half and flags above it
@@ -154,6 +214,10 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	if (!isle || !program || !opening) {
 		return std::unexpected(std::string(kScene) + ": no " + (!isle ? "level" : !program ? "scripts" : "dialogs"));
 	}
+	auto keys = keyboard(tree);
+	if (!keys) {
+		return std::unexpected(keys.error());
+	}
 	// The nodes the scripts show and hide, so that the level tells which batches are theirs, those of texts, for where they are, and
 	// those of the menus' buttons and their states, which the highlight shows and hides.
 	std::set<std::uint32_t> objects;
@@ -179,11 +243,18 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 			}
 		}
 	}
+	// The keyboard, each of its keys, which the highlight darkens and whose label is drawn there, and the places of its two lines.
+	objects.insert({kKeyboardNode, formats::partOf(kKeyboardNode, kPromptNode), formats::partOf(kKeyboardNode, kLineNode)});
+	for (const auto &row : keys->grid) {
+		for (const std::string &key : row) {
+			objects.insert(keyNode(key));
+		}
+	}
 	auto level = library.load(kScene, *isle, std::nullopt, false, objects);
 	if (!level) {
 		return std::unexpected(std::string(kScene) + ": " + level.error().message);
 	}
-	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts), std::move(buttons), std::move(menus)};
+	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts), std::move(buttons), std::move(menus), std::move(*keys)};
 }
 
 std::expected<void, std::string> write(const render::Picture &picture, const std::string &path) {
@@ -211,6 +282,11 @@ std::uint32_t chosenWords(const Loaded &loaded, const Ftb1Scene &scene) {
 // runs the highlighted button's script of cross; on the title, which takes none, cross runs that of its button. False if a script is
 // not in the program.
 bool press(const Loaded &loaded, Ftb1Scene &scene, std::uint32_t buttons) {
+	if (scene.typing() != nullptr) {
+		// The keyboard takes the pad while it is open.
+		scene.moveKey(((buttons & ui::kRight) != 0 ? 1 : 0) - ((buttons & ui::kLeft) != 0 ? 1 : 0), ((buttons & ui::kDown) != 0 ? 1 : 0) - ((buttons & ui::kUp) != 0 ? 1 : 0));
+		return (buttons & ui::kCross) == 0 || scene.pressKey();
+	}
 	if (scene.menu() != nullptr) {
 		bool all = true;
 		if ((buttons & ui::kUp) != 0) {
@@ -259,12 +335,20 @@ public:
 		batches_.clear();
 		corners_.clear();
 		indices_.clear();
+		const Ftb1Scene::Typing *typing = scene.typing();
+		const std::uint32_t highlighted = typing != nullptr ? keyNode(typing->keyboard.key()) : 0;
 		for (std::size_t i = 0; i < level_->batches.size(); ++i) {
-			if (scene.shown(loaded_->level.model.batches[level_->source[i]].below)) {
-				render::Batch batch = level_->batches[i];
-				batch.geometry = &*geometry_;
-				batches_.push_back(batch);
+			const std::uint32_t below = loaded_->level.model.batches[level_->source[i]].below;
+			if (!scene.shown(below)) {
+				continue;
 			}
+			render::Batch batch = level_->batches[i];
+			if (below == highlighted) {
+				darker(batch);
+			} else {
+				batch.geometry = &*geometry_;
+			}
+			batches_.push_back(batch);
 		}
 		// The words of the texts whose nodes are shown, after the meshes, in the entry's order, the chosen button's pulsing.
 		const std::uint32_t chosen = chosenWords(*loaded_, scene);
@@ -273,48 +357,20 @@ public:
 			if (const std::string *written = scene.caption(text.node); written != nullptr) {
 				text.chars = *written;
 			}
-			const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
-			const auto place = loaded_->level.apart.find(text.node);
-			if (text.chars.empty() || place == loaded_->level.apart.end() || !scene.shown(text.node)) {
+			if (!scene.shown(text.node)) {
 				continue;
-			}
-			if (font == fonts_->end()) {
-				return std::unexpected(std::string(kScene) + ": a text in font " + hex(text.font) + ", which " + kGlobal + " does not have");
-			}
-			std::array<std::array<std::uint32_t, 2>, 2> sizes{};
-			std::array<const render::Texture *, 2> textures{};
-			for (std::size_t i = 0; i < 2; ++i) {
-				const auto picture = pages_->textures.find(font->textures[i]);
-				const auto source = pagePictures_->textures.find(font->textures[i]);
-				if (picture != pages_->textures.end() && source != pagePictures_->textures.end()) {
-					sizes[i] = {source->second.picture.width, source->second.picture.height};
-					textures[i] = &picture->second;
-				}
 			}
 			std::optional<float> alpha;
 			if (text.node == chosen) {
 				alpha = chosenAlpha(steps);
 			}
-			const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
-			for (std::size_t i = 0; i < 2; ++i) {
-				if (laid.corners[i].empty()) {
-					continue;
-				}
-				if (textures[i] == nullptr) {
-					return std::unexpected(std::string(kScene) + ": the font's texture " + hex(font->textures[i]) + " is not on the disc");
-				}
-				render::Batch batch;
-				batch.first = static_cast<std::uint32_t>(indices_.size());
-				for (std::size_t c = 0; c < laid.corners[i].size(); c += 4) {
-					const auto at = static_cast<std::uint32_t>(corners_.size() + c);
-					indices_.insert(indices_.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
-				}
-				corners_.insert(corners_.end(), laid.corners[i].begin(), laid.corners[i].end());
-				batch.count = static_cast<std::uint32_t>(indices_.size()) - batch.first;
-				batch.material.texture = textures[i];
-				batch.material.blend = render::Blend::Mix;
-				batch.material.writeDepth = false;
-				batches_.push_back(batch);
+			if (auto done = words(text, alpha); !done) {
+				return std::unexpected(done.error());
+			}
+		}
+		if (typing != nullptr) {
+			if (auto done = keyboardWords(*typing); !done) {
+				return std::unexpected(done.error());
 			}
 		}
 		return render::Scene{corners_, indices_, ftb1MenuCamera(), {0, 0, 0, 1}, batches_, {}};
@@ -322,6 +378,98 @@ public:
 
 private:
 	Drawn(const Loaded &loaded, const std::vector<formats::Font> &fonts, const assets::Asset &pages) : loaded_(&loaded), fonts_(&fonts), pagePictures_(&pages) {}
+
+	// A batch of the level drawn from the scene's own corners, its colours darker, as the highlighted key's.
+	void darker(render::Batch &batch) {
+		const auto first = static_cast<std::uint32_t>(indices_.size());
+		for (std::uint32_t k = batch.first; k < batch.first + batch.count; ++k) {
+			render::Vertex corner = level_->vertices[loaded_->level.model.indices[k]];
+			for (std::size_t c = 0; c < 3; ++c) {
+				corner.color[c] = static_cast<std::uint8_t>(static_cast<float>(corner.color[c]) * kHighlightShade);
+			}
+			indices_.push_back(static_cast<std::uint32_t>(corners_.size()));
+			corners_.push_back(corner);
+		}
+		batch.first = first;
+		batch.geometry = nullptr;
+	}
+
+	// The words of a text at its node, if it has some and its node is in the level.
+	std::expected<void, std::string> words(const formats::UiText &text, std::optional<float> alpha) {
+		const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
+		const auto place = loaded_->level.apart.find(text.node);
+		if (text.chars.empty() || place == loaded_->level.apart.end()) {
+			return {};
+		}
+		if (font == fonts_->end()) {
+			return std::unexpected(std::string(kScene) + ": a text in font " + hex(text.font) + ", which " + kGlobal + " does not have");
+		}
+		std::array<std::array<std::uint32_t, 2>, 2> sizes{};
+		std::array<const render::Texture *, 2> textures{};
+		for (std::size_t i = 0; i < 2; ++i) {
+			const auto picture = pages_->textures.find(font->textures[i]);
+			const auto source = pagePictures_->textures.find(font->textures[i]);
+			if (picture != pages_->textures.end() && source != pagePictures_->textures.end()) {
+				sizes[i] = {source->second.picture.width, source->second.picture.height};
+				textures[i] = &picture->second;
+			}
+		}
+		const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
+		for (std::size_t i = 0; i < 2; ++i) {
+			if (laid.corners[i].empty()) {
+				continue;
+			}
+			if (textures[i] == nullptr) {
+				return std::unexpected(std::string(kScene) + ": the font's texture " + hex(font->textures[i]) + " is not on the disc");
+			}
+			render::Batch batch;
+			batch.first = static_cast<std::uint32_t>(indices_.size());
+			for (std::size_t c = 0; c < laid.corners[i].size(); c += 4) {
+				const auto at = static_cast<std::uint32_t>(corners_.size() + c);
+				indices_.insert(indices_.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
+			}
+			corners_.insert(corners_.end(), laid.corners[i].begin(), laid.corners[i].end());
+			batch.count = static_cast<std::uint32_t>(indices_.size()) - batch.first;
+			batch.material.texture = textures[i];
+			batch.material.blend = render::Blend::Mix;
+			batch.material.writeDepth = false;
+			batches_.push_back(batch);
+		}
+		return {};
+	}
+
+	// What the program writes on its keyboard: the prompt, the line typed, and the labels of the keys of one character. The labels of the
+	// others are the program's own words, which are not on the disc.
+	std::expected<void, std::string> keyboardWords(const Ftb1Scene::Typing &typing) {
+		const auto text = [](std::uint32_t node, std::string chars, formats::UiText::Align align, std::uint32_t above, float shade) {
+			formats::UiText out;
+			out.node = node;
+			out.chars = std::move(chars);
+			out.font = formats::nameHash(kKeyboardFont);
+			out.size = kTextSize;
+			out.color = {shade, shade, shade, 1};
+			out.align = align;
+			out.above = above;
+			return out;
+		};
+		using Align = formats::UiText::Align;
+		const std::string_view highlighted = typing.keyboard.key();
+		std::set<std::string_view> done;
+		for (const auto &row : typing.keyboard.keyboard().grid) {
+			for (const std::string &key : row) {
+				if (!done.insert(key).second) {
+					continue;
+				}
+				if (auto drawn = words(text(keyNode(key), typing.keyboard.label(key), Align::Centre, kLabelAbove, key == highlighted ? 1 : kLabelGrey), {}); !drawn) {
+					return drawn;
+				}
+			}
+		}
+		if (auto drawn = words(text(formats::partOf(kKeyboardNode, kPromptNode), typing.prompt, Align::Left, kLineAbove, 1), {}); !drawn) {
+			return drawn;
+		}
+		return words(text(formats::partOf(kKeyboardNode, kLineNode), typing.keyboard.line(), Align::Left, kLineAbove, 1), {});
+	}
 	const Loaded *loaded_;
 	const std::vector<formats::Font> *fonts_;
 	const assets::Asset *pagePictures_;
@@ -347,6 +495,9 @@ void tellUndone(const Ftb1Scene &scene) {
 	}
 	if (asked.scripts != 0) {
 		std::fprintf(stderr, "; %u scripts of buttons not in the program", asked.scripts);
+	}
+	if (asked.keys != 0) {
+		std::fprintf(stderr, "; %u presses of keys of the keyboard that are not done (Exit, Switch1)", asked.keys);
 	}
 	std::fprintf(stderr, "\n");
 }
@@ -451,7 +602,9 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 		pageHashes.insert(pageHashes.end(), font.textures.begin(), font.textures.end());
 	}
 	const assets::Asset pages = (*library)->pictures(pageHashes);
-	Ftb1Scene scene(loaded->program, loaded->level.apart, *values, loaded->menus);
+	std::map<std::string, Ftb1Scene::Keyboard, std::less<>> keyboards;
+	keyboards.emplace(kProgramsKeyboard, Ftb1Scene::Keyboard{loaded->keyboard, kKeyboardNode});
+	Ftb1Scene scene(loaded->program, loaded->level.apart, *values, loaded->menus, std::move(keyboards));
 	if (!scene.open(loaded->opening)) {
 		return fail(std::string(kScene) + ": " + kFirstDialog + " names a script that is not there");
 	}

@@ -65,6 +65,9 @@ int main() {
 		check(first.grid == std::vector<std::vector<std::string>>{{"A", "Enter", "Enter"}, {"b", "34", "Exit"}}, "its grid, a number as its digits");
 		check(read->back().switchTo.empty() && read->back().grid.size() == 1, "one that switches to none");
 	}
+	formats::Zrdr wrapped = params();
+	wrapped.top.children = {Tree::list(wrapped.top.children)};
+	check(formats::softKeyboards(wrapped) && formats::softKeyboards(wrapped)->size() == 2, "the keys in the top's one list");
 	check(!formats::softKeyboards(params(false)), "rows that are not as long");
 	formats::Zrdr none = params();
 	none.top.children[2] = none.top.children[0];

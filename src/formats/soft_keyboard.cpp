@@ -68,7 +68,9 @@ std::expected<SoftKeyboard, disc::Error> keyboardOf(const Zrdr &tree, const Zrdr
 }  // namespace
 
 std::expected<std::vector<SoftKeyboard>, disc::Error> softKeyboards(const Zrdr &params) {
-	const ZrdrNode *all = valueOf(params, params.top, "SoftKeyboards");
+	// The keys are in the top list, or in its one list, as UIParams.rdr has them.
+	const ZrdrNode &keys = params.top.children.size() == 1 && params.top.children.front().kind() == ZrdrNode::Kind::List ? params.top.children.front() : params.top;
+	const ZrdrNode *all = valueOf(params, keys, "SoftKeyboards");
 	if (all == nullptr) {
 		return std::unexpected(corrupt("no SoftKeyboards"));
 	}

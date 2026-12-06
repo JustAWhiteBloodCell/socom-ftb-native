@@ -32,7 +32,7 @@ Last updated 2026-12-02.
 | ✅ | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher, with an aim assist setting; played by hand, on a Steam Deck too |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)); played in the real game from a patched ISO copy |
 | 🟡 | Windows and macOS | Built and packaged on GitHub; Windows played by hand with mouse and keyboard, macOS never run |
-| ❌ | Fireteam Bravo 1 | Images open, levels do not |
+| ❌ | Fireteam Bravo 1 | Images open, and the front end up to its main menu; levels do not |
 | ❌ | Multiplayer | Not started |
 
 Behaviour is checked against PPSSPP, never a real PSP. Every known gap: [docs/open-items.md](docs/open-items.md).

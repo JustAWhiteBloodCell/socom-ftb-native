@@ -19,10 +19,18 @@ constexpr std::uint32_t kStepsPerSecond = 60;
 // into the object of operand 2, its characters from the fourth byte of operand 3 on, up to a 0.
 constexpr std::uint32_t kTakeMenu = 0x7F525F5E, kCaption = 0xC939B77F;
 constexpr std::size_t kArgument = 1, kObject = 2, kText = 3, kTextSkip = 3;
+// Opening the keyboard (docs/re/ftb1.md, the screen keyboard): the symbol of the variable in byte 2 of operand 3; the prompt, the variable's
+// name and the keyboard's name in sixteen words each from operand 4, with two words between the second and third; then eight numbers: the
+// most characters second, the symbols of the scripts of Enter with a line and with none sixth and seventh.
+constexpr std::uint32_t kKeyboard = 0xC6450278;
+constexpr std::size_t kKeyboardVariable = 3, kVariableByte = 2, kPrompt = 4, kNameWords = 16, kKeyboardName = 38, kMost = 55, kEntered = 59, kNone = 60,
+					  kKeyboardOperands = 62;
+// Whether a variable holds a line (asked of the profile's name; likely).
+constexpr std::uint32_t kHoldsLine = 0xA0BC6092;
 
-std::string textOf(std::span<const std::uint32_t> words) {
+std::string textOf(std::span<const std::uint32_t> words, std::size_t skip = kTextSkip) {
 	std::string out;
-	for (std::size_t i = kTextSkip; i < 4 * words.size(); ++i) {
+	for (std::size_t i = skip; i < 4 * words.size(); ++i) {
 		const auto c = static_cast<char>(words[i / 4] >> (8 * (i % 4)));
 		if (c == '\0') {
 			break;
@@ -69,6 +77,9 @@ public:
 				scene_.captions_[script.objects[operands[kObject]]] = textOf(std::span(operands).subspan(kText));
 				return Done::Yes;
 			}
+			if (request == kKeyboard && scene_.openKeyboard(script, operands)) {
+				return Done::Yes;
+			}
 			++scene_.asked_.requests[request];
 			return Done::Yes;
 		}
@@ -76,8 +87,18 @@ public:
 		return Done::Yes;
 	}
 
-	bool test(script::State &, const formats::Script &, const formats::Command &command) override {
-		++scene_.asked_.commands[command.number];
+	bool test(script::State &, const formats::Script &script, const formats::Command &command) override {
+		const auto &operands = command.operands;
+		const auto symbol = [&](std::size_t at) { return at < operands.size() && operands[at] < script.symbols.size() ? script.symbols[operands[at]] : 0; };
+		if (command.is(formats::Op::Program) && symbol(0) == kHoldsLine) {
+			const std::string *held = scene_.line(symbol(1));
+			return held != nullptr && !held->empty();
+		}
+		if (command.is(formats::Op::Program)) {
+			++scene_.asked_.requests[symbol(0)];
+		} else {
+			++scene_.asked_.commands[command.number];
+		}
 		return false;
 	}
 
@@ -86,10 +107,15 @@ private:
 };
 
 Ftb1Scene::Ftb1Scene(const formats::Program &program, std::map<std::uint32_t, formats::Apart> objects, std::span<const std::pair<std::uint32_t, std::uint32_t>> variables,
-					 std::vector<formats::UiMenu> menus)
-	: program_(program), objects_(std::move(objects)), menus_(std::move(menus)) {
+					 std::vector<formats::UiMenu> menus, std::map<std::string, Keyboard, std::less<>> keyboards)
+	: program_(program), objects_(std::move(objects)), menus_(std::move(menus)), keyboards_(std::move(keyboards)) {
 	for (const auto &[name, value] : variables) {
 		state_.set(name, value);
+	}
+	for (const auto &[name, keyboard] : keyboards_) {
+		if (const auto found = objects_.find(keyboard.object); found != objects_.end()) {
+			found->second.shown = false;
+		}
 	}
 	script::Runner(program_).load(state_);
 	showStates();
@@ -154,6 +180,57 @@ bool Ftb1Scene::press(std::uint32_t event) {
 		return true;
 	}
 	return later(taken->buttons[highlighted_].script(false, event));
+}
+
+bool Ftb1Scene::openKeyboard(const formats::Script &script, std::span<const std::uint32_t> operands) {
+	const auto symbol = [&](std::uint32_t at) { return at < script.symbols.size() ? script.symbols[at] : 0; };
+	if (operands.size() < kKeyboardOperands) {
+		return false;
+	}
+	const auto found = keyboards_.find(textOf(operands.subspan(kKeyboardName, kNameWords), 0));
+	if (found == keyboards_.end()) {
+		return false;
+	}
+	typing_.emplace(Typing{Ftb1Keyboard(found->second.keys, operands[kMost]), textOf(operands.subspan(kPrompt, kNameWords), 0), found->second.object,
+						   symbol((operands[kKeyboardVariable] >> (8 * kVariableByte)) & 0xFF), symbol(operands[kEntered]), symbol(operands[kNone])});
+	if (const auto object = objects_.find(typing_->object); object != objects_.end()) {
+		object->second.shown = true;
+	}
+	return true;
+}
+
+void Ftb1Scene::moveKey(int across, int down) {
+	if (typing_) {
+		typing_->keyboard.move(across, down);
+	}
+}
+
+bool Ftb1Scene::pressKey() {
+	if (!typing_) {
+		return true;
+	}
+	const Ftb1Keyboard::Done done = typing_->keyboard.press();
+	if (done == Ftb1Keyboard::Done::NotDone) {
+		++asked_.keys;
+	}
+	if (done != Ftb1Keyboard::Done::Enter) {
+		return true;
+	}
+	const Typing closed = std::move(*typing_);
+	typing_.reset();
+	if (const auto object = objects_.find(closed.object); object != objects_.end()) {
+		object->second.shown = false;
+	}
+	if (closed.keyboard.line().empty()) {
+		return later(closed.none);
+	}
+	lines_[closed.variable] = closed.keyboard.line();
+	return later(closed.entered);
+}
+
+const std::string *Ftb1Scene::line(std::uint32_t variable) const {
+	const auto found = lines_.find(variable);
+	return found == lines_.end() ? nullptr : &found->second;
 }
 
 const std::string *Ftb1Scene::caption(std::uint32_t node) const {

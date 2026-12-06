@@ -261,9 +261,9 @@ In the engine, `formats::uiMenus` reads the lists and `Ftb1Frontend` asks the le
 of the button (`formats::partOf`). `Ftb1Scene` takes the list that `7F525F5E` names, highlights its first button and runs its script of
 being highlighted, shows `Active` for that button and `Normal` for every other, and writes `CAPTION`'s words into the text that the words
 are drawn from. The scripts of the lists start at the next step. Up and down move the highlight, round at both ends, and cross runs the
-highlighted button's script of cross. With no profile, which the engine has none of yet, cross on the title leads to the profile page, as
-the game does, drawn as PPSSPP draws it but for the moving picture behind. Not done: the colours of a button's words by its state,
-`Disabled` (request `DisableButton`), and the main menu itself, which needs a profile.
+highlighted button's script of cross. With no profile cross on the title leads to the profile page, as
+the game does, drawn as PPSSPP draws it but for the moving picture behind; its keyboard makes one (below). Not done: the colours of a button's words by its state
+and `Disabled` (request `DisableButton`).
 
 ### The screen keyboard
 
@@ -285,7 +285,7 @@ scene's nodes on the disc.
 | The prompt and the typed line are text objects on the children of `20e795b9` and `0d41ff05` under the keyboard's node (x −7.433, y 4.181 and 2.822): font `font_text_01`, size 0.0321428, white, left-aligned, with their tops as a text whose bit 4 of byte 94 is clear | confirmed: the objects in RAM; the lines' places in the picture match those of the main menu's texts at those heights |
 | Enter with a name: the profile page shows it on `psProfileButton1`, then asks whether to save over the memory stick's data (NO chosen first). NO goes to the main menu; YES saves, says so and CONTINUE goes to the main menu. The main menu shows the name at the bottom left | confirmed: pictures at each step |
 
-In the engine, `formats::softKeyboards` reads the keyboards. Not done yet: the keyboard on the screen, typing, and what Enter leads to.
+In the engine, `formats::softKeyboards` reads the keyboards, `Ftb1Keyboard` moves the cursor and types as above, and `Ftb1Scene` opens it on request `c6450278`, puts the line into the variable on Enter and starts the script of Enter at the next step; request `a0bc6092` in a condition holds if the variable has a line. `Ftb1Frontend` shows `ed595888` while it is open, finds each key's node by the names above, darkens the highlighted key's meshes and writes the prompt, the line and the labels of keys of one character. A name typed and Enter lead to the main menu, drawn as PPSSPP draws it. Not done: the labels of the keys of words (the program's own, not on the disc), the cursor in the line, `Switch1`, `Exit`, the save question and the name on the main menu, which wait on the requests that follow Enter (`ProfileHandler`, `PromptForSave`, `c6ed3ce8`).
 
 ## The first fix
 
