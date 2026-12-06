@@ -553,7 +553,7 @@ std::expected<Library::Effects, Error> Library::effects(const std::string &level
 	if (!weapons || !materials || weapons->empty() || materials->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->global + ": no weapons, or no materials"});
 	}
-	auto shown = formats::parseWeaponEffects(weapons->front());
+	auto shown = game_.readers.weapons->effects(weapons->front());
 	auto names = formats::parseMaterials(materials->front());
 	if (!shown || !names) {
 		return std::unexpected(!shown ? shown.error() : names.error());
@@ -909,7 +909,7 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 			continue;
 		}
 		asset.weapon = weapon->name;
-		if (const auto shown = formats::parseWeaponEffects(weaponEntries->front())) {
+		if (const auto shown = game_.readers.weapons->effects(weaponEntries->front())) {
 			asset.quiet = std::ranges::any_of(weapon->points, [&](const formats::Weapons::Point &point) {
 				const std::uint32_t name = weapons->attachments[point.attachment].name;
 				return std::ranges::contains(type.items, name) && std::ranges::contains(shown->barrels, name);

@@ -65,7 +65,7 @@ const std::vector<Readers> &readers() {
 		{"MSNv", {by<formats::parseNamed>, by<formats::parseCallsigns>}},
 		{"UNIV", {by<formats::parseUniverse>}},
 		{"VALV", {by<formats::parseVariables>}},
-		{"WEAP", {by<formats::parseWeapons>, by<formats::parseFirearms>, by<formats::parseWeaponEffects>, by<formats::parseReloadSounds>}},
+		{"WEAP", {by<formats::parseWeapons>, by<formats::parseFirearms>, by<formats::parseFtb2WeaponEffects>, by<formats::parseReloadSounds>}},
 		{"ZANM", {by<formats::parseProgram>}},
 		{"ZSND", {by<formats::parseSoundList>}},
 	};

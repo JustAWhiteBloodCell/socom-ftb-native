@@ -127,7 +127,7 @@ formats::Command command(formats::Op op, std::vector<std::uint32_t> operands = {
 formats::Script script(std::uint32_t name, std::vector<formats::Command> commands, std::uint32_t other = 0) { return {name, false, {name, kTexture, other}, {{1, true, std::move(commands)}}}; }
 
 void testParsing() {
-	const auto read = formats::parseWeaponEffects(makeWeapons());
+	const auto read = formats::parseFtb2WeaponEffects(makeWeapons());
 	check(read.has_value(), read ? "" : read.error().message);
 	if (read) {
 		check(read->effects.size() == 3 && read->effects[1].nearest == 150 && read->effects[1].farthest == 1000 && read->effects[1].sort == formats::kEffectFlash && read->effects[1].script == kFarFlash, "effects");
@@ -140,13 +140,13 @@ void testParsing() {
 
 	Bytes bad = makeWeapons();
 	put(bad, kOwn, 3);
-	check(!formats::parseWeaponEffects(bad), "an effect that is not there");
+	check(!formats::parseFtb2WeaponEffects(bad), "an effect that is not there");
 	bad = makeWeapons();
 	put(bad, kEffects + 0x40, 1);
-	check(!formats::parseWeaponEffects(bad), "an effect with another offset");
+	check(!formats::parseFtb2WeaponEffects(bad), "an effect with another offset");
 	bad = makeWeapons();
 	put(bad, kWeapon + 0x19C, 0xFFFFFFFF);
-	check(!formats::parseWeaponEffects(bad), "parameters outside");
+	check(!formats::parseFtb2WeaponEffects(bad), "parameters outside");
 	bad = makeMaterials();
 	put(bad, 0x2C, 0x30);
 	check(!formats::parseMaterials(bad), "materials in no order");
@@ -155,7 +155,7 @@ void testParsing() {
 	check(!formats::parseMaterials(bad), "materials without an end");
 	for (std::size_t size = 0; size < kEnd; size += 3) {
 		const Bytes whole = makeWeapons(), materialsToo = makeMaterials();
-		(void)formats::parseWeaponEffects(std::span(whole).first(size));
+		(void)formats::parseFtb2WeaponEffects(std::span(whole).first(size));
 		(void)formats::parseMaterials(std::span(materialsToo).first(std::min(size, materialsToo.size())));
 	}
 	std::mt19937 random(3);
@@ -165,7 +165,7 @@ void testParsing() {
 			broken[random() % broken.size()] = static_cast<std::byte>(random());
 			materialsToo[random() % materialsToo.size()] = static_cast<std::byte>(random());
 		}
-		(void)formats::parseWeaponEffects(broken);
+		(void)formats::parseFtb2WeaponEffects(broken);
 		(void)formats::parseMaterials(materialsToo);
 	}
 }
@@ -219,7 +219,7 @@ void testEmitter() {
 	}
 }
 
-apps::Effects make(std::vector<formats::Script> scripts) { return apps::Effects({*formats::parseWeaponEffects(makeWeapons()), *formats::parseMaterials(makeMaterials())}, {std::move(scripts)}); }
+apps::Effects make(std::vector<formats::Script> scripts) { return apps::Effects({*formats::parseFtb2WeaponEffects(makeWeapons()), *formats::parseMaterials(makeMaterials())}, {std::move(scripts)}); }
 
 void testShowing() {
 	constexpr float kStep = 1 / 60.0f;

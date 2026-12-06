@@ -27,7 +27,7 @@ std::expected<std::vector<std::size_t>, Error> list(std::span<const std::byte> e
 
 }  // namespace
 
-std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte> entry) {
+std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte> entry, const EffectsLayout &layout) {
 	const auto effects = list(entry, 0xB4), weapons = list(entry, 0x64), attachments = list(entry, 0x94);
 	if (!effects || !weapons || !attachments) {
 		return std::unexpected(!effects ? effects.error() : !weapons ? weapons.error() : attachments.error());
@@ -41,23 +41,25 @@ std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte
 		out.effects.push_back({static_cast<float>(range & 0xFFFF), static_cast<float>(range >> 16), le32(entry, at + 0x18) & 0x3FF, le32(entry, at + 0x20), le32(entry, at + 0x30)});
 	}
 	for (const std::size_t at : *weapons) {
-		const std::size_t p = node::fits(entry, at, 0x1A0) ? le32(entry, at + 0x19C) : entry.size();
-		const auto own = list(entry, p + 0x40);
+		const std::size_t p = node::fits(entry, at, layout.weapon) ? le32(entry, at + layout.parameters) : entry.size();
+		const auto own = list(entry, p + layout.list);
 		if (!own || std::ranges::any_of(*own, [&](std::size_t i) { return i >= out.effects.size(); })) {
 			return std::unexpected(corrupt("list of a weapon"));
 		}
-		out.weapons.push_back({le32(entry, at + 0x190), *own});
+		out.weapons.push_back({le32(entry, at + layout.name), *own});
 	}
 	for (const std::size_t at : *attachments) {
-		if (!node::fits(entry, at, 0x1A4)) {
+		if (!node::fits(entry, at, layout.attachment)) {
 			return std::unexpected(corrupt("attachment"));
 		}
-		if (le32(entry, at + 0x1A0) == kBarrelSort) {
-			out.barrels.push_back(le32(entry, at + 0x190));
+		if (le32(entry, at + layout.attachmentSort) == kBarrelSort) {
+			out.barrels.push_back(le32(entry, at + layout.attachmentName));
 		}
 	}
 	return out;
 }
+
+std::expected<WeaponEffects, Error> parseFtb2WeaponEffects(std::span<const std::byte> entry) { return parseWeaponEffects(entry, kEffects190); }
 
 std::expected<std::vector<std::uint32_t>, Error> parseMaterials(std::span<const std::byte> entry) {
 	if (!node::fits(entry, 0x1C, 4)) {

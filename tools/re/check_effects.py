@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""usage: check_effects.py DIRECTORY
+"""usage: check_effects.py DIRECTORY [FTB1_DIRECTORY]
 
-Check every claim marked confirmed and static in docs/re/effects.md on the WEAP and MATL entries and all particles of FTB2.
+Check every claim marked confirmed and static in docs/re/effects.md on the WEAP and MATL entries and all particles of FTB2,
+and with FTB1_DIRECTORY those of its section "Fireteam Bravo 1" on the first game's WEAP.
 """
 import collections
 import pathlib
@@ -16,6 +17,7 @@ from check_gameplay_zrdr import entries  # noqa: E402
 EMIT, CALL, FIRST = 0x1E, 0x32, 58
 SHAPES = (1, 2, 3, 5)
 EFFECT = 0x34
+BARREL = 0x6B0C6607
 
 
 def zdbs(directory):
@@ -101,6 +103,29 @@ def emitters(directory, folder):
     return {name: every(name, frozenset()) for name in set(own) | set(calls)}
 
 
+def ftb1(directory, claim, totals):
+    entry = only(directory, b"WEAP")
+    every = words(entry, 0xB4)
+    totals["FTB1: effects of weapons"] = len(every)
+    for at in every:
+        claim(u32(entry, at) == at and at + EFFECT <= len(entry), "FTB1: an effect of a weapon has its own offset")
+        claim(effect(entry, at)["range"][0] < effect(entry, at)["range"][1], "FTB1: and a range of distances, at 4 and 6")
+        totals[f"FTB1: of sort {effect(entry, at)['sort']:x}"] += 1
+    weapons = words(entry, 0x64)
+    for at in weapons:
+        parameters = u32(entry, at + 0x18)
+        claim(u32(entry, parameters) == parameters, "FTB1: a weapon's parameters, at 18, have their own offset")
+        own = words(entry, parameters + 0x38)
+        claim(len(own) > 0 and all(i < len(every) for i in own), "FTB1: a weapon's numbers of effects, at 38 of them, are in the list")
+    known = materials(directory)
+    struck = [effect(entry, at)["material"] for at in every if effect(entry, at)["material"]]
+    totals["FTB1: materials"] = len(known)
+    totals["FTB1: effects with a material"] = len(struck)
+    totals["FTB1: whose material is in the list"] = sum(m in known for m in struck)
+    barrels = [u32(entry, at + 8) for at in words(entry, 0x94) if u32(entry, at + 0x164) == BARREL]
+    totals["FTB1: attachments that go to the end of a barrel"] = len(barrels)
+
+
 def main():
     directory = sys.argv[1]
     seen, bad, totals, wrong = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
@@ -157,6 +182,8 @@ def main():
     for at in words(entry, 0x64):
         own = words(entry, u32(entry, at + 0x19C) + 0x40)
         claim(all(i < len(every) for i in own), "a weapon's numbers of effects are in the list")
+    if len(sys.argv) == 3:
+        ftb1(sys.argv[2], claim, totals)
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     for what, n in wrong.items():
@@ -169,6 +196,6 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     sys.exit(main())

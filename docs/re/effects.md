@@ -155,6 +155,19 @@ placed satchel comes to be. Confirmed in the harness (`.harness/gp/sattest.py`, 
 it ran with these words, and with flag 1 and (0, 30, 0) in operands 4 to 6 written into it as it ran, what it made was 30 higher.
 
 
+## Fireteam Bravo 1
+
+FTB1 (UCUS-98615). Evidence: static, `tools/re/check_effects.py` with the first game's files as a second directory, on its WEAP and MATL;
+one run of the engine in the first mission, where a shot at a rock shows what strikes it.
+
+Its WEAP lists its effects at B4 as FTB2's does: 198 records, each with its own offset and a range of distances at 4 and 6 (confirmed, 198 of 198),
+the sort at 18, the script at 20 and the material at 30 as above (likely: one flash of sort 18 and one smoke of sort 14, whose scripts have the names
+of FTB2's flash far away and its smoke; 40 of sort 80, one for each material; 70 of the 73 materials are in its MATL of 51). A weapon's own fields are
+near the start of its record ([missions-ftb1.md](missions-ftb1.md)), so its name is at 4 and the offset of its parameters at 18, and the parameters
+have the begin and end of its list of numbers of effects at 38, not at 40 (confirmed, 27 of 27: each list is there and its numbers are in the list
+of effects). An attachment's name is at 8 and its sort at 164; 3 of its 13 attachments have the sort of those that go to the end of a barrel (likely,
+as in FTB2). The scripts were not compared with what PPSSPP draws.
+
 ## What is ours
 
 A streak is from where it began to where it is. What stands at a barrel's end: the point of the weapon's model that is farthest along x. Of a script's

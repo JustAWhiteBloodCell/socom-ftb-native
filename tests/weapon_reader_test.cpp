@@ -154,6 +154,55 @@ void testFtb2() {
 	check(reader.layout() != Weapons004().layout(), "two layouts");
 }
 
+// FTB1's effects: two in the list at B4, the weapon's own list of one at 38 of its parameters, and the first attachment a barrel's.
+constexpr std::uint32_t kEffectList = kEnd, kEffect = kEffectList + 8, kStruck = kEffect + 0x34, kOwn = kStruck + 0x34, kWithEffects = kOwn + 4;
+constexpr std::uint32_t kScript = 0xBBBB, kMaterial = 0xCCCC, kSilencer = 0xDDDD;
+
+Bytes makeEffects() {
+	Bytes out = makeFtb1();
+	out.resize(kWithEffects);
+	list(out, 0xB4, kEffectList, 2);
+	put(out, kEffectList, kEffect);
+	put(out, kEffectList + 4, kStruck);
+	put(out, kEffect, kEffect);
+	put(out, kEffect + 4, 150u << 16);
+	put(out, kEffect + 0x18, 0x09390818);
+	put(out, kEffect + 0x20, kScript);
+	put(out, kStruck, kStruck);
+	put(out, kStruck + 4, 1000u << 16);
+	put(out, kStruck + 0x18, kEffectImpact);
+	put(out, kStruck + 0x30, kMaterial);
+	list(out, kParameters + 0x38, kOwn, 1);
+	put(out, kOwn, 1);
+	put(out, kAttachment + 8, kSilencer);
+	put(out, kAttachment + 0x164, kBarrel);
+	return out;
+}
+
+void testEffects() {
+	const auto read = Weapons004().effects(makeEffects());
+	if (!read) {
+		check(false, "effects: " + read.error().message);
+		return;
+	}
+	check(read->effects.size() == 2 && read->effects[0].farthest == 150 && read->effects[0].sort == kEffectFlash && read->effects[0].script == kScript,
+		  "a flash, its sort the low ten bits");
+	check(read->effects.size() == 2 && read->effects[1].sort == kEffectImpact && read->effects[1].material == kMaterial, "and what a shot shows on a material");
+	check(read->weapons.size() == 1 && read->weapons[0].name == kName && read->weapons[0].effects == std::vector<std::size_t>{1}, "the weapon's own, at 38 of its parameters");
+	check(read->barrels == std::vector<std::uint32_t>{kSilencer}, "the attachment that goes to the end of a barrel");
+	const auto reject = [](const std::string &what, const std::function<void(Bytes &)> &damage) {
+		Bytes bad = makeEffects();
+		damage(bad);
+		check(!Weapons004().effects(bad), what);
+	};
+	reject("a number past the effects", [](Bytes &b) { put(b, kOwn, 2); });
+	reject("parameters far away", [](Bytes &b) { put(b, kWeapon + 0x18, 0xFFFFFFF0); });
+	reject("an effect elsewhere", [](Bytes &b) { put(b, kStruck, 0); });
+	for (const std::size_t size : {std::size_t{kEffect + 0x20}, std::size_t{kOwn + 2}}) {
+		reject("cut at " + std::to_string(size), [&](Bytes &b) { b.resize(size); });
+	}
+}
+
 void testHostile() {
 	const Bytes good = makeFtb1();
 	const auto reject = [&](const std::string &what, const std::function<void(Bytes &)> &damage) {
@@ -201,6 +250,7 @@ void testHostile() {
 int main() {
 	testFtb1();
 	testFtb2();
+	testEffects();
 	testHostile();
 	if (failures != 0) {
 		std::fprintf(stderr, "%d failed\n", failures);
