@@ -89,6 +89,25 @@ torso's points over its whole.
 | Those who sleep ([gameplay-ai.md](gameplay-ai.md)) are not there for shots | one-off |
 | What enemies' hits take off the player is less than this, and depends on the enemy: 0.11 and 0.074 of 210 points most often by one, 0.037 and 0.073 by another | one-off, from gameplay-ai.md; below |
 
+## Fireteam Bravo 1: what a hit does
+
+FTB1 (UCUS-98615). Evidence: `tools/harness/watch_combat_ftb1.py`, 11 of 11 claims; four shots of the player's M4A1 in the first mission at an
+enemy of 7, 7, 7, 70, 7, 7 points with armour 7 on the torso, put 30 ahead, the view raised by free look to hit a leg, the torso or the head.
+Each is one-off, so all are likely.
+
+An enemy's object has FTB2's order: the six parts' points left, 18 bytes after them the whole, at 30 the armour left, at 48 the health, which
+is the torso's points over its whole. A shot of the M4A1 takes 35 in all, as FTB2's 35 x damage x the ammunition's would, both 1000 thousandths.
+
+| Finding | Confidence |
+|---|---|
+| A leg hit loses all 7 of its points, and the other 28 are taken from the torso, not through its armour: as in FTB2 | likely |
+| **Armour takes half of itself off a hit, and loses a quarter of what it took**: 7 took 3.5 off (31.5 to the torso) and became 6.125; then 6.125 took 3.0625 off and became 5.359. FTB2's takes up to 0.99 of itself and is used up by as much | likely, two hits |
+| After a torso hit the limbs have at most their whole times the new health: as in FTB2 | likely |
+| One round can hit more than one part: raised higher, a single round (the magazine went from 25 to 24) did to the torso what a torso hit does, armour and limbs too, then took the head's 7 and the other 28 from the torso. With the head at 0 the enemy was dead | likely, one-off; which parts a round crosses, and in which order, was not measured |
+| What a hit of FTB1 takes from the player | not measured: no enemy was brought to shoot |
+
+The engine takes a hit as FTB2's for both games, and a round hits one part (docs/open-items.md O47).
+
 ## How the dead fall
 
 `tools/harness/watch_combat_falls.py`, in the second mission, on one enemy who stands, made to die of one hit. The rifle fires bursts, so the parts are read within 5 ms of the death.
