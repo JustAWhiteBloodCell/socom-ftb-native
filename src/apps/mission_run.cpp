@@ -649,10 +649,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
 		hear();
 	};
-	const auto fog = [&] {
-		const formats::Fog f = level->fog.value_or(formats::Fog{});
-		return render::Fog{f.color, f.start, f.end};
-	};
+	// A level without fog (FTB1's: none is read yet) is drawn without; formats::Fog{} would fog it all from 0 to 1.
+	const auto fog = [&] { return level->fog ? render::Fog{level->fog->color, level->fog->start, level->fog->end} : render::Fog{}; };
 	// As far as the level is seen.
 	const auto others = [&](const apps::Chase &camera) {
 		std::vector<sim::Person> there = state.people;
