@@ -385,6 +385,8 @@ target_link_libraries(socom_mission PUBLIC socom_sounds socom_play_parts socom_o
 target_link_libraries(socom_play PRIVATE socom_mission)
 add_executable(sim_run src/apps/sim_run.cpp)
 target_link_libraries(sim_run PRIVATE socom_game socom_sim)
+add_executable(qa_reach src/apps/qa_reach.cpp)
+target_link_libraries(qa_reach PRIVATE socom_game socom_sim)
 add_executable(disc_story src/apps/disc_story.cpp src/apps/disc_course.cpp src/apps/acts.cpp src/apps/results.cpp)
 target_link_libraries(disc_story PRIVATE socom_game socom_sim)
 add_executable(disc_people src/apps/disc_people.cpp)

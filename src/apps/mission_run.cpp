@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 
@@ -689,9 +690,23 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return fail(done.error().message);
 		}
 		advance({});
+		// SOCOM_TRACE=N prints where the player and the teammate are every N steps of what --do says, and how far the teammate is above what is under them:
+		// a way to find one that stands on what they cannot climb.
+		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
+		long traced = 0;
 		for (const auto &[count, input] : script) {
 			for (int i = 0; i < count; ++i) {
 				advance(input);
+				if (every > 0 && ++traced % every == 0) {
+					const sim::Vector &p = state.player.position;
+					std::printf("trace %ld player %.1f %.1f %.1f", traced, static_cast<double>(p[0]), static_cast<double>(p[1]), static_cast<double>(p[2]));
+					if (const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name); mate != state.people.end()) {
+						const sim::Vector &m = mate->position;
+						const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
+						std::printf(" mate %.1f %.1f %.1f over %.1f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
+					}
+					std::printf("\n");
+				}
 			}
 		}
 		if (hud && page != hud::Page::Playing) {
