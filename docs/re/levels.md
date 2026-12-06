@@ -108,7 +108,18 @@ but **no regions**. Static, all 61, by the parser of `tools/re/check_levels.py` 
 
 So for FTB1 a level is its tree of nodes alone: what [Region](#region), [Cell](#cell-twelve-16-bit-words) and
 [Placement](#placement-60-bytes) say is FTB2's, and a reader of FTB1's levels must not ask for them. What FTB1 has in their place, and how its
-game decides what to draw, was not looked at; that its draws use the nodes' matrices was not seen in PPSSPP.
+game decides what to draw, is below.
+
+In the game (one-off, `.harness/gp/ftb1world2.py` and `ftb1cull.py`, not kept: FTB1 booted into its first mission, CHILE_VILLAGE, through a new
+profile and the campaign's menus): the level's world is in memory, found by its hash and its matrix, the identity. **Word 154 is as in the file**
+(08536B78) while the mission runs, so the game neither writes it nor counts by it. Words 140 and 150 have become addresses, 144 to 14C (in the file
+three times one offset) are 0, and word 160 has gained bit 200000; the words where FTB2 has its regions stay 0.
+
+Which meshes the game draws was not seen. Its tree of nodes, walked in memory (2,283 nodes, 470 with a mesh), changed but in matrices of moving
+things and in two words, as the player turned round: word 7C of 126 of the nodes with a mesh, whose values grow (0, FFFFFFFF, or a number like
+27582 that is later 28661), and word 0C of 167. Word 7C is likely a mark of when a node was last seen or drawn, so that the game would choose
+nodes by the view; that is a guess. For what is on the screen, drawing every node that is shown with its parents, as FTB2 does with its nodes'
+meshes, is likely the same.
 
 ## Live
 
