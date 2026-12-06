@@ -29,9 +29,9 @@ Last updated 2026-12-02.
 | ✅ | Missions | All 14 and dynamic ones run to their end, with cutscenes, air strikes and supply drops |
 | ✅ | Menus and HUD | All of the campaign's menus, armory, team and results pages, and the HUD; some of the game's rules are guessed ([open items](docs/open-items.md)) |
 | ✅ | Sound | Menus and missions: music, voices, ambience by place, steps and landings |
-| 🟡 | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; untested by hand |
+| ✅ | Controls | Keyboard, mouse or gamepad, changed with F2 or in the launcher; played by hand, on a Steam Deck too |
 | 🟡 | Mods | Your own files in place of the disc's ([how](docs/design/overrides.md)); mission scripts as text, compiled back ([language](docs/design/mission-dsl.md)); played in the real game from a patched ISO copy |
-| 🟡 | Windows and macOS | Built and packaged on GitHub, never run by hand |
+| 🟡 | Windows and macOS | Built and packaged on GitHub; Windows played by hand with mouse and keyboard, macOS never run |
 | ❌ | Fireteam Bravo 1 | Images open, levels do not |
 | ❌ | Multiplayer | Not started |
 
