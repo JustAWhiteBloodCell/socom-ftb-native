@@ -73,7 +73,10 @@ what is in RAM there (confirmed one-off).
 
 **Sounds of banks by their places**: the table at 8 of the list begins and ends (0 and 4) a list of offsets, one for each of 38 banks. One has the same two words for its sounds and at 10 the hash of
 the bank's name; a sound is 16 bytes: its hash, 0, the bank's, and its place in the bank. 2,658 of 2,888 sounds of banks that have names are at that place (one-off; what the others are is not known). That
-gives the sounds of `P1A_CHAR` (16), which has no file. `P1A_W.BNK` is what RAM holds in the first three missions, and not `P1A_B` or `_L` (one-off).
+gives the sounds of `P1A_CHAR` (16), which has no file. All 27 missions' BANK entries name it, and the disc has `P1A_B`, `_L` and `_W` beside it, of nearly one size and with sounds
+by their places only (static). **It is the chosen teammate's file**: with Wraith, Bronco or Lonestar chosen on the team screen (`gv_Sidekick` 1, 2, 0), the mission holds `P1A_W`, `_B` or
+`_L` in RAM and none of the other two (confirmed, `tools/harness/watch_sound_teammate.py`, 3 of 3). In the engine a mission loads the file of the teammate it was given (`apps::bankFile`);
+until 2026-12-06 it was always `P1A_W`, so the teammate spoke as Wraith whoever was chosen (a player's report).
 
 **What people say** is in their record of CHAR ([characters.md](characters.md)), 86 hashes from 14 to 16C, by the number of what happens (static one-off, 294 characters: every one is of the list or 0;
 85 of the player's side have 45 of them, the others 21 or fewer). In RAM the 86 places of those sounds follow from 16C on. `tools/harness/watch_sound_voices.py` watches each request in the second mission, whether

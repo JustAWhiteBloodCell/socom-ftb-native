@@ -13,6 +13,10 @@
 
 namespace socom::apps {
 
+// The file of a bank a mission names. Its people's bank, P1A_CHAR, has no file: it is the chosen teammate's, P1A_L, _W or
+// _B for gv_Sidekick 0, 1 and 2 (docs/re/sound-list.md). Other banks are their own file.
+[[nodiscard]] std::string bankFile(const std::string &bank, std::uint32_t sidekick);
+
 // The disc's list of sounds, read as its game's reader reads it.
 [[nodiscard]] std::expected<formats::SoundList, formats::Error> listOfSounds(vfs::Tree &tree, const formats::SoundListReader &reader);
 

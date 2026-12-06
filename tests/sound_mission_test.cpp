@@ -7,6 +7,7 @@
 #include "apps/callouts.h"
 #include "apps/mission_music.h"
 #include "apps/mission_sounds.h"
+#include "apps/sounds.h"
 #include "formats/names.h"
 
 using namespace socom;
@@ -417,7 +418,15 @@ void testMusic() {
 
 }  // namespace
 
+// The people's bank is the chosen teammate's file.
+void testTeammateBank() {
+	check(apps::bankFile("P1A_CHAR", 0) == "P1A_L" && apps::bankFile("P1A_CHAR", 1) == "P1A_W" && apps::bankFile("P1A_CHAR", 2) == "P1A_B",
+		  "Lonestar, Wraith and Bronco each say their own lines");
+	check(apps::bankFile("P1A_CHAR", 3) == "P1A_CHAR" && apps::bankFile("FX_A2", 0) == "FX_A2", "other banks, and a teammate not known, are as named");
+}
+
 int main() {
+	testTeammateBank();
 	testWeapons();
 	testMoved();
 	testHurt();

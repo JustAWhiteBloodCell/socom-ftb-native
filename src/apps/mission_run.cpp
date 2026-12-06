@@ -311,7 +311,10 @@ int runMission(MissionOptions options, platform::Window *given) {
 			for (const std::string &what : has->missing) {
 				std::fprintf(stderr, "not heard: %s (O48)\n", what.c_str());
 			}
-			std::vector<std::string> banks = has->banks;
+			std::vector<std::string> banks;
+			for (const std::string &bank : has->banks) {
+				banks.push_back(apps::bankFile(bank, options.sidekick));
+			}
 			banks.push_back("ECHO");
 			sounds = std::make_unique<apps::Sounds>(library.tree(), *(*profile)->assets().readers.sounds, true, banks);
 			sounds->setVolumes(volumes);

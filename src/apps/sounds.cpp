@@ -25,14 +25,6 @@ float loudness(float option) {
 	return part * part;
 }
 
-// The bank of characters is of one of three files; it was the last in the first three missions.
-std::string fileOf(const vfs::Tree &tree, const std::string &bank) {
-	constexpr std::string_view kPeople = "_CHAR";
-	const auto there = [&](const std::string &name) { return tree.find("PSP_GAME/USRDIR/RUN/SOUNDS/" + name + ".BNK") != nullptr; };
-	const std::string other = bank.ends_with(kPeople) ? bank.substr(0, bank.size() - kPeople.size()) + "_W" : bank;
-	return !there(bank) && there(other) ? other : bank;
-}
-
 // The list of sounds, the ZSND entry of GLOBAL.ZDB.
 std::expected<std::vector<std::byte>, formats::Error> listEntry(vfs::Tree &tree) {
 	constexpr const char *kFile = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
@@ -71,6 +63,15 @@ private:
 
 }  // namespace
 
+std::string bankFile(const std::string &bank, std::uint32_t sidekick) {
+	constexpr std::string_view kPeople = "_CHAR";
+	constexpr std::array<std::string_view, 3> kMates{"_L", "_W", "_B"};  // Lonestar, Wraith, Bronco
+	if (!bank.ends_with(kPeople) || sidekick >= kMates.size()) {
+		return bank;
+	}
+	return bank.substr(0, bank.size() - kPeople.size()) + std::string(kMates[sidekick]);
+}
+
 std::expected<formats::SoundList, formats::Error> listOfSounds(vfs::Tree &tree, const formats::SoundListReader &reader) {
 	const auto entry = listEntry(tree);
 	return entry ? reader.list(*entry) : std::unexpected(entry.error());
@@ -105,7 +106,7 @@ void Sounds::load(vfs::Tree &tree, const formats::SoundListReader &reader, const
 		std::fprintf(stderr, "%s\n", sounds.error().message.c_str());
 	}
 	for (const std::string &name : banks) {
-		if (auto bank = assets::loadSoundBank(tree, fileOf(tree, name))) {
+		if (auto bank = assets::loadSoundBank(tree, name)) {
 			// Those without names of their own.
 			if (const auto found = bankSounds_.find(formats::nameHash(name)); found != bankSounds_.end()) {
 				for (const auto &[place, sound] : found->second) {
