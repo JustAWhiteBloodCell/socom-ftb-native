@@ -628,7 +628,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::count(state, living, story.teammate != 0 && teammate != state.people.end() ? static_cast<std::uint32_t>(teammate - state.people.begin()) : sim::kNobody);
 			sim::act(ground, *rules, story, state, input);
 			sim::openDoors(story, state);
-			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state));
+			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state), rules->waking);
 			sim::hide(hiding, ways, state, sim::rules::kStep);
 		}
 		lit.clear();

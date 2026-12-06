@@ -5,6 +5,7 @@
 #include "formats/ai_grid.h"
 #include "formats/mission.h"
 #include "sim/combat.h"
+#include "sim/rules.h"
 
 namespace socom::sim {
 
@@ -12,8 +13,10 @@ namespace socom::sim {
 inline constexpr Clip kTheirBlowClip = Clip::Blow;
 
 // Goes on by one step: what those who are against the player notice, and what they do about it, and the teammate, by the CRC-32 of their name. After the step of the player's weapon,
-// whose shots they hear, as theirs are added to the state's. shut: the nodes of doors that are, which those open that go through them (ai_doors.h). docs/re/gameplay-ai.md
-void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0, std::span<const std::uint32_t> shut = {});
+// whose shots they hear, as theirs are added to the state's. shut: the nodes of doors that are, which those open that go through them (ai_doors.h). waking: the
+// game's rule of who is awake besides points (Rules::waking). docs/re/gameplay-ai.md
+void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0, std::span<const std::uint32_t> shut = {},
+		   const rules::Waking &waking = rules::kWaking);
 
 // Whether someone fights those who are against the player: of a group, as others were not looked at.
 [[nodiscard]] bool allied(const Arsenal &arsenal, const Person &person);

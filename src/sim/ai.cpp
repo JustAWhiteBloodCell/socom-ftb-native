@@ -50,7 +50,8 @@ void attend(Person &person, float heading) {
 }
 
 // Those with most points are awake, and no more than so many. What part of the level can be seen from where is not known, so all of it.
-void wake(const Arsenal &arsenal, State &state) {
+// By the game's rule (rules::Waking) those near when first looked at may wake then instead, and who is awake may stay so.
+void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 	const Player &player = state.player;
 	std::vector<std::pair<int, std::size_t>> most;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
@@ -60,6 +61,11 @@ void wake(const Arsenal &arsenal, State &state) {
 			continue;
 		}
 		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
+		if (waking.first > 0 && !person.mind.counted) {
+			person.mind.counted = true;
+			person.asleep = person.asleep && std::hypot(x, up, z) >= waking.first;
+			continue;
+		}
 		int points = 0;
 		if (away < rules::kFarthest && up < rules::kFarthest) {
 			const auto near = std::ranges::find_if(rules::kNearness, [&](const rules::Nearness &one) { return away < one.radius && up <= one.height; });
@@ -74,6 +80,9 @@ void wake(const Arsenal &arsenal, State &state) {
 				points += rules::kFirstPoints;
 				person.mind.counted = true;
 			}
+		}
+		if (!waking.again && !person.asleep) {
+			continue;
 		}
 		person.asleep = true;
 		if (points >= rules::kLeastPoints) {
@@ -785,10 +794,11 @@ float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f)
 
 float aimingTime(float distance) { return line(distance, 45, 90, 0.15f, 1.5f); }
 
-void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName, std::span<const std::uint32_t> shut) {
+void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName, std::span<const std::uint32_t> shut,
+		   const rules::Waking &waking) {
 	const auto named = mateName == 0 ? state.people.end() : std::ranges::find(state.people, mateName, &Person::name);
 	const auto mate = static_cast<std::size_t>(named - state.people.begin());
-	wake(arsenal, state);
+	wake(arsenal, waking, state);
 	fallen(ground, arsenal, state);
 	std::vector<Shot> shots;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {

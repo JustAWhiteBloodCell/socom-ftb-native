@@ -149,6 +149,11 @@ fewer: all parts of the level visible 1,357, no limit of 8 1,429, not favouring 
 | The part is 6 bits of what a character stands on, the parts that can be seen a mask of a part. Where they are on the disc is unknown | confirmed as far as used |
 | Parameter 5 is bit 200 of word 2D4 of the AI record (D0 of a character) | confirmed |
 
+Fireteam Bravo 1 wakes otherwise ([missions-ftb1.md](missions-ftb1.md), *Who is awake*, likely): when play begins everyone within about 700 of
+the player, with no limit of 8, and nobody sleeps again. In the engine a game's `Rules::waking` says so (`rules::Waking`, used by `wake()` in
+`sim/ai.cpp`): the first game's wakes all within 700 at the first look and keeps who is awake so. What wakes the first game's people later is
+not known; until it is, the points above wake those still asleep, but not at that first look (ours, O49).
+
 ## Patrols
 
 Static: `tools/re/check_ai_routes.py`, 699 routes with 4,587 points. Live: `tools/harness/watch_gameplay_patrol.py`, 12 of 12 claims with nothing drawn, in the second, third and fifth missions.

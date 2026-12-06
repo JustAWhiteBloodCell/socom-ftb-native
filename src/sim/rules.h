@@ -119,6 +119,15 @@ inline constexpr std::array<ShotStart, 3> kShotStarts{{{15.90f, 3.50f}, {9.20f, 
 // gameplay-ai.md
 inline constexpr float kAwake = 600;  // ours, for those who are not against the player
 inline constexpr std::size_t kMostAwake = 8;
+// Who wakes otherwise than by points. first: who is within so far of the player when they are first looked at, which is when play
+// begins, wakes then, and the points do not wake anyone that time; none for no one. again: who is awake by points may be asleep
+// again when others have more. Fireteam Bravo 2's are none and so; Fireteam Bravo 1's 700 and not (missions-ftb1.md, "Who is awake").
+struct Waking {
+	float first = 0;
+	bool again = true;
+	bool operator==(const Waking &) const = default;
+};
+inline constexpr Waking kWaking{};
 struct Nearness {
 	float radius, height;  // along the ground, and either way
 	int points;
@@ -289,6 +298,8 @@ struct Rules {
 	// How long a teammate at health 0 waits to be helped up before the mission is lost; at 0 they are killed at once and cannot
 	// be helped, as in Fireteam Bravo 1 (animations.md).
 	float mateWaits;
+	// Who is awake, besides the points of gameplay-ai.md.
+	rules::Waking waking;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -297,7 +308,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {
