@@ -32,11 +32,12 @@ const formats::AiGrid kNowhere;
 constexpr float kPi = rules::kHalfTurn;
 
 // With a wall across x at z, both sides of it, if there is one.
-Ground flat(float wall = 0) {
+// A wall across at z, as long as it goes from -reach to reach in x.
+Ground flat(float wall = 0, float reach = 500) {
 	std::vector<formats::CollisionPolygon> out{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
 	if (wall != 0) {
-		out.push_back({{{500, 0, wall}, {-500, 0, wall}, {-500, 200, wall}, {500, 200, wall}}, 12});
-		out.push_back({{{-500, 0, wall}, {500, 0, wall}, {500, 200, wall}, {-500, 200, wall}}, 12});
+		out.push_back({{{reach, 0, wall}, {-reach, 0, wall}, {-reach, 200, wall}, {reach, 200, wall}}, 12});
+		out.push_back({{{-reach, 0, wall}, {reach, 0, wall}, {reach, 200, wall}, {-reach, 200, wall}}, 12});
 	}
 	return Ground(out);
 }
@@ -409,7 +410,8 @@ void testRunning() {
 	};
 	const auto away = [](const State &state, std::size_t who = 0) { return std::hypot(state.people[who].position[0], state.people[who].position[2]); };
 	// Noticed, and then out of sight behind a wall that has an end.
-	const Ground wall = flat(50);
+	// The wall ends where the grid opens: the way round is real.
+	const Ground wall = flat(50, 170);
 	const formats::AiGrid round = gridOf([](std::uint32_t x, std::uint32_t z) { return (z != 24 && z != 25) || x >= 38; });
 	State state = scene(wall, {someone(0, 150, 180)});
 	state.people[0].mind.alarmed = true;
@@ -418,6 +420,12 @@ void testRunning() {
 	going(wall, round, state, 480);
 	check(state.people[0].position[2] < 50, "round the wall");
 	check(state.people[0].position[1] == 0, "on the ground");
+	// A grid that is open where the ground has a wall: nobody goes through.
+	const Ground shut = flat(50);
+	state = scene(shut, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	going(shut, all, state, 480);
+	check(state.people[0].position[2] > 49, "not through a wall");
 	// In sight it runs from place to place, stands at each and shoots.
 	state = scene(open, {someone(0, 150, 180)});
 	std::vector<std::array<float, 2>> places;

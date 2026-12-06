@@ -311,6 +311,12 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		return;
 	}
 	to[1] = support->feet;
+	// A wall in the way ends the walk, unless they already stand in one: narrow passages are squeezed through.
+	const auto push = ground.clear(to), now = ground.clear(person.position);
+	if (std::hypot(push[0], push[1]) > rules::kBeside / 2 && std::hypot(push[0], push[1]) > std::hypot(now[0], now[1]) + 1) {
+		mind.going = false;
+		return;
+	}
 	turnTo(person, yaw);
 	if (!taken(state, who, to)) {
 		person.position = to;
