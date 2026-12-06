@@ -398,7 +398,7 @@ In the engine whoever goes over the grid does so, the teammate too, 14 before a 
 ## Script commands of the AI: MOVE, SETANIMSTATE, EVENT
 
 The game's names, by the CRC-32 in its table of commands ([effects.md](effects.md)): 8C is `ai::MOVE`, 96 `ai::SETANIMSTATE`, 80 `ai::EVENT`.
-All three were read in the game's code, not watched; operands are counted from 0. Who they act on is, in all three, found the same way: of the
+All three were read in the game's code, then watched in the harness as below; operands are counted from 0. Who they act on is, in all three, found the same way: of the
 characters that the script's object has, the one at operand 0's place (0: the first).
 
 **MOVE (8C)**, 10 operands. Operand 9's low four bits are a way of giving the place, and its bits 20 and 40 flags:
@@ -413,11 +413,18 @@ characters that the script's object has, the one at operand 0's place (0: the fi
 
 The character is sent there and turned toward it. All 840 on the disc are of way 1 with 40, operand 6 -1, operand 7 18, operand 8 1 or FA,
 and operands 1 to 3 (0, 0, 0) or (13, 0, 0); operands 4 to 6 are not read in way 1, and ways 2 to 4 were not read.
+Confirmed in the seventh mission at the bridge, where one runs (`.harness/gp/movetest.py`, not kept), by changing its words as it ran and reading the
+place that it gives the character: with operand 7 at 0 the place was (-735, 440); with the disc's 18 it was 18.0 short of that, toward the character;
+another operand 1 gave another place; without flag 40 the height of it changed by a little; and flag 20 was there once the order was given.
 
-**SETANIMSTATE (96)**, 4 operands: operand 1 is the state of animation that the character is set to; operand 2's low half says which character,
-0 the one of operand 0 as above, 1 by the symbol in its high half, 3 whom the script runs for (the game writes 2 there, with the character's number in
-operand 2's place, once it has found them, so that it looks only once). Operand 3 is read with operand 1 by a step that was not followed. On the disc
-401 of 419 are (0, state, FFFF0000, FFFFFFFF); states 11 (276), 4 (83) and 6 (27) are the commonest; what each looks like was not looked at.
+**SETANIMSTATE (96)**, 4 operands, sets the stance of a character. Operand 1's low half is the number of the script's symbol that names it; the
+game looks that name's hash up in its table of 49 stances, among them `Stand` (1), `Crouch` (2), `Prone` (3) and `Dead` (11) by the CRC-32 of those
+words (confirmed: the four hashes are in the table in memory; the other 45 names are not known). Operand 2's low half says which character: 0 the one
+of operand 0 as above, 1 by the symbol in its high half, 3 whom the script runs for (the game writes 2 there, with the character's number in operand
+2's place, once it has found them, so that it looks only once). Operand 3 was FFFFFFFF in all. On the disc 401 of 419 are (0, symbol,
+FFFF0000, FFFFFFFF); in the scripts of the levels it follows the placing of a satchel, with the symbol `Crouch`.
+Seen in the harness: as the player placed a satchel in the eleventh mission it ran with (0, 0B, FFFF0000, FFFFFFFF), 0B being that script's symbol
+`Crouch`; the player was crouched already, so what it changes was not seen.
 
 **EVENT (80)**, 8 operands, puts an event that the AI can notice at a place:
 
@@ -432,6 +439,9 @@ operand 2's place, once it has found them, so that it looks only once). Operand 
 
 On the disc: kind 1 reaching 50 with 0.25, 13 ahead of object FA (163); kind 8 reaching 500 or 1,000 with 5 (82), at object 1. Which kinds are
 which was not looked at.
+Confirmed at the seventh mission's bridge (`.harness/gp/evtest.py`, not kept), reading the event as the game puts it: kind 1, reach 50, 0.25,
+from the first character; with 70 written into operand 4 the reach was 70, and with -30 into operand 3 the place moved 17 along, as the object's
+frame there lies along the world's.
 
 ## What the engine does of this
 

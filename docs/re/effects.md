@@ -113,8 +113,9 @@ mission). Operands are counted from 0, the words after the command's first.
 | 4 | Low half: how many keys a list of colors over time has; high half: where that list is, from the command's start |
 | 6 | Seconds it lasts; the command is over when they have gone by |
 
-All 756 on the disc are seven zeros: none sets anything, and each is over at once (read; that they change nothing on screen was not
-looked at).
+All 756 on the disc are seven zeros: none sets anything, and each is over at once. Confirmed in the harness (`.harness/gp/blurtest.py`, not
+kept): in a state of the fourteenth mission where they run, the blur's amount and color were the same before and after one of them, and with flag 1
+and 0.5 written into the command as it ran the amount became 0.5.
 
 **LIGHT (23)** turns on, moves, colors and turns off one of the game's few lights, read in the game's code. Operand 0 has the light's number in
 its third byte (the game keeps a light for each number that a script uses, while there is room) and flags in its low half:
@@ -133,7 +134,10 @@ its third byte (the game keeps a light for each number that a script uses, while
 
 Operand 14 is how many seconds the command lasts. What flags 80 and 400 and operands 2, 10, 11 and 13 do was not read. On the disc a blast's
 light is two of them a frame apart: one with flags 2, 10, 40, 80, 400, 1000 and 4000 and 0.1 s, then one with 800 and 1000 that lets it go (162
-of the second; read, not seen on screen).
+of the second). Confirmed in the harness for light 1 of a fire in the tenth mission's church (`.harness/gp/lighttest.py`, not kept): the light
+was taken (its slot named 1) with operand 3's reach, 40, and 77 when 77 was written there as it ran; its color came from the keys; with flag
+4000 cleared and operand 7 made 0 it was red 0, green 0.45 and blue 0.3, as operands 7 to 9 say; and its slot was let go and taken again as the
+script went round. Flags 2 and 1000 and the place were not looked at.
 
 **FIRE_WEAPON (40)** fires a weapon from a place, read in the game's code:
 
@@ -145,8 +149,10 @@ of the second; read, not seen on screen).
 | 4 to 6 | x, y, z, added to the place it fires from with flag 1 |
 | 7 to 9 | With an object to fire at, a place from that object; without one, the way it fires |
 
-Operand 3 is not read by it. On the disc the commonest first words are 00090900 (276) and 00120001 (162); none has an object to fire at. That the symbol
-names a weapon is read (the game looks its hash up in its table of weapons); which weapons they are was not looked at.
+Operand 3 is not read by it. On the disc the commonest first words are 00090900 (276) and 00120001 (162); none has an object to fire at. The
+276 are in the scripts that every level has for a satchel that is placed, and their symbol is `SATCHEL` (its CRC-32, 838A01C6): FIRE_WEAPON is how a
+placed satchel comes to be. Confirmed in the harness (`.harness/gp/sattest.py`, not kept): as the player placed one at the eleventh mission's tanks
+it ran with these words, and with flag 1 and (0, 30, 0) in operands 4 to 6 written into it as it ran, what it made was 30 higher.
 
 
 ## What is ours
