@@ -64,6 +64,15 @@ def bones_ftb1(data):
     return out
 
 
+def number(entry, at):
+    """A node's bone number: word D4 leads to a word whose high half is 2 and low half the number. None if not."""
+    record, = struct.unpack_from("<I", entry, at + 0xD4)
+    if not 0 < record <= len(entry) - 4:
+        return None
+    word, = struct.unpack_from("<I", entry, record)
+    return word & 0xFFFF if word >> 16 == 2 else None
+
+
 def main():
     lists = bones_ftb1 if sys.argv[2:3] == ["ftb1"] else bones
     seen, bad, totals = collections.Counter(), collections.Counter(), collections.Counter()
@@ -86,13 +95,18 @@ def main():
                 claim(len(found.get(begin, ())) == 1, "a weighted mesh has one skeleton: a child of a second-table object")
                 for nodes in found.get(begin, ())[:1]:
                     # The first node has the mesh, the second is the root, the rest are bones.
-                    claim(max(max(b) for b in own if b) < len(nodes) - 2, "every bone is a node after the first two")
+                    claim(max(max(b) for b in own if b) < len(nodes) - 2, "every bone byte is less than the count of bones")
                     claim(all(parent == 0 for _, parent in nodes[1:2]) and all(p for _, p in nodes[2:]), "all bones are below one root")
                     claim(not any(offsets(entry, at + 0x9C) for at, _ in nodes[1:]), "bones have no meshes")
                     for at, _ in nodes:
                         m = struct.unpack_from("<16f", entry, at + 0x10)
                         claim(all(abs(sum(m[4 * a + k] * m[4 * b + k] for k in range(3)) - (a == b)) < 1e-3 for a in range(3) for b in range(3))
                               and (m[3], m[7], m[11], m[15]) == (0, 0, 0, 1), "a bone's matrix is a rotation and a position")
+                    numbers = [number(entry, at) for at, _ in nodes]
+                    claim(numbers[0] is None and numbers[1] is None, "the first two nodes have no bone number")
+                    claim(sorted(n for n in numbers[2:] if n is not None) == list(range(len(nodes) - 2)),
+                          "word D4 of each bone leads to 2 << 16 and its number: 0 to the count less one, once each")
+                    totals["skeletons whose numbers are not in file order"] += numbers[2:] != list(range(len(nodes) - 2))
                     totals[f"skeletons of {len(nodes) - 2} bones"] += 1
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")

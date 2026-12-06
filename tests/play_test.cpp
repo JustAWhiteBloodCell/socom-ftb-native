@@ -324,7 +324,7 @@ void testCarried() {
 		m[12] = x, m[13] = y, m[14] = z;
 		return m;
 	};
-	asset.pieces.front().skeleton->nodes = {{1, 0, formats::node::kIdentity}, {2, 0, at(0, 1, 0)}, {3, 1, at(0, 10, 0)}};
+	asset.pieces.front().skeleton->nodes = {{1, 0, formats::node::kIdentity, std::nullopt}, {2, 0, at(0, 1, 0), std::nullopt}, {3, 1, at(0, 10, 0), 0}};
 	assets::Piece thing = asset.pieces.front();
 	thing.skeleton.reset();
 	thing.mesh.lists.front().bones.clear();
@@ -599,7 +599,7 @@ void testScenes() {
 	assets::Asset asset;
 	asset.pieces.resize(1);
 	formats::Skeleton skeleton;
-	skeleton.nodes = {{1, 0, formats::node::kIdentity}, {2, 0, formats::node::kIdentity}, {kHips, 1, formats::node::kIdentity}};
+	skeleton.nodes = {{1, 0, formats::node::kIdentity, std::nullopt}, {2, 0, formats::node::kIdentity, std::nullopt}, {kHips, 1, formats::node::kIdentity, 0}};
 	asset.pieces[0].skeleton = skeleton;
 	const auto posed = apps::scenePose(asset, story, state, apps::kScenePlayer);
 	check(posed && std::abs(posed->at[0] - 10) < 1e-3f && std::abs(posed->at[2] - 80) < 1e-3f, "who acts is where they are in it");

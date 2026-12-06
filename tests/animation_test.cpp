@@ -387,8 +387,8 @@ bool finite(const std::vector<Matrix> &bones) {
 // A mesh node turned a quarter around x, a root, a bone 0 (hash A), its child bone 1 (B) and another child bone 2 (C).
 formats::Skeleton makeSkeleton() {
 	formats::Skeleton s;
-	s.nodes = {{1, 0, {1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1}}, {2, 0, moved(0, 0, 1)}, {0xA, 1, moved(0, 10, 0)},
-			   {0xB, 2, moved(5, 0, 0)}, {0xC, 2, moved(0, 0, 7)}};
+	s.nodes = {{1, 0, {1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1}, std::nullopt}, {2, 0, moved(0, 0, 1), std::nullopt}, {0xA, 1, moved(0, 10, 0), 0},
+			   {0xB, 2, moved(5, 0, 0), 1}, {0xC, 2, moved(0, 0, 7), 2}};
 	return s;
 }
 
@@ -691,6 +691,14 @@ Bytes makeEntry() {
 		list(node(i) + 0x50, i == 0 ? 1 : 3, i == 0 ? 2 : i == 1 ? 1 : 0);
 		list(node(i) + 0x9C, 4, i == 0 ? 1 : 0);
 	}
+	// Bone records: the third node is bone 1 and the fourth bone 0, against the file's order; the first has a record
+	// that is not a bone's, and the second none.
+	put(out, node(0) + 0xD4, 0x618);
+	put(out, 0x618, 0x100FF);
+	put(out, node(2) + 0xD4, 0x620);
+	put(out, 0x620, 0x20001);
+	put(out, node(3) + 0xD4, 0x624);
+	put(out, 0x624, 0x20000);
 	return out;
 }
 
@@ -703,6 +711,12 @@ void testSkeleton() {
 		const auto &n = (*found)->nodes;
 		check(n[0].hash == 0x10 && n[1].hash == 0x11 && n[2].hash == 0x12 && n[3].hash == 0x13, "children before sisters");
 		check(n[1].parent == 0 && n[2].parent == 1 && n[3].parent == 0 && n[2].rest[12] == 2, "parents");
+		check(!n[0].bone && !n[1].bone && n[2].bone == 1 && n[3].bone == 0, "bone numbers");
+		// The palette goes by the numbers: bone 0 is the fourth node, which moves; bone 1, the third, does not.
+		formats::Clip clip{7, 1, 1, 1, 0, 0, true, false, {}};
+		clip.tracks = {{0x13, {{0, 0, 0}}, {{0, 0, std::sqrt(0.5f), std::sqrt(0.5f)}}}};
+		const auto bones = convert::pose(**found, &clip, 0);
+		check(bones.size() == 2 && !near(bones[0], formats::node::kIdentity) && near(bones[1], formats::node::kIdentity), "the palette by bone numbers");
 	}
 	const auto none = find(makeEntry(), 0x44);
 	check(none && !*none, "another mesh");
@@ -720,6 +734,9 @@ void testSkeleton() {
 	reject("list of children", [](Bytes &b) { put(b, kTop + 0x54, 0xFFFFFFF0); });
 	reject("list of a bone", [](Bytes &b) { put(b, kNodes + kStep + 0x54, 0xFFFFFFF0); });
 	reject("list of meshes", [](Bytes &b) { put(b, kNodes + 0xA0, 0xFFFFFFF0); });
+	reject("bone record outside", [](Bytes &b) { put(b, kNodes + 2 * kStep + 0xD4, 0x63E); });
+	reject("bone number over a byte", [](Bytes &b) { put(b, 0x620, 0x20100); });
+	reject("two bones with one number", [](Bytes &b) { put(b, 0x620, 0x20000); });
 	reject("too many children", [](Bytes &b) {
 		put(b, kNodes + 0x50, 0);
 		put(b, kNodes + 0x54, 0x600);
@@ -730,6 +747,7 @@ void testSkeleton() {
 		const std::size_t at = chain.size() - 0x10 + 0x10, above = i == 4 ? kNodes + 3 * kStep : at - kStep;
 		chain.resize(at + kStep);
 		std::copy_n(chain.begin() + static_cast<std::ptrdiff_t>(kNodes + 2 * kStep), kStep, chain.begin() + static_cast<std::ptrdiff_t>(at));
+		put(chain, at + 0xD4, 0);  // the copy is no bone, so that no number is had twice
 		put(chain, at + 0xD8, static_cast<std::uint32_t>(at));
 		put(chain, above + 0x50, static_cast<std::uint32_t>(at + 0xD8));
 		put(chain, above + 0x54, static_cast<std::uint32_t>(at + 0xDC));

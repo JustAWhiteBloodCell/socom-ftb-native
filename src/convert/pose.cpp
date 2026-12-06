@@ -208,8 +208,12 @@ LocalPose over(const LocalPose &first, const LocalPose &second, float share) {
 std::vector<Matrix> matrices(const formats::Skeleton &skeleton, const LocalPose &pose) {
 	const Posed nodes = poseNodes(skeleton, pose);
 	std::vector<Matrix> out;
-	for (std::size_t i = kFirstBone; i < skeleton.nodes.size(); ++i) {
-		out.push_back(pose.nodes.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(nodes.rest[i]), nodes.posed[i]));
+	// By the bones' numbers, as a mesh's bone bytes name them. A number that no node has stays at rest.
+	for (std::size_t i = 0; i < skeleton.nodes.size(); ++i) {
+		if (const auto bone = skeleton.nodes[i].bone) {
+			out.resize(std::max<std::size_t>(out.size(), *bone + 1u), formats::node::kIdentity);
+			out[*bone] = pose.nodes.empty() ? formats::node::kIdentity : formats::node::multiply(inverse(nodes.rest[i]), nodes.posed[i]);
+		}
 	}
 	return out;
 }
