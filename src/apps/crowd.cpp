@@ -65,6 +65,11 @@ Pose poseOf(const sim::Person &person, bool fall) {
 
 }  // namespace
 
+Pose poseShown(const sim::Person &person, bool fall, bool woke) {
+	const Pose pose = poseOf(person, fall);
+	return !woke && person.health > 0 && pose == Pose::Standing ? Pose::Crouching : pose;
+}
+
 sim::Clip clipBefore(sim::Clip clip) {
 	for (std::size_t i = 0; i < sim::kBlown.size(); ++i) {
 		if (clip == sim::kBlownDown[i] || clip == sim::kGetsUp[i]) {
@@ -157,6 +162,10 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 	return out;
 }
 
+Pose Crowd::shown(std::span<const sim::Person> people, std::size_t i) const {
+	return poseShown(people[i], fall_, i < woke_.size() ? woke_[i] : !people[i].asleep);
+}
+
 const Character *Crowd::shownAs(std::uint32_t type, Pose pose) const {
 	const auto as = others_.find(pose);
 	if (pose != Pose::Standing && as == others_.end()) {
@@ -170,17 +179,22 @@ const Character *Crowd::shownAs(std::uint32_t type, Pose pose) const {
 void Crowd::step(std::span<const sim::Person> people, float seconds) {
 	const std::size_t known = std::min(changes_.size(), people.size());
 	changes_.resize(people.size());
+	woke_.resize(people.size());
 	for (std::size_t i = 0; i < people.size(); ++i) {
-		const Pose pose = poseOf(people[i], fall_);
+		woke_[i] = woke_[i] || !people[i].asleep;
+	}
+	for (std::size_t i = 0; i < people.size(); ++i) {
+		const Pose pose = shown(people, i);
 		if (i < known) {
 			changes_[i].step(pose, seconds);
 		} else {
 			changes_[i] = {pose, pose, PoseChange::kDone};
 		}
 	}
-	for (const sim::Person &person : people) {
+	for (std::size_t i = 0; i < people.size(); ++i) {
+		const sim::Person &person = people[i];
 		const auto found = types_.find(person.type);
-		const Pose pose = poseOf(person, fall_);
+		const Pose pose = shown(people, i);
 		if (pose == Pose::Standing || pose == Pose::Dying || pose == Pose::Flinching || pose == Pose::Acting || found == types_.end()) {
 			continue;
 		}
@@ -230,7 +244,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (!types_.contains(person.type) || !inSight(person, eye, yaw, range)) {
 			continue;
 		}
-		const Pose pose = poseOf(person, fall_);
+		const Pose pose = shown(people, i);
 		sim::Player at;
 		at.position = person.position;
 		at.yaw = person.yaw;

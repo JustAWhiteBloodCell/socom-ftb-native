@@ -47,7 +47,18 @@ What a kind plays for the same action differs, on both discs (static, the uses o
 Watched in VILLAGE_SP1 (FTB2, a state at the houses; the clip a character plays is the one its word 200 points at, as in
 `watch_combat_falls.py`): three civilians of tasks (side D4000000), put beside the player, played 319 or 316 and then 315, standing
 still with their arms down, for 4 s; six shots of the player's beside them changed nothing, so none cowered. All civilians far off,
-asleep, played 320, the kind's lying still (one-off, 3 near and 7 far). That they walk by 309 to 312 was not watched, nor FTB1's.
+asleep, played 320 (one-off, 3 near and 7 far). That they walk by 309 to 312 was not watched, nor FTB1's.
+
+320 is also civilians' clip for action 8076f318, for which SEAL and GUARD play 8 or 9, crouching still (static). Everyone asleep
+who has not been awake yet crouches so: in four states near the start of missions (`.harness` states of other watchers),
+all 120 asleep enemies and friends that were not mid-way played 8, five more GUARD's 72 (getting down), and all 16 asleep civilians 320
+(likely: live, by the word at 200, a scratch run not kept). Woken, civilians rose by 319, their clip of getting down played back, or 316, then stood by 315; asleep again later,
+some kept 315 and 316, and some enemies 7, standing with the weapon up: who has been awake keeps what they last played (likely,
+two states of VILLAGE_SP1).
+
+In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
+once awake as the simulation has them (`apps::poseShown`). A save loaded mid-mission shows those asleep then crouching, whether they
+had been awake before or not.
 
 In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
 by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind

@@ -463,6 +463,19 @@ void testCrowd() {
 	check(!seen(-1.5707963f, 200) && seen(0, 200) && seen(3.14159f, 200) && seen(-0.1f, 200) && !seen(-0.5f, 200), "nobody behind");
 	person.position = {0, 300, 10};
 	check(!seen(0, 200), "nor far above");
+	// Everyone asleep at a mission's start crouches; awake they stand, and keep standing asleep again.
+	sim::Person still;
+	using apps::Pose;
+	check(apps::poseShown(still, true, false) == Pose::Crouching, "not yet awake: crouching");
+	check(apps::poseShown(still, true, true) == Pose::Standing, "once awake: standing, asleep or not");
+	still.stance = sim::Stance::Prone;
+	check(apps::poseShown(still, true, false) == Pose::Lying, "lying stays lying");
+	still.stance = sim::Stance::Standing;
+	still.restrained = true;
+	check(apps::poseShown(still, true, false) == Pose::Restrained, "the restrained as they are");
+	still.restrained = false;
+	still.health = 0;
+	check(apps::poseShown(still, false, false) == Pose::Lying, "the dead as they are");
 }
 
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }
