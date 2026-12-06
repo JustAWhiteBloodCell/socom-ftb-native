@@ -1,5 +1,6 @@
 #include "formats/program.h"
 
+#include <cmath>
 #include <string>
 
 #include "formats/node.h"
@@ -273,6 +274,39 @@ std::set<std::pair<std::uint32_t, std::size_t>> reached(const Program &program) 
 		out.insert({program.scripts[script].name, block});
 	}
 	return out;
+}
+
+std::optional<Placing> sceneEnd(const Program &program, const std::set<std::pair<std::uint32_t, std::size_t>> &reached, std::uint32_t name) {
+	// docs/re/scenes.md: the number of parts, then fifteen words for each, the second with the track in its high half and the object in its second byte.
+	constexpr std::size_t kFirst = 2, kPart = 15, kMostParts = 64;
+	for (const Script &script : program.scripts) {
+		for (std::size_t b = 0; b < script.blocks.size(); ++b) {
+			if (!reached.contains({script.name, b})) {
+				continue;
+			}
+			for (const Command &command : script.blocks[b].commands) {
+				const std::size_t parts = command.is(Op::Motion) && !command.operands.empty() ? std::min<std::size_t>(command.operands[0], kMostParts) : 0;
+				for (std::size_t i = 0; i < parts && kFirst + kPart * i < command.operands.size(); ++i) {
+					const std::uint32_t word = command.operands[kFirst + kPart * i];
+					const std::size_t object = word >> 8 & 0xFF, track = script.motions + (word >> 16);
+					if (object >= script.objects.size() || script.objects[object] != name || track >= program.motions.size()) {
+						continue;
+					}
+					const Motion &motion = program.motions[track];
+					const auto place = motion.placeAt(motion.length());
+					if (!place) {
+						continue;
+					}
+					// The turn about y, and they look along their own -z (as findPlacing has it).
+					constexpr float kHalf = 3.14159265F;
+					const auto turn = motion.turnAt(motion.length());
+					const float yaw = turn ? 2 * std::atan2((*turn)[1], (*turn)[3]) : 0;
+					return Placing{*place, std::remainder(yaw + kHalf, 2 * kHalf)};
+				}
+			}
+		}
+	}
+	return std::nullopt;
 }
 
 }  // namespace socom::formats

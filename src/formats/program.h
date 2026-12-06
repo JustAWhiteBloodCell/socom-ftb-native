@@ -10,6 +10,7 @@
 
 #include "disc/disc.h"
 #include "formats/scenes.h"
+#include "formats/script.h"
 
 namespace socom::formats {
 
@@ -73,6 +74,10 @@ struct Program {
 // block that runs calls; the last of those that wait of one that such a block shows as a scene, which runs as the scene ends; and those that a
 // block that runs calls by their name. A script that nothing reaches so does not run, though it is there (docs/re/story.md).
 [[nodiscard]] std::set<std::pair<std::uint32_t, std::size_t>> reached(const Program &program);
+
+// Where the track of a scene leaves an object of that name: the end of the first OBJECT_MOTION, in a block that runs (of reached), that moves it.
+// Nothing if none does. docs/re/characters.md
+[[nodiscard]] std::optional<Placing> sceneEnd(const Program &program, const std::set<std::pair<std::uint32_t, std::size_t>> &reached, std::uint32_t name);
 
 // A VALV entry: names of variables and the values they start with.
 [[nodiscard]] std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, Error> parseVariables(std::span<const std::byte> entry);

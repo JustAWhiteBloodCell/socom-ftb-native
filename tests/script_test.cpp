@@ -595,9 +595,34 @@ void testReached() {
 	check(formats::reached({}).empty(), "of nothing");
 }
 
+// Where a scene's track leaves someone: its end, of a block that runs, and of nothing that does not.
+void testSceneEnd() {
+	using formats::Block, formats::Command, formats::Motion, formats::Op, formats::Script;
+	constexpr std::uint32_t kWho = 0x98197A65, kScript = 0x10;
+	Motion track;
+	Motion::Place first{0, 1, {}}, last{1, 2, {}};
+	first.curve = {{{1, 0, 0, 0}, {2, 0, 0, 0}, {3, 0, 0, 0}}};
+	last.curve = {{{-354, 0, 0, 0}, {-19, 0, 0, 0}, {-134, 0, 0, 0}}};
+	track.places = {first, last};
+	Command moves;
+	moves.number = static_cast<std::uint16_t>(Op::Motion);
+	moves.operands.assign(17, 0);
+	moves.operands[0] = 1;
+	moves.operands[2] = 0u << 16 | 0u << 8;  // the first track, the first object
+	formats::Program program;
+	Script script{kScript, false, {kScript}, {Block{0, true, {moves}}}};
+	script.objects = {kWho};
+	program.scripts = {script};
+	program.motions = {track};
+	const auto end = formats::sceneEnd(program, {{kScript, 0}}, kWho);
+	check(end && end->position == std::array<float, 3>{-354, -19, -134}, "the end of the track");
+	check(!formats::sceneEnd(program, {}, kWho) && !formats::sceneEnd(program, {{kScript, 0}}, 0x1234), "not of a block that does not run, nor of another");
+}
+
 int main() {
 	testParse();
 	testReached();
+	testSceneEnd();
 	testValves();
 	testConditions();
 	testFlow();

@@ -103,9 +103,12 @@ The symbol `player` is placed once, with a position and a rotation, in 13 of the
 POPPY_FIELD_SP's insertion scripts does; it may begin with a scene of its own (guess). A character looks along its own -z, so the heading is the turn plus half a circle. Live: in the first
 mission the player faced that way and had gone straight ahead from that place (confirmed for that mission). The height is a little off the ground.
 
-Only a placing in a block that runs counts ([story.md](story.md), *What runs at all*): with none, the game began the first mission's player at
--354.1, -21.2, -134.4, near a place in the insertion's file (-354.2, -19.8, -134.3 at 137AC of Z1A_INS.ZDB), likely where its scene leaves them
-(one-off, two runs); the engine does not do that yet.
+Only a placing in a block that runs counts ([story.md](story.md), *What runs at all*). With none, the player stays where the insertion's scene
+leaves them: the end of the track that the scene's OBJECT_MOTION gives the object `player` in the insertion's own scripts ([scenes.md](scenes.md)).
+In the first mission that track ends at -354.11, -19.75, -134.43, and the game, with the place taken out of the insertion's script, began the
+player at -354.11, -21.21, -134.43, on the ground below it (confirmed: two runs of the game, and the engine so begins them at -354.11, -21.20,
+-134.43). Their heading is taken from the track's last turn (likely, not compared). No mission of the disc needs this; POPPY_FIELD_SP's
+insertion neither places nor moves the player, and there the engine keeps the mission's own place of them (a guess).
 
 ## Wrong turns
 

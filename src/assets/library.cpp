@@ -922,6 +922,26 @@ std::expected<std::optional<formats::Placing>, Error> Library::start(const std::
 			}
 		}
 	}
+	// None places them: they stay where the insertion's scene leaves them (docs/re/characters.md). Of its own scripts, as files of scenes
+	// have scripts of the same names.
+	for (const std::string &file : files()) {
+		if (directoryOf(file) != directoryOf(level) || !file.ends_with("_INS.ZDB")) {
+			continue;
+		}
+		const auto scripts = ofType(file, "ZANM");
+		if (!scripts) {
+			return std::unexpected(scripts.error());
+		}
+		for (const auto &script : *scripts) {
+			const auto program = formats::parseProgram(script);
+			if (!program) {
+				return std::unexpected(program.error());
+			}
+			if (const auto end = formats::sceneEnd(*program, run, name)) {
+				return end;
+			}
+		}
+	}
 	return std::nullopt;
 }
 
