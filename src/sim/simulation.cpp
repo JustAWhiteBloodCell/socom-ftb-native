@@ -138,10 +138,17 @@ void moveAside(const Ground &ground, Player &player, const Flat &way) {
 }
 
 // On the ground: along x and z, then up or down to what is there.
+// A step is rolled up: the sphere rests on its edge, its feet in the air beside it, as the game has it. But only an edge lower than
+// the middle of the sphere is rolled onto: a step of 5 is walked up, one of 6 is not (docs/re/gameplay-collision.md).
 void walk(const Ground &ground, Player &player, const Flat &way) {
 	const float before = player.position[1];
+	const Vector from = player.position;
 	moveAside(ground, player, way);
 	const auto support = ground.support(player.position[0], player.position[2], before + rules::kClimb);
+	if (support && support->feet + rules::kBody * (1 - support->normal[1]) >= before + rules::kBody) {
+		player.position = from;
+		return;
+	}
 	if (support && support->feet >= before - rules::kClimb) {
 		player.position[1] = support->feet;
 		return;

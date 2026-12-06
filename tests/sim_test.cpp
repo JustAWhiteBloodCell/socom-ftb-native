@@ -674,7 +674,7 @@ void testGround() {
 	}
 
 	// Steps that can be climbed and one that cannot.
-	for (const float height : {1.0f, 4.0f, 6.0f}) {
+	for (const float height : {1.0f, 4.0f, 5.0f}) {
 		const Ground ground(ledge(50, height));
 		state = start(ground, {0, 0, 0}, kAlongX);
 		steps(ground, state, kForward, 120);
@@ -682,6 +682,13 @@ void testGround() {
 		state = start(ground, {100, height, 0}, -kAlongX);
 		steps(ground, state, kForward, 120);
 		check(close(state.player.position[1], 0, 0.01f) && state.player.position[0] < 30 && state.player.grounded, "down a step");
+	}
+	// The game's player rocks on the edge of a step of 6 and does not get up (docs/re/gameplay-collision.md).
+	{
+		const Ground ground(ledge(50, 6));
+		state = start(ground, {0, 0, 0}, kAlongX);
+		steps(ground, state, kForward, 120);
+		check(state.player.position[1] < 5.5f && state.player.position[0] < 50, "not up a step of 6: " + std::to_string(state.player.position[1]));
 	}
 	for (const float height : {7.0f, 9.0f}) {
 		const Ground ground(ledge(50, height));

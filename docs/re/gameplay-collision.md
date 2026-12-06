@@ -59,6 +59,9 @@ and 1 of 0C, and in its upper half all stopped the player (one-off, 24 walls).
 | Straight up a slope, speed is multiplied by **ny squared**; across and down it is not. Movement follows the surface | confirmed: 37 of 37; other angles unknown |
 | Walking head on into a wall stops the player **6.3** from it | confirmed: 11 of 24 walls, the others had something in front or were walked past |
 | Standing still the player is not moved to fit the ground. A raised player that does not move stays up | one-off |
+| **Edges are stood on, in the air.** The sphere rests on the edge of what is lower than a step with its middle, and the feet, beside it: put still 2, 3, 4 and 5 in front of the top edge of a desk 5 high, at the height the sphere rests there (4.66, 4.20, 3.47, 2.32 over the floor), the player stayed for a second within 0.22 of it, and walking along the edge for 0.4 s did not change that | confirmed, `tools/harness/watch_gameplay_edges.py`, desks built in the first mission (UCUS-98645, PPSSPP at the pinned revision) |
+| **A step is rolled up, not stepped up.** Walking at risers of 2, 4 and 5, the feet rise from about 6 in front of the edge, as high as the sphere resting on it, within 0.1 (a step of 5: 1.25 at 5.56 in front, 3.88 at 3.49, 4.86 at 1.29) | confirmed, the same script |
+| **A step of 6 is not climbed**: the player rocks on its edge, 3.2 to 3.5 in front, its feet 4.9 to 5.4 high, back and forth twice a second. With the ledges of 8 and more of [gameplay-player.md](gameplay-player.md), what the sphere of radius 6 rolls up is lower than its radius. Where between 5 and 6 it ends was not measured | confirmed for 6 and 5, the same script |
 | **Over nothing at all, the player is put back where the mission began them, at once**: in the third mission, put in a gap 16 wide between the two sides of a thick wall at (591, -1480), where no polygon is above or below, at 8 or 30 over the ground's height, they were at the mission's start (826.4, -31.8, -2490.4) within 0.03 s, not falling first. The engine does so (`Player::home`, set where the mission starts them; in `fallDown` when no polygon is below); that their way is set back too is ours. Put 400 over the ground nearby, they fell as usual; put on the ground on either side of the wall, they stood. The same in the first mission: at 8 places with no polygon below (on the ridge near (277, 262, 223), and far off the map as at (0, 450, 600) or (1700, 290, -3895)) the player was at its start (-279.2, -23.9, 0.5) within 50 ms; with ground even 350 below, they fell and landed (at (100, 450, -300) on 104, the engine's 104.4). Only the start was seen as the target; a last safe place that happened to be the start is not ruled out | confirmed, `.harness/gp/gaptest.py` (not kept), one run each; the first mission one run each by the QA session's drop.py (not kept) |
 | A spot of ground made material 15, with nothing below it, still held the player | one-off |
 
@@ -74,7 +77,7 @@ Material 9 behaved like 21 in one test; a number that no polygon of the level us
 
 ## Unresolved
 
-- **Steps**: how high a ledge the player climbs. Nothing suitable was measured.
+- **Steps**: between 5, walked up, and 6, not, where the highest that is rolled up lies; and why a step of 6 rocks rather than stops.
 - **Wedges**: between slopes too steep to stand on, the player jams and hangs up to 6 units above the lowest polygon.
 - Put down by hand from close above, the player sometimes climbed to 2.6 above the plane and stayed there, mostly on
   material 21, and when its material was changed under a player already standing on it. Not seen when walking there or
