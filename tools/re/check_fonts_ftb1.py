@@ -4,13 +4,18 @@
 Check the claims marked confirmed in docs/re/ftb1.md (the title's words, the main menu) on every FONT entry and every text record,
 button and list of buttons of the UI__ entries of Fireteam Bravo 1's files: the font's table of codes (101 buckets), its glyphs and
 pages, where a text record keeps its characters and its alignment, and where a list keeps its buttons and they their slots. FONT
-entries are read before UI__ ones: GLOBAL.ZDB sorts before RUN/UI.
+entries are read before UI__ ones: GLOBAL.ZDB sorts before RUN/UI. Then the keyboards on the screen (the screen keyboard): UI.ZDB's
+UIParams.rdr and the nodes of their keys in UISP.ZDB's scene.
 Reads layouts only. It never decodes an image.
 """
 import collections
 import pathlib
 import struct
 import sys
+import zlib
+
+from check_gameplay_zrdr import parse
+from check_levels import parts, tree, world
 
 TAG = 0x8D288C  # the word that ends each list head
 TEXTS = (0x5C6A450F, 0x5E6A383A)  # the two kinds of text record
@@ -27,6 +32,71 @@ def entries(data, kinds):
         offset, size = struct.unpack_from("<2I", data, at + 72)
         if kind in kinds:
             yield kind, data[base + offset:base + offset + size]
+
+
+def named(data, wanted):
+    base, = struct.unpack_from("<I", data, 0x10)
+    for i in range(struct.unpack_from("<I", data, 0xC4)[0]):
+        at = 0xC8 + i * 0x58
+        name = data[at:at + 64].split(b"\0")[0].decode("latin-1")
+        offset, size = struct.unpack_from("<2I", data, at + 72)
+        if name == wanted or data[at + 64:at + 68].decode("latin-1") == wanted:
+            return data[base + offset:base + offset + size]
+    return None
+
+
+def value(keys, key):
+    for i in range(0, len(keys) - 1, 2):
+        if keys[i] == key:
+            return keys[i + 1]
+    return None
+
+
+# The two keyboards of the scene that the profile page's keyboard is drawn with, KEYBOARD and KEYBOARD2: each node's child `keys` holds
+# a node for each key of KEYBOARD, and each of those one child, where the program writes the key's label.
+DRAWN = (0xED595888, 0xDF51252F)
+
+
+def keyboards(root, claim):
+    params = named((root / "PSP_GAME/USRDIR/RUN/UI/UI.ZDB").read_bytes(), "UIParams.rdr")
+    if not claim(params is not None, "UI.ZDB has UIParams.rdr"):
+        return
+    boards = value(parse(params)[0], "SoftKeyboards")
+    names = [value(board, "Name") for board in boards]
+    for board in boards:
+        grid, props = value(board, "Grid"), value(board, "KeyProps")
+        claim(all(len(row) == len(grid[0]) for row in grid), "a keyboard's rows of cells are all as long")
+        keys = {str(prop[1][0]) for prop in props}
+        cells = {str(cell) for row in grid for cell in row}
+        claim(cells - {"null"} == keys, "a keyboard's cells name its KeyProps, each, and null")
+        target = value(board, "SwitchTargets")
+        claim(target is None or (target in names and value(boards[names.index(target)], "SwitchTargets") == value(board, "Name")),
+              "SwitchTargets names a keyboard that switches back")
+        places = collections.defaultdict(list)
+        for y, row in enumerate(grid):
+            for x, cell in enumerate(row):
+                places[str(cell)].append((x, y))
+        for cell, at in places.items():
+            if cell != "null":
+                xs, ys = [x for x, _ in at], [y for _, y in at]
+                claim((max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1) == len(at), "the cells of a key are one rectangle")
+    first = boards[names.index(["KEYBOARD"])]
+    scene = named((root / "PSP_GAME/USRDIR/RUN/UI/UISP.ZDB").read_bytes(), "ISLE")
+    below, at = collections.defaultdict(list), {}  # children by their parent's offset; offsets by hash
+    for hashes, _meshes, second, _end in parts(scene):
+        nodes = world(scene, hashes, second)
+        if not nodes:
+            continue
+        for node, parent in tree(scene, nodes).items():
+            at.setdefault(struct.unpack_from("<I", scene, node + 4)[0], node)
+            if parent is not None:
+                below[parent].append(node)
+    wanted = {str(cell) for row in value(first, "Grid") for cell in row}
+    for drawn in DRAWN:
+        keys = [k for k in below[at.get(drawn)] if struct.unpack_from("<I", scene, k + 4)[0] == zlib.crc32(b"keys")]
+        if claim(len(keys) == 1, "each keyboard of the scene has a child keys"):
+            claim(len(below[keys[0]]) == len(wanted), "keys has a node for each key of KEYBOARD")
+            claim(all(len(below[key]) == 1 for key in below[keys[0]]), "each key's node has one child")
 
 
 def main():
@@ -133,6 +203,7 @@ def main():
                             continue
                         claim(any(head(record + 0x20, kind) for kind in TEXTS), "a button of a list has its words' text record at 20")
                         slots(*struct.unpack_from("<2I", entry, record + 0x210))
+    keyboards(pathlib.Path(sys.argv[1]), claim)
     print(f"{len(fonts)} fonts, {glyphs} glyphs, {len(pages)} page textures, {records} text records, {menus} lists of {buttons} buttons")
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")

@@ -265,6 +265,28 @@ highlighted button's script of cross. With no profile, which the engine has none
 the game does, drawn as PPSSPP draws it but for the moving picture behind. Not done: the colours of a button's words by its state,
 `Disabled` (request `DisableButton`), and the main menu itself, which needs a profile.
 
+### The screen keyboard
+
+Evidence: PPSSPP, from state `ftb1-skb` (the keyboard just opened from the profile page). `.harness/ft/skbnav2.py` presses sequences and
+reads the cursor's column and row at 09470740 after each; `skbtype.py` types and finds the typed line in RAM; `skbtext.py` and `skbrec.py` find
+the text objects that point at the prompt and the typed line; `skbkeys2.py` lists the text objects of the keyboard's keys with their nodes;
+`seq.py` takes pictures through Enter, the save question and the main menu. `tools/re/check_fonts_ftb1.py` checks the definitions and the
+scene's nodes on the disc.
+
+| Finding | Confidence |
+|---|---|
+| The press script of the profile page's button, `8dffd026`, opens the keyboard with request `c6450278`. Its operands: 3 the symbol of the variable at byte 2; from 4, sixteen words each of the prompt (Enter Player Name), the variable's name and the keyboard's name (SKB_English), with two words of all ones between the second and third; then eight numbers, of which the second (15) is the most letters and the sixth the symbol of the script run on Enter with letters typed (`8f32876c`); the seventh and eighth are both `135e11fb`, a script found in many places | confirmed for the most letters (a sixteenth is not taken); the script of Enter is likely, by what follows Enter. The other numbers are not known |
+| UI.ZDB's `UIParams.rdr` (a ZRDR tree) holds `SoftKeyboards`, 13 keyboards. Each has a `Name`, a `Grid` of rows of key names (KEYBOARD: 7 rows of 15) where a key over several cells names each, `KeyProps` (a position and size for each key, in pixels of a layout that is not the PSP's) and `SwitchTargets`, the keyboard its key `Switch1` changes to, which changes back. A number in the grid names the key of that character code (34 is `"`) | confirmed: every keyboard's rows are as long, its cells name its keys and only those (and `null` in some), each key's cells make one rectangle |
+| The keyboard of SKB_English is KEYBOARD. Its name does not appear in `UIParams.rdr` | likely: the cursor's walk follows KEYBOARD's grid in every row |
+| The cursor starts on the first cell (`~`), not at `StartGridPos` (9, 5), whose meaning is not known. A move goes a cell at a time in its direction, round at the edges, until it reaches a cell of another key that is not `Recip` or `Legend`, and the cursor keeps that cell: right from `Shift` (columns 0 and 1) comes to column 2, down from Z (row 4) passes `Recip` to `Space` in row 6, down from `Exit` passes `Legend` round to `BackSpace` | confirmed: over 70 moves traced across all rows and columns. Why those two keys are passed over is not known; their keys show no label |
+| Cross on a key of one character adds it, a letter small unless `CapsLock` is on or `Shift` was pressed; `Shift` holds for one letter; `CapsLock` stays until pressed again. `BackSpace` takes off the last. `Enter` with letters runs the script of Enter, with none goes back to the profile page. `Switch1` changes to the other keyboard (accented letters), shown on its key as EURO | confirmed: typed qwe, qQQZz, fifteen of a letter, BackSpace, and the pictures. Both `CapsLock` and `Shift` at once was not tried |
+| The scene draws it: UISP nodes `ed595888` (KEYBOARD) and `df51252f` (KEYBOARD2), each with a child `keys` holding a node per key, each with one child where the program writes the key's label as a text. Key nodes are named by hand, not by the grid: `key_A`, `key_1`, `key_tilde`, `key_quote` (`"`), `key_apostrophe`, `key_CAPS_LOCK`, `key_ENTER` and so on; four (`Recip`, `Switch1`, `{`, `}`) have names not found. The labels: the key's character, small letters in small, and for the others words of the program's own (not on the disc) | confirmed: the text objects in RAM point at each key's child, with its label (`skbkeys2.py`); the names by their hashes |
+| The highlighted key draws with colour 8C8C8C, the others with FFFFFF. With `CapsLock` or `Shift` the labels are capitals on the same keyboard | confirmed in one frame each (the draws' colours; the pictures) |
+| The prompt and the typed line are text objects on the children of `20e795b9` and `0d41ff05` under the keyboard's node (x −7.433, y 4.181 and 2.822): font `font_text_01`, size 0.0321428, white, left-aligned, with their tops as a text whose bit 4 of byte 94 is clear | confirmed: the objects in RAM; the lines' places in the picture match those of the main menu's texts at those heights |
+| Enter with a name: the profile page shows it on `psProfileButton1`, then asks whether to save over the memory stick's data (NO chosen first). NO goes to the main menu; YES saves, says so and CONTINUE goes to the main menu. The main menu shows the name at the bottom left | confirmed: pictures at each step |
+
+In the engine, `formats::softKeyboards` reads the keyboards. Not done yet: the keyboard on the screen, typing, and what Enter leads to.
+
 ## The first fix
 
 FTB1's meshes are read (`formats::Mesh180`); next, a profile of FTB1 that hands it over, and the levels, whose word 154 the reader of levels refuses.
