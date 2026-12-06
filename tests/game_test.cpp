@@ -51,6 +51,16 @@ int main() {
 			  near(sim::turnRate(*olderRules, sim::Stance::Prone, 102.0f / 103, 0.5f), -1.0921f),
 		  "and moving by its own table");
 	check(olderRules && near(olderRules->pitchRate, 49.27f * 0.0174533f) && olderRules->pitchLow == rules->pitchLow, "and pitches slower, as far");
+	sim::Player looking{};
+	looking.pitch = olderRules ? olderRules->pitchHigh : 0;
+	const sim::Vector up = olderRules ? sim::viewOf(*olderRules, looking, 19.76f) : sim::Vector{};
+	looking.pitch = olderRules ? olderRules->pitchLow : 0;
+	const sim::Vector down = olderRules ? sim::viewOf(*olderRules, looking, 19.76f) : sim::Vector{};
+	// Facing +z at yaw 0: behind is -z.
+	check(olderRules && near(up[1], 6.85f) && near(up[2], 0.90f) && near(down[1], 32.67f) && near(down[2], -30.02f),
+		  "its camera comes forward looking up and goes back looking down");
+	check(olderRules && sim::viewOf(*rules, looking, 19.7f) == sim::eyeOf(looking, 19.7f) && sim::eyeOf(looking, 19.7f)[2] > 0,
+		  "the second game's camera is where its sight starts; the first's sight keeps it (O42)");
 	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "its grading is not known");
 
 	check((*ftb2)->assets().readers.weapons && (*ftb2)->assets().readers.weapons->layout() == "weapons-190" && older->assets().readers.weapons &&

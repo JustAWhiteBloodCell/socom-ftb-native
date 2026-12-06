@@ -49,10 +49,10 @@ position at 08D55360. One run each, so `likely` at most.
 |---|---|
 | The eye is **3.96 right and 18.17 behind** crouched and still, 18.35 standing (FTB2 3.99 and 17.75 in both) | likely |
 | Standing still it is 19.76 over the position (FTB2 19.66); prone 8.91 (9.03) | likely |
-| Crouched and still it is not one height: 14.00 from the saved state, 13.25 and 12.77 after two cycles of triangle. FTB2's is 13.25 every time. Whether 08D55360 is at the feet, and what moves it, was not found | one run each |
+| Crouched and still it settles at **one of three heights**, each steady for seconds: 12.77 (4 of 6 stops after walking 0.6 to 1.5 s forward or back), 13.25 (once, after 1 s forward), and 13.92 to 14.00 (from the saved state, and after 0.3 s). Where it stood did not decide it (the same slope gave 12.77 and 13.25). So probably the still clip it settles in (`guess`); which clip, and what picks it, was not found. FTB2's is 13.25 every time | one run of seven stops, `.harness/f1still.py` |
 | Crouched and moving it rises as FTB2's: 17.21 at 7.8 a second, 17.68 at 23, 18.72 at 42, 18.88 at 60, 19.18 going back at 35 (FTB2 by the same script 16.68, 17.44, 18.77, 18.85, 19.17). It also goes 0.15 farther back (18.32) | likely |
 | At rest it looks 1.73 degrees down, as FTB2 | likely |
 | **Pitched, it moves the other way along the facing.** Looking up it comes down and forward: (right, up, back) 13.1 degrees (3.86, 15.37, 13.34), 27.9 (3.75, 11.74, 8.26), 42.6 (3.66, 8.98, 3.59), 57.4 (3.59, 7.05, -0.41), limit 59.44 (3.58, 6.85, -0.90). Looking down it rises and goes back: -14.7 (3.86, 23.54, 20.05), -29.4 (3.76, 27.13, 22.22), -44.2 (3.68, 29.88, 24.79), -59.0 (3.61, 31.78, 27.68), limit -70.56 (3.59, 32.67, 30.02). FTB2's by the same script: up 59.44 (3.61, 6.75, 9.82), down -70.56 (3.58, 32.63, -2.62) | likely, one run |
 
-The engine has none of this yet: `sim::eyeOf` uses FTB2's points (rules.h kEyePoints, kEyeBack) for every game, and
-shots and sight start from it too. Whether FTB1's shots also start from this eye was not looked at.
+In the engine the camera takes the game's points (`sim::viewOf`, `Rules::eyePoints`, FTB1's from the table above). Sight
+and shots keep FTB2's (`sim::eyeOf`): whether FTB1's start from this eye was not looked at (docs/open-items.md O42).

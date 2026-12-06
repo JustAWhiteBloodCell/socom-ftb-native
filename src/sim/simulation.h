@@ -454,8 +454,11 @@ void step(const Ground &ground, const Rules &rules, State &state, const Input &i
 [[nodiscard]] float eyeHeight(const Player &player);
 // That of the camera that follows them, which rises as they move crouched. docs/re/gameplay-camera.md
 [[nodiscard]] float cameraHeight(const Rules &rules, const Player &player);
-// Where it wants to be, with that height. docs/re/gameplay-camera.md
+// Where it wants to be, with that height, by Fireteam Bravo 2's points: where sight and shots start, for every game until
+// another's are measured (docs/open-items.md O42). docs/re/gameplay-camera.md
 [[nodiscard]] Vector eyeOf(const Player &player, float height);
+// Where the camera's view is, by the game's own points.
+[[nodiscard]] Vector viewOf(const Rules &rules, const Player &player, float height);
 // Through a scope that brings things nearer one only looks.
 inline constexpr std::size_t kMostScope = 17;  // steps
 [[nodiscard]] inline bool zoomed(const Player &player) { return player.scope > 1; }

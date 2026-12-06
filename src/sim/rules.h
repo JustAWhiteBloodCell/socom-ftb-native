@@ -97,6 +97,7 @@ inline constexpr std::array<CrouchedEye, 5> kCrouchedMoving{{{0, 13.25f}, {8.2f,
 // Where the eye is when it looks up or down, standing: the pitch, up from the feet, back. Measured once.
 struct EyePoint {
 	float pitch, up, back;
+	bool operator==(const EyePoint &) const = default;
 };
 inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, {-24 * 0.0174533f, 26.0f, 11.8f}, {kPitchRest, kEyeHeights[0], kEyeBack},
 													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
@@ -254,6 +255,8 @@ struct Rules {
 	float gain, gainNear, locked, backing, notBacking, wading, slowestWading, across;
 	float pitchRate, pitchLow, pitchHigh;
 	std::vector<rules::CrouchedEye> crouchedMoving;
+	// Where the camera's eye is by pitch; what sees and shoots keeps kEyePoints (docs/open-items.md O42).
+	std::vector<rules::EyePoint> eyePoints;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -261,7 +264,8 @@ namespace rules {
 // The numbers of this file that are in Rules, as one value.
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
-			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()}};
+			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
+			{kEyePoints.begin(), kEyePoints.end()}};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

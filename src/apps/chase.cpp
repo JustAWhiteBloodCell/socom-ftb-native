@@ -26,7 +26,7 @@ float withHips(float height, const sim::Player &player, std::optional<float> hip
 	return still && hips ? height + std::min(*hips - kStillHips, 0.0f) : height;
 }
 
-Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float height) {
+Chase Chase::behind(const sim::Ground &ground, const sim::Rules &rules, const sim::Player &player, float height) {
 	if (player.binoculars && player.health > 0) {
 		// Through them one looks from the head.
 		const auto from = sim::rules::kLookedFrom[static_cast<std::size_t>(player.stance)];
@@ -34,11 +34,11 @@ Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float 
 	}
 	if (player.scope > 0 && player.health > 0) {
 		const float upright = 1 / std::tan(sim::rules::kHalfView / std::max(player.nearer, 1.0f));
-		return {sim::eyeOf(player, height), player.yaw, sim::pitchOf(player), {upright * 17 / 30, upright}};
+		return {sim::viewOf(rules, player, height), player.yaw, sim::pitchOf(player), {upright * 17 / 30, upright}};
 	}
 	// Over the dead, looking down on them.
 	const bool dead = player.health <= 0;
-	sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::eyeOf(player, height);
+	sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::viewOf(rules, player, height);
 	if (!dead) {
 		// Whether over the ground under it or under the feet the game counts was not seen, as they were level (ours: the ground).
 		const auto under = ground.support(wanted[0], wanted[2], player.position[1] + height);

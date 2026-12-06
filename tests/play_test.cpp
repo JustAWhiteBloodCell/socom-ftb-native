@@ -21,6 +21,7 @@ using apps::Chase;
 namespace {
 
 int failures = 0;
+const sim::Rules kPlayRules = sim::rules::all();
 
 void check(bool ok, const std::string &what) {
 	if (!ok) {
@@ -429,7 +430,7 @@ void testChase() {
 		check(close(apps::withHips(13.25f, still, 5), 13.25f), "and standing");
 	}
 	// Looking along +z, right is -x.
-	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
+	const Chase behind = Chase::behind(open, kPlayRules, player, sim::eyeHeight(player.stance));
 	{
 		// Crouched and looking up as far as it goes the wanted eye is 0.35 over the feet; the drawn one stays 4.4 over the ground.
 		const sim::Ground floor(std::vector<formats::CollisionPolygon>{{{{-500, 10, -500}, {500, 10, -500}, {500, 10, 500}, {-500, 10, 500}}, 12}});
@@ -437,10 +438,10 @@ void testChase() {
 		low.stance = low.next = sim::Stance::Crouching;
 		low.pitch = sim::rules::kPitchHigh;
 		const sim::Vector want = sim::eyeOf(low, sim::eyeHeight(low.stance));
-		const Chase up = Chase::behind(floor, low, sim::eyeHeight(low.stance));
+		const Chase up = Chase::behind(floor, kPlayRules, low, sim::eyeHeight(low.stance));
 		check(want[1] < 11 && std::abs(up.eye[1] - 14.4f) < 1e-3f && up.eye[2] > want[2] && up.eye[2] < 200, "looking up crouched, held over the ground and drawn in toward the head");
 		low.pitch = sim::rules::kPitchRest;
-		const Chase level = Chase::behind(floor, low, sim::eyeHeight(low.stance));
+		const Chase level = Chase::behind(floor, kPlayRules, low, sim::eyeHeight(low.stance));
 		check(level.eye == sim::eyeOf(low, sim::eyeHeight(low.stance)), "level, where it wants to be");
 	}
 	check(close(behind.eye[0], 100 - 3.99f) && close(behind.eye[1], 29.7f) && close(behind.eye[2], 200 - 17.75f), "behind");
@@ -450,38 +451,38 @@ void testChase() {
 	sim::Player looking = player;
 	looking.binoculars = true;
 	looking.zoom = 3;
-	const Chase through = Chase::behind(open, looking, 19.7f);
+	const Chase through = Chase::behind(open, kPlayRules, looking, 19.7f);
 	check(through.eye[0] == looking.position[0] && through.eye[2] == looking.position[2] && through.eye[1] > looking.position[1] && through.scale[0] > 13 && behind.scale[0] < 1.6f, "through binoculars, from the head");
 	sim::Player scoped = player;
 	scoped.scope = 2;
 	scoped.nearer = 3;
 	scoped.climb = 0.1f;
-	const Chase near = Chase::behind(open, scoped, 19.7f);
+	const Chase near = Chase::behind(open, kPlayRules, scoped, 19.7f);
 	check(near.eye[0] == scoped.position[0] && close(near.eye[1], scoped.position[1] + 15.4f) && close(near.pitch, scoped.pitch + 0.1f) && std::abs(near.scale[1] - 8.6274f) < 0.01f && std::abs(near.scale[0] - 4.8889f) < 0.01f, "through a scope, and turned up by shots");
 	scoped.scope = 1;
 	scoped.nearer = sim::rules::kFirstStep;
-	check(std::abs(Chase::behind(open, scoped, 19.7f).scale[1] - 2.8025f) < 0.01f, "by its first step");
+	check(std::abs(Chase::behind(open, kPlayRules, scoped, 19.7f).scale[1] - 2.8025f) < 0.01f, "by its first step");
 	scoped.health = 0;
-	check(Chase::behind(open, scoped, 19.7f).eye[1] > player.position[1] + 40, "not the dead");
-	const Chase over = Chase::behind(open, dead, 13.25f);
+	check(Chase::behind(open, kPlayRules, scoped, 19.7f).eye[1] > player.position[1] + 40, "not the dead");
+	const Chase over = Chase::behind(open, kPlayRules, dead, 13.25f);
 	check(over.pitch < -1.4f && over.eye[1] > player.position[1] + 40 && std::abs(over.eye[0] - player.position[0]) < 0.1f && std::abs(over.eye[2] - player.position[2]) < 0.1f, "over the dead");
-	const Chase turned = Chase::behind(open, player, 13.25f);
+	const Chase turned = Chase::behind(open, kPlayRules, player, 13.25f);
 	check(close(turned.eye[0], 100 - 17.75f) && close(turned.eye[1], 23.25f) && close(turned.eye[2], 200 + 3.99f), "turned, and crouching");
 	player.yaw = 0;
 	player.pitch = sim::rules::kPitchHigh;
-	const Chase up = Chase::behind(open, player, 19.7f);
+	const Chase up = Chase::behind(open, kPlayRules, player, 19.7f);
 	check(close(up.eye[1], 16.9f) && close(up.eye[2], 200 - 9.8f), "looking up");
 	player.pitch = 2;
-	check(close(Chase::behind(open, player, 19.7f).eye[1], 16.9f), "no farther than that");
+	check(close(Chase::behind(open, kPlayRules, player, 19.7f).eye[1], 16.9f), "no farther than that");
 	player.pitch = -2;
-	check(close(Chase::behind(open, player, 19.7f).eye[1], 42.7f), "nor down");
+	check(close(Chase::behind(open, kPlayRules, player, 19.7f).eye[1], 42.7f), "nor down");
 
 	player.pitch = sim::rules::kPitchRest;
 	const sim::Ground wall(std::vector{across(190)});
-	const Chase pulled = Chase::behind(wall, player, 19.7f);
+	const Chase pulled = Chase::behind(wall, kPlayRules, player, 19.7f);
 	check(pulled.eye[2] > 190.5f && pulled.eye[2] < 195, "in front of a wall behind");
 	const sim::Ground against(std::vector{across(199.9f)});
-	check(Chase::behind(against, player, 19.7f).eye[2] < 200, "right at a wall it is no farther ahead than the head");
+	check(Chase::behind(against, kPlayRules, player, 19.7f).eye[2] < 200, "right at a wall it is no farther ahead than the head");
 
 	// What is straight ahead is in the middle of the picture, what is to the right is right of it, and what is above, above.
 	const render::Matrix m = behind.matrix();

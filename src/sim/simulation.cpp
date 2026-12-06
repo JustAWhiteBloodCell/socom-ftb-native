@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
+#include <utility>
 
 #include "sim/rules.h"
 
@@ -255,21 +257,35 @@ float cameraHeight(const Rules &r, const Player &player) {
 
 float eyeBack(const Player &player) { return player.scope > 0 ? 0 : rules::kEyeBack; }
 
-Vector eyeOf(const Player &player, float height) {
+namespace {
+
+// Up and back of the eye at a pitch, between the measured points.
+std::pair<float, float> along(std::span<const rules::EyePoint> points, float pitch) {
+	std::size_t i = 1;
+	while (i + 1 < points.size() && pitch > points[i].pitch) {
+		++i;
+	}
+	const rules::EyePoint &a = points[i - 1], &b = points[i];
+	const float part = std::clamp((pitch - a.pitch) / (b.pitch - a.pitch), 0.0f, 1.0f);
+	return {a.up + (b.up - a.up) * part, a.back + (b.back - a.back) * part};
+}
+
+// The points are standing; another stance's height moves them by its difference from standing at rest.
+Vector eyeAlong(std::span<const rules::EyePoint> points, const Player &player, float height) {
 	if (player.scope > 0) {
 		return {player.position[0], player.position[1] + rules::kScopeFrom[of(player.change > 0 ? player.next : player.stance)], player.position[2]};
 	}
-	constexpr auto &kPoints = rules::kEyePoints;
-	std::size_t i = 1;
-	while (i + 1 < kPoints.size() && player.pitch > kPoints[i].pitch) {
-		++i;
-	}
-	const rules::EyePoint &a = kPoints[i - 1], &b = kPoints[i];
-	const float part = std::clamp((player.pitch - a.pitch) / (b.pitch - a.pitch), 0.0f, 1.0f);
-	const float up = a.up + (b.up - a.up) * part - kPoints[2].up + height, back = a.back + (b.back - a.back) * part;
+	const auto [up, back] = along(points, player.pitch);
+	const float rise = up - along(points, rules::kPitchRest).first + height;
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
-	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + up, player.position[2] + s * rules::kEyeRight - c * back};
+	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + rise, player.position[2] + s * rules::kEyeRight - c * back};
 }
+
+}  // namespace
+
+Vector eyeOf(const Player &player, float height) { return eyeAlong(rules::kEyePoints, player, height); }
+
+Vector viewOf(const Rules &r, const Player &player, float height) { return eyeAlong(r.eyePoints, player, height); }
 
 std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest) {
 	const float up = pitchOf(player);
