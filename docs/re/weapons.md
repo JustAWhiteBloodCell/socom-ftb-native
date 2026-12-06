@@ -109,7 +109,7 @@ is the torso's points over its whole. A shot of the M4A1 takes 35 in all, as FTB
 | Read as one rule, a hit takes share x (round - stops x armour) and the armour loses a quarter of round minus that: for an enemy share 1 and stops 0.5, for the player share 0.65 and stops 1. Whether the player's numbers are the difficulty's is open: with `ai_difficulty` (3 in the state, in the VALV variables) written as 0 or as 7 in the state before the two hits, they were the same to the fourth decimal, but FTB2 reads that variable as a mission begins, so only a mission begun at another difficulty would tell | guess; the write one-off, `.harness` probe |
 | The player's health is the torso's over its whole, 210, and the limbs follow it, as an enemy's | likely, two hits |
 
-The engine takes a hit as FTB2's for both games and both sides, and a round hits one part (docs/open-items.md O47).
+The engine takes a hit through armour by these numbers, per game and side (`Rules::theirArmour` and `playerArmour`; the teammate's as an enemy's, ours), and a round hits one part (docs/open-items.md O47).
 
 ## How the dead fall
 

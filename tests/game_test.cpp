@@ -40,6 +40,8 @@ int main() {
 	const auto older = game::profileFor(game::Title::Ftb1);
 	const auto olderRules = older->rules();
 	check(olderRules && rules && olderRules->opening == 0.1f && rules->opening == 0.7f, "each game's wait before a door's script");
+	check(olderRules && olderRules->theirArmour == sim::rules::Armour{1, 0.5f, 1, 0.25f} && olderRules->playerArmour == sim::rules::Armour{1, 1, 0.65f, 0.25f},
+		  "Fireteam Bravo 1's armour: an enemy's stops half of itself, the player's all, and the player takes 0.65 of the rest");
 	check(olderRules && sim::rules::fits(*olderRules) && olderRules->speeds == rules->speeds && olderRules->stanceChange == rules->stanceChange,
 		  "Fireteam Bravo walks and changes stance as the second game does");
 	const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };

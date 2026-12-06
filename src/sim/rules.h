@@ -187,6 +187,13 @@ inline constexpr float kLeastHarm = 1;  // ours: a shot of fewer points is one t
 inline constexpr std::uint32_t kFirstThrough = 2, kLastThrough = 7;
 inline constexpr float kPump = 1.9f;    // between two shots of the one such weapon, which its own number does not say
 inline constexpr float kToPlayer = 0.55f;  // of what others would lose
+// What a hit does through armour: the points are first times `before`; the armour stops so much of itself, at most all of
+// them; the body takes `after` of the rest; and the armour loses `wears` of what the body did not take.
+struct Armour {
+	float before, stops, after, wears;
+	bool operator==(const Armour &) const = default;
+};
+inline constexpr Armour kTheirArmour{1, kArmour, 1, 1}, kPlayerArmour{kToPlayer, kArmour, 1, 1};
 inline constexpr float kRestingCone = 1.1f;  // times the weapon's
 inline constexpr float kConeGrowth = 10;     // degrees a second, going as fast as one can
 inline constexpr float kSteadyTurn = 0.55f;  // the stick can be so far aside without it
@@ -277,6 +284,8 @@ struct Rules {
 	std::array<rules::ShotStart, 3> shotStarts;
 	// How long after the button a door's script starts, in seconds (actions.md).
 	float opening;
+	// What hits do through armour, of everybody but the player and of the player (weapons.md).
+	rules::Armour theirArmour, playerArmour;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -285,7 +294,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

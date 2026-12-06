@@ -338,9 +338,11 @@ Unsteady unsteadiness(const Rules &r, const Player &player, const Input &input) 
 
 template <typename Someone>
 void hurtBody(const Arsenal::Body &body, Someone &person, std::size_t part, float points) {
-	const float stopped = std::min(points, person.armour[part] * rules::kArmour);
-	person.armour[part] -= stopped;
-	points -= stopped;
+	const rules::Armour through = body.hits.value_or(std::is_same_v<Someone, Player> ? rules::kPlayerArmour : rules::kTheirArmour);
+	points *= through.before;
+	const float left = through.after * (points - std::min(points, person.armour[part] * through.stops));
+	person.armour[part] = std::max(person.armour[part] - through.wears * (points - left), 0.0f);
+	points = left;
 	const float whole = body.whole[kTorso];
 	float torso = person.health * whole;
 	if (part == kHead) {
@@ -408,7 +410,7 @@ int hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Ars
 	for (int i = 0; i < count; ++i) {
 		const float which = chance(random);
 		const std::size_t part = which < rules::kTorsoShare ? kTorso : kOthers[std::min<std::size_t>(static_cast<std::size_t>((which - rules::kTorsoShare) / (1 - rules::kTorsoShare) * 5), 4)];
-		hurtBody(body, person, part, grenade.points * (std::is_same_v<Someone, Player> ? rules::kToPlayer : 1));
+		hurtBody(body, person, part, grenade.points);
 	}
 	return count;
 }
@@ -980,7 +982,7 @@ std::vector<std::uint32_t> sideOf(const formats::Mission &mission) {
 	return out;
 }
 
-Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side) {
+Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side, const Rules &rules) {
 	Arsenal out;
 	for (const formats::Characters::Type &type : characters.types) {
 		const bool armed = !std::ranges::contains(side, type.name) && !type.items.empty();
@@ -1001,7 +1003,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 				throws.push_back(item);
 			}
 		}
-		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, armed, gun, std::move(throws)});
+		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, armed, gun, std::move(throws), rules.theirArmour});
 	}
 	if (characters.types.empty()) {
 		return out;
@@ -1023,7 +1025,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 	}
 	const auto mine = side.empty() ? characters.types.begin() : std::ranges::find(characters.types, side.front(), &formats::Characters::Type::name);
 	const formats::Characters::Type &player = mine != characters.types.end() ? *mine : characters.types.front();
-	out.player = {player.whole, player.armour, false, {}};
+	out.player = {player.whole, player.armour, false, {}, {}, rules.playerArmour};
 	std::size_t weapons = 0, grenades = 0;
 	for (std::size_t i = 0; i < player.items.size(); ++i) {
 		const auto found = std::ranges::find(firearms.weapons, player.items[i], &formats::Firearm::name);
@@ -1149,7 +1151,7 @@ float pointsAt(const Arsenal &arsenal, const Player &player, float distance) {
 
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points) { hurtBody(body, person, part, points); }
 
-void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points) { hurtBody(body, player, part, points * rules::kToPlayer); }
+void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points) { hurtBody(body, player, part, points); }
 
 float fragmentsAt(float away) {
 	std::size_t i = 1;

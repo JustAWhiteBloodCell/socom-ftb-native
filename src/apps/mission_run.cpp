@@ -269,7 +269,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	// What the player carries, for a supply drop's armory to change.
 	assets::Loadout loadout;
 	if (const auto arms = library.arms(*levelFile)) {
-		arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters));
+		arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters), *rules);
 		arsenal.falls = apps::falls(library);
 		if (!arms->characters.types.empty()) {
 			const auto &items = arms->characters.types.front().items;
@@ -1146,7 +1146,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 						loadout = *dropped;
 						library.setItems({loadout.items.begin(), loadout.items.end()});
 						if (const auto arms = library.arms(*levelFile)) {
-							arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters));
+							arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters), *rules);
 							arsenal.falls = apps::falls(library);
 							sim::rearm(scatter, arsenal, state);
 						}

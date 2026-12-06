@@ -701,6 +701,24 @@ void testHurting() {
 	hurt(body, one, kTorso, 35);
 	check(close(one.health, 0.9621f) && close(one.armour[kTorso], 0.3f), "much armour");
 
+	// Fireteam Bravo 1's rules (weapons.md): its 140 torso with 14 armour.
+	Arsenal::Body older = body;
+	older.hits = {1, 0.5f, 1, 0.25f};
+	one = fresh();
+	hurt(older, one, kTorso, 35);
+	check(close(one.health, 1 - 28.0f / 140) && close(one.armour[kTorso], 14 - 0.25f * 7), "the first game's enemy: armour stops half of itself and loses a quarter of that");
+	older.hits = {1, 1, 0.65f, 0.25f};
+	Player player;
+	player.parts = body.whole;
+	player.armour = body.armour;
+	hurt(older, player, kTorso, 35);
+	check(close(player.health, 1 - 0.65f * 21 / 140) && close(player.armour[kTorso], 14 - 0.25f * (35 - 0.65f * 21)),
+		  "its player: armour stops all of itself, the player takes 0.65 of the rest, and it loses a quarter of what was not taken");
+	player.armour[kTorso] = 0;
+	const float before = player.health;
+	hurt(older, player, kTorso, 35);
+	check(close(player.health, before - 0.65f * 35 / 140) && player.armour[kTorso] == 0, "and without armour, 0.65 of all of it");
+
 	check(close(pointsAt(arsenal, Player{}, 450), 35) && close(pointsAt(arsenal, Player{}, 800), 0) && pointsAt(arsenal, Player{}, 800.1f) == 0, "by distance");
 	check(close(pointsAt(arsenal, Player{}, 600), 35 * (1 - (600.f * 600 - 450 * 450) / (800.f * 800 - 450 * 450))), "in between");
 }
@@ -1158,6 +1176,12 @@ void testArsenal() {
 	check(made.weapon && close(made.damage, 35) && made.bodies.size() == 6, "made");
 	check(!made.bodies.at(13).hostile && made.bodies.at(14).hostile && !made.bodies.at(15).hostile, "the teams and the unarmed are no targets");
 	check(close(made.bodies.at(12).whole[kTorso], 6) && close(made.bodies.at(12).armour[5], 12), "bodies");
+	check(made.player.hits == rules::kPlayerArmour && made.bodies.at(14).hits == rules::kTheirArmour, "hits through armour by the rules, the second game's by default");
+	Rules firstGame = rules::all();
+	firstGame.theirArmour = {1, 0.5f, 1, 0.25f};
+	firstGame.playerArmour = {1, 1, 0.65f, 0.25f};
+	const Arsenal ruled = arsenal(characters, firearms, side, firstGame);
+	check(ruled.player.hits == firstGame.playerArmour && ruled.bodies.at(14).hits == firstGame.theirArmour && ruled.bodies.at(13).hits == firstGame.theirArmour, "or a game's: the player's, and everybody else's");
 	// A side that is not the first of the table, as FTB1's: its player first.
 	const std::vector<std::uint32_t> later{14, 13};
 	const Arsenal elsewhere = arsenal(characters, firearms, later);

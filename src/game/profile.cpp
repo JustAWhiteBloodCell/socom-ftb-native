@@ -48,6 +48,11 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.pitchRate = 49.27f * 0.0174533f;
 	// docs/re/actions.md: a door's script starts about 0.1 s after the button is let go.
 	rules.opening = 0.1f;
+	// docs/re/weapons.md, "Fireteam Bravo 1: what a hit does": an enemy's armour stops half of itself and loses a quarter
+	// of that; the player's stops all of itself, the player takes 0.65 of the rest, and it loses a quarter of what they did
+	// not take. The teammate's is taken to be an enemy's (ours).
+	rules.theirArmour = {1, 0.5f, 1, 0.25f};
+	rules.playerArmour = {1, 1, 0.65f, 0.25f};
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
 	// its heights over the feet there.
 	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};

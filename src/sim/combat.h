@@ -32,6 +32,8 @@ struct Arsenal {
 		bool hostile = false;  // if their side is
 		std::optional<Gun> gun{};
 		std::vector<std::uint32_t> throws{};  // grenades among their items, by name, at most eight
+		// What a hit does through their armour; none is the second game's, for the player or for anybody else.
+		std::optional<rules::Armour> hits{};
 		bool operator==(const Body &) const = default;
 	};
 	struct Grenade {
@@ -105,7 +107,7 @@ enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher, Mine };
 
 // Of a mission's characters and all weapons. `side` is as sideOf gives it, or empty, for the first character as the player's
 // and nobody else; those of the side are no targets and have no weapon of the table's.
-[[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side);
+[[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side, const Rules &rules = rules::all());
 
 // The clips that people fall down dead with, by what killed them.
 inline constexpr std::array<Clip, 4> kFallsOfHead{Clip::FallOfHead1, Clip::FallOfHead2, Clip::FallOfHead3, Clip::FallOfHead4};
@@ -157,7 +159,7 @@ void step(const Ground &ground, const Rules &rules, const Scatter &scatter, cons
 
 // Takes points off one part of someone.
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points);
-// The player, who takes less of it.
+// The player, by their own armour rule (Arsenal::Body::hits), which takes less of it.
 void hurt(const Arsenal::Body &body, Player &player, std::size_t part, float points);
 
 // Whom the reticle is on, of those who can be hit: their place in the people.
