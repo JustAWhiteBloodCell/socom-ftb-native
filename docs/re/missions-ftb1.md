@@ -114,8 +114,8 @@ second. They still stand: the engine's FTB2 rule of who is awake (at most 8, by 
 keeps them asleep, behind others further off but in the player's view. Whether FTB1 has that rule is O49.
 
 **Who is awake.** Each enemy object points at X+18FC (X its points left, as in [weapons.md](weapons.md)) to a record whose
-word 3C is 0 for one who is asleep and not 0 for one who is awake; it is the same for every person of the mission and
-moves with nothing else. Read in PPSSPP every 0.25 s over CHILE_VILLAGE's 32 enemy objects, from `ftb1-m1.ppst` (the
+word 3C is 0 for one who is asleep and not 0 (17) for one who is awake; each person has a record of their own (all 32 different in
+`ftb1-o39-free.ppst`), and that word moves with nothing else. Read in PPSSPP every 0.25 s over CHILE_VILLAGE's 32 enemy objects, from `ftb1-m1.ppst` (the
 mission's first hint, closed with cross every 2 s), and from `ftb1-o39-free.ppst` a few seconds later (one-off scripts,
 not kept).
 
