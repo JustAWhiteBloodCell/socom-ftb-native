@@ -35,7 +35,7 @@ By type, FTB1 against FTB2 (count, bytes):
 | LOCZ | 1, 7,796 bytes | 1, 262,416 | far fewer texts; `check_ui_text.py` stops at the movies |
 
 `check_parts.py` holds for all 373 entries with parts (as [parts.md](parts.md) says). `check_textures.py` and `check_skeletons.py` stop
-with an error on FTB1 before any claim; `disc_textures` parsed 7,293 of 7,296 texture records ([textures.md](textures.md)).
+on FTB1, as both walk FTB2's draw lists; see Textures and Weighted meshes below.
 
 ## Levels
 
@@ -67,6 +67,30 @@ others likely from files that were not looked through).
 | vertices | Positions lie in the box; weights add up to 125 to 130 | confirmed |
 
 What the state commands of a block set, word 6C, and the flags 2, 10 and 12 were not looked at.
+
+## Textures
+
+The texture records are the objects of each part's third table, as on FTB2 ([parts.md](parts.md), [textures.md](textures.md)). Evidence: a copy of
+`check_textures.py` with FTB1's marker, its record claims only (`.harness/tex1.py`), on all 7,296 records.
+
+| Finding | Confidence |
+|---|---|
+| A record's first word is 850060 on FTB1, where FTB2's is 907554; word 0C is 30, the header's size, on both. `check_textures.py` finds records by FTB2's word, so it found none | confirmed, 7,296 of 7,296 third-table objects |
+| With that word every record claim of FTB2 holds: known formats, row widths, powers of two, palettes after the image and of the size their format has, byte 1A zero, but for 3 records | confirmed |
+| Those 3 (in `island_rail.src`, `island_dock.src`, `island_milk.src`) are 32 by 32 with 8-bit colors from a palette, and byte 1A is 2: two more levels, 16 by 16 and 8 by 8, follow the image, each row padded to 16 bytes, and the palette follows them at 5B0, where those sizes put it. So byte 1A is the number of further mipmap levels, as [textures.md](textures.md) guessed; `disc_textures` refuses these three | static, 3 of 3 |
+| Which word of an FTB1 block names its texture, as FTB2's word 74 does | not found: the copy left the blocks out |
+
+## Weighted meshes
+
+Evidence: a copy of `check_skeletons.py` whose bone lists are FTB1's (`.harness/skel1.py`).
+
+| Finding | Confidence |
+|---|---|
+| A weighted mesh's bone bytes are those after its blocks (Meshes, above): one byte for each weight of each block, in the blocks' order | confirmed: with them every claim of FTB2's holds on FTB1 |
+| Each of the 890 weighted meshes has one skeleton, a child of an object of the second table; every bone is a node after the first two, all below one root, with no meshes; the 19,794 bones' matrices are rotations and positions | confirmed, all |
+| 614 skeletons have 19 bones and 276 have 23 | counted |
+
+FTB1 modes of the two checkers are to come; their files are under the `models` and `animation` claims, held at the time.
 
 ## Menus
 
