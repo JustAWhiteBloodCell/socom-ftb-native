@@ -93,9 +93,39 @@ FTB1, 53 and 19 in FTB2), but a record is laid out otherwise:
 | 15C | 18C | A number | static, the same, three weapons |
 | 160 to 174 | 204 to 218 | Six floats | static, the same, three weapons |
 
-Of the parameters ([weapons.md](weapons.md)), FTB1's lack one word at C: from C on, FTB1's word at k has the value of FTB2's at k + 4 for 10
-to 24 of the 27 weapons that both have, and at the same place for none (likely: the games' values differ for many weapons, so not all can
-match). The rest of a record, lists that follow the parameters, lies in other places in each weapon and was not mapped.
+| 1C | 1A0 | The weapon's model, a node's hash | static: the same as FTB2's in 24 of 27 |
+| 20 | 1A4 | Its sort (as PRIMARY) | static: the same in 26 of 27 |
+| 38, 3C | 1E0, 1E4 | Begin and end of its list of points where attachments go | static: 64 points in all, each one of FTB2's for the same weapon |
+| 48 | (0C) | What the armory calls it ("ASSAULT RIFLE: ..."), then at 68 its description, written out | static, examples |
+
+A character's items name weapons by the hash at 4, as FTB2's name them by the one at 190 (static: 24 of the 27 weapons are some
+character's item). FTB1 writes names out where FTB2 has the hashes of lines of its table of texts, so the engine's weapons have no text
+from FTB1.
+
+A point is as FTB2's (32 bytes): its own offset, the number of the attachment in the list at 94, then a position and three angles (static:
+13 weapons have FTB2's points, the other 14 some of them, with the same numbers). The other lists of the head hold records with their own
+offset at 0 too (static, all):
+
+| List at | Record | FTB1 | FTB2 | What | Confidence |
+|---|---|---|---|---|---|
+| 84 | Things carried (5: AMMO, DIGITAL CAMERA, BINOCULARS, DETONATOR, EMPTY) | 4 | 190 | Name's hash | static, 5 of 5 FTB2's |
+| | | 8, 16 bytes | | The name, written out | static |
+| | | 18 | 19C | Model | static: 3 of 5 the same |
+| 94 | Attachments (13) | 8 | 190 | Name's hash | static, 12 of 12 that FTB2 has |
+| | | C, 16 bytes | | The name, written out | static |
+| | | 1C | 19C | Model | static, 10 of 12 the same |
+| | | 164 | 1A0 | Sort: launcher, scope, barrel, or 0 for EMPTY, with FTB2's values | static, 10 of 12 the same |
+| 74 | Kinds of ammunition (26), of 60 bytes, not 472 | 4 | 190 | Name's hash | static, 26 of 26 |
+| | | 18, 1C, 24, 34 | 19C, 1A4, 1B0, 1D0 | Blast, speed, fuse, model | static: 9, 16, 23 and 15 of 26 the same |
+| 54 | Magnifications (14), of 12 bytes as FTB2's | | | | static: the same size |
+
+Of a weapon's parameters ([weapons.md](weapons.md)), FTB1's lack one word at C: from C on, FTB1's word at k has the value of FTB2's at
+k + 4 for 10 to 24 of the 27 weapons that both have, and at the same place for none (likely: the games' values differ for many weapons, so
+not all can match). That holds to the ranges (FTB1's 24 to 2C). The cones do not follow it: FTB1 has three records of 24 bytes from 5C,
+for standing, crouching and prone by the order, packed in bytes, where FTB2 has 40 bytes each with floats. Some bytes fall from standing to
+prone as FTB2's base and most do (the AK-47's bytes 8 and D: 9, 4, 2 and 15, 10, 5, where FTB2 has 6, 4, 2 and 14, 10, 5), but none
+matches a field of FTB2's in more than 37 of 81 cones (static), so what they are is not known. Neither is where FTB1 keeps the seconds
+before a cone closes (FTB2's record 1D8). The engine therefore reads FTB1's weapon models but not its shooting (open item O39).
 
 ## Things to use: ACTN
 
