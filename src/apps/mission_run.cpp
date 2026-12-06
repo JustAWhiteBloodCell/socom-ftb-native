@@ -713,69 +713,97 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return fail(done.error().message);
 		}
 		advance({});
+		std::optional<apps::fuzz::Watch> watch;
+		std::size_t told = 0;
 		// SOCOM_TRACE=N prints where the player and the teammate are every N steps of what --do says, and how far the teammate is above what is under them:
 		// a way to find one that stands on what they cannot climb.
-		// --fuzz or --replay: seeded input, watched, in place of the script.
-		std::optional<apps::fuzz::Watch> watch;
+		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
+		long traced = 0;
+		const auto play = [&] {
+			for (const auto &[count, input] : script) {
+				for (int i = 0; i < count; ++i) {
+					advance(input);
+					if (watch) {
+						for (const std::string &what : watch->look(state)) {
+							if (++told <= 60) {
+								std::printf("anomaly %s\n", what.c_str());
+							}
+						}
+					}
+					if (every > 0 && ++traced % every == 0) {
+						const sim::Vector &p = state.player.position;
+						std::printf("trace %ld player %.1f %.1f %.1f", traced, static_cast<double>(p[0]), static_cast<double>(p[1]), static_cast<double>(p[2]));
+						if (const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name); mate != state.people.end()) {
+							const sim::Vector &m = mate->position;
+							const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
+							std::printf(" mate %.1f %.1f %.1f over %.1f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
+						}
+						std::printf("\n");
+					}
+				}
+			}
+		};
+		// --fuzz or --replay: seeded input, watched, in place of the script. Each seed of a range starts from the state the mission began with.
 		if (options.fuzz || !options.replay.empty()) {
-			apps::fuzz::Script played;
+			std::optional<apps::fuzz::Script> replayed;
 			if (!options.replay.empty()) {
 				std::ifstream in(options.replay);
-				const auto parsed = apps::fuzz::read(std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()});
+				auto parsed = apps::fuzz::read(std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()});
 				if (!parsed) {
 					return fail(options.replay + ": " + parsed.error());
 				}
-				played = *parsed;
-			} else {
-				played = apps::fuzz::generate(*options.fuzz, options.fuzzSteps);
-			}
-			if (!options.fuzzOut.empty()) {
-				std::ofstream(options.fuzzOut) << apps::fuzz::write(played);
+				replayed = std::move(*parsed);
 			}
 			std::optional<std::array<std::array<float, 3>, 2>> box;
 			if (!story.regions.maps.empty()) {
 				box = {story.regions.maps.front().low, story.regions.maps.front().high};
 			}
-			if (options.fuzzPlace) {
-				const auto there = apps::fuzz::place(ways, ground, *options.fuzzPlace);
-				if (!there) {
-					return fail("--fuzz-place: the level has no place to walk that has ground");
-				}
-				state.player.position = *there;
-				std::printf("fuzz-place %.1f %.1f %.1f\n", static_cast<double>((*there)[0]), static_cast<double>((*there)[1]), static_cast<double>((*there)[2]));
+			// The runs begin in play, not in the scenes a mission opens with, which may begin some steps in: the simulation stands still in them,
+			// and the end of one puts a player who was placed back where the mission has them. Cross, pressed anew, ends a scene; play has begun
+			// when a second goes by without one.
+			sim::Input cross;
+			cross.fire = true;
+			int calm = 0;
+			for (int k = 0; k < 1800 && calm < 30; ++k) {
+				advance(state.scene.script != 0 && !last.fire ? cross : sim::Input{});
+				calm = state.scene.script == 0 ? calm + 1 : 0;
 			}
-			watch.emplace(ground, box, story.teammate);
-			script = std::move(played);
-		}
-		std::size_t told = 0;
-		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
-		long traced = 0;
-		for (const auto &[count, input] : script) {
-			for (int i = 0; i < count; ++i) {
-				advance(input);
-				if (watch) {
-					for (const std::string &what : watch->look(state)) {
-						if (++told <= 60) {
-							std::printf("anomaly %s\n", what.c_str());
-						}
+			if (calm < 30) {
+				return fail("--fuzz: the mission's opening scenes did not end with Cross");
+			}
+			const sim::State begun = state;
+			const sim::Input lastBegun = last;
+			const std::uint64_t first = options.fuzz.value_or(0), lastSeed = replayed ? first : options.fuzzLast;
+			for (std::uint64_t played = first;; ++played) {
+				state = begun;
+				last = lastBegun;
+				told = 0;
+				script = replayed ? *replayed : apps::fuzz::generate(played, options.fuzzSteps);
+				if (options.fuzzPlace) {
+					const auto there = apps::fuzz::place(ways, ground, options.fuzzPlaceSeed.value_or(played));
+					if (!there) {
+						return fail("--fuzz-place: the level has no place to walk that has ground");
 					}
+					// A fall into nothing takes them back here, and not to where the mission began them.
+					state.player.position = state.player.home = *there;
+					std::printf("fuzz-place %.1f %.1f %.1f\n", static_cast<double>((*there)[0]), static_cast<double>((*there)[1]), static_cast<double>((*there)[2]));
 				}
-				if (every > 0 && ++traced % every == 0) {
-					const sim::Vector &p = state.player.position;
-					std::printf("trace %ld player %.1f %.1f %.1f", traced, static_cast<double>(p[0]), static_cast<double>(p[1]), static_cast<double>(p[2]));
-					if (const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name); mate != state.people.end()) {
-						const sim::Vector &m = mate->position;
-						const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
-						std::printf(" mate %.1f %.1f %.1f over %.1f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
-					}
-					std::printf("\n");
+				watch.emplace(ground, box, story.teammate);
+				play();
+				const std::uint64_t ticks = state.tick - begun.tick;
+				std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f\n", replayed ? options.replay.c_str() : std::to_string(played).c_str(), told,
+							static_cast<unsigned long long>(ticks), static_cast<double>(state.player.position[0]), static_cast<double>(state.player.position[1]), static_cast<double>(state.player.position[2]),
+							static_cast<double>(state.player.health));
+				if (told > 0 && !replayed && !options.fuzzOut.empty()) {
+					std::ofstream(options.fuzzOut + std::to_string(played) + ".input") << apps::fuzz::write(script);
+				}
+				std::fflush(stdout);
+				if (played == lastSeed) {
+					break;
 				}
 			}
-		}
-		if (watch) {
-			std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f\n", options.replay.empty() ? std::to_string(*options.fuzz).c_str() : options.replay.c_str(), told,
-						static_cast<unsigned long long>(state.tick), static_cast<double>(state.player.position[0]), static_cast<double>(state.player.position[1]), static_cast<double>(state.player.position[2]),
-						static_cast<double>(state.player.health));
+		} else {
+			play();
 		}
 		if (hud && page != hud::Page::Playing) {
 			hud->show(page);

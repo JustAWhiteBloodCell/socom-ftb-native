@@ -35,10 +35,14 @@ struct MissionOptions {
 	platform::Scheme scheme = platform::Scheme::Modern;
 	sim::Assist assist = sim::Assist::Game;  // of a run with a script; one that is played has the player's, of the controls
 	std::vector<std::pair<int, sim::Input>> script;  // what is done before a picture
-	std::optional<std::uint64_t> fuzz;  // QA: play so many steps of seeded input in place of the script, and say what goes wrong (apps/fuzz.h)
-	std::optional<std::uint64_t> fuzzPlace;  // QA: start the fuzzed run at a place chosen by this seed from where the level can be walked, not at the mission's start
+	// QA: play so many steps of seeded input in place of the script for each seed from fuzz to fuzzLast, each from the state the mission
+	// began with, and say what goes wrong (apps/fuzz.h). One load serves them all, as loading costs more than a run.
+	std::optional<std::uint64_t> fuzz;
+	std::uint64_t fuzzLast = 0;
+	bool fuzzPlace = false;  // QA: start each run at a place chosen by its seed from where the level can be walked, not at the mission's start
+	std::optional<std::uint64_t> fuzzPlaceSeed;  // the seed for that place, if not the run's: as --replay has none
 	int fuzzSteps = 3600;
-	std::string fuzzOut;  // a file for the input that was played, to replay it with --replay
+	std::string fuzzOut;  // the start of a file name, for the input of each seed that found something: fuzzOut SEED .input, to replay it with --replay
 	std::string replay;   // a file of input, as fuzzOut writes it, for the script
 	std::string image;
 	std::string levelText;  // any part of the path of a file with a level

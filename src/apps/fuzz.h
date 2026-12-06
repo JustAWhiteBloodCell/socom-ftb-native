@@ -47,6 +47,7 @@ private:
 	sim::Vector mateAt_{};
 	std::uint64_t mateSince_ = 0;
 	std::set<std::uint32_t> inWalls_;  // places among the people that were reported
+	std::set<std::uint32_t> inAir_;    // as well, and the player as kNobody
 	std::uint64_t outsideAt_ = 0;
 };
 

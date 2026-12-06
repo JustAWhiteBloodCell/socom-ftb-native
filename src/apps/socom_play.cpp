@@ -18,13 +18,14 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED [STEPS]] [--fuzz-place SEED] [--fuzz-out FILE] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED[-LAST] [STEPS]] [--fuzz-place [SEED]] [--fuzz-out PREFIX] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people. --dynamic plays a mission that is made up by it.\n"
 	"  --items: what the player takes, as hashes of names: two weapons, three pieces of equipment, two attachments of the first weapon and one of the second. Without it what the mission gives.\n"
 	"  --sidekick: the teammate, as the team screen chooses: 0 Lonestar, 1 Wraith (as without it), 2 Bronco.\n"
-	"  --fuzz plays SEED's random natural input for STEPS (3600) with --picture, and says what goes wrong; --fuzz-out keeps the input, --replay plays it again.\n"
+	"  --fuzz plays the random natural input of each seed from SEED to LAST for STEPS (3600) with --picture, each from the mission's start, and says what goes wrong;\n"
+	"  --fuzz-place starts each at a walkable place its seed (or SEED) chooses; --fuzz-out keeps the input of a seed that found something as PREFIX SEED .input, --replay plays it again.\n"
 	"  --controls: modern, as it is without, goes with W A S D or the left stick and looks with the mouse or the right one. legacy is as on a PSP.\n"
 	"  --assist: how much target lock helps in a run with --do: game, as it is without, as the game does; light turns half as far and three times as slowly; off never. A played mission has the controls' own.\n"
 	"  F2, or the right stick pressed, shows all keys and buttons of the scheme and the device in use, where they and the speeds of looking can be changed. Escape closes a page, and else asks whether to quit, but not with --frames or --do.\n"
@@ -114,12 +115,20 @@ int main(int argc, char **argv) {
 			}
 			out.sidekick = static_cast<std::uint32_t>(which[0] - '0');
 		} else if (arg == "--fuzz" && i + 1 < argc) {
-			out.fuzz = std::strtoull(argv[++i], nullptr, 10);
+			char *end = nullptr;
+			out.fuzz = std::strtoull(argv[++i], &end, 10);
+			out.fuzzLast = *end == '-' ? std::strtoull(end + 1, &end, 10) : *out.fuzz;
+			if (*end != 0 || out.fuzzLast < *out.fuzz) {
+				return fail("--fuzz " + std::string(argv[i]) + ": not SEED or FIRST-LAST\n" + kUsage);
+			}
 			if (i + 1 < argc && argv[i + 1][0] != '-') {
 				out.fuzzSteps = std::atoi(argv[++i]);
 			}
-		} else if (arg == "--fuzz-place" && i + 1 < argc) {
-			out.fuzzPlace = std::strtoull(argv[++i], nullptr, 10);
+		} else if (arg == "--fuzz-place") {
+			out.fuzzPlace = true;
+			if (i + 1 < argc && argv[i + 1][0] != '-') {
+				out.fuzzPlaceSeed = std::strtoull(argv[++i], nullptr, 10);
+			}
 		} else if (arg == "--fuzz-out" && i + 1 < argc) {
 			out.fuzzOut = argv[++i];
 		} else if (arg == "--replay" && i + 1 < argc) {

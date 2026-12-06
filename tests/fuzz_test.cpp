@@ -67,6 +67,33 @@ void testWatch() {
 	check(!watch.look(state).empty(), "a leap across");
 }
 
+// A floor and a desk 5 high on it from x 100 to 140: who rests on its edge from beside it stands over the floor.
+void testInAir() {
+	const sim::Ground ground(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+																	 {{{100, 5, -20}, {100, 5, 20}, {140, 5, 20}, {140, 5, -20}}, 12}});
+	sim::State state = sim::start(ground, {0, 0, 0}, 0);
+	state.tick = 600;
+	sim::Person on, beside;
+	on.name = 7;
+	on.health = beside.health = 1;
+	on.position = {120, 5, 0};
+	beside.position = {96, 5 + std::sqrt(20.0f) - 6, 0};  // as a body of radius 6 rests on the edge, 4 from it
+	state.people = {on};
+	fuzz::Watch quiet(ground, std::nullopt, 7);
+	check(quiet.look(state).empty(), "on the desk and on the floor is quiet");
+	state.people.push_back(beside);
+	fuzz::Watch watch(ground, std::nullopt, 7);
+	const auto said = watch.look(state);
+	check(said.size() == 1 && said.front().find("person 1 rests on an edge 4.0 beside") != std::string::npos, "beside the desk, in the air: " + (said.empty() ? std::string("nothing") : said.front()));
+	state.tick = 660;
+	check(watch.look(state).empty(), "told once");
+	state.people = {on};
+	state.people.front().position = beside.position;
+	fuzz::Watch mate(ground, std::nullopt, 7);
+	const auto told = mate.look(state);
+	check(!told.empty() && told.front().find("the teammate rests") != std::string::npos, "the teammate is named");
+}
+
 }  // namespace
 
 void testPlace() {
@@ -104,5 +131,6 @@ int main() {
 	testPlace();
 	testScript();
 	testWatch();
+	testInAir();
 	return failures == 0 ? 0 : 1;
 }

@@ -182,6 +182,33 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			}
 		}
 	}
+	// Who rests on the edge of something with their feet beside it, in the air: a body is a sphere, and one that rests on the edge of a desk
+	// or a log has its middle, and its feet, over the floor beside it (O38). Where it touches is so far aside that its way to it, from the
+	// middle, leans more than about 25 degrees. A second's look, as a fall goes by in less.
+	if (state.tick % 60 == 0) {
+		const auto inAir = [&](std::uint32_t who, const sim::Vector &feet, const std::string &name) {
+			constexpr float kLeans = 0.9f;
+			if (inAir_.contains(who)) {
+				return;
+			}
+			const auto rest = ground_->support(feet[0], feet[2], feet[1] + 0.5f);
+			if (rest && !rest->face && rest->normal[1] < kLeans && std::abs(feet[1] - rest->feet) < 1) {
+				inAir_.insert(who);
+				const float aside = sim::rules::kBody * std::sqrt(std::max(0.0f, 1 - rest->normal[1] * rest->normal[1]));
+				char what[64];
+				std::snprintf(what, sizeof what, " rests on an edge %.1f beside their feet", static_cast<double>(aside));
+				say(name + what, feet);
+			}
+		};
+		if (state.player.grounded && !scene) {
+			inAir(sim::kNobody, at, "the player");
+		}
+		for (std::size_t i = 0; i < state.people.size(); ++i) {
+			if (state.people[i].health > 0 && finite(state.people[i].position)) {
+				inAir(static_cast<std::uint32_t>(i), state.people[i].position, state.people[i].name == mate_ && mate_ != 0 ? "the teammate" : "person " + std::to_string(i));
+			}
+		}
+	}
 	// The teammate who does not come, far from the player, for twenty seconds.
 	const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);
 	if (mate != state.people.end() && mate->health > 0 && !scene) {
