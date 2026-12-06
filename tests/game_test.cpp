@@ -41,6 +41,8 @@ int main() {
 	const auto olderRules = older->rules();
 	check(olderRules && rules && olderRules->opening == 0.1f && rules->opening == 0.7f, "each game's wait before a door's script");
 	check(olderRules && rules && olderRules->mateWaits == 0 && rules->mateWaits == sim::rules::kMateDown, "a teammate at 0: killed in the first game, helped up in the second");
+	check(olderRules && rules && olderRules->waking == sim::rules::Waking{700, false} && rules->waking == sim::rules::kWaking,
+		  "who is awake: all within 700 at the start in the first game, by points in the second");
 	check(olderRules && olderRules->theirArmour == sim::rules::Armour{1, 0.5f, 1, 0.25f} && olderRules->playerArmour == sim::rules::Armour{1, 1, 0.65f, 0.25f},
 		  "Fireteam Bravo 1's armour: an enemy's stops half of itself, the player's all, and the player takes 0.65 of the rest");
 	check(olderRules && sim::rules::fits(*olderRules) && olderRules->speeds == rules->speeds && olderRules->stanceChange == rules->stanceChange,

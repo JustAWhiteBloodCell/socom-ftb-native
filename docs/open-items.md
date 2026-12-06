@@ -123,3 +123,7 @@
   `assets::Game::voices` and `reloads` are false for it, so a mission says what it does not play. To do: watch what
   people say and reloading in PPSSPP, as `watch_sound_voices.py` does for FTB2, lay them out, and read them per game.
 - **O49** Who is awake in Fireteam Bravo 1 ([re/missions-ftb1.md](re/missions-ftb1.md), *Who is awake*, likely): the game wakes everyone within about 700 of the player when play begins, with no limit of 8, and nobody goes back to sleep. The engine does so now by the first game's `Rules::waking` (`rules::Waking` in `sim/rules.h`, test "the first game wakes all within 700"), so CHILE_VILLAGE's two slope guards should walk their route (not watched in socom_play). Not found: what wakes people later in FTB1, and why one within 700 stayed asleep. Until it is, the engine wakes those still asleep by FTB2's points after the first look (ours), which wakes the near at once where the game took 10 to 25 s.
+- **O51** A dead teammate glides. In `socom_play` CHILE_VILLAGE (FTB1), the player shooting LONESTAR to 0 from 20 away at step 136,
+  the teammate went on along x from 1985.5 to 2002.6 in the next 180 steps (3 s), about 0.1 a step, rising 2.4 with the ground
+  (`SOCOM_TRACE`, one run); the dead should not move after their fall. Not looked into: whether the fall's own path, the
+  teammate's following, or something else moves them, and whether FTB2 does it too.
