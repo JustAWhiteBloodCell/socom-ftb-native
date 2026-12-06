@@ -1,0 +1,61 @@
+#include "ftb1_words.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace socom::apps {
+
+namespace {
+
+// Fitted to three lines of the title at two sizes and its button picture (docs/re/ftb1.md): the top of a line is 0.75 above the
+// node and 0.1 nearer, whatever the size, and each glyph is centred in a line of 24 texels, a half texel left below.
+constexpr float kAbove = 0.75f, kNearer = 0.1f;
+constexpr int kLine = 24;
+// A glyph's own color has 80 for whole.
+constexpr float kWhole = 0x80;
+
+std::uint8_t channel(float value) { return static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255)); }
+
+}  // namespace
+
+Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node, std::array<std::array<std::uint32_t, 2>, 2> sizes) {
+	const float texel = text.size * font.scale;
+	std::vector<const formats::FontGlyph *> glyphs;
+	float across = 0;
+	for (const char c : text.chars) {
+		const auto found = font.glyphs.find(static_cast<std::uint8_t>(c));
+		if (found != font.glyphs.end()) {
+			glyphs.push_back(&found->second);
+			across += static_cast<float>(found->second.width + font.spacing) * texel;
+		}
+	}
+	const std::array<std::uint8_t, 4> color{channel(text.color[0]), channel(text.color[1]), channel(text.color[2]), channel(text.color[3])};
+	const float top = node[1] + kAbove, z = node[2] + kNearer;
+	float pen = node[0] - across / 2;
+	Words out;
+	for (const formats::FontGlyph *glyph : glyphs) {
+		const auto [wide, high] = sizes[glyph->texture];
+		const float left = pen, right = pen + static_cast<float>(glyph->width) * texel;
+		pen += static_cast<float>(glyph->width + font.spacing) * texel;
+		if (wide == 0 || high == 0) {
+			continue;
+		}
+		const float upper = top - static_cast<float>((kLine - glyph->height()) / 2) * texel, lower = upper - static_cast<float>(glyph->height()) * texel;
+		const float u0 = static_cast<float>(glyph->x) / static_cast<float>(wide), u1 = static_cast<float>(glyph->x + glyph->width) / static_cast<float>(wide);
+		const float v0 = static_cast<float>(static_cast<std::int64_t>(high) + glyph->atTop) / static_cast<float>(high);
+		const float v1 = static_cast<float>(static_cast<std::int64_t>(high) + glyph->pastBottom) / static_cast<float>(high);
+		std::array<std::uint8_t, 4> tint = color;
+		if (glyph->color) {
+			const auto &own = *glyph->color;
+			tint = {own[0], own[1], own[2], static_cast<std::uint8_t>(std::min(255.0f, std::round(color[3] * static_cast<float>(own[3]) / kWhole)))};
+		}
+		auto &corners = out.corners[glyph->texture];
+		corners.push_back({{left, upper, z}, tint, {u0, v0}});
+		corners.push_back({{right, upper, z}, tint, {u1, v0}});
+		corners.push_back({{right, lower, z}, tint, {u1, v1}});
+		corners.push_back({{left, lower, z}, tint, {u0, v1}});
+	}
+	return out;
+}
+
+}  // namespace socom::apps

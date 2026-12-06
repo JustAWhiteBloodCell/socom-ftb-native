@@ -195,7 +195,29 @@ script's header. The engine's picture (`socom_menu IMAGE --frames 1800 --picture
 
 In the engine, `Ftb1Frontend` draws `UISP`'s level with that camera. It opens `dlgMenu.rdr`, runs the scripts at 60 steps a second from the
 starting values, and draws the nodes that command 14 leaves shown. After 1,800 steps its picture has the title's photograph, logo and the
-picture behind as PPSSPP has them. Not done yet: the words, the ✕, command 4A's fades, and a window.
+picture behind as PPSSPP has them. The words follow, below. Not done yet: command 4A's fades, and a window.
+
+### The title's words
+
+Evidence: `tools/re/check_fonts_ftb1.py` on the disc (static, all of it), and PPSSPP at the title (`.harness/ft/glyphs.py` reads the vertices of the
+frame's text draws, `cam.py` their matrices, `pulse.py` their colors over 24 samples). Engine and PPSSPP pictures were compared by eye.
+
+| Finding | Confidence |
+|---|---|
+| `GLOBAL.ZDB` has one FONT entry, `fonts.rdr`, with two fonts. Its words 0 and 4 are the begin and end of a list of the fonts' offsets; word C is the size after 10 | confirmed |
+| A font: its name's hash first (`font_text_01`), at C a table of 101 buckets of 12 bytes, at 10 their number and at 14 that of glyphs; at 28 a list of pages (begin, end, two words), each two texture hashes: the letters' texture (`b73033ab`, 512 by 128) and the buttons' (`24a54e84`, 256 by 64); at 40 the spacing (2) and at 4C the scale (0.7 and 1) | confirmed for the layout; scale and spacing by the title's frame |
+| The table is a hash: a glyph is in the bucket of its code modulo 101. A bucket holds the first and last glyph of a chain and the word 8D288C; an empty one points at itself; a glyph's word 0 is the next of its chain, the last pointing back at the bucket. Codes go beyond a byte (152, 153, 160, 161, 166, 167, 178), and how a text reaches those is not known | confirmed, 400 glyphs |
+| A glyph, 40 bytes: the code at 8 (and in C's low half); its x and width at 2C; at 30 two signed 16-bit rows counted back from the texture's end, the first drawn at the glyph's top and the second past its bottom (a texture of H rows: v = (H + row) / H). Bit 0 of 18 picks the page's second texture; bit 7 of 18 marks a picture with a color of its own at 10, four 16-bit numbers RGBA with 80 for whole | confirmed for the layout (bit 7 if and only if a color); the rows and texture by the ✕ and the letters of the frame |
+| A text record in UI__ is found by its head: its kind (5C6A450F or 5E6A383A), the word EEC2DA6D, an empty list (pointing twice at itself, then 8D288C). Then: the node it stands at by hash at 8; its characters at 20, their room at 24 and length at 28 (0 for those the program fills in); the font at 30; the size at 48; the color at 60, four floats | confirmed: 2,063 records, every byte of their 4,775 characters has a glyph in their font; node and color by the title |
+| A text's byte is its glyph's code; A6 is the ✕ button, a picture on the second texture | confirmed for the title's texts |
+| A texel is size × the font's scale in the scene's units. The line is centred across its node: the glyphs' widths plus the spacing after each | confirmed: the three lines of the title, to 4 places |
+| The top of a line is 0.75 above its node and 0.1 nearer, at both sizes of the title (0.05 and 0.03 a texel); a glyph is centred in 24 rows, the odd one below: the letters (21 rows) 1 texel under the top, the ✕ (24) at it | likely: a fit of three lines and the ✕, nothing in the entries found for 0.75, 0.1 or 24 |
+| A letter has the text's color. A picture has its own color, with its alpha times the text's: the ✕ is 969696 at the text's alpha | likely: the ✕ alone |
+| START GAME, the chosen button, pulses: its alpha went 8B to FE and back in about 1.8 s, while its record's alpha is 0.39 | seen, 24 samples; how it pulses is not known |
+
+In the engine, `formats::readFonts` reads the fonts and `formats::uiTexts` the text records. `Ftb1Frontend` asks the level for the
+texts' nodes, and draws the words of those that are shown after the meshes (`apps::layOut`), as the game places them: the credits as
+PPSSPP has them, START GAME and the ✕ in their places but faint, at the record's alpha, without the pulse.
 
 ## The first fix
 

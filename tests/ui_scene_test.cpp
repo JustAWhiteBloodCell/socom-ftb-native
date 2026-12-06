@@ -1,6 +1,9 @@
-// The dialogs of Fireteam Bravo 1's UI__ entries: which scripts opening one runs.
+// Fireteam Bravo 1's UI__ entries: which scripts opening a dialog runs, and the text records.
+#include <array>
+#include <bit>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "formats/ui_scene.h"
 
@@ -48,9 +51,60 @@ Bytes entry() {
 	return out;
 }
 
+// A text record at an offset: its head, node 0x51, its characters after it, a font and a size and a color.
+void text(Bytes &out, std::size_t at, std::uint32_t kind, const std::string &chars, std::uint32_t room) {
+	put(out, at, kind);
+	put(out, at + 4, 0xEEC2DA6D);
+	put(out, at + 8, 0x51);
+	put(out, at + 0xC, static_cast<std::uint32_t>(at + 0xC));
+	put(out, at + 0x10, static_cast<std::uint32_t>(at + 0xC));
+	put(out, at + 0x14, 0x8D288C);
+	put(out, at + 0x20, static_cast<std::uint32_t>(at + 0xE0));
+	put(out, at + 0x24, room);
+	put(out, at + 0x28, static_cast<std::uint32_t>(chars.size()));
+	put(out, at + 0x30, 0xF0F0);
+	put(out, at + 0x48, std::bit_cast<std::uint32_t>(0.25f));
+	const std::array<float, 4> color{1, 0.5f, 0.25f, 0.75f};
+	for (std::size_t i = 0; i < 4; ++i) {
+		put(out, at + 0x60 + 4 * i, std::bit_cast<std::uint32_t>(color[i]));
+	}
+	for (std::size_t i = 0; i < chars.size(); ++i) {
+		out[at + 0xE0 + i] = static_cast<std::byte>(chars[i]);
+	}
+}
+
+void testTexts() {
+	Bytes bytes(0x400);
+	text(bytes, 0x10, 0x5C6A450F, "Hello", 5);
+	text(bytes, 0x200, 0x5E6A383A, "", 13);
+	const auto texts = formats::uiTexts(bytes);
+	check(texts && texts->size() == 2, "both kinds of text record");
+	if (texts && texts->size() == 2) {
+		const formats::UiText &first = texts->front();
+		check(first.node == 0x51 && first.chars == "Hello" && first.font == 0xF0F0 && first.size == 0.25f, "a text's node, characters, font and size");
+		check(first.color == std::array<float, 4>{1, 0.5f, 0.25f, 0.75f}, "its color");
+		check(texts->back().chars.empty(), "a text that the program fills in");
+	}
+	Bytes other = bytes;
+	put(other, 0x10, 0x12345678);
+	check(formats::uiTexts(other) && formats::uiTexts(other)->size() == 1, "a record of another kind is not a text");
+	put(other, 0x200 + 0x10, 0);
+	check(formats::uiTexts(other) && formats::uiTexts(other)->empty(), "nor one whose list does not point at itself");
+	Bytes bad = bytes;
+	put(bad, 0x10 + 0x24, 4);
+	check(!formats::uiTexts(bad), "more characters than room");
+	bad = bytes;
+	put(bad, 0x10 + 0x20, 0x3FE);
+	check(!formats::uiTexts(bad), "characters past the end");
+	for (std::size_t n = 0; n <= bytes.size(); ++n) {
+		(void)formats::uiTexts(std::span(bytes).first(n));
+	}
+}
+
 }  // namespace
 
 int main() {
+	testTexts();
 	const Bytes bytes = entry();
 	const auto menu = formats::dialogScripts(bytes, "dlgMenu.rdr");
 	check(menu && *menu == std::vector<std::uint32_t>{0xAAAA, 0xCCCC}, "the scripts of a dialog, in order, without slots of another kind");

@@ -1,12 +1,15 @@
 #include "ftb1_frontend.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <set>
 
 #include "drawable.h"
 #include "ftb1_scene.h"
+#include "ftb1_words.h"
 #include "cache/store.h"
+#include "formats/font.h"
 #include "formats/source.h"
 #include "formats/ui_scene.h"
 #include "formats/zdb.h"
@@ -39,36 +42,63 @@ struct Loaded {
 	assets::Asset level;
 	formats::Program program;
 	std::vector<std::uint32_t> opening;  // the scripts that opening the first dialog runs
+	std::vector<formats::UiText> texts;
 };
 
-// What the game's variables start with: GLOBAL.ZDB's VALV entry, whose words keep the value in their low half and flags above it
-// (docs/re/ftb1.md, the front end).
-std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, std::string> startingValues(vfs::Tree &tree) {
-	constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
-	constexpr std::uint32_t kValue = 0xFFFF;
-	const vfs::Entry *file = tree.find(kGlobal);
+constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
+
+// The first entry of a type in a file of the disc.
+std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, const char *path, std::string_view type) {
+	const vfs::Entry *file = tree.find(path);
 	if (file == nullptr) {
-		return std::unexpected(std::string("no ") + kGlobal + " on the disc");
+		return std::unexpected(std::string("no ") + path + " on the disc");
 	}
 	formats::FileSource source(tree, *file);
 	const auto zdb = formats::Zdb::open(source);
 	if (!zdb) {
-		return std::unexpected(std::string(kGlobal) + ": " + zdb.error().message);
+		return std::unexpected(std::string(path) + ": " + zdb.error().message);
 	}
 	for (const formats::ZdbEntry &entry : zdb->entries()) {
-		if (entry.typeName() == "VALV") {
+		if (entry.typeName() == type) {
 			auto bytes = zdb->load(entry);
-			auto read = bytes ? formats::parseVariables(*bytes) : std::unexpected(bytes.error());
-			if (!read) {
-				return std::unexpected(std::string(kGlobal) + ": " + read.error().message);
+			if (!bytes) {
+				return std::unexpected(std::string(path) + ": " + bytes.error().message);
 			}
-			for (auto &[name, value] : *read) {
-				value &= kValue;
-			}
-			return std::move(*read);
+			return std::move(*bytes);
 		}
 	}
-	return std::unexpected(std::string(kGlobal) + ": no variables");
+	return std::unexpected(std::string(path) + ": no " + std::string(type) + " entry");
+}
+
+// What the game's variables start with: GLOBAL.ZDB's VALV entry, whose words keep the value in their low half and flags above it
+// (docs/re/ftb1.md, the front end).
+std::expected<std::vector<std::pair<std::uint32_t, std::uint32_t>>, std::string> startingValues(vfs::Tree &tree) {
+	constexpr std::uint32_t kValue = 0xFFFF;
+	const auto bytes = firstOf(tree, kGlobal, "VALV");
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	auto read = formats::parseVariables(*bytes);
+	if (!read) {
+		return std::unexpected(std::string(kGlobal) + ": " + read.error().message);
+	}
+	for (auto &[name, value] : *read) {
+		value &= kValue;
+	}
+	return std::move(*read);
+}
+
+// GLOBAL.ZDB's fonts (docs/re/ftb1.md, the title's words).
+std::expected<std::vector<formats::Font>, std::string> fonts(vfs::Tree &tree) {
+	const auto bytes = firstOf(tree, kGlobal, "FONT");
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	auto read = formats::readFonts(*bytes);
+	if (!read) {
+		return std::unexpected(std::string(kGlobal) + ": " + read.error().message);
+	}
+	return std::move(*read);
 }
 
 std::expected<Loaded, std::string> load(assets::Library &library, const formats::CommandWords &commands) {
@@ -85,6 +115,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	std::optional<std::size_t> isle;
 	std::optional<formats::Program> program;
 	std::optional<std::vector<std::uint32_t>> opening;
+	std::vector<formats::UiText> texts;
 	for (std::size_t i = 0; i < zdb->entries().size(); ++i) {
 		const formats::ZdbEntry &entry = zdb->entries()[i];
 		if (entry.typeName() == "ISLE" && !isle) {
@@ -99,17 +130,24 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 		} else if (entry.typeName() == "UI__" && !opening) {
 			auto bytes = zdb->load(entry);
 			auto read = bytes ? formats::dialogScripts(*bytes, kFirstDialog) : std::unexpected(bytes.error());
-			if (!read) {
-				return std::unexpected(std::string(kScene) + ": " + read.error().message);
+			auto words = bytes ? formats::uiTexts(*bytes) : std::unexpected(bytes.error());
+			if (!read || !words) {
+				return std::unexpected(std::string(kScene) + ": " + (read ? words.error() : read.error()).message);
 			}
 			opening = std::move(*read);
+			texts = std::move(*words);
 		}
 	}
 	if (!isle || !program || !opening) {
 		return std::unexpected(std::string(kScene) + ": no " + (!isle ? "level" : !program ? "scripts" : "dialogs"));
 	}
-	// The nodes the scripts show and hide, so that the level tells which batches are theirs.
+	// The nodes the scripts show and hide, so that the level tells which batches are theirs, and those of texts, for where they are.
 	std::set<std::uint32_t> objects;
+	for (const formats::UiText &text : texts) {
+		if (!text.chars.empty() && text.node != 0) {
+			objects.insert(text.node);
+		}
+	}
 	for (const formats::Script &script : program->scripts) {
 		for (const std::uint32_t object : script.objects) {
 			if (object != 0) {
@@ -121,7 +159,7 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 	if (!level) {
 		return std::unexpected(std::string(kScene) + ": " + level.error().message);
 	}
-	return Loaded{std::move(*level), std::move(*program), std::move(*opening)};
+	return Loaded{std::move(*level), std::move(*program), std::move(*opening), std::move(texts)};
 }
 
 std::expected<void, std::string> write(const render::Picture &picture, const std::string &path) {
@@ -198,6 +236,76 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 			shown.push_back(drawable->batches[i]);
 		}
 	}
+	// The words of the texts whose nodes are shown, after the meshes, in the entry's order.
+	const auto fontList = fonts((*library)->tree());
+	if (!fontList) {
+		return fail(fontList.error());
+	}
+	std::vector<std::uint32_t> pageHashes;
+	for (const formats::Font &font : *fontList) {
+		pageHashes.insert(pageHashes.end(), font.textures.begin(), font.textures.end());
+	}
+	const assets::Asset pages = (*library)->pictures(pageHashes);
+	auto pageTextures = Drawable::make(*renderer, pages);
+	if (!pageTextures) {
+		return fail(pageTextures.error().message);
+	}
+	std::vector<render::Vertex> corners;
+	std::vector<std::uint32_t> cornerIndices;
+	std::vector<render::Batch> words;
+	for (const formats::UiText &text : loaded->texts) {
+		const auto font = std::ranges::find(*fontList, text.font, &formats::Font::name);
+		const auto place = loaded->level.apart.find(text.node);
+		if (text.chars.empty() || place == loaded->level.apart.end() || !scene.shown(text.node)) {
+			continue;
+		}
+		if (font == fontList->end()) {
+			return fail(std::string(kScene) + ": a text in font " + hex(text.font) + ", which " + kGlobal + " does not have");
+		}
+		std::array<std::array<std::uint32_t, 2>, 2> sizes{};
+		std::array<const render::Texture *, 2> textures{};
+		for (std::size_t i = 0; i < 2; ++i) {
+			const auto picture = pages.textures.find(font->textures[i]);
+			const auto made = pageTextures->textures.find(font->textures[i]);
+			if (picture != pages.textures.end() && made != pageTextures->textures.end()) {
+				sizes[i] = {picture->second.picture.width, picture->second.picture.height};
+				textures[i] = &made->second;
+			}
+		}
+		const Words laid = layOut(*font, text, place->second.frame.at, sizes);
+		for (std::size_t i = 0; i < 2; ++i) {
+			if (laid.corners[i].empty()) {
+				continue;
+			}
+			if (textures[i] == nullptr) {
+				return fail(std::string(kScene) + ": the font's texture " + hex(font->textures[i]) + " is not on the disc");
+			}
+			render::Batch batch;
+			batch.first = static_cast<std::uint32_t>(cornerIndices.size());
+			for (std::size_t c = 0; c < laid.corners[i].size(); c += 4) {
+				const auto at = static_cast<std::uint32_t>(corners.size() + c);
+				cornerIndices.insert(cornerIndices.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
+			}
+			corners.insert(corners.end(), laid.corners[i].begin(), laid.corners[i].end());
+			batch.count = static_cast<std::uint32_t>(cornerIndices.size()) - batch.first;
+			batch.material.texture = textures[i];
+			batch.material.blend = render::Blend::Mix;
+			batch.material.writeDepth = false;
+			words.push_back(batch);
+		}
+	}
+	std::optional<render::Geometry> wordGeometry;
+	if (!words.empty()) {
+		auto made = renderer->makeGeometry(corners, cornerIndices);
+		if (!made) {
+			return fail(made.error().message);
+		}
+		wordGeometry = std::move(*made);
+		for (render::Batch &batch : words) {
+			batch.geometry = &*wordGeometry;
+			shown.push_back(batch);
+		}
+	}
 	const auto drawn = renderer->render({drawable->vertices, loaded->level.model.indices, camera, {0, 0, 0, 1}, shown, {}});
 	if (!drawn) {
 		return fail(drawn.error().message);
@@ -207,7 +315,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	}
 	// What is not drawn yet, so that nobody takes the picture for the whole title.
 	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: the scene's words and button pictures, and fades");
+	std::fprintf(stderr, "not done yet: fades and the pulse of a chosen button");
 	for (const auto &[number, count] : asked.commands) {
 		std::fprintf(stderr, "; command %X (%u)", number, count);
 	}

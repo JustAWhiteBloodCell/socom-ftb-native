@@ -1,0 +1,24 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "formats/font.h"
+#include "formats/ui_scene.h"
+#include "render/types.h"
+
+// Where Fireteam Bravo 1 draws the words of a text at its node (docs/re/ftb1.md, the title's words).
+namespace socom::apps {
+
+// Glyphs as rectangles of four corners each, top left first and then round, for each of the font's two textures.
+struct Words {
+	std::array<std::vector<render::Vertex>, 2> corners;
+};
+
+// The text centred across its node, in the scene's units; sizes are those of the font's two textures, in texels. A byte without a
+// glyph takes no room.
+[[nodiscard]] Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node,
+						   std::array<std::array<std::uint32_t, 2>, 2> sizes);
+
+}  // namespace socom::apps
