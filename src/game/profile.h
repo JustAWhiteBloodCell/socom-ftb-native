@@ -30,7 +30,7 @@ public:
 
 private:
 	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
-						 .readers = {.mesh = std::make_shared<const formats::Mesh140>()}};
+						 .readers = {.mesh = std::make_shared<const formats::Mesh140>(), .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words())}};
 };
 
 [[nodiscard]] std::unique_ptr<const Profile> profileFor(Title title);

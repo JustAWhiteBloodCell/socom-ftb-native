@@ -619,8 +619,31 @@ void testSceneEnd() {
 	check(!formats::sceneEnd(program, {}, kWho) && !formats::sceneEnd(program, {{kScript, 0}}, 0x1234), "not of a block that does not run, nor of another");
 }
 
+// A game that numbers its commands otherwise, as Fireteam Bravo 1 does from 54 on, and whose WAIT_UNTIL has one word.
+void testWords() {
+	const formats::CommandWords ftb2 = formats::ftb2Words();
+	check(ftb2.shared(0x63) == 0x63 && ftb2.shared(0xAB) == 0xAB && ftb2.waitUntilWords() == 2, "Fireteam Bravo 2's numbers are the shared ones");
+	const formats::CommandWords other({{0, 0x53, 0}, {0x54, 0x69, 0x5C}, {0x6A, 0xA0, 0x73}}, 1);
+	check(other.shared(0x12) == 0x12 && other.shared(0x5B) == 0x63 && other.shared(0x6A) == 0x73 && other.shared(0xA0) == 0xA9, "ranges onto the shared numbers");
+	check(other.shared(0xB0) == (formats::CommandWords::kOwn | 0xB0) && other.shared(0xB0) != 0xB0, "a number of that game alone is no shared one");
+
+	Words condition = valve(kA, 7, 0x202);
+	condition[0] = (condition[0] & 0xFFFF0000) | 0x5B;  // VALVE as the other game numbers it
+	const Bytes bytes = entry({plain({make(Op::WaitUntil, {0}, {condition})})});
+	const auto program = formats::readProgram(bytes, other);
+	const bool parsed = program && !program->scripts.empty() && !program->scripts[0].blocks.empty() && program->scripts[0].blocks[0].commands.size() == 1;
+	check(parsed, "a WAIT_UNTIL of one word");
+	if (parsed) {
+		const formats::Command &until = program->scripts[0].blocks[0].commands[0];
+		check(until.is(Op::WaitUntil) && until.operands == Words{0} && until.conditions.size() == 1 && until.conditions[0].is(Op::Valve) &&
+				  until.conditions[0].operands == Words{kA, 7, 0x202},
+			  "its condition, by the shared number");
+	}
+}
+
 int main() {
 	testParse();
+	testWords();
 	testReached();
 	testSceneEnd();
 	testValves();

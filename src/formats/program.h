@@ -19,6 +19,8 @@ using disc::ErrorCode;
 
 // The scripts of a ZANM entry, docs/re/gameplay-script.md.
 
+// Commands by their names. The values are Fireteam Bravo 2's numbers, which serve as the numbers all games share: a game's
+// CommandWords maps its own onto them (docs/design/games.md).
 enum class Op : std::uint16_t {
 	If = 0x04, ElseIf = 0x05, Else = 0x06, EndIf = 0x07, Random = 0x0C, Wait = 0x11, WaitUntil = 0x12, While = 0x2C, EndWhile = 0x2D, Expression = 0x30, Loop = 0x10, Sound = 0x21,
 	Break = 0x31, CallAnimation = 0x32, StopAnimation = 0x33, InvalidateAnimation = 0x36, CallSequence = 0x37, StopSequence = 0x38, Program = 0x44, FlashPlay = 0x55, FlashStop = 0x56,
@@ -26,7 +28,7 @@ enum class Op : std::uint16_t {
 };
 
 struct Command {
-	std::uint16_t number = 0;               // an Op, or one that is not known here
+	std::uint16_t number = 0;               // the shared number: an Op, or one that is not known here
 	std::vector<std::uint32_t> operands;    // without conditions
 	std::vector<Command> conditions;        // of If, ElseIf, While and WaitUntil
 	// Where it leads, as a place in the block: from If, ElseIf and Else to the next arm or the end, from While to its end and back, from Break to the end.
@@ -68,6 +70,33 @@ struct Program {
 // The names that the scripts' Say have, as places among the symbols of a script.
 [[nodiscard]] std::vector<std::uint32_t> linesOf(const Script &script, const Command &command);
 
+// How one game numbers its commands on the disc, and what differs in their layouts.
+class CommandWords {
+public:
+	struct Range {
+		std::uint16_t first = 0, last = 0;  // numbers on the disc
+		std::uint16_t onto = 0;             // the shared number of first; the others follow it
+	};
+	// A number in none of the ranges is a command of that game alone.
+	static constexpr std::uint16_t kOwn = 0x8000;
+
+	CommandWords(std::vector<Range> ranges, std::size_t waitUntilWords) : ranges_(std::move(ranges)), waitUntilWords_(waitUntilWords) {}
+	// The shared number of one on the disc, or kOwn with it.
+	[[nodiscard]] std::uint16_t shared(std::uint16_t number) const;
+	// The operand words of WAIT_UNTIL before its conditions.
+	[[nodiscard]] std::size_t waitUntilWords() const { return waitUntilWords_; }
+
+private:
+	std::vector<Range> ranges_;
+	std::size_t waitUntilWords_ = 0;
+};
+
+// Fireteam Bravo 2's: every number as it is, and WAIT_UNTIL with two words, how often it looks and 0.
+[[nodiscard]] CommandWords ftb2Words();
+
+// The scripts of an entry, numbered as a game's table says.
+[[nodiscard]] std::expected<Program, Error> readProgram(std::span<const std::byte> entry, const CommandWords &table);
+// The same with Fireteam Bravo 2's table, for what only that game reads: its menus, and overrides.
 [[nodiscard]] std::expected<Program, Error> parseProgram(std::span<const std::byte> entry);
 
 // The blocks that run at all, by their script's name and their place in it: those that start with a script that starts by itself or that a

@@ -1,6 +1,6 @@
 # Several games
 
-Status: design; steps 1 to 3 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
+Status: design; steps 1 to 3 and 5 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`, `formats::CommandWords`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
 by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 
@@ -116,13 +116,15 @@ otherwise ([missions-ftb1.md](../re/missions-ftb1.md), `b8efaf0` on `claude/game
 one game. And FTB1's WAIT_UNTIL has one word before its conditions where FTB2's has two (how often it looks, then 0).
 So:
 
-- The runner and the `Machine` speak a shared `script::Command` enum, named as the game names them (VALVE,
-  WAIT_UNTIL ...), never a number.
-- A `script::Commands` table per version maps the disc's numbers to that enum, both ways (the mission language
-  writes them back). FTB2's is today's numbering; FTB1's is the mapping above. A number that the table does not
-  have is an unknown command, counted as now (D44).
-- What differs in a command's operands (WAIT_UNTIL's words before its conditions) is a small layout in the same
-  version, read by `parseProgram`. The parsed `formats::Program` is the same type for both: FTB1's WAIT_UNTIL
+- The runner, the `Machine` and the story speak `formats::Op`, named as the game names them (VALVE,
+  WAIT_UNTIL ...). Its values are FTB2's numbers, which serve as the numbers all games share; a parsed
+  `formats::Command` carries that shared number.
+- A `formats::CommandWords` table per game, among its readers, maps the disc's numbers onto the shared ones, as
+  ranges. FTB2's maps every number to itself; FTB1's is the mapping above. A number in none of its ranges is a
+  command of that game alone (`kOwn` with it), never equal to a shared one, and is unknown to the runner, counted
+  as now (D44). The table lives in `formats`, as the parser needs it.
+- What differs in a command's operands (WAIT_UNTIL's words before its conditions) is in the same table, read by
+  `parseProgram`. The parsed `formats::Program` is the same type for both: FTB1's WAIT_UNTIL
   simply has no interval, and the runner takes the default that RE finds for it.
 - A command that only one game has stays in the enum. The other game's table just never maps to it.
 
@@ -216,8 +218,11 @@ the existing `disc_*` counts and tests before and after.
    calling `parseMesh`, as they check FTB2's layout itself.
 4. **Levels**, then each format that FTB1 shows to differ, one per commit, in the same way. Formats that are the
    same on both discs stay plain functions.
-5. **Script commands.** Today's numbers become `script::Command` names, and FTB2's table maps them. The runner, the
-   story and `dsl` use the names. Programs parse to the same bytes and the `disc_dsl` counts do not change.
+5. **Script commands.** `formats::CommandWords` with FTB2's table (every number as it is, WAIT_UNTIL of two
+   words) among the profile's readers, and the library parses scripts with it. The runner and the story already
+   speak `Op`, so they do not change. The mission language writes FTB2's bytes and keeps its own numbers: it is
+   paused (O36), and FTB1 for it is left to when it resumes. `readProgram` takes a game's table; `parseProgram`
+   is FTB2's, for what reads only FTB2 (its menus, which are per game, and overrides).
 6. **Rules.** `sim/rules.h` becomes `sim::Rules`, a value given to the simulation, with FTB2's numbers. Grading
    goes behind `sim::Grading`. Saves do not change, as rules are not state.
 7. **Front end.** `apps` gets `Frontend` from the profile. FTB2's is today's menus, wrapped.

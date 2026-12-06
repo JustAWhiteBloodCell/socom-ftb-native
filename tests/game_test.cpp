@@ -35,6 +35,8 @@ int main() {
 	check(files.missions == std::vector<std::string>{"SP.ZDB", "SP1.ZDB", "SP2.ZDB"} && files.dynamic == "DYNAMIC.ZDB" && files.common == "VCOMMON_" && files.global == "GLOBAL.ZDB", "Fireteam Bravo 2's files");
 
 	check((*ftb2)->assets().readers.mesh && (*ftb2)->assets().readers.mesh->layout() == "mesh-140", "Fireteam Bravo 2's meshes are of the 0x140 layout");
+	const auto &commands = (*ftb2)->assets().readers.commands;
+	check(commands && commands->shared(0x63) == 0x63 && commands->waitUntilWords() == 2, "Fireteam Bravo 2's scripts are numbered as the shared ones");
 
 	for (const game::Release &release : game::kReleases) {
 		const auto profile = game::profileFor(release.id);

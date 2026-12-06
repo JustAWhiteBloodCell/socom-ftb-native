@@ -18,7 +18,7 @@ Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "scrip
 
 std::uint32_t le16(std::span<const std::byte> bytes, std::size_t at) { return std::to_integer<std::uint32_t>(bytes[at]) | std::to_integer<std::uint32_t>(bytes[at + 1]) << 8; }
 
-std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::byte> entry, std::size_t at, std::size_t end, bool inside) {
+std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::byte> entry, std::size_t at, std::size_t end, bool inside, const CommandWords &table) {
 	std::vector<Command> out;
 	while (at < end) {
 		const std::size_t words = end - at >= 4 ? le16(entry, at + 2) >> 4 : 0;
@@ -26,11 +26,11 @@ std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::by
 			return std::unexpected(corrupt("command"));
 		}
 		Command command;
-		command.number = static_cast<std::uint16_t>(le16(entry, at));
+		command.number = table.shared(static_cast<std::uint16_t>(le16(entry, at)));
 		const std::size_t after = at + 4 * words;
 		const bool tests = command.is(Op::If) || command.is(Op::ElseIf) || command.is(Op::While) || command.is(Op::WaitUntil);
 		// Where its conditions begin, after operands.
-		const std::size_t begin = !tests ? after : at + (command.is(Op::WaitUntil) ? 12 : 8);
+		const std::size_t begin = !tests ? after : at + 4 + 4 * (command.is(Op::WaitUntil) ? table.waitUntilWords() : 1);
 		if (begin > after || (tests && inside)) {
 			return std::unexpected(corrupt("conditions"));
 		}
@@ -38,7 +38,7 @@ std::expected<std::vector<Command>, Error> parseCommands(std::span<const std::by
 			command.operands.push_back(le32(entry, k));
 		}
 		if (tests) {
-			auto conditions = parseCommands(entry, begin, after, true);
+			auto conditions = parseCommands(entry, begin, after, true, table);
 			if (!conditions) {
 				return conditions;
 			}
@@ -109,7 +109,20 @@ bool join(std::vector<Command> &commands) {
 
 }  // namespace
 
-std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
+std::uint16_t CommandWords::shared(std::uint16_t number) const {
+	for (const Range &range : ranges_) {
+		if (number >= range.first && number <= range.last) {
+			return static_cast<std::uint16_t>(range.onto + (number - range.first));
+		}
+	}
+	return static_cast<std::uint16_t>(kOwn | number);
+}
+
+CommandWords ftb2Words() { return CommandWords({{0, 0xFFFF, 0}}, 2); }
+
+std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) { return readProgram(entry, ftb2Words()); }
+
+std::expected<Program, Error> readProgram(std::span<const std::byte> entry, const CommandWords &table) {
 	if (entry.size() < kHeader + 4) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
@@ -169,7 +182,7 @@ std::expected<Program, Error> parseProgram(std::span<const std::byte> entry) {
 			if (size < kBlock || size > code + length - block || name >= script.symbols.size()) {
 				return std::unexpected(corrupt("block"));
 			}
-			auto commands = parseCommands(entry, block + kBlock, block + size, false);
+			auto commands = parseCommands(entry, block + kBlock, block + size, false, table);
 			if (!commands) {
 				return std::unexpected(commands.error());
 			}

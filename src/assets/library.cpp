@@ -702,7 +702,7 @@ std::expected<Library::Scripts, Error> Library::scripts(const std::string &level
 			return std::unexpected(entries.error());
 		}
 		for (const auto &entry : *entries) {
-			auto program = formats::parseProgram(entry);
+			auto program = formats::readProgram(entry, *game_.readers.commands);
 			if (!program) {
 				return std::unexpected(program.error());
 			}
@@ -943,7 +943,7 @@ std::expected<std::optional<formats::Placing>, Error> Library::start(const std::
 			return std::unexpected(scripts.error());
 		}
 		for (const auto &script : *scripts) {
-			const auto program = formats::parseProgram(script);
+			const auto program = formats::readProgram(script, *game_.readers.commands);
 			if (!program) {
 				return std::unexpected(program.error());
 			}
