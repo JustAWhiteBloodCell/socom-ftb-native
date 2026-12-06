@@ -555,7 +555,7 @@ void testThrowFrom() {
 	grenade.sort = formats::kGrenade;
 	formats::Characters characters;
 	characters.types.resize(1);
-	const Arsenal made = sim::arsenal(characters, {{rifle(), grenade}, {{0, 0.4f, 0, 0}}});
+	const Arsenal made = sim::arsenal(characters, {{rifle(), grenade}, {{0, 0.4f, 0, 0}}}, {});
 	check(made.carried.empty(), "nothing that does not go off");
 }
 
@@ -1122,10 +1122,26 @@ void testArsenal() {
 		characters.types.push_back(type);
 	}
 	formats::Firearms firearms{{rifle()}, {{0, 0.4f, 0, 0}}};
-	Arsenal made = arsenal(characters, firearms);
+	const std::vector<std::uint32_t> side{10, 11, 12, 13};
+	Arsenal made = arsenal(characters, firearms, side);
 	check(made.weapon && close(made.damage, 35) && made.bodies.size() == 6, "made");
 	check(!made.bodies.at(13).hostile && made.bodies.at(14).hostile && !made.bodies.at(15).hostile, "the teams and the unarmed are no targets");
 	check(close(made.bodies.at(12).whole[kTorso], 6) && close(made.bodies.at(12).armour[5], 12), "bodies");
+	// A side that is not the first of the table, as FTB1's: its player first.
+	const std::vector<std::uint32_t> later{14, 13};
+	const Arsenal elsewhere = arsenal(characters, firearms, later);
+	check(!elsewhere.bodies.at(14).hostile && !elsewhere.bodies.at(14).gun && elsewhere.bodies.at(10).hostile && elsewhere.bodies.at(10).gun, "the side is by its types");
+	check(close(elsewhere.player.whole[kTorso], 8), "the player is the side's first");
+	check(close(arsenal(characters, firearms, {}).player.whole[kTorso], 4) && arsenal(characters, firearms, {}).bodies.at(11).hostile, "no side: the first is the player's, and nobody else is of it");
+	formats::Mission mission;
+	mission.named.resize(5);
+	for (std::uint32_t i = 0; i < 5; ++i) {
+		mission.named[i].type = 20 + i % 3;
+	}
+	mission.team = {1, 2, 4};
+	check(sideOf(mission) == std::vector<std::uint32_t>{21, 20, 22}, "a mission's side: its player first, then its teams once each");
+	mission.named.clear();
+	check(sideOf(mission).empty(), "none named");
 	formats::Firearm grenade = rifle(), smoke = rifle(), kit = rifle(), pistol = rifle();
 	grenade.name = 20;
 	grenade.sort = smoke.sort = formats::kGrenade;
@@ -1143,7 +1159,7 @@ void testArsenal() {
 	formats::Firearms more{{rifle(), pistol, grenade, smoke, kit}, {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0.2f, 0, 0}}};
 	constexpr std::uint32_t kMedkit = 0xB713A3C2;
 	characters.types[0].items = {1, 2, 22, 20};
-	check(arsenal(characters, more).medkits == 0, "other equipment is no medkit");
+	check(arsenal(characters, more, side).medkits == 0, "other equipment is no medkit");
 	more.weapons[4].name = kMedkit;
 	check(useOf(more.weapons[0], more.ammunition[0]) == Use::Gun && useOf(more.weapons[0], more.ammunition[1]) == Use::None && useOf(more.weapons[2], more.ammunition[1]) == Use::Grenade && useOf(more.weapons[4], more.ammunition[0]) == Use::Medkit && useOf(kit, more.ammunition[0]) == Use::None, "what is of use");
 	{
@@ -1156,16 +1172,16 @@ void testArsenal() {
 	}
 	characters.types[0].items = {1, 2, kMedkit, 20, 21, 30, 31, 32};
 	more.scopes = {{31, {1.5f, 3}}, {32, {8}}, {33, {9}}};
-	made = arsenal(characters, more);
+	made = arsenal(characters, more, side);
 	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
 	check(made.scope == std::vector{1.5f, 3.0f} && made.secondScope == std::vector{8.0f}, "scopes, each on its weapon");
 	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[0].name == 20 && made.grenades[1].count == 0, "grenades that go off");
 	characters.types[0].items = {1, 2, 20, 20, 20, 20};
-	made = arsenal(characters, more);
+	made = arsenal(characters, more, side);
 	check(made.grenades[0].count == 3 && made.grenades[1].count == 3, "two kinds at most");
 	check(made.scope.empty() && made.secondScope.empty(), "no attachments");
 	characters.types[0].items = {1, 2, kMedkit, 21, 20};
-	made = arsenal(characters, more);
+	made = arsenal(characters, more, side);
 	check(made.grenades[0].count == 0 && made.grenades[1].count == 3, "each has its place");
 	{
 		// What else goes off: dazzling, gas, and what is not known, smoke and what has next to no blast.
@@ -1176,7 +1192,7 @@ void testArsenal() {
 		const auto second = [&](float blast, float radius, bool dazzles) {
 			other.ammunition.resize(3);
 			other.ammunition.push_back({0, 0, blast, radius, 2, dazzles});
-			return arsenal(characters, other).grenades[0];
+			return arsenal(characters, other, side).grenades[0];
 		};
 		check(second(0, 150, true).dazzles && !second(0, 150, true).gas && second(0, 150, true).count == 2 && close(second(0, 150, true).fuse, 2.05f), "one that dazzles");
 		check(second(0, 150, false).gas && !second(0, 150, false).dazzles, "one of gas");
@@ -1185,18 +1201,18 @@ void testArsenal() {
 	}
 	check(close(made.player.whole[kTorso], 4) && close(made.player.armour[0], 7), "the player's body");
 	characters.types[0].items = {20, 1, 2};
-	check(!arsenal(characters, more).weapon, "the weapons come first");
+	check(!arsenal(characters, more, side).weapon, "the weapons come first");
 	characters.types[0].items = {9};
-	check(!arsenal(characters, firearms).weapon, "a weapon that is not there");
+	check(!arsenal(characters, firearms, side).weapon, "a weapon that is not there");
 	characters.types[0].items.clear();
-	check(!arsenal(characters, firearms).weapon, "none");
+	check(!arsenal(characters, firearms, side).weapon, "none");
 	characters.types[0].items = {1};
 	firearms.weapons[0].ammunition = 3;
-	check(!arsenal(characters, firearms).weapon, "ammunition that is not there");
+	check(!arsenal(characters, firearms, side).weapon, "ammunition that is not there");
 	firearms.weapons[0].ammunition = 0;
 	firearms.weapons[0].interval = 0;
-	check(!arsenal(characters, firearms).weapon, "what does not shoot");
-	check(!arsenal({}, {}).weapon, "nothing at all");
+	check(!arsenal(characters, firearms, side).weapon, "what does not shoot");
+	check(!arsenal({}, {}, side).weapon, "nothing at all");
 }
 
 // The same state and input give the same, also through a save in between.

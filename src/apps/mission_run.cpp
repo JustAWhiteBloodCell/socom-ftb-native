@@ -212,6 +212,19 @@ int runMission(MissionOptions options, platform::Window *given) {
 	} else if (grid.error().code != assets::ErrorCode::Unsupported) {
 		return fail(grid.error().message);
 	}
+	// The player's side, whose types of character are no targets: the mission's teams, and the teammate chosen.
+	const std::vector<std::uint32_t> teams = about ? sim::sideOf(about->people) : std::vector<std::uint32_t>{};
+	std::optional<std::uint32_t> mateType;
+	const auto sideFor = [&](const formats::Characters &characters) {
+		std::vector<std::uint32_t> out = teams;
+		if (out.empty() && !characters.types.empty()) {
+			out.push_back(characters.types.front().name);
+		}
+		if (mateType && !std::ranges::contains(out, *mateType)) {
+			out.push_back(*mateType);
+		}
+		return out;
+	};
 	// The others and what happens, if it is a mission for one player.
 	sim::Story story;
 	if (seed) {
@@ -239,6 +252,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::Person mate{kTeammateName, *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
 			mate.asleep = false;
 			mate.side = sim::kMateSide;
+			mateType = mate.type;
 			state.people.insert(state.people.begin(), mate);
 		}
 	}
@@ -246,7 +260,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	// What the player carries, for a supply drop's armory to change.
 	assets::Loadout loadout;
 	if (const auto arms = library.arms(*levelFile)) {
-		arsenal = sim::arsenal(arms->characters, arms->firearms);
+		arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters));
 		arsenal.falls = apps::falls(library);
 		if (!arms->characters.types.empty()) {
 			const auto &items = arms->characters.types.front().items;
@@ -1074,7 +1088,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 						loadout = *dropped;
 						library.setItems({loadout.items.begin(), loadout.items.end()});
 						if (const auto arms = library.arms(*levelFile)) {
-							arsenal = sim::arsenal(arms->characters, arms->firearms);
+							arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters));
 							arsenal.falls = apps::falls(library);
 							sim::rearm(arsenal, state);
 						}

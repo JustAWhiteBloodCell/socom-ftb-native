@@ -13,7 +13,6 @@ namespace socom::sim {
 namespace {
 
 constexpr float kDegree = rules::kHalfTurn / 180;
-constexpr std::size_t kTeams = 4;
 
 std::size_t of(Stance stance) { return static_cast<std::size_t>(stance); }
 
@@ -956,12 +955,26 @@ Arsenal::Grenade grenadeOf(const formats::Firearm &found, const formats::Ammunit
 
 }  // namespace
 
-Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms) {
+std::vector<std::uint32_t> sideOf(const formats::Mission &mission) {
+	const formats::Mission::Team &team = mission.team;
+	std::vector<std::uint32_t> out;
+	if (team.player < mission.named.size()) {
+		out.push_back(mission.named[team.player].type);
+	}
+	for (std::size_t i = 0; i < std::min(team.count, mission.named.size()); ++i) {
+		if (!std::ranges::contains(out, mission.named[i].type)) {
+			out.push_back(mission.named[i].type);
+		}
+	}
+	return out;
+}
+
+Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side) {
 	Arsenal out;
-	for (std::size_t i = 0; i < characters.types.size(); ++i) {
-		const formats::Characters::Type &type = characters.types[i];
+	for (const formats::Characters::Type &type : characters.types) {
+		const bool armed = !std::ranges::contains(side, type.name) && !type.items.empty();
 		std::optional<Arsenal::Gun> gun;
-		if (i >= kTeams && !type.items.empty()) {
+		if (armed) {
 			// The first is what they hold.
 			const auto found = std::ranges::find(firearms.weapons, type.items.front(), &formats::Firearm::name);
 			if (found != firearms.weapons.end() && found->ammunition < firearms.ammunition.size() && found->interval > 0 && found->sort != formats::kGrenade && found->sort != formats::kEquipment) {
@@ -977,7 +990,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 				throws.push_back(item);
 			}
 		}
-		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, i >= kTeams && !type.items.empty(), gun, std::move(throws)});
+		out.bodies.try_emplace(type.name, Arsenal::Body{type.whole, type.armour, armed, gun, std::move(throws)});
 	}
 	if (characters.types.empty()) {
 		return out;
@@ -997,7 +1010,8 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			}
 		}
 	}
-	const formats::Characters::Type &player = characters.types.front();
+	const auto mine = side.empty() ? characters.types.begin() : std::ranges::find(characters.types, side.front(), &formats::Characters::Type::name);
+	const formats::Characters::Type &player = mine != characters.types.end() ? *mine : characters.types.front();
 	out.player = {player.whole, player.armour, false, {}};
 	std::size_t weapons = 0, grenades = 0;
 	for (std::size_t i = 0; i < player.items.size(); ++i) {

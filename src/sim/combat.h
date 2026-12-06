@@ -1,8 +1,11 @@
 #pragma once
 
 #include <map>
+#include <span>
+#include <vector>
 
 #include "formats/characters.h"
+#include "formats/mission.h"
 #include "formats/weapon.h"
 #include "sim/rules.h"
 #include "sim/simulation.h"
@@ -71,8 +74,13 @@ struct Arsenal {
 enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher, Mine };
 [[nodiscard]] Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition);
 
-// Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.
-[[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms);
+// The types of character of the player's side in a mission: of the player first, then of the rest of the named people
+// of its teams (formats::Mission::Team). A game lists them where it will in its table of characters.
+[[nodiscard]] std::vector<std::uint32_t> sideOf(const formats::Mission &mission);
+
+// Of a mission's characters and all weapons. `side` is as sideOf gives it, or empty, for the first character as the player's
+// and nobody else; those of the side are no targets and have no weapon of the table's.
+[[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side);
 
 // The clips that people fall down dead with, by what killed them.
 inline constexpr std::array<std::uint16_t, 4> kFallsOfHead{374, 375, 376, 377};
