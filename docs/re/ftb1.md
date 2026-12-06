@@ -85,8 +85,14 @@ The texture records are the objects of each part's third table, as on FTB2 ([par
 |---|---|
 | A record's first word is 850060 on FTB1, where FTB2's is 907554; word 0C is 30, the header's size, on both. `check_textures.py` finds records by FTB2's word, so it found none | confirmed, 7,296 of 7,296 third-table objects |
 | With that word every record claim of FTB2 holds: known formats, row widths, powers of two, palettes after the image and of the size their format has, byte 1A zero, but for 3 records | confirmed |
-| Those 3 (in `island_rail.src`, `island_dock.src`, `island_milk.src`) are 32 by 32 with 8-bit colors from a palette, and byte 1A is 2: two more levels, 16 by 16 and 8 by 8, follow the image, each row padded to 16 bytes, and the palette follows them at 5B0, where those sizes put it. So byte 1A is the number of further mipmap levels, as [textures.md](textures.md) guessed; `disc_textures` refuses these three | static, 3 of 3 |
+| Those 3 (in `island_rail.src`, `island_dock.src`, `island_milk.src`) are 32 by 32 with 8-bit colors from a palette, and byte 1A is 2: two more levels, 16 by 16 and 8 by 8, follow the image, each row padded to 16 bytes, and the palette follows them at 5B0, where those sizes put it. So byte 1A is the number of further mipmap levels, as [textures.md](textures.md) guessed | static, 3 of 3 |
 | A block's word B0 names its texture record, as FTB2's word 74 does: 42,944 of 43,043 blocks name one of the disc's 1,596 records there, and the other 99 have 0 | static, all blocks |
+
+**In the engine** the records are FTB2's layout, so there is no second reader: `formats::parseTexture` reads byte 1A as `Texture::levels` and finds the
+palette after the levels. It does not look at the first word, as the engine takes records from the parts' third table, not by searching for it, so no
+profile needs to supply the marker. `disc_textures` on the FTB1 image parses all 7,296 records, the 3 with mipmaps among them; the converter draws the first level
+only. The texture cache key (`texture-rgba` 2) is unchanged: records that parsed before give the same output, and the 3 were refused before.
+`tests/texture_test.cpp` has a mipmapped record, truncated, damaged, with too many levels, with fewer levels than it holds, and with mipmaps in blocks (refused as unsupported).
 
 ## Weighted meshes
 

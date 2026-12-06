@@ -73,6 +73,37 @@ void testFormats() {
 	}
 }
 
+// FTB1's three: 32 by 32 from a palette, two further levels (16 rows of 16 bytes, 8 rows padded to 16), then the palette.
+Bytes mipmapped() {
+	Bytes bytes = make(5, 32, 32, 1024 + 256 + 128, 0, 512);
+	bytes[0x1A] = std::byte{2};
+	put(bytes, 0x1C, 0x30 + 1024 + 256 + 128);
+	return bytes;
+}
+
+void testMipmaps() {
+	const auto t = parseTexture(mipmapped());
+	check(t.has_value(), "mipmapped" + (t ? std::string() : ": " + t.error().message));
+	if (t) {
+		check(t->levels == 2 && t->imageBytes == 1024 && t->rowBytes == 32 && t->palette == 0x5B0 && t->paletteBytes == 512, "mipmapped ranges");
+	}
+	Bytes one = make(4, 32, 32, 512 + 256, 0, 32);
+	one[0x1A] = std::byte{1};
+	put(one, 0x1C, 0x30 + 512 + 256);
+	const auto u = parseTexture(one);
+	check(u && u->levels == 1 && u->imageBytes == 512, "a 4-bit level, rows padded");
+	Bytes moved = mipmapped();
+	put(moved, 0x1C, 0x30 + 1024);
+	check(!parseTexture(moved), "palette where no levels were");
+	Bytes fewer = mipmapped();
+	fewer[0x1A] = std::byte{1};
+	check(!parseTexture(fewer), "fewer levels than the record holds");
+	const Bytes good = mipmapped();
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!parseTexture(std::span(good).first(size)), "mipmapped truncated");
+	}
+}
+
 void reject(const std::string &what, ErrorCode code, const std::string &reason, const std::function<void(Bytes &)> &damage) {
 	Bytes bytes = make(5, 16, 16, 256, 0, 512);
 	damage(bytes);
@@ -103,7 +134,12 @@ void testRejects() {
 	check(!t && t.error().message.contains("palette position"), "palette on a format without one");
 	reject("row width", corrupt, "row width", [](Bytes &b) { put(b, 0x18, 32); });
 	reject("no row width", corrupt, "row width", [](Bytes &b) { put(b, 0x18, 0); });
-	reject("mipmaps", unsupported, "mipmaps", [](Bytes &b) { put(b, 0x18, 0x10010); });
+	reject("mipmaps without room", corrupt, "palette position", [](Bytes &b) { put(b, 0x18, 0x10010); });
+	reject("mipmaps past one pixel", corrupt, "mipmap levels", [](Bytes &b) { put(b, 0x18, 0x50010); });
+	Bytes blocks = make(8, 64, 32, 2048);
+	blocks[0x1A] = std::byte{1};
+	const auto inBlocks = parseTexture(blocks);
+	check(!inBlocks && inBlocks.error().code == unsupported && inBlocks.error().message.contains("mipmaps"), "mipmaps of blocks");
 	reject("pixel order", unsupported, "pixel order", [](Bytes &b) { b[0x26] = std::byte{2}; });
 	Bytes drawn = make(5, 16, 16, 256, 0, 512);
 	drawn[0x27] = std::byte{5};
@@ -130,7 +166,7 @@ void testRejects() {
 
 void testDamage() {
 	std::mt19937 random(1);
-	for (const Bytes &good : {make(5, 16, 16, 256, 0, 512), make(3, 16, 4, 256)}) {
+	for (const Bytes &good : {make(5, 16, 16, 256, 0, 512), make(3, 16, 4, 256), mipmapped()}) {
 		for (std::size_t size = 0; size < good.size(); ++size) {
 			check(!parseTexture(std::span(good).first(size)), "truncated");
 		}
@@ -140,7 +176,8 @@ void testDamage() {
 				bytes[random() % 0x30] = static_cast<std::byte>(random());
 			}
 			if (const auto t = parseTexture(bytes)) {
-				check(t->image + t->imageBytes + t->paletteBytes == bytes.size(), "parsed ranges fill the record");
+				check(t->levels != 0 ? t->palette + t->paletteBytes == bytes.size() : t->image + t->imageBytes + t->paletteBytes == bytes.size(),
+					  "parsed ranges fill the record");
 			}
 		}
 	}
@@ -151,6 +188,7 @@ void testDamage() {
 int main() {
 	testFormats();
 	testRejects();
+	testMipmaps();
 	testDamage();
 	return failures == 0 ? 0 : 1;
 }

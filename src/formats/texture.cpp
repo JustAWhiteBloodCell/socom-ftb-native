@@ -66,8 +66,12 @@ std::expected<Texture, Error> parseTexture(std::span<const std::byte> record) {
 	if (!bare && row != std::max<std::size_t>(texture.width, kRowUnit * 8 / bits)) {
 		return std::unexpected(corrupt("row width"));
 	}
-	if (byteAt(0x1A) != 0) {
-		return std::unexpected(unsupported("mipmaps"));
+	texture.levels = static_cast<std::uint8_t>(byteAt(0x1A));
+	if (texture.levels != 0 && bare) {
+		return std::unexpected(unsupported("mipmaps of an image in blocks"));
+	}
+	if (texture.levels >= std::bit_width(std::min(texture.width, texture.height))) {
+		return std::unexpected(corrupt("more mipmap levels than the size has"));
 	}
 	if (byteAt(0x26) > 1) {
 		return std::unexpected(unsupported("pixel order"));
@@ -80,7 +84,11 @@ std::expected<Texture, Error> parseTexture(std::span<const std::byte> record) {
 	texture.rowBytes = bare ? row * bits / 8 : (texture.width * bits / 8 + kRowUnit - 1) / kRowUnit * kRowUnit;
 	texture.imageBytes = texture.rowBytes * texture.height;
 
-	const std::size_t end = kHeader + texture.imageBytes;
+	// Further levels follow the image, their rows padded to 16 bytes as its are; the palette follows them all.
+	std::size_t end = kHeader + texture.imageBytes;
+	for (unsigned level = 1; level <= texture.levels; ++level) {
+		end += (static_cast<std::size_t>(texture.width >> level) * bits / 8 + kRowUnit - 1) / kRowUnit * kRowUnit * (texture.height >> level);
+	}
 	const std::size_t colors = colorCount(format);
 	if (le32(record, 0x1C) != (colors == 0 ? 0 : end)) {
 		return std::unexpected(corrupt("palette position"));

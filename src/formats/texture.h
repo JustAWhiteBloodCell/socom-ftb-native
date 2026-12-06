@@ -24,7 +24,8 @@ struct Texture {
 	std::uint32_t height = 0;
 	std::size_t image = 0;
 	std::size_t rowBytes = 0;  // including padding; of a row of pixels, also where they are stored in blocks
-	std::size_t imageBytes = 0;
+	std::size_t imageBytes = 0;  // of the image itself, the first level
+	std::uint8_t levels = 0;     // further mipmap levels after it, each half as wide and high (docs/re/ftb1.md); FTB2 has none
 	bool swizzled = false;
 	std::uint8_t blend = 0;  // the game's number for the mode
 	bool translucent = false;   // some of it can be seen through, by the game's own flag or its blend mode

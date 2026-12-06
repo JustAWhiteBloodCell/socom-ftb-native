@@ -8,7 +8,7 @@ Evidence, on FTB2 without exceptions:
   distinct record header of the disc (121).
 - `tools/harness/compare_pixels.py`: our decoder against PPSSPP's graphics unit.
 
-FTB1: `disc_textures` parses 7,293 of 7,296 records with the same layout and refuses 3, which have mipmaps. FTB1
+FTB1: `disc_textures` parses all 7,296 records with the same layout, 3 of them with mipmaps (byte 1A, [ftb1.md](ftb1.md)). FTB1
 state blocks have not been looked at, and nothing about FTB1 was checked live. Little-endian.
 
 ## Record
@@ -24,7 +24,7 @@ where the next begins, and the last where the first object table starts (confirm
 | 10 | Pixel format, the PSP's number: 0, 1, 2, 3, 4, 5 or 8 | confirmed |
 | 14 | Width (low half) and height (high half), powers of two | confirmed |
 | 18 | Low half: width of a stored row in pixels, the width but at least 16 bytes | confirmed |
-| 1A | Byte: further mipmap levels. Zero on FTB2 | zero confirmed, meaning likely |
+| 1A | Byte: further mipmap levels, each half the size of the one before, rows padded to 16 bytes, after the image and before the palette. Zero on FTB2; 2 on 3 of FTB1's records | zero confirmed; the levels static on FTB1's 3 (their palettes are where those sizes put them) |
 | 1B | Byte, unknown | unknown |
 | 1C | Start of the palette, or 0 for a format without one | confirmed |
 | 20 | Palette format, the PSP's number, if there is a palette | confirmed |
