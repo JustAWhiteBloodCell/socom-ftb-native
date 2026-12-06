@@ -288,9 +288,22 @@ The game keeps script variables of its own that no script sets and no file of th
 | One enemy shot dead (the first enemy object, `w_patrol1`, of team 5): team 5 goes from 2 to 1 and team 30 from 35 to 34 within half a second, and `w_patrol1_valve_alive` to 0; nothing else changes | confirmed: the same script |
 | In memory each is a record of FTB2's kind ([gameplay-script.md](gameplay-script.md)), the hash then a word whose top byte is 1 and whose low 16 bits are the value. Its second byte is 2 but in teams 0 and 8 (1); the mission's own variables have 2 as well, so it is not a mark of the game's | static, two states |
 | In CHILE_RAIL (`.harness/states/ftb1-rail.ppst`, made as *Another mission in PPSSPP* below with p334's record, 090D8FA4) the three such variables its scripts read that are not teams, `vargas_valve_alive` and two of the warehouse's, are 1 at the start and 20 s on | one run |
-| Whether restraining somebody changes either was not watched, nor whether one helped up is put back | not looked at |
+| Whether restraining somebody changes either was not watched in FTB1 (FTB2: below), nor whether one helped up is put back | not looked at |
 | **Scripts wait on them.** 115 conditions in 13 of the 14 campaign missions read a team, 90 of them whether it is 0: a group has been dealt with. 102 `NAME_valve_alive` are read in 10 of them | static, all |
-| FTB2's scripts name three of the teams (0, 8 and 21), in 15 files each; whether it has `NAME_valve_alive` was not looked at | static, the hashes |
+| FTB2's scripts name three of the teams (0, 8 and 21), in 15 files each, and of the `NAME_valve_alive` only `player_valve_alive`, read three times by the script of every level that tells why the mission failed (9DDAC750, [story.md](story.md)) | static, the hashes |
+
+**FTB2 keeps both too**, watched in POPPY_FIELD_SP (`tools/harness/watch_ftb2_teams.py`, `mission2.ppst`: 13 of 13 claims). There the
+word after the hash has 09 or 0A as its top byte, not 1.
+
+| Finding | Confidence |
+|---|---|
+| At the start each of the 32 teams is how many of the mission's 36 people (the player, the teammate, the named, and those of groups) have its bit in their side, the word at D8 of their object. The teammate's and friends' bit 26 is in that word already | confirmed: the script |
+| `NAME_valve_alive` is there, 1, for the player and the named who are not of the teams (three enemies and a civilian), and not for the other three of the teams | confirmed: the script |
+| The 26 enemies killed: each team has as many fewer as of them had its bit, and the three named enemies' `NAME_valve_alive` are 0 | confirmed: the script |
+| **Restraining changes neither at once.** Four villagers restrained: their side went from D4000000 to 94000000 (bit 30, every enemy's, cleared), and no team or `NAME_valve_alive` changed in the next 4 s each, nor in 10 s more | confirmed: the script; 10 s in one run |
+| **A death counts them anew.** When the teammate was then killed, within 0.2 s every team became how many of the living have its bit in their side at that time: the teammate's teams one fewer, and team 30 three fewer more, the four restrained (7 to 3). With nobody restrained, the same death changed the teammate's teams alone | confirmed: the script; the other, one run |
+| The player killed: each of the player's teams (84100006) one fewer, and `player_valve_alive` 0 | confirmed: the script |
+| The one person with bit 25 there, counted by team 25, was the target of the level's VIP groups (`gr_VIP_A01_Dyn_0`), 42000000; its death took team 25 to 0 | one-off |
 
 **In the engine.** `sim::begin` sets the 32 counts from the player's record, the teammate's record and the side of everybody else, and
 each `Mission::Named::alive` (read as NAME_valve_alive by FTB1's reader, 0 in FTB2's) of the player and of those who are there to 1;
@@ -299,6 +312,11 @@ group to be gone, or for someone to die, went on at once: with the player standi
 objectives done (after a941b16); with the teams kept, CHILE_RAIL alone, two, as TOPDOG is neutralized when he is restrained or
 `vargas_valve_alive` is 0, and the warehouse is secure when teams 9, 13 and 15 are gone and two guards of its level two dead. With both,
 none (all 14).
+
+Not yet as the game: the player's death changes neither the player's teams nor `player_valve_alive` (the engine fails the mission
+then, but 9DDAC750 reads it to tell why); a death takes off the dead's own teams rather than counting anew, which differs once a script
+has changed somebody's side, as restraining a villager does; and an enemy who is a VIP target gets 40000000, not 42000000, so team 25
+is 0 where the game's is 1. All in O50.
 
 ## Where the player begins
 
