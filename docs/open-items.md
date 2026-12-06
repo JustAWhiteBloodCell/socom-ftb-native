@@ -126,5 +126,9 @@
 - **O50** The game's team counts `aiteam_00` to `aiteam_31` ([re/missions-ftb1.md](re/missions-ftb1.md), *Team counts*, confirmed): how many of the named have each bit of `Mission::Named::side`, one off each team of a person when they die. The engine does not keep them, so they read 0 and FTB1's scripts that wait for a group to be gone go on at once: CHILE_RAIL, for one, marks four objectives done at the start. To do (`script-runner`): set them as the story begins and take one off at each death, for both games (FTB2's scripts name three). With it, FTB1's INSTATE 17 as FTB2's 16, restrained (same section, *Scripts*, likely). Not known: whether restraining takes one off, and why team 26 begins at 5 in CHILE_VILLAGE.
 - **O51** A dead teammate glides. In `socom_play` CHILE_VILLAGE (FTB1), the player shooting LONESTAR to 0 from 20 away at step 136,
   the teammate went on along x from 1985.5 to 2002.6 in the next 180 steps (3 s), about 0.1 a step, rising 2.4 with the ground
-  (`SOCOM_TRACE`, one run); the dead should not move after their fall. Not looked into: whether the fall's own path, the
-  teammate's following, or something else moves them, and whether FTB2 does it too.
+  (`SOCOM_TRACE`, one run). Looked into: it is their fall, which moves them by the track of its clip's root, as the game's dead are moved
+  in FTB2 by 13 to 18 for some falls and not for others ([re/weapons.md](re/weapons.md), "How the dead fall"). FTB1's do so too: an enemy
+  put 30 ahead of the player in PPSSPP (`ftb1-second.ppst`, its place read at 8B8 before its points every 50 ms for 4 s after it died)
+  moved 0.4 killed by the head, 0 by the torso, and 8.8 by a leg, all of it within 0.5 s (one-off, one death each, script not kept). So
+  not a fault, likely. Not compared: which fall the game's teammate plays when killed and how far it goes; the engine's went on for 3 s,
+  the game's leg fall for 0.5 s, so whether it was the same fall, or a longer one, is not known.
