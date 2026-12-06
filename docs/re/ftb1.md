@@ -213,11 +213,13 @@ frame's text draws, `cam.py` their matrices, `pulse.py` their colors over 24 sam
 | A texel is size × the font's scale in the scene's units. The line is centred across its node: the glyphs' widths plus the spacing after each | confirmed: the three lines of the title, to 4 places |
 | The top of a line is 0.75 above its node and 0.1 nearer, at both sizes of the title (0.05 and 0.03 a texel); a glyph is centred in 24 rows, the odd one below: the letters (21 rows) 1 texel under the top, the ✕ (24) at it | likely: a fit of three lines and the ✕, nothing in the entries found for 0.75, 0.1 or 24 |
 | A letter has the text's color. A picture has its own color, with its alpha times the text's: the ✕ is 969696 at the text's alpha | likely: the ✕ alone |
-| START GAME, the chosen button, pulses: its alpha went 8B to FE and back in about 1.8 s, while its record's alpha is 0.39 | seen, 24 samples; how it pulses is not known |
+| START GAME, the chosen button, pulses: its alpha (and the ✕'s) is 127 + 127.5 × \|sin(π t / 60)\| for t in frames, from half to whole and back each second, in place of its record's alpha (0.39) | confirmed for the title: `pulse2.py`, 150 frames in a row, within 1 of each; the phase is not known |
+| Text records of kind 5E6A383A are a button's words; 5C6A450F's do not pulse. The record's own alpha is likely that of a button that is not chosen | likely: START GAME is the only button of the title; a menu of more was not looked at |
 
 In the engine, `formats::readFonts` reads the fonts and `formats::uiTexts` the text records. `Ftb1Frontend` asks the level for the
 texts' nodes, and draws the words of those that are shown after the meshes (`apps::layOut`), as the game places them: the credits as
-PPSSPP has them, START GAME and the ✕ in their places but faint, at the record's alpha, without the pulse.
+PPSSPP has them, START GAME and the ✕ in their places. The first shown button's words pulse (`apps::chosenAlpha`), counted from the
+scene's opening; with more buttons, which is chosen waits on input.
 
 ## The first fix
 

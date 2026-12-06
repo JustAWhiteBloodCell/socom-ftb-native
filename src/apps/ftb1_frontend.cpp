@@ -253,6 +253,8 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	std::vector<render::Vertex> corners;
 	std::vector<std::uint32_t> cornerIndices;
 	std::vector<render::Batch> words;
+	// The chosen button's words pulse. Which is chosen is the first shown: the title has one; choosing among more waits on input (O40).
+	bool chosen = false;
 	for (const formats::UiText &text : loaded->texts) {
 		const auto font = std::ranges::find(*fontList, text.font, &formats::Font::name);
 		const auto place = loaded->level.apart.find(text.node);
@@ -272,7 +274,12 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 				textures[i] = &made->second;
 			}
 		}
-		const Words laid = layOut(*font, text, place->second.frame.at, sizes);
+		std::optional<float> alpha;
+		if (text.button && !chosen) {
+			chosen = true;
+			alpha = chosenAlpha(static_cast<std::uint64_t>(options.frames));
+		}
+		const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
 		for (std::size_t i = 0; i < 2; ++i) {
 			if (laid.corners[i].empty()) {
 				continue;
@@ -315,7 +322,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	}
 	// What is not drawn yet, so that nobody takes the picture for the whole title.
 	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: fades and the pulse of a chosen button");
+	std::fprintf(stderr, "not done yet: fades, input");
 	for (const auto &[number, count] : asked.commands) {
 		std::fprintf(stderr, "; command %X (%u)", number, count);
 	}

@@ -64,6 +64,11 @@ int main() {
 	const apps::Words missing = apps::layOut(f, text, {0, 0, 0}, {{{128, 64}, {0, 0}}});
 	check(missing.corners[1].empty() && missing.corners[0].size() == 8 && near(missing.corners[0][4].position[0], -2.2f + 2.6f + 0.6f),
 		  "a glyph whose texture is not there is not drawn, but takes its room");
+	const apps::Words pulsing = apps::layOut(f, text, {0, 0, 0}, sizes, 0.5f);
+	check(pulsing.corners[0][0].color[3] == 128 && pulsing.corners[1][0].color[3] == 64, "an alpha in place of the text's, times a picture's own");
+	check(near(apps::chosenAlpha(0), 0.5f) && near(apps::chosenAlpha(30), 1) && near(apps::chosenAlpha(60), 0.5f) && near(apps::chosenAlpha(90), 1),
+		  "the chosen button's alpha, half and whole each 60 steps");
+	check(near(apps::chosenAlpha(10), 0.75f) && near(apps::chosenAlpha(50), 0.75f), "as the absolute value of a sine");
 	formats::UiText empty;
 	check(apps::layOut(f, empty, {0, 0, 0}, sizes).corners[0].empty(), "nothing for no characters");
 

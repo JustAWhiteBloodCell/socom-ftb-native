@@ -24,6 +24,7 @@ struct UiText {
 	std::uint32_t font = 0;  // by its name
 	float size = 0;          // times the font's scale: units of the scene for a texel
 	std::array<float, 4> color{};  // RGBA, 0 to 1
+	bool button = false;           // a button's words: of the kind that the chosen button's are
 };
 
 // Every text record of the entry, in the entry's order. Their characters outside the entry, or longer than their room, are an error.

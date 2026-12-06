@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "formats/font.h"
@@ -17,8 +18,11 @@ struct Words {
 };
 
 // The text centred across its node, in the scene's units; sizes are those of the font's two textures, in texels. A byte without a
-// glyph takes no room.
+// glyph takes no room. alpha: in place of the text's own.
 [[nodiscard]] Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node,
-						   std::array<std::array<std::uint32_t, 2>, 2> sizes);
+						   std::array<std::array<std::uint32_t, 2>, 2> sizes, std::optional<float> alpha = std::nullopt);
+
+// The alpha of the chosen button's words so many steps (of 60 a second) after the scene opened: from half to whole and back each second.
+[[nodiscard]] float chosenAlpha(std::uint64_t steps);
 
 }  // namespace socom::apps

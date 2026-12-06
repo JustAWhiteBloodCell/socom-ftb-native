@@ -18,7 +18,7 @@ constexpr std::uint32_t kScript = 1;
 // A text record is found by its head: its kind, a word of all linked records, and an empty list (pointing at itself twice, and the
 // word that ends a list). Then the node at 8; at 20 its characters, their room and length; the font at 30, the size at 48 and the
 // color at 60.
-constexpr std::array<std::uint32_t, 2> kTextKinds{0x5C6A450F, 0x5E6A383A};
+constexpr std::array<std::uint32_t, 2> kTextKinds{0x5C6A450F, 0x5E6A383A};  // the second a button's
 constexpr std::uint32_t kLinked = 0xEEC2DA6D, kListEnd = 0x8D288C;
 constexpr std::size_t kText = 0xE0, kNode = 0x08, kList = 0x0C, kChars = 0x20, kRoom = 0x24, kLength = 0x28, kFont = 0x30, kSize = 0x48, kColor = 0x60;
 
@@ -65,6 +65,7 @@ std::expected<std::vector<UiText>, disc::Error> uiTexts(std::span<const std::byt
 		}
 		UiText text;
 		text.node = le32(entry, at + kNode);
+		text.button = le32(entry, at) == kTextKinds[1];
 		const std::size_t chars = le32(entry, at + kChars), room = le32(entry, at + kRoom), length = le32(entry, at + kLength);
 		if (length > room || (length != 0 && (chars > entry.size() || length > entry.size() - chars))) {
 			return std::unexpected(error(disc::ErrorCode::Corrupt, "the characters of a text"));

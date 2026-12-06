@@ -84,6 +84,7 @@ void testTexts() {
 		check(first.node == 0x51 && first.chars == "Hello" && first.font == 0xF0F0 && first.size == 0.25f, "a text's node, characters, font and size");
 		check(first.color == std::array<float, 4>{1, 0.5f, 0.25f, 0.75f}, "its color");
 		check(texts->back().chars.empty(), "a text that the program fills in");
+		check(!first.button && texts->back().button, "a button's words by their kind");
 	}
 	Bytes other = bytes;
 	put(other, 0x10, 0x12345678);

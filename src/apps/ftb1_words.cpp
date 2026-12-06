@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace socom::apps {
 
@@ -11,6 +12,9 @@ namespace {
 // node and 0.1 nearer, whatever the size, and each glyph is centred in a line of 24 texels, a half texel left below.
 constexpr float kAbove = 0.75f, kNearer = 0.1f;
 constexpr int kLine = 24;
+// The chosen button's words, measured on the title (docs/re/ftb1.md): their alpha is half and whole each 60 steps, as the
+// absolute value of a sine.
+constexpr double kPulse = 60;
 // A glyph's own color has 80 for whole.
 constexpr float kWhole = 0x80;
 
@@ -18,7 +22,13 @@ std::uint8_t channel(float value) { return static_cast<std::uint8_t>(std::lround
 
 }  // namespace
 
-Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node, std::array<std::array<std::uint32_t, 2>, 2> sizes) {
+float chosenAlpha(std::uint64_t steps) {
+	const double turn = static_cast<double>(steps % static_cast<std::uint64_t>(kPulse)) / kPulse;
+	return static_cast<float>(0.5 + 0.5 * std::fabs(std::sin(std::numbers::pi * turn)));
+}
+
+Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node, std::array<std::array<std::uint32_t, 2>, 2> sizes,
+			 std::optional<float> alpha) {
 	const float texel = text.size * font.scale;
 	std::vector<const formats::FontGlyph *> glyphs;
 	float across = 0;
@@ -29,7 +39,7 @@ Words layOut(const formats::Font &font, const formats::UiText &text, std::array<
 			across += static_cast<float>(found->second.width + font.spacing) * texel;
 		}
 	}
-	const std::array<std::uint8_t, 4> color{channel(text.color[0]), channel(text.color[1]), channel(text.color[2]), channel(text.color[3])};
+	const std::array<std::uint8_t, 4> color{channel(text.color[0]), channel(text.color[1]), channel(text.color[2]), channel(alpha.value_or(text.color[3]))};
 	const float top = node[1] + kAbove, z = node[2] + kNearer;
 	float pen = node[0] - across / 2;
 	Words out;
