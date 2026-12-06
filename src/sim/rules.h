@@ -101,6 +101,13 @@ struct EyePoint {
 };
 inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, {-24 * 0.0174533f, 26.0f, 11.8f}, {kPitchRest, kEyeHeights[0], kEyeBack},
 													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
+// Where the player's shot starts, by stance (standing, crouching, prone): up from the feet and ahead of them, in the middle of the
+// body. It aims at where the camera's line of sight meets the world (gameplay-camera.md, "Sight and shots, both games").
+struct ShotStart {
+	float up, ahead;
+	bool operator==(const ShotStart &) const = default;
+};
+inline constexpr std::array<ShotStart, 3> kShotStarts{{{15.90f, 3.50f}, {9.20f, 3.50f}, {4.00f, 4.54f}}};
 
 // gameplay-ai.md
 inline constexpr float kAwake = 600;  // ours, for those who are not against the player
@@ -255,8 +262,9 @@ struct Rules {
 	float gain, gainNear, locked, backing, notBacking, wading, slowestWading, across;
 	float pitchRate, pitchLow, pitchHigh;
 	std::vector<rules::CrouchedEye> crouchedMoving;
-	// Where the camera's eye is by pitch; what sees and shoots keeps kEyePoints (docs/open-items.md O42).
+	// Where the camera's eye is by pitch, which is where the player sees from.
 	std::vector<rules::EyePoint> eyePoints;
+	std::array<rules::ShotStart, 3> shotStarts;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -265,7 +273,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}};
+			{kEyePoints.begin(), kEyePoints.end()}, kShotStarts};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

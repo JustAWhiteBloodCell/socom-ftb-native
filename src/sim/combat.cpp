@@ -89,11 +89,23 @@ Vector facingOf(const Player &player) {
 	return {std::sin(player.yaw) * std::cos(up), std::sin(up), std::cos(player.yaw) * std::cos(up)};
 }
 
-std::optional<std::uint32_t> whom(const Ground &ground, const Arsenal &arsenal, const State &state) {
+// The camera's line of sight, from beside the player's head so that nothing behind them stops it (ours), and what it meets
+// first; through a scope it is from the eye.
+struct Sight {
+	Vector from, to;
+	Met met;
+};
+
+Sight sightOf(const Ground &ground, const Rules &r, const Arsenal &arsenal, const State &state) {
 	const Player &player = state.player;
 	const Vector facing = facingOf(player);
-	const Vector from = plus(eyeOf(player, eyeHeight(player)), facing, eyeBack(player));
-	const Met met = firstOn(ground, arsenal, state, from, plus(from, facing, rules::kSentFarthest));
+	const Vector from = plus(viewOf(r, player, eyeHeight(player)), facing, eyeBack(player));
+	const Vector to = plus(from, facing, rules::kSentFarthest);
+	return {from, to, firstOn(ground, arsenal, state, from, to)};
+}
+
+std::optional<std::uint32_t> whom(const Ground &ground, const Rules &r, const Arsenal &arsenal, const State &state) {
+	const Met met = sightOf(ground, r, arsenal, state).met;
 	return met.who == kNobody ? std::nullopt : std::optional(met.who);
 }
 
@@ -110,11 +122,11 @@ float offAxis(const Player &player, const Person &person) {
 	return std::abs(std::remainder(bearing - player.yaw, 2 * rules::kHalfTurn));
 }
 
-bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &player, const Person &person) {
+bool canBeLocked(const Ground &ground, const Rules &r, const Arsenal &arsenal, const Player &player, const Person &person) {
 	if (!hostile(arsenal, person) || person.restrained || person.surrendered || !there(arsenal, player, person)) {
 		return false;
 	}
-	const Vector eye = eyeOf(player, eyeHeight(player)), chest = chestOf(person);
+	const Vector eye = viewOf(r, player, eyeHeight(player)), chest = chestOf(person);
 	if (length(minus(chest, eye)) > weaponOf(arsenal, player)->lock) {
 		return false;
 	}
@@ -122,7 +134,7 @@ bool canBeLocked(const Ground &ground, const Arsenal &arsenal, const Player &pla
 	return ground.open(head, chest) >= 1;
 }
 
-void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input) {
+void lock(const Ground &ground, const Rules &r, const Arsenal &arsenal, State &state, const Input &input) {
 	Player &player = state.player;
 	// Through a scope the same button aims steadily.
 	player.lockRate = 0;
@@ -131,7 +143,7 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		return;
 	}
 	const auto assist = static_cast<std::size_t>(state.assist);
-	if (player.lockedOn < state.people.size() && !canBeLocked(ground, arsenal, player, state.people[player.lockedOn])) {
+	if (player.lockedOn < state.people.size() && !canBeLocked(ground, r, arsenal, player, state.people[player.lockedOn])) {
 		player.lockedOn = kNobody;
 	}
 	if (player.lockedOn >= state.people.size()) {
@@ -139,7 +151,7 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		float best = rules::kLockAngle[assist];
 		for (std::size_t i = 0; i < state.people.size(); ++i) {
 			const float off = offAxis(player, state.people[i]);
-			if (off < best && canBeLocked(ground, arsenal, player, state.people[i])) {
+			if (off < best && canBeLocked(ground, r, arsenal, player, state.people[i])) {
 				best = off;
 				player.lockedOn = static_cast<std::uint32_t>(i);
 			}
@@ -161,14 +173,30 @@ void lock(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	player.yaw -= 2 * rules::kHalfTurn * std::floor(player.yaw / (2 * rules::kHalfTurn));
 }
 
-void shoot(const Ground &ground, const Scatter &scatter, const Arsenal &arsenal, State &state) {
+// Where the player's shot starts: in the middle of the body at a height by stance, ahead of the feet; through a scope, the eye.
+Vector shotFrom(const Rules &r, const Player &player) {
+	if (player.scope > 0) {
+		return viewOf(r, player, eyeHeight(player));
+	}
+	const Stance stance = player.acting == Act::Mine ? Stance::Crouching : player.change > 0 ? player.next : player.stance;
+	const rules::ShotStart &start = r.shotStarts[of(stance)];
+	return {player.position[0] + std::sin(player.yaw) * start.ahead, player.position[1] + start.up, player.position[2] + std::cos(player.yaw) * start.ahead};
+}
+
+void shoot(const Ground &ground, const Rules &r, const Scatter &scatter, const Arsenal &arsenal, State &state) {
 	Player &player = state.player;
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
-	const Vector eye = eyeOf(player, eyeHeight(player));
 	const Vector facing = facingOf(player);
-	// From beside the player's head, along what the reticle is on; through a scope from the eye.
-	const Vector from = plus(eye, facing, eyeBack(player));
+	// gameplay-camera.md, "Sight and shots, both games": from the body at where the camera's line of sight meets the world, or
+	// along that line to its end; through a scope along the view.
+	const Vector from = shotFrom(r, player);
 	Vector way = facing;
+	if (player.scope == 0) {
+		const Sight sight = sightOf(ground, r, arsenal, state);
+		const Vector to = minus(plus(sight.from, minus(sight.to, sight.from), sight.met.part), from);
+		// What the sight meets behind the muzzle, someone between it and the camera, is not aimed at (ours).
+		way = dot(to, facing) > 1e-3f ? scaled(to, 1 / length(to)) : facing;
+	}
 	if (player.lockedOn < state.people.size()) {
 		const Vector to = minus(chestOf(state.people[player.lockedOn]), from);
 		way = length(to) > 1e-3f ? scaled(to, 1 / length(to)) : facing;
@@ -1176,7 +1204,7 @@ void step(const Ground &ground, const Rules &r, const Scatter &scatter, const Ar
 	}
 	look(arsenal, player, raw, open);
 	const formats::Firearm &weapon = *weaponOf(arsenal, player);
-	lock(ground, arsenal, state, input);
+	lock(ground, r, arsenal, state, input);
 
 	player.swap = std::max(player.swap - rules::kStep, 0.0f);
 	player.threw = std::max(player.threw - rules::kStep, 0.0f);
@@ -1249,7 +1277,7 @@ void step(const Ground &ground, const Rules &r, const Scatter &scatter, const Ar
 		return;
 	}
 	if (gun.rounds > 0) {
-		shoot(ground, scatter, arsenal, state);
+		shoot(ground, r, scatter, arsenal, state);
 		--gun.rounds;
 		gun.burst = gun.burst == kEndless ? gun.burst : static_cast<std::uint8_t>(gun.burst - 1);
 		gun.wait = harmless(arsenal, player) ? rules::kPump : weapon.interval;
@@ -1260,7 +1288,9 @@ void step(const Ground &ground, const Rules &r, const Scatter &scatter, const Ar
 	}
 }
 
-std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Arsenal &arsenal, const State &state) { return whom(ground, arsenal, state); }
+std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Rules &rules, const Arsenal &arsenal, const State &state) {
+	return whom(ground, rules, arsenal, state);
+}
 
 void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random) {
 	// One that goes on is not begun again.

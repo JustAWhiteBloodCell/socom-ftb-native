@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <tuple>
 
 #include "sim/action.h"
 #include "sim/combat.h"
@@ -719,7 +720,9 @@ void testHitting() {
 	State state = scene(ground, arsenal, 60);
 	Shot shot = shootAt(ground, state);
 	check(shot.who == 0 && close(state.people[0].health, 0.849f), "under the reticle: the torso");
-	check(close(shot.to[2], 60, 3.1f) && close(shot.from[2], 0, 0.1f) && close(shot.from[0], -3.99f), "from beside the player to them");
+	// gameplay-camera.md: a crouched shot starts 9.20 up and 3.50 ahead of the feet, and aims where the camera's sight meets them.
+	check(close(shot.to[2], 60, 3.1f) && close(shot.from[0], 0) && close(shot.from[1], state.player.position[1] + 9.2f) && close(shot.from[2], 3.5f),
+		  "from the body to them");
 	state = scene(ground, arsenal, 60);
 	shootAt(ground, state, 8);
 	check(state.people[0].health == 0, "higher: the head");
@@ -777,6 +780,26 @@ void testHitting() {
 	state = scene(walled, arsenal, 60);
 	shot = shootAt(walled, state);
 	check(shot.who == kNobody && close(shot.to[2], 40, 0.1f), "a wall is in the way");
+	{
+		// The shot starts low and to the left of the camera, and still ends where the camera's line of sight meets the wall.
+		const Vector eye = eyeOf(state.player, eyeHeight(state.player));
+		check(close(shot.to[0], eye[0], 0.01f) && close(shot.to[1], eye[1] + (40 - eye[2]) * std::tan(pitchOf(state.player)), 0.01f), "where the sight meets it");
+	}
+	for (const auto &[stance, up, ahead] : {std::tuple{Stance::Standing, 15.90f, 3.50f}, std::tuple{Stance::Prone, 4.00f, 4.54f}}) {
+		state = scene(walled, arsenal, 60);
+		state.player.stance = state.player.next = stance;
+		shot = shootAt(walled, state);
+		check(close(shot.from[1], state.player.position[1] + up) && close(shot.from[2], ahead) && close(shot.from[0], 0), "from the body by stance, " + std::to_string(up));
+	}
+	{
+		// Another game's numbers are its own.
+		Rules other = kRules;
+		other.shotStarts[1] = {9.30f, 3.22f};
+		state = scene(walled, arsenal, 60);
+		raise(walled, arsenal, state);
+		step(walled, other, kScatter, arsenal, state, press());
+		check(!state.shots.empty() && close(state.shots.front().from[1], state.player.position[1] + 9.3f) && close(state.shots.front().from[2], 3.22f), "by the game's rules");
+	}
 	const Ground behind = flat({wall(-5, 0, 100)});
 	state = scene(behind, arsenal, 60);
 	check(shootAt(behind, state).who == 0, "but not one behind the player, where the eye looks through");
@@ -959,8 +982,11 @@ void testCone() {
 		state.player.gun.wait = 0;
 		step(empty, kRules, kScatter, wide, state, press());
 		const Vector &from = state.shots.front().from, &to = state.shots.front().to;
-		const float x = to[0] - from[0], y = std::atan2(to[1] - from[1], to[2] - from[2]);
-		const Vector aim{0, -std::sin(1.7f * 0.0174533f), std::cos(1.7f * 0.0174533f)};
+		// Before its scatter a shot aims from the body at the end of the camera's line of sight.
+		const Vector eye = eyeOf(state.player, eyeHeight(state.player));
+		const float far = rules::kEyeBack + rules::kSentFarthest;
+		const Vector aim{eye[0] - from[0], eye[1] - std::sin(1.7f * 0.0174533f) * far - from[1], eye[2] + std::cos(1.7f * 0.0174533f) * far - from[2]};
+		const float x = std::atan2(to[0] - from[0], to[2] - from[2]) - std::atan2(aim[0], aim[2]), y = std::atan2(to[1] - from[1], to[2] - from[2]);
 		const Vector way{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
 		const auto dot = [](const Vector &a, const Vector &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
 		const float off = std::acos(std::min(dot(aim, way) / std::sqrt(dot(aim, aim) * dot(way, way)), 1.0f)) / 0.0174533f;
@@ -994,7 +1020,7 @@ void testLock() {
 			person.stance = stance;
 			person.position[1] = eye[1] - up;
 			person.yaw = yaw;
-			return aimedAtWhom(ground, arsenal, aimed).has_value();
+			return aimedAtWhom(ground, kRules, arsenal, aimed).has_value();
 		};
 		check(at(Stance::Standing, 19) && !at(Stance::Crouching, 19) && at(Stance::Crouching, 12) && !at(Stance::Prone, 12) && at(Stance::Prone, 3), "as high as they are");
 		person.position[0] = eye[0] - 9;
@@ -1005,7 +1031,7 @@ void testLock() {
 		// Whom the reticle is on.
 		State aimed = scene(ground, arsenal, 130, kEnemy, 0);
 		aimed.player.pitch = 0;
-		const auto on = [&] { return aimedAtWhom(ground, arsenal, aimed); };
+		const auto on = [&] { return aimedAtWhom(ground, kRules, arsenal, aimed); };
 		const Vector eye = eyeOf(aimed.player, eyeHeight(aimed.player));
 		aimed.people[0].position[0] = eye[0];
 		aimed.people[0].position[1] = eye[1] - rules::kChest;
