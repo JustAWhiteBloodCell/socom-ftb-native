@@ -356,6 +356,8 @@ public:
 			// The program's words in place of the record's, where it wrote some.
 			if (const std::string *written = scene.caption(text.node); written != nullptr) {
 				text.chars = *written;
+			} else if (const std::string *held = text.variable != 0 ? scene.line(text.variable) : nullptr; held != nullptr) {
+				text.chars = *held;
 			}
 			if (!scene.shown(text.node)) {
 				continue;

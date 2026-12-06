@@ -87,7 +87,13 @@ void testTexts() {
 		check(!first.button && texts->back().button, "a button's words by their kind");
 		check(first.align == formats::UiText::Align::Left, "a line that starts at its node");
 		check(first.above == 25, "with its top 25 texels above it");
+		check(first.variable == 0, "showing no variable");
 	}
+	Bytes bound = bytes;
+	put(bound, 0x10 + 0xC4, 0xB0B0);
+	check(formats::uiTexts(bound) && formats::uiTexts(bound)->front().variable == 0, "a word at C4 without the mark at C0 is no variable");
+	put(bound, 0x10 + 0xC0, 0x0086A970);
+	check(formats::uiTexts(bound) && formats::uiTexts(bound)->front().variable == 0xB0B0, "one that shows a variable's text");
 	Bytes aligned = bytes;
 	aligned[0x10 + 0x94] = std::byte{0x61};
 	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().align == formats::UiText::Align::Centre, "one centred on it, by the low bits only");
