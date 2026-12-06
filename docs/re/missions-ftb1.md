@@ -106,7 +106,39 @@ them are so, one after another to the end of the entry (static).
 Between 8 and 50 the words do not lie where FTB2's do; some of FTB1's look like addresses of the game's memory left in the file (0853.... and
 084F....) or the ends of names. Not mapped.
 
+## Who is in a mission: MSNv
+
+FTB1's MSNv (named `vehicles.rdr`, one in each mission's file) has FTB2's head, the records from 14 to the end at word 4 ([ui-hud.md](ui-hud.md)),
+but records of 1A0 bytes, not 1BC: all 153 entries are whole numbers of them, 2,060 records (static). A record has its name at 0 and then,
+where FTB2 has 8 bytes, the callsign as text, 32 bytes at 20; so what follows is 18 bytes further on than in FTB2:
+
+| FTB1 | FTB2 | What | Confidence |
+|---|---|---|---|
+| 0 | 0 | Name, 32 bytes | static |
+| 20, 32 bytes | (a hash at 20) | The callsign, as text | static, 2,060 of 2,060 |
+| 48, 4C | 30, 34 | 1 and 1 in the first records of a mission | static, examples |
+| 50, 16 bytes | 38 | Name of a place, or none | static, 2,060 |
+| 60 to 68 | 48 to 50 | A position | static: floats in range in 2,060 |
+| 6C | 54 | The way they look, 0 to 7 | static, 2,060 |
+| 154 | 13C | Whose side they are on: 40000020 in 1,280, 80000006 in 235, others | likely, by the values, which are FTB2's kind |
+| 160 on | 148 on | The same floats (0.8, 0.6, 1, 400, 60, 70) in the first two records of a mission of each | static, examples |
+
+FTB1's record is 1C bytes shorter in all, so it lacks 34 bytes after these; where was not looked at.
+
+## The level's MISN
+
+FTB1's MISN entries (152, 795 to 2,683 bytes) have another head than FTB2's: word 44 does not lead to the level's part of concealment
+([characters.md](characters.md)), and no offset of the head leads to a number between 0.35 and 0.7 (static, all). FTB2's float 10 at 58 is at 48
+in FTB1. Whether FTB1's levels have a concealment of their own was not found.
+
+## Characters: CHAR
+
+FTB1 has one CHAR, in GLOBAL.ZDB, for the whole game ([characters.md](characters.md); FTB2 has one in each mission's files). Its head has FTB2's
+vectors, each ending in its own offset, but C bytes earlier: characters at 18 (FTB2 24), gear at 2C (FTB2 38). It has 252 characters of 3C0 bytes,
+one after another (251 of 251; FTB2's are 4D4), each beginning with a hash, and 4 records of gear of 2C bytes (FTB2's are 24). Their fields were not
+mapped (static).
+
 ## Not looked at
 
-What MISN, the `vehicles.rdr` MSNv and the CHAR entry hold in FTB1, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
+The fields of FTB1's characters and the rest of its MISN, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
 ACTN entries, and the 88 UI__ entries, which [ftb1.md](ftb1.md) has.
