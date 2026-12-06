@@ -172,6 +172,8 @@ disc for their numbers (`apps::clipNumbers`), as do the falls the simulation is 
 lacks has the number 0, which plays nothing new, and the simulation is given no fall of it. FTB1 needs neither
 clip of helping up: its rules kill a teammate at health 0 and lose the mission at once (`sim::Rules::mateWaits` 0, where FTB2's
 teammate waits 19 s to be helped up), and help is not offered for them (`story_test`, `action_test`).
+In `socom_play` (CHILE_VILLAGE, the player shooting LONESTAR from 20 away, `SOCOM_TRACE`, one run) the mission failed in the
+step the teammate's health came to 0 and was lost 7.6 s later, and nothing was offered beside them.
 
 How it was watched: in CHILE_VILLAGE FTB1 keeps its people as a list of pointers, the player first and the teammate
 second, each with its place at 18 as FTB2's, and its health as a float from 1 at 9C0, worked out from the parts' at 978 to

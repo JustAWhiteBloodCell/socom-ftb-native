@@ -723,7 +723,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		advance({});
 		std::optional<apps::fuzz::Watch> watch;
 		std::size_t told = 0;
-		// SOCOM_TRACE=N prints where the player and the teammate are every N steps of what --do says, and how far the teammate is above what is under them:
+		// SOCOM_TRACE=N prints where the player and the teammate are every N steps of what --do says, and how far the teammate is above what is under them, its health, what is offered (sim::Act), and whether the mission has failed or is lost:
 		// a way to find one that stands on what they cannot climb.
 		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
 		long traced = 0;
@@ -744,9 +744,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 						if (const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name); mate != state.people.end()) {
 							const sim::Vector &m = mate->position;
 							const auto below = ground.support(m[0], m[2], m[1] - 0.5f);
-							std::printf(" mate %.1f %.1f %.1f over %.1f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0);
+							std::printf(" mate %.1f %.1f %.1f over %.1f health %.3f", static_cast<double>(m[0]), static_cast<double>(m[1]), static_cast<double>(m[2]), below ? static_cast<double>(m[1] - below->feet) : -1.0,
+										static_cast<double>(mate->health));
 						}
-						std::printf(" player's health %.3f\n", static_cast<double>(state.player.health));
+						const auto failing = sim::failed(state);
+						std::printf(" offer %d player's health %.3f%s%s\n", static_cast<int>(sim::offered(ground, *rules, story, state).act), static_cast<double>(state.player.health), failing ? " failed" : "", sim::lost(state) ? " lost" : "");
 						// And who else is within SOCOM_TRACE_NEAR of the player, by their place in the list: to compare what enemies do with the game's.
 						const float near = std::getenv("SOCOM_TRACE_NEAR") != nullptr ? std::strtof(std::getenv("SOCOM_TRACE_NEAR"), nullptr) : 0;
 						for (std::size_t k = 0; k < state.people.size(); ++k) {
