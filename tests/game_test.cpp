@@ -36,6 +36,7 @@ int main() {
 
 	check((*ftb2)->assets().readers.mesh && (*ftb2)->assets().readers.mesh->layout() == "mesh-140", "Fireteam Bravo 2's meshes are of the 0x140 layout");
 	check((*ftb2)->assets().readers.level && (*ftb2)->assets().readers.level->layout() == "level-regions", "Fireteam Bravo 2's levels have regions");
+	check((*ftb2)->assets().readers.mission && (*ftb2)->assets().readers.mission->layout() == "mission-msnd", "Fireteam Bravo 2's missions are MSNd entries");
 	const auto &commands = (*ftb2)->assets().readers.commands;
 	check(commands && commands->shared(0x63) == 0x63 && commands->waitUntilWords() == 2, "Fireteam Bravo 2's scripts are numbered as the shared ones");
 
@@ -46,6 +47,7 @@ int main() {
 	check(game::playable() == "Fireteam Bravo 2 (UCUS-98645)", "only what plays is told as playable");
 	const formats::Readers &first = ftb1->assets().readers;
 	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
+	check(first.mission && first.mission->layout() == "mission-objectives" && first.mission->entry().name == "objective_list.rdr", "its missions are its lists of objectives");
 	const auto level = first.level->read({}, {}, {}, {});
 	check(level && !*level, "its levels are of nodes alone: an entry with no world has none");
 	check(first.commands && first.commands->shared(0x5B) == 0x63 && first.commands->shared(0x12) == 0x12 && first.commands->shared(0xA0) == 0xA9 &&

@@ -4,6 +4,7 @@
 
 #include "formats/level.h"
 #include "formats/mesh.h"
+#include "formats/mission_reader.h"
 #include "formats/program.h"
 
 // The readers of one game's formats, which its profile hands over (docs/design/games.md). A format that is the
@@ -14,6 +15,7 @@ struct Readers {
 	std::shared_ptr<const MeshReader> mesh;       // not null
 	std::shared_ptr<const LevelReader> level;     // not null
 	std::shared_ptr<const CommandWords> commands;  // of its scripts; not null
+	std::shared_ptr<const MissionReader> mission;  // what is to be done in a mission; not null
 };
 
 }  // namespace socom::formats

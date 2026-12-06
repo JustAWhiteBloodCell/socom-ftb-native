@@ -13,7 +13,8 @@ Ftb1::Ftb1()
 			  .readers = {.mesh = std::make_shared<const formats::Mesh180>(),
 						  .level = std::make_shared<const formats::LevelNodes>(),
 						  .commands = std::make_shared<const formats::CommandWords>(
-							  std::vector<formats::CommandWords::Range>{{0x00, 0x4D, 0x00}, {0x4F, 0x53, 0x4F}, {0x54, 0x69, 0x5C}, {0x6A, 0xA0, 0x73}}, 1)}} {}
+							  std::vector<formats::CommandWords::Range>{{0x00, 0x4D, 0x00}, {0x4F, 0x53, 0x4F}, {0x54, 0x69, 0x5C}, {0x6A, 0xA0, 0x73}}, 1),
+						  .mission = std::make_shared<const formats::MissionObjectives>()}} {}
 
 std::unique_ptr<const Profile> profileFor(Title title) {
 	switch (title) {

@@ -35,7 +35,8 @@ private:
 	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
 						 .readers = {.mesh = std::make_shared<const formats::Mesh140>(),
 									  .level = std::make_shared<const formats::LevelRegions>(),
-									  .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words())}};
+									  .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words()),
+									  .mission = std::make_shared<const formats::MissionMsnd>()}};
 };
 
 // What is known of Fireteam Bravo 1 (docs/re/ftb1.md, levels.md, missions-ftb1.md). No disc of it plays yet: the launcher

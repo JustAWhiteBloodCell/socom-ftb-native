@@ -252,8 +252,8 @@ private:
 	// The universe of the same directory, which a level's models are lit by. If it has none, the first on the disc.
 	[[nodiscard]] const std::pair<std::string, formats::Universe> *universeFor(const std::string &file);
 	[[nodiscard]] std::expected<std::vector<std::byte>, Error> read(const std::string &file, std::size_t index);
-	// The entries of a type in a file.
-	[[nodiscard]] std::expected<std::vector<std::vector<std::byte>>, Error> ofType(const std::string &file, std::string_view type);
+	// The entries of a type in a file; with a name, only those of that name.
+	[[nodiscard]] std::expected<std::vector<std::vector<std::byte>>, Error> ofType(const std::string &file, std::string_view type, std::string_view name = {});
 	// The file of a mission for one player, and those its models are in.
 	struct MissionFiles {
 		std::string mission, common, global;

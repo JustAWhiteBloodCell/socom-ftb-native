@@ -191,7 +191,7 @@ std::vector<convert::Matrix> palette(const Asset &asset, std::span<const std::ve
 	return out;
 }
 
-std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const std::string &file, std::string_view type) {
+std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const std::string &file, std::string_view type, std::string_view name) {
 	const vfs::Entry *found = tree_->find(file);
 	if (found == nullptr || found->directory) {
 		return std::unexpected(Error{ErrorCode::OutOfRange, file + ": no such file on the disc"});
@@ -203,7 +203,7 @@ std::expected<std::vector<std::vector<std::byte>>, Error> Library::ofType(const 
 	}
 	std::vector<std::vector<std::byte>> out;
 	for (const formats::ZdbEntry &entry : zdb->entries()) {
-		if (entry.typeName() == type && !entry.dependency) {
+		if (entry.typeName() == type && (name.empty() || entry.name == name) && !entry.dependency) {
 			auto data = zdb->load(entry);
 			if (!data) {
 				return std::unexpected(data.error());
@@ -621,11 +621,15 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	if (!files) {
 		return std::unexpected(files.error());
 	}
-	const auto missions = ofType(files->mission, "MSNd"), maps = ofType(files->mission, "AIMm");
+	// The entry the game's reader takes: of its type, and of its name if it has one.
+	const formats::MissionReader &reader = *game_.readers.mission;
+	const formats::MissionEntry wanted = reader.entry();
+	const auto missions = ofType(files->mission, wanted.type, wanted.name), maps = ofType(files->mission, "AIMm");
 	if (!missions || !maps || missions->empty() || maps->empty()) {
-		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no mission, or no maps"});
+		const std::string what = wanted.name.empty() ? std::string(wanted.type) : std::string(wanted.type) + " " + std::string(wanted.name);
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no " + what + " entry, or no maps"});
 	}
-	auto people = formats::parseMission(missions->front());
+	auto people = reader.read(missions->front());
 	auto regions = formats::parseRegions(maps->front());
 	if (!people || !regions) {
 		return std::unexpected(!people ? people.error() : regions.error());

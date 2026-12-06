@@ -63,7 +63,9 @@ what the format means. The implementation is about where the bytes are.
     // src/formats/readers.h: what a profile hands over
     struct Readers {
         std::shared_ptr<const MeshReader> mesh;
-        // ... one for each format that differs between games: level, missions
+        std::shared_ptr<const LevelReader> level;
+        std::shared_ptr<const CommandWords> commands;
+        std::shared_ptr<const MissionReader> mission;  // says which entry of a mission's file it takes
     };
 
 Rules for readers:
@@ -156,6 +158,8 @@ In order:
    variables that say they are done. No tasks were found, so the scripts set those variables (missions-ftb1.md).
    FTB1's `MissionReader` fills the same `formats::Mission` objectives from it, with no tasks. Its variable names
    are hashed as written, not lower-cased as FTB2's are: that belongs to the reader, not to a shared helper.
+   `Library::mission` reads the entry the profile's reader names (`MissionMsnd`: MSNd; `MissionObjectives`: the
+   ZRDR `objective_list.rdr`), so it has no `if` for the game.
 5. **Scripts: the command table** above, and WAIT_UNTIL's layout.
 6. **The rest as found.** CHAR and WEAP differ (the checkers fail at word 194 and at offsets outside the entry).
    ACTN's layout differs (0 of 61). ANMS, BONE, AIMi/AIMm, collision and the containers hold as they are. Each
