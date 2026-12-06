@@ -78,8 +78,8 @@ the bones of weighted ones, the vertices after them. On the disc it reads all 11
 
 ## Textures
 
-The texture records are the objects of each part's third table, as on FTB2 ([parts.md](parts.md), [textures.md](textures.md)). Evidence: a copy of
-`check_textures.py` with FTB1's marker, its record claims only (`.harness/tex1.py`), on all 7,296 records.
+The texture records are the objects of each part's third table, as on FTB2 ([parts.md](parts.md), [textures.md](textures.md)). Evidence:
+`tools/re/check_textures.py DIR ftb1`, on all 7,296 records and all blocks.
 
 | Finding | Confidence |
 |---|---|
@@ -98,7 +98,7 @@ Evidence: `tools/re/check_skeletons.py DIR ftb1`, which takes FTB1's bone lists.
 | Each of the 890 weighted meshes has one skeleton, a child of an object of the second table; every bone is a node after the first two, all below one root, with no meshes; the 19,794 bones' matrices are rotations and positions | confirmed, all |
 | 614 skeletons have 19 bones and 276 have 23 | counted |
 
-An FTB1 mode of `check_textures.py` is to come; its file is under the `models` claim, held at the time.
+Both checkers have an FTB1 mode (`ftb1` as their second word).
 
 ## Menus
 
