@@ -73,7 +73,7 @@ FTB2's commands.
 | **WAIT_UNTIL has one word before its conditions**, always 0 (9,674 of 9,674); FTB2's has two, the first how often it looks (300, 400, 500 ...) and the second 0. So FTB1's conditions begin 8 bytes in, FTB2's 12 | confirmed static: all of FTB1's parse so, as commands that use up the WAIT_UNTIL |
 | IF, ELSEIF and WHILE are as FTB2's, conditions 8 bytes in (11,067, 2,430 and 6,206 of as many) | static, all |
 | How often FTB1 looks again in a WAIT_UNTIL was not looked at (every frame, likely) | guess |
-| **INSTATE asks state 17 where FTB2 asks 16, restrained.** FTB1's INSTATE (its 7E) asks 17 hexadecimal 123 times and 16 never. In CHILE_VILLAGE, the block that says a terrorist is secured for questioning, a secondary objective, waits on any of the enemies being in 17; three other blocks wait on the drunk and the two civilians being in it | likely: static, the uses; not watched in the game. The engine knows only FTB2's 16, so FTB1's restraint objectives are never done |
+| **INSTATE asks state 17 where FTB2 asks 16, restrained.** FTB1's INSTATE (its 7E) asks 17 hexadecimal 123 times and 16 never. In CHILE_VILLAGE, the block that says a terrorist is secured for questioning, a secondary objective, waits on any of the enemies being in 17; three other blocks wait on the drunk and the two civilians being in it | likely: static, the uses; not watched in the game. The engine asks `Rules::restrainedState`, 16 unless a game's profile says otherwise |
 
 The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, and the ACTN entries, whose
 layout is not FTB2's (0 of 61).

@@ -154,8 +154,8 @@ Placed *placedOf(const Story &story, State &state, std::uint32_t node) {
 
 class MissionMachine final : public script::Machine {
 public:
-	MissionMachine(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit)
-		: story_(&story), state_(&state), skipped_(&skipped), ground_(ground), sounded_(sounded), lit_(lit) {}
+	MissionMachine(const Story &story, const Rules &rules, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit)
+		: story_(&story), rules_(&rules), state_(&state), skipped_(&skipped), ground_(ground), sounded_(sounded), lit_(lit) {}
 
 	Done run(script::State &, const Script &script, const Command &command) override {
 		constexpr std::uint32_t kSet = 0xB;
@@ -332,13 +332,12 @@ public:
 			return who && ((*who == 0 ? kPlayerSide : state_->people[*who - 1].side) & operand(command, 1)) != 0;
 		}
 		if (command.is(Op::InState)) {
-			constexpr std::uint32_t kRestrained = 0x16;
 			const auto who = target(script, operand(command, 2), operand(command, 3));
 			if (operand(command, 1) == kSurrendered) {
 				const Person *person = who && *who != 0 ? &state_->people[*who - 1] : nullptr;
 				return person != nullptr && person->surrendered && !person->restrained && person->health > 0;
 			}
-			if (operand(command, 1) == kRestrained) {
+			if (operand(command, 1) == rules_->restrainedState) {
 				return who && *who != 0 && state_->people[*who - 1].restrained;
 			}
 		}
@@ -923,6 +922,7 @@ private:
 	const Vector &position(std::size_t who) const { return who == 0 ? state_->player.position : state_->people[who - 1].position; }
 
 	const Story *story_;
+	const Rules *rules_;
 	State *state_;
 	Skipped *skipped_;
 	const Ground *ground_;
@@ -1559,7 +1559,7 @@ void note(const Story &story, State &state, const script::Runner &runner) {
 
 void step(const Story &story, const Rules &rules, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit) {
 	const script::Runner runner(story.program);
-	MissionMachine machine(story, state, skipped, ground, sounded, lit);
+	MissionMachine machine(story, rules, state, skipped, ground, sounded, lit);
 	state.timer.left = std::max(0.0f, state.timer.left - rules::kStep);
 	state.fade.left = std::max(0.0f, state.fade.left - rules::kStep);
 	if (state.fade.left <= 0 && (!state.fade.comes || state.fade.clears)) {

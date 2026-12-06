@@ -24,6 +24,8 @@ inline constexpr float kReels = 0.55f;       // after a hit on the torso
 inline constexpr float kOwnFall = 0.8f;      // ours, within what was seen: how often who is shot in the head or a limb has a fall of that
 inline constexpr float kResultLost = 1.5f;   // from when scripts say so to its end
 inline constexpr float kMateDown = 19;      // for which someone struck down can wait
+// The state INSTATE asks of one who is restrained: Fireteam Bravo 2's (missions-ftb1.md, Scripts).
+inline constexpr std::uint32_t kRestrainedState = 0x16;
 inline constexpr float kMapEdge = 10;   // ours: how far above or below a map's box still counts
 
 // gameplay-collision.md
@@ -300,6 +302,8 @@ struct Rules {
 	float mateWaits;
 	// Who is awake, besides the points of gameplay-ai.md.
 	rules::Waking waking;
+	// The state that INSTATE asks of one who is restrained, which games number otherwise (missions-ftb1.md, Scripts).
+	std::uint32_t restrainedState;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -308,7 +312,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

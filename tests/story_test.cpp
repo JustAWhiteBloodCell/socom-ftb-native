@@ -1345,6 +1345,26 @@ void testFalse() {
 	check(state.scripts.variable(103) == 0 && skipped.empty(), "FALSE: not true, and not skipped");
 }
 
+// Which state INSTATE asks of one who is restrained is the game's: 16 in the second, 17 in the first (missions-ftb1.md, Scripts).
+void testRestrainedState() {
+	const auto asks = [](std::uint32_t asked, std::uint32_t restrained) {
+		sim::Story story = storyOf();
+		story.program.scripts[0].symbols[9] = formats::nameHash("guard");
+		story.program.scripts[0].blocks = {{10, true, when(made(Op::InState, Words{0, asked, 9u << 16 | 1, 0xFFFFFFFF}), set(3, 1))}};
+		sim::State state;
+		state.people = {someone("guard")};
+		state.people[0].restrained = true;
+		sim::begin(story, state);
+		sim::Rules rules = kRules;
+		rules.restrainedState = restrained;
+		sim::Skipped skipped;
+		sim::step(story, rules, state, skipped);
+		return state.scripts.variable(103) == 1;
+	};
+	check(asks(0x16, 0x16) && !asks(0x17, 0x16), "the second game's number");
+	check(asks(0x17, 0x17) && !asks(0x16, 0x17), "and the first's, by its rules");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -1548,6 +1568,7 @@ int main() {
 	testOwnScripts();
 	testTeams();
 	testFalse();
+	testRestrainedState();
 	testTold();
 	testObjectives();
 	testEarned();
