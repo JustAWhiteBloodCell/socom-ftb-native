@@ -12,7 +12,10 @@ namespace {
 struct Numbers {
 	std::uint32_t still, forward, back, right, left;
 };
-constexpr std::array<Numbers, 3> kNumbers{{{4, 12, 44, 42, 40}, {9, 34, 38, 37, 36}, {81, 83, 83, 84, 85}}};  // by stance
+// Standing still is 5 once the player has done anything; the game begins a mission with 4, which is not kept here.
+constexpr std::array<Numbers, 3> kNumbers{{{5, 12, 44, 42, 40}, {9, 34, 38, 37, 36}, {81, 83, 83, 84, 85}}};  // by stance
+// Still, while the weapon is up after it was used. docs/re/animations.md
+constexpr std::array<std::uint32_t, 3> kRaised{7, 221, 82};
 // From a stance to the next one. Getting up is a clip backwards.
 constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
 
@@ -113,6 +116,9 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 		}
 		if (player.swap > 0 && kSwaps[stance] != 0) {
 			return {kSwaps[stance], false, 0};
+		}
+		if (player.gun.ready > 0 && (player.hands == sim::Hands::First || player.hands == sim::Hands::Second)) {
+			return {kRaised[stance], false, 0};
 		}
 		return {numbers.still, false, 0};
 	}

@@ -109,6 +109,10 @@ of the player only).
   frames, and stays at its last frame, (n - 1) / n. The game then picks the next one.
 - Getting up from prone plays a clip from its last frame to its first. How the game knows is unknown.
 - When the velocity goes through zero, the standing clip can be played for one frame. The blend after it fades as if it had gone on.
+- Standing still is clip 4 when a mission begins, and 5 after a walk or getting up from prone, for as long as it was watched (5 s).
+  While the weapon is up after a shot, for 5.5 s, the still clip is 7 standing, 221 crouching and 82 lying; then 5, 9 and 81
+  (one-off each, `.harness/clay/still.py` and `still2.py`, scratch, from the saved states standing and lying in the first mission).
+  The engine plays 5 from the start too.
 
 Not explained: from going back to going sideways, the fade stopped being taken up again as if 62.15 were aimed at; the player ended at 64.37.
 

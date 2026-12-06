@@ -133,6 +133,17 @@ void testOver() {
 	player.gun.reload = 0;
 	player.threw = 1;
 	check(over(0, -30) == 143, "throwing");
+	player.threw = 0;
+	check(Character::choose(player, {0, 0}).number == 5, "standing still, as the game settles after a rise or a walk");
+	player.gun.ready = 1;
+	check(Character::choose(player, {0, 0}).number == 7 && Character::choose(player, {0, -30}).number == 12, "with the weapon up after a shot");
+	player.stance = sim::Stance::Crouching;
+	check(Character::choose(player, {0, 0}).number == 221, "crouching");
+	player.stance = sim::Stance::Prone;
+	check(Character::choose(player, {0, 0}).number == 82, "lying");
+	player.stance = sim::Stance::Standing;
+	player.gun.ready = 0;
+	player.threw = 1;
 	player.hands = sim::Hands::Launcher;
 	check(Character::choose(player, {0, 0}).number != 175 && Character::choose(player, {0, 0}).number != 176, "standing with a launcher is the rifle's");
 	player.stance = sim::Stance::Crouching;
@@ -162,7 +173,7 @@ void testOver() {
 void testChoose() {
 	sim::Player player;
 	const auto number = [&](float right, float back) { return Character::choose(player, {right, back}).number; };
-	check(number(0, 0) == 4 && number(0, -60) == 12 && number(0, 30) == 44 && number(60, 0) == 42 && number(-60, 0) == 40, "standing");
+	check(number(0, 0) == 5 && number(0, -60) == 12 && number(0, 30) == 44 && number(60, 0) == 42 && number(-60, 0) == 40, "standing");
 	check(number(50, -20) == 42 && number(20, -50) == 12 && number(36, 36) == 42, "both ways");
 	check(!Character::choose(player, {0, 30}).backwards, "backing is not a clip backwards");
 	player.acting = sim::Act::Strike;
@@ -202,7 +213,7 @@ void testChoose() {
 	check(all([&] { player.gun.reload = 1; }) == std::vector<std::uint32_t>{129, 128, 136}, "reloading");
 	check(all([&] { player.gun.reload = 1; player.second = true; }) == std::vector<std::uint32_t>{137, 138, 139}, "the second weapon");
 	check(all([&] { player.threw = 1; player.swap = 1; }) == std::vector<std::uint32_t>{142, 157, 158}, "throwing");
-	check(all([&] { player.swap = 1; }) == std::vector<std::uint32_t>{4, 191, 81}, "changing weapons");
+	check(all([&] { player.swap = 1; }) == std::vector<std::uint32_t>{5, 191, 81}, "changing weapons");
 	player = {};
 	const float ahead = Character::choose(player, {0, -60}).fade;
 	player.velocity = {0, 20};
