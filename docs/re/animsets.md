@@ -63,7 +63,9 @@ two states of VILLAGE_SP1).
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
 once awake as the simulation has them (`apps::poseShown`). Whether they have been is kept in the saved state (`sim::Person::woke`, set by
-`sim::noteAwake` after each step), so a save loaded mid-mission shows them as before. Getting up from that crouch is a blend of 0.65 s in the engine, not yet the kind's clip played backwards.
+`sim::noteAwake` after each step), so a save loaded mid-mission shows them as before. Between standing and crouching the crowd plays the kind's clip of getting down (`sim::Clip::FromStanding`), backwards getting up
+(`apps::PoseChange::intoStance`); a disc without it blends in 0.65 s. In VILLAGE_SP1 a civilian beside the player rose so in about
+0.5 s and then stood (`socom_play --picture`, one-off).
 
 In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
 by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind

@@ -27,6 +27,11 @@ struct PoseChange {
 	void step(Pose now, float seconds);
 	// How much is of what they go to.
 	[[nodiscard]] float share() const;
+	// Whether they go between standing and crouching.
+	[[nodiscard]] bool stance() const;
+	// Between standing and crouching they play their kind's clip of getting down, which takes so long: forwards going down,
+	// backwards getting up (docs/re/animsets.md). How far into it they are, or nothing if they do not change so or it is over.
+	[[nodiscard]] std::optional<float> intoStance(float takes) const;
 };
 
 // Shows the other people of a mission, standing. Nothing in the simulation depends on it.

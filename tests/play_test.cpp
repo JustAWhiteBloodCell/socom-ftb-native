@@ -430,6 +430,17 @@ void testPoses() {
 	check(change.share() == 1, "what has a clip of its own fades by itself");
 	change.step(Pose::Dying, 1e9f);
 	check(change.since <= apps::PoseChange::kDone, "for ever");
+
+	// docs/re/animsets.md: the kind's clip of getting down, forwards going down and backwards getting up.
+	constexpr float kTakes = 0.6f;
+	apps::PoseChange down{Pose::Standing, Pose::Crouching, 0.2f};
+	check(down.stance() && down.intoStance(kTakes) == 0.2f, "going down: from its start");
+	apps::PoseChange up{Pose::Crouching, Pose::Standing, 0.2f};
+	check(up.intoStance(kTakes) == kTakes - 0.2f, "getting up: from its end");
+	up.since = kTakes;
+	check(!up.intoStance(kTakes), "then they stand");
+	apps::PoseChange other{Pose::Crouching, Pose::Running, 0};
+	check(!other.stance() && !other.intoStance(kTakes), "other changes go over as before");
 }
 
 void testGoing() {

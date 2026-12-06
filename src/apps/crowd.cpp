@@ -103,8 +103,18 @@ float PoseChange::share() const {
 	if (own(from) || own(to)) {
 		return 1;
 	}
-	const bool stance = (from == Pose::Standing && to == Pose::Crouching) || (from == Pose::Crouching && to == Pose::Standing);
-	return std::min(since / (stance ? kStanceTakes : convert::kFade), 1.0f);
+	return std::min(since / (stance() ? kStanceTakes : convert::kFade), 1.0f);
+}
+
+bool PoseChange::stance() const {
+	return (from == Pose::Standing && to == Pose::Crouching) || (from == Pose::Crouching && to == Pose::Standing);
+}
+
+std::optional<float> PoseChange::intoStance(float takes) const {
+	if (!stance() || since >= takes) {
+		return std::nullopt;
+	}
+	return to == Pose::Standing ? takes - since : since;
 }
 
 std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
@@ -258,6 +268,14 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		}
 		// What is shown may be newer than the last step.
 		const PoseChange change = i < changes_.size() && changes_[i].to == pose ? changes_[i] : PoseChange{pose, pose, PoseChange::kDone};
+		const Character *standing = shownAs(person.type, Pose::Standing);
+		const std::uint32_t down = standing->numbers()[sim::Clip::FromStanding];
+		// Without that clip on the disc they go over from one to the other.
+		if (const auto clip = change.stance() && down != 0 ? library_->clipOf(down) : std::nullopt) {
+			const auto into = change.intoStance(library_->animations().clips[*clip].seconds);
+			out.push_back({person.type, into ? standing->after(at, down, *into) : shown->posed(at)});
+			continue;
+		}
 		const Character *from = shownAs(person.type, change.from);
 		out.push_back({person.type, from != nullptr ? shown->posed(at, *from, change.share()) : shown->posed(at)});
 	}
