@@ -169,8 +169,8 @@ Bytes makeNamed() {
 
 void testNamed() {
 	const NamedMsnv1a0 reader;
-	check(reader.team().player == 0 && reader.team().mate == 1 && reader.team().count == 2, "FTB1's team is the first two");
-	check(NamedMsnv1bc().team().mate == Mission::kMate && NamedMsnv1bc().team().count == Mission::kTeams, "FTB2's as it was");
+	check(reader.team().player == 0 && reader.team().mate == 1 && reader.team().count == 2 && reader.team().choices == 0, "FTB1's team is the first two, with no choice");
+	check(NamedMsnv1bc().team().mate == Mission::kMate && NamedMsnv1bc().team().count == Mission::kTeams && NamedMsnv1bc().team().choices == Mission::kChoices, "FTB2's as it was, three to choose from");
 	const auto read = reader.read(makeNamed());
 	if (!read || read->size() != 2) {
 		check(false, "named: " + (read ? std::string("not two") : read.error().message));

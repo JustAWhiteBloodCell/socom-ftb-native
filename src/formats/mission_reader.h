@@ -61,11 +61,11 @@ public:
 	[[nodiscard]] std::string_view layout() const override { return "named-1bc"; }
 };
 
-// FTB1's: records of 1A0 bytes with the callsign written out; the player and the teammate are the first two. docs/re/missions-ftb1.md
+// FTB1's: records of 1A0 bytes with the callsign written out; the player and the teammate are the first two, with no choice. docs/re/missions-ftb1.md
 class NamedMsnv1a0 final : public NamedReader {
 public:
 	[[nodiscard]] std::expected<std::vector<Mission::Named>, Error> read(std::span<const std::byte> entry) const override;
-	[[nodiscard]] Team team() const override { return {0, 1, 2}; }
+	[[nodiscard]] Team team() const override { return {0, 1, 2, 0}; }
 	[[nodiscard]] std::string_view layout() const override { return "named-1a0"; }
 };
 

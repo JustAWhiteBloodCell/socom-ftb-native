@@ -208,8 +208,8 @@ whose `team()` says so (`src/formats/mission_reader.*`).
 
 **No choice of teammate.** FTB2's disc names its team screen's variable `gv_Sidekick` 118 times in its raw bytes; FTB1's disc not once,
 so FTB1 has no such variable and the teammate is always the second record (likely: a search of the whole image, where a compressed file
-would hide it; no team screen was looked for in the game). `Mission::Team::choices` carries it, 3 for FTB2, and
-`Library::teammate` takes the mate where it is 0. `NamedMsnv1a0::team()` does not say 0 yet ([open items](../open-items.md) O41).
+would hide it; no team screen was looked for in the game). `Mission::Team::choices` carries it, 3 for FTB2 and 0 for FTB1, and
+`Library::teammate` takes the mate where it is 0.
 
 ## Where the player begins
 
