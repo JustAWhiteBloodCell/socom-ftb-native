@@ -13,6 +13,9 @@ constexpr float kNear = 4;
 constexpr float kFar = 20000;  // The game's is 1000, and it draws the sky with another.
 
 constexpr float kOverDead = 45, kDown = -1.5f, kBody = 5;  // by eye
+// docs/re/gameplay-camera.md: the eye it draws from stays so high over the ground, slid toward a point near the head, right, below the
+// eye's height and behind (measured crouching, on flat ground).
+constexpr float kAboveGround = 4.4f, kPivotBelow = 0.81f, kPivotBack = 5.0f;
 
 }  // namespace
 
@@ -28,7 +31,20 @@ Chase Chase::behind(const sim::Ground &ground, const sim::Player &player, float 
 	}
 	// Over the dead, looking down on them.
 	const bool dead = player.health <= 0;
-	const sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::eyeOf(player, height);
+	sim::Vector wanted = dead ? sim::Vector{player.position[0], player.position[1] + kOverDead, player.position[2]} : sim::eyeOf(player, height);
+	if (!dead) {
+		// Whether over the ground under it or under the feet the game counts was not seen, as they were level (ours: the ground).
+		const auto under = ground.support(wanted[0], wanted[2], player.position[1] + height);
+		const float lowest = (under ? under->feet : player.position[1]) + kAboveGround;
+		const float s = std::sin(player.yaw), c = std::cos(player.yaw);
+		const sim::Vector pivot{player.position[0] - s * kPivotBack, player.position[1] + height - kPivotBelow, player.position[2] - c * kPivotBack};
+		if (wanted[1] < lowest && pivot[1] > wanted[1]) {
+			const float part = std::min((lowest - wanted[1]) / (pivot[1] - wanted[1]), 1.0f);
+			for (std::size_t k = 0; k < 3; ++k) {
+				wanted[k] += (pivot[k] - wanted[k]) * part;
+			}
+		}
+	}
 	Chase out{{}, player.yaw, dead ? kDown : player.pitch, Chase{}.scale};
 	const sim::Vector head{player.position[0], player.position[1] + (dead ? kBody : height), player.position[2]};
 	// The game pulls it in at walls too, by a rule that is not known.

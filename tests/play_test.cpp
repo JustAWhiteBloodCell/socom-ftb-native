@@ -394,6 +394,19 @@ void testChase() {
 	player.pitch = sim::rules::kPitchRest;
 	// Looking along +z, right is -x.
 	const Chase behind = Chase::behind(open, player, sim::eyeHeight(player.stance));
+	{
+		// Crouched and looking up as far as it goes the wanted eye is 0.35 over the feet; the drawn one stays 4.4 over the ground.
+		const sim::Ground floor(std::vector<formats::CollisionPolygon>{{{{-500, 10, -500}, {500, 10, -500}, {500, 10, 500}, {-500, 10, 500}}, 12}});
+		sim::Player low = player;
+		low.stance = low.next = sim::Stance::Crouching;
+		low.pitch = sim::rules::kPitchHigh;
+		const sim::Vector want = sim::eyeOf(low, sim::eyeHeight(low.stance));
+		const Chase up = Chase::behind(floor, low, sim::eyeHeight(low.stance));
+		check(want[1] < 11 && std::abs(up.eye[1] - 14.4f) < 1e-3f && up.eye[2] > want[2] && up.eye[2] < 200, "looking up crouched, held over the ground and drawn in toward the head");
+		low.pitch = sim::rules::kPitchRest;
+		const Chase level = Chase::behind(floor, low, sim::eyeHeight(low.stance));
+		check(level.eye == sim::eyeOf(low, sim::eyeHeight(low.stance)), "level, where it wants to be");
+	}
 	check(close(behind.eye[0], 100 - 3.99f) && close(behind.eye[1], 29.7f) && close(behind.eye[2], 200 - 17.75f), "behind");
 	player.yaw = 1.5707963f;
 	sim::Player dead = player;

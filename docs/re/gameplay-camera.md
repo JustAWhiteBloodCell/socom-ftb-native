@@ -17,7 +17,12 @@ State and addresses: [gameplay-state.md](gameplay-state.md). Evidence, unless sa
 
 In the engine `sim::cameraHeight` gives the camera that height by the player's speed, between the measured ones in proportion (ours), and the
 same going backward and sideways (ours; backward the game's is 0.3 higher). It moves toward it at 12 a second, as for a change of stance (ours).
-Pitched, crouching, the eye is where standing puts it, 6.41 lower (seen at -70.6 and 59.4), as the engine had it. What the AI sees of a player
+Pitched, crouching, the eye is where standing puts it, 6.41 lower (seen at -70.6 and 59.4), as the engine had it. **The eye it draws from stays 4.4 over the ground**: crouched and
+looking up, the wanted eye goes as low as 0.35 over the feet, but the drawn one (09BC95F4) was at 4.4 from a pitch of 33 degrees on, moved along
+the line to a point about 0.81 under the eye's height and 5.0 behind, on the player's middle (right, up, back from the feet: at 33.3 degrees wanted
+(3.75, 4.11, 14.72), drawn (3.62, 4.40, 14.39); at 51.7 (3.64, 1.19, 11.41) and (2.63, 4.40, 9.72); at 59.4 (3.61, 0.35, 9.82) and (2.40, 4.40,
+8.21); confirmed, one run, on level ground, `.harness/gp/lookup.py`, not kept). So the game shows sky there and not the player. Whether it is
+4.4 over the ground under the eye or over the feet was not seen; the engine takes the ground (ours). Standing, it never comes so low. What the AI sees of a player
 and where shots come from still use the stance's height.
 
 Where the offsets and limits come from: [gameplay-zrdr.md](gameplay-zrdr.md).
