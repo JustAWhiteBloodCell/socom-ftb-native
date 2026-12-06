@@ -23,6 +23,7 @@ A key: flags, the seconds it begins and ends, then a position if bit 1 is set, t
 | A rotation is a unit quaternion (x, y, z, w) and then, of 20, a vector and 0: after t seconds it is exp(vector t) times the quaternion, so the vector is half the turn's speed | confirmed, 67,908 of 67,908 |
 | Of 50: the quaternion, four more, then for each axis four coefficients of a cubic, whose value is that vector times t | confirmed, 1,886 of 1,886 |
 | Keys of positions and rotations are lists of their own, with gaps (1,555) | confirmed |
+| A cubic's powers can be large where its key is short: FTB1's `b_bunker.src` (B_BUNKER.ZDB) has a key of 1/30 s whose t cubed is 1,153,430, which over the key is 43. The engine bounds what a curve reaches over its own key, not each power | static, one entry; the cubic goes to the next as above |
 
 ## Who has them do it
 

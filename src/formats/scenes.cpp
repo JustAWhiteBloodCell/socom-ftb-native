@@ -27,10 +27,18 @@ struct Reader {
 	float next() {
 		const float out = std::bit_cast<float>(le32(bytes, at));
 		at += 4;
-		good = good && std::abs(out) <= kFarthest;
+		good = good && std::isfinite(out);
 		return out;
 	}
 };
+
+// A curve's powers may be large where its key is short (a cubic of 1/30 s has some over a million), so what bounds them is how far
+// each reaches over its key's own length, which is all a key is read over.
+bool reaches(const Motion::Curve &curve, float length) {
+	return std::ranges::all_of(curve, [&](const std::array<float, 4> &powers) {
+		return std::abs(powers[0]) + length * (std::abs(powers[1]) + length * (std::abs(powers[2]) + length * std::abs(powers[3]))) <= kFarthest;
+	});
+}
 
 Motion::Place placeOf(Reader &in, std::size_t floats) {
 	Motion::Place out;
@@ -172,6 +180,11 @@ std::expected<std::vector<Motion>, disc::Error> parseMotions(std::span<const std
 			}
 			if (!in.good || !(from >= 0 && from <= until && until <= kLongest)) {
 				return std::unexpected(corrupt("numbers of a key"));
+			}
+			if (((flags & kPlaces) != 0 && !reaches(track.places.back().curve, until - from)) ||
+			    ((flags & kTurns) != 0 && (!reaches(track.turns.back().curve, until - from) ||
+			                               !std::ranges::all_of(track.turns.back().from, [](float x) { return std::abs(x) <= kFarthest; })))) {
+				return std::unexpected(corrupt("a key that goes too far"));
 			}
 		}
 		if (in.at != keys + size) {

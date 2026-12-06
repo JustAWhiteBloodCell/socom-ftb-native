@@ -98,6 +98,16 @@ void testTracks() {
 		check(turn && near((*turn)[0], s * r) && near((*turn)[1], -s * r) && near((*turn)[2], c * r) && near((*turn)[3], c * r), "and a turn");
 	}
 	check(!Motion{}.placeAt(0) && !Motion{}.turnAt(0) && Motion{}.length() == 0, "no keys");
+	// A short key's powers may be large, as long as they reach no farther than any place over the key: a million over a thirtieth of a second.
+	std::vector<float> steep = floats;
+	steep[9] = 1.2e6f;
+	const auto shortKey = parseMotions(entryOf({{3, 0, 1.0f / 30, steep}}, true));
+	check(shortKey && shortKey->size() == 1, "a cubic of a short key with large powers");
+	if (shortKey && !shortKey->empty()) {
+		const auto place = shortKey->front().placeAt(1.0f / 30);
+		check(place && std::abs((*place)[0] - (1 + 2.0f / 30 + 3.0f / 900 + 1.2e6f / 27000)) < 1e-3f, "and where it reaches");
+	}
+	check(!parseMotions(entryOf({{3, 0, 2, steep}}, true)), "the same powers over 2 s go too far");
 }
 
 void testHostile() {
