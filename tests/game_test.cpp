@@ -51,7 +51,12 @@ int main() {
 	check(first.commands && first.commands->shared(0x5B) == 0x63 && first.commands->shared(0x12) == 0x12 && first.commands->shared(0xA0) == 0xA9 &&
 			  first.commands->shared(0x4E) != 0x4E && first.commands->shared(0x53) == 0x53 && first.commands->waitUntilWords() == 1,
 		  "its commands: VALVE is 5B, 4E its own, WAIT_UNTIL of one word");
-	check(ftb1->assets().files.missions.empty(), "no mission files it can name");
+	const assets::Layout &its = ftb1->assets().files;
+	check(its.missions == std::vector<std::string>{"P###.ZDB"} && its.common == "VCOMMON_" && its.global == "GLOBAL.ZDB" && its.dynamic.empty(),
+		  "its missions are PNNN.ZDB, beside VCOMMON_PNNN.ZDB");
+	check(assets::matches("P###.ZDB", "P323.ZDB") && !assets::matches("P###.ZDB", "P323_HE.ZDB") && !assets::matches("P###.ZDB", "PM33.ZDB") &&
+			  !assets::matches("P###.ZDB", "P32.ZDB") && assets::matches("SP.ZDB", "SP.ZDB") && !assets::matches("SP.ZDB", "SP1.ZDB"),
+		  "# is any digit, and nothing else differs");
 
 	for (const game::Release &release : game::kReleases) {
 		const auto title = game::known(release.id);

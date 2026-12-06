@@ -5,10 +5,11 @@
 namespace socom::game {
 
 // Its commands are Fireteam Bravo 2's but for their numbers from 54 on, and 4E, which is its own; its WAIT_UNTIL has one
-// word before its conditions (docs/re/missions-ftb1.md, confirmed from the game's table in memory). Where a mission's
-// files are does not fit a list of names (PNNN.ZDB and five beside it), so none are given and the library finds no mission.
+// word before its conditions (docs/re/missions-ftb1.md, confirmed from the game's table in memory). A campaign mission
+// is PNNN.ZDB in its level's directory, beside VCOMMON_PNNN.ZDB, as Fireteam Bravo 2's SP.ZDB is; the five others
+// beside it (PNNN_HE and so on) are other kinds of game. It has no dynamic missions.
 Ftb1::Ftb1()
-	: assets_{.files = {},
+	: assets_{.files = {.missions = {"P###.ZDB"}, .dynamic = "", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
 			  .readers = {.mesh = std::make_shared<const formats::Mesh180>(),
 						  .level = std::make_shared<const formats::LevelNodes>(),
 						  .commands = std::make_shared<const formats::CommandWords>(

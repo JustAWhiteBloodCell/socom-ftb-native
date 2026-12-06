@@ -13,7 +13,7 @@ int main(int argc, char **argv) {
 	}
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory"));
-	auto library = store ? game::openLibrary(argv[1], std::move(*store)) : std::unexpected(disc::Error{disc::ErrorCode::Unsupported, store.error()});
+	auto library = store ? game::lookAt(argv[1], std::move(*store)) : std::unexpected(disc::Error{disc::ErrorCode::Unsupported, store.error()});
 	if (!library) {
 		std::fprintf(stderr, "%s\n", library.error().message.c_str());
 		return 1;

@@ -162,8 +162,9 @@ In order:
 
 `game::Ftb1` exists with what is known: `Mesh180`, its command table (from 54 on numbered otherwise, 4E its own,
 WAIT_UNTIL of one word), and `LevelNodes`, which reads a world's tree of nodes alone (`parseLevelNodes`, sharing the
-walk of nodes with `parseLevel`). No mission file
-layout yet: its missions are `PNNN.ZDB` with five beside each, which a list of names does not say. Its release in
+walk of nodes with `parseLevel`). Its missions are
+`PNNN.ZDB` (a pattern, `P###.ZDB`, where `#` is any digit) beside `VCOMMON_PNNN.ZDB`, with `GLOBAL.ZDB` as FTB2's; the
+five others beside each (`PNNN_HE` and so on) are other kinds of game, and it has no dynamic missions. Its release in
 `kReleases` does not play, so the launcher and what plays refuse it (`game::identify`); what only looks at a disc
 (`disc_models`, the viewer) opens it through `game::lookAt` (`game::known`). On the disc: 373 entries with parts
 read, 11,073 meshes, and the levels' 8,732 shown and 2,043 hidden node objects, as many as the survey's nodes with

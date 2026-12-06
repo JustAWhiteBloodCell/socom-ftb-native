@@ -262,7 +262,8 @@ std::expected<Library::MissionFiles, Error> Library::missionFiles(const std::str
 		const std::string name = candidate.starts_with(directory) ? candidate.substr(directory.size()) : "";
 		// The story of a mission, and not its other kinds of game.
 		const Layout &layout = game_.files;
-		if (dynamic_ ? name == layout.dynamic : std::ranges::contains(layout.missions, name)) {
+		const auto ofMission = [&](const std::string &pattern) { return matches(pattern, name); };
+		if (!name.empty() && (dynamic_ ? name == layout.dynamic : std::ranges::any_of(layout.missions, ofMission))) {
 			out.mission = candidate;
 			out.common = directory + layout.common + name;
 		}
