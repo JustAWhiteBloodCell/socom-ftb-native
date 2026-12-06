@@ -35,6 +35,8 @@ struct MenuOptions {
 	std::map<std::uint32_t, std::uint32_t> presses;
 	std::map<std::uint32_t, MenuProgram::Over> overs;  // at which steps the mission that is chosen ends, without being played
 	std::optional<std::filesystem::path> result;  // what they hand back when won
+	// Fireteam Bravo 1's kept profile, in place of the data directory's, read and written also with made-up presses.
+	std::optional<std::filesystem::path> profile;
 	render::Settings settings = render::Settings::enhanced();
 };
 

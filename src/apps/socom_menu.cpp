@@ -14,7 +14,7 @@ using namespace socom;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--result FILE] [--picture OUT.ppm] [--boot] [--page controls|quit] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_menu IMAGE [MOVIE] [--mode accurate|enhanced] [--controls modern|legacy] [--frames N] [--press STEP:BUTTONS]... [--over STEP:won|lost|left]... [--result FILE] [--profile FILE] [--picture OUT.ppm] [--boot] [--page controls|quit] [--list] [--new] [--fullscreen] [--no-sound] [--films] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  MOVIE is the one to start with, of Fireteam Bravo 2 lobby_Main if none is given.\n"
 	"  Arrow keys; X or Enter is cross, Z or Backspace circle, A square, S triangle, Q and W the shoulder buttons, Space start, Tab select.\n"
 	"  A gamepad is as a PSP's. R starts over, M changes mode, Escape asks whether to quit, but not with --press, --over or --frames. What the menus asked for that is not done yet is told at the end.\n"
@@ -27,7 +27,7 @@ const char *const kUsage =
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  --list tells which movies are open when that changes.\n"
-	"  Of Fireteam Bravo the title is shown, in a window or as a picture; cross on it leads to the profile page, whose keyboard takes a name, and Enter to the main menu.\n";
+	"  Of Fireteam Bravo the title is shown, in a window or as a picture; cross on it leads to the profile page, whose keyboard takes a name, and Enter to the main menu. The profile is kept in ftb1-profile of the data directory,\n  but not with --press or --frames; --profile keeps it in FILE, with those too.\n";
 
 int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
@@ -74,6 +74,8 @@ std::optional<apps::MenuOptions> parse(int argc, char **argv) {
 			out.overs[step] = how == "won" ? Over::Won : how == "lost" ? Over::Lost : Over::Left;
 		} else if (arg == "--result" && more) {
 			out.result = argv[++i];
+		} else if (arg == "--profile" && more) {
+			out.profile = argv[++i];
 		} else if (arg == "--boot") {
 			out.boot = true;
 		} else if (arg == "--new") {

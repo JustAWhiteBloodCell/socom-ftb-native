@@ -74,6 +74,10 @@ public:
 	bool pressKey();
 	// What the program's keyboard put into a variable, or none.
 	[[nodiscard]] const std::string *line(std::uint32_t variable) const;
+	// All of those lines, by the variables' hashes: what a kept profile holds.
+	[[nodiscard]] const std::map<std::uint32_t, std::string> &lines() const { return lines_; }
+	// Lines that the keyboards put in before, as a kept profile has them, in place of those there are.
+	void restore(std::map<std::uint32_t, std::string> lines) { lines_ = std::move(lines); }
 
 	// What its scripts asked for that is not done here yet: commands by their shared number, and of 44 the hash of the request,
 	// with how often each was asked.

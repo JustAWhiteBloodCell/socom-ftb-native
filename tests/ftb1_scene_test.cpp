@@ -197,6 +197,13 @@ void testKeyboard() {
 	empty.step();
 	check(*empty.caption(kLine) == "EMPTY", "and the variable holds none");
 
+	check(scene.lines() == std::map<std::uint32_t, std::string>{{kVariable, "ab"}}, "the lines, as a profile keeps them");
+	apps::Ftb1Scene kept(program, objects, {}, {}, keyboards);
+	kept.restore(scene.lines());
+	kept.open(asking);
+	kept.step();
+	check(kept.line(kVariable) != nullptr && *kept.line(kVariable) == "ab" && *kept.caption(kLine) == "HELD", "a kept line held from the start");
+
 	apps::Ftb1Scene none(program, objects, {}, {}, {});
 	none.step();
 	check(none.typing() == nullptr && none.asked().requests.count(0xC6450278) == 1, "a keyboard that it does not have is told");

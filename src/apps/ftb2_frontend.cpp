@@ -677,6 +677,9 @@ std::expected<std::optional<std::uint32_t>, std::string> play(Menus &menus, cons
 
 int apps::Ftb2Frontend::run(const MenuOptions &chosen, overrides::Opened opened) const {
 	MenuOptions options = chosen;
+	if (options.profile) {
+		return fail("--profile is Fireteam Bravo 1's; Fireteam Bravo 2 keeps its campaign in campaign.save");
+	}
 	if (options.movie.empty()) {
 		options.movie = "lobby_Main";
 	}

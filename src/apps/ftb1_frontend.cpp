@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "drawable.h"
+#include "ftb1_profile.h"
 #include "ftb1_scene.h"
 #include "ftb1_words.h"
 #include "cache/store.h"
@@ -482,6 +483,48 @@ private:
 	std::vector<render::Batch> batches_;
 };
 
+// The profile as the engine keeps it in a file: the game asks before it saves, in words that are not on the disc, so the engine keeps
+// each change at once (docs/re/ftb1.md, the screen keyboard).
+class KeptProfile {
+public:
+	// Takes the file's profile into the scene. A file that cannot be read is not written over: it is an error, or with tell only
+	// told, after which nothing is kept.
+	static std::expected<KeptProfile, std::string> open(const std::filesystem::path &file, std::string disc, Ftb1Scene &scene, bool tell) {
+		auto read = readFtb1Profile(file, disc);
+		if (!read) {
+			if (!tell) {
+				return std::unexpected("the profile in " + file.string() + ": " + read.error());
+			}
+			std::fprintf(stderr, "the profile in %s: %s. What is made now is not kept\n", file.string().c_str(), read.error().c_str());
+			return KeptProfile();
+		}
+		if (*read) {
+			scene.restore((*read)->lines);
+		}
+		KeptProfile out;
+		out.file_ = file;
+		out.disc_ = std::move(disc);
+		out.written_.lines = scene.lines();
+		return out;
+	}
+	// Writes what changed. A failed write is told, and nothing more is kept.
+	void keep(const Ftb1Scene &scene) {
+		if (file_.empty() || scene.lines() == written_.lines) {
+			return;
+		}
+		written_.lines = scene.lines();
+		if (const auto done = writeFtb1Profile(file_, written_, disc_); !done) {
+			std::fprintf(stderr, "the profile is not kept: %s\n", done.error().c_str());
+			file_.clear();
+		}
+	}
+
+private:
+	std::filesystem::path file_;  // empty: nothing kept
+	std::string disc_;
+	Ftb1Profile written_;
+};
+
 // What the scene asked that is not done yet, so that nobody takes what is shown for the whole front end.
 void tellUndone(const Ftb1Scene &scene) {
 	const Ftb1Scene::Asked &asked = scene.asked();
@@ -505,7 +548,7 @@ void tellUndone(const Ftb1Scene &scene) {
 }
 
 // The scene in a window, 60 steps a second, until it is closed or quit, or until so many steps if frames is not negative.
-int play(const MenuOptions &options, Ftb1Scene &scene, const Loaded &loaded, const std::vector<formats::Font> &fonts, const assets::Asset &pages) {
+int play(const MenuOptions &options, Ftb1Scene &scene, KeptProfile &kept, const Loaded &loaded, const std::vector<formats::Font> &fonts, const assets::Asset &pages) {
 	auto window = platform::Window::create("socom-me", {1440, 816}, options.fullscreen);
 	if (!window) {
 		return fail(window.error().message);
@@ -546,6 +589,7 @@ int play(const MenuOptions &options, Ftb1Scene &scene, const Loaded &loaded, con
 				return fail(std::string(kScene) + ": a button names a script that is not there");
 			}
 			scene.step();
+			kept.keep(scene);
 			++steps;
 		}
 		const auto picture = drawn->scene(scene, steps);
@@ -607,11 +651,24 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	std::map<std::string, Ftb1Scene::Keyboard, std::less<>> keyboards;
 	keyboards.emplace(kProgramsKeyboard, Ftb1Scene::Keyboard{loaded->keyboard, kKeyboardNode});
 	Ftb1Scene scene(loaded->program, loaded->level.apart, *values, loaded->menus, std::move(keyboards));
+	// Not where presses are made up, so that those runs repeat, unless a file is given.
+	std::optional<std::filesystem::path> profileFile = options.profile;
+	if (!profileFile && options.presses.empty() && options.frames < 0) {
+		if (const auto data = user::dataDirectory()) {
+			profileFile = *data / "ftb1-profile";
+		} else {
+			std::fprintf(stderr, "no directory for the profile: set XDG_DATA_HOME or HOME, or on Windows LOCALAPPDATA. What is made now is not kept\n");
+		}
+	}
+	auto kept = profileFile ? KeptProfile::open(*profileFile, opened.disc, scene, !options.profile) : std::expected<KeptProfile, std::string>(KeptProfile());
+	if (!kept) {
+		return fail(kept.error());
+	}
 	if (!scene.open(loaded->opening)) {
 		return fail(std::string(kScene) + ": " + kFirstDialog + " names a script that is not there");
 	}
 	if (options.picture.empty()) {
-		return play(options, scene, *loaded, *fontList, pages);
+		return play(options, scene, *kept, *loaded, *fontList, pages);
 	}
 
 	for (long i = 0; i < options.frames; ++i) {
@@ -620,6 +677,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 			return fail(std::string(kScene) + ": a button names a script that is not there");
 		}
 		scene.step();
+		kept->keep(scene);
 	}
 	auto device = render::Device::create({});
 	if (!device) {
