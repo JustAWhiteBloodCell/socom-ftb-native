@@ -258,6 +258,19 @@ std::optional<Ground::Support> Ground::stand(float x, float z, float highest) co
 	return best ? best : water ? water : support(x, z, highest);
 }
 
+bool Ground::under(float x, float z, float highest) const {
+	bool found = false;
+	near(x, z, x, z, [&](const Triangle &triangle) {
+		const auto &c = triangle.corners;
+		const Vector &n = triangle.normal;
+		if (found || n[1] <= kUpright || !insideFromAbove(c, x, z)) {
+			return;
+		}
+		found = c[0][1] - (n[0] * (x - c[0][0]) + n[2] * (z - c[0][2])) / n[1] <= highest;
+	});
+	return found;
+}
+
 std::optional<float> Ground::water(float x, float z, float lowest) const {
 	std::optional<float> best;
 	near(x, z, x, z, [&](const Triangle &triangle) {

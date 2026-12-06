@@ -51,6 +51,10 @@ public:
 	// Where no face is under it, as support.
 	[[nodiscard]] std::optional<Support> stand(float x, float z, float highest) const;
 
+	// Whether any face is under x and z no higher than highest, however steep: the game puts the player back where they began only over
+	// nothing at all, and slides them down a face too steep to hold (re/gameplay-collision.md, "Rules").
+	[[nodiscard]] bool under(float x, float z, float highest) const;
+
 	// The lowest water over a point of the ground.
 	[[nodiscard]] std::optional<float> water(float x, float z, float lowest) const;
 

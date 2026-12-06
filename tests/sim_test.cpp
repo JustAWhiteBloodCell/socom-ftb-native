@@ -1229,6 +1229,19 @@ void testOverNothing() {
 	state.player.grounded = false;
 	step(floor, kRules, state, Input{});
 	check(state.player.position[1] < 400 && state.player.position[1] > 300, "over ground, falling");
+	// Over a face of 53 degrees, too steep to hold, with nothing else below: not put back, but down it to its foot, as the game slides
+	// them (VILLA, -5.5 54.1 -298.8; re/gameplay-collision.md, "Rules").
+	const Ground steep(std::vector{plane(0), ramp(kBig, slopeOf(0.601f), 0, 100)});
+	State slope = start(steep, {0, 0, 0}, 1.0f);
+	slope.player.position = {kBig + 50, 70, 0};
+	slope.player.grounded = false;
+	step(steep, kRules, slope, Input{});
+	check(slope.player.position[0] > kBig, "over a face too steep to hold, not put back: " + std::to_string(slope.player.position[0]));
+	for (int i = 0; i < 240; ++i) {
+		step(steep, kRules, slope, Input{});
+	}
+	check(slope.player.grounded && close(slope.player.position[1], 0, 0.1f) && slope.player.position[0] > kBig - 10,
+		  "down it to its foot: " + std::to_string(slope.player.position[0] - kBig) + " " + std::to_string(slope.player.position[1]));
 }
 
 int main() {

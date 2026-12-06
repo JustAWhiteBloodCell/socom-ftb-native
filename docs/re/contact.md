@@ -33,7 +33,7 @@ What the parts are was taken from one frame's collision queries: four capsules a
 |---|---|
 | The sphere of 6 at the feet (gameplay-collision.md) rests on faces up to 50 degrees and their edges, before the foot of a ramp already. Upright faces and steeper ones hold nothing | confirmed |
 | **Steps**: that is all there is to them. The step's edge is met by the sphere of 6 before the wall by 6.3 up to a height of 6.6. 1, 3 and 5 are climbed, 7 and 9 not. From 5.4 to 6.6 the player slips back or hangs, by speed | confirmed for those five; the rest one-off |
-| Faces steeper than that stop the spheres in 3D if they are more up than 0.5: the player hangs on them. Not in the engine, which takes them as walls | one-off |
+| Faces steeper than that stop the spheres in 3D if they are more up than about 0.44 (between 0.435 and 0.44, [gameplay-collision.md](gameplay-collision.md), "Rules"): the player hangs on them, or slides down them. Not in the engine, which takes them as walls, and has one fall down them | confirmed for the limit, `watch_gameplay_steep.py` |
 
 ## Uphill
 

@@ -176,8 +176,9 @@ void fallDown(const Ground &ground, Player &player, const Flat &way) {
 	player.fall = std::max(player.fall - rules::kGravity * rules::kStep, -rules::kFastest);
 	const float to = std::max(from + player.fall * rules::kStep, -rules::kLowest);
 	const auto support = ground.support(player.position[0], player.position[2], from + 0.01f);
-	if (!support) {
-		// docs/re/gameplay-collision.md: over nothing at all the game puts them back where the mission began them, at once.
+	if (!support && !ground.under(player.position[0], player.position[2], from + 0.01f)) {
+		// docs/re/gameplay-collision.md: over nothing at all the game puts them back where the mission began them, at once. Over a face
+		// too steep to hold they fall, kept off it by the spheres that keep off walls, down to its foot: the game slides them down it.
 		player.position = player.home;
 		player.yaw = player.homeYaw;
 		player.velocity = {};

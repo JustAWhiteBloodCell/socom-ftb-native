@@ -227,7 +227,8 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 		}
 		onEdge_ = std::move(onEdge);
 	}
-	// Who is in the ground: the face right under them, where people stand (Ground::stand), is over their feet, within a step.
+	// Who is in the ground: the face right under them, where people stand (Ground::stand), is over their feet, within a step. Not an edge
+	// that is over them where no face is under them: the game holds a person placed so at their group's height (re/people.md).
 	// Told once for each, from 60 steps after the first look.
 	if (state.tick % 60 == 0 && state.tick > *first_ + 60) {
 		for (std::size_t i = 0; i < state.people.size(); ++i) {
@@ -237,7 +238,7 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 				continue;
 			}
 			const auto over = ground_->stand(person.position[0], person.position[2], person.position[1] + sim::rules::kClimb);
-			if (over && over->feet > person.position[1] + 0.5f) {
+			if (over && over->face && over->feet > person.position[1] + 0.5f) {
 				inGround_.insert(who);
 				char what[64];
 				std::snprintf(what, sizeof what, " is %.1f under the ground", static_cast<double>(over->feet - person.position[1]));
