@@ -7,6 +7,7 @@
 
 #include "apps/character.h"
 #include "apps/chase.h"
+#include "apps/clip_numbers.h"
 #include "apps/crowd.h"
 #include "apps/hud_view.h"
 #include "apps/overlay.h"
@@ -125,42 +126,76 @@ void testWorn() {
 	check(assets::wornWeapons({}, {}, true, 0).empty(), "none at all");
 }
 
+// Fireteam Bravo 2's numbers of the clips, by sim::Clip, as its disc has them: docs/re/animations.md.
+constexpr sim::ClipNumbers kFtb2{{4, 5, 12, 44, 42, 40, 9, 34, 38, 37, 36, 81, 83, 84, 85, 7, 221, 82, 73, 74, 79, 129, 128, 136, 137, 138, 139,
+	142, 157, 158, 191, 135, 140, 143, 170, 223, 222, 410, 175, 176, 374, 375, 376, 377, 367, 370, 371, 372, 384, 368, 383, 388, 394, 398, 399,
+	122, 123, 124, 125, 126, 127, 266, 323, 302, 303, 304, 292, 270, 213, 326, 202, 35, 39}};
+static_assert(std::ranges::none_of(kFtb2.numbers, [](std::uint16_t n) { return n == 0; }), "one for each clip");
+
+void testClipNumbers() {
+	formats::Animations animations;
+	const auto clip = [](sim::Clip which, std::uint32_t number, bool ofBlend) {
+		formats::Clip out;
+		out.hash = sim::nameOf(which);
+		out.number = number;
+		out.ofBlend = ofBlend;
+		return out;
+	};
+	animations.clips = {clip(sim::Clip::Back, 90, true), clip(sim::Clip::Still, 4, false), clip(sim::Clip::Still, 7, false), clip(sim::Clip::Back, 43, false)};
+	animations.blends = {{sim::nameOf(sim::Clip::Forward), 11, {}}};
+	const apps::ClipsFound found = apps::clipNumbers(animations);
+	check(found.numbers[sim::Clip::Still] == 4, "a clip by its name, the first with it");
+	check(found.numbers[sim::Clip::Forward] == 11, "a blend by its name");
+	check(found.numbers[sim::Clip::Back] == 43, "not one that is only part of a blend");
+	check(found.numbers[sim::Clip::Help] == 0 && std::ranges::contains(found.missing, sim::Clip::Help) && found.missing.size() == sim::kClips - 3, "none of a name the disc lacks");
+	// The player of a disc without the clip of helping up goes on with what it played.
+	sim::ClipNumbers lacking = kFtb2;
+	lacking.numbers[static_cast<std::size_t>(sim::Clip::Help)] = 0;
+	sim::Player player;
+	player.acting = sim::Act::Heal;
+	check(Character::choose(player, {}, lacking).number == 0, "helping up, on a disc without its clip");
+	sim::ClipNumbers other = kFtb2;
+	other.numbers[static_cast<std::size_t>(sim::Clip::Still)] = 4;
+	player = {};
+	check(Character::choose(player, {}, other).number == 4, "the disc's number");
+}
+
 void testOver() {
 	sim::Player player;
-	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}); };
+	const auto over = [&](float right, float back) { return Character::chooseOver(player, {right, back}, kFtb2); };
 	check(over(0, -30) == 0, "nothing over going");
 	player.gun.reload = 1;
 	check(over(0, -30) == 135 && over(9, 0) == 135 && over(0, 0) == 0, "reloading while going");
-	check(Character::choose(player, {0, -30}).number == 12, "over what is played anyway");
+	check(Character::choose(player, {0, -30}, kFtb2).number == 12, "over what is played anyway");
 	player.second = true;
 	check(over(0, -30) == 140, "of the second weapon");
 	player.gun.reload = 0;
 	player.threw = 1;
 	check(over(0, -30) == 143, "throwing");
 	player.threw = 0;
-	check(Character::choose(player, {0, 0}).number == 5, "standing still, as the game settles after a rise or a walk");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 5, "standing still, as the game settles after a rise or a walk");
 	bool begun = false;
-	check(Character::first(Character::choose(player, {0, 0}), begun).number == 4 && !begun, "but 4 as a mission begins");
-	check(Character::first(Character::choose(player, {0, -30}), begun).number == 12 && Character::first(Character::choose(player, {0, 0}), begun).number == 5, "until anything else is done");
+	check(Character::first(Character::choose(player, {0, 0}, kFtb2), begun, kFtb2).number == 4 && !begun, "but 4 as a mission begins");
+	check(Character::first(Character::choose(player, {0, -30}, kFtb2), begun, kFtb2).number == 12 && Character::first(Character::choose(player, {0, 0}, kFtb2), begun, kFtb2).number == 5, "until anything else is done");
 	player.gun.ready = 1;
-	check(Character::choose(player, {0, 0}).number == 7 && Character::choose(player, {0, -30}).number == 12, "with the weapon up after a shot");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 7 && Character::choose(player, {0, -30}, kFtb2).number == 12, "with the weapon up after a shot");
 	player.stance = sim::Stance::Crouching;
-	check(Character::choose(player, {0, 0}).number == 221, "crouching");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 221, "crouching");
 	player.stance = sim::Stance::Prone;
-	check(Character::choose(player, {0, 0}).number == 82, "lying");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 82, "lying");
 	player.stance = sim::Stance::Standing;
 	player.gun.ready = 0;
 	player.threw = 1;
 	player.hands = sim::Hands::Launcher;
-	check(Character::choose(player, {0, 0}).number != 175 && Character::choose(player, {0, 0}).number != 176, "standing with a launcher is the rifle's");
+	check(Character::choose(player, {0, 0}, kFtb2).number != 175 && Character::choose(player, {0, 0}, kFtb2).number != 176, "standing with a launcher is the rifle's");
 	player.stance = sim::Stance::Crouching;
-	check(Character::choose(player, {0, 0}).number == 175 && Character::choose(player, {0, -30}).number != 175, "a launcher held crouching, still");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 175 && Character::choose(player, {0, -30}, kFtb2).number != 175, "a launcher held crouching, still");
 	player.stance = sim::Stance::Prone;
-	check(Character::choose(player, {0, 0}).number == 176, "and lying");
+	check(Character::choose(player, {0, 0}, kFtb2).number == 176, "and lying");
 	player.stance = sim::Stance::Standing;
 	player.hands = sim::Hands::First;
 	player.flinch = 125;
-	check(over(0, -30) == 0 && Character::choose(player, {0, -30}).number == 125, "knocked down");
+	check(over(0, -30) == 0 && Character::choose(player, {0, -30}, kFtb2).number == 125, "knocked down");
 	player.flinch = 0;
 	player.threw = 0;
 	player.swap = 1;
@@ -179,10 +214,10 @@ void testOver() {
 
 void testChoose() {
 	sim::Player player;
-	const auto number = [&](float right, float back) { return Character::choose(player, {right, back}).number; };
+	const auto number = [&](float right, float back) { return Character::choose(player, {right, back}, kFtb2).number; };
 	check(number(0, 0) == 5 && number(0, -60) == 12 && number(0, 30) == 44 && number(60, 0) == 42 && number(-60, 0) == 40, "standing");
 	check(number(50, -20) == 42 && number(20, -50) == 12 && number(36, 36) == 42, "both ways");
-	check(!Character::choose(player, {0, 30}).backwards, "backing is not a clip backwards");
+	check(!Character::choose(player, {0, 30}, kFtb2).backwards, "backing is not a clip backwards");
 	player.acting = sim::Act::Strike;
 	check(number(0, 0) == 223 && number(0, -30) == 223, "a blow, whatever else");
 	player.acting = sim::Act::Stab;
@@ -196,11 +231,11 @@ void testChoose() {
 	check(number(0, 0) == 9 && number(0, -60) == 34 && number(0, 30) == 38 && number(60, 0) == 37 && number(-60, 0) == 36, "crouching");
 	player.stance = sim::Stance::Prone;
 	check(number(0, 0) == 81 && number(0, -60) == 83 && number(0, 30) == 83 && number(5, 0) == 84 && number(-5, 0) == 85, "prone");
-	check(Character::choose(player, {0, 9}).backwards && !Character::choose(player, {0, -9}).backwards && !Character::choose(player, {5, 0}).backwards, "crawling back is backwards");
+	check(Character::choose(player, {0, 9}, kFtb2).backwards && !Character::choose(player, {0, -9}, kFtb2).backwards && !Character::choose(player, {5, 0}, kFtb2).backwards, "crawling back is backwards");
 	for (const auto &[stance, change, backwards] : {std::tuple{sim::Stance::Standing, 73u, false}, std::tuple{sim::Stance::Crouching, 74u, false}, std::tuple{sim::Stance::Prone, 79u, true}}) {
 		player.stance = stance;
 		player.change = 0.1f;
-		check(Character::choose(player, {}) == Character::Choice{change, backwards, 0}, "a change of stance");
+		check(Character::choose(player, {}, kFtb2) == Character::Choice{change, backwards, 0}, "a change of stance");
 	}
 	player = {};
 	player.health = 0;
@@ -222,9 +257,9 @@ void testChoose() {
 	check(all([&] { player.threw = 1; player.swap = 1; }) == std::vector<std::uint32_t>{142, 157, 158}, "throwing");
 	check(all([&] { player.swap = 1; }) == std::vector<std::uint32_t>{5, 191, 81}, "changing weapons");
 	player = {};
-	const float ahead = Character::choose(player, {0, -60}).fade;
+	const float ahead = Character::choose(player, {0, -60}, kFtb2).fade;
 	player.velocity = {0, 20};
-	check(Character::choose(player, {0, -60}).fade == convert::kFadeBack && ahead == convert::kFade && Character::choose(player, {0, 30}).fade == convert::kFadeBack, "fades");
+	check(Character::choose(player, {0, -60}, kFtb2).fade == convert::kFadeBack && ahead == convert::kFade && Character::choose(player, {0, 30}, kFtb2).fade == convert::kFadeBack, "fades");
 }
 
 // Three vertices of two bones, whose weights add up to 128, 127 and 120.
@@ -652,6 +687,7 @@ int main() {
 	testScenes();
 	testPeople();
 	testWorn();
+	testClipNumbers();
 	testOver();
 	testOffer();
 	testSidekick();

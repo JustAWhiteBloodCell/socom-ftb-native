@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""usage: check_animations.py DIRECTORY
+"""usage: check_animations.py DIRECTORY [FTB1_DIRECTORY]
 
-Check every claim marked confirmed and static in docs/re/animations.md on all BONE entries of FTB2.
+Check every claim marked confirmed and static in docs/re/animations.md on all BONE entries of a disc. With FTB2's
+directory and then FTB1's, also how FTB1 numbers its clips against FTB2.
 """
 import collections
 import math
 import pathlib
+import re
 import struct
 import sys
 
@@ -63,6 +65,41 @@ def check_blends(entry, claim, totals):
     return listed
 
 
+def engine_names():
+    """The hashes of the names of the clips the engine plays, from src/sim/clips.h."""
+    text = (pathlib.Path(__file__).resolve().parents[2] / "src" / "sim" / "clips.h").read_text()
+    table = re.search(r"kClipNames\{(.*?)\};", text, re.S).group(1)
+    return [int(h, 16) for h in re.findall(r"0x([0-9A-Fa-f]{8})", table)]
+
+
+def numbering(directory):
+    """For each BONE entry of the disc in order, the number of each name in its list of clips (not clips of blends)."""
+    out = []
+    for path in sorted(pathlib.Path(directory).rglob("*")):
+        if path.suffix.lower() == ".zdb":
+            for entry in raw(path.read_bytes(), b"BONE"):
+                out.append({w[9]: w[22] & 0x3FF for _, w, _ in clips(entry)})
+    return out
+
+
+def check_names(directory, other, claim, totals):
+    here = numbering(directory)
+    for name in engine_names():
+        claim(len({e[name] for e in here if name in e}) <= 1, "a name the engine plays has one number on the disc")
+        if not any(name in e for e in here):
+            totals[f"names the engine plays that the disc lacks: {name:08X}"] += 1
+    if other is None:
+        return
+    there = numbering(other)
+    claim(len(here) == len(there), "both discs have as many BONE entries")
+    for k, (mine, theirs) in enumerate(zip(here, there)):
+        shared = sorted((n, theirs[name]) for name, n in mine.items() if name in theirs)
+        claim(all(a[1] < b[1] for a, b in zip(shared, shared[1:])), "in an entry, the names both discs have come in the same order")
+        totals[f"entry {k}: clips of FTB2's own {len(set(mine) - set(theirs))}, of FTB1's own {len(set(theirs) - set(mine))}"] += 1
+        for n, m in shared:
+            totals[f"FTB1's number of a name less FTB2's: {m - n}"] += 1
+
+
 def main():
     seen, bad, totals = collections.Counter(), collections.Counter(), collections.Counter()
 
@@ -102,6 +139,7 @@ def main():
                     claim(all(abs(math.hypot(*values[i:i + 4]) - 32767) < 4 for i in range(0, high, 4)), "rotations have length 32767")
                     totals["tracks"] += 1
                     totals["tracks with many positions"] += low > 3
+    check_names(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, claim, totals)
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")
     for what, n in totals.items():

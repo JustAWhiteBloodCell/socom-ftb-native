@@ -154,16 +154,21 @@ In the engine so: the player is put where the one stabbed is and faces as they d
 
 ## Fireteam Bravo 1's clips
 
-Static: every clip of the four BONE entries of both discs, read with the checker's helpers and matched by the hash of
-the name at 24 (a script, not kept). The people's clips are in `AUX_GZAN.ZDB`'s first entry on both discs.
+Static: every clip of the four BONE entries of both discs, matched by the hash of the name at 24:
+`tools/re/check_animations.py FTB2_DIRECTORY FTB1_DIRECTORY`. Numbers count within an entry. The people's clips are
+in `AUX_GZAN.ZDB`'s first entry on both discs.
 
 | Finding | Confidence |
 |---|---|
-| FTB1's people's entry has 246 clips and FTB2's 239; 230 names are in both | confirmed, static |
-| FTB1 numbers its clips as FTB2 does, without FTB2's own: FTB2's 2, 141, 208, 209, 210, 323, 324, 409 and 410 are not in FTB1. An FTB2 number less the count of these below it is FTB1's number of the same name: 1 for 3 to 140, 2 to 207, 5 to 322, 9 to 408, 14 above | confirmed, static, every shared name |
-| So FTB2's numbers name other clips on FTB1: FTB2's standing still 5 is FTB1's 4, walking 12 is 11, crouching still 9 is 8, the blow 223 is 218, the stab 222 is 217, the one stabbed 266 is 261, the falls 367 to 399 are 353 to 385 | confirmed, static |
-| Of the numbers the engine plays, FTB1 has no clip of the name of 323 (getting up after a stab) or 410 (helping a teammate up) | confirmed, static |
+| FTB1's people's entry has 246 clips and FTB2's 239; 230 names are in both. FTB2's own there are 2, 141, 208, 209, 210, 323, 324, 409 and 410; FTB1 has 16 of its own. The third entry has 8 of FTB2's own and 1 of FTB1's; the other two are alike | confirmed, checker |
+| In each entry, the names both discs have come in the same order; FTB1's number of a name is FTB2's less 0 to 14 (1, 2, 5, 6, 9 or 14 in all but one) | confirmed, checker |
+| So FTB2's numbers name other clips on FTB1: FTB2's standing still 5 is FTB1's 4, walking 12 is 11, crouching still 9 is 8, the blow 223 is 218, the stab 222 is 217, the one stabbed 266 is 261, the falls 367 to 399 are 353 to 385 | confirmed, checker |
+| Every name the engine plays (`kClipNames`, `src/sim/clips.h`) has one number on each disc, but FTB1 has no clip of the name of FTB2's 323 (getting up, helped) or 410 (helping a teammate up) | confirmed, checker |
 | A clip of the same name is the same motion: same frames and length in nearly all; of those the engine plays, 371 (13 frames against 11) and 266 (30 frames, 3.0 s against 27, 3.5 s) differ | likely: names match, tracks not compared |
+
+The engine knows the player's clips by name and asks the disc for their numbers (`apps::clipNumbers`). A clip the disc
+lacks has the number 0, which plays nothing new: on FTB1 the player keeps the clip before while helping a teammate up.
+The simulation's clips are not yet so ([open-items.md](../open-items.md) O43).
 
 FTB1's crouched-still eye settles at one of three heights by how long the walk before it was
 ([gameplay-camera.md](gameplay-camera.md)). FTB1 keeps no live clip slots where FTB2 has them: over all of RAM, no word

@@ -2,30 +2,36 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
+#include "clip_numbers.h"
 #include "sim/rules.h"
 
 namespace socom::apps {
 
 namespace {
 
-struct Numbers {
-	std::uint32_t still, forward, back, right, left;
+using sim::Clip;
+
+struct Ways {
+	Clip still, forward, back, right, left;
 };
-// Standing still is 5 once the player has done anything; a mission begins with kFirstStill until then.
-constexpr std::uint32_t kFirstStill = 4;
-constexpr std::array<Numbers, 3> kNumbers{{{5, 12, 44, 42, 40}, {9, 34, 38, 37, 36}, {81, 83, 83, 84, 85}}};  // by stance
+// Standing still is Still once the player has done anything; a mission begins with FirstStill until then.
+constexpr std::array<Ways, 3> kWays{{{Clip::Still, Clip::Forward, Clip::Back, Clip::Right, Clip::Left},
+	{Clip::CrouchedStill, Clip::CrouchedForward, Clip::CrouchedBack, Clip::CrouchedRight, Clip::CrouchedLeft},
+	{Clip::ProneStill, Clip::ProneGoes, Clip::ProneGoes, Clip::ProneRight, Clip::ProneLeft}}};  // by stance
 // Still, while the weapon is up after it was used. docs/re/animations.md
-constexpr std::array<std::uint32_t, 3> kRaised{7, 221, 82};
+constexpr std::array<Clip, 3> kRaised{Clip::Raised, Clip::CrouchedRaised, Clip::ProneRaised};
 // From a stance to the next one. Getting up is a clip backwards.
-constexpr std::array<std::uint32_t, 3> kChanges{73, 74, 79};
+constexpr std::array<Clip, 3> kChanges{Clip::FromStanding, Clip::FromCrouching, Clip::FromProne};
 
 // What is done standing still, by stance. Those of the second weapon are the shotgun's. Of changing weapons only the one crouching was seen.
-constexpr std::array<std::uint32_t, 3> kReloads{129, 128, 136}, kReloadsSecond{137, 138, 139}, kThrows{142, 157, 158}, kSwaps{0, 191, 0};
-
-constexpr std::uint32_t kBlow = 223, kStab = 222, kHelp = 410;
+constexpr std::array<Clip, 3> kReloads{Clip::Reload, Clip::CrouchedReload, Clip::ProneReload};
+constexpr std::array<Clip, 3> kReloadsSecond{Clip::ReloadSecond, Clip::CrouchedReloadSecond, Clip::ProneReloadSecond};
+constexpr std::array<Clip, 3> kThrows{Clip::Throw, Clip::CrouchedThrow, Clip::ProneThrow};
+constexpr std::array<std::optional<Clip>, 3> kSwaps{std::nullopt, Clip::CrouchedSwap, std::nullopt};
 // docs/re/animations.md: with a launcher in the hands, crouching, and going down to lie (held at its end). Standing was not seen.
-constexpr std::array<std::uint32_t, 3> kLaunchers{0, 175, 176};
+constexpr std::array<std::optional<Clip>, 3> kLaunchers{std::nullopt, Clip::CrouchedLauncher, Clip::ProneLauncher};
 
 }  // namespace
 
@@ -56,7 +62,8 @@ convert::Matrix pointed(const sim::Thrown &one) {
 	return {x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1};
 }
 
-Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only) : library_(&library), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
+Character::Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only)
+	: library_(&library), numbers_(clipNumbers(library.animations()).numbers), asset_(std::move(asset)), motions_(asset_.pieces.size()), only_(only) {
 	// A weapon points along x. What is on its barrel is a piece of its own, moved to its place.
 	float farthest = 0;
 	for (std::size_t i = 0; i < asset_.pieces.size(); ++i) {
@@ -77,16 +84,16 @@ Character::Character(assets::Library &library, assets::Asset asset, std::optiona
 	}
 }
 
-std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<float, 2> &aim) {
+std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n) {
 	if (player.health <= 0 || player.flinch != 0 || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
 		return 0;
 	}
-	return player.gun.reload > 0 ? (player.second ? 140 : 135) : player.threw > 0 ? 143 : player.swap > 0 ? 170 : 0;
+	return player.gun.reload > 0 ? n[player.second ? Clip::ReloadSecondOver : Clip::ReloadOver] : player.threw > 0 ? n[Clip::ThrowOver] : player.swap > 0 ? n[Clip::SwapOver] : 0;
 }
 
-Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim) {
+Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n) {
 	if (player.health <= 0) {
-		return {player.death != 0 ? player.death : kNumbers[static_cast<std::size_t>(sim::Stance::Prone)].still, false, 0};
+		return {player.death != 0 ? player.death : n[Clip::ProneStill], false, 0};
 	}
 	if (player.flinch != 0) {
 		return {player.flinch, false, 0};
@@ -94,54 +101,55 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	const auto stance = static_cast<std::size_t>(player.stance);
 	const bool prone = player.stance == sim::Stance::Prone;
 	if (player.change > 0) {
-		return {kChanges[stance], prone, 0};
+		return {n[kChanges[stance]], prone, 0};
 	}
 	// docs/re/animations.md: beside someone armed.
 	if (player.acting == sim::Act::Strike || player.acting == sim::Act::Stab || player.acting == sim::Act::Heal) {
-		return {player.acting == sim::Act::Strike ? kBlow : player.acting == sim::Act::Stab ? kStab : kHelp, false, 0};
+		return {n[player.acting == sim::Act::Strike ? Clip::Blow : player.acting == sim::Act::Stab ? Clip::Stab : Clip::Help], false, 0};
 	}
 	// docs/re/weapons.md: laying a Claymore kneels. Which clip the game plays is not known, so it is the crouched still one.
 	if (player.acting == sim::Act::Mine) {
-		return {kNumbers[static_cast<std::size_t>(sim::Stance::Crouching)].still, false, 0};
+		return {n[Clip::CrouchedStill], false, 0};
 	}
-	const Numbers &numbers = kNumbers[stance];
-	if (aim[0] == 0 && aim[1] == 0 && player.hands == sim::Hands::Launcher && kLaunchers[stance] != 0) {
-		return {kLaunchers[stance], false, 0};
+	const Ways &ways = kWays[stance];
+	if (aim[0] == 0 && aim[1] == 0 && player.hands == sim::Hands::Launcher && kLaunchers[stance]) {
+		return {n[*kLaunchers[stance]], false, 0};
 	}
 	if (aim[0] == 0 && aim[1] == 0) {
 		if (player.gun.reload > 0) {
-			return {(player.second ? kReloadsSecond : kReloads)[stance], false, 0};
+			return {n[(player.second ? kReloadsSecond : kReloads)[stance]], false, 0};
 		}
 		if (player.threw > 0) {
-			return {kThrows[stance], false, 0};
+			return {n[kThrows[stance]], false, 0};
 		}
-		if (player.swap > 0 && kSwaps[stance] != 0) {
-			return {kSwaps[stance], false, 0};
+		if (player.swap > 0 && kSwaps[stance]) {
+			return {n[*kSwaps[stance]], false, 0};
 		}
 		if (player.gun.ready > 0 && (player.hands == sim::Hands::First || player.hands == sim::Hands::Second)) {
-			return {kRaised[stance], false, 0};
+			return {n[kRaised[stance]], false, 0};
 		}
-		return {numbers.still, false, 0};
+		return {n[ways.still], false, 0};
 	}
 	const bool aside = aim[1] > 0 && aim[0] != 0 && !prone ? !player.backing : std::abs(aim[0]) > std::abs(aim[1]);
 	const bool back = !aside && aim[1] > 0;
 	const float fade = prone ? convert::kFadeProne : back || player.velocity[1] > 1 ? convert::kFadeBack : convert::kFade;
-	return {aside ? (aim[0] > 0 ? numbers.right : numbers.left) : back ? numbers.back : numbers.forward, back && prone, fade};
+	return {n[aside ? (aim[0] > 0 ? ways.right : ways.left) : back ? ways.back : ways.forward], back && prone, fade};
 }
 
-Character::Choice Character::first(Choice choice, bool &begun) {
-	begun = begun || choice.number != kNumbers[static_cast<std::size_t>(sim::Stance::Standing)].still;
+Character::Choice Character::first(Choice choice, bool &begun, const sim::ClipNumbers &n) {
+	begun = begun || choice.number != n[Clip::Still];
 	if (!begun) {
-		choice.number = kFirstStill;
+		choice.number = n[Clip::FirstStill];
 	}
 	return choice;
 }
 
 void Character::step(const sim::Player &player, const std::array<float, 2> &aim, float seconds) {
 	const formats::Animations &animations = library_->animations();
-	const Choice choice = only_ ? Choice{*only_, false, 0} : first(choose(player, aim), begun_);
+	const Choice choice = only_ ? Choice{*only_, false, 0} : first(choose(player, aim, numbers_), begun_, numbers_);
 	if (!playing_ || playing_->number != choice.number || playing_->backwards != choice.backwards) {
-		const auto clip = library_->clipOf(choice.number), blend = library_->blendOf(choice.number);
+		// 0 is a clip the disc lacks: what is played goes on.
+		const auto clip = choice.number != 0 ? library_->clipOf(choice.number) : std::nullopt, blend = choice.number != 0 ? library_->blendOf(choice.number) : std::nullopt;
 		if (clip || blend) {
 			for (convert::Motion &motion : motions_) {
 				convert::play(animations, motion, {!clip, clip ? *clip : *blend, choice.backwards}, choice.fade);
@@ -150,7 +158,7 @@ void Character::step(const sim::Player &player, const std::array<float, 2> &aim,
 		playing_ = choice;
 	}
 	// Fades in and out as clips do. One that is begun before another is out takes its place.
-	const std::uint32_t wanted = only_ ? 0 : chooseOver(player, aim);
+	const std::uint32_t wanted = only_ ? 0 : chooseOver(player, aim, numbers_);
 	if (wanted != 0 && wanted != over_.number) {
 		if (const auto clip = library_->clipOf(wanted)) {
 			over_ = {wanted, *clip, 0, over_.share, false};

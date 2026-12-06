@@ -2,6 +2,7 @@
 
 #include "assets/library.h"
 #include "convert/motion.h"
+#include "sim/clips.h"
 #include "sim/simulation.h"
 
 namespace socom::apps {
@@ -16,19 +17,19 @@ namespace socom::apps {
 // Shows a player of the simulation as an animated character. Nothing in the simulation depends on it.
 class Character {
 public:
-	// Which clip or blend a player plays, by the numbers of FTB2's animations (docs/re/animations.md), and for a blend how long
-	// the change to it takes.
+	// Which clip or blend a player plays, by the disc's numbers of them (n, docs/re/animations.md), and for a blend how long
+	// the change to it takes. A clip the disc lacks is 0: nothing new is played.
 	struct Choice {
 		std::uint32_t number = 0;
 		bool backwards = false;
 		float fade = 0;
 		bool operator==(const Choice &) const = default;
 	};
-	[[nodiscard]] static Choice choose(const sim::Player &player, const std::array<float, 2> &aim);
+	[[nodiscard]] static Choice choose(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n);
 	// The clip of the upper body that is played over that, or 0: of who reloads, throws or changes weapons while they go.
 	// Before the player has done anything a mission's first clip of standing still is played: begun says whether they have.
-	[[nodiscard]] static Choice first(Choice choice, bool &begun);
-	[[nodiscard]] static std::uint32_t chooseOver(const sim::Player &player, const std::array<float, 2> &aim);
+	[[nodiscard]] static Choice first(Choice choice, bool &begun, const sim::ClipNumbers &n);
+	[[nodiscard]] static std::uint32_t chooseOver(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n);
 
 	// What the card poses an asset with: the matrices for its unposed vertices, and where all of it is moved to after them.
 	struct Posed {
@@ -63,6 +64,7 @@ public:
 
 private:
 	assets::Library *library_;
+	sim::ClipNumbers numbers_;  // of this disc
 	assets::Asset asset_;
 	std::vector<convert::Motion> motions_;  // of each piece
 	std::optional<std::uint32_t> only_;
