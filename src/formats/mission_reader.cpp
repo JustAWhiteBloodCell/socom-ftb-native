@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 
+#include "formats/bytes.h"
 #include "formats/names.h"
 #include "formats/zrdr.h"
 
@@ -50,7 +53,42 @@ std::expected<Mission::Objective, Error> objectiveOf(const Zrdr &tree, const Zrd
 	return out;
 }
 
+// Text of at most `length` bytes, ended by a zero or by the room.
+std::string textAt(std::span<const std::byte> bytes, std::size_t at, std::size_t length) {
+	std::string out;
+	for (std::size_t i = 0; i < length && bytes[at + i] != std::byte{0}; ++i) {
+		out.push_back(static_cast<char>(bytes[at + i]));
+	}
+	return out;
+}
+
 }  // namespace
+
+std::expected<std::vector<Mission::Named>, Error> NamedMsnv1bc::read(std::span<const std::byte> entry) const { return parseNamed(entry); }
+
+std::expected<std::vector<Mission::Named>, Error> NamedMsnv1a0::read(std::span<const std::byte> entry) const {
+	constexpr std::size_t kRecords = 0x14, kRecord = 0x1A0, kName = 32, kPlace = 16;
+	const auto bad = [](const std::string &what) { return Error{ErrorCode::Corrupt, "named characters: " + what}; };
+	if (entry.size() < kRecords) {
+		return std::unexpected(bad("shorter than their header"));
+	}
+	const std::size_t begin = le32(entry, 0), end = le32(entry, 4);
+	if (begin != kRecords || end < begin || end > entry.size() || (end - begin) % kRecord != 0) {
+		return std::unexpected(bad("records"));
+	}
+	std::vector<Mission::Named> out;
+	for (std::size_t at = begin; at < end; at += kRecord) {
+		Mission::Named one{nameHash(textAt(entry, at, kName)), le32(entry, at + 0x40), textAt(entry, at + 0x50, kPlace), {}, le32(entry, at + 0x6C), le32(entry, at + 0x154)};
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			one.position[axis] = std::bit_cast<float>(le32(entry, at + 0x60 + 4 * axis));
+			if (!(std::abs(one.position[axis]) < 1e6f)) {
+				return std::unexpected(bad("place of one"));
+			}
+		}
+		out.push_back(std::move(one));
+	}
+	return out;
+}
 
 std::expected<Mission, Error> MissionMsnd::read(std::span<const std::byte> entry) const { return parseMission(entry); }
 

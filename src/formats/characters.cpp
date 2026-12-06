@@ -69,6 +69,60 @@ node::Matrix placeOf(const std::array<float, 3> &position, const std::array<floa
 	return out;
 }
 
+namespace {
+
+// Where a game keeps the parts of a character that are read, from its start. docs/re/characters.md, docs/re/missions-ftb1.md
+struct TypeLayout {
+	std::size_t size, textures, items, worn, whole, armour, concealment;
+	std::optional<std::size_t> own;  // where it has its own place, if it is checked
+};
+constexpr TypeLayout kFtb2Type{kType, 0x2D8, 0x300, 0x32C, 0x40C, 0x424, 0x3B8, std::nullopt};
+constexpr TypeLayout kFtb1Type{0x3C0, 0x26C, 0x294, 0x2C0, 0x340, 0x358, 0x338, 0x3BC};
+
+std::expected<void, Error> readTypes(std::span<const std::byte> entry, const std::vector<std::size_t> &types, const TypeLayout &layout, Characters &out) {
+	std::size_t listed = 0;
+	for (const std::size_t at : types) {
+		if (!node::fits(entry, at, layout.size) || (layout.own && le32(entry, at + *layout.own) != at)) {
+			return std::unexpected(corrupt("record"));
+		}
+		const auto textures = readVector(entry, at + layout.textures), items = readVector(entry, at + layout.items), worn = readVector(entry, at + layout.worn);
+		if (!textures || !items || !worn || textures->size() % 2 != 0) {
+			return std::unexpected(corrupt("list of a character"));
+		}
+		// Hostile characters could share lists, and so ask for far more memory than the entry has.
+		listed += textures->size() + items->size() + worn->size();
+		if (listed > entry.size() / 4) {
+			return std::unexpected(corrupt("lists of characters"));
+		}
+		Characters::Type type{le32(entry, at), le32(entry, at + 4), {}, {}, *worn, {}, {}};
+		for (std::size_t i = 0; i < textures->size(); i += 2) {
+			type.textures.emplace_back(static_cast<std::uint32_t>((*textures)[i]), static_cast<std::uint32_t>((*textures)[i + 1]));
+		}
+		for (std::size_t i = 0; i < type.whole.size(); ++i) {
+			type.whole[i] = std::bit_cast<float>(le32(entry, at + layout.whole + 4 * i));
+			type.armour[i] = std::bit_cast<float>(le32(entry, at + layout.armour + 4 * i));
+			if (!(type.whole[i] >= 0 && type.whole[i] <= kMostPoints) || !(type.armour[i] >= 0 && type.armour[i] <= kMostPoints)) {
+				return std::unexpected(corrupt("health of a character"));
+			}
+		}
+		constexpr float kMostConcealment = 1000;
+		type.concealment = std::bit_cast<float>(le32(entry, at + layout.concealment));
+		if (!(type.concealment >= 0 && type.concealment <= kMostConcealment)) {
+			return std::unexpected(corrupt("concealment of a character"));
+		}
+		for (const std::size_t item : *items) {
+			type.items.push_back(static_cast<std::uint32_t>(item));
+		}
+		if (std::ranges::any_of(type.gear, [&](std::size_t i) { return i >= out.gear.size(); })) {
+			return std::unexpected(corrupt("gear that is not there"));
+		}
+		out.types.push_back(std::move(type));
+	}
+	return {};
+}
+
+}  // namespace
+
 std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entry) {
 	const auto types = readVector(entry, 0x24), gear = readVector(entry, 0x38);
 	if (!types || !gear) {
@@ -93,43 +147,36 @@ std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entr
 		}
 		out.mounts.push_back({le32(entry, at), le32(entry, at + 0xC), *place});
 	}
-	std::size_t listed = 0;
-	for (const std::size_t at : *types) {
-		if (!node::fits(entry, at, kType)) {
-			return std::unexpected(corrupt("record"));
+	if (auto done = readTypes(entry, *types, kFtb2Type, out); !done) {
+		return std::unexpected(done.error());
+	}
+	return out;
+}
+
+std::expected<Characters, Error> Characters4d4::read(std::span<const std::byte> entry) const { return parseCharacters(entry); }
+
+std::expected<Characters, Error> Characters3c0::read(std::span<const std::byte> entry) const {
+	constexpr std::size_t kOwnGear = 0x2C;
+	const auto types = readVector(entry, 0x18), gear = readVector(entry, 0x2C);
+	if (!types || !gear) {
+		return std::unexpected(!types ? types.error() : gear.error());
+	}
+	if (auto done = checkRecords(entry, *gear, kOwnGear, 0x28); !done) {
+		return std::unexpected(done.error());
+	}
+	// A piece of gear has its place on a bone in itself, where FTB2's names a mount: each is given a mount of its own, of its name.
+	Characters out;
+	for (const std::size_t at : *gear) {
+		const auto place = readPlace(entry, at + 0x10);
+		if (!place) {
+			return std::unexpected(place.error());
 		}
-		const auto textures = readVector(entry, at + 0x2D8), items = readVector(entry, at + 0x300), worn = readVector(entry, at + 0x32C);
-		if (!textures || !items || !worn || textures->size() % 2 != 0) {
-			return std::unexpected(corrupt("list of a character"));
-		}
-		// Hostile characters could share lists, and so ask for far more memory than the entry has.
-		listed += textures->size() + items->size() + worn->size();
-		if (listed > entry.size() / 4) {
-			return std::unexpected(corrupt("lists of characters"));
-		}
-		Characters::Type type{le32(entry, at), le32(entry, at + 4), {}, {}, *worn, {}, {}};
-		for (std::size_t i = 0; i < textures->size(); i += 2) {
-			type.textures.emplace_back(static_cast<std::uint32_t>((*textures)[i]), static_cast<std::uint32_t>((*textures)[i + 1]));
-		}
-		for (std::size_t i = 0; i < type.whole.size(); ++i) {
-			type.whole[i] = std::bit_cast<float>(le32(entry, at + 0x40C + 4 * i));
-			type.armour[i] = std::bit_cast<float>(le32(entry, at + 0x424 + 4 * i));
-			if (!(type.whole[i] >= 0 && type.whole[i] <= kMostPoints) || !(type.armour[i] >= 0 && type.armour[i] <= kMostPoints)) {
-				return std::unexpected(corrupt("health of a character"));
-			}
-		}
-		constexpr float kMostConcealment = 1000;
-		type.concealment = std::bit_cast<float>(le32(entry, at + 0x3B8));
-		if (!(type.concealment >= 0 && type.concealment <= kMostConcealment)) {
-			return std::unexpected(corrupt("concealment of a character"));
-		}
-		for (const std::size_t item : *items) {
-			type.items.push_back(static_cast<std::uint32_t>(item));
-		}
-		if (std::ranges::any_of(type.gear, [&](std::size_t i) { return i >= out.gear.size(); })) {
-			return std::unexpected(corrupt("gear that is not there"));
-		}
-		out.types.push_back(std::move(type));
+		const std::uint32_t name = le32(entry, at + 8);
+		out.gear.push_back({name, le32(entry, at + 0xC), name});
+		out.mounts.push_back({name, le32(entry, at + 4), *place});
+	}
+	if (auto done = readTypes(entry, *types, kFtb1Type, out); !done) {
+		return std::unexpected(done.error());
 	}
 	return out;
 }

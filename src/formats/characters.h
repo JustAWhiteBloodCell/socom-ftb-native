@@ -5,6 +5,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,31 @@ struct Characters {
 
 // Parses a CHAR entry.
 [[nodiscard]] std::expected<Characters, Error> parseCharacters(std::span<const std::byte> entry);
+
+// How a game keeps its characters (docs/design/games.md): FTB2 in a CHAR of each mission, records of 4D4 bytes; FTB1 in
+// one CHAR of GLOBAL.ZDB, records of 3C0 (docs/re/missions-ftb1.md). The profile hands over the reader of its game.
+class CharactersReader {
+public:
+	virtual ~CharactersReader() = default;
+	// Bytes that are not of this layout are an error that names it.
+	[[nodiscard]] virtual std::expected<Characters, Error> read(std::span<const std::byte> entry) const = 0;
+	// Such as "characters-4d4", for messages.
+	[[nodiscard]] virtual std::string_view layout() const = 0;
+};
+
+// FTB2's, as parseCharacters reads it.
+class Characters4d4 final : public CharactersReader {
+public:
+	[[nodiscard]] std::expected<Characters, Error> read(std::span<const std::byte> entry) const override;
+	[[nodiscard]] std::string_view layout() const override { return "characters-4d4"; }
+};
+
+// FTB1's: no swapped textures, and each piece of gear with its own place on a bone, which becomes a mount of its name.
+class Characters3c0 final : public CharactersReader {
+public:
+	[[nodiscard]] std::expected<Characters, Error> read(std::span<const std::byte> entry) const override;
+	[[nodiscard]] std::string_view layout() const override { return "characters-3c0"; }
+};
 
 struct Weapons {
 	// Where an attachment goes, by its place in attachments.

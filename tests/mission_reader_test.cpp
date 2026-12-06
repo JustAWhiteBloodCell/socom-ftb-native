@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -135,6 +137,71 @@ void testMsnd() {
 	check(!read && !parsed && read.error().message == parsed.error().message, "FTB2's is parseMission");
 }
 
+// FTB1's MSNv: records of 1A0 bytes after a head of 14, the player and the teammate first.
+Bytes makeNamed() {
+	constexpr std::size_t kRecord = 0x1A0;
+	Bytes out(0x14 + 2 * kRecord);
+	const auto put = [&](std::size_t at, std::uint32_t value) {
+		for (std::size_t i = 0; i < 4; ++i) {
+			out[at + i] = static_cast<std::byte>(value >> (8 * i));
+		}
+	};
+	const auto write = [&](std::size_t at, const std::string &text) {
+		for (std::size_t i = 0; i < text.size(); ++i) {
+			out[at + i] = static_cast<std::byte>(text[i]);
+		}
+	};
+	put(0, 0x14);
+	put(4, static_cast<std::uint32_t>(out.size()));
+	const std::array<std::string, 2> names{"lead", "second"}, places{"s_one", "s_two"};
+	for (std::size_t i = 0; i < 2; ++i) {
+		const std::size_t at = 0x14 + kRecord * i;
+		write(at, names[i]);
+		write(at + 0x20, "CALL SIGN");  // the callsign, which is not read
+		put(at + 0x40, 0x100 + static_cast<std::uint32_t>(i));
+		write(at + 0x50, places[i]);
+		put(at + 0x60, std::bit_cast<std::uint32_t>(10.0f * static_cast<float>(i + 1)));
+		put(at + 0x6C, 2);
+		put(at + 0x154, 0x80000006);
+	}
+	return out;
+}
+
+void testNamed() {
+	const NamedMsnv1a0 reader;
+	check(reader.team().player == 0 && reader.team().mate == 1 && reader.team().count == 2, "FTB1's team is the first two");
+	check(NamedMsnv1bc().team().mate == Mission::kMate && NamedMsnv1bc().team().count == Mission::kTeams, "FTB2's as it was");
+	const auto read = reader.read(makeNamed());
+	if (!read || read->size() != 2) {
+		check(false, "named: " + (read ? std::string("not two") : read.error().message));
+		return;
+	}
+	const auto &a = (*read)[0], &b = (*read)[1];
+	check(a.name == nameHash("lead") && a.type == 0x100 && a.place == "s_one" && a.position[0] == 10 && a.way == 2 && a.side == 0x80000006, "the first");
+	check(b.name == nameHash("second") && b.type == 0x101 && b.place == "s_two" && b.position[0] == 20, "the second");
+	const auto bad = [&](const std::string &what, const std::function<void(Bytes &)> &damage) {
+		Bytes bytes = makeNamed();
+		damage(bytes);
+		const auto result = reader.read(bytes);
+		check(!result && result.error().code == ErrorCode::Corrupt, "named, " + what);
+	};
+	bad("shorter than the head", [](Bytes &bytes) { bytes.resize(0x10); });
+	bad("a part of a record", [](Bytes &bytes) { bytes.resize(bytes.size() - 1); });
+	bad("records elsewhere", [](Bytes &bytes) { bytes[0] = std::byte{0x18}; });
+	bad("an end past the entry", [](Bytes &bytes) { bytes[5] = std::byte{0x40}; });
+	bad("no number for a place", [](Bytes &bytes) {
+		for (std::size_t i = 0; i < 4; ++i) {
+			bytes[0x14 + 0x60 + i] = std::byte{0xFF};
+		}
+	});
+	const auto none = reader.read([] {
+		Bytes empty(0x14);
+		empty[0] = empty[4] = std::byte{0x14};
+		return empty;
+	}());
+	check(none && none->empty(), "named, none");
+}
+
 void testHostile() {
 	const MissionObjectives reader;
 	const auto reject = [&](const std::string &what, const Bytes &bytes) {
@@ -162,6 +229,7 @@ void testHostile() {
 int main() {
 	testRead();
 	testMsnd();
+	testNamed();
 	testHostile();
 	if (failures != 0) {
 		std::fprintf(stderr, "%d failed\n", failures);

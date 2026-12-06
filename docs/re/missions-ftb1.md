@@ -2,7 +2,7 @@
 
 Where the first game keeps what [gameplay-missions.md](gameplay-missions.md) finds in FTB2's MSNd: FTB1 has no MSNd. Its survey is
 [ftb1.md](ftb1.md). Evidence: the disc extracted with `tools/re/extract.sh IMAGE ftb1`, its ZRDR trees read with the parser of
-`tools/re/check_gameplay_zrdr.py`, and counts over every file (one-off scripts, not kept). Static only; nothing of FTB1 was run in PPSSPP.
+`tools/re/check_gameplay_zrdr.py`, and counts over every file (one-off scripts, not kept). Static, but where the player begins, which was seen in PPSSPP.
 No text of the game is quoted here.
 
 ## Files of a mission
@@ -79,7 +79,7 @@ entries, whose layout is not FTB2's (0 of 61).
 
 ## Weapons and characters
 
-FTB2 has a CHAR entry in each mission's files (137); FTB1 has one, in GLOBAL.ZDB, of 278,198 bytes, which was not looked at further. Both keep
+FTB2 has a CHAR entry in each mission's files (137); FTB1 has one, in GLOBAL.ZDB, of 278,198 bytes (below). Both keep
 their weapons in one WEAP entry of GLOBAL.ZDB ([weapons.md](weapons.md)), with the list of weapons at 64 and of attachments at 94 (27 and 13 in
 FTB1, 53 and 19 in FTB2), but a record is laid out otherwise:
 
@@ -116,20 +116,63 @@ Between 8 and 50 the words do not lie where FTB2's do; some of FTB1's look like 
 
 FTB1's MSNv (named `vehicles.rdr`, one in each mission's file) has FTB2's head, the records from 14 to the end at word 4 ([ui-hud.md](ui-hud.md)),
 but records of 1A0 bytes, not 1BC: all 153 entries are whole numbers of them, 2,060 records (static). A record has its name at 0 and then,
-where FTB2 has 8 bytes, the callsign as text, 32 bytes at 20; so what follows is 18 bytes further on than in FTB2:
+where FTB2 has 8 bytes, the callsign as text, 32 bytes at 20:
 
 | FTB1 | FTB2 | What | Confidence |
 |---|---|---|---|
 | 0 | 0 | Name, 32 bytes | static |
 | 20, 32 bytes | (a hash at 20) | The callsign, as text | static, 2,060 of 2,060 |
+| 40 | 24 | The type of character: the name of one of GLOBAL.ZDB's characters | static: 570 of the 570 records of the campaign's files |
 | 48, 4C | 30, 34 | 1 and 1 in the first records of a mission | static, examples |
-| 50, 16 bytes | 38 | Name of a place, or none | static, 2,060 |
-| 60 to 68 | 48 to 50 | A position | static: floats in range in 2,060 |
-| 6C | 54 | The way they look, 0 to 7 | static, 2,060 |
+| 50, 16 bytes | 38 | Name of a place of the mission's AIMm, or none | static, 2,060; the places below |
+| 60 to 68 | 48 to 50 | A position, 0 for those with a place | static: floats in range in 2,060 |
+| 6C | 54 | The way they look, 0 to 7, eighths of a turn from -z to the right as FTB2's | likely: in the first mission 2 for both, and both faced +x |
 | 154 | 13C | Whose side they are on: 40000020 in 1,280, 80000006 in 235, others | likely, by the values, which are FTB2's kind |
 | 160 on | 148 on | The same floats (0.8, 0.6, 1, 400, 60, 70) in the first two records of a mission of each | static, examples |
 
 FTB1's record is 1C bytes shorter in all, so it lacks 34 bytes after these; where was not looked at.
+
+**The team is the first two records**: `player` at the place `s_able1` and `able2` (LONESTAR) at `s_able2`, in all 14 campaign missions
+(static). FTB2 has four records for the two teams, its teammate the third. The engine reads these records with `formats::NamedMsnv1a0`,
+whose `team()` says so (`src/formats/mission_reader.*`).
+
+## Where the player begins
+
+The mission's AIMm has FTB2's layout of maps and places ([gameplay-missions.md](gameplay-missions.md)): FTB2's reading of its places gives,
+in each of the 14 campaign missions, places `s_able1` and `s_able2` 10 to 70 apart (static). In the first mission (CHILE_VILLAGE, P331) they are
+at (1985, -70.7, 2435) and (1985, -70.4, 2455). At the start of that mission, before anything moved (`.harness/states/ftb1-m1.ppst`, the first
+hint on screen), the game had a node at (1984.99, -70.52, 2435.0) and another at (1984.99, -70.28, 2455.0), each turned to face +x, the
+teammate's bones around the second, and the camera 18 behind and 13 over the first; walked forward with the stick, the player went +x
+(confirmed for this mission, one run, `.harness/gp/ftb1pos*.py`, not kept). The heights are the ground's, not the place's. No script places
+`player` with FTB2's commands 15 and 16, and no word of the mission's files holds those coordinates: the place is the start (likely for the
+other 13 missions, by their records). So the player begins at the place their MSNv record names, as FTB2's named people do.
+
+## Characters: CHAR
+
+FTB1 has one CHAR, in GLOBAL.ZDB, for the whole game ([characters.md](characters.md); FTB2 has one in each mission's files). Its head is
+shorter: characters at 18 (FTB2 24), gear at 2C (FTB2 38), and at 40 and 44 the tail and its size, to the entry's end; there is no third
+vector and no mounts. It has 252 characters of 3C0 bytes (FTB2's are 4D4), each with its own place at 3BC, and 4 pieces of gear of 2C bytes
+(FTB2's are 24). The engine reads it with `formats::Characters3c0` (all 252 and the 4 read, a scratch program over the entry).
+
+A character's vectors are FTB2's, 6C earlier, without FTB2's last (340, empty in all of FTB2's):
+
+| FTB1 | FTB2 | What | Confidence |
+|---|---|---|---|
+| 0 | 0 | Name | static, 251 different |
+| 4 | 4 | Model: an object of the mission's VCOMMON file | static: of the first mission's file, 41 characters |
+| 258 | 2C4 | Vector of a hash and 150.0 in 122, empty in 130 (FTB2's is empty in all) | static; meaning unknown |
+| 26C | 2D8 | Vector of textures in pairs: empty in all | static |
+| 280 | 2EC | Vector of one name | static, 252 |
+| 294 | 300 | Weapons and attachments: 640 of 1,476 are names of the WEAP's lists, 440 the hash of `test` | static |
+| 2C0 | 32C | Numbers of gear, 0 or one | static |
+| 338 | 3B8 | Its own part of concealment: 0.5 in 186, 0.7, 0.8 and 0.9 in the rest | likely, by FTB2's place less the 80 the missing vector takes |
+| 340, 6 floats | 40C | Points of the body, as FTB2's | static: the 5 characters of both games' names have FTB2's numbers |
+| 358, 6 floats | 424 | Armour, as FTB2's | static, by the place: 18 after the points, as in FTB2 |
+| 370, 6 floats | | The points again, the same in all 252 | static |
+
+A piece of gear has its place on a bone in itself, where FTB2's names a mount: at 4 the hash of a bone (two of them are bones of the
+animations), at 8 a name, at C its model (the one that was found is an object of GLOBAL.ZDB), at 10 a position and three angles, at 28 its own
+place (static, 4 of 4; name and model likely). The engine gives each a mount of its own name.
 
 ## The level's MISN
 
@@ -137,14 +180,7 @@ FTB1's MISN entries (152, 795 to 2,683 bytes) have another head than FTB2's: wor
 ([characters.md](characters.md)), and no offset of the head leads to a number between 0.35 and 0.7 (static, all). FTB2's float 10 at 58 is at 48
 in FTB1. Whether FTB1's levels have a concealment of their own was not found.
 
-## Characters: CHAR
-
-FTB1 has one CHAR, in GLOBAL.ZDB, for the whole game ([characters.md](characters.md); FTB2 has one in each mission's files). Its head has FTB2's
-vectors, each ending in its own offset, but C bytes earlier: characters at 18 (FTB2 24), gear at 2C (FTB2 38). It has 252 characters of 3C0 bytes,
-one after another (251 of 251; FTB2's are 4D4), each beginning with a hash, and 4 records of gear of 2C bytes (FTB2's are 24). Their fields were not
-mapped (static).
-
 ## Not looked at
 
-The fields of FTB1's characters and the rest of its MISN, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
-ACTN entries, and the 88 UI__ entries, which [ftb1.md](ftb1.md) has.
+The rest of FTB1's characters (between 8 and 258, and after 388) and of its MISN, whether `valves` gives variables their first values as FTB2's
+VALV entries do, the rest of the AIMm and the ACTN entries, and the 88 UI__ entries, which [ftb1.md](ftb1.md) has.
