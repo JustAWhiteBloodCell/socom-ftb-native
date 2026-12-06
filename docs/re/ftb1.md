@@ -133,16 +133,49 @@ the main menu, campaign, mission select, instant action and options.
 | A ZANM's header word 4 is 14 plus 4 for each extra word after word 4: 14, 18, 1C, 20, 28 or 30 on the disc. With the rest of the header read after those words, every one of the disc's 242 ZANM entries reads with FTB2's layout ([gameplay-script.md](gameplay-script.md)): symbols, animations, blocks, commands | static, 242 of 242 |
 | In the scenes of `RUN/UI` the extra words are places of **modules**: each a header of FTB2's shape from its word 5 on, its word 6 the hash of a dialog's name, with its own symbols and scripts. `UISP`'s are `UI` (34 scripts: sounds, popups, the network), `dlgMenu.rdr` (167: main menu, campaign, mission select), `dlgIntroScreen.rdr` (6, the title), `dlgInstantAction.rdr` (128), `dlgUIMovie.rdr` (6), `dlgMissionMenu.rdr` (126), `dlgUI_Options.rdr` (52); the entry's own header has 6 more | static, one entry; the names are CRC-32 of strings in the UI__ entry |
 | The UI__ entry holds a record of 2D0 bytes for each button: its node (`Spawn1`), its name (`BC_Button1`), its words, and two slots of a script hash each. Over the whole entry, 543 words are the hash of a script of the ZANM's modules and 286 that of another of their symbols | static, one entry |
-| Of a button's two scripts one sets a valve to a number and calls a script that writes the help line (`CAPTION`) for that number ("DEPLOY TO INSTANT ACTION MISSION" for 3, ...): the script of being highlighted. The other plays `.NAV_FORWARD` and does what the button says: the script of being pressed. Which slot is which differs between buttons (first and second for Instant Action and Campaign, the other way for Infrastructure and Ad Hoc), with the words before them (1, then 1 2 0; or 0, then 1 9 1), which are not understood | likely, from what the scripts do; 4 buttons read |
-| A dialog changes by command 44 (asking the program by name, as on FTB2) `SwitchMenu` with the next dialog's name: the title's script goes to `dlgMenu.rdr`, Instant Action to `dlgInstantAction.rdr` (unless no campaign mission was played: a popup says so), Infrastructure to `dlgNetAuthenticate.rdr` | static, three scripts |
-| Within a dialog, a page changes without `SwitchMenu`: Campaign's press sets `vMenuIdx` to 4, shows and hides the dialog's objects with command 14 (FTB2's OBJECT_ACTIVE_STATE), writes the caption "CAMPAIGN MENU" and calls `StartTitleTheme` | static, one script |
-| Mission select: the buttons `SP_Mission0` to `13` each have a highlight script setting one valve to its index; the press script, shared by all, asks `SetMission` with one of 14 symbols chosen by that valve, then calls further scripts (not read). The 14 names are not among the strings tried | static; the names unknown |
-| Command 5B is FTB1's VALVE (FTB2's 63): a symbol, a value, and 20B to set it; inside an IF, 5B with 202 compares a valve with a value (equal). Command 21 plays a sound named by a symbol (`.NAV_FORWARD`) | likely, from their use in these scripts |
+| Of a button's two scripts one sets a valve to a number and calls a script that writes the help line (`CAPTION`) for that number ("DEPLOY TO INSTANT ACTION MISSION" for 3, ...): the script of being highlighted. The other plays `.NAV_FORWARD` and does what the button says: the script of being pressed. The word before each hash says which: 1 highlighted, 0 pressed. Over the entry 181 script hashes have a 1 before them, 361 a 0, one another value. What the words before the second slot (1 2, or 1 9) mean is not known | confirmed live (below) for 6 highlight and 4 press scripts, 10 of 10 |
+| A dialog changes by command 44 (asking the program by name, as on FTB2) `SwitchMenu` with the next dialog's name: the title's script goes to `dlgMenu.rdr`, Instant Action to `dlgInstantAction.rdr` (unless no campaign mission was played: a popup says so), Infrastructure to `dlgNetAuthenticate.rdr` | static, three scripts; seen running live for `dlgUiMovie.rdr` (below) |
+| Within a dialog, a page changes without `SwitchMenu`: Campaign's press sets `vMenuIdx` to 4, shows and hides the dialog's objects with command 14 (FTB2's OBJECT_ACTIVE_STATE), writes the caption "CAMPAIGN MENU" and calls `StartTitleTheme` | confirmed live: each of these commands ran, in this order, when Campaign was pressed |
+| Mission select: the buttons `SP_Mission0` to `13` each have a highlight script setting one valve to its index; the press script, shared by all, asks `SetMission` with one of 14 symbols chosen by that valve, then calls further scripts (not read). The 14 symbols are keys of the mission list, below | static; the press was not seen live, as mission select is locked on a new profile |
+| The game's command table, in RAM at 09AA6D00 in a state of the main menu, has 161 rows of 5 words as FTB2's: the CRC-32 of the name, the number, three routines. By its names 5B is `VALVE` (FTB2's 63), 21 `SOUND`, 44 `ui::UI_COMMAND`, 14 `OBJECT_ACTIVE_STATE`, 32 `CALL_ANIMATION`, 4 to 7 `IF` to `ENDIF`. 5B with 20B sets a valve to a value; inside an IF, with 202 it compares a valve with a value | names confirmed live (the table read from RAM, matched by CRC-32); the meanings of 20B and 202 likely, from their use |
 | The scripts' and the objects' own names are mostly not on the disc as strings: of the 1,690 symbols of `UISP`'s modules 363 were named (99 of `UI`'s 105, 4 of `dlgIntroScreen`'s 46) | static |
 
-So FTB1's front end is a scene with a script module for each dialog; buttons are records of the UI__ entry that name their scripts, and the scripts
-switch dialogs and missions by asking the program by name, as FTB2's movies do. Not looked at: how the program finds the highlighted button and its
-moves (the d-pad), what the extra words of the UI__ records mean, the title's moving picture, and anything live.
+### Live
+
+Evidence: PPSSPP from the disc, a profile made with the screen keyboard, then states of the main menu and of the campaign page (`.harness/fedrive.py`);
+`.harness/fetrace.py` stops at the run routine of every command of the game's table and logs the command's address, which `.harness/fean.py` places
+in `UISP`'s ZANM (loaded whole at 094C1C90 in that state). Every command logged at an address inside the entry fell inside the code of one of its scripts.
+
+| Finding | Confidence |
+|---|---|
+| While nothing is pressed, two scripts run each frame: `UI`'s `PulseLogo` and one of `dlgMenu.rdr` | confirmed |
+| Up and down move the highlight between the main menu's buttons in their order, wrapping at both ends (up from Instant Action to Tutorials, down from Tutorials to Instant Action); left and right do nothing there. No script runs for the move itself: only the highlight script of the button reached, which sets the caption's number and writes it | confirmed: down, up and the wraps, 6 presses |
+| Pressing cross runs the highlighted button's press script: Instant Action's shows the popup that a campaign mission must be played first; Campaign's changes the page (above); on the campaign page, Continue Campaign's shows a popup that a mission must be finished | confirmed |
+| A popup's question is a 44 command that runs again each frame until it is answered, then its script goes on and reads `POPUP_RETURN_INDEX` | confirmed for the difficulty and save popups |
+| New Campaign: popups for difficulty (sets `ai_difficulty`) and saving, then `SwitchMenu` with `dlgUiMovie.rdr`: the intro, whose scripts are not in `UISP`'s entry; cross skips it to "Now loading" and the first mission's `dlgMissionMenu.rdr` | confirmed, one run |
+
+### The mission list
+
+`GLOBAL.ZDB` has an entry `missionlist.rdr` of type MSNl (20,152 bytes), loaded as it is: its records are in RAM at 090D8xxx in the main menu's state.
+Its records are 58 bytes: from offset 2C the name of a file (`p343.zdb`), at 3C a word (low 12 bits a number, the bits above another), at 40 a hash,
+at 44 a title. Each of the 14 symbols that the mission select's `SetMission` takes is the hash of one record, once:
+
+| Button | File | Title |
+|---|---|---|
+| `SP_Mission0` to `3` | p343, p331, p332, p333 | VILLAGE RECON, POWDERKEG, UNDERTOW, CLEAN SWEEP |
+| `SP_Mission4` | `ui_net_s.zdb` (the record's own file field) | ISOLATED AGENT |
+| `SP_Mission5` to `8` | p311 to p314 | SHORT FUSE, LETHAL CROSSING, DESERT SIEGE, SONGBIRD |
+| `SP_Mission9` to `11` | p321 to p323 | BIOHAZARD, UNDER FIRE, SUPPLY AND DEMAND |
+| `SP_Mission12`, `13` | p341, p342 | UNDERMINING AUTHORITY, CHEMICAL REACTION |
+
+The titles are those of the buttons in the same order (static, 14 of 14). The other records are the missions' variants (`p331_HE.zdb` and so on)
+and `p334.zdb`. What the hashes are the CRC-32 of was not found (not the file names, titles or entry names), and why Isolated Agent's record names a
+UI scene was not looked at; that `SetMission` loads the record's file is likely, not seen.
+
+So FTB1's front end is a scene with a script module for each dialog. The program moves the highlight over a dialog's buttons and runs their
+scripts: the one marked 1 on reaching a button, the one marked 0 on cross. The scripts switch dialogs (`SwitchMenu`), pages (command 14) and missions
+(`SetMission` with a key of the mission list) by asking the program by name. Not looked at: the title's moving picture, the second slot's words,
+dialogs other than the main and campaign pages, and how the program finds a dialog's buttons (likely the UI__ records in order).
 
 ## The first fix
 
