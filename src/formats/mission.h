@@ -155,7 +155,15 @@ struct Regions {
 	std::vector<Place> places;
 };
 
-// Parses what is known of an AIMm entry.
+// How a game lays out its AIMm entries. Fireteam Bravo 1's maps have no routes: where Fireteam Bravo 2 has them, a few
+// of its maps hold pairs of words that are not (docs/re/gameplay-ai.md), so they are not read.
+struct RegionsLayout {
+	bool routes = true;
+};
+
+// Reads what is known of an AIMm entry of that layout.
+[[nodiscard]] std::expected<Regions, Error> readRegions(std::span<const std::byte> entry, RegionsLayout layout);
+// The same for Fireteam Bravo 2's layout.
 [[nodiscard]] std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry);
 
 }  // namespace socom::formats

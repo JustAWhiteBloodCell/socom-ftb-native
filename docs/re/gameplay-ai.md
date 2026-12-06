@@ -163,6 +163,15 @@ A map of AIMm has at 84 a vector of routes of 32 bytes (begin, end, end, size, a
 
 The word is FE00 in 4,583 points; in the other four bits 9 to 15 are the number of something in a vector at 94 of the map that the guard then uses (`guess`).
 
+Fireteam Bravo 1 (UCUS-98615) has **no routes** there. Of its 414 maps of AIMm, 12 have anything in the vector at 84,
+and what they have is pairs of words, 1 and then one of only two values: 58 pairs, where 32-byte records would need
+their begin and end at 10 and 14. None of the 12 holds a valid route, and two are of a length that is no number of
+routes (static, one-off scans of every AIMm of both discs over the engine's reader, not kept; FTB2: 54 maps with
+routes, 699 valid records). So the engine reads FTB1's maps without routes (`RegionsLayout`), and their places as
+FTB2's. Read so, 96 of FTB1's 153 AIMm entries hold, those of every campaign mission among them, with 4,160 places and
+no regions; the 48 of multiplayer are refused at their regions and the 9 of `UI/` at their maps, not looked at
+further (static, the same scans). How FTB1's guards patrol, if not by routes, is not known.
+
 | Finding | Confidence |
 |---|---|
 | 48 of a group ([people.md](people.md)) is what its people do. Low two bits: 0 nothing, 1 patrol (70 of 70 who do), 2 something else (14). The next three bits choose a sub-kind: 0, 1, 3 were seen to give 2, 1 and 4 | confirmed for 1; the rest one-off |

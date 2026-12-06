@@ -293,7 +293,9 @@ std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std
 	return out;
 }
 
-std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
+std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) { return readRegions(entry, {}); }
+
+std::expected<Regions, Error> readRegions(std::span<const std::byte> entry, RegionsLayout layout) {
 	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoutes = 0x84, kRoute = 0x20, kPoint = 12, kPlaces = 0x20, kPlace = 28;
 	constexpr std::uint32_t kMarked = 0x100;
 	if (entry.size() < kMaps) {
@@ -348,6 +350,9 @@ std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) {
 			}
 			const auto middle = [](std::uint32_t number) { return (static_cast<float>(number) + 0.5f) * Regions::kCell; };
 			out.places.push_back({text(entry, at + 8), i, {map.low[0] + middle(cell >> 6 & 0x1FFF), y, map.low[2] + middle(cell >> 19)}, (le32(entry, at + 24) & kMarked) != 0});
+		}
+		if (!layout.routes) {
+			continue;
 		}
 		const std::size_t route = le32(entry, list + kRoutes), routesEnd = le32(entry, list + kRoutes + 4);
 		if (route > routesEnd || routesEnd > entry.size() || (routesEnd - route) % kRoute != 0 || (routesEnd - route) / kRoute > routeBudget) {

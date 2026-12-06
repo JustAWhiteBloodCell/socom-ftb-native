@@ -338,6 +338,13 @@ void testRegions() {
 		put(bad, at, value);
 		check(!formats::parseRegions(bad), what);
 	};
+	// Fireteam Bravo 1's layout reads no routes, so what lies where they would is not refused.
+	Bytes older = good;
+	put(older, 0x3A4, 0x3C9);
+	const auto withoutRoutes = formats::readRegions(older, {.routes = false});
+	check(!formats::parseRegions(older) && withoutRoutes && withoutRoutes->routes.empty() && withoutRoutes->regions.size() == 3 && withoutRoutes->places.size() == 1,
+		  "a layout without routes");
+	hostile(good, [](const Bytes &bytes) { return formats::readRegions(bytes, {.routes = false}).has_value(); }, "regions without routes", 0x3E8);
 	refused(0, 0x3F0, "maps outside");
 	refused(0x28, 0x4C, "boxes elsewhere");
 	refused(0x2C, 0x8C, "half a box");
