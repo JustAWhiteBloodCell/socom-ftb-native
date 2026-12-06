@@ -184,11 +184,10 @@ walk of nodes with `parseLevel`). Its missions are
 five others beside each (`PNNN_HE` and so on) are other kinds of game, and it has no dynamic missions. Its release in
 `kReleases` plays, so the launcher, `socom_play` and `mission_run` take it (`game::identify`); what only looks at
 a disc (`disc_models`, the viewer) opens any known disc through `game::lookAt` (`game::known`). Its AIMm maps have no
-routes, so `assets::Game::regions` says so (`formats::RegionsLayout`), and its ACTN layout is not known, so
-`assets::Game::usables` is false and its missions have no doors or things to use (O44). On the disc: 373 entries with parts
+routes, so `assets::Game::regions` says so (`formats::RegionsLayout`). Its ACTN records are 116 bytes, and the
+parser tells them from FTB2's by an entry's size, so its missions have their doors and things to use (O44). On the disc: 373 entries with parts
 read, 11,073 meshes, and the levels' 8,732 shown and 2,043 hidden node objects, as many as the survey's nodes with
-a mesh; its 83 ACTN entries, which hide things at the start, are refused (`actions: record count`), as their layout
-is not FTB2's.
+a mesh; its ACTN entries are read, and none of their records hides a node at the start.
 
 Claims follow the format, not the game: an FTB1 mesh reader is `models` work, FTB1 levels are `levels` work.
 `ftb1` holds the survey and its checkers, and `games` holds the profiles and this design.

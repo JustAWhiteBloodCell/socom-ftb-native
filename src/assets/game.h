@@ -42,8 +42,6 @@ struct Game {
 	formats::Readers readers;  // all of them set
 	Cast cast = Cast::First;
 	formats::RegionsLayout regions;  // how its AIMm maps are laid out
-	// Whether its ACTN records of doors and things to use are read; FTB1's layout is not known (O44), so it has none.
-	bool usables = true;
 };
 
 }  // namespace socom::assets

@@ -21,8 +21,7 @@ Ftb1::Ftb1()
 						  .named = std::make_shared<const formats::NamedMsnv1a0>(),
 						  .weapons = std::make_shared<const formats::Weapons004>()},
 			  .cast = assets::Cast::Named,
-			  .regions = {.routes = false},
-			  .usables = false} {}
+			  .regions = {.routes = false}} {}
 
 // docs/re/gameplay-player.md, "Fireteam Bravo 1": speeds, stance scales, pitch limits and stance changes are Fireteam
 // Bravo 2's; it turns in place by its own curve, capped, turns while moving by its own table, and pitches slower.

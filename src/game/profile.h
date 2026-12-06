@@ -63,8 +63,7 @@ private:
 									  .named = std::make_shared<const formats::NamedMsnv1bc>(),
 									  .weapons = std::make_shared<const formats::Weapons190>()},
 						  .cast = assets::Cast::First,
-						  .regions = {.routes = true},
-						  .usables = true};
+						  .regions = {.routes = true}};
 };
 
 // What is known of Fireteam Bravo 1 (docs/re/ftb1.md, levels.md, missions-ftb1.md). No disc of it plays yet: the launcher
