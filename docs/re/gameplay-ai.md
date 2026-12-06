@@ -149,10 +149,22 @@ fewer: all parts of the level visible 1,357, no limit of 8 1,429, not favouring 
 | The part is 6 bits of what a character stands on, the parts that can be seen a mask of a part. Where they are on the disc is unknown | confirmed as far as used |
 | Parameter 5 is bit 200 of word 2D4 of the AI record (D0 of a character) | confirmed |
 
-Fireteam Bravo 1 wakes otherwise ([missions-ftb1.md](missions-ftb1.md), *Who is awake*, likely): when play begins everyone within about 700 of
-the player, with no limit of 8, and nobody sleeps again. In the engine a game's `Rules::waking` says so (`rules::Waking`, used by `wake()` in
-`sim/ai.cpp`): the first game's wakes all within 700 at the first look and keeps who is awake so. What wakes the first game's people later is
-not known; until it is, the points above wake those still asleep, but not at that first look (ours, O49).
+Fireteam Bravo 1 wakes otherwise ([missions-ftb1.md](missions-ftb1.md), *Who is awake*): by distance alone, at any time, with no limit of 8,
+and nobody sleeps again. Watched in PPSSPP from `ftb1-o39-free.ppst` (CHILE_VILLAGE some seconds after play begins, 8 of its 32 enemies
+awake), reading each enemy's awake word every 0.25 s while the player stood still, cross pressed for the hints for the first 3 s only, so
+not firing (one-off scripts, not kept). The player is moved by writing all 13 copies of its place, found by searching memory for them;
+writing three, as before, is undone within a frame.
+
+| Finding | Confidence |
+|---|---|
+| Put 150 from a group east of the village, within 0.3 s everyone within 700 of the player was awake (25 of 32; the furthest 700), and none from 754 on. Put by the far group in the north-east, everyone within 631 within 0.3 s, and not the one at 743 | likely: two places |
+| Nobody woke later in 40 s there, standing still and not firing; those left 731 to 1,700 away stayed awake | likely: two runs |
+| One within, at 151, stayed asleep, and woke 14 s on when the player fired every 2 s (not when not firing). Why it is left out is not known | one-off |
+| There are no points as FTB2's: none in view beyond 700 woke (743 in view of the far group) | likely |
+
+In the engine a game's `Rules::waking` says so (`rules::Waking`, used by `wake()` in `sim/ai.cpp`): the first game's wakes whoever comes
+within 700 at any step and has no points, so nobody sleeps again (test "the first game wakes all within 700"). Not watched: whether
+firing wakes others than that one, and from how far.
 
 ## Patrols
 

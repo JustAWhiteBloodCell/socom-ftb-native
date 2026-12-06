@@ -338,8 +338,9 @@ void testAwake() {
 	check(!state.people[0].asleep && state.people[1].asleep, "those who are awake stay so");
 }
 
-// Fireteam Bravo 1's rule (missions-ftb1.md, "Who is awake"): when play begins everyone within 700 of the player wakes, more than
-// eight, and none further, though in view; and who is awake stays so, the player gone 1,300 away. Fireteam Bravo 2's wakes eight.
+// Fireteam Bravo 1's rule (missions-ftb1.md, "Who is awake"): everyone who is within 700 of the player wakes, when play begins and
+// wherever the player goes later, more than eight; nobody further, though in view; and who is awake stays so. Fireteam Bravo 2's
+// wakes eight.
 void testWaking() {
 	const Ground open = flat();
 	const Arsenal arsenal = makeArsenal();
@@ -350,6 +351,9 @@ void testWaking() {
 	}
 	people.push_back(someone(0, 720, 0));
 	people.push_back(someone(30, 760, 0));
+	// 1,000 from the start and 300 from where the player goes; 765 and 712, in view there.
+	people.push_back(someone(0, -1000, 0));
+	people.push_back(someone(350, -680, 0));
 	for (Person &person : people) {
 		person.asleep = true;
 	}
@@ -370,8 +374,8 @@ void testWaking() {
 	for (int i = 0; i < 60 * 5; ++i) {
 		think(open, kNowhere, arsenal, state, {}, 0, {}, ftb1);
 	}
-	const auto kept = awake(state);
-	check(kept.size() >= 10 && kept[9] == 9, "and they stay awake, the player gone far");
+	check(awake(state) == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12},
+		  "and later who is within 700 where the player has gone, not who is 712 away in view; who was awake stays so: " + std::to_string(awake(state).size()));
 	State two = scene(open, people);
 	think(open, kNowhere, arsenal, two);
 	check(awake(two).size() == rules::kMostAwake, "the second game's wakes eight of them");

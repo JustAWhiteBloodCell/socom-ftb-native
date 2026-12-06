@@ -50,7 +50,7 @@ void attend(Person &person, float heading) {
 }
 
 // Those with most points are awake, and no more than so many. What part of the level can be seen from where is not known, so all of it.
-// By the game's rule (rules::Waking) those near when first looked at may wake then instead, and who is awake may stay so.
+// By the game's rule (rules::Waking) those near wake at any step, and without points nobody sleeps again.
 void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 	const Player &player = state.player;
 	std::vector<std::pair<int, std::size_t>> most;
@@ -61,9 +61,10 @@ void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 			continue;
 		}
 		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
-		if (waking.first > 0 && !person.mind.counted) {
-			person.mind.counted = true;
-			person.asleep = person.asleep && std::hypot(x, up, z) >= waking.first;
+		if (std::hypot(x, up, z) < waking.within) {
+			person.asleep = false;
+		}
+		if (!waking.points) {
 			continue;
 		}
 		int points = 0;
@@ -80,9 +81,6 @@ void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 				points += rules::kFirstPoints;
 				person.mind.counted = true;
 			}
-		}
-		if (!waking.again && !person.asleep) {
-			continue;
 		}
 		person.asleep = true;
 		if (points >= rules::kLeastPoints) {
