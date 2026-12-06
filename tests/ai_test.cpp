@@ -934,6 +934,43 @@ void testSlab() {
 	check(into.empty() && nearest < 15, "round a slab met aslant, not stopped at it: " + into + " nearest the end " + std::to_string(nearest));
 }
 
+// Along the side of a box 6 high, on a way that closes in on it slowly, as by a planter on POPPY_FIELD at -110 -74 -621 (fuzz, seed 5):
+// they go up onto it and on along its top, as the game's teammate does along a step of 6 (re/gameplay-ai.md, "On edges, steps and
+// walls"), not creep along its riser pushed to 5.5. And they get past it.
+void testBoxSide() {
+	std::vector<formats::CollisionPolygon> box{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const std::array<Vector, 4> top{{{0, 6, 0}, {0, 6, 20}, {40, 6, 20}, {40, 6, 0}}};
+	box.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		box.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+		box.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+	}
+	const Ground beside(box);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	State state = scene(beside, {someone(-30, 26, 90)});
+	state.player.position = {400, 1, -400};
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{-30, 26}, {70, 19.5f}}}}};
+	state.people[0].mind.route = 0;
+	state.people[0].mind.point = 1;
+	float most = -1000, highest = 0;
+	int pressed = 0;
+	for (int i = 0; i < 60 * 20; ++i) {
+		think(beside, all, arsenal, state, routes);
+		const Vector &at = state.people[0].position;
+		most = std::max(most, at[0]);
+		if (at[0] > 0 && at[0] < 40 && most < 60) {
+			highest = std::max(highest, at[1]);
+			if (const auto push = beside.clear(at); at[1] < 1 && std::hypot(push[0], push[1]) > rules::kBeside / 2) {
+				++pressed;
+			}
+		}
+	}
+	check(most > 60 && highest > 5.9f && pressed < 15, "along the side of a box 6 high they go up onto it: as far as " + std::to_string(most) + ", as high as " + std::to_string(highest) +
+														 ", pressed to its riser for " + std::to_string(pressed) + " steps");
+}
+
 // Along the foot of a rise as steep as 60 degrees and 15 high, from as deep in it as the fuzz left one on POPPY_FIELD's plateau at
 // 388 -38 -130, pushed 4.8, and from out of it: they step out to no deeper than the game's teammate goes, and go on along it, as the
 // game's teammate does from that place (re/gameplay-ai.md, "On edges, steps and walls"), not stay in it or stop there for good.
@@ -1554,6 +1591,7 @@ int main() {
 	testSlab();
 	testWaking();
 	testRise();
+	testBoxSide();
 	testBlows();
 	testMate();
 	testFriends();

@@ -364,6 +364,14 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 			return;
 		}
 		to = {slid[0], under->feet, slid[2]};
+	} else if (pushed > rules::kBeside / 2 && push[0] * (to[0] - person.position[0]) + push[1] * (to[2] - person.position[2]) <= 0) {
+		// A step met along its side, on the way, is gone up, not pressed along: the game's teammate walking beside a riser 6 high
+		// goes onto its top (re/gameplay-ai.md, "On edges, steps and walls"). They walk at its riser until over its top.
+		Vector up{person.position[0] - push[0] / pushed * far, person.position[1], person.position[2] - push[1] / pushed * far};
+		if (const auto under = ground.stand(up[0], up[2], person.position[1] + rules::kClimb); under && under->feet >= person.position[1]) {
+			up[1] = under->feet;
+			to = up;
+		}
 	}
 	turnTo(person, yaw);
 	if (!taken(state, who, to)) {
