@@ -93,6 +93,10 @@ constexpr std::size_t kLinkCount = 0x3F, kLink = 12;
 // script runs for) and the symbol that names the weapon in its third byte; in operand 1 the object it is fired from and, in the second
 // byte, the one at; a float in 2 for what is fired; 3 not read; 7 to 9 an offset from the target, or the way it is fired.
 constexpr std::uint16_t kBlur = 0x24, kFire = 0x40;
+// OBJECT_OPACITY_FROM_TO (1C, docs/re/scenes.md, gameplay-re): of flags 0, the script's object in the low half of 0 (F9 its own), the
+// opacity at the start and the end, the change per second and the seconds, floats.
+constexpr std::uint16_t kFade = 0x1C;
+constexpr std::uint32_t kFadeOwn = 0xF9;
 constexpr std::uint32_t kFirePlus = 0x1, kFireAroundSelf = 0x2;
 // LIGHT (23, docs/re/effects.md, read in the game's handler): 16 operands, then its keys of reach (3 floats: a time and two values)
 // and of color (8 floats), each list's count in the low half of operand 12 and 15 and its place, in bytes from the command, in the high
@@ -758,6 +762,16 @@ private:
 		switch (command.number) {
 		case kFalse: return plain && w.empty() ? std::optional(std::string("false")) : std::nullopt;
 		case kBlur: return plain && w.size() == 7 && std::ranges::all_of(w, [](std::uint32_t x) { return x == 0; }) ? std::optional(std::string("blur")) : std::nullopt;
+		case kFade: {
+			if (command.flags != 0 || command.conditions || w.size() != 5 || (w[0] >> 16) != 0) {
+				return std::nullopt;
+			}
+			const std::array f{shortest(w[1]), shortest(w[2]), shortest(w[3]), shortest(w[4])};
+			if (std::ranges::any_of(f, [](const auto &x) { return !x.has_value(); })) {
+				return std::nullopt;
+			}
+			return "fade " + (w[0] == kFadeOwn ? std::string("this") : "object " + std::to_string(w[0])) + " from " + *f[0] + " to " + *f[1] + " for " + *f[3] + "s by " + *f[2];
+		}
 		case kTracks: {
 			if (command.flags != 0 || command.conditions || w.empty() || w.size() != 1 + kPartWords * w[0]) {
 				return std::nullopt;
@@ -1679,6 +1693,20 @@ private:
 				}
 			}
 			out.push_back({kEvent, 0, w, std::nullopt});
+			return true;
+		}
+		// fade this|object N from A to B for Ss by R, R the change a second
+		if (items[0].is("fade")) {
+			const std::size_t from = items.size() > 1 && items[1].is("object") ? 3 : 2;
+			if (items.size() != from + 8 || !(from == 3 || items[1].is("this")) || !items[from].is("from") || !items[from + 2].is("to") || !items[from + 4].is("for") ||
+				!items[from + 6].is("by")) {
+				messages_.error(items[0].place, "fade this|object N from A to B for Ss by R");
+				return true;
+			}
+			out.push_back({kFade, 0,
+						   {from == 3 ? number(items[2]).value_or(0) & 0xFFFF : kFadeOwn, real(items[from + 1]).value_or(0), real(items[from + 3]).value_or(0),
+							real(items[from + 7]).value_or(0), seconds(items[from + 5], "s").value_or(0)},
+						   std::nullopt});
 			return true;
 		}
 		// blur

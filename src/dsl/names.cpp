@@ -13,7 +13,7 @@ constexpr std::string_view kKeywords[]{
 	"_", "action", "active", "after", "again", "align", "along", "ambient", "and", "animate", "animation", "anyhow", "area", "areas", "around", "as",
 	"ask", "at", "base", "begin", "bits", "blur", "bonus", "bottom", "box", "break", "by", "bytes", "call", "called", "capture", "card", "carries",
 	"cells", "chance", "character", "civilian", "collect", "color", "colors", "comment", "concealment", "copy", "demolish", "destroy", "doable",
-	"earns", "effect", "eliminate", "else", "elseif", "end", "event", "every", "facing", "false", "far", "fire", "first", "flags", "fog", "follow",
+	"earns", "effect", "eliminate", "else", "elseif", "end", "event", "every", "facing", "fade", "false", "far", "fire", "first", "flags", "fog", "follow",
 	"follows", "for", "forever", "form", "from", "game", "gear", "go", "ground", "group", "groups", "has", "head", "height", "hide", "hold", "if", "in",
 	"in_region", "include", "items", "kill", "kind", "level", "light", "like", "lineup", "list", "loop", "main", "map", "mark", "marker", "message",
 	"mission", "mode", "model", "mounts", "move", "name", "names", "near", "needs", "nobody", "node", "not", "note", "object", "objective",

@@ -357,6 +357,8 @@ void scriptWords() {
 		lightWithKeys(),
 		{0x8C, 0, {0, f(13.0F), 0, 0, 0, 0, f(-1.0F), f(18.0F), 0xFA, 0x41}, std::nullopt},
 		{0x96, 0, {0, 2, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt},
+		{0x1C, 0, {0xF9, f(0), f(1), f(999.99F), f(0.001F)}, std::nullopt},
+		{0x1C, 0, {2, f(1), f(0), f(-1.0F / 3), f(3)}, std::nullopt},
 		{0x96, 0, {0, 0x10004, 0x00020001, 0xFFFFFFFF}, std::nullopt},
 		{0x80, 0, {2, 0, 0, f(-13.0F), f(50.0F), f(0.25F), 0xFA, 0xE0001}, std::nullopt},
 	};
@@ -384,7 +386,7 @@ void scriptWords() {
 										"\t\tfire beta from object 1 at object 2 toward (-0, 0, -1) value -1 plus (1, 2, 3) around self bits 0x00000100 with [0x00000009]\n",
 										"\t\tlight {\n", "\t\t\treach [(0, 0.5, 1), (1.5, 2, 2.5)]\n\t\t\tcolors [(3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5)]\n",
 										"\t\tmove character 0 to (13, 0, 0) of this short 18 level with [0x00000000 0x00000000 0xBF800000]\n", "\t\tset stance gamma of character 0\n",
-										"\t\tset animation 65540 of gamma\n", "\t\tevent 1 at (0, 0, -13) of this reach 50 for 0.25s by character 2\n"}) {
+										"\t\tset animation 65540 of gamma\n", "\t\tfade this from 0 to 1 for 0.001s by 999.99\n", "\t\tfade object 2 from 1 to 0 for 3s by -0.33333334\n", "\t\tevent 1 at (0, 0, -13) of this reach 50 for 0.25s by character 2\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
