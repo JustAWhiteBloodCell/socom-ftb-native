@@ -6,6 +6,7 @@
 
 #include "assets/library.h"
 #include "game/open.h"
+#include "game/profile.h"
 #include "sim/rules.h"
 #include "sim/simulation.h"
 
@@ -36,6 +37,13 @@ int main(int argc, char **argv) {
 			polygons->push_back(polygon);
 		}
 	}
+	const auto id = (*library)->discId();
+	const auto profile = id ? game::profileFor(*id) : std::unexpected(id.error());
+	const auto rules = profile ? (*profile)->rules() : std::unexpected(profile.error());
+	if (!rules) {
+		std::fprintf(stderr, "%s\n", rules.error().message.c_str());
+		return 1;
+	}
 	const sim::Ground ground(*polygons);
 	const auto number = [&](int i) { return std::strtof(argv[i], nullptr); };
 	const int stance = std::atoi(argv[7]);
@@ -46,7 +54,7 @@ int main(int argc, char **argv) {
 	int count = 0, x = 0, y = 0, strafe = 0, lock = 0, change = 0, look = 0;
 	while (std::scanf("%d %d %d %d %d %d %d", &count, &x, &y, &strafe, &lock, &change, &look) == 7) {
 		for (int i = 0; i < count; ++i) {
-			sim::step(ground, state, {static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y), strafe != 0, lock != 0, change != 0, look != 0});
+			sim::step(ground, *rules, state, {static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y), strafe != 0, lock != 0, change != 0, look != 0});
 			const sim::Player &p = state.player;
 			std::printf("%.4f %.4f %.4f %.4f %.5f %.4f %.4f %d %d\n", static_cast<double>(static_cast<float>(state.tick) * sim::rules::kStep), static_cast<double>(p.position[0]),
 						static_cast<double>(p.position[1]), static_cast<double>(p.position[2]), static_cast<double>(p.yaw), static_cast<double>(p.velocity[0]), static_cast<double>(p.velocity[1]),

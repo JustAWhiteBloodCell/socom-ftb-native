@@ -128,7 +128,7 @@ void arm(const Arsenal &arsenal, State &state);
 void rearm(const Arsenal &arsenal, State &state);
 
 // Goes on by one step: the player's weapon, and what it hits. After the step that moves the player.
-void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input);
+void step(const Ground &ground, const Rules &rules, const Arsenal &arsenal, State &state, const Input &input);
 
 // Takes points off one part of someone.
 void hurt(const Arsenal::Body &body, Person &person, std::size_t part, float points);

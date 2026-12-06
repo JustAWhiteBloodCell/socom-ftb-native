@@ -18,6 +18,8 @@ using formats::Mission;
 
 namespace {
 
+const Rules kRules = rules::all();
+
 int failures = 0;
 
 void check(bool ok, const std::string &what) {
@@ -81,8 +83,8 @@ struct World {
 	}
 	void run(const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
-			step(ground, state, input);
-			step(ground, arsenal, state, input);
+			step(ground, kRules, state, input);
+			step(ground, kRules, arsenal, state, input);
 			act(ground, of, state, input);
 			step(of, state, skipped);
 		}

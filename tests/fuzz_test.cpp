@@ -46,7 +46,7 @@ void testWatch() {
 	fuzz::Watch watch(ground, box, 0);
 	std::size_t said = 0;
 	for (int i = 0; i < 200; ++i) {
-		sim::step(ground, state, {.stickY = 0});
+		sim::step(ground, sim::rules::all(), state, {.stickY = 0});
 		said += watch.look(state).size();
 	}
 	check(said == 0, "a walk on a floor is quiet: " + std::to_string(said));

@@ -11,6 +11,7 @@
 #include "acts.h"
 #include "disc_course.h"
 #include "game/open.h"
+#include "game/profile.h"
 #include "results.h"
 #include "assets/library.h"
 #include "formats/names.h"
@@ -50,7 +51,7 @@ std::size_t wordsBefore(const formats::Block &block, std::size_t command) {
 }
 
 // Whether a task is done by the buttons alone, from some place around it where the player can stand.
-bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::State &from, std::size_t number) {
+bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::Rules &rules, const sim::State &from, std::size_t number) {
 	const Mission::Task &task = story.mission.tasks[number];
 	const bool photo = task.kind == 6, person = task.kind == 2 || task.kind == 3;
 	const auto who = std::ranges::find(from.people, task.group, &sim::Person::group);
@@ -83,7 +84,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 			sim::Skipped skipped;
 			const auto go = [&](const sim::Input &input, int steps) {
 				for (int i = 0; i < steps; ++i) {
-					sim::step(ground, state, input);
+					sim::step(ground, rules, state, input);
 					sim::act(ground, story, state, input);
 					sim::step(story, state, skipped, &ground);
 				}
@@ -101,7 +102,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::St
 }
 
 // All that can ever be done, whether or not it can yet.
-void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from) {
+void handsOn(const sim::Story &story, const sim::Ground &ground, const sim::Rules &rules, sim::State from) {
 	for (const Mission::Objective &objective : story.mission.objectives) {
 		if (objective.possible != 0) {
 			from.scripts.set(objective.possible, 1);
@@ -121,7 +122,7 @@ void handsOn(const sim::Story &story, const sim::Ground &ground, sim::State from
 		if (settled) {
 			continue;
 		}
-		const bool done = withHands(story, ground, from, i);
+		const bool done = withHands(story, ground, rules, from, i);
 		found[task.kind][0] += done ? 1 : 0;
 		++found[task.kind][1];
 		missing += done ? "" : " " + std::to_string(i);
@@ -148,6 +149,13 @@ int main(int argc, char **argv) {
 	auto library = store ? game::openLibrary(argv[1], std::move(*store)) : std::unexpected(disc::Error{disc::ErrorCode::Unsupported, store.error()});
 	if (!library) {
 		std::fprintf(stderr, "%s\n", library.error().message.c_str());
+		return 1;
+	}
+	const auto id = (*library)->discId();
+	const auto profile = id ? game::profileFor(*id) : std::unexpected(id.error());
+	const auto rules = profile ? (*profile)->rules() : std::unexpected(profile.error());
+	if (!rules) {
+		std::fprintf(stderr, "%s\n", rules.error().message.c_str());
 		return 1;
 	}
 	(*library)->setDynamic(dynamic);
@@ -243,7 +251,7 @@ int main(int argc, char **argv) {
 				sim::step(story, state, skipped, &ground);
 			}
 			std::printf("%s:", file.c_str());
-			handsOn(story, ground, state);
+			handsOn(story, ground, *rules, state);
 			continue;
 		}
 		for (double at = 0; at < seconds; at += static_cast<double>(sim::rules::kStep)) {

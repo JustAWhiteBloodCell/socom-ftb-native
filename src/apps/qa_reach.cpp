@@ -15,6 +15,7 @@
 
 #include "assets/library.h"
 #include "game/open.h"
+#include "game/profile.h"
 #include "sim/rules.h"
 #include "sim/simulation.h"
 
@@ -54,6 +55,13 @@ int main(int argc, char **argv) {
 		for (const auto &corner : polygon.corners) {
 			floor = std::min(floor, corner[1]);
 		}
+	}
+	const auto id = (*library)->discId();
+	const auto profile = id ? game::profileFor(*id) : std::unexpected(id.error());
+	const auto rules = profile ? (*profile)->rules() : std::unexpected(profile.error());
+	if (!rules) {
+		std::fprintf(stderr, "%s\n", rules.error().message.c_str());
+		return 1;
 	}
 	const sim::Ground ground(*polygons);
 	// Cells of the maps of ways at places that are asked about, to see whether being off them is what the game minds.
@@ -104,7 +112,7 @@ int main(int argc, char **argv) {
 	const std::size_t most = argc >= 7 && std::string(argv[6]) != "regions" ? static_cast<std::size_t>(std::atol(argv[6])) : 300000;
 	sim::State first = sim::start(ground, {std::strtof(argv[3], nullptr), std::strtof(argv[4], nullptr), std::strtof(argv[5], nullptr)}, 0);
 	for (int i = 0; i < kSettle && !first.player.grounded; ++i) {
-		sim::step(ground, first, {});
+		sim::step(ground, *rules, first, {});
 	}
 	std::deque<sim::State> open{first};
 	std::set<Key> seen{keyOf(first.player.position)};
@@ -120,11 +128,11 @@ int main(int argc, char **argv) {
 			state.player.yaw = static_cast<float>(d) * 3.14159265f / 4;
 			state.player.velocity = {};
 			for (int i = 0; i < kStepsAhead; ++i) {
-				sim::step(ground, state, {128, 0});
+				sim::step(ground, *rules, state, {128, 0});
 			}
 			sim::State settled = state;
 			for (int i = 0; i < kSettle && !settled.player.grounded; ++i) {
-				sim::step(ground, settled, {});
+				sim::step(ground, *rules, settled, {});
 			}
 			const sim::Vector at = settled.player.position;
 			for (int axis = 0; axis < 3; ++axis) {

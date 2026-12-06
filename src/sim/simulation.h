@@ -6,6 +6,7 @@
 
 #include "script/runner.h"
 #include "sim/ground.h"
+#include "sim/rules.h"
 
 namespace socom::sim {
 
@@ -430,7 +431,7 @@ struct State {
 [[nodiscard]] State start(const Ground &ground, const Vector &position, float yaw, Stance stance = Stance::Standing);
 
 // Goes on by one step.
-void step(const Ground &ground, State &state, const Input &input);
+void step(const Ground &ground, const Rules &rules, State &state, const Input &input);
 
 // The part of it that goes somewhere: without what the stick looks around with.
 [[nodiscard]] Input going(const Player &player, Input input);
@@ -446,13 +447,13 @@ void step(const Ground &ground, State &state, const Input &input);
 [[nodiscard]] float deflection(std::uint8_t byte);
 
 // How fast the player wants to go, to the right and back.
-[[nodiscard]] std::array<float, 2> wanted(const Player &player, const Input &input);
+[[nodiscard]] std::array<float, 2> wanted(const Rules &rules, const Player &player, const Input &input);
 
 // How high over the feet the camera wants to be.
 [[nodiscard]] float eyeHeight(Stance stance);
 [[nodiscard]] float eyeHeight(const Player &player);
 // That of the camera that follows them, which rises as they move crouched. docs/re/gameplay-camera.md
-[[nodiscard]] float cameraHeight(const Player &player);
+[[nodiscard]] float cameraHeight(const Rules &rules, const Player &player);
 // Where it wants to be, with that height. docs/re/gameplay-camera.md
 [[nodiscard]] Vector eyeOf(const Player &player, float height);
 // Through a scope that brings things nearer one only looks.
@@ -471,6 +472,6 @@ struct Aimed {
 [[nodiscard]] std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest);
 
 // Radians a second to the left. deflection: of the stick's x, right is positive. forward: of its y, up is positive.
-[[nodiscard]] float turnRate(Stance stance, float deflection, float forward);
+[[nodiscard]] float turnRate(const Rules &rules, Stance stance, float deflection, float forward);
 
 }  // namespace socom::sim

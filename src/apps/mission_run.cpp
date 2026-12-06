@@ -1,4 +1,5 @@
 #include "game/open.h"
+#include "game/profile.h"
 #include "mission_run.h"
 
 #include <algorithm>
@@ -128,6 +129,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 	}
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
+	}
+	// How the game's player moves and looks.
+	const auto profile = game::profileFor(opened->disc);
+	const auto rules = profile ? (*profile)->rules() : std::unexpected(profile.error());
+	if (!rules) {
+		return fail(rules.error().message);
 	}
 	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
 	if (!read) {
@@ -606,9 +613,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 			}
 		} else {
-			sim::step(ground, state, input);
+			sim::step(ground, *rules, state, input);
 			const std::vector<bool> living = sim::alive(state);
-			sim::step(ground, arsenal, state, input);
+			sim::step(ground, *rules, arsenal, state, input);
 			const auto teammate = std::ranges::find(state.people, story.teammate, &sim::Person::name);
 			sim::count(state, living, story.teammate != 0 && teammate != state.people.end() ? static_cast<std::uint32_t>(teammate - state.people.begin()) : sim::kNobody);
 			sim::act(ground, story, state, input);
@@ -622,12 +629,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 			state.player = kept;
 		}
 		const sim::Input moving = sim::going(state.player, input);
-		character.step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+		character.step(state.player, sim::wanted(*rules, state.player, moving), sim::rules::kStep);
 		if (armed) {
-			armed->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+			armed->step(state.player, sim::wanted(*rules, state.player, moving), sim::rules::kStep);
 		}
 		if (launching) {
-			launching->step(state.player, sim::wanted(state.player, moving), sim::rules::kStep);
+			launching->step(state.player, sim::wanted(*rules, state.player, moving), sim::rules::kStep);
 		}
 		crowd.step(state.people, sim::rules::kStep);
 		if (effects) {
@@ -635,7 +642,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		look(menu);
 		// As fast as a change of stance takes.
-		const float wanted = apps::withHips(sim::cameraHeight(state.player), state.player, character.hips());
+		const float wanted = apps::withHips(sim::cameraHeight(*rules, state.player), state.player, character.hips());
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
 		hear();
 	};

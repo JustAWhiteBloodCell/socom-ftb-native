@@ -1,8 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
 // are not known from the game.
@@ -50,12 +52,14 @@ inline constexpr float kStickRange = 103;
 inline constexpr float kLeastStick = 0.001f;  // squared
 struct Speeds {
 	float forward, back, side;
+	bool operator==(const Speeds &) const = default;
 };
 inline constexpr std::array<Speeds, 3> kSpeeds{{{65, 37, 65}, {65, 37, 65}, {11, 11, 5.5f}}};  // standing, crouching, prone
 inline constexpr std::array<float, 3> kTurn{4.0f / 3, 1, 2.0f / 3}, kTurnMoving{1, 1, 0.5f};
 // Turning while going forward, by how far the stick is past its dead zone. Between them it is ours.
 struct TurnPoint {
 	float counts, full, half;
+	bool operator==(const TurnPoint &) const = default;
 };
 inline constexpr std::array<TurnPoint, 12> kTurnPoints{{{0, 0, 0}, {7, 0.0578f, 0.0562f}, {13, 0.1061f, 0.0981f}, {20, 0.1604f, 0.1405f},
 	{32, 0.2492f, 0.2120f}, {45, 0.3481f, 0.3078f}, {58, 0.4671f, 0.4477f}, {71, 0.6322f, 0.6842f}, {83, 0.8614f, 1.0759f}, {90, 1.0493f, 1.4320f},
@@ -81,6 +85,7 @@ inline constexpr float kPitchRest = -1.7f * 0.0174533f, kPitchLow = -70.6f * 0.0
 // going forward; between them it is in proportion (ours).
 struct CrouchedEye {
 	float speed, height;
+	bool operator==(const CrouchedEye &) const = default;
 };
 inline constexpr std::array<CrouchedEye, 5> kCrouchedMoving{{{0, 13.25f}, {8.2f, 16.77f}, {24.6f, 17.48f}, {40.4f, 18.79f}, {52.4f, 18.95f}}};
 
@@ -230,3 +235,36 @@ inline constexpr std::array<std::array<Shape, 3>, 3> kShapes{{{{{0, 17, 20.5f, 1
 															  {{{0, 0, 5, 1.8f, 9}, {3, 0, 4.5f, 3.5f, 3}, {4, 0, 4, 3.5f, -6}}}}};
 
 }  // namespace socom::sim::rules
+
+namespace socom::sim {
+
+// What a game may have otherwise of how the player moves and looks (docs/design/games.md, section 4). Not state: the
+// profile of the disc makes it, and whoever runs the simulation hands it over. Its tables are measured points.
+struct Rules {
+	std::array<rules::Speeds, 3> speeds;  // standing, crouching, prone
+	std::array<float, 3> turn, turnMoving;
+	std::vector<rules::TurnPoint> turnPoints;
+	std::array<float, 3> stanceChange;
+	float gain, gainNear, locked, backing, notBacking, wading, slowestWading, across;
+	float pitchRate, pitchLow, pitchHigh;
+	std::vector<rules::CrouchedEye> crouchedMoving;
+	bool operator==(const Rules &) const = default;
+};
+
+namespace rules {
+// The numbers of this file that are in Rules, as one value.
+[[nodiscard]] inline Rules all() {
+	return {kSpeeds, kTurn, kTurnMoving, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
+			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()}};
+}
+// Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
+[[nodiscard]] inline bool fits(const Rules &r) {
+	float fastest = 0;
+	for (const Speeds &speeds : r.speeds) {
+		fastest = std::max({fastest, speeds.forward, speeds.back, speeds.side});
+	}
+	return (kSlide + fastest) * kStep < kBody;
+}
+}  // namespace rules
+
+}  // namespace socom::sim

@@ -14,6 +14,8 @@ using namespace socom::sim;
 
 namespace {
 
+const Rules kRules = rules::all();
+
 int failures = 0;
 
 void check(bool ok, const std::string &what) {
@@ -83,7 +85,7 @@ Input press() {
 std::vector<int> run(const Ground &ground, const Arsenal &arsenal, State &state, const Input &input, int steps) {
 	std::vector<int> out;
 	for (int i = 0; i < steps; ++i) {
-		step(ground, arsenal, state, input);
+		step(ground, kRules, arsenal, state, input);
 		if (!state.shots.empty()) {
 			out.push_back(i);
 		}
@@ -303,7 +305,7 @@ void testWheel() {
 	const Input all = wheel([](Input &i) { i.strafe = i.lock = i.stance = i.fire = i.reload = i.circle = true; });
 	check(beside(state.player, all) == wheel(), "masked");
 	check(beside(Player{}, all) == all, "not without it");
-	step(ground, state, all);
+	step(ground, kRules, state, all);
 	check(state.player.change == 0, "the stance stays");
 
 	// Without the thing there is nothing to choose.
@@ -402,7 +404,7 @@ void testGrenades() {
 			strong.parts = arsenal.bodies.at(kEnemy).whole;
 			one.people = {strong};
 			one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
-			step(on, arsenal, one, {});
+			step(on, kRules, arsenal, one, {});
 			check(one.blasts.size() == 1 && one.thrown.empty(), "it goes off");
 			check(one.tally.blastKills == (one.people[0].health <= 0 ? 1 : 0) && one.tally.kills == one.tally.blastKills, "the player's grenade kill is counted");
 			sum += 1 - one.people[0].health;
@@ -424,7 +426,7 @@ void testGrenades() {
 		one.people = {strong};
 		one.player.position = {0, 0, -1000};
 		one.fired = {{weapon, {0, 0, 100}}};
-		step(ground, bombs, one, {});
+		step(ground, kRules, bombs, one, {});
 		check((one.people[0].health <= 0) == dead && one.fired.empty() && one.blasts.size() == (weapon == 55 ? 1u : 0u), "a bomb");
 		check(one.tally.blastKills == 0, "a strike's is not the player's grenade or rocket");
 	}
@@ -447,7 +449,7 @@ void testGrenades() {
 		one.thrown = {{0, {0, 0.5f, 100}, {}, 0.001f}};
 		float high = 0;
 		for (int i = 0; i < count; ++i) {
-			step(ground, with, one, {});
+			step(ground, kRules, with, one, {});
 			high = std::max(high, one.people[0].position[1]);
 		}
 		check(!known || count < 20 || (high > 4 && high < 5), "up by 4.5");
@@ -464,13 +466,13 @@ void testGrenades() {
 	// The player too, and less.
 	state = scene(ground, arsenal, 500);
 	state.thrown = {{0, {0, 0.5f, 50}, {}, 0.001f}};
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(state.player.health < 1 && state.player.health > 0.05f, "its own thrower: " + std::to_string(state.player.health));
 	state = scene(ground, arsenal, 500);
 	state.player.position = {0, 0, 0};
 	state.player.armour = {};
 	state.thrown = {{0, {0, 0.5f, 70}, {}, 0.001f}};
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(state.player.health > 1 - 53.95f / 210 && state.player.health < 1, "by 0.55 of it");
 	// It comes to rest, and stays.
 	state = scene(ground, arsenal, 500);
@@ -515,7 +517,7 @@ void testGrenades() {
 	state.thrown = {{0, {0, 12, 30}, {0, 20, 110}, 2}};
 	float most = 0;
 	for (int i = 0; i < 90 && !state.thrown.empty(); ++i) {
-		step(walled, arsenal, state, {});
+		step(walled, kRules, arsenal, state, {});
 		most = state.thrown.empty() ? most : std::max(most, state.thrown[0].position[2]);
 	}
 	check(most < 50 && !state.thrown.empty() && state.thrown[0].position[2] < 48, "off a wall");
@@ -523,8 +525,8 @@ void testGrenades() {
 	state = start(empty, {0, 0, 0}, 0);
 	arm(arsenal, state);
 	state.thrown = {{0, {0, -rules::kLowest + 1, 0}, {0, -500, 0}, 2}, {7, {}, {}, 2}};
-	step(empty, arsenal, state, {});
-	step(empty, arsenal, state, {});
+	step(empty, kRules, arsenal, state, {});
+	step(empty, kRules, arsenal, state, {});
 	check(state.thrown.empty() && state.blasts.empty(), "out of the level, and what no one has");
 }
 
@@ -544,7 +546,7 @@ void testThrowFrom() {
 	float landed = 0;
 	for (int i = 0; i < 400 && state.blasts.empty(); ++i) {
 		landed = state.thrown.empty() ? landed : state.thrown[0].position[2];
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 	}
 	check(state.blasts.size() == 1 && landed > 80, "where it goes off: " + std::to_string(landed));
 	State full = scene(ground, arsenal, 400);
@@ -708,7 +710,7 @@ void testHitting() {
 	const auto shootAt = [&](const Ground &on, State &state, int pitch = 0) {
 		raise(on, arsenal, state);
 		state.player.pitch += static_cast<float>(pitch) * 0.0174533f;
-		step(on, arsenal, state, press());
+		step(on, kRules, arsenal, state, press());
 		return state.shots.empty() ? Shot{} : state.shots.front();
 	};
 	State state = scene(ground, arsenal, 60);
@@ -752,7 +754,7 @@ void testHitting() {
 		state.people[0].position[1] = up;
 		raise(ground, arsenal, state);
 		state.player.pitch = 0;
-		step(ground, arsenal, state, press());
+		step(ground, kRules, arsenal, state, press());
 		check((state.shots.front().who == 0) == (up == 0), "level, " + std::to_string(up));
 	}
 	for (const float aside : {0.0f, 9.0f}) {
@@ -764,7 +766,7 @@ void testHitting() {
 		arm(arsenal, state);
 		raise(empty, arsenal, state);
 		state.player.pitch = -rules::kHalfTurn / 2;
-		step(empty, arsenal, state, press());
+		step(empty, kRules, arsenal, state, press());
 		check((state.shots.front().who == 0) == (aside == 0), "straight down, " + std::to_string(aside));
 	}
 
@@ -783,7 +785,7 @@ void testHitting() {
 	check(shootAt(ground, state).who == 1, "the nearer one");
 	state.people[1].health = 0;
 	run(ground, arsenal, state, {}, 10);
-	step(ground, arsenal, state, press());
+	step(ground, kRules, arsenal, state, press());
 	check(!state.shots.empty() && state.shots.front().who == 0, "the dead are not in the way");
 	state = scene(ground, arsenal, 810, kEnemy);
 	check(shootAt(ground, state).who == kNobody, "beyond the farthest");
@@ -889,7 +891,7 @@ void testCone() {
 	State state = scene(ground, arsenal, 100);
 	check(close(state.player.gun.cone, 4.4f), "at rest");
 	raise(ground, arsenal, state);
-	step(ground, arsenal, state, press());
+	step(ground, kRules, arsenal, state, press());
 	check(close(state.player.gun.cone, 4.76f), "a shot opens it");
 	run(ground, arsenal, state, press(), 10);
 	check(close(state.player.gun.cone, 5.48f), "three do");
@@ -900,7 +902,7 @@ void testCone() {
 	run(ground, arsenal, state, {}, 30);
 	check(close(state.player.gun.cone, 4.4f), "to what it was");
 	state.player.gun.cone = 9.9f;
-	step(ground, arsenal, state, press());
+	step(ground, kRules, arsenal, state, press());
 	check(close(state.player.gun.cone, 10, 0.01f), "shots open it only so far");
 
 	Input going;
@@ -934,7 +936,7 @@ void testCone() {
 	check(close(turning(255), 4.89f, 0.01f) && close(turning(204), 0) && turning(230) > 1.8f && turning(230) < 2.6f, "turning, if it is fast");
 	state = scene(ground, arsenal, 100);
 	state.player.stance = Stance::Standing;
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(close(state.player.gun.cone, 6.6f), "standing");
 
 	// Every shot is in the cone, and they are spread over it.
@@ -952,7 +954,7 @@ void testCone() {
 	for (int i = 0; i < kShots; ++i) {
 		state.player.gun.rounds = 30;
 		state.player.gun.wait = 0;
-		step(empty, wide, state, press());
+		step(empty, kRules, wide, state, press());
 		const Vector &from = state.shots.front().from, &to = state.shots.front().to;
 		const float x = to[0] - from[0], y = std::atan2(to[1] - from[1], to[2] - from[2]);
 		const Vector aim{0, -std::sin(1.7f * 0.0174533f), std::cos(1.7f * 0.0174533f)};
@@ -962,7 +964,7 @@ void testCone() {
 		widest = std::max(widest, off);
 		sum += off;
 		++quarters[static_cast<std::size_t>(x > 0) + 2 * static_cast<std::size_t>(y > std::atan2(aim[1], aim[2]))];
-		step(empty, wide, state, {});
+		step(empty, kRules, wide, state, {});
 	}
 	check(widest > 4.2f && widest < 4.45f && close(sum / kShots, 2.2f, 0.1f), "within the cone, " + std::to_string(widest) + " and " + std::to_string(sum / kShots));
 	check(std::ranges::all_of(quarters, [](int n) { return n > kShots / 5 && n < kShots * 3 / 10; }), "on every side");
@@ -1035,7 +1037,7 @@ void testLock() {
 		both.fire = true;
 		run(empty, steady, after, both, 3);
 		run(empty, steady, after, hold, 3);
-		step(empty, steady, after, both);
+		step(empty, kRules, steady, after, both);
 		check(after.shots.size() == 1 && after.shots[0].who == 0 && close(after.people[0].health, 0.849f), "and shots go to them");
 		run(empty, steady, after, {}, 1);
 		check(after.player.lockedOn == kNobody, "until it is let go of");
@@ -1228,8 +1230,8 @@ void testAgain() {
 		input.reload = i % 190 > 150;
 		input.stickX = static_cast<std::uint8_t>(i * 37);
 		for (State *state : {&a, &b}) {
-			step(ground, *state, input);
-			step(ground, arsenal, *state, input);
+			step(ground, kRules, *state, input);
+			step(ground, kRules, arsenal, *state, input);
 		}
 		const auto loaded = load(save(b, origin), origin);
 		if (!loaded) {
@@ -1274,7 +1276,7 @@ void testDazzling() {
 		state.player.yaw = yaw;
 		change(state);
 		state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + away}, {}, rules::kStep / 2}};
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 		return state;
 	};
 	const auto same = [](State &) {};
@@ -1290,7 +1292,7 @@ void testDazzling() {
 	check(given > 8 && given < 32, "some who fight give up");
 	State state = near;
 	for (int i = 0; i < 400; ++i) {
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 	}
 	check(state.player.dazzle == 0 && state.people[0].flinch == 0, "and it passes");
 	// How long until it goes off is its own.
@@ -1313,7 +1315,7 @@ void testGas() {
 	state.thrown = {{1, {state.player.position[0], 1, state.player.position[2] + 20}, {}, rules::kStep / 2}};
 	const auto go = [&](float seconds) {
 		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
-			step(ground, arsenal, state, {});
+			step(ground, kRules, arsenal, state, {});
 		}
 	};
 	go(0.5f);
@@ -1355,7 +1357,7 @@ void testThrown() {
 		change(person);
 		throwBack(person, {0, 0, 290});
 		for (int i = 0; i < steps; ++i) {
-			step(ground, with, state, {});
+			step(ground, kRules, with, state, {});
 			each(state.people[0]);
 		}
 		return state.people[0];
@@ -1414,8 +1416,8 @@ void testKnocked() {
 		for (int i = 0; i < 260; ++i) {
 			Input input;
 			input.stickY = 0;
-			step(ground, state, input);
-			step(ground, with, state, input);
+			step(ground, kRules, state, input);
+			step(ground, kRules, with, state, input);
 			check(load(save(state, {}), {}) == state, "saved");
 			out.high = std::max(out.high, state.player.position[1]);
 			if (state.player.reels > 0) {
@@ -1457,7 +1459,7 @@ void testStinger() {
 		state.people[0].position = {0, 0, z};
 		state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
 		for (int i = 0; i < steps; ++i) {
-			step(on, arsenal, state, {});
+			step(on, kRules, arsenal, state, {});
 		}
 		check(state.blasts.empty() && state.player.health == 1 && state.people[0].health == 1, "hurts nobody");
 		return state.people[0];
@@ -1478,7 +1480,7 @@ void testSmoke() {
 	state.thrown = {{1, {0, 1, 300}, {}, rules::kStep / 2}};
 	const auto go = [&](float seconds) {
 		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
-			step(ground, arsenal, state, {});
+			step(ground, kRules, arsenal, state, {});
 		}
 	};
 	go(0.1f);
@@ -1525,16 +1527,16 @@ void testFlinches() {
 	State state = start(ground, {200, 1, 200}, 0);
 	state.people = {head};
 	for (int i = 0; i < 30; ++i) {
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 	}
 	check(close(state.people[0].flinched, 0.5f, 0.02f) && state.people[0].flinch == head.flinch, "for a while");
 	for (int i = 0; i < 30; ++i) {
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 	}
 	check(state.people[0].flinch == 0 && state.people[0].flinched == 0 && state.people[0].reels == 0, "and no longer");
 	state.people = {head};
 	state.people[0].health = 0;
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(state.people[0].flinch == 0, "not who dies");
 	arsenal.falls.clear();
 	check(after(kHead, same).reels == 0, "not without the disc's");
@@ -1561,7 +1563,7 @@ void testFalls() {
 		state.people = {person};
 		state.random = 5;
 		for (int i = 0; i < steps; ++i) {
-			step(ground, arsenal, state, {});
+			step(ground, kRules, arsenal, state, {});
 		}
 		return state;
 	};
@@ -1581,7 +1583,7 @@ void testFalls() {
 		State of = dead({0, 7, 7, 0, 7, 7}, {0, 0, 100}, 0, 0);
 		of.random = random * 0x9E3779B97F4A7C15;
 		for (int i = 0; i < 200; ++i) {
-			step(ground, arsenal, of, {});
+			step(ground, kRules, arsenal, of, {});
 		}
 		const bool mine = of.people[0].death == kFallsOfHead[0];
 		own = own || mine;
@@ -1592,7 +1594,7 @@ void testFalls() {
 		State of = dead({}, {0, 0, 100}, 0, 0);
 		of.people[0].stance = stance;
 		for (int i = 0; i < 30; ++i) {
-			step(ground, arsenal, of, {});
+			step(ground, kRules, arsenal, of, {});
 		}
 		return of.people[0];
 	};
@@ -1603,26 +1605,26 @@ void testFalls() {
 	for (std::uint64_t random = 1; random <= 40; ++random) {
 		state.people[0].death = 0;
 		state.random = random * 0x9E3779B97F4A7C15;
-		step(ground, arsenal, state, {});
+		step(ground, kRules, arsenal, state, {});
 		legs += state.people[0].death == kFallsOfLimb[0] ? 1 : 0;
 	}
 	check(legs > 22 && legs < 40, "of a leg, mostly one");
 	check(dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200) == dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 200), "the same again");
 	state = dead({}, {0, 0, 100}, 0, 30);
 	state.people[0].health = 1;
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(state.people[0].death == 0 && state.people[0].dying == 0, "up again");
 	state.player.health = 0;
 	state.player.parts = {};
 	const Vector there = state.player.position;
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(std::ranges::contains(kFalls, state.player.death) && state.player.position == there, "the player too, where they are");
 	state = dead({}, {0, 0, 100}, 0, 1);
 	arsenal.falls.clear();
 	const State without = dead({}, {0, 0, 100}, 0, 100);
 	check(without.people[0].death == 0 && without.people[0].position[2] == 100, "not without the disc's");
 	state.people[0].death = 9999;
-	step(ground, arsenal, state, {});
+	step(ground, kRules, arsenal, state, {});
 	check(state.people[0].position[2] > 80, "one that there is not");
 }
 
@@ -1665,7 +1667,7 @@ void testMines() {
 	const Story story;
 	const auto both = [&](const Input &input, int steps) {
 		for (int i = 0; i < steps; ++i) {
-			step(ground, arsenal, state, input);
+			step(ground, kRules, arsenal, state, input);
 			act(ground, story, state, input);
 		}
 	};

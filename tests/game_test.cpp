@@ -30,6 +30,19 @@ int main() {
 		check(!refused && refused.error().message.contains("UCUS-98645"), "the refusal says which discs play");
 	}
 
+	// Its rules are the numbers of sim/rules.h, its grades those of sim/tally.h; the first disc's are not known yet, and say so.
+	const auto rules = (*ftb2)->rules();
+	check(rules && *rules == sim::rules::all() && sim::rules::fits(*rules), "Fireteam Bravo 2's rules");
+	const auto grading = (*ftb2)->grading();
+	check(grading && *grading && (*grading)->grade({}, {}) == sim::gradesOf({}, {}), "Fireteam Bravo 2's grading");
+	const auto older = game::profileFor(game::Title::Ftb1);
+	check(!older->rules() && older->rules().error().message.contains("not measured"), "Fireteam Bravo's rules are not measured yet");
+	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "nor its grading known");
+
+	check((*ftb2)->assets().readers.weapons && (*ftb2)->assets().readers.weapons->layout() == "weapons-190" && older->assets().readers.weapons &&
+			  older->assets().readers.weapons->layout() == "weapons-004",
+		  "each game's WEAP layout");
+
 	// Where Fireteam Bravo 2 keeps a mission's files, as the library read them before profiles.
 	const auto &files = (*ftb2)->assets().files;
 	check(files.missions == std::vector<std::string>{"SP.ZDB", "SP1.ZDB", "SP2.ZDB"} && files.dynamic == "DYNAMIC.ZDB" && files.common == "VCOMMON_" && files.global == "GLOBAL.ZDB", "Fireteam Bravo 2's files");

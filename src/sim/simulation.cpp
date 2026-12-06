@@ -32,12 +32,12 @@ float length(const Flat &v) { return std::sqrt(v[0] * v[0] + v[1] * v[1]); }
 std::size_t of(Stance stance) { return static_cast<std::size_t>(stance); }
 
 // Towards what is wanted: the gain is along what is missing.
-Flat speedUp(const Flat &now, const Flat &aim, float seconds) {
+Flat speedUp(const Rules &r, const Flat &now, const Flat &aim, float seconds) {
 	const Flat missing{aim[0] - now[0], aim[1] - now[1]};
 	const float much = length(missing);
 	const float both = length(now) * length(aim);
 	const float alike = both > 0 ? (now[0] * aim[0] + now[1] * aim[1]) / both : 0;
-	const float gain = (rules::kGain * much + rules::kGainNear / std::max(much, 1e-3f) * (1 + alike) / 2) * seconds;
+	const float gain = (r.gain * much + r.gainNear / std::max(much, 1e-3f) * (1 + alike) / 2) * seconds;
 	if (gain >= much) {
 		return aim;
 	}
@@ -89,26 +89,26 @@ Flat alongSlope(const Flat &way, const Vector &normal) {
 }
 
 // Which of two ways someone is going who goes both, and the part of the speed aside that this leaves them in a step.
-float chooseWay(Player &player, const Flat &way) {
+float chooseWay(const Rules &r, Player &player, const Flat &way) {
 	if (way == Flat{}) {
 		return 1;
 	}
 	const float side = std::abs(way[0]), ahead = std::abs(way[1]);
-	player.across = player.across ? ahead <= side * rules::kAcross : side > ahead * rules::kAcross;
+	player.across = player.across ? ahead <= side * r.across : side > ahead * r.across;
 	if (way[1] <= 0) {
 		player.backing = false;
 		return 1;
 	}
-	const float angle = fromAside(way), from = player.backing ? rules::kNotBacking : rules::kBacking;
+	const float angle = fromAside(way), from = player.backing ? r.notBacking : r.backing;
 	player.backing = angle > from;
-	const rules::Speeds &speeds = rules::kSpeeds[of(player.stance)];
+	const rules::Speeds &speeds = r.speeds[of(player.stance)];
 	return player.backing ? 1 - (1 - speeds.back / speeds.side) * (angle - from) / (90 - from) : 1;
 }
 
 // The part of the speed that is left to someone in water.
-float wading(const Ground &ground, const Vector &feet) {
+float wading(const Rules &r, const Ground &ground, const Vector &feet) {
 	const auto water = ground.water(feet[0], feet[2], feet[1]);
-	return water ? std::max(1 - rules::kWading * (*water - feet[1]), rules::kSlowestWading) : 1;
+	return water ? std::max(1 - r.wading * (*water - feet[1]), r.slowestWading) : 1;
 }
 
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
@@ -193,35 +193,35 @@ float deflection(std::uint8_t byte) {
 	return static_cast<float>(off < 0 ? -past : past) / rules::kStickRange;
 }
 
-Flat wanted(const Player &player, const Input &input) {
+Flat wanted(const Rules &r, const Player &player, const Input &input) {
 	const Flat way = asked(input);
 	if (way == Flat{} || player.change > 0) {
 		return {};
 	}
-	const rules::Speeds &speeds = rules::kSpeeds[of(player.stance)];
+	const rules::Speeds &speeds = r.speeds[of(player.stance)];
 	const float most = speeds.side + ((way[1] > 0 ? speeds.back : speeds.forward) - speeds.side) * fromAside(way) / 90;
-	const float speed = most * (input.lock ? rules::kLocked : 1);
+	const float speed = most * (input.lock ? r.locked : 1);
 	if (player.stance == Stance::Prone) {
 		return player.across ? Flat{way[0] * speed, 0} : Flat{0, way[1] * speed};
 	}
 	return {way[0] * speed, way[1] * speed};
 }
 
-float turnRate(Stance stance, float deflection, float forward) {
+float turnRate(const Rules &r, Stance stance, float deflection, float forward) {
 	const float t = std::abs(deflection);
-	const float still = rules::kTurn[of(stance)] * (0.64138f * t + 2.30563f * t * t * t * t * t);
+	const float still = r.turn[of(stance)] * (0.64138f * t + 2.30563f * t * t * t * t * t);
 	const float going = std::min(std::abs(forward), 1.0f);
 	float rate = still;
 	if (going > 0) {
 		const float counts = t * rules::kStickRange;
 		std::size_t i = 1;
-		while (i + 1 < rules::kTurnPoints.size() && counts > rules::kTurnPoints[i].counts) {
+		while (i + 1 < r.turnPoints.size() && counts > r.turnPoints[i].counts) {
 			++i;
 		}
-		const rules::TurnPoint &a = rules::kTurnPoints[i - 1], &b = rules::kTurnPoints[i];
+		const rules::TurnPoint &a = r.turnPoints[i - 1], &b = r.turnPoints[i];
 		const float part = std::min((counts - a.counts) / (b.counts - a.counts), 1.0f);
-		const float half = (a.half + (b.half - a.half) * part) * rules::kTurnMoving[of(stance)];
-		const float full = (a.full + (b.full - a.full) * part) * rules::kTurnMoving[of(stance)];
+		const float half = (a.half + (b.half - a.half) * part) * r.turnMoving[of(stance)];
+		const float full = (a.full + (b.full - a.full) * part) * r.turnMoving[of(stance)];
 		rate = going < 0.5f ? still + (half - still) * going * 2 : half + (full - half) * (going * 2 - 1);
 	}
 	return deflection > 0 ? -rate : rate;
@@ -237,11 +237,11 @@ float eyeHeight(const Player &player) {
 	return eyeHeight(player.change > 0 ? player.next : player.stance);
 }
 
-float cameraHeight(const Player &player) {
+float cameraHeight(const Rules &r, const Player &player) {
 	if (player.change > 0 || player.stance != Stance::Crouching) {
 		return eyeHeight(player);
 	}
-	constexpr auto &kTable = rules::kCrouchedMoving;
+	const auto &kTable = r.crouchedMoving;
 	const float speed = std::hypot(player.velocity[0], player.velocity[1]);
 	for (std::size_t i = 1; i < kTable.size(); ++i) {
 		if (speed <= kTable[i].speed) {
@@ -322,7 +322,7 @@ Input beside(const Player &player, Input input) {
 	return input;
 }
 
-void step(const Ground &ground, State &state, const Input &raw) {
+void step(const Ground &ground, const Rules &r, State &state, const Input &raw) {
 	++state.tick;
 	Player &player = state.player;
 	const Input input = beside(player, raw);
@@ -342,7 +342,7 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	}
 	if (input.stance && !player.heldStance && player.change == 0 && player.grounded) {
 		player.next = static_cast<Stance>((of(player.stance) + 1) % 3);
-		player.change = rules::kStanceChange[of(player.stance)];
+		player.change = r.stanceChange[of(player.stance)];
 	}
 	if (input.twoSticks) {
 		player.freeLook = true;
@@ -356,26 +356,26 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	if (zoomed(player) && !input.twoSticks) {
 		// As far aside as one turns usually, but slower.
 		const float steady = input.lock ? rules::kSteadyAim : 1, up = -deflection(input.stickY);
-		player.pitch = std::clamp(player.pitch + std::copysign(turnRate(Stance::Crouching, up, 0) / turnRate(Stance::Crouching, 1, 0), up) * rules::kScopePitch * steady / player.nearer * rules::kStep, rules::kPitchLow, rules::kPitchHigh);
+		player.pitch = std::clamp(player.pitch + std::copysign(turnRate(r, Stance::Crouching, up, 0) / turnRate(r, Stance::Crouching, 1, 0), up) * rules::kScopePitch * steady / player.nearer * rules::kStep, r.pitchLow, r.pitchHigh);
 	} else if (player.freeLook) {
-		const float up = input.twoSticks ? lookOf(input.lookY) * (zoomed(player) && input.lock ? rules::kSteadyAim : 1) : -deflection(input.stickY) * rules::kPitchRate * rules::kStep;
-		player.pitch = std::clamp(player.pitch + up, rules::kPitchLow, rules::kPitchHigh);
+		const float up = input.twoSticks ? lookOf(input.lookY) * (zoomed(player) && input.lock ? rules::kSteadyAim : 1) : -deflection(input.stickY) * r.pitchRate * rules::kStep;
+		player.pitch = std::clamp(player.pitch + up, r.pitchLow, r.pitchHigh);
 	}
 	const Input moving = going(player, input);
 	if (input.twoSticks) {
 		player.yaw -= lookOf(input.lookX) * (zoomed(player) && input.lock ? rules::kSteadyAim : 1);
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	} else if (zoomed(player)) {
-		player.yaw += turnRate(player.stance, deflection(input.stickX), 0) * rules::kScopeTurn * (input.lock ? rules::kSteadyAim : 1) / player.nearer * rules::kStep;
+		player.yaw += turnRate(r, player.stance, deflection(input.stickX), 0) * rules::kScopeTurn * (input.lock ? rules::kSteadyAim : 1) / player.nearer * rules::kStep;
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	} else if (!input.strafe) {
-		player.yaw += turnRate(player.stance, deflection(input.stickX), -deflection(moving.stickY)) * rules::kStep;
+		player.yaw += turnRate(r, player.stance, deflection(input.stickX), -deflection(moving.stickY)) * rules::kStep;
 		player.yaw -= kTurn * std::floor(player.yaw / kTurn);
 	}
 
-	const float aside = chooseWay(player, asked(moving));
-	Flat aim = wanted(player, moving);
-	const float slower = aim == Flat{} ? 1 : wading(ground, player.position);
+	const float aside = chooseWay(r, player, asked(moving));
+	Flat aim = wanted(r, player, moving);
+	const float slower = aim == Flat{} ? 1 : wading(r, ground, player.position);
 	aim = {aim[0] * slower, aim[1] * slower};
 	if (!player.grounded) {
 		const Flat world = toWorld(player.velocity, player.yaw);
@@ -394,7 +394,7 @@ void step(const Ground &ground, State &state, const Input &raw) {
 	if (aim == Flat{} || player.stance == Stance::Prone) {
 		player.velocity = aim;
 	} else {
-		player.velocity = speedUp(player.velocity, aim, rules::kStep);
+		player.velocity = speedUp(r, player.velocity, aim, rules::kStep);
 		player.velocity[0] *= aside;
 	}
 	const Flat world = toWorld(player.velocity, player.yaw);
@@ -410,8 +410,7 @@ void step(const Ground &ground, State &state, const Input &raw) {
 			way = alongSlope(way, on->normal);
 		}
 	}
-	// A step is never longer than the body, so nothing is passed through.
-	static_assert((rules::kSlide + rules::kSpeeds[0].forward) * rules::kStep < rules::kBody);
+	// A step is never longer than the body, so nothing is passed through: rules::fits says that of every game's rules.
 	walk(ground, player, way);
 }
 

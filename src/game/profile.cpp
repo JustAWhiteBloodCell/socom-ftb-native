@@ -17,8 +17,17 @@ Ftb1::Ftb1()
 							  std::vector<formats::CommandWords::Range>{{0x00, 0x4D, 0x00}, {0x4F, 0x53, 0x4F}, {0x54, 0x69, 0x5C}, {0x6A, 0xA0, 0x73}}, 1),
 						  .mission = std::make_shared<const formats::MissionObjectives>(),
 						  .characters = std::make_shared<const formats::Characters3c0>(),
-						  .named = std::make_shared<const formats::NamedMsnv1a0>()},
+						  .named = std::make_shared<const formats::NamedMsnv1a0>(),
+						  .weapons = std::make_shared<const formats::Weapons004>()},
 			  .cast = assets::Cast::Named} {}
+
+std::expected<sim::Rules, Error> Ftb1::rules() const {
+	return std::unexpected(Error{ErrorCode::Unsupported, "Fireteam Bravo: how the player moves and looks is not measured yet"});
+}
+
+std::expected<const sim::Grading *, Error> Ftb1::grading() const {
+	return std::unexpected(Error{ErrorCode::Unsupported, "Fireteam Bravo: how a mission is graded is not known yet"});
+}
 
 std::unique_ptr<const Profile> profileFor(Title title) {
 	switch (title) {

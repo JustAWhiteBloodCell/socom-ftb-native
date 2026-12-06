@@ -284,36 +284,36 @@ std::uint8_t modeAfter(std::uint8_t modes, std::uint8_t now) {
 
 // How far aside the one stick of a PSP is for someone who stands still and turns as fast: 0 to 1. So looking with two opens
 // the cone as much, which is ours.
-float asStick(Stance stance, float rate) {
+float asStick(const Rules &r, Stance stance, float rate) {
 	float low = 0, high = 1;
 	for (int i = 0; i < 12; ++i) {
 		const float middle = (low + high) / 2;
-		(std::abs(turnRate(stance, middle, 0)) < std::abs(rate) ? low : high) = middle;
+		(std::abs(turnRate(r, stance, middle, 0)) < std::abs(rate) ? low : high) = middle;
 	}
 	return high;
 }
 
 // How much of what opens the cone is going on, 0 to 1.
-float unsteadiness(const Player &player, const Input &input) {
+float unsteadiness(const Rules &r, const Player &player, const Input &input) {
 	const Input moving = going(player, input);
 	const float x = deflection(moving.stickX), y = deflection(moving.stickY);
 	const float speed = std::min(std::hypot(sideways(input) ? x : 0, y), 1.0f) * (input.lock ? rules::kLocked : 1);
-	const float turn = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) / rules::kStep) : input.strafe ? 0 : std::abs(x);
+	const float turn = input.twoSticks ? asStick(r, player.stance, lookOf(input.lookX) / rules::kStep) : input.strafe ? 0 : std::abs(x);
 	if (zoomed(player)) {
 		// The nearer things are brought, the less.
 		const float still = input.lock ? rules::kSteadyAim : 1;
-		const float aside = input.twoSticks ? asStick(player.stance, lookOf(input.lookX) * player.nearer / rules::kScopeTurn / rules::kStep) : std::abs(deflection(input.stickX));
+		const float aside = input.twoSticks ? asStick(r, player.stance, lookOf(input.lookX) * player.nearer / rules::kScopeTurn / rules::kStep) : std::abs(deflection(input.stickX));
 		return (aside * still / player.nearer - rules::kScopeSteady) / (1 - rules::kScopeSteady);
 	}
 	// The lock's turning opens it as the stick's would, and the stick does not turn then.
-	const float turning = ((player.lockedOn != kNobody ? asStick(player.stance, player.lockRate) : turn) - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
+	const float turning = ((player.lockedOn != kNobody ? asStick(r, player.stance, player.lockRate) : turn) - rules::kSteadyTurn) / (1 - rules::kSteadyTurn);
 	return std::max(speed, turning);
 }
 
-void steady(const formats::Firearm &weapon, Player &player, const Input &input) {
+void steady(const Rules &r, const formats::Firearm &weapon, Player &player, const Input &input) {
 	const formats::Firearm::Cone &cone = weapon.cones[of(player.stance)];
 	Gun &gun = player.gun;
-	if (const float off = unsteadiness(player, input); off > 0) {
+	if (const float off = unsteadiness(r, player, input); off > 0) {
 		const float most = rules::kRestingCone * cone.most;
 		gun.cone = std::max(gun.cone, std::min(gun.cone + rules::kConeGrowth * off * rules::kStep, most));
 		gun.settle = weapon.settle;
@@ -1158,7 +1158,7 @@ float throwSpeed(float held) {
 	return a.speed + (b.speed - a.speed) * std::clamp((held - a.held) / (b.held - a.held), 0.0f, 1.0f);
 }
 
-void step(const Ground &ground, const Arsenal &arsenal, State &state, const Input &raw) {
+void step(const Ground &ground, const Rules &r, const Arsenal &arsenal, State &state, const Input &raw) {
 	state.shots.clear();
 	state.blasts.clear();
 	for (const Fired &one : state.fired) {
@@ -1200,7 +1200,7 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 	gun.wait = std::max(gun.wait - rules::kStep, 0.0f);
 	gun.ready = std::max(gun.ready - rules::kStep, 0.0f);
 	gun.reload = std::max(gun.reload - rules::kStep, 0.0f);
-	steady(weapon, player, input);
+	steady(r, weapon, player, input);
 
 	// Once for each time that it is held.
 	const float held = input.reload ? std::min(gun.reloadHeld + rules::kStep, rules::kReloadHeld) : 0;

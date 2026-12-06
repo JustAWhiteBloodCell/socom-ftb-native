@@ -132,6 +132,12 @@ int objectivesGrade(const Story &story, const State &state) {
 	return objectivesGrade(primary, secondary, bonus);
 }
 
+Grades gradesOf(const Story &story, const State &state) {
+	Grades out{stealthGrade(state), accuracyGrade(state), teamworkGrade(state), objectivesGrade(story, state), 0};
+	out.overall = overallGrade(out.accuracy, out.stealth, out.teamwork, out.objectives);
+	return out;
+}
+
 int overallGrade(int accuracy, int stealth, int teamwork, int objectives) { return (5 * accuracy + 5 * stealth + 25 * teamwork + 65 * objectives) / 100; }
 
 char letterOf(int grade) { return grade >= 75 ? 'A' : grade >= 50 ? 'B' : grade >= 25 ? 'C' : 'D'; }

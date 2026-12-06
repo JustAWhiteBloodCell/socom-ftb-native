@@ -40,7 +40,8 @@ static instance: the program that opens the disc owns the profile, as it owns th
 
 The front end is not in the profile. `game` sits below `apps`, so a profile cannot name `apps::Frontend`.
 `apps` holds the interface and picks the implementation itself, with `apps::frontendFor(const game::Profile &)`,
-a switch over `title()`. Rules join the profile when step 6 is built.
+a switch over `title()`. Since step 6 the profile also hands over the game's
+`sim::Rules` (`rules()`) and `sim::Grading` (`grading()`); Fireteam Bravo's are errors that say they are not measured yet.
 
 ## 2. Readers with a version
 

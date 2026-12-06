@@ -165,6 +165,10 @@ void testGrades() {
 	check(overallGrade(100, 47, 90, 70) == 75 && overallGrade(25, 47, 50, 70) == 61 && overallGrade(100, 0, 90, 70) == 73 && overallGrade(100, 47, 90, 93) == 90 && overallGrade(100, 47, 90, 42) == 57, "overall, as the game's");
 	State aimed;
 	check(accuracyGrade(aimed) == 100, "100 without a shot");
+	const Grades all = gradesOf(Story{}, aimed);
+	check(all == Grades{stealthGrade(aimed), 100, teamworkGrade(aimed), objectivesGrade(Story{}, aimed),
+						overallGrade(100, stealthGrade(aimed), teamworkGrade(aimed), objectivesGrade(Story{}, aimed))},
+		  "all grades at once, as each alone");
 	aimed.tally.mateShots = 3;
 	check(accuracyGrade(aimed) == 25 && teamworkGrade(aimed) == 50, "25 once the side has fired, the teammate too, and teamwork 40 less");
 	aimed.tally.headShots = 2;

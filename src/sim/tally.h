@@ -31,4 +31,20 @@ struct Pool {
 // Of the four: 5, 5, 25 and 65 in a hundred, rounded down.
 [[nodiscard]] int overallGrade(int accuracy, int stealth, int teamwork, int objectives);
 
+// The grades of a mission, each from 0 to 100.
+struct Grades {
+	int stealth = 0, accuracy = 0, teamwork = 0, objectives = 0, overall = 0;
+	bool operator==(const Grades &) const = default;
+};
+
+// How a game grades a mission (docs/design/games.md, section 4): each game has its own, which its profile hands over.
+class Grading {
+public:
+	virtual ~Grading() = default;
+	[[nodiscard]] virtual Grades grade(const Story &story, const State &state) const = 0;
+};
+
+// All grades by the functions above (docs/re/gameplay-stats.md), for a game whose grading is so.
+[[nodiscard]] Grades gradesOf(const Story &story, const State &state);
+
 }  // namespace socom::sim

@@ -20,6 +20,8 @@ using formats::CollisionPolygon;
 
 namespace {
 
+const Rules kRules = rules::all();
+
 int failures = 0;
 
 void check(bool ok, const std::string &what) {
@@ -72,7 +74,7 @@ constexpr Input kForward{.stickY = 0};
 
 void steps(const Ground &ground, State &state, const Input &input, int count) {
 	for (int i = 0; i < count; ++i) {
-		step(ground, state, input);
+		step(ground, kRules, state, input);
 	}
 }
 
@@ -206,63 +208,83 @@ void testClear() {
 	check(Ground(std::vector{plane(0, 0, kBig, rules::kWater)}).open({0, 5, 0}, {0, -5, 0}) == 1, "open through water");
 }
 
+// The simulation goes by the rules it is given, not by fixed numbers.
+void testRules() {
+	check(rules::fits(kRules), "the second disc's rules: no step is longer than the body");
+	Rules fast = kRules;
+	fast.speeds[0].forward *= 2;
+	Player p;
+	check(close(wanted(fast, p, kForward)[1], 2 * wanted(kRules, p, kForward)[1]), "a faster run");
+	fast.speeds[0].forward = 1000;
+	check(!rules::fits(fast), "too fast to fit");
+	Rules slow = kRules;
+	slow.stanceChange[0] = 2;
+	const Ground ground(std::vector{plane(0, 0, kBig)});
+	State state = start(ground, {0, 0, 0}, 0);
+	step(ground, slow, state, {.stance = true});
+	check(close(state.player.change, 2), "a stance changes as long as the rules say");
+	Rules turning = kRules;
+	turning.turn[0] *= 2;
+	check(close(turnRate(turning, Stance::Standing, 0.5f, 0), 2 * turnRate(kRules, Stance::Standing, 0.5f, 0)), "turns as fast as the rules say");
+}
+
 void testStick() {
 	check(deflection(128) == 0 && deflection(128 + 25) == 0 && deflection(128 - 25) == 0, "dead zone");
 	check(close(deflection(0), -102.0f / 103) && close(deflection(255), 102.0f / 103) && close(deflection(154), 1.0f / 103), "deflection");
 	Player p;
-	check(close(wanted(p, kForward)[1], -65 * 102.0f / 103) && wanted(p, kForward)[0] == 0, "forward");
-	check(close(wanted(p, {.stickY = 255})[1], 37 * 102.0f / 103), "back");
-	check(close(wanted(p, {.stickY = 0, .lock = true})[1], -65 * 0.6f * 102.0f / 103) && close(wanted(p, {.stickY = 255, .lock = true})[1], 37 * 0.6f * 102.0f / 103) &&
-			  close(wanted(p, {.stickX = 0, .strafe = true, .lock = true})[0], -65 * 0.6f * 102.0f / 103), "locked");
-	check(wanted(p, {.stickX = 255}) == std::array<float, 2>{} && close(wanted(p, {.stickX = 255, .strafe = true})[0], 65 * 102.0f / 103), "aside");
-	const auto both = wanted(p, {.stickX = 0, .stickY = 0, .strafe = true});
+	check(close(wanted(kRules, p, kForward)[1], -65 * 102.0f / 103) && wanted(kRules, p, kForward)[0] == 0, "forward");
+	check(close(wanted(kRules, p, {.stickY = 255})[1], 37 * 102.0f / 103), "back");
+	check(close(wanted(kRules, p, {.stickY = 0, .lock = true})[1], -65 * 0.6f * 102.0f / 103) && close(wanted(kRules, p, {.stickY = 255, .lock = true})[1], 37 * 0.6f * 102.0f / 103) &&
+			  close(wanted(kRules, p, {.stickX = 0, .strafe = true, .lock = true})[0], -65 * 0.6f * 102.0f / 103), "locked");
+	check(wanted(kRules, p, {.stickX = 255}) == std::array<float, 2>{} && close(wanted(kRules, p, {.stickX = 255, .strafe = true})[0], 65 * 102.0f / 103), "aside");
+	const auto both = wanted(kRules, p, {.stickX = 0, .stickY = 0, .strafe = true});
 	check(close(both[0], -45.96f, 0.01f) && close(both[1], -45.96f, 0.01f), "both ways are no faster");
-	check(wanted(p, {.stickY = 128 + 28}) == std::array<float, 2>{} && wanted(p, {.stickY = 128 + 29})[1] > 0, "the least that moves");
+	check(wanted(kRules, p, {.stickY = 128 + 28}) == std::array<float, 2>{} && wanted(kRules, p, {.stickY = 128 + 29})[1] > 0, "the least that moves");
 	// As the game was seen to go, back and aside.
-	const auto bent = wanted(p, {.stickX = 216, .stickY = 189, .strafe = true}), steep = wanted(p, {.stickX = 128 + 127, .stickY = 255, .strafe = true});
+	const auto bent = wanted(kRules, p, {.stickX = 216, .stickY = 189, .strafe = true}), steep = wanted(kRules, p, {.stickX = 128 + 127, .stickY = 255, .strafe = true});
 	check(close(bent[0], 34.097f, 0.002f) && close(bent[1], 19.484f, 0.002f), "back and aside");
 	check(close(steep[0], 36.0624f, 0.001f) && close(steep[1], 36.0624f, 0.001f), "back and aside alike");
 	p.stance = Stance::Prone;
-	check(close(wanted(p, kForward)[1], -11 * 102.0f / 103) && wanted(p, {.stickX = 255, .strafe = true}) == std::array<float, 2>{}, "prone");
-	const auto ahead = wanted(p, {.stickX = 189, .stickY = 40, .strafe = true});
+	check(close(wanted(kRules, p, kForward)[1], -11 * 102.0f / 103) && wanted(kRules, p, {.stickX = 255, .strafe = true}) == std::array<float, 2>{}, "prone");
+	const auto ahead = wanted(kRules, p, {.stickX = 189, .stickY = 40, .strafe = true});
 	p.across = true;
-	const auto across = wanted(p, {.stickX = 221, .stickY = 78, .strafe = true});
+	const auto across = wanted(kRules, p, {.stickX = 221, .stickY = 78, .strafe = true});
 	check(ahead[0] == 0 && close(ahead[1], -5.616f, 0.002f) && close(across[0], 4.445f, 0.002f) && across[1] == 0, "crawls one way at a time");
-	check(close(wanted(p, {.stickX = 255, .strafe = true})[0], 5.5f * 102.0f / 103), "crawls aside");
+	check(close(wanted(kRules, p, {.stickX = 255, .strafe = true})[0], 5.5f * 102.0f / 103), "crawls aside");
 	p.change = 0.1f;
-	check(wanted(p, kForward) == std::array<float, 2>{}, "not while changing stance");
+	check(wanted(kRules, p, kForward) == std::array<float, 2>{}, "not while changing stance");
 }
 
 void testTurn() {
 	const float full = 102.0f / 103;
-	check(close(turnRate(Stance::Standing, full, 0), -3.7747f, 0.005f) && close(turnRate(Stance::Standing, -full, 0), 3.7747f, 0.005f), "turning");
-	check(close(turnRate(Stance::Crouching, full, 0), -3.7747f * 0.75f, 0.005f) && close(turnRate(Stance::Prone, full, 0), -3.7747f / 2, 0.005f), "turning by stance");
-	check(close(turnRate(Stance::Standing, full, full), -1.5137f, 0.06f) && close(turnRate(Stance::Standing, 71.0f / 103, 1), -0.6322f), "turning while running");
-	check(close(turnRate(Stance::Standing, 71.0f / 103, 0.5f), -0.6842f) && close(turnRate(Stance::Prone, 71.0f / 103, 1), -0.3161f), "turning while going slowly, and prone");
-	check(close(turnRate(Stance::Crouching, 71.0f / 103, 1), -0.6322f), "the same crouching");
-	check(close(turnRate(Stance::Standing, 35.5f / 103, 1), -(0.2492f + (0.3481f - 0.2492f) * 3.5f / 13)), "between points");
-	check(close(turnRate(Stance::Standing, 71.0f / 103, 0.25f), -(1.0680f + 0.6842f) / 2, 0.002f) && close(turnRate(Stance::Standing, 71.0f / 103, 0.75f), -(0.6322f + 0.6842f) / 2), "between speeds");
-	check(close(turnRate(Stance::Prone, 71.0f / 103, 0.5f), -0.3421f) && close(turnRate(Stance::Standing, 1, 1), -1.5137f), "prone and going slowly, and a stick past its end");
-	check(turnRate(Stance::Standing, 0, 1) == 0 && turnRate(Stance::Standing, 0, 0) == 0, "not turning");
+	check(close(turnRate(kRules, Stance::Standing, full, 0), -3.7747f, 0.005f) && close(turnRate(kRules, Stance::Standing, -full, 0), 3.7747f, 0.005f), "turning");
+	check(close(turnRate(kRules, Stance::Crouching, full, 0), -3.7747f * 0.75f, 0.005f) && close(turnRate(kRules, Stance::Prone, full, 0), -3.7747f / 2, 0.005f), "turning by stance");
+	check(close(turnRate(kRules, Stance::Standing, full, full), -1.5137f, 0.06f) && close(turnRate(kRules, Stance::Standing, 71.0f / 103, 1), -0.6322f), "turning while running");
+	check(close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.5f), -0.6842f) && close(turnRate(kRules, Stance::Prone, 71.0f / 103, 1), -0.3161f), "turning while going slowly, and prone");
+	check(close(turnRate(kRules, Stance::Crouching, 71.0f / 103, 1), -0.6322f), "the same crouching");
+	check(close(turnRate(kRules, Stance::Standing, 35.5f / 103, 1), -(0.2492f + (0.3481f - 0.2492f) * 3.5f / 13)), "between points");
+	check(close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.25f), -(1.0680f + 0.6842f) / 2, 0.002f) && close(turnRate(kRules, Stance::Standing, 71.0f / 103, 0.75f), -(0.6322f + 0.6842f) / 2), "between speeds");
+	check(close(turnRate(kRules, Stance::Prone, 71.0f / 103, 0.5f), -0.3421f) && close(turnRate(kRules, Stance::Standing, 1, 1), -1.5137f), "prone and going slowly, and a stick past its end");
+	check(turnRate(kRules, Stance::Standing, 0, 1) == 0 && turnRate(kRules, Stance::Standing, 0, 0) == 0, "not turning");
 }
 
 void testWalk() {
 	const Ground ground(std::vector{plane(0)});
 	State state = start(ground, {0, 3, 0}, kAlongX);
 	check(state.player.grounded && close(state.player.position[1], 0), "starts on the ground");
-	step(ground, state, kForward);
+	step(ground, kRules, state, kForward);
 	// From rest: 5 r + 500 / r.
 	check(close(state.player.velocity[1], -(5 * 64.369f + 500 / 64.369f) / 60, 0.01f), "the first gain");
 	const float v = state.player.velocity[1], r = 64.369f + v;
-	step(ground, state, kForward);
+	step(ground, kRules, state, kForward);
 	check(close(state.player.velocity[1], v - (5 * r + 1000 / r) / 60, 0.01f), "the gain when going");
 	steps(ground, state, kForward, 58);
 	check(close(state.player.velocity[1], -64.369f, 0.01f) && state.player.velocity[0] == 0 && state.tick == 60, "top speed");
 	check(state.player.position[0] > 40 && close(state.player.position[2], 0, 0.01f), "forward is along x");
 	// Turned round: only 5 r while it still goes the old way.
-	step(ground, state, {.stickY = 255});
+	step(ground, kRules, state, {.stickY = 255});
 	check(close(state.player.velocity[1], -64.369f + 5 * (64.369f + 36.641f) / 60, 0.01f), "braking");
-	step(ground, state, {});
+	step(ground, kRules, state, {});
 	check(state.player.velocity == std::array<float, 2>{}, "stops at once");
 	const Vector there = state.player.position;
 	steps(ground, state, {}, 10);
@@ -272,12 +294,12 @@ void testWalk() {
 	steps(ground, state, {.stickX = 255, .strafe = true}, 60);
 	check(close(state.player.position[2], 0, 0.01f) && state.player.position[0] < -40 && state.player.yaw == 0, "right of +z is -x, without turning");
 	state = start(ground, {0, 0, 0}, 0);
-	step(ground, state, {.stickX = 255});
+	step(ground, kRules, state, {.stickX = 255});
 	check(close(state.player.yaw, 6.2831853f - 3.7747f / 60, 0.001f) && state.player.position[0] == 0, "turns right, on the spot");
-	step(ground, state, {.stickX = 0});
+	step(ground, kRules, state, {.stickX = 0});
 	check(close(std::remainder(state.player.yaw, 6.2831853f), 0, 0.001f) && state.player.yaw >= 0, "and left");
 	state = start(ground, {0, 0, 0}, 0);
-	step(ground, state, {.stickX = 255, .stickY = 0, .strafe = true});
+	step(ground, kRules, state, {.stickX = 255, .stickY = 0, .strafe = true});
 	check(close(state.player.velocity[0], -state.player.velocity[1]) && state.player.velocity[0] > 0, "both ways at once");
 }
 
@@ -292,36 +314,36 @@ void testWays() {
 	const auto backing = [&](std::initializer_list<float> angles) {
 		State state = start(ground, {0, 0, 0}, 0);
 		for (const float angle : angles) {
-			step(ground, state, stick(angle));
+			step(ground, kRules, state, stick(angle));
 		}
 		return state.player.backing;
 	};
 	check(!backing({34}) && backing({37}) && backing({146 - 3}) && !backing({146}), "backing starts");
 	check(backing({37, 12}) && !backing({37, 8}) && !backing({37, 8, 12}) && !backing({37, -45, 12}), "backing ends");
 	State rest = start(ground, {0, 0, 0}, 0);
-	step(ground, rest, stick(50));
-	step(ground, rest, {});
-	step(ground, rest, stick(30));
+	step(ground, kRules, rest, stick(50));
+	step(ground, kRules, rest, {});
+	step(ground, kRules, rest, stick(30));
 	check(rest.player.backing, "backing lasts through a rest");
 
 	// The velocity aside, in the step in which it starts and the next: what it would be, times a part.
 	State state = start(ground, {0, 0, 0}, 0);
 	const Input equal{.stickX = 255, .stickY = 255, .strafe = true};
-	step(ground, state, equal);
+	step(ground, kRules, state, equal);
 	check(close(state.player.velocity[0] / state.player.velocity[1], 1 - 28.0f / 65 * 10 / 55), "starts to back");
 	const std::array<float, 2> v = state.player.velocity, e{36.0624f - v[0], 36.0624f - v[1]};
 	const float much = std::hypot(e[0], e[1]), alike = (v[0] + v[1]) / std::hypot(v[0], v[1]) / std::sqrt(2.0f);
 	const float gain = (5 * much + 1000 / much * (1 + alike) / 2) / 60;
-	step(ground, state, equal);
+	step(ground, kRules, state, equal);
 	check(close(state.player.velocity[0], (v[0] + e[0] / much * gain) * (1 - 28.0f / 65 * 35 / 80)) && close(state.player.velocity[1], v[1] + e[1] / much * gain), "goes on backing");
 	state = start(ground, {0, 0, 0}, 0);
 	steps(ground, state, stick(20), 90);
-	check(close(state.player.velocity[0], wanted(state.player, stick(20))[0]), "stepping aside and a little back");
+	check(close(state.player.velocity[0], wanted(kRules, state.player, stick(20))[0]), "stepping aside and a little back");
 
 	const auto across = [&](std::initializer_list<float> angles) {
 		State prone = start(ground, {0, 0, 0}, 0, Stance::Prone);
 		for (const float angle : angles) {
-			step(ground, prone, stick(angle));
+			step(ground, kRules, prone, stick(angle));
 		}
 		check((prone.player.velocity[0] == 0) != (prone.player.velocity[1] == 0), "crawls one way");
 		return prone.player.velocity[0] != 0;
@@ -336,28 +358,28 @@ void testWays() {
 void testStance() {
 	const Ground ground(std::vector{plane(0)});
 	State state = start(ground, {0, 0, 0}, 0);
-	step(ground, state, {.stance = true});
+	step(ground, kRules, state, {.stance = true});
 	check(state.player.stance == Stance::Standing && state.player.next == Stance::Crouching && close(state.player.change, 0.797f), "a change begins");
 	steps(ground, state, {.stance = true}, 60);
 	check(state.player.stance == Stance::Crouching && state.player.change == 0, "held, it changes once");
-	step(ground, state, {});
-	step(ground, state, {.stance = true});
+	step(ground, kRules, state, {});
+	step(ground, kRules, state, {.stance = true});
 	steps(ground, state, {}, 30);
-	step(ground, state, {.stance = true});
+	step(ground, kRules, state, {.stance = true});
 	check(state.player.next == Stance::Prone && close(state.player.change, 0.820f - 31.0f / 60), "not changed while changing");
 	steps(ground, state, {}, 60);
 	check(state.player.stance == Stance::Prone, "prone");
-	step(ground, state, kForward);
+	step(ground, kRules, state, kForward);
 	check(close(state.player.velocity[1], -11 * 102.0f / 103), "crawling is at once");
-	step(ground, state, {});
-	step(ground, state, {.stance = true});
+	step(ground, kRules, state, {});
+	step(ground, kRules, state, {.stance = true});
 	check(close(state.player.change, 0.918f), "and getting up");
-	step(ground, state, kForward);
+	step(ground, kRules, state, kForward);
 	check(state.player.velocity == std::array<float, 2>{}, "does not go while changing");
 	steps(ground, state, {}, 60);
 	check(state.player.stance == Stance::Standing, "up again");
 	state.player.grounded = false;
-	step(ground, state, {.stance = true});
+	step(ground, kRules, state, {.stance = true});
 	check(state.player.change == 0, "not in the air");
 }
 
@@ -365,13 +387,13 @@ void testLook() {
 	const Ground ground(std::vector{plane(0)});
 	State state = start(ground, {0, 0, 0}, 0);
 	check(close(state.player.pitch, rules::kPitchRest), "pitch at rest");
-	step(ground, state, {.stickY = 0, .freeLook = true});
+	step(ground, kRules, state, {.stickY = 0, .freeLook = true});
 	check(state.player.freeLook && close(state.player.pitch, rules::kPitchRest + 102.0f / 103 / 60 * 60 * 0.0174533f) && state.player.velocity == std::array<float, 2>{}, "looks up and does not go");
 	steps(ground, state, {.stickY = 0, .freeLook = true}, 200);
 	check(close(state.player.pitch, rules::kPitchHigh), "up to a limit");
 	steps(ground, state, {.stickY = 255}, 400);
 	check(close(state.player.pitch, rules::kPitchLow), "down to a limit");
-	step(ground, state, {.freeLook = true});
+	step(ground, kRules, state, {.freeLook = true});
 	check(!state.player.freeLook && close(state.player.pitch, rules::kPitchRest), "back");
 }
 
@@ -379,9 +401,9 @@ void testTwoSticks() {
 	const Ground ground(std::vector{plane(0)});
 	constexpr float kDegree = 0.0174533f;
 	State state = start(ground, {0, 0, 0}, 0);
-	step(ground, state, {.twoSticks = true, .lookX = -3000, .lookY = 1000});
+	step(ground, kRules, state, {.twoSticks = true, .lookX = -3000, .lookY = 1000});
 	check(close(state.player.yaw, 30 * kDegree) && close(state.player.pitch, rules::kPitchRest + 10 * kDegree) && state.player.velocity == std::array<float, 2>{}, "looks at once, to the left and up");
-	step(ground, state, {.twoSticks = true, .lookX = 4000});
+	step(ground, kRules, state, {.twoSticks = true, .lookX = 4000});
 	check(close(state.player.yaw, 350 * kDegree), "and to the right");
 	steps(ground, state, {.twoSticks = true, .lookY = INT16_MAX}, 2);
 	check(close(state.player.pitch, rules::kPitchHigh), "up to a limit");
@@ -398,27 +420,27 @@ void testTwoSticks() {
 	const Vector before = two.player.position;
 	steps(ground, two, {.stickY = 0, .twoSticks = true, .lookX = 100, .lookY = 50}, 30);
 	check(two.player.position != before && close(two.player.yaw, 1 - 30 * kDegree) && close(two.player.pitch, rules::kPitchRest + 15 * kDegree), "goes and looks");
-	step(ground, two, {.freeLook = true, .twoSticks = true});
+	step(ground, kRules, two, {.freeLook = true, .twoSticks = true});
 	check(two.player.freeLook && close(two.player.pitch, rules::kPitchRest + 15 * kDegree), "the button to look around is not needed");
 
 	two.player.acting = Act::Use;
 	const Player still = two.player;
-	step(ground, two, {.stickX = 0, .twoSticks = true, .lookX = 500, .lookY = 500});
+	step(ground, kRules, two, {.stickX = 0, .twoSticks = true, .lookX = 500, .lookY = 500});
 	check(two.player.yaw == still.yaw && two.player.pitch == still.pitch && two.player.position == still.position, "not while something is done by hand");
 	two.player.acting = Act::None;
 	two.player.binoculars = true;
 	two.player.velocity = {};
 	const Vector there = two.player.position;
-	step(ground, two, {.stickX = 0, .stickY = 0, .twoSticks = true, .lookX = 500});
+	step(ground, kRules, two, {.stickX = 0, .stickY = 0, .twoSticks = true, .lookX = 500});
 	check(two.player.position == there && two.player.yaw != still.yaw, "with binoculars they only look");
 	{
 		Input in, out;
 		in.zoomIn = out.zoomOut = true;
 		const auto press = [&](const Input &what, int times) {
 			for (int i = 0; i < times; ++i) {
-				step(ground, two, what);
-				step(ground, two, what);
-				step(ground, two, {});
+				step(ground, kRules, two, what);
+				step(ground, kRules, two, what);
+				step(ground, kRules, two, {});
 			}
 			return two.player.zoom;
 		};
@@ -426,7 +448,7 @@ void testTwoSticks() {
 		press(in, 2);
 		State away = two;
 		away.player.binoculars = false;
-		step(ground, away, in);
+		step(ground, kRules, away, in);
 		check(away.player.zoom == 0, "and not when they are away");
 	}
 
@@ -437,15 +459,15 @@ void testTwoSticks() {
 		scoped.player.nearer = times;
 		const Player first = scoped.player;
 		for (int i = 0; i < 60; ++i) {
-			step(ground, scoped, {.stickX = 255, .lock = lock});
+			step(ground, kRules, scoped, {.stickX = 255, .lock = lock});
 		}
 		check(close(std::remainder(scoped.player.yaw - first.yaw, 6.2831853f), -70.4f * kDegree / times * (lock ? 0.2f : 1), 0.012f) && scoped.player.position[0] == first.position[0] && scoped.player.position[2] == first.position[2], "turns slower the nearer it is, and goes nowhere: " + std::to_string(std::remainder(scoped.player.yaw - first.yaw, 6.2831853f) / kDegree) + " " + std::to_string(scoped.player.position[0]) + " " + std::to_string(scoped.player.position[2]));
 		for (int i = 0; i < 60; ++i) {
-			step(ground, scoped, {.stickY = 0, .lock = lock});
+			step(ground, kRules, scoped, {.stickY = 0, .lock = lock});
 		}
 		check(close(scoped.player.pitch - first.pitch, 26 * kDegree / times * (lock ? 0.2f : 1), 0.005f), "looks up slower too: " + std::to_string((scoped.player.pitch - first.pitch) / kDegree));
 		const Player prior = scoped.player;
-		step(ground, scoped, {.stickX = 0, .stickY = 0, .lock = lock, .twoSticks = true, .lookX = 500, .lookY = 500});
+		step(ground, kRules, scoped, {.stickX = 0, .stickY = 0, .lock = lock, .twoSticks = true, .lookX = 500, .lookY = 500});
 		check(close(std::remainder(scoped.player.yaw - prior.yaw, 6.2831853f), -5 * kDegree * (lock ? 0.2f : 1)) && close(scoped.player.pitch - prior.pitch, 5 * kDegree * (lock ? 0.2f : 1)) && scoped.player.position[0] == prior.position[0], "and by the other stick as it says");
 	}
 	{
@@ -453,7 +475,7 @@ void testTwoSticks() {
 		first.player.scope = 1;
 		first.player.nearer = rules::kFirstStep;
 		for (int i = 0; i < 30; ++i) {
-			step(ground, first, {.stickY = 0});
+			step(ground, kRules, first, {.stickY = 0});
 		}
 		check(first.player.position[2] > 5, "by the first step one goes as usual");
 	}
@@ -473,7 +495,7 @@ void testGround() {
 		State state = start(ground, {0, 10, 0}, yaw);
 		state.player.velocity = {0, -60};
 		const Vector before = state.player.position;
-		step(ground, state, kForward);
+		step(ground, kRules, state, kForward);
 		return Vector{state.player.position[0] - before[0], state.player.position[1] - before[1], state.player.position[2] - before[2]};
 	};
 	const float speed = moved(0, Ground(std::vector{plane(0)}))[2];
@@ -495,7 +517,7 @@ void testGround() {
 		const Ground slow(std::vector{plane(0), ramp(60, slopeOf(steep))});
 		State climber = start(slow, {0, 0, 0}, kAlongX);
 		for (int i = 0; i < 200 && climber.player.tilt[1] == 1; ++i) {
-			step(slow, climber, kForward);
+			step(slow, kRules, climber, kForward);
 		}
 		steps(slow, climber, kForward, 9);
 		check(close(std::acos(climber.player.tilt[1]), 10 * 1.5707963f / 60, 0.002f), "tilts");
@@ -528,7 +550,7 @@ void testGround() {
 			State slider = start(side, {0, 2, 0}, kAlongX);
 			steps(side, slider, input, count);
 			const Vector from = slider.player.position;
-			step(side, slider, input);
+			step(side, kRules, slider, input);
 			return Vector{(slider.player.position[0] - from[0]) * 60, (slider.player.position[2] - from[2]) * 60, slider.player.slide};
 		};
 		const float gain = 235 * (std::sqrt(1 - 0.5625f) - 0.8f * 0.75f);
@@ -556,12 +578,12 @@ void testGround() {
 		steps(side, slider, kForward, 70);
 		check(slider.player.slide > 0 && slider.player.tilt[1] == 1 && close(slider.player.velocity[1], -65 * 102.0f / 103, 0.01f), "runs on while it slides");
 		slider.player.position = {0, 0, 0};
-		step(side, slider, {});
+		step(side, kRules, slider, {});
 		check(slider.player.slide == 0, "no slide on the flat");
 		slider.player.slide = 5;
 		slider.player.position = {0, 50, 0};
 		slider.player.grounded = false;
-		step(side, slider, {});
+		step(side, kRules, slider, {});
 		check(slider.player.slide == 0, "nor in the air");
 		// Who is in a wall gets out.
 		const Ground walled(std::vector{plane(0), wall(0, 0, 100)});
@@ -604,7 +626,7 @@ void testGround() {
 		bool slid = false;
 		for (int i = 0; i < count; ++i) {
 			const Vector from = walker.player.position;
-			step(on, walker, kForward);
+			step(on, kRules, walker, kForward);
 			most = std::max(most, std::hypot(walker.player.position[0] - from[0], walker.player.position[2] - from[2]));
 			high = std::max(high, walker.player.position[1]);
 			slid = slid || walker.player.slide > 0;
@@ -680,7 +702,7 @@ void testFall() {
 	const Ground ground(std::vector{plane(0)});
 	State state;
 	state.player.position = {0, 100, 0};
-	step(ground, state, {});
+	step(ground, kRules, state, {});
 	check(!state.player.grounded && close(state.player.fall, -235.0f / 60) && close(state.player.position[1], 100 - 235.0f / 3600), "falls");
 	steps(ground, state, {}, 53);
 	check(!state.player.grounded, "still falls");
@@ -704,7 +726,7 @@ void testFall() {
 	state = {};
 	state.player.position = {0, 5, 0};
 	state.player.fall = -5000;
-	step(ground, state, {});
+	step(ground, kRules, state, {});
 	check(state.player.grounded && state.player.position[1] == 0, "not through a floor");
 	// Over nothing.
 	const Ground small(std::vector{plane(0, 0, 10)});
@@ -742,8 +764,8 @@ void testRepeats() {
 		const Origin origin{"disc", "level"};
 		for (int i = 0; i < 1500; ++i) {
 			const Input input = randomInput(random);
-			step(ground, a, input);
-			step(ground, b, input);
+			step(ground, kRules, a, input);
+			step(ground, kRules, b, input);
 			// Through a save and back it goes on the same.
 			if (i % 50 == 0) {
 				const auto loaded = load(save(b, origin), origin);
@@ -1117,19 +1139,19 @@ void testSave() {
 void testCameraHeight() {
 	Player player;
 	player.stance = player.next = Stance::Crouching;
-	check(cameraHeight(player) == 13.25f, "crouched and still");
+	check(cameraHeight(kRules, player) == 13.25f, "crouched and still");
 	player.velocity = {0, -40.4f};
-	check(std::abs(cameraHeight(player) - 18.79f) < 1e-4f, "running crouched, near the standing height");
+	check(std::abs(cameraHeight(kRules, player) - 18.79f) < 1e-4f, "running crouched, near the standing height");
 	player.velocity = {0, -16.4f};
-	check(std::abs(cameraHeight(player) - (16.77f + 17.48f) / 2) < 1e-3f, "between two of the measured speeds");
+	check(std::abs(cameraHeight(kRules, player) - (16.77f + 17.48f) / 2) < 1e-3f, "between two of the measured speeds");
 	player.velocity = {0, -90};
-	check(cameraHeight(player) == 18.95f, "and no higher");
+	check(cameraHeight(kRules, player) == 18.95f, "and no higher");
 	player.change = 0.1f;
 	player.next = Stance::Prone;
-	check(cameraHeight(player) == eyeHeight(player), "as the stance changes, as the eye");
+	check(cameraHeight(kRules, player) == eyeHeight(player), "as the stance changes, as the eye");
 	Player standing;
 	standing.velocity = {0, -40};
-	check(cameraHeight(standing) == eyeHeight(standing), "standing, as the eye");
+	check(cameraHeight(kRules, standing) == eyeHeight(standing), "standing, as the eye");
 }
 
 // Over nothing at all the player is put back where the mission began them, at once; over ground far below they fall.
@@ -1140,15 +1162,16 @@ void testOverNothing() {
 	state.player.position = {kBig + 50, 30, 0};
 	state.player.yaw = 2;
 	state.player.grounded = false;
-	step(floor, state, Input{});
+	step(floor, kRules, state, Input{});
 	check(state.player.position == Vector{0, 0, 0} && state.player.yaw == 1.0f && state.player.fall == 0, "over nothing, back at once");
 	state.player.position = {0, 400, 0};
 	state.player.grounded = false;
-	step(floor, state, Input{});
+	step(floor, kRules, state, Input{});
 	check(state.player.position[1] < 400 && state.player.position[1] > 300, "over ground, falling");
 }
 
 int main() {
+	testRules();
 	testOverNothing();
 	testCameraHeight();
 	testSupport();
