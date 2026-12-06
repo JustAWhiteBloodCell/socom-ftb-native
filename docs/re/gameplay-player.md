@@ -131,6 +131,31 @@ layout at the same distances (one-off).
 
 Frame time 08CF33D8, its clock 08CF33DC, stick bytes 09B5CFD8.
 
+## Fireteam Bravo 1
+
+UCUS98615, from the saved state `ftb1-play.ppst` (crouched, in the open, on ground that climbs about 0.14 a unit). The
+scripts were scratch (`.harness/f1find.py`, `f1write.py`, `f1eye.py`, not kept). So all of this is at most `likely`.
+
+How it was measured: the player was found as the floats that move with the stick, with the position at 08D55360 in that
+state. The frame time is a float at 08C422DC (0.0163 to 0.0170 s, changing every frame). A write breakpoint on the position
+stops once per update, and the distance moved over that frame's time gives the speed. **The same script on Fireteam Bravo
+2** (09BCB598, 08CF33D8) reads 0.990 of every speed above: 64.37 for 65, 36.64 for 37, 10.893 for 11. So the two games
+are compared through it, not through the 65.
+
+| Finding | Confidence |
+|---|---|
+| Backward at full stick, crouching or standing: 36.64 to 36.65, each frame within 0.07. **The same as FTB2's** (36.64 by the same script) | likely, one run each |
+| Forward at full stick, crouching or standing: 63.15, moving between 62.3 and 64.1 along the slope, against 64.37 flat in FTB2. In four other headings it was 61.8 to 64.3 (6 frames apart). So either a little slower or slowed by the slope. Not settled, and needs flat ground | one run each |
+| Prone forward 10.75, against 10.89 in FTB2: 1.3% slower | one run |
+| Half stick forward, crouching: 24.2, against 24.61 in FTB2 | one run |
+| Stick left or right turns the player in place and does not move it, as in FTB2 | one run each stance |
+| One press of triangle from crouching goes prone (the prone speed); after a second press the speeds are crouching's again. Whether that is standing was not seen, so "standing" above means two presses | one run |
+| The camera's eye, crouched and still: 3.96 right, 17.76 behind, 14.0 above the position. FTB2's is 3.99, 17.75 and 13.25 above the feet; whether 08D55360 is at the feet was not checked. Crouched and moving it was at 18.9, as FTB2's rises to 18.9 | one run; eye at 08D2A7E8 and two copies |
+
+Not measured: the turn rates (the matrices tried were not the facing), pitch and its limits, and how long a stance change
+takes. Until they are, `game::Ftb1::rules()` stays an error. Every speed differs from FTB2's by at most 3%, and backward
+not at all. So the profile can probably take FTB2's movement numbers once the turn and camera numbers agree as closely.
+
 ## Wrong turns
 
 - Gravity was first put at 240. The frame time had been paired with the wrong step, which scatters by 10%.
