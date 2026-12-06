@@ -138,6 +138,12 @@ The simulation gets its rules when it is made, as it gets its `Story` and `Arsen
 `rules.h` is not now (D34). A save already carries the disc's ID (`sim::Origin`) and is refused for another disc,
 so a state can never be loaded under the rules of another game.
 
+`sim::Rules` starts with the player's movement and camera numbers: speeds, turns, stance changes, speeding up,
+wading, pitch limits, and the crouched camera's height. FTB2's are made by `rules::all()` from `rules.h`'s constants.
+The rest of `rules.h` (eye heights, AI, combat, weapons, grenades) moves into `Rules` group by group, when RE finds
+that a game differs. `rules::fits` checks that a game's speeds cannot step through a body. The profile gives them
+with `rules()`, an error for a game whose numbers are not measured yet, and its grading with `grading()`.
+
 ## 5. Where FTB1 comes in first
 
 From UI's survey, [docs/re/ftb1.md](../re/ftb1.md) (commit `ce9d739`).
@@ -248,8 +254,9 @@ the existing `disc_*` counts and tests before and after.
    speak `Op`, so they do not change. The mission language writes FTB2's bytes and keeps its own numbers: it is
    paused (O36), and FTB1 for it is left to when it resumes. `readProgram` takes a game's table; `parseProgram`
    is FTB2's, for what reads only FTB2 (its menus, which are per game, and overrides).
-6. **Rules.** `sim/rules.h` becomes `sim::Rules`, a value given to the simulation, with FTB2's numbers. Grading
-   goes behind `sim::Grading`. Saves do not change, as rules are not state.
+6. **Rules.** `sim/rules.h` becomes `sim::Rules`, a value given to the simulation, with FTB2's numbers: first the
+   player's movement and camera numbers, the other groups of `rules.h` as RE finds a game differs (section 4).
+   Grading goes behind `sim::Grading`. Saves do not change, as rules are not state.
 7. **Front end.** `apps::frontendFor(profile)` gives the `apps::Frontend` of the profile's title; the profile
    has no front end of its own. FTB2's is today's menus, wrapped.
 8. **Then FTB1:** `Ftb1` with `Mesh180` (after its checker holds), its level reader, and errors that name every
