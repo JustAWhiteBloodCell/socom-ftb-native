@@ -859,6 +859,38 @@ void testRound() {
 	}
 }
 
+// A slab 3.4 thick and 11 high that the grid has open, as POPPY_FIELD has one at -158 -74 -590, met at about 40 degrees: they go
+// along it and round its end, as the game's teammate does, not stop at it for good (user report: the teammate stuck).
+void testSlab() {
+	std::vector<formats::CollisionPolygon> slab{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const std::array<Vector, 4> top{{{0, 11, 20}, {0, 11, 80}, {3.4f, 11, 80}, {3.4f, 11, 20}}};
+	slab.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		slab.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+		slab.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+	}
+	const Ground thin(slab);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	State state = scene(thin, {someone(40, 100, 220)});
+	state.player.position = {400, 1, 60};
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{40, 100}, {-40, 0}}}}};
+	state.people[0].mind.route = 0;
+	state.people[0].mind.point = 1;
+	std::string into;
+	float nearest = 1000;
+	for (int i = 0; i < 60 * 20 && into.empty(); ++i) {
+		think(thin, all, arsenal, state, routes);
+		const Vector &at = state.people[0].position;
+		if (at[0] > -0.5f && at[0] < 3.9f && at[2] > 19.5f && at[2] < 80.5f) {
+			into = std::to_string(at[0]) + " " + std::to_string(at[2]);
+		}
+		nearest = std::min(nearest, std::hypot(at[0] + 40, at[2]));
+	}
+	check(into.empty() && nearest < 15, "round a slab met aslant, not stopped at it: " + into + " nearest the end " + std::to_string(nearest));
+}
+
 // In a passage too narrow to go round, those who meet there get past one another, and who stands there is passed.
 void testNarrow() {
 	std::vector<formats::CollisionPolygon> walls{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
@@ -1445,6 +1477,7 @@ int main() {
 	testDoors();
 	testRound();
 	testNarrow();
+	testSlab();
 	testBlows();
 	testMate();
 	testFriends();

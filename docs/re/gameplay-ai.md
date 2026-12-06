@@ -337,10 +337,11 @@ player's start and writes the teammate's place (character + 18). The player's bo
 | Following the player, it walks on the floor up to 0.06 to 0.12 from the riser of a step of 5 or 6, and is then on its top at once: it stands on what is right under it | confirmed, three runs for 5, two for 6 |
 | It does not go up a step of 7 or 9; it rested 4.9 in front of it, as far as it rests from its place (see Following), not held by the riser | confirmed that it does not go up; why it rests there likely |
 | A wall 40 high: it came to 2.35 and 3.94 of it, following a player beyond it | one-off, two starts |
+| A slab 3.4 thick and 11 high in the second mission (POPPY_FIELD, -158 -74 -590), whose grid cells are open (kind 4, clearance 4 and 5, read from ISLAND_P's AIMi): following a player who ran east past it, the teammate came to its west face and went along it round its north end, from -163.4 -599.4 to -149.1 -582.1 in a second. In two other runs it went elsewhere after the player stopped. With the player standing it does not move | likely, one run of three, by a script not kept |
 
 Not watched: slopes, on which a body's sphere and the point under it stand at heights that differ a little (0.4 at 20 degrees).
 
-In the engine everyone but the player stands so (`Ground::stand`), goes up a riser within a step at once (`go()` in `sim/ai.cpp`), and comes to no nearer than 2.3 of a wall.
+In the engine everyone but the player stands so (`Ground::stand`), goes up a riser within a step at once (`go()` in `sim/ai.cpp`), and comes to no nearer than 2.3 of a wall; met at a slant, they go on along it with the part of the step along it, as the player does ([contact.md](contact.md)), round a corner to 2.
 
 ## Friends
 

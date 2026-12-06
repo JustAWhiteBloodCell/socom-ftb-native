@@ -331,9 +331,24 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	// "On edges, steps and walls"). Its upper edge pushes the lower sphere of the body from 5.5 up.
 	const auto push = ground.clear(to), now = ground.clear(person.position);
 	const float pushed = std::hypot(push[0], push[1]);
-	if (pushed > rules::kBeside / 2 && pushed > std::hypot(now[0], now[1]) + far / 4 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
-		mind.going = false;
-		return;
+	const float before = std::hypot(now[0], now[1]);
+	if (pushed > rules::kBeside / 2 && pushed > before + far / 4 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
+		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
+		// its way leads through (re/gameplay-ai.md, "On edges, steps and walls"); met nearly head on, they stop. Round a corner the push
+		// may grow by a quarter of the step past 4, no nearer than 2 to the wall (ours).
+		const float out[2] = {push[0] / pushed, push[1] / pushed};
+		const float way[2] = {to[0] - person.position[0], to[2] - person.position[2]};
+		const float in = std::min(way[0] * out[0] + way[1] * out[1], 0.0f);
+		const float along[2] = {way[0] - in * out[0], way[1] - in * out[1]};
+		const Vector slid{person.position[0] + along[0], person.position[1], person.position[2] + along[1]};
+		const auto under = ground.stand(slid[0], slid[2], person.position[1] + rules::kClimb);
+		const auto still = ground.clear(slid);
+		if (std::hypot(along[0], along[1]) < far / 4 || !under || std::abs(person.position[1] - under->feet) > rules::kClimb ||
+			std::hypot(still[0], still[1]) > std::max(before, rules::kBeside / 2 + far / 4)) {
+			mind.going = false;
+			return;
+		}
+		to = {slid[0], under->feet, slid[2]};
 	}
 	turnTo(person, yaw);
 	if (!taken(state, who, to)) {
