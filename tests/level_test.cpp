@@ -302,6 +302,31 @@ void testActions() {
 	reject("a byte long", "record count", [](Bytes &b) { b.push_back(std::byte{0}); });
 	reject("one record short", "record count", [](Bytes &b) { b.resize(b.size() - 100); });
 	reject("position", "record position", [](Bytes &b) { put(b, 0x18, 0x28); });
+	// FTB1's records: 116 bytes, their words elsewhere, the text itself in place of its hash.
+	Bytes first(0x14 + 8 + 2 * 116);
+	put(first, 0, 0x14);
+	put(first, 4, 0x1C);
+	put(first, 8, 0x1C);
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		put(first, 0x14 + 4 * i, 0x1C + 116 * i);
+	}
+	put(first, 0x1C + 8, 1);
+	put(first, 0x1C + 0x20, 7);
+	put(first, 0x1C + 0x24, 8);
+	put(first, 0x1C + 0x34, 0x0102BEEF);
+	putFloat(first, 0x1C + 0x3C, 30);
+	putFloat(first, 0x1C + 0x40, -1);
+	put(first, 0x1C + 0x44, kMate);
+	put(first, 0x1C + 0x50, 0x09000000);
+	put(first, 0x1C + 0x54, 0x20455355);
+	put(first, 0x1C + 116 + 8, 2);
+	const auto firsts = parseUsables(first);
+	check(firsts && *firsts == std::vector<Usable>{{1, 7, 2, 30, -1, 8, false, 0, 0, kMate}}, "what can be used, of 116 bytes");
+	const auto firstHidden = parseHiddenAtStart(first);
+	check(firstHidden && *firstHidden == std::set<std::uint32_t>{1}, "hidden at start, of 116 bytes");
+	Bytes shortFirst = first;
+	shortFirst.resize(shortFirst.size() - 16);
+	check(!parseUsables(shortFirst), "116-byte records cut");
 	Bytes none(0x14);
 	put(none, 0, 0x14);
 	put(none, 4, 0x14);

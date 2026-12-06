@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """usage: check_actions.py DIRECTORY
 
-Check every claim marked confirmed and static in docs/re/actions.md on all ACTN entries of FTB2.
+Check every claim marked confirmed and static in docs/re/actions.md on all ACTN entries of FTB2, or of FTB1, whose
+records are of 116 bytes.
 """
 import collections
 import pathlib
@@ -12,7 +13,7 @@ import check_gameplay_script as zanm
 from check_levels import parts, tree, word, world
 from check_parts import entries
 
-RECORD, HEADER = 100, 0x14
+RECORD, FIRST_RECORD, HEADER = 100, 116, 0x14
 HIDDEN = 1 << 27
 
 
@@ -28,6 +29,32 @@ def raw(data, kind):
 def records(entry):
     begin, end = struct.unpack_from("<2I", entry)
     return [struct.unpack_from("<25I", entry, at) for at in struct.unpack_from(f"<{(end - begin) // 4}I", entry, begin)]
+
+
+def directory_bytes(directory, kind):
+    """All entries of a kind in a directory, one after another, to look for a hash in."""
+    return b"".join(e for p in sorted(directory.iterdir()) if p.suffix.lower() == ".zdb" for e in raw(p.read_bytes(), kind))
+
+
+def check_first(entry, offsets, end, directory, claim, totals, found):
+    """FTB1's records: 116 bytes."""
+    claim(all(o == end + FIRST_RECORD * i for i, o in enumerate(offsets)) and len(entry) == end + FIRST_RECORD * len(offsets),
+          "FTB1: records of 116 bytes follow the list and fill the entry")
+    for at in offsets:
+        r = struct.unpack_from("<29I", entry, at)
+        claim(all(r[i] == 0 for i in (1, 3, 4, 5, 10, 14, 19)), "FTB1: words 4, C, 10, 14, 28, 38 and 4C are zero")
+        claim(r[13] & 0xFFFF == 0xBEEF, "FTB1: the low half of word 34 is BEEF")
+        claim(r[17] == r[18] == 0xFFFFFFFF, "FTB1: words 44 and 48 are FFFFFFFF")
+        text = entry[at + 0x54:at + FIRST_RECORD].split(b"\0")[0]
+        claim(len(text) > 0 and all(32 <= b < 127 for b in text), "FTB1: a text at 54")
+        if directory not in found:
+            found[directory] = (directory_bytes(directory, b"ISLE"), directory_bytes(directory, b"ZANM"))
+        isle, zanm = found[directory]
+        totals["FTB1 records"] += 1
+        totals["FTB1 nodes at 8 that the directory's ISLE has"] += struct.pack("<I", r[2]) in isle
+        totals["FTB1 scripts at 24"] += r[9] != 0
+        totals["FTB1 scripts at 24 that the directory's ZANM has"] += r[9] != 0 and struct.pack("<I", r[9]) in zanm
+        totals["FTB1 variables at 20 that the directory's ZANM has"] += struct.pack("<I", r[8]) in zanm
 
 
 def directory_actions(directory):
@@ -47,7 +74,7 @@ def main():
         seen[what] += 1
         bad[what] += not ok
 
-    root, names, scripts = pathlib.Path(sys.argv[1]), {}, []
+    root, names, scripts, first_found = pathlib.Path(sys.argv[1]), {}, [], {}
     for path in sorted(root.rglob("*")):
         if path.suffix.lower() == ".zdb":
             for tag, _, entry in entries(path.read_bytes()):
@@ -61,6 +88,9 @@ def main():
             begin, end, again, zero = struct.unpack_from("<4I", entry)
             claim(begin == HEADER and end == again and zero == 0 and (end - begin) % 4 == 0, "a list of offsets at 14: begin, end, end, 0")
             offsets = struct.unpack_from(f"<{(end - begin) // 4}I", entry, begin)
+            if offsets and len(entry) - end == FIRST_RECORD * len(offsets):
+                check_first(entry, offsets, end, path.parent, claim, totals, first_found)
+                continue
             claim(all(o == end + RECORD * i for i, o in enumerate(offsets)) and len(entry) == end + RECORD * len(offsets),
                   "records of 100 bytes follow the list and fill the entry")
             for r in records(entry):

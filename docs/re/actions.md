@@ -1,7 +1,7 @@
 # ACTN entries: which level nodes a mission starts without
 
-FTB2 only. Evidence: `tools/re/check_actions.py` on all 55 ACTN entries (1,608 records); live,
-`tools/harness/watch_actions.py` in one mission. Little-endian.
+FTB2, and FTB1's records in the section of that name. Evidence: `tools/re/check_actions.py` on all 55 ACTN entries
+(1,608 records); live, `tools/harness/watch_actions.py` in one mission. Little-endian.
 
 | Offset | Meaning | Confidence |
 |---|---|---|
@@ -25,6 +25,29 @@ A record is 100 bytes:
 | others | Unknown | unknown |
 
 1,338 of the 1,896 hashes name a node of the same directory's level; the rest probably name nodes of other variants.
+
+## FTB1's records
+
+FTB1's 61 ACTN entries (440 records) have the same list at 14, but their records are 116 bytes, so an entry's size
+tells which layout it has (`tools/re/check_actions.py` on all of them: confirmed static).
+
+| Offset | Meaning | Confidence |
+|---|---|---|
+| 00, 04 | A class marker, the same in all, and zero | confirmed static |
+| 08 | Hash of the node it is about: 435 of the 440 are in the bytes of the directory's ISLE | likely |
+| 0C, 10, 14, 28, 38, 4C | Zero: no node seen of it and no other node | confirmed static |
+| 1C | One of a few hashes, none of them a script's; what it is was not found | unknown |
+| 20 | Name of a variable: 342 of the 440 are in the bytes of the directory's ZANM | likely |
+| 24 | Name of a script, or 0: 410 of the 424 that are not 0 are in the directory's ZANM | likely |
+| 34 | Low half BEEF. Bits 16 to 19: the way of use, as FTB2's 3C; the doors' records have 0, as FTB2's, and those without a script A | likely, by the texts at 54 |
+| 3C, 40 | How near, along the ground and up (-1: as may be), as FTB2's 44 and 48 | likely |
+| 44, 48 | FFFFFFFF: anyone may use it, as FTB2's 4C | confirmed static that both are; likely the meaning |
+| 50 | Flags as FTB2's 58: bit 27, starts hidden, is in none | likely |
+| 54 | The text that says what is done, itself, to the record's end, where FTB2 has a hash | confirmed static |
+| 18, 2C, 30 | Values that look like what was in memory when the file was written: addresses and pieces of text | guess |
+
+Whether a satchel is taken is not in word 34 as on FTB2: its bit 18 is part of the way, so the engine says no.
+None of this was watched in PPSSPP: that a door's script opens it in our engine as the game does is not shown.
 
 ## The rule
 
