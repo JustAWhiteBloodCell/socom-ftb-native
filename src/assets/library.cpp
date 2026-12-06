@@ -590,6 +590,9 @@ std::expected<Library::Sounds, Error> Library::sounds(const std::string &level) 
 
 std::expected<std::vector<formats::Usable>, Error> Library::usables(const std::string &level) {
 	std::vector<formats::Usable> out;
+	if (!game_.usables) {
+		return out;
+	}
 	for (const std::string &file : files()) {
 		if (directoryOf(file) != directoryOf(level)) {
 			continue;
@@ -659,7 +662,7 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no " + what + " entry, or no maps"});
 	}
 	auto people = reader.read(missions->front());
-	auto regions = formats::parseRegions(maps->front());
+	auto regions = formats::readRegions(maps->front(), game_.regions);
 	if (!people || !regions) {
 		return std::unexpected(!people ? people.error() : regions.error());
 	}

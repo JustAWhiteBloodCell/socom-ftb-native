@@ -378,6 +378,20 @@ void testUniverse() {
 	clear("fog that is no number", [](Bytes &b) { put(b, 0x3AC, 0x7FC00000); });
 	good.pop_back();
 	check(!formats::parseUniverse(good), "cut");
+
+	// FTB1's: the same lights, from 10 on.
+	Bytes first(0x80);
+	put(first, 4, 0x10);
+	for (std::size_t i = 0; i < 21; ++i) {
+		const std::size_t at = 0x10 + 16 * (i / 3) + 4 * (i % 3);
+		putFloat(first, at, i < 9 ? static_cast<float>(i + 1) : static_cast<float>(i) / 32);
+	}
+	const auto f = formats::parseUniverse(first);
+	check(f && f->lights[0].direction == std::array{-1.0f, -2.0f, -3.0f} && f->lights[1].color[2] == 14.0f / 32 && f->ambient[1] == 19.0f / 32 && !f->fog,
+		  "lights that start at 10");
+	first.resize(0x7F);
+	check(!formats::parseUniverse(first), "lights from 10, cut");
+	check(!formats::parseUniverse(Bytes(4)), "no word 4");
 }
 
 void testModel() {

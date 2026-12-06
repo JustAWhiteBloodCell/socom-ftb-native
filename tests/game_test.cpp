@@ -80,11 +80,13 @@ int main() {
 	const auto &commands = (*ftb2)->assets().readers.commands;
 	check(commands && commands->shared(0x63) == 0x63 && commands->waitUntilWords() == 2, "Fireteam Bravo 2's scripts are numbered as the shared ones");
 
-	// Fireteam Bravo 1: a profile by its title, though its disc does not play.
+	// Fireteam Bravo 1: its disc plays too.
 	const auto ftb1 = game::profileFor(game::Title::Ftb1);
-	check(ftb1->title() == game::Title::Ftb1 && !game::profileFor("UCUS-98615") && !game::identify("UCUS-98615"), "Fireteam Bravo 1 does not play");
+	check(ftb1->title() == game::Title::Ftb1 && game::profileFor("UCUS-98615") && game::identify("UCUS-98615") == game::Title::Ftb1, "Fireteam Bravo 1 plays");
 	check(game::known("UCUS-98615") == game::Title::Ftb1 && game::known("UCUS-98645") == game::Title::Ftb2 && !game::known("TEST-00001"), "but is known, to be looked at");
-	check(game::playable() == "Fireteam Bravo 2 (UCUS-98645)", "only what plays is told as playable");
+	check(game::playable() == "Fireteam Bravo 2 (UCUS-98645), Fireteam Bravo (UCUS-98615)", "what plays is told as playable");
+	check((*ftb2)->assets().regions.routes && !ftb1->assets().regions.routes, "the second disc's maps have routes, the first's none");
+	check((*ftb2)->assets().usables && !ftb1->assets().usables, "the first disc's things to use are not read (O44)");
 	const formats::Readers &first = ftb1->assets().readers;
 	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
 	check(first.mission && first.mission->layout() == "mission-objectives" && first.mission->entry().name == "objective_list.rdr", "its missions are its lists of objectives");

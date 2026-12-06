@@ -1,7 +1,7 @@
 # Several games
 
-Status: design; steps 1 to 5 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`, `formats::LevelReader`, `formats::CommandWords`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
-by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
+Status: design; steps 1 to 5 of section 8 are built (`src/game`, `assets::Game`, `formats::MeshReader`, `formats::LevelReader`, `formats::CommandWords`). The engine plays Fireteam Bravo 2 (FTB2), and Fireteam Bravo 1 (FTB1) as far as O39 and O44 allow;
+the launcher refuses other discs by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 
 The idea in one line: **the disc's ID picks a profile; the profile hands each module the readers and rules that
@@ -182,8 +182,10 @@ WAIT_UNTIL of one word), and `LevelNodes`, which reads a world's tree of nodes a
 walk of nodes with `parseLevel`). Its missions are
 `PNNN.ZDB` (a pattern, `P###.ZDB`, where `#` is any digit) beside `VCOMMON_PNNN.ZDB`, with `GLOBAL.ZDB` as FTB2's; the
 five others beside each (`PNNN_HE` and so on) are other kinds of game, and it has no dynamic missions. Its release in
-`kReleases` does not play, so the launcher and what plays refuse it (`game::identify`); what only looks at a disc
-(`disc_models`, the viewer) opens it through `game::lookAt` (`game::known`). On the disc: 373 entries with parts
+`kReleases` plays, so the launcher, `socom_play` and `mission_run` take it (`game::identify`); what only looks at
+a disc (`disc_models`, the viewer) opens any known disc through `game::lookAt` (`game::known`). Its AIMm maps have no
+routes, so `assets::Game::regions` says so (`formats::RegionsLayout`), and its ACTN layout is not known, so
+`assets::Game::usables` is false and its missions have no doors or things to use (O44). On the disc: 373 entries with parts
 read, 11,073 meshes, and the levels' 8,732 shown and 2,043 hidden node objects, as many as the survey's nodes with
 a mesh; its 83 ACTN entries, which hide things at the start, are refused (`actions: record count`), as their layout
 is not FTB2's.

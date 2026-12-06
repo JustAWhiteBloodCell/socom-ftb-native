@@ -1,6 +1,6 @@
 # Lighting
 
-FTB2 only. Evidence: `tools/re/check_lighting.py` on all 29 UNIV entries; live, `tools/harness/watch_lighting.py` on
+FTB2, and FTB1's entries in the section of that name. Evidence: `tools/re/check_lighting.py` on all 29 UNIV entries; live, `tools/harness/watch_lighting.py` on
 three frames of one mission; `tools/harness/compare_lighting.py` against PPSSPP's graphics unit. Little-endian.
 
 ## UNIV entry
@@ -16,6 +16,16 @@ three frames of one mission; `tools/harness/compare_lighting.py` against PPSSPP'
 
 The third light was never on. Its color is out of range in one entry (a menu's). In each level's directory one
 file has one (one-off).
+
+## FTB1's UNIV entries
+
+FTB1 has 27 UNIV entries, all with word 4 = 10 (a survey of every ZDB on the disc, `likely`). Read as FTB2's block
+moved to start at 10, every one holds colors from 0 to 1 at 40, 50, 60 and 70, where FTB2's colors and ambient fall
+by the same distances from the start, and directions at 10 and 20 that are not of length 1, as FTB2's are. So the
+engine takes word 4 as where the lights start, colors 30 after, the ambient 60 after (`likely`: one survey, not
+compared with PPSSPP's lighting). At 30, the third light's place, every entry has (0.2, 0.1, 0.1): FTB2's third
+light was never on, and whether FTB1's is was not watched (`guess` that it is not). Word 180 is no fog object in FTB1's
+(not a place in the entry), so it reads no fog; where FTB1's fog is was not looked for.
 
 ## How the game lights
 

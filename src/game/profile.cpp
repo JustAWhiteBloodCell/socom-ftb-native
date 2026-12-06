@@ -9,6 +9,7 @@ namespace socom::game {
 // is PNNN.ZDB in its level's directory, beside VCOMMON_PNNN.ZDB, as Fireteam Bravo 2's SP.ZDB is; the five others
 // beside it (PNNN_HE and so on) are other kinds of game. It has no dynamic missions. Its characters are all in one
 // CHAR of GLOBAL.ZDB; a mission's MSNv names the types of its player and teammate (docs/re/missions-ftb1.md).
+// Its AIMm maps have no routes (docs/re/gameplay-ai.md).
 Ftb1::Ftb1()
 	: assets_{.files = {.missions = {"P###.ZDB"}, .dynamic = "", .common = "VCOMMON_", .global = "GLOBAL.ZDB", .globalCast = true},
 			  .readers = {.mesh = std::make_shared<const formats::Mesh180>(),
@@ -19,7 +20,9 @@ Ftb1::Ftb1()
 						  .characters = std::make_shared<const formats::Characters3c0>(),
 						  .named = std::make_shared<const formats::NamedMsnv1a0>(),
 						  .weapons = std::make_shared<const formats::Weapons004>()},
-			  .cast = assets::Cast::Named} {}
+			  .cast = assets::Cast::Named,
+			  .regions = {.routes = false},
+			  .usables = false} {}
 
 // docs/re/gameplay-player.md, "Fireteam Bravo 1": speeds, stance scales, pitch limits and stance changes are Fireteam
 // Bravo 2's; it turns in place by its own curve, capped, turns while moving by its own table, and pitches slower.

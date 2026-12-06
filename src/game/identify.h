@@ -27,7 +27,7 @@ struct Release {
 // The discs that are known. Another region's disc joins only once the checkers of tools/re/ hold on it.
 inline constexpr std::array<Release, 2> kReleases{{
 	{"UCUS-98645", Title::Ftb2, "Fireteam Bravo 2", true},
-	{"UCUS-98615", Title::Ftb1, "Fireteam Bravo", false},
+	{"UCUS-98615", Title::Ftb1, "Fireteam Bravo", true},
 }};
 
 // The game of a disc ID that plays. Another ID is an error that says which discs play.

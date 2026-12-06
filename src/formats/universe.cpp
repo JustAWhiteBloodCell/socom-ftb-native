@@ -11,10 +11,12 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kBlock = 0x40;  // where the lights start
-constexpr std::size_t kColors = 0x70;
-constexpr std::size_t kAmbient = 0xA0;
-constexpr std::size_t kEnd = 0xB0;
+// Word 4 says where the lights start: 40 on FTB2, 10 on FTB1. Their colors and the ambient follow at the same
+// distances on both (docs/re/lighting.md).
+constexpr std::size_t kFirstDisc = 0x10, kSecondDisc = 0x40;  // where FTB1 and FTB2 start them
+constexpr std::size_t kColors = 0x30;
+constexpr std::size_t kAmbient = 0x60;
+constexpr std::size_t kEnd = 0x70;
 
 // Where an object starts, and in it.
 constexpr std::size_t kObject = 0x180;
@@ -50,19 +52,23 @@ std::optional<Fog> readFog(std::span<const std::byte> entry) {
 }  // namespace
 
 std::expected<Universe, Error> parseUniverse(std::span<const std::byte> entry) {
-	if (entry.size() < kEnd) {
+	if (entry.size() < 8) {
 		return std::unexpected(corrupt("shorter than its lights"));
 	}
-	if (le32(entry, 4) != kBlock) {
+	const std::size_t block = le32(entry, 4);
+	if (block != kFirstDisc && block != kSecondDisc) {
 		return std::unexpected(Error{ErrorCode::Unsupported, "universe: not the known layout"});
 	}
+	if (entry.size() < block + kEnd) {
+		return std::unexpected(corrupt("shorter than its lights"));
+	}
 	Universe out;
-	out.ambient = readVector(entry, kAmbient);
+	out.ambient = readVector(entry, block + kAmbient);
 	bool good = isColor(out.ambient);
 	for (std::size_t i = 0; i < out.lights.size(); ++i) {
 		Light &light = out.lights[i];
-		light.direction = readVector(entry, kBlock + 16 * i);
-		light.color = readVector(entry, kColors + 16 * i);
+		light.direction = readVector(entry, block + 16 * i);
+		light.color = readVector(entry, block + kColors + 16 * i);
 		float length = 0;
 		for (float &v : light.direction) {
 			v = -v;  // stored as the way the light goes
