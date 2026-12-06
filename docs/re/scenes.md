@@ -47,6 +47,29 @@ START_CINEMA (73) names a script of the same file. Most such scripts turn the HU
 D86F06CD when it is over, and have a block that nothing calls, which turns all that on again and puts the player and the teammate where the mission begins: so the program runs that at the end, or when one
 skips it (read; not watched).
 
+## Fading things in and out
+
+OBJECT_OPACITY_FROM_TO (1C, the game's name by the CRC-32 in its table of commands, [effects.md](effects.md)), 5 operands, read in the game's
+code:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Low half: the object of the script (F9 for the script's own) |
+| 1 | Its opacity as the command begins, 0 to 1 |
+| 2 | Its opacity as the command ends |
+| 3 | How much the opacity changes in a second, from the first to the second; it stays between 0 and 1 |
+| 4 | Seconds the command lasts |
+
+On the disc: (F9 or a number, 1, 0, -0.5, 2) fades out in 2 s (78 and 82 more of other objects), (n, 1, 0, -1/3, 3) in 3 s, and (F9, 0, 1, 999.99,
+0.001) is there at once (55). A script that every level has makes a thing appear so, sets it moving, waits 1 to 5 s and fades it out in 2 s; in
+the first mission, five characters that reach one of four regions in a state are faded out in 3 s, 5 s after.
+
+The opacity is the float at B0 of the object. Watched in the harness by writing one in place of a BLUR3D of the same length that was about to run in
+a state of the fourteenth mission (`.harness/gp/fade2.py`, not kept), on the script's objects 1 and 2: with (1, 0.25, 0.75, 1, 0.3) the opacity
+was 0.75 when it was over; with (1, 0.25, 0.75, 0.1, 5) it began at 0.25 and was 0.35 after a step of a second, as operands 1 and 3 say (the
+script was not run again after that, so the end was not seen in that run). Confirmed for operands 0 to 3; how operand 4's seconds are counted is
+read.
+
 ## In the engine
 
 A scene runs as its scripts do: 13 of the 14 missions begin with one, of 11 to 23 s, at whose end the player and the teammate are where the mission starts (the engine; POPPY_FIELD_SP has none that starts). While one
