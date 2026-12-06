@@ -57,8 +57,8 @@ some kept 315 and 316, and some enemies 7, standing with the weapon up: who has 
 two states of VILLAGE_SP1).
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
-once awake as the simulation has them (`apps::poseShown`). A save loaded mid-mission shows those asleep then crouching, whether they
-had been awake before or not.
+once awake as the simulation has them (`apps::poseShown`). Whether they have been is kept in the saved state (`sim::Person::woke`, set by
+`sim::noteAwake` after each step), so a save loaded mid-mission shows them as before.
 
 In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
 by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind

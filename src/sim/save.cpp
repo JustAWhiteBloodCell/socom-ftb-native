@@ -121,6 +121,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.group);
 		archive(person.health);
 		archive(person.asleep);
+		archive(person.woke);
 		archive(person.restrained);
 		archive(person.surrendered);
 		archive(person.side);

@@ -365,6 +365,12 @@ Input beside(const Player &player, Input input) {
 	return input;
 }
 
+void noteAwake(State &state) {
+	for (Person &person : state.people) {
+		person.woke = person.woke || !person.asleep;
+	}
+}
+
 void step(const Ground &ground, const Rules &r, State &state, const Input &raw) {
 	++state.tick;
 	Player &player = state.player;

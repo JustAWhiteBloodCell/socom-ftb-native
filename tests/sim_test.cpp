@@ -967,13 +967,25 @@ void testPeople() {
 	check(people(1).size() == kMostPeople, "no more than there can be");
 }
 
+void testNoteAwake() {
+	State state;
+	state.people.resize(3);
+	state.people[1].asleep = false;
+	state.people[2].woke = true;
+	noteAwake(state);
+	check(!state.people[0].woke && state.people[1].woke && state.people[2].woke, "who is awake has been, and who has been stays so");
+	state.people[1].asleep = true;
+	noteAwake(state);
+	check(state.people[1].woke, "asleep again, they have been awake");
+}
+
 void testSave() {
 	const Origin origin{"UCUS-00000", "LEVEL/FILE.ZDB", {1, 2, 3}, "mine"};
 	State state;
 	state.tick = 0x123456789ABCDEF0;
 	state.player = {{1, 2, 3}, {4, 5}, 6, 0.7f, 0.8f, Stance::Crouching, Stance::Prone, 0.9f, true, 10, {0, 0.8f, 0.6f}, true, true, true, true, true, 1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, true}, {11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, true}, true, Hands::Second, 12, 13, 14, true, {14, 15}, 16, 4, 3, Act::Charge, 17, 18, 19, true, true, true, 3, 2, true, Clip::Fall2, 21, Clip::Flinch1, 23, 24, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, 10, 11, 12.5f, 2, 1, 1.5f, 22, 23, {0.4f, {1, 2}, 3, true}};
 	state.assist = Assist::Light;
-	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, false, false, 12, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, Clip::Fall3, 14, Clip::Flinch2, 16, 17, 18, 19, 20, 2, {1, 2, 3}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}, 0, {0.3f, {4, 5}, 6, true}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, 13, Stance::Standing, {}, {}, Clip::None, 0, Clip::None, 0, 0, 0, 0, 0, 0, {}, {}, 0, {}}};
+	state.people = {{1, 2, {3, 4, 5}, 0.5f, 6, 0.5f, false, true, false, false, 12, Stance::Standing, {1, 2, 3, 4, 5, 6}, {7, 8, 9, 10, 11, 12}, Clip::Fall3, 14, Clip::Flinch2, 16, 17, 18, 19, 20, 2, {1, 2, 3}, {1, 2, 3, 4, 5, 6, {7, 8}, true, true, true, true, 6}, 0, {0.3f, {4, 5}, 6, true}}, {6, 7, {8, 9, 10}, -0.5f, 11, 1, false, false, false, false, 13, Stance::Standing, {}, {}, Clip::None, 0, Clip::None, 0, 0, 0, 0, 0, 0, {}, {}, 0, {}}};
 	state.scripts.variables = {{1, 2}, {3, 4}};
 	state.scripts.threads = {{0, 1, 2, 3, 0, 1, 5}};
 	state.scripts.runs = 2;
@@ -1019,7 +1031,7 @@ void testSave() {
 		[](State &s) { s.player.heldStance = false; }, [](State &s) { s.player.heldFreeLook = false; },
 		[](State &s) { s.people.pop_back(); }, [](State &s) { s.people.clear(); }, [](State &s) { s.people.push_back({}); }, [](State &s) { ++s.people[1].name; }, [](State &s) { ++s.people[1].type; },
 		[](State &s) { ++s.people[0].position[0]; }, [](State &s) { ++s.people[0].position[1]; }, [](State &s) { ++s.people[0].position[2]; }, [](State &s) { ++s.people[1].yaw; },
-		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { s.people[1].surrendered = true; }, [](State &s) { ++s.people[1].side; }, [](State &s) { ++s.player.health; },
+		[](State &s) { ++s.people[0].group; }, [](State &s) { ++s.people[0].health; }, [](State &s) { s.people[0].asleep = true; }, [](State &s) { s.people[1].woke = !s.people[1].woke; }, [](State &s) { s.people[1].restrained = true; }, [](State &s) { s.people[1].surrendered = true; }, [](State &s) { ++s.people[1].side; }, [](State &s) { ++s.player.health; },
 		[](State &s) { ++s.scripts.variables[3]; }, [](State &s) { s.scripts.threads[0].at = 7; }, [](State &s) { ++s.scripts.random; }, [](State &s) { ++s.done; }, [](State &s) { s.failure = Failure::Objective; }, [](State &s) { ++s.lost; }, [](State &s) { ++s.mateDown; },
 		[](State &s) { ++s.player.gun.rounds; }, [](State &s) { ++s.player.gun.reserve; }, [](State &s) { ++s.player.gun.cone; }, [](State &s) { ++s.player.gun.settle; },
 		[](State &s) { ++s.player.gun.wait; }, [](State &s) { ++s.player.gun.ready; }, [](State &s) { ++s.player.gun.reload; }, [](State &s) { ++s.player.gun.reloadHeld; },
@@ -1239,6 +1251,7 @@ int main() {
 	testGround();
 	testFall();
 	testRepeats();
+	testNoteAwake();
 	testSave();
 	testPeople();
 	return failures == 0 ? 0 : 1;

@@ -186,6 +186,7 @@ struct Person {
 	std::uint32_t group = 0xFFFFFFFF;  // of the mission, or none
 	float health = 1;        // 0: dead
 	bool asleep = true;
+	bool woke = false;  // has been awake since the mission began; who has not is shown crouching (docs/re/animsets.md)
 	bool restrained = false;
 	bool surrendered = false;
 	std::uint32_t side = kEnemy;
@@ -433,6 +434,8 @@ struct State {
 
 // Goes on by one step.
 void step(const Ground &ground, const Rules &rules, State &state, const Input &input);
+// Notes who is awake now as having been, after everything of a step that wakes people.
+void noteAwake(State &state);
 
 // The part of it that goes somewhere: without what the stick looks around with.
 [[nodiscard]] Input going(const Player &player, Input input);

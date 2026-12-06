@@ -466,16 +466,21 @@ void testCrowd() {
 	// Everyone asleep at a mission's start crouches; awake they stand, and keep standing asleep again.
 	sim::Person still;
 	using apps::Pose;
-	check(apps::poseShown(still, true, false) == Pose::Crouching, "not yet awake: crouching");
-	check(apps::poseShown(still, true, true) == Pose::Standing, "once awake: standing, asleep or not");
+	check(apps::poseShown(still, true) == Pose::Crouching, "not yet awake: crouching");
+	still.asleep = false;
+	check(apps::poseShown(still, true) == Pose::Standing, "awake: standing");
+	still.asleep = true;
+	still.woke = true;
+	check(apps::poseShown(still, true) == Pose::Standing, "asleep again: standing");
+	still.woke = false;
 	still.stance = sim::Stance::Prone;
-	check(apps::poseShown(still, true, false) == Pose::Lying, "lying stays lying");
+	check(apps::poseShown(still, true) == Pose::Lying, "lying stays lying");
 	still.stance = sim::Stance::Standing;
 	still.restrained = true;
-	check(apps::poseShown(still, true, false) == Pose::Restrained, "the restrained as they are");
+	check(apps::poseShown(still, true) == Pose::Restrained, "the restrained as they are");
 	still.restrained = false;
 	still.health = 0;
-	check(apps::poseShown(still, false, false) == Pose::Lying, "the dead as they are");
+	check(apps::poseShown(still, false) == Pose::Lying, "the dead as they are");
 }
 
 formats::CollisionPolygon across(float z) { return {{{-500, -500, z}, {500, -500, z}, {500, 500, z}, {-500, 500, z}}, 12}; }

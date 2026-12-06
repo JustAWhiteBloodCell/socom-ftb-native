@@ -16,8 +16,8 @@ enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, 
 // The clip that another goes on from, as they come one after the other, or None.
 [[nodiscard]] sim::Clip clipBefore(sim::Clip clip);
 // How someone is shown. Who has not been awake yet crouches, as everyone asleep at a mission's start does in the game
-// (docs/re/animsets.md, *Kinds of character*); once awake they stand, and keep standing if they sleep again.
-[[nodiscard]] Pose poseShown(const sim::Person &person, bool fall, bool woke);
+// (docs/re/animsets.md, *Kinds of character*); once awake (sim::Person::woke) they stand, and keep standing if they sleep again.
+[[nodiscard]] Pose poseShown(const sim::Person &person, bool fall);
 // Of one who goes, by where that is from where they look.
 [[nodiscard]] Pose poseOfGoing(const sim::Person &person);
 struct PoseChange {
@@ -63,8 +63,6 @@ private:
 	std::set<std::uint32_t> tried_;
 	[[nodiscard]] const Character *shownAs(std::uint32_t type, Pose pose) const;
 	std::vector<PoseChange> changes_;  // of each of the people
-	std::vector<bool> woke_;           // of each: has been awake, as far as the crowd has seen
-	[[nodiscard]] Pose shown(std::span<const sim::Person> people, std::size_t i) const;
 	bool fall_ = false;  // whether the disc has how people fall
 };
 
