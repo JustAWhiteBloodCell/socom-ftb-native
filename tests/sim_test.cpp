@@ -1162,6 +1162,20 @@ void testCameraHeight() {
 	check(cameraHeight(kRules, standing) == eyeHeight(standing), "standing, as the eye");
 }
 
+// A game whose eye comes nearer by stance, by the eye's height; and FTB2, nowhere nearer.
+void testEyeNearer() {
+	Player player;
+	player.yaw = 0;
+	player.pitch = rules::kPitchRest;
+	check(viewOf(kRules, player, 13.25f) == eyeOf(player, 13.25f), "FTB2 is as its eye");
+	Rules nearer = kRules;
+	nearer.eyeNearer = {{8.91f, 5.23f}, {13.25f, 0.18f}, {19.76f, 0}};
+	const auto behind = [&](float height) { return eyeOf(player, height)[2] - viewOf(nearer, player, height)[2]; };
+	check(close(behind(13.25f), -0.18f) && close(behind(8.91f), -5.23f) && close(behind(19.76f), 0), "at each height, nearer by its own");
+	check(close(behind((8.91f + 13.25f) / 2), -(5.23f + 0.18f) / 2) && close(behind(5), -5.23f) && close(behind(25), 0), "between, and beyond the ends");
+	check(viewOf(nearer, player, 13.25f)[1] == eyeOf(player, 13.25f)[1], "and no higher or lower");
+}
+
 // Over nothing at all the player is put back where the mission began them, at once; over ground far below they fall.
 void testOverNothing() {
 	const Ground floor(std::vector{plane(0)});
@@ -1182,6 +1196,7 @@ int main() {
 	testRules();
 	testOverNothing();
 	testCameraHeight();
+	testEyeNearer();
 	testSupport();
 	testWithout();
 	testTurned();

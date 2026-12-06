@@ -99,6 +99,13 @@ struct EyePoint {
 	float pitch, up, back;
 	bool operator==(const EyePoint &) const = default;
 };
+// How much nearer than standing the eye is, by its height over the feet, in proportion between: a game whose eye comes in when
+// crouching or lying (gameplay-camera.md). Keyed by the height so that it follows the eye's own move on a change of stance (ours).
+struct EyeNearer {
+	float height, nearer;
+	bool operator==(const EyeNearer &) const = default;
+};
+
 inline constexpr std::array<EyePoint, 5> kEyePoints{{{kPitchLow, 32.7f, -2.6f}, {-24 * 0.0174533f, 26.0f, 11.8f}, {kPitchRest, kEyeHeights[0], kEyeBack},
 													 {20 * 0.0174533f, 13.5f, 16.5f}, {kPitchHigh, 6.9f, 9.8f}}};
 // Where the player's shot starts, by stance (standing, crouching, prone): up from the feet and ahead of them, in the middle of the
@@ -264,6 +271,8 @@ struct Rules {
 	std::vector<rules::CrouchedEye> crouchedMoving;
 	// Where the camera's eye is by pitch, which is where the player sees from.
 	std::vector<rules::EyePoint> eyePoints;
+	// By the eye's height, rising; none is nowhere nearer, as Fireteam Bravo 2's.
+	std::vector<rules::EyeNearer> eyeNearer;
 	std::array<rules::ShotStart, 3> shotStarts;
 	bool operator==(const Rules &) const = default;
 };
@@ -273,7 +282,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, kShotStarts};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

@@ -270,12 +270,30 @@ std::pair<float, float> along(std::span<const rules::EyePoint> points, float pit
 	return {a.up + (b.up - a.up) * part, a.back + (b.back - a.back) * part};
 }
 
-// The points are standing; another stance's height moves them by its difference from standing at rest.
-Vector eyeAlong(std::span<const rules::EyePoint> points, const Player &player, float height) {
+// How much nearer the eye is at a height, between the given ones.
+float nearerAt(std::span<const rules::EyeNearer> table, float height) {
+	if (table.empty()) {
+		return 0;
+	}
+	if (height <= table.front().height) {
+		return table.front().nearer;
+	}
+	for (std::size_t i = 1; i < table.size(); ++i) {
+		if (height <= table[i].height) {
+			const float part = (height - table[i - 1].height) / (table[i].height - table[i - 1].height);
+			return table[i - 1].nearer + (table[i].nearer - table[i - 1].nearer) * part;
+		}
+	}
+	return table.back().nearer;
+}
+
+// The points are standing; another stance's height moves them by its difference from standing at rest, and nearer by the table.
+Vector eyeAlong(std::span<const rules::EyePoint> points, std::span<const rules::EyeNearer> nearer, const Player &player, float height) {
 	if (player.scope > 0) {
 		return {player.position[0], player.position[1] + rules::kScopeFrom[of(player.change > 0 ? player.next : player.stance)], player.position[2]};
 	}
-	const auto [up, back] = along(points, player.pitch);
+	const auto [up, farther] = along(points, player.pitch);
+	const float back = farther - nearerAt(nearer, height);
 	const float rise = up - along(points, rules::kPitchRest).first + height;
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw);
 	return {player.position[0] - c * rules::kEyeRight - s * back, player.position[1] + rise, player.position[2] + s * rules::kEyeRight - c * back};
@@ -283,9 +301,9 @@ Vector eyeAlong(std::span<const rules::EyePoint> points, const Player &player, f
 
 }  // namespace
 
-Vector eyeOf(const Player &player, float height) { return eyeAlong(rules::kEyePoints, player, height); }
+Vector eyeOf(const Player &player, float height) { return eyeAlong(rules::kEyePoints, {}, player, height); }
 
-Vector viewOf(const Rules &r, const Player &player, float height) { return eyeAlong(r.eyePoints, player, height); }
+Vector viewOf(const Rules &r, const Player &player, float height) { return eyeAlong(r.eyePoints, r.eyeNearer, player, height); }
 
 std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float farthest) {
 	const float up = pitchOf(player);
