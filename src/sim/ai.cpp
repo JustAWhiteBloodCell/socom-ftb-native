@@ -285,6 +285,21 @@ bool meets(const Ground &ground, const Doors &doors, const State &state, Person 
 }
 
 // Goes to a place, over the grid.
+// Where someone may stand at x and z, no higher than highest. The body that stands is a sphere: resting on the edge of a desk or a log,
+// with its middle beside it, it stood in the air over the floor (O38). Such an edge, which leans from the middle more than about 14
+// degrees, is passed over for a face below it as far down as a step: the feet are on the floor beside the desk. The top of a ridge has
+// no face so near under it.
+std::optional<Ground::Support> standing(const Ground &ground, float x, float z, float highest) {
+	constexpr float kLeans = 0.97f, kLedge = 0.4f;
+	const auto support = ground.support(x, z, highest);
+	if (!support || support->face || support->normal[1] >= kLeans) {
+		return support;
+	}
+	const auto below = ground.support(x, z, support->feet - 0.01f);
+	const float drop = below ? support->feet - below->feet : 0;
+	return below && below->face && drop >= kLedge && drop <= rules::kClimb ? below : support;
+}
+
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
@@ -305,15 +320,18 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	}
 	const float far = std::min(speed * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
 	Vector to{person.position[0] + far * std::sin(yaw), person.position[1], person.position[2] + far * std::cos(yaw)};
-	const auto support = ground.support(to[0], to[2], person.position[1] + rules::kClimb);
+	const auto support = standing(ground, to[0], to[2], person.position[1] + rules::kClimb);
 	if (!support || person.position[1] - support->feet > rules::kClimb) {
 		mind.going = false;
 		return;
 	}
 	to[1] = support->feet;
-	// A wall in the way ends the walk, unless they already stand in one: narrow passages are squeezed through.
+	// A wall in the way ends the walk, unless they already stand in one: narrow passages are squeezed through. Nor do they go up more
+	// than half a step at once: what is so high under the middle of the body is a desk or a log, not a stair. Without this they rolled
+	// up its edge, and on up any height, a little at each step.
 	const auto push = ground.clear(to), now = ground.clear(person.position);
-	if (std::hypot(push[0], push[1]) > rules::kBeside / 2 && std::hypot(push[0], push[1]) > std::hypot(now[0], now[1]) + 1) {
+	const float pushed = std::hypot(push[0], push[1]);
+	if ((pushed > rules::kBeside / 2 && pushed > std::hypot(now[0], now[1]) + 1) || to[1] - person.position[1] > rules::kClimb / 2) {
 		mind.going = false;
 		return;
 	}
@@ -326,7 +344,7 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	for (const float aside : {-rules::kHalfTurn / 4, -rules::kHalfTurn / 2, rules::kHalfTurn / 4, rules::kHalfTurn / 2}) {
 		Vector round{person.position[0] + far * std::sin(yaw + aside), person.position[1], person.position[2] + far * std::cos(yaw + aside)};
 		const auto clear = ground.clear(round);
-		const auto under = ground.support(round[0], round[2], person.position[1] + rules::kClimb);
+		const auto under = standing(ground, round[0], round[2], person.position[1] + rules::kClimb);
 		if (clear[0] == 0 && clear[1] == 0 && under && std::abs(person.position[1] - under->feet) <= rules::kClimb) {
 			round[1] = under->feet;
 			if (!taken(state, who, round)) {
@@ -339,7 +357,7 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	const auto walled = [&](float side) {
 		const Vector beside{person.position[0] + side * std::cos(yaw), person.position[1], person.position[2] - side * std::sin(yaw)};
 		const auto clear = ground.clear(beside);
-		const auto under = ground.support(beside[0], beside[2], person.position[1] + rules::kClimb);
+		const auto under = standing(ground, beside[0], beside[2], person.position[1] + rules::kClimb);
 		return clear[0] != 0 || clear[1] != 0 || !under || std::abs(person.position[1] - under->feet) > rules::kClimb;
 	};
 	const bool behind = std::ranges::any_of(state.people, [&](const Person &other) {

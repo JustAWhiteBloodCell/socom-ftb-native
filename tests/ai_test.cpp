@@ -429,6 +429,40 @@ void testRunning() {
 	state.people[0].mind.alarmed = true;
 	going(shut, all, state, 480);
 	check(state.people[0].position[2] > 49, "not through a wall");
+	// Nor onto a desk or a log lower than a step, where the grid is open. The player's body keeps off its upright sides;
+	// one who rolled over its edge on the sphere of their feet stood beside it in the air.
+	std::vector<formats::CollisionPolygon> desk{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const std::array<Vector, 4> top{{{-100, 5, 40}, {-100, 5, 80}, {100, 5, 80}, {100, 5, 40}}};
+	desk.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		const Vector low{a[0], 0, a[2]}, lowB{b[0], 0, b[2]};
+		desk.push_back({{a, b, lowB, low}, 12});
+		desk.push_back({{low, lowB, b, a}, 12});
+	}
+	const Ground onDesk(desk);
+	state = scene(onDesk, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	float highest = 0;
+	for (int i = 0; i < 480; ++i) {
+		going(onDesk, all, state, 1);
+		highest = std::max(highest, state.people[0].position[1]);
+	}
+	check(highest < 0.5f, "not onto a desk: " + std::to_string(highest));
+	// Over a ridge of two slopes of 20 degrees, whose top is an edge the body rests on as it crosses: they go on over it, though a floor is
+	// far under it.
+	const float rise = 45 * std::tan(20 * rules::kHalfTurn / 180);
+	const Ground ridge(std::vector<formats::CollisionPolygon>{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12},
+															  {{{-200, 0, 30}, {-200, rise, 75}, {200, rise, 75}, {200, 0, 30}}, 12},
+															  {{{-200, rise, 75}, {-200, 0, 120}, {200, 0, 120}, {200, rise, 75}}, 12}});
+	state = scene(ridge, {someone(0, 150, 180)});
+	state.people[0].mind.alarmed = true;
+	float crossed = 150;
+	for (int i = 0; i < 480; ++i) {
+		going(ridge, all, state, 1);
+		crossed = std::min(crossed, state.people[0].position[2]);
+	}
+	check(crossed < 60, "over a ridge: " + std::to_string(crossed));
 	// In sight it runs from place to place, stands at each and shoots.
 	state = scene(open, {someone(0, 150, 180)});
 	std::vector<std::array<float, 2>> places;
