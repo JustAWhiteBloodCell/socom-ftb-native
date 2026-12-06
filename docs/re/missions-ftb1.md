@@ -71,7 +71,27 @@ FTB2's commands.
 The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, not looked at, and the ACTN
 entries, whose layout is not FTB2's (0 of 61).
 
+## Weapons and characters
+
+FTB2 has a CHAR entry in each mission's files (137); FTB1 has one, in GLOBAL.ZDB, of 278,198 bytes, which was not looked at further. Both keep
+their weapons in one WEAP entry of GLOBAL.ZDB ([weapons.md](weapons.md)), with the list of weapons at 64 and of attachments at 94 (27 and 13 in
+FTB1, 53 and 19 in FTB2), but a record is laid out otherwise:
+
+| FTB1 | FTB2 | What | Confidence |
+|---|---|---|---|
+| 0 | 194 | The record's own offset | static: 40 of 40 in FTB1, none of them at 194 |
+| 4 | 190 | A name's hash, the same as FTB2's for the same weapon | static: 27 weapons have one of FTB2's; it is the CRC-32 of the name at 8 in 14 of 40 |
+| 8 | (0C and 4C are keys of texts) | The weapon's name, as the armory lists them | static, examples |
+| 18 | 19C | Offset of its parameters, which begin with their own offset | static, 27 of 27 |
+| 1C to 28 | 1A0 to 1AC | Four hashes (its model the first) | static, the same values in three weapons of both |
+| 15C | 18C | A number | static, the same, three weapons |
+| 160 to 174 | 204 to 218 | Six floats | static, the same, three weapons |
+
+Of the parameters ([weapons.md](weapons.md)), FTB1's lack one word at C: from C on, FTB1's word at k has the value of FTB2's at k + 4 for 10
+to 24 of the 27 weapons that both have, and at the same place for none (likely: the games' values differ for many weapons, so not all can
+match). The rest of a record, lists that follow the parameters, lies in other places in each weapon and was not mapped.
+
 ## Not looked at
 
-What MISN and the `vehicles.rdr` MSNv hold in FTB1, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
+What MISN, the `vehicles.rdr` MSNv and the CHAR entry hold in FTB1, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
 ACTN entries, and the 88 UI__ entries of [ftb1.md](ftb1.md).
