@@ -396,7 +396,7 @@ std::expected<std::vector<Library::Pictured>, Error> Library::pictured(const std
 	if (!entries || entries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
 	}
-	const auto weapons = formats::parseWeapons(entries->front());
+	const auto weapons = game_.readers.weapons->models(entries->front());
 	if (!weapons) {
 		return std::unexpected(weapons.error());
 	}
@@ -453,7 +453,7 @@ std::expected<Asset, Error> Library::item(const std::string &level, std::uint32_
 	if (!entries || entries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
 	}
-	const auto weapons = formats::parseWeapons(entries->front());
+	const auto weapons = game_.readers.weapons->models(entries->front());
 	if (!weapons) {
 		return std::unexpected(weapons.error());
 	}
@@ -479,7 +479,7 @@ std::expected<Asset, Error> Library::item(const std::string &level, std::uint32_
 std::expected<Asset, Error> Library::round(const std::string &level, std::uint32_t weapon) {
 	const auto files = missionFiles(level);
 	const auto entries = files ? ofType(files->global, "WEAP") : std::unexpected(files.error());
-	const auto firearms = entries && !entries->empty() ? formats::parseFirearms(entries->front()) : std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
+	const auto firearms = entries && !entries->empty() ? game_.readers.weapons->firearms(entries->front()) : std::unexpected(Error{ErrorCode::Unsupported, level + ": no weapons"});
 	if (!firearms) {
 		return std::unexpected(firearms.error());
 	}
@@ -537,7 +537,7 @@ std::expected<Library::Arms, Error> Library::arms(const std::string &level) {
 	if (!entries || entries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->global + ": no weapons"});
 	}
-	auto firearms = formats::parseFirearms(entries->front());
+	auto firearms = game_.readers.weapons->firearms(entries->front());
 	if (!firearms) {
 		return std::unexpected(firearms.error());
 	}
@@ -833,7 +833,7 @@ std::expected<Asset, Error> Library::dress(const std::string &level, const Missi
 	if (!weaponEntries || weaponEntries->empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files.global + ": no weapons"});
 	}
-	const auto weapons = formats::parseWeapons(weaponEntries->front());
+	const auto weapons = game_.readers.weapons->models(weaponEntries->front());
 	if (!weapons) {
 		return std::unexpected(weapons.error());
 	}
