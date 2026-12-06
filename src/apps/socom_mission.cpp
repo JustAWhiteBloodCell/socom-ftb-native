@@ -70,6 +70,23 @@ struct Found {
 	std::vector<std::byte> data;
 };
 
+std::expected<std::vector<Found>, std::string> entriesOf(vfs::Tree &tree, const vfs::Entry &file, std::string_view type);
+
+// The names of the regions of the maps (AIMm) of an archive, which a source of its mission (MSNd) says regions by; none where two
+// maps give one name.
+std::map<std::uint32_t, std::string> regionsOf(vfs::Tree &tree, const vfs::Entry &file) {
+	std::map<std::uint32_t, std::string> out;
+	const auto maps = entriesOf(tree, file, "AIMm");
+	for (const Found &one : maps ? *maps : std::vector<Found>{}) {
+		if (const auto aimm = dsl::readAimm(one.data)) {
+			for (const auto &[number, name] : dsl::regionNames(*aimm)) {
+				out.emplace(number, name);
+			}
+		}
+	}
+	return out;
+}
+
 std::expected<std::vector<Found>, std::string> entriesOf(vfs::Tree &tree, const vfs::Entry &file, std::string_view type) {
 	formats::FileSource source(tree, file);
 	const auto zdb = formats::Zdb::open(source);
@@ -320,7 +337,7 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 				continue;
 			}
 			const dsl::Pin pin{name, one.entry.name, "MSNd", cache::toHex(cache::sha256(one.data))};
-			std::ofstream(target, std::ios::binary) << dsl::decompileMsnd(*msnd, disc->id, directory->path, pin, known);
+			std::ofstream(target, std::ios::binary) << dsl::decompileMsnd(*msnd, disc->id, directory->path, pin, known, regionsOf(*disc->tree, file));
 			std::printf("%s\n", target.string().c_str());
 			++written;
 		}
@@ -436,7 +453,7 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 					}
 				}
 			} else if (origin->pin.type == "MSNd") {
-				if (const auto msnd = dsl::compileMsnd(mission, messages)) {
+				if (const auto msnd = dsl::compileMsnd(mission, messages, regionsOf(*disc->tree, *archive))) {
 					compiled = dsl::writeMsnd(*msnd);
 				}
 			} else if (const auto base = dsl::readZanm(one->data); !base) {

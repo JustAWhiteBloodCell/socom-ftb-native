@@ -208,6 +208,31 @@ std::expected<Aimm, std::string> readAimm(std::span<const std::byte> entry) {
 	return out;
 }
 
+std::map<std::uint32_t, std::string> regionNames(const Aimm &aimm) {
+	std::map<std::uint32_t, std::string> out;
+	std::map<std::string, int> seen;
+	for (const AimmMap &map : aimm.maps) {
+		const auto found = map.vectors.find(kRegions);
+		const auto &words = found != map.vectors.end() ? found->second.words : std::vector<std::uint32_t>{};
+		for (std::size_t at = 0; at + kRegion / 4 <= words.size(); at += kRegion / 4) {
+			std::string name;
+			for (std::size_t i = 0; i < 12; ++i) {
+				const auto c = static_cast<char>((words[at + 4 + i / 4] >> (8 * (i % 4))) & 0xFF);
+				if (c == '\0') {
+					break;
+				}
+				name += c;
+			}
+			if (!name.empty() && std::ranges::all_of(name, [](char c) { return c >= ' ' && c <= '~' && c != '"' && c != '\\'; })) {
+				++seen[name];
+				out.emplace(words[at], name);
+			}
+		}
+	}
+	std::erase_if(out, [&](const auto &one) { return seen[one.second] != 1; });
+	return out;
+}
+
 std::expected<std::vector<std::byte>, std::string> writeAimm(const Aimm &aimm) {
 	if (aimm.head.size() != kHead / 4) {
 		return std::unexpected("a head of 18 words");

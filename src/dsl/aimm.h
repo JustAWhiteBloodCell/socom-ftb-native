@@ -41,6 +41,10 @@ struct Aimm {
 // Fails if the tree would have to move.
 [[nodiscard]] std::expected<std::vector<std::byte>, std::string> writeAimm(const Aimm &aimm);
 
+// The names of the regions of its maps (docs/re/gameplay-ai.md: 12 letters at 10 of a region's record), by their numbers: those that
+// are names no other region has.
+[[nodiscard]] std::map<std::uint32_t, std::string> regionNames(const Aimm &aimm);
+
 [[nodiscard]] std::string decompileAimm(const Aimm &aimm, const std::string &game, const std::string &base, const Pin &pin);
 [[nodiscard]] std::optional<Aimm> compileAimm(const Mission &mission, Messages &messages);
 

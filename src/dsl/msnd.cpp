@@ -285,7 +285,8 @@ std::vector<std::byte> writeMsnd(const Msnd &msnd, std::uint32_t base) {
 	return out.take();
 }
 
-std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known) {
+std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known,
+						  const std::map<std::uint32_t, std::string> &regions) {
 	std::set<std::string> used;
 	const auto name = [&](std::uint32_t hash) {
 		const auto found = known.find(hash);
@@ -319,7 +320,9 @@ std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::
 	const auto items = [&](const NamedVector &named, const std::vector<std::uint32_t> &words, int depth) {
 		std::string out = "[";
 		for (std::size_t i = 0; i < words.size(); ++i) {
-			out += (i == 0 ? "" : i % 8 == 0 ? "\n" + std::string(static_cast<std::size_t>(depth + 1), '\t') : " ") + (named.hashes ? name(words[i]) : std::to_string(words[i]));
+			const auto region = named.word == "regions" ? regions.find(words[i]) : regions.end();
+			out += (i == 0 ? "" : i % 8 == 0 ? "\n" + std::string(static_cast<std::size_t>(depth + 1), '\t') : " ") +
+				   (region != regions.end() ? "\"" + region->second + "\"" : named.hashes ? name(words[i]) : std::to_string(words[i]));
 		}
 		return out + "]";
 	};
@@ -382,7 +385,7 @@ namespace {
 
 class Reader {
 public:
-	Reader(const Mission &mission, Messages &messages) : mission_(mission), messages_(messages) {}
+	Reader(const Mission &mission, Messages &messages, const std::map<std::uint32_t, std::string> &regions) : mission_(mission), messages_(messages), regions_(regions) {}
 
 	std::optional<std::uint32_t> hash(const Item &item) {
 		if (item.kind == Item::Kind::Hash) {
@@ -498,6 +501,21 @@ public:
 		}
 		for (const auto &element : list.elements) {
 			for (const Item &item : element) {
+				// A region by its name, in quotes.
+				if (named.word == "regions" && item.kind == Item::Kind::Text) {
+					const auto found = std::ranges::find(regions_, item.text, &std::pair<const std::uint32_t, std::string>::second);
+					if (found == regions_.end()) {
+						messages_.error(item.place, "no region of that name in the maps beside it");
+					}
+					out.push_back(found != regions_.end() ? found->first : 0);
+					continue;
+				}
+				// An objective that comes first by its name: its variable, once all are read.
+				if (named.word == "follows" && item.kind == Item::Kind::Word && recordNames_[1].contains(item.text)) {
+					follows_.push_back({record_, out.size(), recordNames_[1].at(item.text)});
+					out.push_back(0);
+					continue;
+				}
 				if (named.of != 0 && item.kind == Item::Kind::Word) {
 					const auto found = recordNames_[named.of].find(item.text);
 					if (found == recordNames_[named.of].end()) {
@@ -594,6 +612,15 @@ public:
 			}
 			messages_.error(form.place, "head, after, objectives, tasks, areas, groups, or section N { record { ... } }");
 		}
+		// follows [NAME]: the variable of the objective of that name.
+		for (const Follow &follow : follows_) {
+			auto &objectives = out.sections[1];
+			const auto vector = follow.record < objectives.size() ? objectives[follow.record].vectors.find(0x84) : std::map<std::uint32_t, MsndVector>::iterator{};
+			if (follow.record < objectives.size() && vector != objectives[follow.record].vectors.end() && follow.at < vector->second.words.size() && follow.named < objectives.size() &&
+				objectives[follow.named].words.size() > 0x30 / 4) {
+				vector->second.words[follow.at] = objectives[follow.named].words[0x30 / 4];
+			}
+		}
 		if (messages_.failed()) {
 			return std::nullopt;
 		}
@@ -616,6 +643,7 @@ private:
 				continue;
 			}
 			MsndRecord record;
+			record_ = out.size();
 			std::optional<std::size_t> model;
 			if (like && head[at + 1].kind == Item::Kind::Record) {
 				model = static_cast<std::size_t>(head[at + 1].number);
@@ -741,11 +769,20 @@ private:
 	const Mission &mission_;
 	Messages &messages_;
 	std::array<std::map<std::string, std::size_t>, kSections> recordNames_;
+	const std::map<std::uint32_t, std::string> &regions_;
+	// Objectives named in follows: which objective's vector, where in it, and the one named, whose variable it gets.
+	struct Follow {
+		std::size_t record, at, named;
+	};
+	std::vector<Follow> follows_;
+	std::size_t record_ = 0;  // the number of the record being read
 };
 
 }  // namespace
 
-std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages) { return Reader(mission, messages).run(mission); }
+std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages, const std::map<std::uint32_t, std::string> &regions) {
+	return Reader(mission, messages, regions).run(mission);
+}
 
 std::vector<std::uint32_t> hashesOf(const Msnd &msnd) {
 	std::vector<std::uint32_t> out;

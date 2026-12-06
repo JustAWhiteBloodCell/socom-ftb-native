@@ -202,9 +202,21 @@ int main(int argc, char **argv) {
 					continue;
 				}
 				const std::string folder = file.path.substr(0, file.path.rfind('/'));
-				const std::string text = dsl::decompileMsnd(*msnd, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "MSNd", cache::toHex(cache::sha256(*data))});
+				// The regions of the maps beside it by their names.
+				std::map<std::uint32_t, std::string> regions;
+				for (const auto &other : zdb->entries()) {
+					const auto maps = other.typeName() == "AIMm" && !other.dependency ? zdb->load(other) : std::unexpected(disc::Error{});
+					if (const auto aimm = maps ? dsl::readAimm(*maps) : std::unexpected(std::string())) {
+						regions.merge(dsl::regionNames(*aimm));
+					}
+				}
+				counts["MSNd regions by name"] += static_cast<int>(std::ranges::count_if(msnd->sections[2], [&](const dsl::MsndRecord &task) {
+					const auto found = task.vectors.find(0x54);
+					return found != task.vectors.end() && std::ranges::any_of(found->second.words, [&](std::uint32_t number) { return regions.contains(number); });
+				}));
+				const std::string text = dsl::decompileMsnd(*msnd, *game, folder, {file.path.substr(folder.size() + 1), entry.name, "MSNd", cache::toHex(cache::sha256(*data))}, {}, regions);
 				dsl::Messages messages;
-				const auto again = dsl::compileMsnd(dsl::read(entry.name + ".mission", text, messages), messages);
+				const auto again = dsl::compileMsnd(dsl::read(entry.name + ".mission", text, messages), messages, regions);
 				if (!again || dsl::writeMsnd(*again) != *data) {
 					std::printf("%s %s: MSNd not the same through source%s%s\n", file.path.c_str(), entry.name.c_str(), messages.all().empty() ? "" : ": ",
 								messages.all().empty() ? "" : messages.all().front().text.c_str());
@@ -226,7 +238,7 @@ int main(int argc, char **argv) {
 						grown.insert(grown.find("\n}\n", grown.find(section)) + 1, record);
 					}
 					dsl::Messages told;
-					const auto more = dsl::compileMsnd(dsl::read(entry.name + ".mission", grown, told), told);
+					const auto more = dsl::compileMsnd(dsl::read(entry.name + ".mission", grown, told), told, regions);
 					std::optional<formats::Mission> after;
 					if (more) {
 						if (auto parsed = formats::parseMission(dsl::writeMsnd(*more))) {

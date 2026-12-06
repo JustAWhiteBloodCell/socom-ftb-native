@@ -41,8 +41,10 @@ struct Msnd {
 // Every word of it as source: objectives { objective { words [...] needs [[...]] } }, section 0 { record { words [...] at 0x30 [...] } },
 // and back. Known fields of objectives, tasks, areas and groups are lines by name, with _ in their place among the words, and known
 // vectors have a name; hashes are names where known holds them.
-[[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known = {});
-[[nodiscard]] std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages);
+// regions: the names of the regions of the maps beside it (regionNames), which a task's regions say as texts, "yard", where they have one.
+[[nodiscard]] std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known = {},
+										const std::map<std::uint32_t, std::string> &regions = {});
+[[nodiscard]] std::optional<Msnd> compileMsnd(const Mission &mission, Messages &messages, const std::map<std::uint32_t, std::string> &regions = {});
 
 // The hashes of its named fields that are names: what the names tool looks for.
 [[nodiscard]] std::vector<std::uint32_t> hashesOf(const Msnd &msnd);

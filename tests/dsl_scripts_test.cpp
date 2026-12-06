@@ -540,6 +540,21 @@ void missions() {
 			  byName->sections[1][3] == byName->sections[1][2] && byName->sections[2][1].vectors.at(0xD8).words == std::vector<std::uint32_t>{1} &&
 			  byName->sections[3][1].vectors.at(0x10).inner == std::vector<std::vector<std::uint32_t>>{{1}, {0, 1}},
 		  "records by name, before and after they are written: " + (naming.all().empty() ? std::string() : naming.all().front().text));
+	// follows by an objective's name: its variable.
+	std::string following = named;
+	following.insert(following.find("\t\tneeds [[onward]"), "\t\tfollows [second]\n");
+	dsl::Messages followed;
+	const auto after = dsl::compileMsnd(dsl::read("m.mission", following, followed), followed);
+	check(after && after->sections[1][2].vectors.at(0x84).words == std::vector<std::uint32_t>{after->sections[1][3].words[0x30 / 4]},
+		  "an objective that comes first, by its name: " + (followed.all().empty() ? std::string() : followed.all().front().text));
+	// Regions by the names the maps beside it give them.
+	const std::map<std::uint32_t, std::string> regions{{6, "yard"}};
+	const std::string byRegion = dsl::decompileMsnd(*read, "TEST-00001", "GAME/RUN/X", pin, {}, regions);
+	dsl::Messages regional;
+	const auto withRegions = dsl::compileMsnd(dsl::read("m.mission", byRegion, regional), regional, regions);
+	check(byRegion.contains("regions [\"yard\" \"yard\"]") && withRegions && dsl::writeMsnd(*withRegions) == bytes, "regions by their names, through source to the same bytes");
+	dsl::Messages unknownRegion;
+	check(!dsl::compileMsnd(dsl::read("m.mission", byRegion, unknownRegion), unknownRegion), "a region's name without the maps that give it is an error");
 	for (const auto &[what, from, to] : {std::tuple{"a name that no record has", "needs [[onward]", "needs [[gone]"}, std::tuple{"a name twice", "task onward like", "task leave like"},
 										 std::tuple{"like a name that no record has", "like leave {", "like nobody {"}}) {
 		std::string bad = named;
