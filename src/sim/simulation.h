@@ -436,6 +436,8 @@ void step(const Ground &ground, State &state, const Input &input);
 // How high over the feet the camera wants to be.
 [[nodiscard]] float eyeHeight(Stance stance);
 [[nodiscard]] float eyeHeight(const Player &player);
+// That of the camera that follows them, which rises as they move crouched. docs/re/gameplay-camera.md
+[[nodiscard]] float cameraHeight(const Player &player);
 // Where it wants to be, with that height. docs/re/gameplay-camera.md
 [[nodiscard]] Vector eyeOf(const Player &player, float height);
 // Through a scope that brings things nearer one only looks.

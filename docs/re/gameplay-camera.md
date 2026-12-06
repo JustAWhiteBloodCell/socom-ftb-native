@@ -7,12 +7,18 @@ State and addresses: [gameplay-state.md](gameplay-state.md). Evidence, unless sa
 |---|---|
 | The wanted eye is rigid in the player's frame: **3.99** right and **17.75** behind, with no lag when turning or moving | confirmed |
 | Its height above the feet, standing still: 19.7 standing, 13.25 crouching, 9.0 prone. Moving, it bobs: 18.9 to 19.6 standing | confirmed for the first |
+| **Crouching and moving it rises**, while the stance stays crouching (618 is 2): going forward its height came to 16.8 at 8 units a second, 17.5 at 25, 18.8 at 40 and 18.9 to 19.0 at 52 to 64, as high as standing; backward at 37 it was 19.2. It takes about 0.4 s to get there from 13.25. Stopped after running, it stays up about 0.25 s as they slow, and is back at 13.25 some 0.75 s later. Turning in place it barely moves (14.4) | confirmed: `.harness/gp/crouchcam*.py` (not kept), one run at each speed, in the first mission |
 | The height follows a bone of the character (it bobs with the animation), not a fixed number | guess |
 | At rest it looks 1.7 degrees down, along the facing direction | confirmed |
 | After right on the pad is pressed (free look, a toggle), stick y pitches at 60 degrees/s at full stick, up for up, from **-70.6** to **59.4**. Stick x still turns the player, at the standing rate. | confirmed; x one-off |
 | Without free look, stick y never pitches | confirmed |
 | Projection: scale 1.571 and 2.7724 (39.7 degrees high, 65.0 wide), near 4, far 1000. 2,210 of 2,315 draws of a frame | confirmed |
 | A second projection, near 20, is used by 58 draws, probably the sky | guess |
+
+In the engine `sim::cameraHeight` gives the camera that height by the player's speed, between the measured ones in proportion (ours), and the
+same going backward and sideways (ours; backward the game's is 0.3 higher). It moves toward it at 12 a second, as for a change of stance (ours).
+Pitched, crouching, the eye is where standing puts it, 6.41 lower (seen at -70.6 and 59.4), as the engine had it. What the AI sees of a player
+and where shots come from still use the stance's height.
 
 Where the offsets and limits come from: [gameplay-zrdr.md](gameplay-zrdr.md).
 

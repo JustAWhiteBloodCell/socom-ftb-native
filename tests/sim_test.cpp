@@ -1105,7 +1105,27 @@ void testSave() {
 
 }  // namespace
 
+// The camera rises as the player moves crouched, by their speed, and not standing or as the stance changes.
+void testCameraHeight() {
+	Player player;
+	player.stance = player.next = Stance::Crouching;
+	check(cameraHeight(player) == 13.25f, "crouched and still");
+	player.velocity = {0, -40.4f};
+	check(std::abs(cameraHeight(player) - 18.79f) < 1e-4f, "running crouched, near the standing height");
+	player.velocity = {0, -16.4f};
+	check(std::abs(cameraHeight(player) - (16.77f + 17.48f) / 2) < 1e-3f, "between two of the measured speeds");
+	player.velocity = {0, -90};
+	check(cameraHeight(player) == 18.95f, "and no higher");
+	player.change = 0.1f;
+	player.next = Stance::Prone;
+	check(cameraHeight(player) == eyeHeight(player), "as the stance changes, as the eye");
+	Player standing;
+	standing.velocity = {0, -40};
+	check(cameraHeight(standing) == eyeHeight(standing), "standing, as the eye");
+}
+
 int main() {
+	testCameraHeight();
 	testSupport();
 	testWithout();
 	testTurned();

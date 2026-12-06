@@ -222,6 +222,21 @@ float eyeHeight(Stance stance) { return rules::kEyeHeights[of(stance)]; }
 
 float eyeHeight(const Player &player) { return eyeHeight(player.change > 0 ? player.next : player.stance); }
 
+float cameraHeight(const Player &player) {
+	if (player.change > 0 || player.stance != Stance::Crouching) {
+		return eyeHeight(player);
+	}
+	constexpr auto &kTable = rules::kCrouchedMoving;
+	const float speed = std::hypot(player.velocity[0], player.velocity[1]);
+	for (std::size_t i = 1; i < kTable.size(); ++i) {
+		if (speed <= kTable[i].speed) {
+			const float part = (speed - kTable[i - 1].speed) / (kTable[i].speed - kTable[i - 1].speed);
+			return kTable[i - 1].height + (kTable[i].height - kTable[i - 1].height) * part;
+		}
+	}
+	return kTable.back().height;
+}
+
 float eyeBack(const Player &player) { return player.scope > 0 ? 0 : rules::kEyeBack; }
 
 Vector eyeOf(const Player &player, float height) {

@@ -608,7 +608,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		look(menu);
 		// As fast as a change of stance takes.
-		const float wanted = sim::eyeHeight(state.player);
+		const float wanted = sim::cameraHeight(state.player);
 		height += std::clamp(wanted - height, -0.2f, 0.2f);
 		hear();
 	};

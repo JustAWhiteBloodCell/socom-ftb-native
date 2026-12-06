@@ -77,6 +77,12 @@ inline constexpr float kPitchRate = 60 * 0.0174533f;
 inline constexpr float kEyeRight = 3.99f, kEyeBack = 17.75f;
 inline constexpr std::array<float, 3> kEyeHeights{19.7f, 13.25f, 9.0f};
 inline constexpr float kPitchRest = -1.7f * 0.0174533f, kPitchLow = -70.6f * 0.0174533f, kPitchHigh = 59.4f * 0.0174533f;
+// Crouching, the camera rises as the player moves, to the standing height as they run: its height by their speed (units a second), measured
+// going forward; between them it is in proportion (ours).
+struct CrouchedEye {
+	float speed, height;
+};
+inline constexpr std::array<CrouchedEye, 5> kCrouchedMoving{{{0, 13.25f}, {8.2f, 16.77f}, {24.6f, 17.48f}, {40.4f, 18.79f}, {52.4f, 18.95f}}};
 
 // Where the eye is when it looks up or down, standing: the pitch, up from the feet, back. Measured once.
 struct EyePoint {
