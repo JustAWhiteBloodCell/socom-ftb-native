@@ -83,6 +83,23 @@ carry IF depth 1, the WHILE carries F8, where its END_WHILE is, and the END_WHIL
 goes to its ENDIF in the loop, and the loop runs either way (static, the one block; how the game runs it was not watched). The engine matches
 IFs with IFs and WHILEs with WHILEs, and so reads the mission; before, it refused it as commands that do not nest.
 
+## Routes
+
+FTB1's guards patrol by routes, as FTB2's do ([gameplay-ai.md](gameplay-ai.md), *Patrols*); only where a map keeps them differs.
+gameplay-ai.md's "FTB1 has no routes" looked at 84 of each map, FTB2's place.
+
+| Finding | Confidence |
+|---|---|
+| **A map of AIMm has its routes at 74**, a vector of FTB2's 32-byte records: a CRC-32 of a name, 0, -1, -1, then a vector of points of 12 bytes (a cell as in a region's number, tenths of it, a word). 25 of the disc's 414 maps have routes, 191 in all with 1,172 points; the other 389 have an empty vector there | static, all: a one-off scan of every AIMm of the disc with `check_ai_routes.py`'s claims moved to 74, all of which held but the last word's |
+| What is at 84 of an FTB1 map, the pairs of words gameplay-ai.md saw, is FTB2's at 94, the vector a point's word numbers into | guess: FTB2's routes are 10 later, and what follows them may be too |
+| The last word of a point is FE00 in 951 points; FE59 in 219 (209 in BANG_VILLAGE, 12 in MOROCCO_CONVOY) and FE19 in 2. FTB2's have bits 8 to 15 only, so FTB1's low byte is something of its own | static, all; what it means is unknown |
+| **GOTO (7B in FTB1) with flag 20000 walks a route**: the map in bits 18 to 23 and the route's number in bits 24 to 31, as FTB2's 84. 206 GOTOs of the disc have the flag, each naming a route its map has | static, all, the same scan |
+| CHILE_VILLAGE's first two guards (P331's scripts B90 and D2C, the engine's people 4 and 5) each loop one GOTO forever: speed 0.3, flags 20001, so route 0 of map 0, `FCC7FBEC`, 16 points from (2205, 2675) by (2350, 2699), (2334, 2622), (2224, 2688), (2159, 2648) and (2152, 2574) round to (2179, 2675) (map 0's low corner is at about 0, 0) | static |
+| In PPSSPP they walk it, in its order: 22 s of their places every 0.1 s (`ftb1-o39-free.ppst`, the player still) are a median 2.6 and 4.3 from the route's lines, at 19.4 a second, 0.3 of 65 as in FTB2. The first walks from where it stands to the route's fourth point, up to 28 off it on the way; the second strays up to 29 off for 2 s at the turn after it | one run; why the second strays (round something, or round the first) was not looked at |
+
+The engine does not read FTB1's routes (`RegionsLayout` in `src/formats/mission.h` turns them off), so its guards stand: the difference in
+*CHILE_VILLAGE past the start*, below.
+
 ## Weapons and characters
 
 FTB2 has a CHAR entry in each mission's files (137); FTB1 has one, in GLOBAL.ZDB, of 278,198 bytes (below). Both keep
@@ -300,7 +317,7 @@ which print the player and everybody within 450 every 60 steps). Both stop near 
 
 | | PPSSPP | Engine | Confidence |
 |---|---|---|---|
-| The two guards on the slope north of the start (the game's first two enemy objects, the engine's people 4 and 5) | walk: from (2307, 2669) and (2343, 2651) to (2169, 2522) and (2154, 2563) in some 20 s, then stand, 76 and 112 from the player, and later come to about 55 and 70 | stand where the mission puts them, (2165, 2655) and (2185, 2665), 200 away, their backs to the start, for the 43 s | likely, one run each. How FTB1's guards patrol is not known ([gameplay-ai.md](gameplay-ai.md): its maps have no routes) |
+| The two guards on the slope north of the start (the game's first two enemy objects, the engine's people 4 and 5) | walk: from (2307, 2669) and (2343, 2651) to (2169, 2522) and (2154, 2563) in some 20 s, then stand, 76 and 112 from the player, and later come to about 55 and 70 | stand where the mission puts them, (2165, 2655) and (2185, 2665), 200 away, their backs to the start, for the 43 s | likely, one run each. They walk route 0 of their map, which the engine does not read (*Routes*) |
 | What they then do | the second shoots the player twice in 0.1 s, from about 70 (*Fireteam Bravo 1: what a hit does* in [weapons.md](weapons.md)) | nothing: they never see the player there | one run |
 | With the player put before them, 30 to 40 off (`--at`) | not tried | they notice within 1 s and kill the player within 10 s; the player's first second loses 0.21 of health, where the game's two hits took 0.15 | one run; how much a hit takes is O47 |
 
