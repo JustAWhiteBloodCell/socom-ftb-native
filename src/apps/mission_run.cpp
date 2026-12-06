@@ -459,9 +459,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 			}
 			const assets::Asset &asset = own ? shown.asset() : type->second.asset();
 			const auto muzzle = own ? shown.muzzle(state.player) : crowd.muzzle(state.people[shot.by]);
-			if (muzzle && !asset.quiet) {
-				effects->flash(asset.weapon, muzzle->at, muzzle->way, eye);
-				effects->smoke(asset.weapon, muzzle->at, muzzle->way, eye);
+			if (muzzle) {
+				effects->fire(asset.weapon, asset.quiet, muzzle->at, muzzle->way, eye);
 			}
 			const sim::Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
 			const float length = std::hypot(way[0], way[1], way[2]);

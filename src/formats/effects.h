@@ -29,6 +29,7 @@ struct WeaponEffects {
 	std::vector<WeaponEffect> effects;
 	std::vector<Weapon> weapons;
 	std::vector<std::uint32_t> barrels;  // attachments that go to the end of a barrel
+	bool quietSmokes = false;            // whether a shot through one still smokes
 };
 // Where a game's WEAP records keep what the effects need: both games list the effects alike, but keep a weapon's and an
 // attachment's fields at their own places (docs/re/effects.md, "Fireteam Bravo 1").
@@ -39,9 +40,11 @@ struct EffectsLayout {
 	std::size_t list = 0;        // of the numbers of its effects, in its parameters
 	std::size_t attachment = 0;  // bytes of an attachment's record that are read
 	std::size_t attachmentName = 0, attachmentSort = 0;
+	// Not in the entry: FTB1's suppressed shots were seen to smoke, FTB2's not (docs/re/effects.md).
+	bool quietSmokes = false;
 };
 inline constexpr EffectsLayout kEffects190{.weapon = 0x1A0, .name = 0x190, .parameters = 0x19C, .list = 0x40, .attachment = 0x1A4, .attachmentName = 0x190, .attachmentSort = 0x1A0};
-inline constexpr EffectsLayout kEffects004{.weapon = 0x1C, .name = 4, .parameters = 0x18, .list = 0x38, .attachment = 0x168, .attachmentName = 8, .attachmentSort = 0x164};
+inline constexpr EffectsLayout kEffects004{.weapon = 0x1C, .name = 4, .parameters = 0x18, .list = 0x38, .attachment = 0x168, .attachmentName = 8, .attachmentSort = 0x164, .quietSmokes = true};
 // Of a WEAP entry of that layout, and of Fireteam Bravo 2's.
 [[nodiscard]] std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte> entry, const EffectsLayout &layout);
 [[nodiscard]] std::expected<WeaponEffects, Error> parseFtb2WeaponEffects(std::span<const std::byte> entry);

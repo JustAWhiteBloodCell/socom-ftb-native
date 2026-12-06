@@ -322,6 +322,26 @@ void testScripts() {
 	check(count({script(kFlash, std::vector<formats::Command>(200, particles(64)))}, 3) <= 1024, "no more than there is room for");
 }
 
+// A shot: its flash and smoke, and through a suppressor in FTB2 neither, in FTB1 the smoke (docs/re/effects.md).
+void testFire() {
+	constexpr std::uint32_t kSmoke = 0xF3;
+	const sim::Vector eye{0, 0, -50};
+	const auto alive = [&](bool quiet, bool quietSmokes) {
+		formats::WeaponEffects weapons;
+		weapons.effects = {{0, 150, formats::kEffectFlash, kFlash, 0}, {0, 150, formats::kEffectSmoke, kSmoke, 0}};
+		weapons.weapons = {{kGun, {0, 1}}};
+		weapons.quietSmokes = quietSmokes;
+		apps::Effects effects({weapons, {}}, {{script(kFlash, {particles(2)}), script(kSmoke, {particles(3)})}});
+		effects.fire(kGun, quiet, {}, {0, 0, 1}, eye);
+		effects.step(1 / 60.0f);
+		return effects.alive();
+	};
+	check(alive(false, false) == 5 && alive(false, true) == 5, "a flash and smoke");
+	check(alive(true, false) == 0, "suppressed in FTB2: neither");
+	check(alive(true, true) == 3, "suppressed in FTB1: the smoke");
+	check(formats::kEffects004.quietSmokes && !formats::kEffects190.quietSmokes, "as each game's layout says");
+}
+
 void testStruck() {
 	const auto wall = [](float z, std::uint32_t material) { return formats::CollisionPolygon{{{-50, 0, z}, {50, 0, z}, {50, 100, z}, {-50, 100, z}}, material}; };
 	const std::vector<formats::CollisionPolygon> walls{wall(10, 2), wall(20, 7), wall(30, 15), wall(40, 11)};
@@ -345,6 +365,7 @@ void testWentOff() {
 }
 
 int main() {
+	testFire();
 	testWentOff();
 	testParsing();
 	testEmitter();

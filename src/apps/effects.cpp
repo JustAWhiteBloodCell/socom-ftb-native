@@ -134,6 +134,15 @@ std::vector<sim::Thrown> wentOff(std::span<const sim::Thrown> before) {
 
 float Effects::between(const formats::Emitter::Range &range) { return range[0] + (range[1] - range[0]) * (static_cast<float>(random_() - 1) / static_cast<float>(std::minstd_rand::max() - 1)); }
 
+void Effects::fire(std::uint32_t weapon, bool quiet, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye) {
+	if (!quiet) {
+		flash(weapon, at, way, eye);
+	}
+	if (!quiet || about_.weapons.quietSmokes) {
+		smoke(weapon, at, way, eye);
+	}
+}
+
 void Effects::strike(std::uint32_t weapon, std::uint32_t material, const Vector &at, const Vector &normal, const Vector &eye) {
 	if (material < about_.materials.size()) {
 		show(weapon, formats::kEffectImpact, about_.materials[material], at, normal, eye);

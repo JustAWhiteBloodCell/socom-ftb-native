@@ -173,7 +173,7 @@ M4A1 the mission gives has a barrel attachment, which the engine takes for a sup
 scripts have (076E6849, F6CA1CDE) is drawn near the player. **The smoke is**: its two emitters, of 4 and 1 particles, are drawn from the first picture
 after the shot near the player, 5 squares for 9 pictures of 1/60 s, then fewer, and are gone after 21, within the longest life of their script
 (0.5 s). Where the shot strikes, about 80 away, the dust and sparks of the ground's script are drawn. So a suppressed shot of FTB1 smokes, where
-FTB2's was seen to show neither (above); an unsuppressed shot of FTB1 was not watched, so the flash of one was not seen either.
+FTB2's was seen to show neither (above); an unsuppressed shot of FTB1 was not watched, so the flash of one was not seen either. The engine shows the smoke of a suppressed shot in FTB1 and not in FTB2, by the game's WEAP reader (`EffectsLayout::quietSmokes`).
 
 
 ## What is ours

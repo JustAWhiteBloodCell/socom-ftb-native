@@ -33,6 +33,7 @@ std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte
 		return std::unexpected(!effects ? effects.error() : !weapons ? weapons.error() : attachments.error());
 	}
 	WeaponEffects out;
+	out.quietSmokes = layout.quietSmokes;
 	for (const std::size_t at : *effects) {
 		if (!node::fits(entry, at, 0x34) || le32(entry, at) != at) {
 			return std::unexpected(corrupt("effect of a weapon"));
