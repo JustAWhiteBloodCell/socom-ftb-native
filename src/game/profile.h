@@ -7,6 +7,7 @@
 #include "assets/game.h"
 #include "formats/level_regions.h"
 #include "formats/mesh_140.h"
+#include "formats/mesh_180.h"
 #include "game/identify.h"
 
 // What differs between games, behind one class for each (docs/design/games.md). A profile is made when a disc is
@@ -34,6 +35,19 @@ private:
 						 .readers = {.mesh = std::make_shared<const formats::Mesh140>(),
 									  .level = std::make_shared<const formats::LevelRegions>(),
 									  .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words())}};
+};
+
+// What is known of Fireteam Bravo 1 (docs/re/ftb1.md, missions-ftb1.md). No disc of it plays yet: the launcher refuses
+// its ID, and only tools and tests ask for this by title. What it cannot read yet is an error that names it.
+class Ftb1 final : public Profile {
+public:
+	Ftb1();
+	[[nodiscard]] Title title() const override { return Title::Ftb1; }
+	[[nodiscard]] std::string_view name() const override { return "Fireteam Bravo"; }
+	[[nodiscard]] const assets::Game &assets() const override { return assets_; }
+
+private:
+	assets::Game assets_;
 };
 
 [[nodiscard]] std::unique_ptr<const Profile> profileFor(Title title);

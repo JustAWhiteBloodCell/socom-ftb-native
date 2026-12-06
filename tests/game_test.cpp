@@ -39,6 +39,18 @@ int main() {
 	const auto &commands = (*ftb2)->assets().readers.commands;
 	check(commands && commands->shared(0x63) == 0x63 && commands->waitUntilWords() == 2, "Fireteam Bravo 2's scripts are numbered as the shared ones");
 
+	// Fireteam Bravo 1: a profile by its title, though its disc does not play.
+	const auto ftb1 = game::profileFor(game::Title::Ftb1);
+	check(ftb1->title() == game::Title::Ftb1 && !game::profileFor("UCUS-98615"), "Fireteam Bravo 1 by its title only");
+	const formats::Readers &first = ftb1->assets().readers;
+	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
+	const auto level = first.level->read({}, {}, {}, {});
+	check(!level && level.error().code == game::ErrorCode::Unsupported && level.error().message.contains("not read yet"), "its levels are refused by name");
+	check(first.commands && first.commands->shared(0x5B) == 0x63 && first.commands->shared(0x12) == 0x12 && first.commands->shared(0xA0) == 0xA9 &&
+			  first.commands->shared(0x4E) != 0x4E && first.commands->shared(0x53) == 0x53 && first.commands->waitUntilWords() == 1,
+		  "its commands: VALVE is 5B, 4E its own, WAIT_UNTIL of one word");
+	check(ftb1->assets().files.missions.empty(), "no mission files it can name");
+
 	for (const game::Release &release : game::kReleases) {
 		const auto profile = game::profileFor(release.id);
 		check(profile && (*profile)->title() == release.title && (*profile)->name() == release.name, "every release has its profile: " + std::string(release.id));

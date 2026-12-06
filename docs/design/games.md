@@ -160,6 +160,11 @@ In order:
    format that differs gets its second reader when its RE is done. Until then, FTB1's profile returns an error
    that names that format.
 
+`game::Ftb1` exists with what is known: `Mesh180`, its command table (from 54 on numbered otherwise, 4E its own,
+WAIT_UNTIL of one word), and a level reader that refuses by name until the nodes' reader is written. No mission file
+layout yet: its missions are `PNNN.ZDB` with five beside each, which a list of names does not say. Its ID is not in
+`kReleases`, so no program opens its disc with it; tools and tests ask for it by title.
+
 Claims follow the format, not the game: an FTB1 mesh reader is `models` work, FTB1 levels are `levels` work.
 `ftb1` holds the survey and its checkers, and `games` holds the profiles and this design.
 
