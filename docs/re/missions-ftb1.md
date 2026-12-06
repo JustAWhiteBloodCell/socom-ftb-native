@@ -112,6 +112,20 @@ The engine reads routes at 74 for FTB1 (`RegionsLayout`) and begins each named o
 second. They still stand: the engine's FTB2 rule of who is awake (at most 8, by nearness and view, [gameplay-ai.md](gameplay-ai.md))
 keeps them asleep, behind others further off but in the player's view. Whether FTB1 has that rule is O49.
 
+**Who is awake.** Each enemy object points at X+18FC (X its points left, as in [weapons.md](weapons.md)) to a record whose
+word 3C is 0 for one who is asleep and not 0 for one who is awake; it is the same for every person of the mission and
+moves with nothing else. Read in PPSSPP every 0.25 s over CHILE_VILLAGE's 32 enemy objects, from `ftb1-m1.ppst` (the
+mission's first hint, closed with cross every 2 s), and from `ftb1-o39-free.ppst` a few seconds later (one-off scripts,
+not kept).
+
+| Finding | Confidence |
+|---|---|
+| Nobody is awake until play goes on after the first hints; then, in one frame, **everyone within about 700 of the player** on the ground is: from the start, the 8 within 692 and none of those from 725 on; with the player put at (3250, -55, 2950) before it, the 10 within 651 but one, and none from 739 on. So between 695 and 725, and not a number of them: FTB2's 8 is not FTB1's | likely: two places, one run each, the edge 692 to 725 |
+| The one within that was not woken, person 19 at 161, is not explained | one run |
+| **Who is awake stays so.** Of those woken at the start none was asleep again over 24 s of walking and turning, nor 40 s after the player was put 1,300 away | two runs |
+| Who is asleep does not walk their route: with the player put 1,070 from the slope guards before the start, they went a few units in the first frames and then stood, as they still did 9 s on; near the player they are woken and walk it | likely: one run each way |
+| Being near later does not wake at once: with the player put among others after the start, none woke for 10 s, though four were within 210; then they woke in a few groups over 25 s as they fought the player, the nearest four last. What wakes them then (noticing, being told, a time) was not found | one run |
+
 ## Weapons and characters
 
 FTB2 has a CHAR entry in each mission's files (137); FTB1 has one, in GLOBAL.ZDB, of 278,198 bytes (below). Both keep
