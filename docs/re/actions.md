@@ -53,7 +53,7 @@ that state; the record's word 20 holds the address of the variable's slot in RAM
 became 1 between 0.85 and 0.95 s after the press, and the door turned 90 degrees, away from the player, at a steady rate
 in 1.0 s, as its script's turn (command 19) says. The script first plays (command 90, whose fourth operand is 0.65 s) and
 then sets the variable, so the game starts the script some 0.05 to 0.15 s after the button is let go, where FTB2's
-starts after 0.7 s (likely). Our engine waits FTB2's 0.7 s on both discs, so its FTB1 doors start 0.6 s late (O44).
+starts after 0.7 s (likely). Our engine waits each game's (`Rules::opening`): 0.7 s for FTB2, 0.1 s for FTB1.
 
 ## The rule
 

@@ -44,7 +44,10 @@ What a kind plays for the same action differs, on both discs (static, the uses o
 | Still with the weapon up 7, crouched walking 34 and the other crouched ways, lying ways 83 to 85 | the same | none |
 | Falls 367, 368, 370, 374; getting up helped 323 | the same | the same |
 
-That civilians in the game stand and walk by these clips, without a weapon, is likely: they are the kind's, and civilians hold none; it was not watched.
+Watched in VILLAGE_SP1 (FTB2, a state at the houses; the clip a character plays is the one its word 200 points at, as in
+`watch_combat_falls.py`): three civilians of tasks (side D4000000), put beside the player, played 319 or 316 and then 315, standing
+still with their arms down, for 4 s; six shots of the player's beside them changed nothing, so none cowered. All civilians far off,
+asleep, played 320, the kind's lying still (one-off, 3 near and 7 far). That they walk by 309 to 312 was not watched, nor FTB1's.
 
 In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
 by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind
