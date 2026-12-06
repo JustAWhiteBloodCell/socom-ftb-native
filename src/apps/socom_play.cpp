@@ -18,7 +18,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED [STEPS]] [--fuzz-out FILE] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED [STEPS]] [--fuzz-place SEED] [--fuzz-out FILE] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people. --dynamic plays a mission that is made up by it.\n"
@@ -118,6 +118,8 @@ int main(int argc, char **argv) {
 			if (i + 1 < argc && argv[i + 1][0] != '-') {
 				out.fuzzSteps = std::atoi(argv[++i]);
 			}
+		} else if (arg == "--fuzz-place" && i + 1 < argc) {
+			out.fuzzPlace = std::strtoull(argv[++i], nullptr, 10);
 		} else if (arg == "--fuzz-out" && i + 1 < argc) {
 			out.fuzzOut = argv[++i];
 		} else if (arg == "--replay" && i + 1 < argc) {

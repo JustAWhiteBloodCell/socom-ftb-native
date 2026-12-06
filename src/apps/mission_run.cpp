@@ -740,6 +740,14 @@ int runMission(MissionOptions options, platform::Window *given) {
 			if (!story.regions.maps.empty()) {
 				box = {story.regions.maps.front().low, story.regions.maps.front().high};
 			}
+			if (options.fuzzPlace) {
+				const auto there = apps::fuzz::place(ways, ground, *options.fuzzPlace);
+				if (!there) {
+					return fail("--fuzz-place: the level has no place to walk that has ground");
+				}
+				state.player.position = *there;
+				std::printf("fuzz-place %.1f %.1f %.1f\n", static_cast<double>((*there)[0]), static_cast<double>((*there)[1]), static_cast<double>((*there)[2]));
+			}
 			watch.emplace(ground, box, story.teammate);
 			script = std::move(played);
 		}

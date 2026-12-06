@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <string>
 
 #include "apps/fuzz.h"
@@ -68,7 +69,39 @@ void testWatch() {
 
 }  // namespace
 
+void testPlace() {
+	const sim::Ground ground = floor();
+	formats::AiGrid grid;
+	formats::AiGrid::Map map;
+	map.low = {-100, -10, -100};
+	map.high = {100, 10, 100};
+	map.width = map.depth = 20;
+	for (std::uint32_t z = 0; z < 20; ++z) {
+		map.rows.push_back({0, 20, 20 * z});
+		for (std::uint32_t x = 0; x < 20; ++x) {
+			const bool free = x >= 10;
+			map.cells.push_back(free ? std::uint8_t{2} : formats::AiGrid::kBlocked);
+			map.kinds.push_back(free ? std::uint8_t{1} : formats::AiGrid::kNoKind);
+		}
+	}
+	grid.maps.push_back(map);
+	std::set<float> seen;
+	for (std::uint64_t seed = 1; seed < 30; ++seed) {
+		const auto there = fuzz::place(grid, ground, seed);
+		check(there && (*there)[0] > 0 && (*there)[1] == 0 && std::abs((*there)[0]) < 100 && std::abs((*there)[2]) < 100, "on the floor, in a free cell");
+		check(there == fuzz::place(grid, ground, seed), "the same seed gives the same place");
+		seen.insert(there ? (*there)[0] * 1000 + (*there)[2] : 0);
+	}
+	check(seen.size() > 10, "other seeds other places");
+	for (auto &cell : grid.maps[0].cells) {
+		cell = formats::AiGrid::kBlocked;
+	}
+	check(!fuzz::place(grid, ground, 1), "no place where nothing can be walked");
+	check(!fuzz::place({}, ground, 1), "no place with no map");
+}
+
 int main() {
+	testPlace();
 	testScript();
 	testWatch();
 	return failures == 0 ? 0 : 1;

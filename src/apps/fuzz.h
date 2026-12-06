@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "formats/ai_grid.h"
 #include "sim/ground.h"
 #include "sim/simulation.h"
 
@@ -25,6 +26,10 @@ using Script = std::vector<std::pair<int, sim::Input>>;
 // A script as lines of text, one run each: how many steps, the stick's x and y, the look's x and y, and the buttons as bits. It reads back what it writes.
 [[nodiscard]] std::string write(const Script &script);
 [[nodiscard]] std::expected<Script, std::string> read(std::string_view text);
+
+// Where to put the player so that a run starts somewhere other than the beaten path: a seeded choice among the cells of the level's grid that are walkable and have ground,
+// the feet on the highest of it. None where there is no such cell. The same seed gives the same place.
+[[nodiscard]] std::optional<sim::Vector> place(const formats::AiGrid &grid, const sim::Ground &ground, std::uint64_t seed);
 
 // What a mission is watched for while it is played: things that must not happen in whatever the player does.
 class Watch {

@@ -37,6 +37,28 @@ sim::Input fromBits(int bits) {
 
 }  // namespace
 
+std::optional<sim::Vector> place(const formats::AiGrid &grid, const sim::Ground &ground, std::uint64_t seed) {
+	std::vector<sim::Vector> all;
+	for (const formats::AiGrid::Map &map : grid.maps) {
+		for (std::uint32_t z = 0; z < map.depth; ++z) {
+			for (std::uint32_t x = 0; x < map.width; ++x) {
+				if (map.at(x, z) == formats::AiGrid::kBlocked || map.at(x, z) == 0 || map.kindAt(x, z) == formats::AiGrid::kNoKind) {
+					continue;
+				}
+				const float wx = map.low[0] + (static_cast<float>(x) + 0.5f) * formats::AiGrid::kCell, wz = map.low[2] + (static_cast<float>(z) + 0.5f) * formats::AiGrid::kCell;
+				if (const auto support = ground.support(wx, wz, map.high[1])) {
+					all.push_back({wx, support->feet, wz});
+				}
+			}
+		}
+	}
+	if (all.empty()) {
+		return std::nullopt;
+	}
+	std::mt19937_64 random(seed);
+	return all[random() % all.size()];
+}
+
 Script generate(std::uint64_t seed, int steps) {
 	std::mt19937_64 random(seed);
 	const auto below = [&](std::uint64_t n) { return static_cast<int>(random() % n); };
