@@ -329,8 +329,17 @@ target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_executable(socom_menu src/apps/socom_menu.cpp src/apps/menu_input.cpp)
 target_link_libraries(socom_menu PRIVATE socom_mission socom_film)
 
+# Which game a disc is, apart from the profiles, so that the launcher needs no readers.
+add_library(socom_game_id STATIC src/game/identify.cpp)
+target_link_libraries(socom_game_id PUBLIC socom_disc)
+add_library(socom_game STATIC src/game/profile.cpp)
+target_link_libraries(socom_game PUBLIC socom_game_id)
+add_executable(game_test tests/game_test.cpp)
+target_link_libraries(game_test PRIVATE socom_game)
+add_test(NAME game COMMAND game_test)
+
 add_library(socom_launcher_parts STATIC src/launcher/form.cpp src/launcher/settings.cpp)
-target_link_libraries(socom_launcher_parts PUBLIC socom_vfs)
+target_link_libraries(socom_launcher_parts PUBLIC socom_vfs socom_game_id)
 add_executable(launcher_test tests/launcher_test.cpp)
 target_link_libraries(launcher_test PRIVATE socom_launcher_parts socom_user)
 add_test(NAME launcher COMMAND launcher_test)

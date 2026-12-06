@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "game/identify.h"
 #include "vfs/iso9660.h"
 
 namespace socom::launcher {
@@ -58,8 +59,8 @@ Disc inspect(const std::string &image) {
 	if (!id) {
 		return {{}, id.error().message};
 	}
-	// Other releases may differ, and none was tried.
-	return {*id, *id == "UCUS-98645" ? "" : "of another game. Only Fireteam Bravo 2 (UCUS-98645) plays."};
+	const auto known = game::identify(*id);
+	return {*id, known ? "" : known.error().message};
 }
 
 Form::Form(Settings settings) : settings_(std::move(settings)) {

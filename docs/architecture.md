@@ -19,7 +19,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `dsl` | The language of missions: its words, forms, names and messages ([design](design/mission-dsl.md)) | `formats` (hashes of names) |
 | `formats` | Parse game formats into plain structs | `vfs` |
 | `user` | Where a system keeps caches and what players made | nothing |
-| `launcher` | The choices before playing: settings, image, what is run | `vfs` |
+| `launcher` | The choices before playing: settings, image, what is run | `vfs`, `game` (which game a disc is, alone) |
 | `cache` | Keys, storage, invalidation | `user` |
 | `convert` | Turn parsed data into engine assets | `formats`, `cache` |
 | `script` | Run the scripts of the disc: flow, variables, waits | `formats` |
@@ -31,6 +31,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `sim` | Fixed-step game state, save and load | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
+| `game` | What differs between games: a profile for each, chosen by the disc's ID ([design](design/games.md)). Which game a disc is (`game::identify`) needs nothing else | `disc` (its errors) |
 | `apps` | Programs: the launcher (`socom_launcher`), its menus (`socom_menu`), the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions

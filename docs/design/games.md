@@ -1,6 +1,6 @@
 # Several games
 
-Status: design, nothing built. The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
+Status: design; step 1 of section 8 is built (`src/game`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
 by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 
@@ -183,7 +183,7 @@ readers and rule implementations, and changing no `if` in existing modules.
 ## 7. Fit with the rules of CLAUDE.md
 
 - **One-way dependencies.** `game` sits just below `apps`. It may depend on `formats`, `assets`, `sim`, `script`
-  and `ui`, for the interfaces it implements. Nothing but `apps` depends on `game`. Interfaces live with the module
+  and `ui`, for the interfaces it implements. Nothing but `apps` depends on `game`, but for the launcher, which asks only which game a disc is (`game::identify`, which needs nothing else), so that it stays without the engine's readers (D51). Interfaces live with the module
   that calls them: `formats::MeshReader` in `formats`, `sim::Grading` in `sim`. So `sim` never learns that games exist.
 - **No globals.** `profileFor` returns a new object. Readers are members of the profile, and the table of IDs is a
   `constexpr` array. No registry fills itself at start-up.
