@@ -15,6 +15,13 @@ struct Layout {
 	std::string dynamic;                // the same for the dynamic kind of mission
 	std::string common;                 // before a mission's file name: the file of the models it shares
 	std::string global;                 // name of the file of what all missions share
+	bool globalCast = false;            // the characters (CHAR) are in the global file, else in each mission's
+};
+
+// Which of the characters are the player's and the teammate's, so that the library can put them first.
+enum class Cast {
+	First,  // the first types, in order: Fireteam Bravo 2's
+	Named,  // those that the team's records of named people (MSNv) name: Fireteam Bravo 1's
 };
 
 // Whether a file's name is of a pattern of Layout: the same, but that # stands for any digit.
@@ -33,6 +40,7 @@ struct Layout {
 struct Game {
 	Layout files;
 	formats::Readers readers;  // all of them set
+	Cast cast = Cast::First;
 };
 
 }  // namespace socom::assets

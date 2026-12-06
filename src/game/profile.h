@@ -36,7 +36,9 @@ private:
 						 .readers = {.mesh = std::make_shared<const formats::Mesh140>(),
 									  .level = std::make_shared<const formats::LevelRegions>(),
 									  .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words()),
-									  .mission = std::make_shared<const formats::MissionMsnd>()}};
+									  .mission = std::make_shared<const formats::MissionMsnd>(),
+									  .characters = std::make_shared<const formats::Characters4d4>(),
+									  .named = std::make_shared<const formats::NamedMsnv1bc>()}};
 };
 
 // What is known of Fireteam Bravo 1 (docs/re/ftb1.md, levels.md, missions-ftb1.md). No disc of it plays yet: the launcher

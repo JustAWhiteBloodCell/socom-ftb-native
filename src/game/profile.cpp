@@ -7,14 +7,18 @@ namespace socom::game {
 // Its commands are Fireteam Bravo 2's but for their numbers from 54 on, and 4E, which is its own; its WAIT_UNTIL has one
 // word before its conditions (docs/re/missions-ftb1.md, confirmed from the game's table in memory). A campaign mission
 // is PNNN.ZDB in its level's directory, beside VCOMMON_PNNN.ZDB, as Fireteam Bravo 2's SP.ZDB is; the five others
-// beside it (PNNN_HE and so on) are other kinds of game. It has no dynamic missions.
+// beside it (PNNN_HE and so on) are other kinds of game. It has no dynamic missions. Its characters are all in one
+// CHAR of GLOBAL.ZDB; a mission's MSNv names the types of its player and teammate (docs/re/missions-ftb1.md).
 Ftb1::Ftb1()
-	: assets_{.files = {.missions = {"P###.ZDB"}, .dynamic = "", .common = "VCOMMON_", .global = "GLOBAL.ZDB"},
+	: assets_{.files = {.missions = {"P###.ZDB"}, .dynamic = "", .common = "VCOMMON_", .global = "GLOBAL.ZDB", .globalCast = true},
 			  .readers = {.mesh = std::make_shared<const formats::Mesh180>(),
 						  .level = std::make_shared<const formats::LevelNodes>(),
 						  .commands = std::make_shared<const formats::CommandWords>(
 							  std::vector<formats::CommandWords::Range>{{0x00, 0x4D, 0x00}, {0x4F, 0x53, 0x4F}, {0x54, 0x69, 0x5C}, {0x6A, 0xA0, 0x73}}, 1),
-						  .mission = std::make_shared<const formats::MissionObjectives>()}} {}
+						  .mission = std::make_shared<const formats::MissionObjectives>(),
+						  .characters = std::make_shared<const formats::Characters3c0>(),
+						  .named = std::make_shared<const formats::NamedMsnv1a0>()},
+			  .cast = assets::Cast::Named} {}
 
 std::unique_ptr<const Profile> profileFor(Title title) {
 	switch (title) {

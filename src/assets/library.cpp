@@ -276,11 +276,37 @@ std::expected<Library::MissionFiles, Error> Library::missionFiles(const std::str
 }
 
 std::expected<formats::Characters, Error> Library::characters(const MissionFiles &from) {
-	const auto entries = ofType(from.mission, "CHAR");
+	const std::string &file = game_.files.globalCast ? from.global : from.mission;
+	const auto entries = ofType(file, "CHAR");
 	if (!entries || entries->empty()) {
-		return std::unexpected(Error{ErrorCode::Unsupported, from.mission + ": no characters"});
+		return std::unexpected(Error{ErrorCode::Unsupported, file + ": no characters"});
 	}
-	auto all = formats::parseCharacters(entries->front());
+	auto all = game_.readers.characters->read(entries->front());
+	if (all && game_.cast == Cast::Named) {
+		// The player's type first, then the teammate's, as they are where the team's records say.
+		const auto named = ofType(from.mission, "MSNv");
+		auto people = named && !named->empty() ? game_.readers.named->read(named->front()) : std::unexpected(Error{ErrorCode::Unsupported, from.mission + ": no named people"});
+		if (!people) {
+			return std::unexpected(people.error());
+		}
+		const formats::NamedReader::Team team = game_.readers.named->team();
+		std::size_t next = 0;
+		for (const std::size_t member : {team.player, team.mate}) {
+			if (member >= people->size()) {
+				return std::unexpected(Error{ErrorCode::Unsupported, from.mission + ": no record of the team's member " + std::to_string(member)});
+			}
+			const std::uint32_t type = (*people)[member].type;
+			const auto found = std::ranges::find(all->types, type, &formats::Characters::Type::name);
+			if (found < all->types.begin() + static_cast<std::ptrdiff_t>(next)) {
+				continue;  // both are of one type
+			}
+			if (found == all->types.end()) {
+				return std::unexpected(Error{ErrorCode::Unsupported, file + ": no character of the type that the team's member " + std::to_string(member) + " is"});
+			}
+			std::rotate(all->types.begin() + static_cast<std::ptrdiff_t>(next), found, found + 1);
+			++next;
+		}
+	}
 	if (all && !items_.empty() && !all->types.empty()) {
 		all->types.front().items = items_;
 	}
@@ -636,11 +662,12 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	}
 	const auto named = ofType(files->mission, "MSNv");
 	if (named && !named->empty()) {
-		auto read = formats::parseNamed(named->front());
+		auto read = game_.readers.named->read(named->front());
 		if (!read) {
 			return std::unexpected(read.error());
 		}
 		people->named = std::move(*read);
+		people->team = game_.readers.named->team();
 	}
 	// What is called from the air is asked of the first map, which is the one that was measured. docs/re/gameplay-missions.md
 	constexpr std::uint64_t kMostCells = 1u << 22;

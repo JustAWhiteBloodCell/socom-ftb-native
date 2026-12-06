@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "formats/characters.h"
 #include "formats/level.h"
 #include "formats/mesh.h"
 #include "formats/mission_reader.h"
@@ -16,6 +17,8 @@ struct Readers {
 	std::shared_ptr<const LevelReader> level;     // not null
 	std::shared_ptr<const CommandWords> commands;  // of its scripts; not null
 	std::shared_ptr<const MissionReader> mission;  // what is to be done in a mission; not null
+	std::shared_ptr<const CharactersReader> characters;  // not null
+	std::shared_ptr<const NamedReader> named;            // of named people; not null
 };
 
 }  // namespace socom::formats

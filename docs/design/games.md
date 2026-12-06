@@ -66,6 +66,8 @@ what the format means. The implementation is about where the bytes are.
         std::shared_ptr<const LevelReader> level;
         std::shared_ptr<const CommandWords> commands;
         std::shared_ptr<const MissionReader> mission;  // says which entry of a mission's file it takes
+        std::shared_ptr<const CharactersReader> characters;
+        std::shared_ptr<const NamedReader> named;  // and which of the named people are the team
     };
 
 Rules for readers:
@@ -164,7 +166,9 @@ In order:
 6. **The rest as found.** CHAR and WEAP differ (the checkers fail at word 194 and at offsets outside the entry).
    ACTN's layout differs (0 of 61). ANMS, BONE, AIMi/AIMm, collision and the containers hold as they are. Each
    format that differs gets its second reader when its RE is done. Until then, FTB1's profile returns an error
-   that names that format.
+   that names that format. CHAR and MSNv have theirs (`Characters3c0`, `NamedMsnv1a0`): FTB1 keeps all its
+   characters in one CHAR of GLOBAL.ZDB (`Layout::globalCast`), and a mission's MSNv names the types of its
+   player and teammate, so the library puts those types first (`Cast::Named`), where FTB2's are first already.
 
 `game::Ftb1` exists with what is known: `Mesh180`, its command table (from 54 on numbered otherwise, 4E its own,
 WAIT_UNTIL of one word), and `LevelNodes`, which reads a world's tree of nodes alone (`parseLevelNodes`, sharing the
