@@ -92,6 +92,17 @@ void testInAir() {
 	check(said.size() == 1 && said.front().find("person 1 rests on an edge 4.0 beside") != std::string::npos, "beside the desk, in the air: " + (said.empty() ? std::string("nothing") : said.front()));
 	state.tick = 720;
 	check(watch.look(state).empty(), "told once");
+	// Feet on the floor at the foot of a box 2.7 high, the sphere touching its edge 5 aside as well: on the floor.
+	const sim::Ground box(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+																  {{{101, 2.7f, -20}, {101, 2.7f, 20}, {141, 2.7f, 20}, {141, 2.7f, -20}}, 12}});
+	sim::State flat = state;
+	flat.people = {beside};
+	flat.people.front().position = {96, 2.7f + std::sqrt(11.0f) - 6, 0};
+	check(box.support(96, 0, 1) && !box.support(96, 0, 1)->face, "the sphere rests on the box's edge");
+	fuzz::Watch onMat(box, std::nullopt, 7);
+	(void)onMat.look(flat);
+	flat.tick += 60;
+	check(onMat.look(flat).empty(), "at the foot of a box");
 	state.people = {on};
 	state.people.front().position = beside.position;
 	fuzz::Watch mate(ground, std::nullopt, 7);

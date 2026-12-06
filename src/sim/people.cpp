@@ -313,7 +313,7 @@ std::optional<Vector> standingPlace(const Mission::Group &group, const std::arra
 	std::optional<float> best;
 	float highest = map.high[1] + kAbove;
 	for (int i = 0; i < kMostFloors; ++i) {
-		const auto support = ground.support(x, z, highest);
+		const auto support = ground.stand(x, z, highest);
 		if (!support) {
 			break;
 		}
@@ -355,7 +355,7 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 	for (std::size_t i = mission.team.count; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {
 		const Mission::Named &one = mission.named[i];
 		const formats::Placing there = placingOf(one, regions);
-		const auto support = ground.support(there.position[0], there.position[2], there.position[1] + rules::kClimb);
+		const auto support = ground.stand(there.position[0], there.position[2], there.position[1] + rules::kClimb);
 		Person person;
 		person.name = one.name;
 		person.type = one.type;

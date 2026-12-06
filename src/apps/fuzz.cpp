@@ -190,12 +190,16 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 	if (state.tick % 60 == 0) {
 		std::map<std::uint32_t, sim::Vector> onEdge;
 		const auto inAir = [&](std::uint32_t who, const sim::Vector &feet, const std::string &name) {
-			constexpr float kLeans = 0.9f;
+			constexpr float kLeans = 0.9f, kGap = 0.4f;
 			if (inAir_.contains(who)) {
 				return;
 			}
 			const auto rest = ground_->support(feet[0], feet[2], feet[1] + 0.5f);
 			if (!rest || rest->face || rest->normal[1] >= kLeans || std::abs(feet[1] - rest->feet) >= 1) {
+				return;
+			}
+			// Beside an edge as high as the floor they stand on the floor, whatever the sphere touches.
+			if (const auto below = ground_->support(feet[0], feet[2], rest->feet - 0.01f); below && rest->feet - below->feet < kGap) {
 				return;
 			}
 			onEdge[who] = feet;

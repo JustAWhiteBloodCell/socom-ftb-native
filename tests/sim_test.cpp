@@ -1177,6 +1177,18 @@ void testEyeNearer() {
 }
 
 // Over nothing at all the player is put back where the mission began them, at once; over ground far below they fall.
+// Who stands beside a desk 5 high stands on the floor, not on its edge in the air (O38).
+void testStand() {
+	const Ground desk(std::vector{plane(0, 0, 10 * kBig), plane(5)}), high(std::vector{plane(0, 0, 10 * kBig), plane(50)});
+	check(desk.support(kBig + 3, 0, 60) && !desk.support(kBig + 3, 0, 60)->face, "the sphere rests on the desk's edge");
+	check(desk.stand(kBig + 3, 0, 60) && close(desk.stand(kBig + 3, 0, 60)->feet, 0) && desk.stand(kBig + 3, 0, 60)->face, "beside a desk, on the floor");
+	check(desk.stand(kBig - 1, 0, 60) && close(desk.stand(kBig - 1, 0, 60)->feet, 5), "on the desk");
+	check(desk.stand(kBig + 0.5f, 0, 60) && close(desk.stand(kBig + 0.5f, 0, 60)->feet, 5 + std::sqrt(35.75f) - 6, 0.02f), "on its edge, with the middle over it");
+	check(high.stand(kBig + 3, 0, 60) && close(high.stand(kBig + 3, 0, 60)->feet, 50 + std::sqrt(27.0f) - 6, 0.02f), "on the edge of what is higher than a step");
+	const State begun = start(desk, {kBig + 3, 10, 0}, 0);
+	check(close(begun.player.position[1], 0), "begun beside it, on the floor: " + std::to_string(begun.player.position[1]));
+}
+
 void testOverNothing() {
 	const Ground floor(std::vector{plane(0)});
 	State state = start(floor, {0, 0, 0}, 1.0f);
@@ -1198,6 +1210,7 @@ int main() {
 	testCameraHeight();
 	testEyeNearer();
 	testSupport();
+	testStand();
 	testWithout();
 	testTurned();
 	testClear();

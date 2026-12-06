@@ -321,7 +321,7 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	player.yaw = yaw;
 	player.pitch = rules::kPitchRest;
 	player.stance = player.next = stance;
-	if (const auto support = ground.support(position[0], position[2], position[1] + rules::kClimb)) {
+	if (const auto support = ground.stand(position[0], position[2], position[1] + rules::kClimb)) {
 		player.position[1] = support->feet;
 		player.grounded = true;
 	}

@@ -239,6 +239,17 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 	return best ? best : water;
 }
 
+std::optional<Ground::Support> Ground::stand(float x, float z, float highest) const {
+	constexpr float kLeans = 0.97f, kLedge = 0.4f;
+	const auto rest = support(x, z, highest);
+	if (!rest || rest->face || rest->normal[1] >= kLeans) {
+		return rest;
+	}
+	const auto below = support(x, z, rest->feet - 0.01f);
+	const float drop = below ? rest->feet - below->feet : 0;
+	return below && below->face && drop >= kLedge && drop <= rules::kClimb ? below : rest;
+}
+
 std::optional<float> Ground::water(float x, float z, float lowest) const {
 	std::optional<float> best;
 	near(x, z, x, z, [&](const Triangle &triangle) {
