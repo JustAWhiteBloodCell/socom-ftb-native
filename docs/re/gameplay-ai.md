@@ -338,10 +338,11 @@ player's start and writes the teammate's place (character + 18). The player's bo
 | It does not go up a step of 7 or 9; it rested 4.9 in front of it, as far as it rests from its place (see Following), not held by the riser | confirmed that it does not go up; why it rests there likely |
 | A wall 40 high: it came to 2.35 and 3.94 of it, following a player beyond it | one-off, two starts |
 | A slab 3.4 thick and 11 high in the second mission (POPPY_FIELD, -158 -74 -590), whose grid cells are open (kind 4, clearance 4 and 5, read from ISLAND_P's AIMi): following a player who ran east past it, the teammate came to its west face and went along it round its north end, from -163.4 -599.4 to -149.1 -582.1 in a second. In two other runs it went elsewhere after the player stopped. With the player standing it does not move | likely, one run of three, by a script not kept |
+| The foot of a rise about 60 degrees steep (faces with ny 0.47 to 0.51) and 15 high on POPPY_FIELD's plateau at 387.5 -38.3 -130.4, where the engine's teammate was left by a fuzzed run with its body pushed 4.8 by the rise. Put there, with the player put at 440 -51.2 -142 and run east for 1.5 s, the teammate first stepped out from the rise to -132.9, 2.5 further from it, within 2 s, then went along its foot east to 486 -132. Put at 377.5 -37.9 -129.7, a little to the west, it went past the same place to 447 -135 within 3 s. Put at 370 -37.9 -128.5 it did not move in 12 s, why not looked at | one-off, three starts, by a script not kept |
 
 Not watched: slopes, on which a body's sphere and the point under it stand at heights that differ a little (0.4 at 20 degrees).
 
-In the engine everyone but the player stands so (`Ground::stand`), goes up a riser within a step at once (`go()` in `sim/ai.cpp`), and comes to no nearer than 2.3 of a wall; met at a slant, they go on along it with the part of the step along it, as the player does ([contact.md](contact.md)), round a corner to 2.
+In the engine everyone but the player stands so (`Ground::stand`), goes up a riser within a step at once (`go()` in `sim/ai.cpp`), and comes to no nearer than 2.3 of a wall; met at a slant, they go on along it with the part of the step along it, as the player does ([contact.md](contact.md)), round a corner to 2. Who is pushed more than 4, as on the foot of a steep rise, steps out to 4 by at most a step at a time while going along it (test "along the foot of a steep rise").
 
 ## Friends
 

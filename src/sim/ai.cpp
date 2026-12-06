@@ -325,24 +325,30 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		return;
 	}
 	to[1] = support->feet;
-	// No step goes deeper into a wall than a push of 4, nearer than 2.3 to it; the game's teammate came to 2.35 of one. Who already
-	// stands so far in may step out, or along it, as in a narrow passage. What has a top within a step is not a wall but a step: the
+	// No step goes deeper into a wall than a push of 4, nearer than 2.3 to it; the game's teammate came to 2.35 of one. Who stands
+	// so far in, as between two walls, is not held where they are. What has a top within a step is not a wall but a step: the
 	// game's teammate walks up to the riser of one 5 or 6 high and is on its top at once, and does not go up 7 (re/gameplay-ai.md,
 	// "On edges, steps and walls"). Its upper edge pushes the lower sphere of the body from 5.5 up.
 	const auto push = ground.clear(to), now = ground.clear(person.position);
 	const float pushed = std::hypot(push[0], push[1]);
 	const float before = std::hypot(now[0], now[1]);
-	if (pushed > rules::kBeside / 2 && pushed > before + far / 4 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
+	if (pushed > rules::kBeside / 2 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
-		// its way leads through (re/gameplay-ai.md, "On edges, steps and walls"); met nearly head on, they stop. Round a corner the push
-		// may grow by a quarter of the step past 4, no nearer than 2 to the wall (ours).
+		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
+		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"); met nearly head on, they stop.
+		// Round a corner the push may grow by a quarter of the step past 4, no nearer than 2 to the wall (ours).
 		const float out[2] = {push[0] / pushed, push[1] / pushed};
 		const float way[2] = {to[0] - person.position[0], to[2] - person.position[2]};
 		const float in = std::min(way[0] * out[0] + way[1] * out[1], 0.0f);
 		const float along[2] = {way[0] - in * out[0], way[1] - in * out[1]};
-		const Vector slid{person.position[0] + along[0], person.position[1], person.position[2] + along[1]};
+		Vector slid{person.position[0] + along[0], person.position[1], person.position[2] + along[1]};
+		auto still = ground.clear(slid);
+		if (const float deep = std::hypot(still[0], still[1]); deep > rules::kBeside / 2) {
+			const float back = std::min(deep - rules::kBeside / 2, far);
+			slid = {slid[0] + still[0] / deep * back, slid[1], slid[2] + still[1] / deep * back};
+			still = ground.clear(slid);
+		}
 		const auto under = ground.stand(slid[0], slid[2], person.position[1] + rules::kClimb);
-		const auto still = ground.clear(slid);
 		if (std::hypot(along[0], along[1]) < far / 4 || !under || std::abs(person.position[1] - under->feet) > rules::kClimb ||
 			std::hypot(still[0], still[1]) > std::max(before, rules::kBeside / 2 + far / 4)) {
 			mind.going = false;

@@ -891,6 +891,37 @@ void testSlab() {
 	check(into.empty() && nearest < 15, "round a slab met aslant, not stopped at it: " + into + " nearest the end " + std::to_string(nearest));
 }
 
+// Along the foot of a rise as steep as 60 degrees and 15 high, from as deep in it as the fuzz left one on POPPY_FIELD's plateau at
+// 388 -38 -130, pushed 4.8, and from out of it: they step out to no deeper than the game's teammate goes, and go on along it, as the
+// game's teammate does from that place (re/gameplay-ai.md, "On edges, steps and walls"), not stay in it or stop there for good.
+void testRise() {
+	std::vector<formats::CollisionPolygon> walls{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const Vector a0{-300, 0, 0}, b0{300, 0, 0}, a1{-300, 15, 8.66f}, b1{300, 15, 8.66f};
+	walls.push_back({{a0, b0, b1, a1}, 12});
+	walls.push_back({{a1, b1, b0, a0}, 12});
+	const Ground rise(walls);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	for (const float from : {3.0f, -1.0f, -2.0f, -2.5f}) {
+		State state = scene(rise, {someone(-150, -from, 90)});
+		state.player.position = {400, 1, -400};
+		const std::array<formats::Regions::Route, 1> routes{{{.points = {{-150, -from}, {150, -from}}}}};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		const auto start = rise.clear(state.people[0].position);
+		float most = -1000, deepest = 0;
+		for (int i = 0; i < 60 * 40; ++i) {
+			think(rise, all, arsenal, state, routes);
+			most = std::max(most, state.people[0].position[0]);
+			if (i > 60) {
+				const auto push = rise.clear(state.people[0].position);
+				deepest = std::max(deepest, std::hypot(push[0], push[1]));
+			}
+		}
+		check(most > 140 && deepest < 4.3f, "along the foot of a steep rise, begun pushed " + std::to_string(std::hypot(start[0], start[1])) + ": as far as " + std::to_string(most) + ", pushed at most " + std::to_string(deepest) + " after 1 s");
+	}
+}
+
 // In a passage too narrow to go round, those who meet there get past one another, and who stands there is passed.
 void testNarrow() {
 	std::vector<formats::CollisionPolygon> walls{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
@@ -1478,6 +1509,7 @@ int main() {
 	testRound();
 	testNarrow();
 	testSlab();
+	testRise();
 	testBlows();
 	testMate();
 	testFriends();
