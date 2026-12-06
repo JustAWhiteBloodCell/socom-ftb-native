@@ -18,6 +18,10 @@ inline constexpr Clip kTheirBlowClip = Clip::Blow;
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0, std::span<const std::uint32_t> shut = {},
 		   const rules::Waking &waking = rules::kWaking);
 
+// Whether the wall that pushes feet the other way, toward, is the riser of a step: within the wall's reach that way a face is stood on
+// that is from 0.4 to a step higher, and from on it nothing pushes (re/gameplay-ai.md, "On edges, steps and walls").
+[[nodiscard]] bool isStep(const Ground &ground, const Vector &feet, const std::array<float, 2> &toward);
+
 // Whether someone fights those who are against the player: of a group, as others were not looked at.
 [[nodiscard]] bool allied(const Arsenal &arsenal, const Person &person);
 

@@ -132,6 +132,19 @@ void testInAir() {
 	(void)near.look(inWall);
 	inWall.tick = 120;
 	check(std::ranges::none_of(near.look(inWall), [](const std::string &one) { return one.find("into a wall") != std::string::npos; }), "2.4 from it is not");
+	// Pushed as far by the riser of a step 6 high is not: the game's teammate comes to 0.12 of one before it is on its top.
+	const sim::Ground stepped(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+																	 {{{-100, 0, 20}, {-100, 6, 20}, {100, 6, 20}, {100, 0, 20}}, 12},
+																	 {{{100, 0, 20}, {100, 6, 20}, {-100, 6, 20}, {-100, 0, 20}}, 12},
+																	 {{{-100, 6, 20}, {-100, 6, 60}, {100, 6, 60}, {100, 6, 20}}, 12}});
+	inWall.people.front().position = {0, 0, 19.5f};
+	const auto riser = stepped.clear(inWall.people.front().position);
+	fuzz::Watch step(stepped, std::nullopt, 0);
+	inWall.tick = 0;
+	(void)step.look(inWall);
+	inWall.tick = 120;
+	check(std::hypot(riser[0], riser[1]) > 4.3f && std::ranges::none_of(step.look(inWall), [](const std::string &one) { return one.find("into a wall") != std::string::npos; }),
+		  "pushed " + std::to_string(std::hypot(riser[0], riser[1])) + " by the riser of a step is not");
 	// One 2 under a floor is in the ground; one on it is not.
 	const auto grounded = [&](float height) {
 		sim::State under = state;

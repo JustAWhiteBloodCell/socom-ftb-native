@@ -7,6 +7,7 @@
 #include <random>
 #include <sstream>
 
+#include "sim/ai.h"
 #include "sim/rules.h"
 
 namespace socom::apps::fuzz {
@@ -181,8 +182,10 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			continue;
 		}
 		if (person.health > 0 && state.tick > *first_ + 60 && !inWalls_.contains(static_cast<std::uint32_t>(i))) {
+			// Not the riser of a step, to which the game's teammate comes within 0.12 before it is on its top.
 			const auto push = ground_->clear(person.position);
-			if (std::hypot(push[0], push[1]) > 4.3f && state.tick % 60 == 0) {
+			const float pushed = std::hypot(push[0], push[1]);
+			if (pushed > 4.3f && state.tick % 60 == 0 && !sim::isStep(*ground_, person.position, {-push[0] / pushed, -push[1] / pushed})) {
 				inWalls_.insert(static_cast<std::uint32_t>(i));
 				say("person " + std::to_string(i) + " is " + std::to_string(static_cast<int>(std::hypot(push[0], push[1]))) + " into a wall", person.position);
 			}

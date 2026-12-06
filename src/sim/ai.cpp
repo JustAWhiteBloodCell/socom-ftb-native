@@ -291,9 +291,9 @@ bool meets(const Ground &ground, const Doors &doors, const State &state, Person 
 	return true;
 }
 
-// Whether the wall that pushes feet the other way is the riser of a step: within kWall that way a face is stood on that is from 0.4 to
-// a step higher, and from on it nothing pushes.
-bool stepUp(const Ground &ground, const Vector &feet, const std::array<float, 2> &toward) {
+}  // namespace
+
+bool isStep(const Ground &ground, const Vector &feet, const std::array<float, 2> &toward) {
 	constexpr float kLook = 0.5f, kLow = 0.4f;
 	for (float ahead = kLook; ahead <= rules::kWall; ahead += kLook) {
 		const auto top = ground.stand(feet[0] + toward[0] * ahead, feet[2] + toward[1] * ahead, feet[1] + rules::kClimb);
@@ -304,6 +304,8 @@ bool stepUp(const Ground &ground, const Vector &feet, const std::array<float, 2>
 	}
 	return false;
 }
+
+namespace {
 
 // Goes to a place, over the grid.
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
@@ -339,7 +341,7 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	const auto push = ground.clear(to), now = ground.clear(person.position);
 	const float pushed = std::hypot(push[0], push[1]);
 	const float before = std::hypot(now[0], now[1]);
-	if (pushed > rules::kBeside / 2 && !stepUp(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
+	if (pushed > rules::kBeside / 2 && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
 		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
 		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"); met nearly head on, they stop.
