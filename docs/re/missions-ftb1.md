@@ -37,6 +37,12 @@ Two entries may share a `VALVE` with another `DISPLAY_VALVE`: one objective show
 FTB2's objective variables are, in its first mission, the CRC-32 of a lower-case name (`pobj2`, likewise for the others there); FTB1's are of the
 name as written (`POBJ2`). So a reader of names must not lower-case FTB1's (static, as above).
 
+In the engine, `formats::MissionObjectives` reads this tree into `Mission::objectives` (`src/formats/mission_reader.*`).
+It takes `VALVE` as the variable, hashed as written, and calls an objective primary when it has none of the four flags,
+and bonus when it has `ISBONUS`. Nothing else is read yet: not `DISPLAY_VALVE` or `INVALID_VALVE`, whose meanings are
+guesses, and not the texts. All 84 of the disc's lists read (373 objectives, 273 primary, 50 bonus), checked with a
+scratch program over the extracted entries.
+
 ## Tasks
 
 FTB2's MSNd has tasks under its objectives (kill, take, rescue and so on, [gameplay-missions.md](gameplay-missions.md)). Nothing of the kind was
