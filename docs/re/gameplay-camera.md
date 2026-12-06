@@ -55,8 +55,9 @@ position at 08D55360. One run each, so `likely` at most.
 | **Projection: scale 1.4281 and 2.5202** (43.3 degrees high, 70.0 wide), near 4, **far 800**: 714 of 832 draws of a frame; the rest use far about 6,560. FTB2's is 1.571 and 2.7724, far 1000, so FTB1 sees wider, and its sight's 800 is its far plane | confirmed, `tools/harness/watch_ftb1_player.py`, the display list of one frame from `ftb1-play.ppst` |
 | **Pitched, it moves the other way along the facing.** Looking up it comes down and forward: (right, up, back) 13.1 degrees (3.86, 15.37, 13.34), 27.9 (3.75, 11.74, 8.26), 42.6 (3.66, 8.98, 3.59), 57.4 (3.59, 7.05, -0.41), limit 59.44 (3.58, 6.85, -0.90). Looking down it rises and goes back: -14.7 (3.86, 23.54, 20.05), -29.4 (3.76, 27.13, 22.22), -44.2 (3.68, 29.88, 24.79), -59.0 (3.61, 31.78, 27.68), limit -70.56 (3.59, 32.67, 30.02). FTB2's by the same script: up 59.44 (3.61, 6.75, 9.82), down -70.56 (3.58, 32.63, -2.62) | likely, one run |
 
-In the engine the camera takes the game's points (`sim::viewOf`, `Rules::eyePoints`, FTB1's from the table above), and so
-do the player's sight and lock-on. The player's shots start at the body as below (`Rules::shotStarts`), each game's from its own
+In the engine the camera takes the game's points (`sim::viewOf`, `Rules::eyePoints`, FTB1's from the table above), nearer by
+stance as each game's eye is (`Rules::eyeNearer`, by the eye's height), and so do the player's sight and lock-on. A mission is
+drawn with its game's projection (`game::Profile::viewScale`). The player's shots start at the body as below (`Rules::shotStarts`), each game's from its own
 row of the table.
 
 ## Sight and shots, both games

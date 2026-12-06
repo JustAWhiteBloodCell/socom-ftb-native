@@ -43,6 +43,9 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 						{96, 1.0875f, 1.6580f},
 						{102, 1.3372f, 2.1842f}};
 	rules.pitchRate = 49.27f * 0.0174533f;
+	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
+	// its heights over the feet there.
+	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": its camera comes forward looking up and goes back looking down.
 	constexpr float kDegree = 0.0174533f;
 	rules.eyePoints = {{rules.pitchLow, 32.67f, 30.02f}, {-58.98f * kDegree, 31.78f, 27.68f}, {-44.18f * kDegree, 29.88f, 24.79f},

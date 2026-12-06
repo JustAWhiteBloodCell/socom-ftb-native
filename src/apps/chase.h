@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 
 #include "render/types.h"
@@ -7,15 +8,20 @@
 
 namespace socom::apps {
 
+// Fireteam Bravo 2's projection, across and up (docs/re/gameplay-camera.md).
+inline constexpr std::array<float, 2> kSecondView{1.571f, 2.7724f};
+
 // docs/re/gameplay-camera.md: the camera behind a player.
 struct Chase {
 	sim::Vector eye{};
 	float yaw = 0;
 	float pitch = 0;
-	std::array<float, 2> scale{1.571f, 2.7724f};
+	std::array<float, 2> scale = kSecondView;
 
-	// height: of the eye, which goes over to what a stance wants, so that a change of stance does not jump.
-	static Chase behind(const sim::Ground &ground, const sim::Rules &rules, const sim::Player &player, float height);
+	// height: of the eye, which goes over to what a stance wants, so that a change of stance does not jump. seen: the game's
+	// projection, across and up (game::Profile::viewScale); a scope's and binoculars' are their own.
+	static Chase behind(const sim::Ground &ground, const sim::Rules &rules, const sim::Player &player, float height,
+						std::array<float, 2> seen = kSecondView);
 	[[nodiscard]] render::Matrix matrix() const;
 };
 

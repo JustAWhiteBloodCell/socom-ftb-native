@@ -501,6 +501,12 @@ void testChase() {
 	check(Chase::behind(open, kPlayRules, scoped, 19.7f).eye[1] > player.position[1] + 40, "not the dead");
 	const Chase over = Chase::behind(open, kPlayRules, dead, 13.25f);
 	check(over.pitch < -1.4f && over.eye[1] > player.position[1] + 40 && std::abs(over.eye[0] - player.position[0]) < 0.1f && std::abs(over.eye[2] - player.position[2]) < 0.1f, "over the dead");
+	constexpr std::array<float, 2> kWider{1.4281f, 2.5202f};
+	check(Chase::behind(open, kPlayRules, player, 13.25f, kWider).scale == kWider && Chase::behind(open, kPlayRules, dead, 13.25f, kWider).scale == kWider &&
+			  Chase::behind(open, kPlayRules, player, 13.25f).scale == Chase{}.scale,
+		  "the game's projection, the second's when none is given");
+	scoped.health = 1;
+	check(Chase::behind(open, kPlayRules, scoped, 19.7f, kWider).scale != kWider, "but a scope's its own");
 	const Chase turned = Chase::behind(open, kPlayRules, player, 13.25f);
 	check(close(turned.eye[0], 100 - 17.75f) && close(turned.eye[1], 23.25f) && close(turned.eye[2], 200 + 3.99f), "turned, and crouching");
 	player.yaw = 0;

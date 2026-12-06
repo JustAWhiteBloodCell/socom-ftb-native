@@ -493,7 +493,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 	// Behind the player, or where a scene has it.
 	const auto cameraNow = [&] {
 		const auto shot = apps::sceneCamera(story, state);
-		return shot ? *shot : apps::Chase::behind(ground, *rules, state.player, height);
+		return shot ? apps::Chase{shot->eye, shot->yaw, shot->pitch, (*profile)->viewScale()}
+					: apps::Chase::behind(ground, *rules, state.player, height, (*profile)->viewScale());
 	};
 	const auto ownNow = [&] {
 		const auto acts = apps::scenePose(character.asset(), story, state, apps::kScenePlayer);

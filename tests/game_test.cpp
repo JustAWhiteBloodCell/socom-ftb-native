@@ -60,7 +60,14 @@ int main() {
 	check(olderRules && near(up[1], 6.85f) && near(up[2], 0.90f) && near(down[1], 32.67f) && near(down[2], -30.02f),
 		  "its camera comes forward looking up and goes back looking down");
 	check(olderRules && sim::viewOf(*rules, looking, 19.7f) == sim::eyeOf(looking, 19.7f) && sim::eyeOf(looking, 19.7f)[2] > 0,
-		  "the second game's camera is where its sight starts; the first's sight keeps it (O42)");
+		  "the second game's camera is where its sight starts");
+	sim::Player still{};
+	still.pitch = sim::rules::kPitchRest;
+	check(olderRules && rules && rules->eyeNearer.empty() && olderRules->eyeNearer.size() == 3 &&
+			  near(sim::viewOf(*olderRules, still, 8.91f)[2], -13.12f) && near(sim::viewOf(*olderRules, still, 13.25f)[2], -18.17f),
+		  "the first's eye comes nearer crouched and prone, the second's never");
+	check((*ftb2)->viewScale() == std::array{1.571f, 2.7724f} && older->viewScale() == std::array{1.4281f, 2.5202f},
+		  "each game draws its missions with its own projection, the first's wider");
 	check(olderRules && rules && olderRules->shotStarts != rules->shotStarts && olderRules->shotStarts[0] == sim::rules::ShotStart{16.00f, 3.02f},
 		  "its shots start from its own points on the body");
 	check(!older->grading() && older->grading().error().code == game::ErrorCode::Unsupported, "its grading is not known");

@@ -26,7 +26,7 @@ float withHips(float height, const sim::Player &player, std::optional<float> hip
 	return still && hips ? height + std::min(*hips - kStillHips, 0.0f) : height;
 }
 
-Chase Chase::behind(const sim::Ground &ground, const sim::Rules &rules, const sim::Player &player, float height) {
+Chase Chase::behind(const sim::Ground &ground, const sim::Rules &rules, const sim::Player &player, float height, std::array<float, 2> seen) {
 	if (player.binoculars && player.health > 0) {
 		// Through them one looks from the head.
 		const auto from = sim::rules::kLookedFrom[static_cast<std::size_t>(player.stance)];
@@ -52,7 +52,7 @@ Chase Chase::behind(const sim::Ground &ground, const sim::Rules &rules, const si
 			}
 		}
 	}
-	Chase out{{}, player.yaw, dead ? kDown : player.pitch, Chase{}.scale};
+	Chase out{{}, player.yaw, dead ? kDown : player.pitch, seen};
 	const sim::Vector head{player.position[0], player.position[1] + (dead ? kBody : height), player.position[2]};
 	// The game pulls it in at walls too, by a rule that is not known.
 	const float open = ground.open(head, wanted);

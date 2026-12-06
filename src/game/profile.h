@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <expected>
 #include <memory>
 #include <string_view>
@@ -32,6 +33,8 @@ public:
 	[[nodiscard]] virtual std::expected<const sim::Grading *, Error> grading() const = 0;
 	// How its shots scatter: each game has its own model (docs/re/weapons.md, missions-ftb1.md).
 	[[nodiscard]] virtual const sim::Scatter &scatter() const = 0;
+	// The projection a mission is drawn with, across and up for one ahead (docs/re/gameplay-camera.md).
+	[[nodiscard]] virtual std::array<float, 2> viewScale() const = 0;
 };
 
 // Fireteam Bravo 2's grades: those of sim/tally.h (docs/re/gameplay-stats.md).
@@ -50,6 +53,7 @@ public:
 	[[nodiscard]] std::expected<const sim::Grading *, Error> grading() const override { return &grading_; }
 	// A cone that opens as the player moves and turns, and closes when steady.
 	[[nodiscard]] const sim::Scatter &scatter() const override { return scatter_; }
+	[[nodiscard]] std::array<float, 2> viewScale() const override { return {1.571f, 2.7724f}; }
 
 private:
 	Ftb2Grading grading_;
@@ -79,6 +83,8 @@ public:
 	[[nodiscard]] std::expected<const sim::Grading *, Error> grading() const override;
 	// A cone, and inside it each shot thrown off by the weapon's accuracy.
 	[[nodiscard]] const sim::Scatter &scatter() const override { return scatter_; }
+	// Wider than Fireteam Bravo 2's: 43.3 degrees high, 70.0 wide.
+	[[nodiscard]] std::array<float, 2> viewScale() const override { return {1.4281f, 2.5202f}; }
 
 private:
 	assets::Game assets_;
