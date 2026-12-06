@@ -76,6 +76,9 @@ GitHub also makes a Linux AppImage (x86-64, Debian 13 or newer), a folder for Wi
 signed in. They bring what they need along. Those for Windows and macOS are signed by nobody, so the system warns.
 Their libavcodec is FFmpeg 7.1.5 with two decoders, as `tools/codec.sh` builds it, under the LGPL.
 
+On a Steam Deck, add the AppImage to Steam as a non-Steam game and start it from there, so the controls come as a gamepad ([O37](docs/open-items.md)).
+`SOCOM_LOG_INPUT=1` writes every gamepad and input event to stderr, for when something does not respond.
+
 </details>
 
 ## Develop

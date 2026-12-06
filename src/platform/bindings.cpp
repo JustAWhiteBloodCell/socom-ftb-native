@@ -27,17 +27,18 @@ struct Row {
 };
 constexpr auto kModern = Scheme::Modern, kLegacy = Scheme::Legacy;
 
+// The arrows move in both schemes: a Steam Deck outside Steam's game layouts sends its left stick as them (README, the Steam Deck).
 // In the order in which the player is told of them. A gamepad's face buttons are as a PSP's, as the game's pictures show them.
 constexpr std::array kRows{
 	Row{Action::Move, stick(SDL_GAMEPAD_AXIS_LEFTX)},
 	Row{Action::Forward, key(SDL_SCANCODE_W)},
-	Row{Action::Forward, key(SDL_SCANCODE_UP), kLegacy},
+	Row{Action::Forward, key(SDL_SCANCODE_UP)},
 	Row{Action::Back, key(SDL_SCANCODE_S)},
-	Row{Action::Back, key(SDL_SCANCODE_DOWN), kLegacy},
+	Row{Action::Back, key(SDL_SCANCODE_DOWN)},
 	Row{Action::Left, key(SDL_SCANCODE_A)},
-	Row{Action::Left, key(SDL_SCANCODE_LEFT), kLegacy},
+	Row{Action::Left, key(SDL_SCANCODE_LEFT)},
 	Row{Action::Right, key(SDL_SCANCODE_D)},
-	Row{Action::Right, key(SDL_SCANCODE_RIGHT), kLegacy},
+	Row{Action::Right, key(SDL_SCANCODE_RIGHT)},
 	Row{Action::StepLeft, key(SDL_SCANCODE_Q), kLegacy},
 	Row{Action::StepRight, key(SDL_SCANCODE_E), kLegacy},
 	Row{Action::Look, {Source::Kind::MouseMotion}, kModern},

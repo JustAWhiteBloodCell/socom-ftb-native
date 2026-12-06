@@ -168,7 +168,7 @@ void testFile() {
 	}
 	const Layout twice = read("modern.fire=key14 key14\nmodern.fire=key15\nmodern.stance=key14 key16");
 	check(has(twice, Action::Fire, key(SDL_SCANCODE_K)) && countOf(twice, Action::Fire) == 1 && has(twice, Action::Stance, key(SDL_SCANCODE_M)) && countOf(twice, Action::Stance) == 1, "the first has it");
-	check(countOf(read("modern.picture=key4"), Action::Left) == 0, "what is told goes before what is not");
+	check(!has(read("modern.picture=key4"), Action::Left, key(SDL_SCANCODE_A)), "what is told goes before what is not");
 	std::string long_ = "modern.fire=";
 	for (int i = 0; i < 5000; ++i) {
 		long_ += "key" + std::to_string(4 + i % 30) + " ";

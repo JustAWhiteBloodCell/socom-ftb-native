@@ -1,6 +1,9 @@
 #include "platform/controls.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <string_view>
 
 #include "sim/rules.h"
 
@@ -33,7 +36,70 @@ std::optional<Controls> Controls::create(Layout layout) {
 	if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
 		return std::nullopt;
 	}
-	return Controls(std::move(layout));
+	Controls out(std::move(layout));
+	// For finding out what a device sends, where nobody here has one: a Steam Deck's stick, for one.
+	const char *logging = std::getenv("SOCOM_LOG_INPUT");
+	out.log_ = logging != nullptr && std::string_view(logging) != "" && std::string_view(logging) != "0";
+	if (out.log_) {
+		int count = 0;
+		SDL_JoystickID *all = SDL_GetJoysticks(&count);
+		std::fprintf(stderr, "input: %d joysticks at the start\n", count);
+		for (int i = 0; all != nullptr && i < count; ++i) {
+			const SDL_JoystickID id = all[i];
+			const char *name = SDL_GetJoystickNameForID(id);
+			std::fprintf(stderr, "input: joystick %u \"%s\" vendor %04x product %04x, %s\n", static_cast<unsigned>(id), name != nullptr ? name : "", SDL_GetJoystickVendorForID(id), SDL_GetJoystickProductForID(id),
+						 SDL_IsGamepad(id) ? "a gamepad" : "not a gamepad");
+		}
+		SDL_free(all);
+	}
+	return out;
+}
+
+void Controls::tell(const SDL_Event &event) const {
+	const auto ours = [&](SDL_JoystickID which) { return gamepad_ != nullptr && SDL_GetGamepadID(gamepad_) == which ? "ours" : "not ours"; };
+	switch (event.type) {
+	case SDL_EVENT_JOYSTICK_ADDED:
+	case SDL_EVENT_JOYSTICK_REMOVED: {
+		const char *name = SDL_GetJoystickNameForID(event.jdevice.which);
+		std::fprintf(stderr, "input: joystick %u %s \"%s\", %s\n", static_cast<unsigned>(event.jdevice.which), event.type == SDL_EVENT_JOYSTICK_ADDED ? "added" : "removed", name != nullptr ? name : "",
+					 SDL_IsGamepad(event.jdevice.which) ? "a gamepad" : "not a gamepad");
+		break;
+	}
+	case SDL_EVENT_GAMEPAD_ADDED:
+	case SDL_EVENT_GAMEPAD_REMOVED: {
+		const char *name = SDL_GetGamepadNameForID(event.gdevice.which);
+		std::fprintf(stderr, "input: gamepad %u %s \"%s\", %s\n", static_cast<unsigned>(event.gdevice.which), event.type == SDL_EVENT_GAMEPAD_ADDED ? "added" : "removed", name != nullptr ? name : "", ours(event.gdevice.which));
+		break;
+	}
+	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+	case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+		const char *name = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(event.gbutton.button));
+		std::fprintf(stderr, "input: gamepad %u button %s %s, %s\n", static_cast<unsigned>(event.gbutton.which), name != nullptr ? name : "?", event.gbutton.down ? "down" : "up", ours(event.gbutton.which));
+		break;
+	}
+	case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+		const char *name = SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(event.gaxis.axis));
+		std::fprintf(stderr, "input: gamepad %u axis %s %d, %s\n", static_cast<unsigned>(event.gaxis.which), name != nullptr ? name : "?", event.gaxis.value, ours(event.gaxis.which));
+		break;
+	}
+	case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+		std::fprintf(stderr, "input: joystick %u axis %d %d\n", static_cast<unsigned>(event.jaxis.which), event.jaxis.axis, event.jaxis.value);
+		break;
+	case SDL_EVENT_JOYSTICK_HAT_MOTION:
+		std::fprintf(stderr, "input: joystick %u hat %d %d\n", static_cast<unsigned>(event.jhat.which), event.jhat.hat, event.jhat.value);
+		break;
+	case SDL_EVENT_KEY_DOWN:
+	case SDL_EVENT_KEY_UP:
+		if (!event.key.repeat) {
+			std::fprintf(stderr, "input: key %s %s\n", SDL_GetScancodeName(event.key.scancode), event.key.down ? "down" : "up");
+		}
+		break;
+	case SDL_EVENT_MOUSE_MOTION: std::fprintf(stderr, "input: mouse moves %.1f %.1f\n", static_cast<double>(event.motion.xrel), static_cast<double>(event.motion.yrel)); break;
+	case SDL_EVENT_MOUSE_WHEEL: std::fprintf(stderr, "input: wheel %.1f %.1f\n", static_cast<double>(event.wheel.x), static_cast<double>(event.wheel.y)); break;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN:
+	case SDL_EVENT_MOUSE_BUTTON_UP: std::fprintf(stderr, "input: mouse button %d %s\n", event.button.button, event.button.down ? "down" : "up"); break;
+	default: break;
+	}
 }
 
 Controls::~Controls() {
@@ -43,6 +109,9 @@ Controls::~Controls() {
 }
 
 std::vector<Action> Controls::handle(const SDL_Event &event) {
+	if (log_) {
+		tell(event);
+	}
 	const auto mine = [&](SDL_JoystickID which) { return gamepad_ != nullptr && SDL_GetGamepadID(gamepad_) == which; };
 	auto source = sourceOf(event);
 	switch (event.type) {

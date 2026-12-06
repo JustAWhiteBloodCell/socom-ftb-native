@@ -14,7 +14,7 @@ class Controls {
 public:
 	[[nodiscard]] static std::optional<Controls> create(Layout layout);
 	Controls(Controls &&other) noexcept
-		: gamepad_(std::exchange(other.gamepad_, nullptr)), layout_(std::move(other.layout_)), device_(other.device_), look_(other.look_), captured_(std::exchange(other.captured_, nullptr)), now_(other.now_), tapped_(other.tapped_), past_(other.past_), aims_(other.aims_), slower_(other.slower_) {}
+		: gamepad_(std::exchange(other.gamepad_, nullptr)), layout_(std::move(other.layout_)), device_(other.device_), look_(other.look_), captured_(std::exchange(other.captured_, nullptr)), now_(other.now_), tapped_(other.tapped_), past_(other.past_), aims_(other.aims_), slower_(other.slower_), log_(other.log_) {}
 	Controls &operator=(Controls &&) = delete;
 	~Controls();
 
@@ -37,6 +37,7 @@ public:
 
 private:
 	explicit Controls(Layout layout) : layout_(std::move(layout)) {}
+	void tell(const SDL_Event &event) const;
 	SDL_Gamepad *gamepad_ = nullptr;
 	Layout layout_;
 	Device device_ = Device::Keyboard;
@@ -46,6 +47,7 @@ private:
 	Held past_;          // what is down from before forgetting: buttons of the mouse and of the gamepad
 	bool aims_ = true;
 	float slower_ = 1;
+	bool log_ = false;  // SOCOM_LOG_INPUT: each event, and what is plugged in, to stderr
 };
 
 }  // namespace socom::platform

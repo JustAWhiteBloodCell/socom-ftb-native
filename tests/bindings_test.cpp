@@ -69,7 +69,8 @@ void testLegacy() {
 void testModern() {
 	const auto modern = [](std::initializer_list<SDL_Scancode> codes) { return read(Scheme::Modern, keys(codes)); };
 	check(modern({}) == sim::Input{.twoSticks = true}, "nothing");
-	check(modern({SDL_SCANCODE_W, SDL_SCANCODE_D}) == sim::Input{.stickX = 255, .stickY = 0, .twoSticks = true} && modern({SDL_SCANCODE_LEFT, SDL_SCANCODE_F}) == modern({}), "goes by W A S D alone");
+	check(modern({SDL_SCANCODE_W, SDL_SCANCODE_D}) == sim::Input{.stickX = 255, .stickY = 0, .twoSticks = true} && modern({SDL_SCANCODE_F}) == modern({}), "goes by W A S D");
+	check(modern({SDL_SCANCODE_UP, SDL_SCANCODE_LEFT}) == sim::Input{.stickX = 0, .stickY = 0, .twoSticks = true}, "and by the arrows, as a Steam Deck's stick may come");
 	check(modern({SDL_SCANCODE_V, SDL_SCANCODE_Q}) == sim::Input{.strafe = true, .mode = true, .twoSticks = true}, "the first weapon of the wheel");
 	Held held;
 	held.mouse = SDL_BUTTON_LMASK | SDL_BUTTON_RMASK;
