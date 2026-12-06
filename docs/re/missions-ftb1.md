@@ -146,6 +146,13 @@ are in the record:
 | 0 to 3 as a word | Bits 8 to 10, 16 to 18, 19 to 23, 24 to 26 and 27 to 31 are small numbers read at a shot; with the shots fired in a row they make a later shot's kick larger | likely, read only; how much was not settled |
 | C, D to 10, 11 to 14 | Read by the game (C signed, in hundredths; 11 to 14 in 255ths), not followed | not known |
 
+Standing and prone were measured the same way, from states saved standing and prone (triangle goes crouched, prone, standing): the M4A1's
+standing record is 04 01 41 20 0C 46 2D 20 06 37 04 1F, its prone one 04 02 41 20 08 4B 14 1C 04 1E 04 18. In each, doubling A doubled the
+rest, doubling 8 doubled the opening pace, doubling 9 doubled the closing pace, and doubling B moved where a walk levels off as the rule
+below gives (the stick's share 0.495 in both, so a prone walk counts as a full move). In prone, doubling 7 doubled a shot's jump (3.25 to
+6.75 on the HUD's half-size, a quarter of 7 less one frame's closing). Standing, the shots did not move the cone in that run, so byte 7 of the
+standing record is read by the same code but its effect was not seen (one-off for A, 8, 9 and B in both; one-off for 7 prone, likely standing).
+
 Where the cone goes: the most is B, and the cone aims at the rest plus (most − rest) × (half of how much the player moves, plus 0.3 of how
 much they turn), each at most 1; it opens towards that at byte 8's pace and closes towards it at byte 9's, never below the rest nor above the
 most (likely: from the routine that writes it each frame; the walk's numbers agree to 1% with the standing record, rest 1 and most 31,
