@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Check the Fireteam Bravo 1 section of docs/re/gameplay-player.md against the running game: walking speeds on level
-a gentle slope down, turning in place by stance, free look's pitch, and the eye's height by stance.
+"""Check the Fireteam Bravo 1 sections of docs/re/gameplay-player.md and gameplay-camera.md against the running game:
+walking speeds going down a gentle slope, turning in place by stance, free look's pitch, the eye's height by stance, and
+the projection the mission is drawn with.
 
-usage: watch_ftb1_player.py FTB1_ISO [STATE] [--only=walking|turning|looking|eyes]...
+usage: watch_ftb1_player.py FTB1_ISO [STATE] [--only=walking|turning|looking|eyes|projection]...
 STATE is a saved state in WORK/states, crouched in the first mission with the player free to move (ftb1-play.ppst).
 Each number is per update: a write breakpoint stops where the game writes the position or the facing, and the change
 since the last write is over the frame time the game has then. Sampling at 1/60 s instead pairs a change with the wrong
 frame's time, which is off by about 1%. Compares numbers only.
 """
+import collections
 import math
 import statistics
 import struct
@@ -21,12 +23,15 @@ from watch_gameplay_common import Claims, f32, stick, vector
 # Where these are in the state (gameplay-player.md, "Fireteam Bravo 1").
 POSITION, EYE, FACING, CAMERA, FRAME_TIME = 0x08D55360, 0x08D2A7E8, 0x08D2AF70, 0x08D57790, 0x08C422DC
 FRAME = 16_667
+# FTB1's import of sceGeListEnQueue, whose a0 is the frame's display list (ftb1.md).
+ENQUEUE = 0x08BF199C
 
 FORWARD, BACKWARD = 64.370, 36.645
 # Turning in place, crouched, by counts past the dead zone; standing 4/3 of it, prone 2/3.
 STILL = {7: 0.0315, 32: 0.1510, 71: 0.6815, 102: 2.3220}
 PITCH_RATE, PITCH_UP, PITCH_DOWN, PITCH_REST = 49.27, 59.45, -70.56, -1.73
 EYE_OVER = {"standing": 19.76, "prone": 8.91}
+SCALE_X, SCALE_Y, NEAR, FAR = 1.4281, 2.5202, 4.0, 800.0
 # Triangle from crouched: prone, then standing.
 PRESSES = {"crouched": 0, "prone": 1, "standing": 2}
 
@@ -164,6 +169,46 @@ ONLY = []
 DETAIL = "--detail" in sys.argv
 
 
+def projection(game, claims):
+    """The projection matrix most draws of one frame load (GE commands 3E and 3F), following calls and jumps."""
+    psp = game.psp
+    game.begin()
+    psp.run_to(ENQUEUE)
+    pc, base, stack, pages = psp.register("a0") & 0x3FFFFFFF, 0, [], {}
+    psp.run_for(60_000)
+    matrix, index, used = [0.0] * 16, 0, collections.Counter()
+    for _ in range(400_000):
+        page = pc & ~0xFFF
+        if page not in pages:
+            pages[page] = psp.read(page, 0x1000)
+        command, = struct.unpack_from("<I", pages[page], pc & 0xFFF)
+        pc += 4
+        code, argument = command >> 24, command & 0xFFFFFF
+        if code == 0x10:
+            base = argument << 8 & 0x0F000000
+        elif code == 0x08:
+            pc = base | argument
+        elif code == 0x0A:
+            stack.append((pc, base))
+            pc = base | argument
+        elif code == 0x0B and stack:
+            pc, base = stack.pop()
+        elif code == 0x0C:
+            break
+        elif code == 0x3E:
+            index = argument & 15
+        elif code == 0x3F:
+            matrix[index % 16] = struct.unpack("<f", struct.pack("<I", argument << 8))[0]
+            index += 1
+        elif code == 0x04:
+            used[tuple(matrix)] += 1
+    m, count = used.most_common(1)[0]
+    depth, offset = -(FAR + NEAR) / (FAR - NEAR), -2 * FAR * NEAR / (FAR - NEAR)
+    claims.check(near(m[0], SCALE_X, absolute=1e-3) and near(m[5], SCALE_Y, absolute=1e-3) and near(m[10], depth, absolute=1e-4)
+                 and near(m[14], offset, absolute=1e-3) and count > sum(used.values()) / 2,
+                 f"{count} of {sum(used.values())} draws: scale {m[0]:.4f}, {m[5]:.4f}, depth {m[10]:.5f}, {m[14]:.4f}; near 4, far 800")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--only=") and a != "--detail"]
     ONLY.extend(a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--only="))
@@ -175,7 +220,7 @@ def main():
     with launch(disc, stopped=True) as psp:
         psp.run_for(500_000)
         game = Game(psp, state)
-        parts = [walking, turning, looking, eyes]
+        parts = [walking, turning, looking, eyes, projection]
         for part in [p for p in parts if not ONLY or p.__name__ in ONLY]:
             print(part.__name__, flush=True)
             part(game, claims)
