@@ -121,11 +121,11 @@ not kept).
 
 | Finding | Confidence |
 |---|---|
-| Nobody is awake until play goes on after the first hints; then, in one frame, **everyone within about 700 of the player** on the ground is: from the start, the 8 within 692 and none of those from 725 on; with the player put at (3250, -55, 2950) before it, the 10 within 651 but one, and none from 739 on. So between 695 and 725, and not a number of them: FTB2's 8 is not FTB1's | likely: two places, one run each, the edge 692 to 725 |
-| The one within that was not woken, person 19 at 161, is not explained | one run |
-| **Who is awake stays so.** Of those woken at the start none was asleep again over 24 s of walking and turning, nor 40 s after the player was put 1,300 away | two runs |
+| Nobody is awake until play goes on after the first hints; then, in one frame, **everyone within about 700 of the player** on the ground is: from the start, the 8 within 692 and none of those from 725 on; with the player put at (3250, -55, 2950) before it, the 10 within 651 but one, and none from 739 on. So between 695 and 725, and not a number of them: FTB2's 8 is not FTB1's | likely: two places, one run each, the edge 692 to 725. The place written before play goes on took: who woke followed it |
+| The one within that was not woken, person 19 at 161, is not explained ([gameplay-ai.md](gameplay-ai.md) has one asleep at 151 until the player fired) | one run |
+| **Who is awake stays so.** Of those woken at the start none was asleep again over 24 s of walking and turning | one run. A second, the player put 1,300 away after the start, wrote 3 of the 13 copies of the player's place, so the player likely did not move; QA's runs, which write all 13, agree ([gameplay-ai.md](gameplay-ai.md), *Who is awake*) |
 | Who is asleep does not walk their route: with the player put 1,070 from the slope guards before the start, they went a few units in the first frames and then stood, as they still did 9 s on; near the player they are woken and walk it | likely: one run each way |
-| Being near later does not wake at once: with the player put among others after the start, none woke for 10 s, though four were within 210; then they woke in a few groups over 25 s as they fought the player, the nearest four last. What wakes them then (noticing, being told, a time) was not found | one run |
+| Who comes within about 700 later wakes within 0.3 s, as at the start: [gameplay-ai.md](gameplay-ai.md), *Who is awake*. A run here that found otherwise wrote 3 of the 13 copies of the player's place after the start, so the player did not move; it is withdrawn | see there |
 
 ## Weapons and characters
 
