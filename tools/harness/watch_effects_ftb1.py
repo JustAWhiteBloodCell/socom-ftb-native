@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Check what docs/re/effects.md, "Fireteam Bravo 1", says of a shot of the player's rifle. Takes an FTB1 ISO, its extracted
-files, and a state of CHILE_VILLAGE in which the player has the rifle raised at the ground some way ahead.
+"""Check what docs/re/effects.md, "Fireteam Bravo 1", says of shots of the player's weapons. Takes an FTB1 ISO, its extracted
+files, and a state of CHILE_VILLAGE in which the player has the suppressed M4A1 the mission gives raised at the ground some way
+ahead. It fires that, then takes the second weapon, the HK7, from the menu of weapons (left, down, cross) and fires it.
 Particles are told apart by their textures, and from where they are drawn by how far that is from the player.
 """
 import pathlib
@@ -54,6 +55,27 @@ def textures(directory, sort):
     raise LookupError(hex(RIFLE))
 
 
+def shoot(psp, me):
+    """Particles of the pictures after a tap of the button to fire."""
+    buttons(psp, cross=True)
+    seen = []
+    for i in range(24):
+        if i == 4:
+            buttons(psp, cross=False)
+        seen.append(list(particles(psp, me)))
+    return seen
+
+
+def judge(claims, seen, smoke, only_flash, which):
+    near = [[p for p in f if p[2] < NEAR] for f in seen]
+    smoking = [sum(p[1] for p in f if p[0] in smoke) for f in near]
+    print(f"      {which}: squares of smoke near the player by frame: {smoking}")
+    claims.check(max(smoking) == 5 and smoking.index(5) <= 2, f"{which}: the smoke's two emitters, of 4 and 1, are drawn near the player from the first pictures")
+    claims.check(sum(1 for n in smoking if n) * 16.7 <= 500 + 17, f"{which}: and gone within the most of their life, 0.5 s")
+    claims.check(not any(p[0] in only_flash for f in near for p in f), f"{which}: no texture only of the flash, {[hex(t) for t in only_flash]}, is near the player")
+    claims.check(any(p[2] >= NEAR for f in seen for p in f), f"{which}: the shot shows something where it strikes, further off")
+
+
 def main(disc, directory, state):
     claims = Claims()
     flash, smoke = textures(directory, FLASH), textures(directory, SMOKE)
@@ -63,19 +85,15 @@ def main(disc, directory, state):
         stick(psp)
         psp.run_for(33_000)
         me = np.array(struct.unpack("<3f", psp.read(POSITION, 12)))
-        buttons(psp, cross=True)
-        seen = []
-        for i in range(24):
-            if i == 4:
-                buttons(psp, cross=False)
-            seen.append(list(particles(psp, me)))
-    near = [[p for p in f if p[2] < NEAR] for f in seen]
-    smoking = [sum(p[1] for p in f if p[0] in smoke) for f in near]
-    print(f"      squares of smoke near the player by frame: {smoking}")
-    claims.check(max(smoking) == 5 and smoking.count(5) >= 8, "the smoke's two emitters, of 4 and 1, are drawn near the player")
-    claims.check(sum(1 for n in smoking if n) * 16.7 <= 500 + 17, "and gone within the most of their life, 0.5 s")
-    claims.check(not any(p[0] in only_flash for f in near for p in f), f"no texture only of the flash, {[hex(t) for t in only_flash]}, is near the player")
-    claims.check(any(p[2] >= NEAR for f in seen for p in f), "the shot shows something where it strikes, further off")
+        judge(claims, shoot(psp, me), smoke, only_flash, "the suppressed M4A1")
+        psp.load(state)
+        stick(psp)
+        psp.run_for(33_000)
+        psp.press("left", frames=6, run_us=600_000)
+        psp.press("down", frames=6, run_us=400_000)
+        psp.press("cross", frames=6, run_us=2_500_000)
+        me = np.array(struct.unpack("<3f", psp.read(POSITION, 12)))
+        judge(claims, shoot(psp, me), smoke, only_flash, "the HK7, without one")
     return claims.done()
 
 

@@ -34,6 +34,7 @@ std::expected<WeaponEffects, Error> parseWeaponEffects(std::span<const std::byte
 	}
 	WeaponEffects out;
 	out.quietSmokes = layout.quietSmokes;
+	out.ownFlash = layout.ownFlash;
 	for (const std::size_t at : *effects) {
 		if (!node::fits(entry, at, 0x34) || le32(entry, at) != at) {
 			return std::unexpected(corrupt("effect of a weapon"));

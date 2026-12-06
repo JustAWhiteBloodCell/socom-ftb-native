@@ -326,20 +326,23 @@ void testScripts() {
 void testFire() {
 	constexpr std::uint32_t kSmoke = 0xF3;
 	const sim::Vector eye{0, 0, -50};
-	const auto alive = [&](bool quiet, bool quietSmokes) {
+	const auto alive = [&](bool quiet, bool quietSmokes, bool own = false, bool ownFlash = true) {
 		formats::WeaponEffects weapons;
 		weapons.effects = {{0, 150, formats::kEffectFlash, kFlash, 0}, {0, 150, formats::kEffectSmoke, kSmoke, 0}};
 		weapons.weapons = {{kGun, {0, 1}}};
 		weapons.quietSmokes = quietSmokes;
+		weapons.ownFlash = ownFlash;
 		apps::Effects effects({weapons, {}}, {{script(kFlash, {particles(2)}), script(kSmoke, {particles(3)})}});
-		effects.fire(kGun, quiet, {}, {0, 0, 1}, eye);
+		effects.fire(kGun, quiet, own, {}, {0, 0, 1}, eye);
 		effects.step(1 / 60.0f);
 		return effects.alive();
 	};
 	check(alive(false, false) == 5 && alive(false, true) == 5, "a flash and smoke");
 	check(alive(true, false) == 0, "suppressed in FTB2: neither");
 	check(alive(true, true) == 3, "suppressed in FTB1: the smoke");
-	check(formats::kEffects004.quietSmokes && !formats::kEffects190.quietSmokes, "as each game's layout says");
+	check(alive(false, true, true, true) == 5 && alive(false, true, false, false) == 5, "the player's in FTB2, and others' in FTB1: a flash");
+	check(alive(false, true, true, false) == 3, "the player's in FTB1: the smoke alone");
+	check(formats::kEffects004.quietSmokes && !formats::kEffects190.quietSmokes && !formats::kEffects004.ownFlash && formats::kEffects190.ownFlash, "as each game's layout says");
 }
 
 void testStruck() {

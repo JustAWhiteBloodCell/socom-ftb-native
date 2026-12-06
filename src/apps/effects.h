@@ -25,7 +25,8 @@ public:
 	void flash(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye) { show(weapon, formats::kEffectFlash, 0, at, way, eye); }
 	void smoke(std::uint32_t weapon, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye) { show(weapon, formats::kEffectSmoke, 0, at, way, eye); }
 	// A shot at a muzzle: its flash and smoke, or through a suppressor no flash, and smoke only in a game whose suppressed shots smoke.
-	void fire(std::uint32_t weapon, bool quiet, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye);
+	// own: of the player, whose shots show no flash in a game that shows none for them.
+	void fire(std::uint32_t weapon, bool quiet, bool own, const sim::Vector &at, const sim::Vector &way, const sim::Vector &eye);
 	// material: its number. normal: away from what is struck.
 	void strike(std::uint32_t weapon, std::uint32_t material, const sim::Vector &at, const sim::Vector &normal, const sim::Vector &eye);
 	// At someone, towards who shot.

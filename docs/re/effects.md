@@ -168,13 +168,17 @@ have the begin and end of its list of numbers of effects at 38, not at 40 (confi
 of effects). An attachment's name is at 8 and its sort at 164; 3 of its 13 attachments have the sort of those that go to the end of a barrel (likely,
 as in FTB2).
 
-**A shot of the player's rifle in the first mission** (`tools/harness/watch_effects_ftb1.py`, 4 of 4 claims; one state, one shot; likely): the
-M4A1 the mission gives has a barrel attachment, which the engine takes for a suppressor. No flash is drawn: neither texture that only the flash's
-scripts have (076E6849, F6CA1CDE) is drawn near the player. **The smoke is**: its two emitters, of 4 and 1 particles, are drawn from the first picture
-after the shot near the player, 5 squares for 9 pictures of 1/60 s, then fewer, and are gone after 21, within the longest life of their script
-(0.5 s). Where the shot strikes, about 80 away, the dust and sparks of the ground's script are drawn. So a suppressed shot of FTB1 smokes, where
-FTB2's was seen to show neither (above); an unsuppressed shot of FTB1 was not watched, so the flash of one was not seen either. The engine shows the smoke of a suppressed shot in FTB1 and not in FTB2, by the game's WEAP reader (`EffectsLayout::quietSmokes`).
+**Shots of the player's weapons in the first mission** (`tools/harness/watch_effects_ftb1.py`, 8 of 8 claims; one state, one shot of each;
+likely): the M4A1 the mission gives has a barrel attachment, which the engine takes for a suppressor; the HK7, taken from the menu of weapons
+(left, down, cross), has none to be seen. **Neither shows a flash**: no texture that only the flash's scripts have (076E6849, F6CA1CDE) is drawn
+near the player, though all firearms have the flash (8) and smoke (9) in their lists. **Both smoke**: the smoke's two emitters, of 4 and 1
+particles, are drawn near the player from the first picture after the shot, and are gone within the longest life of their script (0.5 s).
+Where a shot strikes, the dust and sparks of the ground's script are drawn; a mesh of 61 vertices is drawn for 15 pictures of each shot
+(perhaps the case that is thrown out, of sort 20; guess). FTB2's suppressed rifle was seen to show neither flash nor smoke (above). The shots of
+others in FTB1 were not watched.
 
+The engine follows this by the game's WEAP reader (`EffectsLayout`): in FTB1 a suppressed shot smokes (`quietSmokes`), and the player's own
+shots show no flash (`ownFlash`); others' shots keep their flash, as nothing says otherwise.
 
 ## What is ours
 
