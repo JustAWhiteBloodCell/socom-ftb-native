@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""usage: check_skeletons.py DIRECTORY
+"""usage: check_skeletons.py DIRECTORY [ftb2|ftb1]
 
-Check every claim marked confirmed and static in docs/re/skeletons.md on all weighted meshes of FTB2.
+Check every claim marked confirmed and static in docs/re/skeletons.md on all weighted meshes of FTB2, or of FTB1, whose bone bytes
+lie after its blocks (docs/re/ftb1.md).
 """
 import collections
 import pathlib
@@ -50,7 +51,21 @@ def bones(data):
     return out
 
 
+def bones_ftb1(data):
+    """FTB1: after its blocks of 180, a byte for each weight of each block, in the blocks' order."""
+    blocks, = struct.unpack_from("<I", data, 0x78)
+    count = blocks & 0xFFFF
+    at, out = 0x80 + 0x180 * count, []
+    for i in range(count):
+        form, = struct.unpack_from("<I", data, 0x80 + 0x180 * i + 0x12C)
+        n = (form >> 14 & 7) + 1 if form >> 9 & 3 else 0
+        out.append(data[at:at + n])
+        at += n
+    return out
+
+
 def main():
+    lists = bones_ftb1 if sys.argv[2:3] == ["ftb1"] else bones
     seen, bad, totals = collections.Counter(), collections.Counter(), collections.Counter()
 
     def claim(ok, what):
@@ -63,7 +78,7 @@ def main():
         for _, _, entry in entries(path.read_bytes()):
             found = None
             for begin, end, _ in objects(entry):
-                own = bones(entry[begin:end])
+                own = lists(entry[begin:end])
                 if not any(own):
                     continue
                 found = skeletons(entry) if found is None else found

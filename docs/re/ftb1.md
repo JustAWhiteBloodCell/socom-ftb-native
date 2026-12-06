@@ -78,11 +78,11 @@ The texture records are the objects of each part's third table, as on FTB2 ([par
 | A record's first word is 850060 on FTB1, where FTB2's is 907554; word 0C is 30, the header's size, on both. `check_textures.py` finds records by FTB2's word, so it found none | confirmed, 7,296 of 7,296 third-table objects |
 | With that word every record claim of FTB2 holds: known formats, row widths, powers of two, palettes after the image and of the size their format has, byte 1A zero, but for 3 records | confirmed |
 | Those 3 (in `island_rail.src`, `island_dock.src`, `island_milk.src`) are 32 by 32 with 8-bit colors from a palette, and byte 1A is 2: two more levels, 16 by 16 and 8 by 8, follow the image, each row padded to 16 bytes, and the palette follows them at 5B0, where those sizes put it. So byte 1A is the number of further mipmap levels, as [textures.md](textures.md) guessed; `disc_textures` refuses these three | static, 3 of 3 |
-| Which word of an FTB1 block names its texture, as FTB2's word 74 does | not found: the copy left the blocks out |
+| A block's word B0 names its texture record, as FTB2's word 74 does: 42,944 of 43,043 blocks name one of the disc's 1,596 records there, and the other 99 have 0 | static, all blocks |
 
 ## Weighted meshes
 
-Evidence: a copy of `check_skeletons.py` whose bone lists are FTB1's (`.harness/skel1.py`).
+Evidence: `tools/re/check_skeletons.py DIR ftb1`, which takes FTB1's bone lists.
 
 | Finding | Confidence |
 |---|---|
@@ -90,7 +90,7 @@ Evidence: a copy of `check_skeletons.py` whose bone lists are FTB1's (`.harness/
 | Each of the 890 weighted meshes has one skeleton, a child of an object of the second table; every bone is a node after the first two, all below one root, with no meshes; the 19,794 bones' matrices are rotations and positions | confirmed, all |
 | 614 skeletons have 19 bones and 276 have 23 | counted |
 
-FTB1 modes of the two checkers are to come; their files are under the `models` and `animation` claims, held at the time.
+An FTB1 mode of `check_textures.py` is to come; its file is under the `models` claim, held at the time.
 
 ## Menus
 
