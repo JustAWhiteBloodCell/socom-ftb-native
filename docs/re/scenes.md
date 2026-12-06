@@ -47,6 +47,43 @@ START_CINEMA (73) names a script of the same file. Most such scripts turn the HU
 D86F06CD when it is over, and have a block that nothing calls, which turns all that on again and puts the player and the teammate where the mission begins: so the program runs that at the end, or when one
 skips it (read; not watched).
 
+## Things that move by themselves
+
+OBJECT_MOTION (18, the game's name by the CRC-32 in its table of commands), 2,148 on the disc of 34 to 75 words, moves an object of the script
+by itself: it falls, flies, spins and bounces. Its words do not move about with what it does: operand 0's bits say which parts are used, and the
+others stay at their places. Some are filled by the game as the command runs, so a source should write the disc's words there. Read in the
+game's code unless marked:
+
+| Operand | Meaning |
+|---|---|
+| 0 | Flags: which parts are used (below) |
+| 1 | Low byte: the object that moves (F9 the script's own, FA whom it runs for); second byte: another object, which flag 4000 takes a way from |
+| 7 | Low half: where a list is, from the command's start, of how fast it sets off (flag 8); high half: another (flag 10) |
+| 8 to 13 | Filled by the game as it begins (flag 8): two vectors, the way it sets off times the list's two speeds |
+| 14 to 16 | Its velocity, which the game changes as it goes |
+| 17 to 19 | Its acceleration: -98 in y in those that fall |
+| 23, 24 | 0.25 to 0.35 in most; read where it hits something (likely how it bounces and slows) |
+| 25 to 27 | Filled by the game (flag 200) |
+| 28 | Low half: where a list is (flags 200 and 400); high half: where its list of turning is (flag 100) |
+| 29 | Low half: another list (flag 1 and the others); high half: a list that flag 1 draws from |
+| 30 | Its time, which flag 1 sets to 0 as it begins |
+
+A list holds values with a spread: four floats and then four more, and what is used is each of the first plus a random share of the second
+(from 0 to 1, by the game's own generator), so that things thrown from one place go a little differently each time.
+
+Flags: 1 begins it anew; 8 sets it off from the lists of operand 7; 100 turns it; 200 and 400 use the list of operand 28's low half; 1000, 2000,
+4000 and 8000 take the way it sets off from whom the script runs for or from the second object. What 2, 20, 40 and 800 do was not read. The commonest
+form is 101 (773 of them, 40 words): an object that only turns. Others: 973 (324), 813 (270), 8F3 (270), 11 (94), 4B (81, things that fall), 49 (94)
+and 2E80B (54).
+
+**Turning** (flag 100) is confirmed in the harness (`.harness/gp/m18spin.py`, not kept), on a thing of the fourteenth mission that turns by a 101:
+its list (at 80 from the command, by operand 28's high half) holds a turn as it begins at 0, how fast that changes at C and how fast it turns at 18,
+each x, y and z in radians a second; the disc's (0, -0.1745, 0), ten degrees a second about y, turned it 0.17 in a second, and (0, 1, 0) written
+there turned it 0.98. Writing operands 25 to 27 or 14 to 16 of it changed nothing, as the game writes them each frame (seen). That operands 14 to 19
+are velocity and acceleration was seen in a thing that falls in the tenth mission, whose y velocity went down by about 98 a second; it was not
+changed to see. The rest is read; how the lists of flags 8, 10, 200 and 400 are laid out past their first values, and flags 2, 20, 40 and 800, are not
+known.
+
 ## Fading things in and out
 
 OBJECT_OPACITY_FROM_TO (1C, the game's name by the CRC-32 in its table of commands, [effects.md](effects.md)), 5 operands, read in the game's
