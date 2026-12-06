@@ -14,6 +14,8 @@
 #include "formats/ui_scene.h"
 #include "formats/zdb.h"
 #include "game/open.h"
+#include "platform/controls.h"
+#include "platform/window.h"
 #include "render/backend.h"
 #include "user/directories.h"
 
@@ -173,6 +175,171 @@ std::expected<void, std::string> write(const render::Picture &picture, const std
 	return out.flush() ? std::expected<void, std::string>() : std::unexpected(path + ": cannot write");
 }
 
+// The title in one renderer's terms: the level's meshes made once, the words made again for each picture, as the chosen button's pulse.
+// Must be destroyed before its renderer.
+class Drawn {
+public:
+	static std::expected<Drawn, std::string> make(render::Renderer &renderer, const Loaded &loaded, const std::vector<formats::Font> &fonts,
+												  const assets::Asset &pages) {
+		Drawn out(loaded, fonts, pages);
+		auto level = Drawable::make(renderer, loaded.level);
+		if (!level) {
+			return std::unexpected(level.error().message);
+		}
+		level->sort(loaded.level, eyeOf(ftb1MenuCamera()));
+		auto geometry = renderer.makeGeometry(level->vertices, loaded.level.model.indices);
+		auto textures = geometry ? Drawable::make(renderer, pages) : std::unexpected(geometry.error());
+		if (!textures) {
+			return std::unexpected(textures.error().message);
+		}
+		out.level_.emplace(std::move(*level));
+		out.geometry_.emplace(std::move(*geometry));
+		out.pages_.emplace(std::move(*textures));
+		return out;
+	}
+
+	// The picture of the scene so many steps after it opened. Good until the next one.
+	std::expected<render::Scene, std::string> scene(const Ftb1Scene &scene, std::uint64_t steps) {
+		batches_.clear();
+		corners_.clear();
+		indices_.clear();
+		for (std::size_t i = 0; i < level_->batches.size(); ++i) {
+			if (scene.shown(loaded_->level.model.batches[level_->source[i]].below)) {
+				render::Batch batch = level_->batches[i];
+				batch.geometry = &*geometry_;
+				batches_.push_back(batch);
+			}
+		}
+		// The words of the texts whose nodes are shown, after the meshes, in the entry's order. The chosen button's pulse: the first
+		// shown, as the title has one; choosing among more waits on input (O40).
+		bool chosen = false;
+		for (const formats::UiText &text : loaded_->texts) {
+			const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
+			const auto place = loaded_->level.apart.find(text.node);
+			if (text.chars.empty() || place == loaded_->level.apart.end() || !scene.shown(text.node)) {
+				continue;
+			}
+			if (font == fonts_->end()) {
+				return std::unexpected(std::string(kScene) + ": a text in font " + hex(text.font) + ", which " + kGlobal + " does not have");
+			}
+			std::array<std::array<std::uint32_t, 2>, 2> sizes{};
+			std::array<const render::Texture *, 2> textures{};
+			for (std::size_t i = 0; i < 2; ++i) {
+				const auto picture = pages_->textures.find(font->textures[i]);
+				const auto source = pagePictures_->textures.find(font->textures[i]);
+				if (picture != pages_->textures.end() && source != pagePictures_->textures.end()) {
+					sizes[i] = {source->second.picture.width, source->second.picture.height};
+					textures[i] = &picture->second;
+				}
+			}
+			std::optional<float> alpha;
+			if (text.button && !chosen) {
+				chosen = true;
+				alpha = chosenAlpha(steps);
+			}
+			const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
+			for (std::size_t i = 0; i < 2; ++i) {
+				if (laid.corners[i].empty()) {
+					continue;
+				}
+				if (textures[i] == nullptr) {
+					return std::unexpected(std::string(kScene) + ": the font's texture " + hex(font->textures[i]) + " is not on the disc");
+				}
+				render::Batch batch;
+				batch.first = static_cast<std::uint32_t>(indices_.size());
+				for (std::size_t c = 0; c < laid.corners[i].size(); c += 4) {
+					const auto at = static_cast<std::uint32_t>(corners_.size() + c);
+					indices_.insert(indices_.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
+				}
+				corners_.insert(corners_.end(), laid.corners[i].begin(), laid.corners[i].end());
+				batch.count = static_cast<std::uint32_t>(indices_.size()) - batch.first;
+				batch.material.texture = textures[i];
+				batch.material.blend = render::Blend::Mix;
+				batch.material.writeDepth = false;
+				batches_.push_back(batch);
+			}
+		}
+		return render::Scene{corners_, indices_, ftb1MenuCamera(), {0, 0, 0, 1}, batches_, {}};
+	}
+
+private:
+	Drawn(const Loaded &loaded, const std::vector<formats::Font> &fonts, const assets::Asset &pages) : loaded_(&loaded), fonts_(&fonts), pagePictures_(&pages) {}
+	const Loaded *loaded_;
+	const std::vector<formats::Font> *fonts_;
+	const assets::Asset *pagePictures_;
+	std::optional<Drawable> level_, pages_;
+	std::optional<render::Geometry> geometry_;
+	std::vector<render::Vertex> corners_;
+	std::vector<std::uint32_t> indices_;
+	std::vector<render::Batch> batches_;
+};
+
+// What the scene asked that is not done yet, so that nobody takes what is shown for the whole front end.
+void tellUndone(const Ftb1Scene &scene) {
+	const Ftb1Scene::Asked &asked = scene.asked();
+	std::fprintf(stderr, "not done yet: fades, input");
+	for (const auto &[number, count] : asked.commands) {
+		std::fprintf(stderr, "; command %X (%u)", number, count);
+	}
+	for (const auto &[name, count] : asked.requests) {
+		std::fprintf(stderr, "; request %s (%u)", hex(name).c_str(), count);
+	}
+	if (asked.objects != 0) {
+		std::fprintf(stderr, "; %u objects not in the scene", asked.objects);
+	}
+	std::fprintf(stderr, "\n");
+}
+
+// The scene in a window, 60 steps a second, until it is closed or quit, or until so many steps if frames is not negative.
+int play(const MenuOptions &options, Ftb1Scene &scene, const Loaded &loaded, const std::vector<formats::Font> &fonts, const assets::Asset &pages) {
+	auto window = platform::Window::create("socom-me", {1440, 816}, options.fullscreen);
+	if (!window) {
+		return fail(window.error().message);
+	}
+	auto controls = platform::Controls::create(platform::Layout(platform::Scheme::Menus));
+	if (!controls) {
+		return fail(std::string("no gamepads: ") + SDL_GetError());
+	}
+	auto renderer = render::Renderer::create((*window)->device(), options.settings);
+	if (!renderer) {
+		return fail(renderer.error().message);
+	}
+	auto drawn = Drawn::make(*renderer, loaded, fonts, pages);
+	if (!drawn) {
+		return fail(drawn.error());
+	}
+	std::printf("drawn by %s\n", (*window)->device().name().c_str());
+	constexpr std::uint64_t kSecond = 1'000'000'000;
+	std::uint64_t steps = 0, before = SDL_GetTicksNS(), owed = kSecond / 60;
+	while (options.frames < 0 || steps < static_cast<std::uint64_t>(options.frames)) {
+		SDL_Event event;
+		while (SDL_PollEvent(&event)) {
+			const auto actions = controls->handle(event);
+			if (event.type == SDL_EVENT_QUIT || std::ranges::find(actions, platform::Action::Quit) != actions.end()) {
+				tellUndone(scene);
+				return 0;
+			}
+		}
+		const std::uint64_t now = SDL_GetTicksNS();
+		// After a long pause, as of a window that is moved, it does not catch up.
+		owed += std::min(now - before, kSecond / 10);
+		before = now;
+		for (; owed >= kSecond / 60 && (options.frames < 0 || steps < static_cast<std::uint64_t>(options.frames)); owed -= kSecond / 60) {
+			scene.step();
+			++steps;
+		}
+		const auto picture = drawn->scene(scene, steps);
+		if (!picture) {
+			return fail(picture.error());
+		}
+		if (auto done = (*window)->present(*renderer, *picture); !done) {
+			return fail(done.error().message);
+		}
+	}
+	tellUndone(scene);
+	return 0;
+}
+
 }  // namespace
 
 render::Matrix ftb1MenuCamera() {
@@ -190,8 +357,8 @@ render::Matrix ftb1MenuCamera() {
 }
 
 int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) const {
-	if (!options.movie.empty() || options.boot || options.picture.empty()) {
-		return fail("Fireteam Bravo's front end draws only its title yet, as a picture: --frames N --picture OUT.ppm, without a movie or --boot");
+	if (!options.movie.empty() || options.boot) {
+		return fail("Fireteam Bravo's front end has only its title yet: no movie or --boot");
 	}
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string("no cache directory: set XDG_CACHE_HOME or HOME"));
@@ -208,36 +375,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 		return fail(loaded.error());
 	}
 	const auto values = startingValues((*library)->tree());
-	if (!values) {
-		return fail(values.error());
-	}
-	Ftb1Scene scene(loaded->program, loaded->level.apart, *values);
-	if (!scene.open(loaded->opening)) {
-		return fail(std::string(kScene) + ": " + kFirstDialog + " names a script that is not there");
-	}
-	for (long i = 0; i < options.frames; ++i) {
-		scene.step();
-	}
-
-	auto device = render::Device::create({});
-	if (!device) {
-		return fail(device.error().message);
-	}
-	auto renderer = render::Renderer::create(**device, options.settings);
-	auto drawable = renderer ? Drawable::make(*renderer, loaded->level) : std::unexpected(renderer.error());
-	if (!drawable) {
-		return fail(drawable.error().message);
-	}
-	const render::Matrix camera = ftb1MenuCamera();
-	drawable->sort(loaded->level, eyeOf(camera));
-	std::vector<render::Batch> shown;
-	for (std::size_t i = 0; i < drawable->batches.size(); ++i) {
-		if (scene.shown(loaded->level.model.batches[drawable->source[i]].below)) {
-			shown.push_back(drawable->batches[i]);
-		}
-	}
-	// The words of the texts whose nodes are shown, after the meshes, in the entry's order.
-	const auto fontList = fonts((*library)->tree());
+	const auto fontList = values ? fonts((*library)->tree()) : std::unexpected(values.error());
 	if (!fontList) {
 		return fail(fontList.error());
 	}
@@ -246,93 +384,38 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 		pageHashes.insert(pageHashes.end(), font.textures.begin(), font.textures.end());
 	}
 	const assets::Asset pages = (*library)->pictures(pageHashes);
-	auto pageTextures = Drawable::make(*renderer, pages);
-	if (!pageTextures) {
-		return fail(pageTextures.error().message);
+	Ftb1Scene scene(loaded->program, loaded->level.apart, *values);
+	if (!scene.open(loaded->opening)) {
+		return fail(std::string(kScene) + ": " + kFirstDialog + " names a script that is not there");
 	}
-	std::vector<render::Vertex> corners;
-	std::vector<std::uint32_t> cornerIndices;
-	std::vector<render::Batch> words;
-	// The chosen button's words pulse. Which is chosen is the first shown: the title has one; choosing among more waits on input (O40).
-	bool chosen = false;
-	for (const formats::UiText &text : loaded->texts) {
-		const auto font = std::ranges::find(*fontList, text.font, &formats::Font::name);
-		const auto place = loaded->level.apart.find(text.node);
-		if (text.chars.empty() || place == loaded->level.apart.end() || !scene.shown(text.node)) {
-			continue;
-		}
-		if (font == fontList->end()) {
-			return fail(std::string(kScene) + ": a text in font " + hex(text.font) + ", which " + kGlobal + " does not have");
-		}
-		std::array<std::array<std::uint32_t, 2>, 2> sizes{};
-		std::array<const render::Texture *, 2> textures{};
-		for (std::size_t i = 0; i < 2; ++i) {
-			const auto picture = pages.textures.find(font->textures[i]);
-			const auto made = pageTextures->textures.find(font->textures[i]);
-			if (picture != pages.textures.end() && made != pageTextures->textures.end()) {
-				sizes[i] = {picture->second.picture.width, picture->second.picture.height};
-				textures[i] = &made->second;
-			}
-		}
-		std::optional<float> alpha;
-		if (text.button && !chosen) {
-			chosen = true;
-			alpha = chosenAlpha(static_cast<std::uint64_t>(options.frames));
-		}
-		const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
-		for (std::size_t i = 0; i < 2; ++i) {
-			if (laid.corners[i].empty()) {
-				continue;
-			}
-			if (textures[i] == nullptr) {
-				return fail(std::string(kScene) + ": the font's texture " + hex(font->textures[i]) + " is not on the disc");
-			}
-			render::Batch batch;
-			batch.first = static_cast<std::uint32_t>(cornerIndices.size());
-			for (std::size_t c = 0; c < laid.corners[i].size(); c += 4) {
-				const auto at = static_cast<std::uint32_t>(corners.size() + c);
-				cornerIndices.insert(cornerIndices.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
-			}
-			corners.insert(corners.end(), laid.corners[i].begin(), laid.corners[i].end());
-			batch.count = static_cast<std::uint32_t>(cornerIndices.size()) - batch.first;
-			batch.material.texture = textures[i];
-			batch.material.blend = render::Blend::Mix;
-			batch.material.writeDepth = false;
-			words.push_back(batch);
-		}
+	if (options.picture.empty()) {
+		return play(options, scene, *loaded, *fontList, pages);
 	}
-	std::optional<render::Geometry> wordGeometry;
-	if (!words.empty()) {
-		auto made = renderer->makeGeometry(corners, cornerIndices);
-		if (!made) {
-			return fail(made.error().message);
-		}
-		wordGeometry = std::move(*made);
-		for (render::Batch &batch : words) {
-			batch.geometry = &*wordGeometry;
-			shown.push_back(batch);
-		}
+
+	for (long i = 0; i < options.frames; ++i) {
+		scene.step();
 	}
-	const auto drawn = renderer->render({drawable->vertices, loaded->level.model.indices, camera, {0, 0, 0, 1}, shown, {}});
-	if (!drawn) {
-		return fail(drawn.error().message);
+	auto device = render::Device::create({});
+	if (!device) {
+		return fail(device.error().message);
 	}
-	if (auto written = write(*drawn, options.picture); !written) {
+	auto renderer = render::Renderer::create(**device, options.settings);
+	if (!renderer) {
+		return fail(renderer.error().message);
+	}
+	auto drawn = Drawn::make(*renderer, *loaded, *fontList, pages);
+	const auto picture = drawn ? drawn->scene(scene, static_cast<std::uint64_t>(std::max(options.frames, 0L))) : std::unexpected(drawn.error());
+	if (!picture) {
+		return fail(picture.error());
+	}
+	const auto made = renderer->render(*picture);
+	if (!made) {
+		return fail(made.error().message);
+	}
+	if (auto written = write(*made, options.picture); !written) {
 		return fail(written.error());
 	}
-	// What is not drawn yet, so that nobody takes the picture for the whole title.
-	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: fades, input");
-	for (const auto &[number, count] : asked.commands) {
-		std::fprintf(stderr, "; command %X (%u)", number, count);
-	}
-	for (const auto &[name, count] : asked.requests) {
-		std::fprintf(stderr, "; request %s (%u)", hex(name).c_str(), count);
-	}
-	if (asked.objects != 0) {
-		std::fprintf(stderr, "; %u objects not in the scene", asked.objects);
-	}
-	std::fprintf(stderr, "\n");
+	tellUndone(scene);
 	return 0;
 }
 

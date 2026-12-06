@@ -195,7 +195,8 @@ script's header. The engine's picture (`socom_menu IMAGE --frames 1800 --picture
 
 In the engine, `Ftb1Frontend` draws `UISP`'s level with that camera. It opens `dlgMenu.rdr`, runs the scripts at 60 steps a second from the
 starting values, and draws the nodes that command 14 leaves shown. After 1,800 steps its picture has the title's photograph, logo and the
-picture behind as PPSSPP has them. The words follow, below. Not done yet: command 4A's fades, and a window.
+picture behind as PPSSPP has them. The words follow, below. Without `--picture` it plays in a window at 60 steps a second, as FTB2's menus do;
+it answers only quitting yet. Not done yet: command 4A's fades.
 
 ### The title's words
 

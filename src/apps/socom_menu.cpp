@@ -27,7 +27,7 @@ const char *const kUsage =
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
 	"  --list tells which movies are open when that changes.\n"
-	"  Of Fireteam Bravo only the title is drawn yet, as a picture: --frames N --picture OUT.ppm.\n";
+	"  Of Fireteam Bravo only the title is shown yet, in a window or as a picture; it does not answer the buttons yet.\n";
 
 int fail(const std::string &message) {
 	std::fprintf(stderr, "%s\n", message.c_str());
