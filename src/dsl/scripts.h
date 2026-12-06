@@ -12,6 +12,15 @@ struct Pin {
 	std::string file, entry, type, hash;
 };
 
+// What a source says of where it comes from: the disc's game, the base directory and the pin, as the decompiler writes them.
+struct Origin {
+	std::string game, base;
+	Pin pin;
+};
+
+// Those of a source, or nothing, told in messages; pinned: a source of an entry, which says all three.
+[[nodiscard]] std::optional<Origin> originOf(const Mission &mission, Messages &messages, bool pinned);
+
 // The source of an entry's scripts, naming symbols by the names that are known for their hashes, else by the hash.
 [[nodiscard]] std::string decompile(const Zanm &zanm, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known = {});
 

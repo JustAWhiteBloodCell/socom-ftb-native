@@ -906,8 +906,25 @@ void minus() {
 		  "a disc's name keeps its minus, and a value after a word is negative");
 }
 
+// A decompiled source names its disc as the tool writes it, and that is read back, as the tool reads it, before it is compiled.
+void origin() {
+	const dsl::Zanm base = settled();
+	const auto bytes = dsl::writeZanm(base);
+	const dsl::Pin pin{"Z1A_INS.ZDB", "z1a_ins.rdr", "ZANM", std::string(64, 'a')};
+	const std::string text = dsl::decompile(base, "UCUS-98645", "PSP_GAME/USRDIR/RUN/MADE_UP", pin);
+	dsl::Messages messages;
+	const auto mission = dsl::read("z.mission", text, messages);
+	const auto origin = dsl::originOf(mission, messages, true);
+	check(origin && origin->game == "UCUS-98645" && origin->base == "PSP_GAME/USRDIR/RUN/MADE_UP" && origin->pin.file == pin.file && origin->pin.entry == pin.entry &&
+			  origin->pin.type == pin.type && origin->pin.hash == pin.hash,
+		  "a decompiled source says its disc, base and pin, and they are read back: " + (messages.all().empty() ? std::string() : messages.all().front().text));
+	const auto again = messages.failed() ? std::nullopt : dsl::compile(mission, base, messages);
+	check(again && dsl::writeZanm(*again) == bytes, "and it compiles back to the same bytes");
+}
+
 int main() {
 	minus();
+	origin();
 	settings();
 	characters();
 	universe();

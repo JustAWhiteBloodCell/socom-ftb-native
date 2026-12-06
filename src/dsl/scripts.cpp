@@ -2176,6 +2176,26 @@ private:
 
 }  // namespace
 
+std::optional<Origin> originOf(const Mission &mission, Messages &messages, bool pinned) {
+	Origin out;
+	for (const Form &form : mission.forms) {
+		const auto &items = form.items;
+		// A game such as UCUS-98645 is read as a word, the minus against it, and a number.
+		if (items.size() == 4 && items[0].is("game") && items[1].kind == Item::Kind::Word && items[2].is("-") && items[3].kind == Item::Kind::Number) {
+			out.game = items[1].text + "-" + items[3].text;
+		} else if (items.size() == 2 && items[0].is("base") && items[1].kind == Item::Kind::Text) {
+			out.base = items[1].text;
+		} else if (items.size() == 5 && items[0].is("pin")) {
+			out.pin = {items[1].text, items[2].text, items[3].text, items[4].text};
+		}
+	}
+	if (out.game.empty() || (pinned && (out.base.empty() || out.pin.hash.empty()))) {
+		messages.error({}, pinned ? "a source of an entry says its game, its base and its pin, as the decompiler writes them" : "a source says its game");
+		return std::nullopt;
+	}
+	return out;
+}
+
 std::string decompile(const Zanm &zanm, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known) {
 	return Writer(zanm, known).run(game, base, pin);
 }

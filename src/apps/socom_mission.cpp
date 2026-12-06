@@ -370,31 +370,6 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 	return 0;
 }
 
-// What a source says of where it comes from.
-struct Origin {
-	std::string game, base;
-	dsl::Pin pin;
-};
-
-std::optional<Origin> originOf(const dsl::Mission &mission, dsl::Messages &messages, bool pinned) {
-	Origin out;
-	for (const dsl::Form &form : mission.forms) {
-		const auto &items = form.items;
-		if (items.size() == 4 && items[0].is("game") && items[1].kind == dsl::Item::Kind::Word && items[2].is("-") && items[3].kind == dsl::Item::Kind::Number) {
-			out.game = items[1].text + "-" + items[3].text;
-		} else if (items.size() == 2 && items[0].is("base") && items[1].kind == dsl::Item::Kind::Text) {
-			out.base = items[1].text;
-		} else if (items.size() == 5 && items[0].is("pin")) {
-			out.pin = {items[1].text, items[2].text, items[3].text, items[4].text};
-		}
-	}
-	if (out.game.empty() || (pinned && (out.base.empty() || out.pin.hash.empty()))) {
-		messages.error({}, pinned ? "a source of an entry says its game, its base and its pin, as the decompiler writes them" : "a source says its game");
-		return std::nullopt;
-	}
-	return out;
-}
-
 void tell(const dsl::Messages &messages, const dsl::Mission &mission) {
 	for (const dsl::Message &message : messages.all()) {
 		std::fputs(dsl::describe(message, mission).c_str(), stderr);
@@ -414,7 +389,7 @@ std::optional<dsl::Set> build(const std::string &image, const fs::path &file) {
 	dsl::Messages messages;
 	const dsl::Mission mission = dsl::read(file, messages);
 	const bool pinned = dsl::ofAnEntry(mission);
-	const auto origin = messages.failed() ? std::nullopt : originOf(mission, messages, pinned);
+	const auto origin = messages.failed() ? std::nullopt : dsl::originOf(mission, messages, pinned);
 	std::optional<dsl::Set> out;
 	if (origin && !pinned) {
 		out = dsl::Set{};
