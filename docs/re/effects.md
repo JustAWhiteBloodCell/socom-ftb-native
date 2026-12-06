@@ -166,7 +166,15 @@ of FTB2's flash far away and its smoke; 40 of sort 80, one for each material; 70
 near the start of its record ([missions-ftb1.md](missions-ftb1.md)), so its name is at 4 and the offset of its parameters at 18, and the parameters
 have the begin and end of its list of numbers of effects at 38, not at 40 (confirmed, 27 of 27: each list is there and its numbers are in the list
 of effects). An attachment's name is at 8 and its sort at 164; 3 of its 13 attachments have the sort of those that go to the end of a barrel (likely,
-as in FTB2). The scripts were not compared with what PPSSPP draws.
+as in FTB2).
+
+**A shot of the player's rifle in the first mission** (`tools/harness/watch_effects_ftb1.py`, 4 of 4 claims; one state, one shot; likely): the
+M4A1 the mission gives has a barrel attachment, which the engine takes for a suppressor. No flash is drawn: neither texture that only the flash's
+scripts have (076E6849, F6CA1CDE) is drawn near the player. **The smoke is**: its two emitters, of 4 and 1 particles, are drawn from the first picture
+after the shot near the player, 5 squares for 9 pictures of 1/60 s, then fewer, and are gone after 21, within the longest life of their script
+(0.5 s). Where the shot strikes, about 80 away, the dust and sparks of the ground's script are drawn. So a suppressed shot of FTB1 smokes, where
+FTB2's was seen to show neither (above); an unsuppressed shot of FTB1 was not watched, so the flash of one was not seen either.
+
 
 ## What is ours
 
