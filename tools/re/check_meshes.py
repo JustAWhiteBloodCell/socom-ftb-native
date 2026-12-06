@@ -119,6 +119,41 @@ def check_vertices(data, low, high, last, box, claim):
         claim(0 <= len(data) - base - following < 64, "not last: vertices end within 64 bytes of the end")
 
 
+FTB1_BLOCK, FTB1_WEIGHTED = 0x180, 4
+
+
+def check_ftb1(data, last, box, claim):
+    """FTB1: blocks of 180 from 80, each with its draw and vertex format; then the bones of weighted ones; then all vertices."""
+    head, start, blocks = struct.unpack_from("<3I", data, 0x70)
+    count, flags = blocks & 0xFFFF, blocks >> 16
+    claim(start == 0x80, "FTB1: word 74 is 80, where the blocks start")
+    if not claim(0 < count and 0x80 + FTB1_BLOCK * count <= head <= len(data), "FTB1: the blocks of word 78's low half end before word 70"):
+        return
+    draws = [struct.unpack_from("<2I", data, 0x80 + FTB1_BLOCK * i + 0x128) for i in range(count)]
+    claim(all(d >> 24 == vertex_layout(v)[0] and d >> 16 & 0xFF in (1, 3, 4) for d, v in draws),
+          "FTB1: a block's word 128 is the size of a vertex, a primitive (points, triangles, strips) and a count")
+    claim(all(v >> 23 == 0 and v >> 7 & 3 == 3 and v & 3 == 2 and v >> 5 & 3 == 1 for _, v in draws), "FTB1: word 12C is a vertex format: float positions, 16-bit texture, 8-bit normals")
+    weighted = [v for _, v in draws if v >> 9 & 3]
+    claim(bool(weighted) == bool(flags & FTB1_WEIGHTED) and all(v >> 9 & 3 == 1 for v in weighted), "FTB1: word 78's flag 4 is set when blocks have weights, of bytes")
+    bones = sum((v >> 14 & 7) + 1 for v in weighted)
+    claim(head - 0x80 - FTB1_BLOCK * count == ((bones + 15) // 16 * 16 if weighted else 0), "FTB1: between the blocks and word 70, a byte for each weight of each block, to 16")
+    at = head
+    for d, v in draws:
+        size, position, form, has_weights = vertex_layout(v)
+        n = d & 0xFFFF
+        if not claim(at + size * n <= len(data), "FTB1: vertices inside the object"):
+            return
+        if has_weights:
+            w = (v >> 14 & 7) + 1
+            claim(all(125 <= sum(data[at + size * i:at + size * i + w]) <= 130 for i in range(n)), "FTB1: weights are bytes that add up to about 128 (125 to 130)")
+        points = [struct.unpack_from("<3f", data, at + size * i + position) for i in range(n)]
+        claim(all(side[0] - 2e-3 - 2e-3 * (side[-1] - side[0]) <= p <= side[-1] + 2e-3 + 2e-3 * (side[-1] - side[0])
+                  for point in points for p, side in zip(point, box)), "FTB1: positions lie in the box")
+        at += size * n
+    if not last:
+        claim(0 <= len(data) - at < 64, "FTB1 not last: vertices end within 64 bytes of the end")
+
+
 def check(data, disc, last, seen, bad):
     def claim(ok, what):
         seen[what] += 1
@@ -133,6 +168,9 @@ def check(data, disc, last, seen, bad):
     claim(all(len(s) <= 2 for s in sides) and len(corners) == size, "words C-68 are the corners of a box")
     first = run(data, 0x80)
     claim(first[-1] == RET, "the list at 80 returns")
+    if disc == "ftb1":
+        check_ftb1(data, last, sides, claim)
+        return
     if disc != "ftb2":
         return
     counts, second = struct.unpack_from("<2I", data, 0x70)

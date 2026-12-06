@@ -101,7 +101,6 @@ then the box, found the bones in front.
 
 ## Unknown
 
-- Where FTB1 keeps its draw lists. Word 70 is 80 plus a multiple of 180 for 10,183 of 11,073 objects, but no
-  clean draw list starts there.
-- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)). FTB1 vertices.
+- FTB1 has no draw lists: its blocks hold their draws and the vertices follow them ([ftb1.md](ftb1.md)).
+- Word 04 and words 7C to 7F. Word 78 is a color ([lighting.md](lighting.md)).
 - Most of the second table's objects. They are scene nodes ([levels.md](levels.md)).

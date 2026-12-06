@@ -48,18 +48,25 @@ with an error on FTB1 before any claim; `disc_textures` parsed 7,293 of 7,296 te
 
 ## Meshes
 
-`disc_models` refuses all 1,290 meshes of the disc's models: "not the known layout". The words up to 7F are FTB2's (`check_meshes.py ftb1`: the box at 0C to 6B
-and the list at 80 that returns, 11,073 of 11,073), but what follows differs:
+`disc_models` refuses all 1,290 meshes of the disc's models: "not the known layout". The words up to 7F are FTB2's ([meshes.md](meshes.md): the box at 0C to 6B,
+the list at 80 that returns); what follows is FTB1's own. Evidence: `tools/re/check_meshes.py DIR ftb1`, every claim on all 11,073 objects of the first tables
+(43,043 blocks); and live, a frame of FTB1's profile page in PPSSPP (`.harness/ftb1live.py`): of its 127 draws of these vertex formats, 87 have their first two
+vertices in memory as they are at the start of a block's vertices in an object of `RUN/UI`, and 86 of those with that block's primitive and format (the
+others likely from files that were not looked through).
 
 | Offset | Meaning | Confidence |
 |---|---|---|
-| 70 | End of the state blocks: 80 plus a multiple of 180 in 10,183 of 11,073 objects | static, all objects |
-| 80 | State blocks of 180 bytes (FTB2's are 140), each a list of drawing state with more in it (58, 54 to 56) | static, examples |
-| block + 128 | A draw: count in the low 16 bits, the PSP's primitive in bits 16 to 18 (3 triangles, 4 strips; 1 points in 43) | likely |
-| block + 12C | The vertex format: 1A2 (texture 16-bit, normal 8-bit, position float: 20 bytes) or 1BE (the same with a color of 32 bits: 24 bytes) | likely |
-| from 70 on | The vertices of the blocks one after the other, with no list between them | likely: their sizes fill the rest of the object, less up to 63 bytes, in 10,171 of the 10,183 |
+| 70 | Where the vertices start | confirmed |
+| 74 | 80, where the blocks start | confirmed |
+| 78 | Low half: how many blocks. High half: flags; 4 when blocks have weights (the others seen: 0, 2, 10, 12) | confirmed for the count and flag 4; the others unknown |
+| 80 | Blocks of 180 bytes (FTB2's are 140): drawing state, with more of it than FTB2's (58, 54 to 56 at the start) | confirmed for the size |
+| block + 128 | The draw: the size of a vertex in bytes (top byte), the PSP's primitive (bits 16 to 23: 1 points, 3 triangles, 4 strips) and a count of vertices (low half) | confirmed |
+| block + 12C | The vertex format, the PSP's: float positions, 16-bit texture coordinates, 8-bit normals always; 1A2 (20 bytes), 1BE with a color of 32 bits (24), or with 1 to 8 weights of a byte (3BA and others) | confirmed |
+| after the blocks | For weighted meshes: one byte for each weight of each block, padded to 16; that is what lies between the blocks and word 70 | confirmed (likely the bones, as in FTB2) |
+| 70 on | The blocks' vertices one after the other, in their order, with no draw list | confirmed: they end within 64 bytes of the object's end, but for the last object of a table, whose range runs on |
+| vertices | Positions lie in the box; weights add up to 125 to 130 | confirmed |
 
-The 890 others (word 70 not of that form) were not looked at; likely those with weights.
+What the state commands of a block set, word 6C, and the flags 2, 10 and 12 were not looked at.
 
 ## Menus
 
@@ -79,6 +86,5 @@ How a button is chosen and what its script does, the title's moving picture and 
 
 ## The first fix
 
-Read FTB1's meshes: blocks of 180 from 80 to word 70, each with its draw and vertex format, and the vertices after them. Without them no level or
-model of FTB1 shows anything, whatever the levels' word 154 is. Then the levels' word 154. The mesh layout should first get a checker in
-`check_meshes.py ftb1` that holds for all objects, and a look at one in PPSSPP.
+Read FTB1's meshes as above (a reader of its own beside FTB2's, as the games design has it). Without them no level or model of FTB1 shows anything,
+whatever the levels' word 154 is. Then the levels' word 154.
