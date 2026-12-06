@@ -27,7 +27,7 @@ below, each group's named children in order. Hashes in capitals have no name fou
 | `updateNotification`, `mission_timer`, `action_timer` | a text each | | not seen |
 | `threats` | N, E, S, W | | not seen |
 | `reticule` | `XM8_auto_burst` (CA825A56, the yellow dot; four rays, each white, 0.5 from the middle; `text_range`), `RPG`, `block_shot`, `digicam` (`led1`, `led2`) | the reticle by weapon | the rifle's drawn, one frame |
-| 737F0D43 | one mesh of 287 vertices, grey | most likely the outlines of all boxes | guess |
+| 737F0D43 | one mesh of 287 vertices, grey | drawn in every state, the pause menu and team menu too: likely a frame or back of the whole screen, not the boxes' outlines | guess |
 | `action_icons` | `primary`, `text1` | | not seen |
 | `TCM` | `tcm_text`, `tcm_1` to `_20`, each a text at (-8.8, -2.5) and an icon | the team menu: 1 to 10 an arc on the left, 11 to 20 its mirror | places confirmed; the menu not seen |
 | `scopes` | `binoculars`, `sniper` (`zoom`, `range`) | | not seen |
@@ -44,6 +44,24 @@ below, each group's named children in order. Hashes in capitals have no name fou
 
 A node that places a line of text (`text…`, `message…`, `zoom`, `range`, the scoreboard's) has no mesh; the line is drawn apart, below.
 
+## What is shown when
+
+`.harness/hud1/states.py` (not in the repository) loads a saved moment of CHILE_VILLAGE, presses or holds a button, and lists the HUD's
+nodes whose meshes the next frame draws, and its lines of text. One run of each; a text's colour is 16-bit, 4 bits each of red, green,
+blue and alpha from the low end.
+
+| When | Nodes drawn, besides 737F0D43, which is in every state | Texts | Confidence |
+|---|---|---|---|
+| Playing | the compass (plate, cone, the player's sign, `objective_1` twice), `indicator1` twice, `messageWindow`, `gameupdatebox`, the rifle's reticle (dot and four rays), both teammates' boxes (the player's with `stance/crouch`, the teammate's with `AI_icons/icon_moving`), `weaponInfoBox` (`bullets`, `magazine`, `weapon`, `attach1` twice) | counts (28/30, 10), the waypoints' distances and names, the two names, the radio message, CURRENT OBJECTIVE: and the objective; the teammate's name also over them in the world at alpha 6/15 | one-off |
+| The update box's two lines | at alpha 7/15 a moment after loading, then whole | | one-off: it fades in |
+| The radio message | its box and line are gone 2.5 s later; its alpha was 6/15 on the way | | one-off: its time is not known |
+| Select | `tacmap` (2414ED60 three times, 7340144E, `SEAL_1`), `objective_1` | TACTICAL MAP, OBJECTIVES, the objectives listed, the current one green (55BB55), the others white; the keys' help; the map's lines are drawn as more flat rectangles of another texture | one-off |
+| Start | `pause` alone | RESUME light yellow (AAAA55, whole), AIM PITCH: NORMAL, RESTART MISSION, ABORT MISSION pale green (CCFFCC) at alpha 8/15 | one-off |
+| Circle | `TCM` and 17 of its slots, each with its icon | the commands round two arcs: the chosen (DEPLOY) light yellow (FFFF88), those that can be given pale green at 8/15, the others grey (888888) at 5/15; SANDMAN: DEPLOY at the top; a hint at the bottom | one-off |
+| Left, right or up held | the playing HUD and `weaponSelection` (the weapons above, chosen and below, scroll arrows, attachments) | the weapon's name and count (M4A1 x10; up gives DIGITAL CAMERA), and the keys' help with button pictures; the help's lines grey at 12/15 where they cannot be done | one-off |
+| Up or down held | `psp_icons/free_look` | FREE LOOK at (390, 175) | one-off |
+| Either trigger held; cross or square pressed | no change to the HUD | | one-off |
+
 ## How it is drawn
 
 | Claim | Evidence | Confidence |
@@ -51,12 +69,16 @@ A node that places a line of text (`text…`, `message…`, `zoom`, `range`, the
 | The meshes are drawn in 3D, as the menus' models: each at its node's place moved 283 away (z -283; the game update box's at -274), with the front end's projection (1.428 across, 2.52 up, near 4) | the world matrices of the draws, one frame | one-off |
 | So a node at (x, y) is on screen at (240 + 1.211x, 136 − 1.211y) | the names' and the update line's places against their nodes | one-off |
 | The lines of text are drawn after all meshes, as flat rectangles of glyphs from one font page, 12 pixels high, each vertex 12 bytes (texture place, a 16-bit colour, place) | the draws, 13 lines | one-off |
+| The glyphs are those of `fonts.rdr` in GLOBAL.ZDB ([ftb1.md](ftb1.md), the title's words): each one's texture columns and rows are its glyph's, the letters' texture. Both fonts of the file have the same glyphs, so which one is not known | 12 lines, 114 glyphs: each its texture box is that of a glyph of the file | one-off |
+| A texel is 4/7 of a pixel, in every line: a glyph's left edge is the line's left plus 4/7 of the widths and spacing (2) of those before it, cut to a whole pixel, and 21 rows make 12 pixels | every glyph of 11 lines; one gap between a number and its unit is a few texels wider, likely a space | one-off |
 | A line's left edge is its node's. The top is 10 above the node in the teammates' names and 2 below in the update box: what sets this is not known | two lines | one-off |
-| The names and counts are white; the waypoints' distance and name are a light blue-green (BFFF in 16 bits) | the draws | one-off |
+| The colour is 16-bit, 4 bits each of red, green, blue and alpha from the low end: the names, counts and texts are white; the waypoints' distance and name white at alpha 11/15 (BFFF); the line off screen at 6/15 | the draws | one-off |
 | The line *CURRENT OBJECTIVE:* and the objective's own text stand in the update box at the start | the draws | one-off |
 
 ## Not known
 
 - What chooses each piece by state: stance and order signs, the meter's width, scopes, the reticle by weapon, the threats, the timers.
-- Where the font, its size per box and the alignment of a line come from.
+  Only one stance and one order were seen; the presses above did not change them.
+- What 737F0D43, drawn in every state, the pause menu's too, is.
+- Which font of the two, and where the size (4/7 of a pixel a texel) and the alignment of a line come from.
 - The names of 18 nodes, among them E521309C, 737F0D43 and 2414ED60.
