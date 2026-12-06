@@ -91,7 +91,22 @@ Of the parameters ([weapons.md](weapons.md)), FTB1's lack one word at C: from C 
 to 24 of the 27 weapons that both have, and at the same place for none (likely: the games' values differ for many weapons, so not all can
 match). The rest of a record, lists that follow the parameters, lies in other places in each weapon and was not mapped.
 
+## Things to use: ACTN
+
+FTB1's ACTN entries ([actions.md](actions.md)) have FTB2's head and list of offsets (61 of 61), but records of 116 bytes, not 100: all 440 of
+them are so, one after another to the end of the entry (static).
+
+| FTB1 | FTB2 | What | Confidence |
+|---|---|---|---|
+| 0 | 0 | A class marker, one value in all (84B474; FTB2's is 9007B8) | static, 440 of 440 |
+| 8 | 8 | Hash of the node it is about | static, never 0 in FTB1 |
+| 50 | 58 | Its low half is the record's number in some (134 of 440; FTB2's in most) | static |
+| 54, 32 bytes | 5C, a hash | What it says it does: in FTB1 the words themselves, ended by zeros; FTB2 has the hash of a line of its table of texts | static, 440 of 440 |
+
+Between 8 and 50 the words do not lie where FTB2's do; some of FTB1's look like addresses of the game's memory left in the file (0853.... and
+084F....) or the ends of names. Not mapped.
+
 ## Not looked at
 
 What MISN, the `vehicles.rdr` MSNv and the CHAR entry hold in FTB1, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and
-ACTN entries, and the 88 UI__ entries of [ftb1.md](ftb1.md).
+ACTN entries, and the 88 UI__ entries, which [ftb1.md](ftb1.md) has.
