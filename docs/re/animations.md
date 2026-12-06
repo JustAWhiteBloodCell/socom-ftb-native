@@ -112,7 +112,9 @@ of the player only).
 - Standing still is clip 4 when a mission begins, and 5 after a walk or getting up from prone, for as long as it was watched (5 s).
   While the weapon is up after a shot, for 5.5 s, the still clip is 7 standing, 221 crouching and 82 lying; then 5, 9 and 81
   (one-off each, `.harness/clay/still.py` and `still2.py`, scratch, from the saved states standing and lying in the first mission).
-  The engine plays 5 from the start too.
+  The engine does the same. In clip 7 the hips are at 10.7, not 11.3, and the eye of the camera comes down as much, from 19.66 to
+  19.06, and back with 5 (one-off, `.harness/clay/eye7.py`): the camera follows the hips there. The engine keeps the eye where it
+  is, so the player is drawn some 12 pixels lower than in the game while the weapon is up ([gameplay-camera.md](gameplay-camera.md)).
 
 Not explained: from going back to going sideways, the fade stopped being taken up again as if 62.15 were aimed at; the player ended at 64.37.
 

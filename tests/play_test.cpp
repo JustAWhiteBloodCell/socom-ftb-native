@@ -135,6 +135,9 @@ void testOver() {
 	check(over(0, -30) == 143, "throwing");
 	player.threw = 0;
 	check(Character::choose(player, {0, 0}).number == 5, "standing still, as the game settles after a rise or a walk");
+	bool begun = false;
+	check(Character::first(Character::choose(player, {0, 0}), begun).number == 4 && !begun, "but 4 as a mission begins");
+	check(Character::first(Character::choose(player, {0, -30}), begun).number == 12 && Character::first(Character::choose(player, {0, 0}), begun).number == 5, "until anything else is done");
 	player.gun.ready = 1;
 	check(Character::choose(player, {0, 0}).number == 7 && Character::choose(player, {0, -30}).number == 12, "with the weapon up after a shot");
 	player.stance = sim::Stance::Crouching;

@@ -12,7 +12,8 @@ namespace {
 struct Numbers {
 	std::uint32_t still, forward, back, right, left;
 };
-// Standing still is 5 once the player has done anything; the game begins a mission with 4, which is not kept here.
+// Standing still is 5 once the player has done anything; a mission begins with kFirstStill until then.
+constexpr std::uint32_t kFirstStill = 4;
 constexpr std::array<Numbers, 3> kNumbers{{{5, 12, 44, 42, 40}, {9, 34, 38, 37, 36}, {81, 83, 83, 84, 85}}};  // by stance
 // Still, while the weapon is up after it was used. docs/re/animations.md
 constexpr std::array<std::uint32_t, 3> kRaised{7, 221, 82};
@@ -128,9 +129,17 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	return {aside ? (aim[0] > 0 ? numbers.right : numbers.left) : back ? numbers.back : numbers.forward, back && prone, fade};
 }
 
+Character::Choice Character::first(Choice choice, bool &begun) {
+	begun = begun || choice.number != kNumbers[static_cast<std::size_t>(sim::Stance::Standing)].still;
+	if (!begun) {
+		choice.number = kFirstStill;
+	}
+	return choice;
+}
+
 void Character::step(const sim::Player &player, const std::array<float, 2> &aim, float seconds) {
 	const formats::Animations &animations = library_->animations();
-	const Choice choice = only_ ? Choice{*only_, false, 0} : choose(player, aim);
+	const Choice choice = only_ ? Choice{*only_, false, 0} : first(choose(player, aim), begun_);
 	if (!playing_ || playing_->number != choice.number || playing_->backwards != choice.backwards) {
 		const auto clip = library_->clipOf(choice.number), blend = library_->blendOf(choice.number);
 		if (clip || blend) {
