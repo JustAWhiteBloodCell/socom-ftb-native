@@ -55,6 +55,22 @@ multiplayer game in 49 (static).
 types: DEFUSE 273, SWITCH 40, PHOTO 14 and MPBOMB 14, the last with `elevation`, `model` and `model_y_rotation` too (static). `mission_text`
 holds the texts of the menus' pages by their variables, as FTB2's.
 
+## Scripts
+
+FTB1's ZANM scripts are FTB2's ([gameplay-script.md](gameplay-script.md)) but for two things. With them, every condition of FTB1 reads as one of
+FTB2's commands.
+
+| Finding | Confidence |
+|---|---|
+| **Commands are numbered otherwise from 54 on.** FTB1's game has 161 commands, FTB2's 172, each with the CRC-32 of its name in a table in memory ([effects.md](effects.md)). 0 to 53 are the same in both; FTB1's 54 to 69 are FTB2's 5C to 71; FTB1's 6A to A0 are FTB2's 73 to A9. FTB2's 54 to 5B, 72, AA and AB are not in FTB1, and FTB1's 4E is its own (FTB2's 4E is another) | confirmed: the table read in memory, FTB1 booted for 10 s, 160 of 161 names found in FTB2's table |
+| So VALVE is 5B in FTB1 (63 in FTB2): of FTB1's conditions 5,324 are 5B, none 63 | static, all |
+| **WAIT_UNTIL has one word before its conditions**, always 0 (9,674 of 9,674); FTB2's has two, the first how often it looks (300, 400, 500 ...) and the second 0. So FTB1's conditions begin 8 bytes in, FTB2's 12 | confirmed static: all of FTB1's parse so, as commands that use up the WAIT_UNTIL |
+| IF, ELSEIF and WHILE are as FTB2's, conditions 8 bytes in (11,067, 2,430 and 6,206 of as many) | static, all |
+| How often FTB1 looks again in a WAIT_UNTIL was not looked at (every frame, likely) | guess |
+
+The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, not looked at, and the ACTN
+entries, whose layout is not FTB2's (0 of 61).
+
 ## Not looked at
 
 What MISN and the `vehicles.rdr` MSNv hold in FTB1, whether `valves` gives variables their first values as FTB2's VALV entries do, the AIMm and

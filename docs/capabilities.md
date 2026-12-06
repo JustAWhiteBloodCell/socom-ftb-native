@@ -49,6 +49,6 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | overrides-iso | iso copy, patched iso | tools/harness/overrides_iso.py tools/harness/watch_overrides_iso.py tools/test_overrides_iso.py |
 | mission-dsl | dsl, decompil, mission language | src/dsl/* src/apps/socom_mission.cpp docs/design/mission-dsl.md tests/dsl* tools/re/check_dsl* tools/check_mission_play.py |
 | ftb1 | ftb1, fireteam bravo 1 | docs/re/ftb1* tools/re/check_ftb1* |
-| first-missions | missions of the first game, objectives and tasks of the first disc | docs/re/missions-ftb1.md |
+| first-missions | missions of the first game, objectives and tasks of the first disc, how its scripts differ | docs/re/missions-ftb1.md |
 | unused-data | unused data, cut content | docs/re/unused.md tools/re/check_unused* tools/test_unused.py |
 | tooling | gate, harness, hook, claim | tools/check.py tools/claim.py tools/annotate.sh .github/* tools/test_claim.py tools/screenshots.py tools/menu.sh tools/play.sh tools/view.sh tools/harness/psp.py tools/harness/wsclient.py tools/harness/test_* tools/harness/smoke.py tools/harness/bootstrap.sh tools/harness/pin.env tools/harness/patches/* .githooks/* .claude/settings.json .gitignore .clang-format |
