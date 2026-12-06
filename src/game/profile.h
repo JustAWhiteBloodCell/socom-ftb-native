@@ -68,7 +68,7 @@ private:
 									  .weapons = std::make_shared<const formats::Weapons190>(),
 									  .sounds = std::make_shared<const formats::SoundListTable>()},
 						  .cast = assets::Cast::First,
-						  .regions = {.routes = true}};
+						  .regions = {.routes = 0x84}};
 };
 
 // What is known of Fireteam Bravo 1 (docs/re/ftb1.md, levels.md, missions-ftb1.md). No disc of it plays yet: the launcher

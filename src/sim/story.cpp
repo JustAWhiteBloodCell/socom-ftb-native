@@ -1323,6 +1323,13 @@ void begin(const Story &story, State &state) {
 			(void)runner.start(state.scripts, task.script, task.variable);
 		}
 	}
+	// And each one's own, for them: whom a script runs for counts the player as 1 and the people after (missions-ftb1.md).
+	for (const Mission::Named &named : story.mission.named) {
+		const auto found = std::ranges::find(state.people, named.name, &Person::name);
+		if (named.script != 0 && found != state.people.end()) {
+			(void)runner.start(state.scripts, named.script, 0, static_cast<std::uint32_t>(found - state.people.begin()) + 2);
+		}
+	}
 	runner.load(state.scripts);
 	state.done = state.lost = state.mateDown = 0;
 	state.failure = Failure::None;

@@ -104,7 +104,7 @@ int main() {
 	check(ftb1->title() == game::Title::Ftb1 && game::profileFor("UCUS-98615") && game::identify("UCUS-98615") == game::Title::Ftb1, "Fireteam Bravo 1 plays");
 	check(game::known("UCUS-98615") == game::Title::Ftb1 && game::known("UCUS-98645") == game::Title::Ftb2 && !game::known("TEST-00001"), "but is known, to be looked at");
 	check(game::playable() == "Fireteam Bravo 2 (UCUS-98645), Fireteam Bravo (UCUS-98615)", "what plays is told as playable");
-	check((*ftb2)->assets().regions.routes && !ftb1->assets().regions.routes, "the second disc's maps have routes, the first's none");
+	check((*ftb2)->assets().regions.routes == 0x84 && ftb1->assets().regions.routes == 0x74, "a map keeps its routes at 84 on the second disc, at 74 on the first");
 	const formats::Readers &first = ftb1->assets().readers;
 	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
 	check(first.mission && first.mission->layout() == "mission-objectives" && first.mission->entry().name == "objective_list.rdr", "its missions are its lists of objectives");

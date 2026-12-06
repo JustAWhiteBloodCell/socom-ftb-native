@@ -296,7 +296,7 @@ std::expected<std::vector<Mission::Named>, Error> parseNamed(std::span<const std
 std::expected<Regions, Error> parseRegions(std::span<const std::byte> entry) { return readRegions(entry, {}); }
 
 std::expected<Regions, Error> readRegions(std::span<const std::byte> entry, RegionsLayout layout) {
-	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoutes = 0x84, kRoute = 0x20, kPoint = 12, kPlaces = 0x20, kPlace = 28;
+	constexpr std::size_t kMaps = 0x48, kMap = 0x20, kRegion = 0x20, kMostMaps = 64, kRoute = 0x20, kPoint = 12, kPlaces = 0x20, kPlace = 28, kRegions = 0x50;
 	constexpr std::uint32_t kMarked = 0x100;
 	if (entry.size() < kMaps) {
 		return std::unexpected(corrupt("regions shorter than their header"));
@@ -322,10 +322,10 @@ std::expected<Regions, Error> readRegions(std::span<const std::byte> entry, Regi
 		}
 		out.maps.push_back(map);
 		const std::size_t list = le32(entry, top + 0x14 + 4 * i);
-		if (!node::fits(entry, list, kRoutes + 8)) {
+		if (!node::fits(entry, list, std::max<std::size_t>(layout.routes, kRegions) + 8)) {
 			return std::unexpected(corrupt("map outside the entry"));
 		}
-		const std::size_t first = le32(entry, list + 0x50), last = le32(entry, list + 0x54);
+		const std::size_t first = le32(entry, list + kRegions), last = le32(entry, list + kRegions + 4);
 		if (first > last || last > entry.size() || (last - first) % kRegion != 0 || (last - first) / kRegion > budget) {
 			return std::unexpected(corrupt("regions"));
 		}
@@ -351,10 +351,7 @@ std::expected<Regions, Error> readRegions(std::span<const std::byte> entry, Regi
 			const auto middle = [](std::uint32_t number) { return (static_cast<float>(number) + 0.5f) * Regions::kCell; };
 			out.places.push_back({text(entry, at + 8), i, {map.low[0] + middle(cell >> 6 & 0x1FFF), y, map.low[2] + middle(cell >> 19)}, (le32(entry, at + 24) & kMarked) != 0});
 		}
-		if (!layout.routes) {
-			continue;
-		}
-		const std::size_t route = le32(entry, list + kRoutes), routesEnd = le32(entry, list + kRoutes + 4);
+		const std::size_t route = le32(entry, list + layout.routes), routesEnd = le32(entry, list + layout.routes + 4);
 		if (route > routesEnd || routesEnd > entry.size() || (routesEnd - route) % kRoute != 0 || (routesEnd - route) / kRoute > routeBudget) {
 			return std::unexpected(corrupt("routes"));
 		}

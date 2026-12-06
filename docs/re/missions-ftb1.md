@@ -97,8 +97,20 @@ gameplay-ai.md's "FTB1 has no routes" looked at 84 of each map, FTB2's place.
 | CHILE_VILLAGE's first two guards (P331's scripts B90 and D2C, the engine's people 4 and 5) each loop one GOTO forever: speed 0.3, flags 20001, so route 0 of map 0, `FCC7FBEC`, 16 points from (2205, 2675) by (2350, 2699), (2334, 2622), (2224, 2688), (2159, 2648) and (2152, 2574) round to (2179, 2675) (map 0's low corner is at about 0, 0) | static |
 | In PPSSPP they walk it, in its order: 22 s of their places every 0.1 s (`ftb1-o39-free.ppst`, the player still) are a median 2.6 and 4.3 from the route's lines, at 19.4 a second, 0.3 of 65 as in FTB2. The first walks from where it stands to the route's fourth point, up to 28 off it on the way; the second strays up to 29 off for 2 s at the turn after it | one run; why the second strays (round something, or round the first) was not looked at |
 
-The engine does not read FTB1's routes (`RegionsLayout` in `src/formats/mission.h` turns them off), so its guards stand: the difference in
-*CHILE_VILLAGE past the start*, below.
+**What starts those scripts.** They are of the kind that does not begin when the mission loads (word 4 of the script, low four
+bits 2, as 6,205 of the 6,815 scripts of the disc's mission files), and no command or file names them. Their name is the
+character's with `_start`: B90's is CRC-32 of `w_patrol1_start` and D2C's of `w_patrol2_start`, the MSNv names of people 4 and 5.
+
+| Finding | Confidence |
+|---|---|
+| Of 2,054 named characters of the disc's 145 mission files (MSNv), 1,687 have a script named `NAME_start`, and each is of that kind; those without are the player (145), the teammate `able2` (84), hostages and a few others. 1,687 of the 6,205 scripts of that kind are someone's `NAME_start` | static, all: a one-off scan, not kept |
+| The game begins them with the mission, each for its character, whom its commands name as "who the script runs for" (0, FFFF): CHILE_VILLAGE's guards walk from the first frame | likely: the guards' GOTO names nobody else, and they walk at once in PPSSPP (one run) |
+| FTB2's characters have none (0 of 287) | static, all |
+
+The engine reads routes at 74 for FTB1 (`RegionsLayout`) and begins each named one's `NAME_start` with the mission, for them
+(`Mission::Named::script`, `sim::begin`): in CHILE_VILLAGE 43 scripts run where 8 did, and people 4 and 5 have route 0 at 19.5 a
+second. They still stand: the engine's FTB2 rule of who is awake (at most 8, by nearness and view, [gameplay-ai.md](gameplay-ai.md))
+keeps them asleep, behind others further off but in the player's view. Whether FTB1 has that rule is O49.
 
 ## Weapons and characters
 
@@ -317,7 +329,7 @@ which print the player and everybody within 450 every 60 steps). Both stop near 
 
 | | PPSSPP | Engine | Confidence |
 |---|---|---|---|
-| The two guards on the slope north of the start (the game's first two enemy objects, the engine's people 4 and 5) | walk: from (2307, 2669) and (2343, 2651) to (2169, 2522) and (2154, 2563) in some 20 s, then stand, 76 and 112 from the player, and later come to about 55 and 70 | stand where the mission puts them, (2165, 2655) and (2185, 2665), 200 away, their backs to the start, for the 43 s | likely, one run each. They walk route 0 of their map, which the engine does not read (*Routes*) |
+| The two guards on the slope north of the start (the game's first two enemy objects, the engine's people 4 and 5) | walk: from (2307, 2669) and (2343, 2651) to (2169, 2522) and (2154, 2563) in some 20 s, then stand, 76 and 112 from the player, and later come to about 55 and 70 | stand where the mission puts them, (2165, 2655) and (2185, 2665), 200 away, their backs to the start, for the 43 s | likely, one run each. They walk route 0 of their map; the engine gives it to them, but keeps them asleep (*Routes*, O49) |
 | What they then do | the second shoots the player twice in 0.1 s, from about 70 (*Fireteam Bravo 1: what a hit does* in [weapons.md](weapons.md)) | nothing: they never see the player there | one run |
 | With the player put before them, 30 to 40 off (`--at`) | not tried | they notice within 1 s and kill the player within 10 s; the player's first second loses 0.21 of health, where the game's two hits took 0.15 | one run; how much a hit takes is O47 |
 

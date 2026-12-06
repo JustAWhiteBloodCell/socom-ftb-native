@@ -262,7 +262,7 @@ void testNamed() {
 	if (!read) {
 		return;
 	}
-	check(read->size() == 2 && (*read)[0].name == formats::nameHash("one") && (*read)[0].type == 70 && (*read)[0].place == "there" && (*read)[0].way == 3 && (*read)[0].side == 0x80100006, "a named character");
+	check(read->size() == 2 && (*read)[0].script == 0 && (*read)[0].name == formats::nameHash("one") && (*read)[0].type == 70 && (*read)[0].place == "there" && (*read)[0].way == 3 && (*read)[0].side == 0x80100006, "a named character");
 	check((*read)[1].name == formats::nameHash("a_name_that_is_32_letters_longXX") && (*read)[1].place.empty() && (*read)[1].position == std::array<float, 3>{4, 0, -5} && (*read)[1].side == 0x40000000, "another");
 	hostile(good, [](const Bytes &bytes) { return formats::parseNamed(bytes).has_value(); }, "named characters", good.size());
 	const auto refused = [&](std::size_t at, std::uint32_t value, const std::string &what) {
@@ -338,13 +338,15 @@ void testRegions() {
 		put(bad, at, value);
 		check(!formats::parseRegions(bad), what);
 	};
-	// Fireteam Bravo 1's layout reads no routes, so what lies where they would is not refused.
+	// Fireteam Bravo 1's layout has its routes 10 earlier in a map: the same route moved there is read, and what is at 84 is not.
 	Bytes older = good;
-	put(older, 0x3A4, 0x3C9);
-	const auto withoutRoutes = formats::readRegions(older, {.routes = false});
-	check(!formats::parseRegions(older) && withoutRoutes && withoutRoutes->routes.empty() && withoutRoutes->regions.size() == 3 && withoutRoutes->places.size() == 1,
-		  "a layout without routes");
-	hostile(good, [](const Bytes &bytes) { return formats::readRegions(bytes, {.routes = false}).has_value(); }, "regions without routes", 0x3E8);
+	put(older, 0x1B4, 0x390);
+	put(older, 0x1B8, 0x3B0);
+	put(older, 0x1C4, 0x3C9);
+	put(older, 0x1C8, 0);
+	const auto first = formats::readRegions(older, {.routes = 0x74});
+	check(!formats::parseRegions(older) && first && first->routes == read->routes && first->regions.size() == 3 && first->places.size() == 1, "routes at 74 of a map");
+	hostile(older, [](const Bytes &bytes) { return formats::readRegions(bytes, {.routes = 0x74}).has_value(); }, "regions with routes at 74", 0x3E8);
 	refused(0, 0x3F0, "maps outside");
 	refused(0x28, 0x4C, "boxes elsewhere");
 	refused(0x2C, 0x8C, "half a box");

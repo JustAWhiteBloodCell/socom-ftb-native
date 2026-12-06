@@ -1268,6 +1268,31 @@ void testCounts() {
 	check(counts() == Words{1, 1, 1, 2, 2, 1, 2, 1, 1, 0, 1, 0} && sim::load(sim::save(state, {}), {}) == state, "and killed again");
 }
 
+// Fireteam Bravo 1's: each named one's own script begins with the mission, for them (missions-ftb1.md, "Routes").
+void testOwnScripts() {
+	constexpr std::uint32_t kAlong = 0x20000;
+	sim::Story story = plot();
+	story.regions.routes = {{1, 0, {{0, 0}, {50, 0}}}, {2, 0, {{0, 0}, {0, 50}}}};
+	Script own = story.program.scripts[0];
+	own.name = formats::nameHash("guard_start");
+	own.starts = false;
+	// GOTO for whom it runs for, along the second route of map 0.
+	own.blocks = {{10, true, made(Op::GoTo, Words{0, 0xFFFF0000, 0xFFFFFFFF, bits(0.3f), kAlong | 1u << 24})}};
+	story.program.scripts = {own};
+	const auto begun = [&](std::uint32_t script) {
+		story.mission.named = {{formats::nameHash("other"), 0, {}, {}, 0, 0, 0}, {formats::nameHash("guard"), 0, {}, {}, 0, 0, script}};
+		sim::State state;
+		state.people = {someone("other"), someone("guard")};
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		sim::step(story, state, skipped);
+		return state;
+	};
+	const sim::State state = begun(formats::nameHash("guard_start"));
+	check(state.people[1].mind.route == 1 && std::abs(state.people[1].mind.bidSpeed - 0.3f * 65) < 1e-3f && state.people[0].mind.route != 1, "it runs, for them: they take the route");
+	check(begun(0).people[1].mind.route != 1, "who has none does nothing");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -1468,6 +1493,7 @@ int main() {
 	testMacros();
 	testCounts();
 	testGoTo();
+	testOwnScripts();
 	testTold();
 	testObjectives();
 	testEarned();
