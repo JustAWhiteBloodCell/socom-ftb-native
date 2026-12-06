@@ -624,8 +624,29 @@ void testScenes() {
 	check(!apps::sceneCamera(story, state) && !apps::scenePose(asset, story, state, apps::kScenePlayer), "no such track");
 }
 
+void testPeople() {
+	// A helmet, then two people moved by bones, then one with a skeleton whose lists have no bones.
+	assets::Asset asset;
+	asset.pieces.resize(4);
+	formats::DrawList weighted;
+	weighted.bones = {0, 1};
+	for (const std::size_t i : {1u, 2u, 3u}) {
+		asset.pieces[i].skeleton = formats::Skeleton{};
+		asset.pieces[i].mesh.lists = {formats::DrawList{}};
+	}
+	asset.pieces[1].mesh.lists.push_back(weighted);
+	asset.pieces[2].mesh.lists = {weighted};
+	check(apps::firstOfPeople(asset) == 1, "people: the first of them");
+	asset.pieces[2].mesh.lists = {formats::DrawList{}};
+	check(!apps::firstOfPeople(asset), "people: one is not a library of them");
+	asset.pieces[0].mesh.lists = {weighted};
+	check(!apps::firstOfPeople(asset), "people: bones without a skeleton");
+	check(!apps::firstOfPeople(assets::Asset{}), "people: none");
+}
+
 int main() {
 	testScenes();
+	testPeople();
 	testWorn();
 	testOver();
 	testOffer();

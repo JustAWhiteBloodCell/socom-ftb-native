@@ -13,6 +13,7 @@
 #include "formats/names.h"
 #include "game/open.h"
 #include "overrides/open.h"
+#include "character.h"
 #include "drawable.h"
 #include "platform/window.h"
 
@@ -285,10 +286,18 @@ int main(int argc, char **argv) {
 		}
 	}
 	assets::Asset asset;
+	bool whole = false;  // all meshes of a library of people were asked for, not only its first person
 	const auto loadAsset = [&]() -> std::expected<void, std::string> {
 		auto loaded = library.load(file, entries[entry].index, mesh, atStart);
 		if (!loaded) {
 			return std::unexpected(loaded.error().message);
+		}
+		if (const auto first = mesh || whole ? std::nullopt : apps::firstOfPeople(*loaded)) {
+			mesh = *first;
+			loaded = library.load(file, entries[entry].index, mesh, atStart);
+			if (!loaded) {
+				return std::unexpected(loaded.error().message);
+			}
 		}
 		asset = std::move(*loaded);
 		std::printf("%s, entry %zu of %zu, %s %s", file.c_str(), entry + 1, entries.size(), entries[entry].type.c_str(), entries[entry].name.c_str());
@@ -470,15 +479,17 @@ int main(int argc, char **argv) {
 				case SDLK_P:
 					entry = (entry + (event.key.key == SDLK_N ? 1 : entries.size() - 1)) % entries.size();
 					mesh.reset();
+					whole = false;
 					reload = true;
 					break;
 				case SDLK_K:
 				case SDLK_L:
-					// Before the first mesh, and after the last, come all of them.
+					// Before the first mesh, and after the last, come all of them; a library of people starts on its first.
 					if (asset.meshes != 0) {
 						const std::size_t count = asset.meshes + 1, now = mesh ? *mesh + 1 : 0;
 						const std::size_t next = (now + (event.key.key == SDLK_L ? 1 : count - 1)) % count;
 						mesh = next == 0 ? std::nullopt : std::optional(next - 1);
+						whole = next == 0;
 						reload = true;
 					}
 					break;

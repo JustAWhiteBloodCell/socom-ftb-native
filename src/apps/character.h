@@ -80,4 +80,8 @@ private:
 	std::optional<std::pair<std::size_t, sim::Vector>> barrel_;  // of which piece, and where on it
 };
 
+// A library of people has each of them whole in a mesh moved by bones, on both discs, so that all its meshes at once are
+// people standing in each other. Which piece is the first of them, if there are two or more; nothing if not.
+[[nodiscard]] std::optional<std::size_t> firstOfPeople(const assets::Asset &asset);
+
 }  // namespace socom::apps

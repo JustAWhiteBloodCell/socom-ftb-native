@@ -265,4 +265,17 @@ Character::Posed Character::after(const sim::Player &player, std::uint32_t numbe
 	return standing(asset_, std::move(bones), player, std::move(carried));
 }
 
+std::optional<std::size_t> firstOfPeople(const assets::Asset &asset) {
+	std::optional<std::size_t> first;
+	std::size_t count = 0;
+	for (std::size_t i = 0; i < asset.pieces.size(); ++i) {
+		const auto &lists = asset.pieces[i].mesh.lists;
+		if (asset.pieces[i].skeleton && std::ranges::any_of(lists, [](const auto &list) { return !list.bones.empty(); })) {
+			first = first ? first : std::optional(i);
+			++count;
+		}
+	}
+	return count >= 2 ? first : std::nullopt;
+}
+
 }  // namespace socom::apps

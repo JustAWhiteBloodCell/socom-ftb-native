@@ -315,7 +315,7 @@ add_executable(socom_view src/apps/socom_view.cpp)
 target_link_libraries(socom_view PRIVATE socom_platform)
 
 add_executable(socom_assets_view src/apps/socom_assets_view.cpp)
-target_link_libraries(socom_assets_view PRIVATE socom_game socom_overrides socom_platform)
+target_link_libraries(socom_assets_view PRIVATE socom_game socom_overrides socom_platform socom_play_parts)
 
 add_executable(socom_ui_play src/apps/socom_ui_play.cpp)
 target_link_libraries(socom_ui_play PRIVATE socom_hud socom_menu_parts ZLIB::ZLIB)
