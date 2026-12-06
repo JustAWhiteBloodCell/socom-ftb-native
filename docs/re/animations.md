@@ -1,6 +1,7 @@
 # BONE entries: animation clips
 
-FTB2 only. Evidence: `tools/re/check_animations.py` on all 4 entries (466 clips, 8,343 tracks), no exceptions; live,
+Both discs. Evidence: `tools/re/check_animations.py` on all 4 entries of each (466 clips; 8,343 tracks in FTB2, 8,440 in
+FTB1), no exceptions; live,
 `tools/harness/watch_animation.py` on two frames of one mission, `tools/harness/watch_walk.py`, 39 of 39 claims, and
 `tools/harness/watch_changes.py`, 35 of 35. Little-endian.
 
@@ -150,3 +151,22 @@ Eighth mission, three people, the list of the clips (200 of an object) and the p
 | Enemies with whom the player is within reach play 223 too, time and again (tasks of kind 13) | one-off |
 
 In the engine so: the player is put where the one stabbed is and faces as they do, when it takes effect; a blow takes effect at once, and the one struck flies, lies for 0.36 s and gets up for 1.8, backwards turning 2 a second (ours) in the air, or ahead. The player can do nothing else for 3.4 and 1.7 s. Each of these clips goes on from the last. How enemies strike is in [gameplay-ai.md](gameplay-ai.md).
+
+## Fireteam Bravo 1's clips
+
+Static: every clip of the four BONE entries of both discs, read with the checker's helpers and matched by the hash of
+the name at 24 (a script, not kept). The people's clips are in `AUX_GZAN.ZDB`'s first entry on both discs.
+
+| Finding | Confidence |
+|---|---|
+| FTB1's people's entry has 246 clips and FTB2's 239; 230 names are in both | confirmed, static |
+| FTB1 numbers its clips as FTB2 does, without FTB2's own: FTB2's 2, 141, 208, 209, 210, 323, 324, 409 and 410 are not in FTB1. An FTB2 number less the count of these below it is FTB1's number of the same name: 1 for 3 to 140, 2 to 207, 5 to 322, 9 to 408, 14 above | confirmed, static, every shared name |
+| So FTB2's numbers name other clips on FTB1: FTB2's standing still 5 is FTB1's 4, walking 12 is 11, crouching still 9 is 8, the blow 223 is 218, the stab 222 is 217, the one stabbed 266 is 261, the falls 367 to 399 are 353 to 385 | confirmed, static |
+| Of the numbers the engine plays, FTB1 has no clip of the name of 323 (getting up after a stab) or 410 (helping a teammate up) | confirmed, static |
+| A clip of the same name is the same motion: same frames and length in nearly all; of those the engine plays, 371 (13 frames against 11) and 266 (30 frames, 3.0 s against 27, 3.5 s) differ | likely: names match, tracks not compared |
+
+FTB1's crouched-still eye settles at one of three heights by how long the walk before it was
+([gameplay-camera.md](gameplay-camera.md)). FTB1 keeps no live clip slots where FTB2 has them: over all of RAM, no word
+that points at a clip changed between stops of different heights, and no halfword below 1024 told the three apart
+(one-off, six stops). Which clip it is, is not found.
+
