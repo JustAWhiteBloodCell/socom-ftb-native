@@ -52,13 +52,18 @@ asleep, played 320 (one-off, 3 near and 7 far). That they walk by 309 to 312 was
 320 is also civilians' clip for action 8076f318, for which SEAL and GUARD play 8 or 9, crouching still (static). Everyone asleep
 who has not been awake yet crouches so: in four states near the start of missions (`.harness` states of other watchers),
 all 120 asleep enemies and friends that were not mid-way played 8, five more GUARD's 72 (getting down), and all 16 asleep civilians 320
-(likely: live, by the word at 200, a scratch run not kept). Woken, civilians rose by 319, their clip of getting down played back, or 316, then stood by 315; asleep again later,
+(likely: live, by the word at 200, a scratch run not kept). Woken, civilians rose by 319, their clip of getting down played back, or 316, then stood by 315. Watched again
+(VILLAGE_SP1, a state at the houses, the player put 30 from one asleep civilian and the clips read every 50 ms for 4 s, two
+runs): those woken got up by their kind's clip of getting down played backwards, its time going down from the end at speed
+-1 (the words at 0C and 18 of the entry at 200), in 0.55 to 0.65 s, then stood: civilians 319 then 315 (3 of 3), GUARD 72 then
+220 and 7 with the weapon up (1). 316, action 43b9fe3c (SEAL's 6), was played once, by a civilian 485 away whom no one was
+near, and why is not known (likely for the clip played backwards, one-off for 316). Asleep again later,
 some kept 315 and 316, and some enemies 7, standing with the weapon up: who has been awake keeps what they last played (likely,
 two states of VILLAGE_SP1).
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
 once awake as the simulation has them (`apps::poseShown`). Whether they have been is kept in the saved state (`sim::Person::woke`, set by
-`sim::noteAwake` after each step), so a save loaded mid-mission shows them as before.
+`sim::noteAwake` after each step), so a save loaded mid-mission shows them as before. Getting up from that crouch is a blend of 0.65 s in the engine, not yet the kind's clip played backwards.
 
 In the engine the clips are named by the SEAL kind's ([animations.md](animations.md)), and `apps::ofKind` gives each other kind,
 by the character's name at 2EC or 280, what it plays for the same action: for a clip, the first action, by number, that the kind
