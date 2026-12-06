@@ -161,7 +161,8 @@ In order:
    that names that format.
 
 `game::Ftb1` exists with what is known: `Mesh180`, its command table (from 54 on numbered otherwise, 4E its own,
-WAIT_UNTIL of one word), and a level reader that refuses by name until the nodes' reader is written. No mission file
+WAIT_UNTIL of one word), and `LevelNodes`, which reads a world's tree of nodes alone (`parseLevelNodes`, sharing the
+walk of nodes with `parseLevel`). No mission file
 layout yet: its missions are `PNNN.ZDB` with five beside each, which a list of names does not say. Its ID is not in
 `kReleases`, so no program opens its disc with it; tools and tests ask for it by title.
 

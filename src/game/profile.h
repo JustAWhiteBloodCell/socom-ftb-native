@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "assets/game.h"
+#include "formats/level_nodes.h"
 #include "formats/level_regions.h"
 #include "formats/mesh_140.h"
 #include "formats/mesh_180.h"
@@ -37,8 +38,8 @@ private:
 									  .commands = std::make_shared<const formats::CommandWords>(formats::ftb2Words())}};
 };
 
-// What is known of Fireteam Bravo 1 (docs/re/ftb1.md, missions-ftb1.md). No disc of it plays yet: the launcher refuses
-// its ID, and only tools and tests ask for this by title. What it cannot read yet is an error that names it.
+// What is known of Fireteam Bravo 1 (docs/re/ftb1.md, levels.md, missions-ftb1.md). No disc of it plays yet: the launcher
+// refuses its ID, and only tools and tests ask for this by title.
 class Ftb1 final : public Profile {
 public:
 	Ftb1();

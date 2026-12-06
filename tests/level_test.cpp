@@ -7,6 +7,7 @@
 
 #include "formats/actions.h"
 #include "formats/level.h"
+#include "formats/level_nodes.h"
 #include "formats/level_regions.h"
 #include "formats/names.h"
 
@@ -433,12 +434,52 @@ void testRejects() {
 	check(!cut && cut.error().message.contains("outside its place"), "one byte of a region short");
 }
 
+// A world of nodes alone, as Fireteam Bravo 1's: the same nodes as parseLevel finds, and nothing of regions, even where
+// the region count is nonsense, as FTB1's word is.
+void testNodes() {
+	const Bytes entry = makeEntry();
+	const auto parts = makeParts();
+	const auto full = parseLevel(entry, parts);
+	const LevelNodes nodes;
+	const LevelReader &reader = nodes;
+	const auto level = reader.read(entry, parts, {}, {});
+	check(reader.layout() == "level-nodes" && level && *level, level ? "nodes: no world" : "nodes: " + level.error().message);
+	if (!level || !*level || !full || !*full) {
+		return;
+	}
+	check((*level)->part == (*full)->part && (*level)->regions == 0 && (*level)->order.empty() && (*level)->meshes.empty() && (*level)->placements.empty() &&
+			  (*level)->far == 0,
+		  "nothing of regions");
+	check((*level)->objects.size() == (*full)->objects.size() && (*level)->earlyObjects.size() == (*full)->earlyObjects.size() && (*level)->places == (*full)->places &&
+			  (*level)->hidden == (*full)->hidden && !(*level)->objects.empty(),
+		  "the same nodes as with regions");
+
+	Bytes nonsense = entry;
+	const auto world = findWorld(nonsense, parts[(*full)->part]);
+	check(world.has_value(), "the fixture's world");
+	if (world) {
+		for (std::size_t k = 0; k < 4; ++k) {
+			nonsense[*world + 0x158 + k] = std::byte{0x08};
+		}
+		const auto refused = parseLevel(nonsense, parts);
+		const auto read = reader.read(nonsense, parts, {}, {});
+		check(!refused && read && *read && (*read)->objects.size() == (*full)->objects.size(), "a region count that is nonsense: refused with regions, read without");
+	}
+	const auto hidden = reader.read(entry, parts, {0x111}, {});
+	const auto alsoHidden = parseLevel(entry, parts, {0x111});
+	check(hidden && *hidden && alsoHidden && *alsoHidden && (*hidden)->hidden == (*alsoHidden)->hidden && (*hidden)->objects.size() == (*alsoHidden)->objects.size(),
+		  "hiding as with regions");
+	const auto none = reader.read({}, {}, {}, {});
+	check(none && !*none, "no world, no level");
+}
+
 void testDamage() {
 	std::mt19937 random(5);
 	const Bytes good = makeEntry();
 	const auto parts = makeParts();
 	for (std::size_t size = 0; size < good.size(); ++size) {
 		(void)parseLevel(std::span(good).first(size), parts);
+		(void)parseLevelNodes(std::span(good).first(size), parts);
 	}
 	for (int n = 0; n < 60000; ++n) {
 		Bytes bytes = good;
@@ -450,6 +491,11 @@ void testDamage() {
 				check(p.mesh >= 0x20 && p.mesh <= 0x50, "a mesh of the part");
 			}
 		}
+		if (const auto level = parseLevelNodes(bytes, parts); level && *level) {
+			for (const Placement &p : (*level)->objects) {
+				check(p.mesh >= 0x20 && p.mesh <= 0x50, "a node's mesh of the part");
+			}
+		}
 	}
 }
 
@@ -457,6 +503,7 @@ void testDamage() {
 
 int main() {
 	testLevel();
+	testNodes();
 	testGrandchildren();
 	testNested();
 	testEarly();

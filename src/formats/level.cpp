@@ -264,52 +264,85 @@ std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Par
 	return world;
 }
 
-std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
-													   const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) {
-	std::optional<Level> level;
+namespace {
+
+// The world of an entry and its part, and the meshes of that part, which nodes and regions may name. Nothing if no part has one.
+struct World {
+	std::size_t offset = 0, part = 0;
+	std::set<std::size_t> known;
+};
+
+std::expected<std::optional<World>, Error> worldOf(std::span<const std::byte> entry, const std::vector<Part> &parts) {
+	std::optional<World> out;
 	for (std::size_t p = 0; p < parts.size(); ++p) {
 		const auto world = findWorld(entry, parts[p]);
 		if (!world) {
 			continue;
 		}
-		if (level) {
+		if (out) {
 			return std::unexpected(corrupt("two worlds"));
 		}
-		level.emplace();
-		level->part = p;
 		if (!fits(entry, *world, kTable)) {
 			return std::unexpected(corrupt("world outside the entry"));
 		}
-		level->regions = le32(entry, *world + 0x158);
-		if (level->regions > kMaxRegions || !fits(entry, *world + kTable, 4 * level->regions)) {
-			return std::unexpected(corrupt("region count"));
-		}
-		std::set<std::size_t> known;
+		out = World{*world, p, {}};
 		for (const ObjectRange &range : parts[p].meshes) {
-			known.insert(range.offset);
+			out->known.insert(range.offset);
 		}
-		// A region ends by the start of the next one, which also keeps hostile ones from sharing their bytes.
-		std::vector<std::size_t> starts;
-		for (std::size_t i = 0; i < level->regions; ++i) {
-			const std::size_t start = *world + le32(entry, *world + kTable + 4 * i);
-			if (start % kAlign != 0 || start >= entry.size() || (!starts.empty() && start <= starts.back())) {
-				return std::unexpected(corrupt("region order"));
-			}
-			starts.push_back(start);
+	}
+	return out;
+}
+
+}  // namespace
+
+std::expected<std::optional<Level>, Error> parseLevelNodes(std::span<const std::byte> entry, const std::vector<Part> &parts, const std::set<std::uint32_t> &hide,
+															const std::set<std::uint32_t> &apart) {
+	const auto world = worldOf(entry, parts);
+	if (!world || !*world) {
+		return world ? std::expected<std::optional<Level>, Error>(std::nullopt) : std::unexpected(world.error());
+	}
+	std::optional<Level> level{Level{}};
+	level->part = (*world)->part;
+	if (auto done = readNodes(entry, (*world)->offset, (*world)->known, hide, apart, *level); !done) {
+		return std::unexpected(done.error());
+	}
+	return level;
+}
+
+std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte> entry, const std::vector<Part> &parts,
+													   const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart) {
+	const auto found = worldOf(entry, parts);
+	if (!found || !*found) {
+		return found ? std::expected<std::optional<Level>, Error>(std::nullopt) : std::unexpected(found.error());
+	}
+	const World &world = **found;
+	std::optional<Level> level{Level{}};
+	level->part = world.part;
+	level->regions = le32(entry, world.offset + 0x158);
+	if (level->regions > kMaxRegions || !fits(entry, world.offset + kTable, 4 * level->regions)) {
+		return std::unexpected(corrupt("region count"));
+	}
+	// A region ends by the start of the next one, which also keeps hostile ones from sharing their bytes.
+	std::vector<std::size_t> starts;
+	for (std::size_t i = 0; i < level->regions; ++i) {
+		const std::size_t start = world.offset + le32(entry, world.offset + kTable + 4 * i);
+		if (start % kAlign != 0 || start >= entry.size() || (!starts.empty() && start <= starts.back())) {
+			return std::unexpected(corrupt("region order"));
 		}
-		starts.push_back(entry.size());
-		for (std::size_t i = 0; i + 1 < starts.size(); ++i) {
-			if (auto done = readRegion(entry, starts[i], starts[i + 1], known, *level); !done) {
-				return std::unexpected(done.error());
-			}
-			// The regions with the flag come first.
-			if ((le32(entry, starts[i]) & 4) != 0) {
-				level->far = level->order.size();
-			}
-		}
-		if (auto done = readNodes(entry, *world, known, hide, apart, *level); !done) {
+		starts.push_back(start);
+	}
+	starts.push_back(entry.size());
+	for (std::size_t i = 0; i + 1 < starts.size(); ++i) {
+		if (auto done = readRegion(entry, starts[i], starts[i + 1], world.known, *level); !done) {
 			return std::unexpected(done.error());
 		}
+		// The regions with the flag come first.
+		if ((le32(entry, starts[i]) & 4) != 0) {
+			level->far = level->order.size();
+		}
+	}
+	if (auto done = readNodes(entry, world.offset, world.known, hide, apart, *level); !done) {
+		return std::unexpected(done.error());
 	}
 	return level;
 }

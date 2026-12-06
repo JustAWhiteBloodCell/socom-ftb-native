@@ -75,6 +75,11 @@ public:
 	[[nodiscard]] virtual std::string_view layout() const = 0;
 };
 
+// The same for a world of nodes alone, with no regions, as Fireteam Bravo 1's levels are (docs/re/levels.md): its regions,
+// meshes, placements and order are empty, and what it draws is its nodes' meshes.
+[[nodiscard]] std::expected<std::optional<Level>, Error> parseLevelNodes(std::span<const std::byte> entry, const std::vector<Part> &parts,
+																		  const std::set<std::uint32_t> &hide = {}, const std::set<std::uint32_t> &apart = {});
+
 // Where a part's world is: the only child of its last second-table object, if it has the part's hash.
 [[nodiscard]] std::optional<std::size_t> findWorld(std::span<const std::byte> entry, const Part &part);
 

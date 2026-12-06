@@ -45,7 +45,7 @@ int main() {
 	const formats::Readers &first = ftb1->assets().readers;
 	check(first.mesh && first.mesh->layout() == "mesh-180" && first.level && first.level->layout() == "level-nodes", "its meshes and levels");
 	const auto level = first.level->read({}, {}, {}, {});
-	check(!level && level.error().code == game::ErrorCode::Unsupported && level.error().message.contains("not read yet"), "its levels are refused by name");
+	check(level && !*level, "its levels are of nodes alone: an entry with no world has none");
 	check(first.commands && first.commands->shared(0x5B) == 0x63 && first.commands->shared(0x12) == 0x12 && first.commands->shared(0xA0) == 0xA9 &&
 			  first.commands->shared(0x4E) != 0x4E && first.commands->shared(0x53) == 0x53 && first.commands->waitUntilWords() == 1,
 		  "its commands: VALVE is 5B, 4E its own, WAIT_UNTIL of one word");
