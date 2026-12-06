@@ -1295,7 +1295,7 @@ void testOwnScripts() {
 		state.people = {someone("other"), someone("guard")};
 		sim::begin(story, state);
 		sim::Skipped skipped;
-		sim::step(story, state, skipped);
+		sim::step(story, kRules, state, skipped);
 		return state;
 	};
 	const sim::State state = begun(formats::nameHash("guard_start"));
