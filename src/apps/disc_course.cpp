@@ -276,7 +276,7 @@ void arrive(const sim::Ground &ground, const std::vector<formats::Regions::Route
 // One course at a time.
 class Walk {
 public:
-	Walk(const sim::Story &story, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) : story_(story), ground_(ground), state_(state), skipped_(skipped) {}
+	Walk(const sim::Story &story, const sim::Rules &rules, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) : story_(story), rules_(rules), ground_(ground), state_(state), skipped_(skipped) {}
 
 	// Whether it could be done at all.
 	bool take(const Step &step) {
@@ -370,7 +370,7 @@ public:
 	void wait(int steps) {
 		for (int i = 0; i < steps; ++i) {
 			sim::skipScene(story_, state_);
-			sim::step(story_, state_, skipped_, &ground_);
+			sim::step(story_, rules_, state_, skipped_, &ground_);
 			arrive(ground_, story_.regions.routes, state_);
 		}
 	}
@@ -452,6 +452,7 @@ private:
 	}
 
 	const sim::Story &story_;
+	const sim::Rules &rules_;
 	const sim::Ground &ground_;
 	sim::State &state_;
 	sim::Skipped &skipped_;
@@ -475,13 +476,13 @@ const Course *courseOf(std::string_view file) {
 
 bool hasCourse(std::string_view file) { return courseOf(file) != nullptr; }
 
-int takeCourse(std::string_view file, const sim::Story &story, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) {
+int takeCourse(std::string_view file, const sim::Story &story, const sim::Rules &rules, const sim::Ground &ground, sim::State &state, sim::Skipped &skipped) {
 	constexpr int kSecond = 60;
 	const Course *course = courseOf(file);
 	if (course == nullptr) {
 		return 0;
 	}
-	Walk walk(story, ground, state, skipped);
+	Walk walk(story, rules, ground, state, skipped);
 	int bad = 0;
 	std::string before = walk.standings();
 	for (std::size_t i = 0; i < course->steps.size(); ++i) {
@@ -518,12 +519,12 @@ int takeCourse(std::string_view file, const sim::Story &story, const sim::Ground
 	return bad;
 }
 
-int takeDynamic(const sim::Story &story, const sim::Ground &ground, sim::State &state) {
+int takeDynamic(const sim::Story &story, const sim::Rules &rules, const sim::Ground &ground, sim::State &state) {
 	constexpr int kSecond = 60, kWait = 40;
 	sim::Skipped skipped;
 	// Who is of which group is known then.
 	sim::begin(story, state);
-	Walk walk(story, ground, state, skipped);
+	Walk walk(story, rules, ground, state, skipped);
 	walk.wait(2 * kSecond);
 	const auto wayOut = static_cast<std::size_t>(std::ranges::find_if(story.mission.objectives, &formats::Mission::Objective::last) - story.mission.objectives.begin());
 	const std::string before = walk.standings();

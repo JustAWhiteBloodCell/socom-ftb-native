@@ -434,7 +434,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto aimed = state.player.binoculars || sim::zoomed(state.player) ? sim::aimedAt(ground, state.player, 5000) : std::nullopt;
 		const auto range = aimed ? std::optional(std::hypot(aimed->at[0] - state.player.position[0], aimed->at[1] - state.player.position[1], aimed->at[2] - state.player.position[2])) : std::nullopt;
-		const sim::Offer offer = sim::offered(ground, story, state);
+		const sim::Offer offer = sim::offered(ground, *rules, story, state);
 		const bool photo = state.player.binoculars && offer.act == sim::Act::Photo;
 		const auto on = sim::aimedAtWhom(ground, *rules, arsenal, state);
 		const bool ours = !on || mate == state.people.begin() + *on;
@@ -632,7 +632,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::hide(hiding, ways, state, sim::rules::kStep);
 		}
 		lit.clear();
-		sim::step(story, state, skipped, &ground, &asked, &lit);
+		sim::step(story, *rules, state, skipped, &ground, &asked, &lit);
 		if (passed) {
 			state.player = kept;
 		}

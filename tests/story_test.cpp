@@ -23,6 +23,9 @@ using Code = std::vector<Command>;
 
 namespace {
 
+// Fireteam Bravo 2's, as the stories here are tested with.
+const sim::Rules kRules = sim::rules::all();
+
 int failures = 0;
 
 void check(bool ok, const std::string &what) {
@@ -101,7 +104,7 @@ void testCharacters() {
 		change(state);
 		sim::begin(story, state);
 		sim::Skipped skipped;
-		sim::step(story, state, skipped, ground);
+		sim::step(story, kRules, state, skipped, ground);
 		return state;
 	};
 	constexpr std::uint32_t kFriendBit = sim::kFriend;
@@ -206,7 +209,7 @@ void testCharacters() {
 		for (int k = 0; k < times; ++k) {
 			sim::use(door, state, 0);
 			for (int i = 0; i < steps; ++i) {
-				sim::step(door, state, skipped);
+				sim::step(door, kRules, state, skipped);
 			}
 		}
 		return sim::turns(door, state);
@@ -285,7 +288,7 @@ void testTold() {
 		sim::State state;
 		sim::begin(story, state);
 		sim::Skipped skipped;
-		sim::step(story, state, skipped);
+		sim::step(story, kRules, state, skipped);
 		Words texts;
 		for (const sim::Told &each : state.told) {
 			texts.push_back(each.text);
@@ -302,7 +305,7 @@ void testTold() {
 		sim::State state;
 		sim::begin(with, state);
 		sim::Skipped skipped;
-		sim::step(with, state, skipped);
+		sim::step(with, kRules, state, skipped);
 		check(state.told == std::vector<sim::Told>{{one, {80, 180, 0, 0}, 5, false}}, "with numbers in it");
 		check(sim::load(sim::save(state, {}), {}) == state, "which are saved");
 	}
@@ -319,7 +322,7 @@ void testTold() {
 		sim::State state;
 		sim::begin(with, state);
 		sim::Skipped skipped;
-		sim::step(with, state, skipped);
+		sim::step(with, kRules, state, skipped);
 		check(state.told == std::vector<sim::Told>{{one, {}, 2.5f, true}}, "at the top, and how long");
 		for (const std::uint32_t seconds : {bits(-1), bits(1000), 0x7FC00000u}) {
 			top[4] = seconds;
@@ -342,9 +345,9 @@ void testTold() {
 	sim::State state;
 	sim::begin(story, state);
 	sim::Skipped skipped;
-	sim::step(story, state, skipped);
+	sim::step(story, kRules, state, skipped);
 	check(state.told.size() == 1, "told");
-	sim::step(story, state, skipped);
+	sim::step(story, kRules, state, skipped);
 	check(state.told.empty(), "once");
 
 	// The result that scripts set ends a mission soon, and one that fails by an objective has a script say why.
@@ -358,7 +361,7 @@ void testTold() {
 		sim::begin(story, out);
 		Words all;
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, out, skipped);
+			sim::step(story, kRules, out, skipped);
 			for (const sim::Told &each : out.told) {
 				all.push_back(each.text);
 			}
@@ -393,7 +396,7 @@ void testEarning() {
 	sim::Skipped skipped;
 	const auto earned = [&](int steps = 3) {
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 		return sim::earned(state).value_or(0);
 	};
@@ -411,7 +414,7 @@ void testEarning() {
 	sim::State lost = state;
 	lost.people[3].health = 0;
 	for (int i = 0; i < 5; ++i) {
-		sim::step(story, lost, skipped);
+		sim::step(story, kRules, lost, skipped);
 	}
 	check(sim::standing(story, lost, 2) == sim::Standing::Failed && sim::earned(lost) == 120 && sim::influenceEarned(lost) == sim::influenceEarned(state), "nothing for one that fails");
 }
@@ -425,7 +428,7 @@ void testObjectives() {
 	sim::Skipped skipped;
 	const auto go = [&](int steps = 1) {
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 	};
 	const auto stands = [&](std::size_t objective, sim::Standing wanted, const std::string &what) { check(sim::standing(story, state, objective) == wanted, what); };
@@ -492,7 +495,7 @@ void testObjectives() {
 		sim::begin(one, of);
 		then(one, of);
 		for (int i = 0; i < 3; ++i) {
-			sim::step(one, of, skipped);
+			sim::step(one, kRules, of, skipped);
 		}
 		return sim::standing(one, of, 0);
 	};
@@ -525,7 +528,7 @@ void testObjectives() {
 	lost.scripts.set(3002, 1);
 	lost.people[0].health = 0;
 	for (int i = 0; i < 3; ++i) {
-		sim::step(story, lost, skipped);
+		sim::step(story, kRules, lost, skipped);
 	}
 	check(sim::standing(story, lost, 2) == Failed && sim::value(lost, 1002) == 2 && sim::value(lost, 601) == 2, "one who is to be found dies, and the script is told");
 
@@ -538,10 +541,10 @@ void testObjectives() {
 		sim::begin(of, made);
 		return made;
 	};
-	const auto times = [&](const sim::Story &of, sim::State &going, int most) {
+	const auto times = [&](const sim::Story &of, sim::State &going, int most, const sim::Rules &rules = kRules) {
 		std::pair<int, int> out{-1, -1};  // of being told, and of the end
 		for (int i = 1; i <= most; ++i) {
-			sim::step(of, going, skipped);
+			sim::step(of, rules, going, skipped);
 			if (out.first < 0 && sim::failed(going)) {
 				out.first = i;
 			}
@@ -566,6 +569,13 @@ void testObjectives() {
 	(void)times(losing, dead, 1000);
 	dead.people[1].health = 1;
 	check(near(times(losing, dead, 1000), 140, 596), "even with the health back");
+	// docs/open-items.md O43: Fireteam Bravo 1 has no helping up, and its teammate at 0 is killed.
+	sim::Rules killing = kRules;
+	killing.mateWaits = 0;
+	dead = begun(losing);
+	check(times(losing, dead, 60, killing) == std::pair(-1, -1), "a game that kills its teammate: nothing while they live");
+	dead.people[1].health = 0;
+	check(near(times(losing, dead, 600, killing), 1, 457) && dead.failure == sim::Failure::Teammate, "and at once when they are at 0");
 	dead = begun(losing);
 	losing.teammate = 0;
 	dead.people[1].health = 0;
@@ -600,7 +610,7 @@ void testObjectives() {
 	dead = begun(losing);
 	dead.done = 1;
 	dead.player.health = 0;
-	sim::step(losing, dead, skipped);
+	sim::step(losing, kRules, dead, skipped);
 	check(dead.failure == sim::Failure::None, "nor of a mission that is done");
 
 	// Without a way out it is over with the last that is active.
@@ -612,13 +622,13 @@ void testObjectives() {
 	quick.people[0].health = 0;
 	sim::begin(open, quick);
 	for (int i = 0; i < 620; ++i) {
-		sim::step(open, quick, skipped);
+		sim::step(open, kRules, quick, skipped);
 	}
 	check(sim::over(quick), "over without a way out");
 	open.mission.objectives.clear();
 	sim::begin(open, quick);
 	for (int i = 0; i < 700; ++i) {
-		sim::step(open, quick, skipped);
+		sim::step(open, kRules, quick, skipped);
 	}
 	check(!sim::over(quick), "nothing to do is not done");
 	// Saved at any time, it goes on the same.
@@ -630,8 +640,8 @@ void testObjectives() {
 		check(copy.has_value(), "saved on the way");
 		if (copy) {
 			sim::State other = *copy;
-			sim::step(story, other, skipped);
-			sim::step(story, once, skipped);
+			sim::step(story, kRules, other, skipped);
+			sim::step(story, kRules, once, skipped);
 			check(other == once, "and goes on the same");
 		}
 	}
@@ -743,7 +753,7 @@ void testFits() {
 	sim::State state;
 	sim::begin(story, state);
 	sim::Skipped skipped;
-	sim::step(story, state, skipped);
+	sim::step(story, kRules, state, skipped);
 	check(sim::fits(story, state) && state.scripts.threads.size() == 1, "it fits");
 	const auto refused = [&](std::uint32_t script, std::uint32_t block, std::uint32_t at) {
 		sim::State bad = state;
@@ -761,7 +771,7 @@ void testFits() {
 	told.operands = {0, 0xFFFFFFFF, 0x41};
 	story.program.scripts[0].blocks = {{10, true, Code{told} + made(Op::Region, {1}) + set(0, 1)}};
 	sim::begin(story, state);
-	sim::step(story, state, skipped);
+	sim::step(story, kRules, state, skipped);
 	check(sim::value(state, 100) == 1 && skipped == sim::Skipped{{0x5A, 1}}, "what is not known is counted, a text is not");
 }
 
@@ -788,8 +798,8 @@ void testSounds() {
 		sim::begin(story, other);
 		sim::Skipped skipped;
 		std::vector<sim::Sounded> sounded;
-		sim::step(story, state, skipped, nullptr, &sounded);
-		sim::step(story, other, skipped);
+		sim::step(story, kRules, state, skipped, nullptr, &sounded);
+		sim::step(story, kRules, other, skipped);
 		check(state == other, "the same state whether anyone listens or not");
 		check(skipped.empty(), "nothing skipped");
 		words = state.told;
@@ -854,7 +864,7 @@ void testSays() {
 		sim::begin(story, state);
 		Run out;
 		for (; out.steps < 300 && sim::value(state, 103) != 1; ++out.steps) {
-			sim::step(story, state, out.skipped, nullptr, &out.heard);
+			sim::step(story, kRules, state, out.skipped, nullptr, &out.heard);
 			out.told.insert(out.told.end(), state.told.begin(), state.told.end());
 		}
 		return out;
@@ -906,7 +916,7 @@ void testParticles() {
 		sim::begin(story, state);
 		state.called.place = {7, 8, 9};
 		std::vector<sim::Lit> out;
-		sim::step(story, state, skipped, nullptr, nullptr, &out);
+		sim::step(story, kRules, state, skipped, nullptr, nullptr, &out);
 		return out;
 	};
 	check(lit(with(1)) == std::vector<sim::Lit>{{1, 0, 0, {1, 2, 3}}}, "at an object");
@@ -916,7 +926,7 @@ void testParticles() {
 	sim::Skipped skipped;
 	const sim::Story story = with(1);
 	sim::begin(story, state);
-	sim::step(story, state, skipped);
+	sim::step(story, kRules, state, skipped);
 	check(state.scripts.threads.empty(), "and the script goes on all the same");
 }
 
@@ -937,8 +947,8 @@ void testStrikes() {
 		state.random = random;
 		sim::begin(story, state);
 		sim::callStrike(story, state, {100, 20, 200});
-		sim::step(story, state, skipped, &floor);
-		sim::step(story, state, skipped, &floor);
+		sim::step(story, kRules, state, skipped, &floor);
+		sim::step(story, kRules, state, skipped, &floor);
 		return state;
 	};
 	sim::Skipped skipped;
@@ -1031,7 +1041,7 @@ void testScenes() {
 	sim::Skipped skipped;
 	const auto step = [&](sim::State &state, int count = 1) {
 		for (int i = 0; i < count; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 	};
 	sim::State state = begun();
@@ -1094,7 +1104,7 @@ void testPlaced() {
 		sim::begin(story, state);
 		sim::Skipped skipped;
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 		return state;
 	};
@@ -1154,7 +1164,7 @@ void testFades() {
 		sim::begin(story, state);
 		sim::Skipped skipped;
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 		return state;
 	};
@@ -1198,7 +1208,7 @@ void testMacros() {
 		sim::begin(story, state);
 		sim::Skipped skipped;
 		for (int i = 0; i < steps; ++i) {
-			sim::step(story, state, skipped);
+			sim::step(story, kRules, state, skipped);
 		}
 		return state;
 	};
@@ -1238,8 +1248,8 @@ void testCounts() {
 	sim::begin(story, state);
 	sim::Skipped skipped;
 	const auto counts = [&] {
-		sim::step(story, state, skipped);
-		sim::step(story, state, skipped);
+		sim::step(story, kRules, state, skipped);
+		sim::step(story, kRules, state, skipped);
 		Words out;
 		for (std::uint32_t i = 0; i < 12; ++i) {
 			out.push_back(sim::value(state, 500 + i));
@@ -1321,7 +1331,7 @@ void testGoTo() {
 	sim::Skipped skipped;
 	const auto step = [&](sim::State &state, int count = 1) {
 		for (int i = 0; i < count; ++i) {
-			sim::step(story, state, skipped, &floor);
+			sim::step(story, kRules, state, skipped, &floor);
 		}
 	};
 	const auto done = [](const sim::State &state, std::uint32_t variable = 103) { return sim::value(state, variable) == 1; };

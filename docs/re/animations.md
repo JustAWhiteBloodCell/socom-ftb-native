@@ -169,8 +169,9 @@ in `AUX_GZAN.ZDB`'s first entry on both discs.
 
 The engine knows clips by name (`sim::Clip`): the simulation keeps them so in its state, and what shows them asks the
 disc for their numbers (`apps::clipNumbers`), as do the falls the simulation is given (`apps::falls`). A clip the disc
-lacks has the number 0, which plays nothing new, and the simulation is given no fall of it
-([open-items.md](../open-items.md) O43).
+lacks has the number 0, which plays nothing new, and the simulation is given no fall of it. FTB1 needs neither
+clip of helping up: its rules kill a teammate at health 0 and lose the mission at once (`sim::Rules::mateWaits` 0, where FTB2's
+teammate waits 19 s to be helped up), and help is not offered for them (`story_test`, `action_test`).
 
 How it was watched: in CHILE_VILLAGE FTB1 keeps its people as a list of pointers, the player first and the teammate
 second, each with its place at 18 as FTB2's, and its health as a float from 1 at 9C0, worked out from the parts' at 978 to

@@ -286,6 +286,9 @@ struct Rules {
 	float opening;
 	// What hits do through armour, of everybody but the player and of the player (weapons.md).
 	rules::Armour theirArmour, playerArmour;
+	// How long a teammate at health 0 waits to be helped up before the mission is lost; at 0 they are killed at once and cannot
+	// be helped, as in Fireteam Bravo 1 (animations.md).
+	float mateWaits;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -294,7 +297,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

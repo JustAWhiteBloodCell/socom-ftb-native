@@ -53,6 +53,8 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	// not take. The teammate's is taken to be an enemy's (ours).
 	rules.theirArmour = {1, 0.5f, 1, 0.25f};
 	rules.playerArmour = {1, 1, 0.65f, 0.25f};
+	// docs/re/animations.md: there is no helping up; a teammate at health 0 is killed and the mission is lost.
+	rules.mateWaits = 0;
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
 	// its heights over the feet there.
 	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};

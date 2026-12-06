@@ -12,7 +12,7 @@ struct Offer {
 	std::uint32_t which = 0;  // a place in the people, to restrain, heal, strike or stab; else the number of a task; or of what can be used
 	bool operator==(const Offer &) const = default;
 };
-[[nodiscard]] Offer offered(const Ground &ground, const Story &story, const State &state);
+[[nodiscard]] Offer offered(const Ground &ground, const Rules &rules, const Story &story, const State &state);
 
 // What the teammate can be told to plant a satchel at, or to use: the node the crosshair is on, however far, or 0.
 [[nodiscard]] std::uint32_t plantable(const Ground &ground, const Story &story, const State &state);

@@ -86,7 +86,7 @@ bool withHands(const sim::Story &story, const sim::Ground &ground, const sim::Ru
 				for (int i = 0; i < steps; ++i) {
 					sim::step(ground, rules, state, input);
 					sim::act(ground, rules, story, state, input);
-					sim::step(story, state, skipped, &ground);
+					sim::step(story, rules, state, skipped, &ground);
 				}
 			};
 			sim::Input press;
@@ -217,7 +217,7 @@ int main(int argc, char **argv) {
 				sim::State run = first ? sim::start(ground, first->position, first->heading) : sim::State{};
 				run.people = sim::populate(made.mission, made.regions, ground, seed);
 				run.random = seed;
-				otherwise += takeDynamic(made, ground, run);
+				otherwise += takeDynamic(made, *rules, ground, run);
 			}
 			continue;
 		}
@@ -231,7 +231,7 @@ int main(int argc, char **argv) {
 		sim::Skipped skipped;
 		if (course) {
 			std::printf("%s:\n", file.c_str());
-			otherwise += takeCourse(file, story, ground, state, skipped);
+			otherwise += takeCourse(file, story, *rules, ground, state, skipped);
 			// What the page of results would show, in the order of its names; grades as numbers.
 			const apps::Statistics shown = apps::statistics(story, state);
 			std::printf("  results:");
@@ -248,14 +248,14 @@ int main(int argc, char **argv) {
 		if (hands) {
 			for (int i = 0; i < 120; ++i) {
 				sim::skipScene(story, state);
-				sim::step(story, state, skipped, &ground);
+				sim::step(story, *rules, state, skipped, &ground);
 			}
 			std::printf("%s:", file.c_str());
 			handsOn(story, ground, *rules, state);
 			continue;
 		}
 		for (double at = 0; at < seconds; at += static_cast<double>(sim::rules::kStep)) {
-			sim::step(story, state, skipped, &ground);
+			sim::step(story, *rules, state, skipped, &ground);
 		}
 		std::set<std::uint32_t> running;
 		for (const script::Thread &thread : state.scripts.threads) {

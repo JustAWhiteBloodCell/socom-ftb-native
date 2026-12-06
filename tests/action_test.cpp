@@ -90,7 +90,7 @@ struct World {
 			step(ground, rules, state, input);
 			step(ground, rules, kScatter, arsenal, state, input);
 			act(ground, rules, of, state, input);
-			step(of, state, skipped);
+			step(of, rules, state, skipped);
 		}
 	}
 	void tap(int steps = 6) {
@@ -99,7 +99,7 @@ struct World {
 		run(input, steps);
 		run({}, 1);
 	}
-	Offer offer() const { return offered(ground, of, state); }
+	Offer offer() const { return offered(ground, rules, of, state); }
 };
 
 void testRestraining() {
@@ -220,6 +220,9 @@ void testRestraining() {
 	w.state.people[0].group = kNoGroup;
 	check(w.offer().act == Act::None, "nothing while they are whole");
 	w.state.people[0].health = 0;
+	w.rules.mateWaits = 0;
+	check(w.offer().act == Act::None, "nor in a game that kills them at 0 (O43)");
+	w.rules = kRules;
 	w.run({}, 60);
 	check(w.state.mateDown > 0.9f && w.offer() == Offer{Act::Heal, 0}, "down");
 	w.tap();

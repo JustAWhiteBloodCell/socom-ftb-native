@@ -136,7 +136,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	named.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
 	const sim::ClipNumbers numbers = clipNumbers(library.animations()).numbers;
 	for (const sim::Clip which : named) {
-		// What the disc lacks is not known to the simulation, which then does without it (docs/open-items.md O43).
+		// What the disc lacks is not known to the simulation, which then does without it (docs/re/animations.md).
 		const auto clip = numbers[which] != 0 ? library.clipOf(numbers[which]) : std::nullopt;
 		if (!clip) {
 			continue;

@@ -86,7 +86,7 @@ void begin(const Story &story, State &state);
 [[nodiscard]] bool fits(const Story &story, const State &state);
 
 // Goes on by one step: the scripts, and then the objectives. The state must fit. Without a ground it is not known what the player sees.
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground = nullptr, std::vector<Sounded> *sounded = nullptr, std::vector<Lit> *lit = nullptr);
+void step(const Story &story, const Rules &rules, State &state, Skipped &skipped, const Ground *ground = nullptr, std::vector<Sounded> *sounded = nullptr, std::vector<Lit> *lit = nullptr);
 
 enum class Standing : std::uint8_t { Waiting, Active, Done, Failed };
 [[nodiscard]] Standing standing(const Story &story, const State &state, std::size_t objective);

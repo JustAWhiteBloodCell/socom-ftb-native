@@ -322,7 +322,7 @@ bool possible(const Story &story, const State &state, std::size_t task) {
 	return !any || now;
 }
 
-Offer offered(const Ground &ground, const Story &story, const State &state) {
+Offer offered(const Ground &ground, const Rules &r, const Story &story, const State &state) {
 	const Player &player = state.player;
 	if (player.health <= 0 || player.acting != Act::None || !player.grounded) {
 		return {};
@@ -360,7 +360,9 @@ Offer offered(const Ground &ground, const Story &story, const State &state) {
 	best = rules::kHealReach;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		const Seen at = seen(player, state.people[i].position);
-		if (toBeHealed(state.people[i]) && at.away() <= best && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
+		// A game without helping up kills its teammate (Rules::mateWaits).
+		const bool killed = r.mateWaits <= 0 && story.teammate != 0 && state.people[i].name == story.teammate;
+		if (toBeHealed(state.people[i]) && !killed && at.away() <= best && std::abs(at.up) <= rules::kReachUp && std::abs(std::atan2(at.right, at.ahead)) <= rules::kRestrainAngle) {
 			best = at.away();
 			out = {Act::Heal, static_cast<std::uint32_t>(i)};
 		}
@@ -540,7 +542,7 @@ void act(const Ground &ground, const Rules &r, const Story &story, State &state,
 		}
 		return;
 	}
-	const Offer offer = (player.binoculars ? circle : tapped) ? offered(ground, story, state) : Offer{};
+	const Offer offer = (player.binoculars ? circle : tapped) ? offered(ground, r, story, state) : Offer{};
 	// Without one the game only says so.
 	if (offer.act != Act::None && (offer.act != Act::Use || !forSatchel(story.usables[offer.which]) || player.satchel)) {
 		player.acting = offer.act;

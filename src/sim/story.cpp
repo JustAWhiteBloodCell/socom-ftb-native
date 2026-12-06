@@ -1033,7 +1033,7 @@ bool primaryFailed(const Story &story, const State &state) {
 }
 
 // What ends the mission badly. One that has ended well stays so.
-void fail(const Story &story, State &state) {
+void fail(const Story &story, const Rules &rules, State &state) {
 	if (state.done > 0) {
 		return;
 	}
@@ -1051,8 +1051,9 @@ void fail(const Story &story, State &state) {
 	const auto mate = std::ranges::find(state.people, story.teammate, &Person::name);
 	const bool down = story.teammate != 0 && mate != state.people.end() && mate->health <= 0;
 	// It goes on even when a script gives the health back.
-	state.mateDown = down || state.mateDown > 0 ? std::min(state.mateDown + rules::kStep, rules::kMateDown) : 0;
-	if (state.mateDown >= rules::kMateDown) {
+	const bool waiting = down || state.mateDown > 0;
+	state.mateDown = waiting ? std::min(state.mateDown + rules::kStep, rules.mateWaits) : 0;
+	if (waiting && state.mateDown >= rules.mateWaits) {
 		because(Failure::Teammate, rules::kLost);
 	}
 	if (value(state, kResult) == kBad) {
@@ -1508,7 +1509,7 @@ void note(State &state, const script::Runner &runner) {
 	}
 }
 
-void step(const Story &story, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit) {
+void step(const Story &story, const Rules &rules, State &state, Skipped &skipped, const Ground *ground, std::vector<Sounded> *sounded, std::vector<Lit> *lit) {
 	const script::Runner runner(story.program);
 	MissionMachine machine(story, state, skipped, ground, sounded, lit);
 	state.timer.left = std::max(0.0f, state.timer.left - rules::kStep);
@@ -1557,7 +1558,7 @@ void step(const Story &story, State &state, Skipped &skipped, const Ground *grou
 		}
 	}
 	const bool knew = failed(state).has_value();
-	fail(story, state);
+	fail(story, rules, state);
 	if (!knew && failed(state) && state.failure == Failure::Objective && primaryFailed(story, state)) {
 		(void)runner.start(state.scripts, kTellsWhy);
 	}
