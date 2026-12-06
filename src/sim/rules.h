@@ -155,6 +155,8 @@ inline constexpr float kReloadSecond = 1.6f;
 inline constexpr std::array<float, 3> kThrowing{1.6f, 0.4f, 0.93f};
 inline constexpr float kModeHeld = 0.35f;  // held for longer, it is not for the mode
 inline constexpr float kSwap = 1;  // to what is chosen on the wheel
+// From the press until a Claymore lies and one fewer is left: the player kneels meanwhile. docs/re/weapons.md, from a write watch
+inline constexpr float kLaying = 1.78f;
 inline constexpr float kLeastHarm = 1;  // ours: a shot of fewer points is one that does not kill
 // Walls that stop only who walks: shots go through. docs/re/effects.md
 inline constexpr std::uint32_t kFirstThrough = 2, kLastThrough = 7;

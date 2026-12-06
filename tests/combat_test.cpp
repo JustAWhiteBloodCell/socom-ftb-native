@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 
+#include "sim/action.h"
 #include "sim/combat.h"
 #include "sim/rules.h"
 #include "sim/save.h"
@@ -1613,6 +1614,50 @@ void testRearm() {
 	check(state.player.hands == Hands::First && !state.player.second, "the first weapon in the hands");
 }
 
+// Claymores among the equipment: chosen by square on the wheel, each press kneels and lays one at the feet.
+void testMines() {
+	const Ground ground = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.mines = 2;
+	State state = scene(ground, arsenal, 900);
+	state.people.clear();
+	check(state.player.mines == 2, "carried");
+	// Laying is an act, which sim::act counts down.
+	const Story story;
+	const auto both = [&](const Input &input, int steps) {
+		for (int i = 0; i < steps; ++i) {
+			step(ground, arsenal, state, input);
+			act(ground, story, state, input);
+		}
+	};
+	Input wheel;
+	wheel.mode = true;
+	both(wheel, static_cast<int>(rules::kModeHeld / rules::kStep) + 2);
+	wheel.reload = true;
+	both(wheel, 1);
+	both({}, static_cast<int>(rules::kSwap / rules::kStep) + 2);
+	check(state.player.hands == Hands::Mine, "square chooses them");
+	state.player.yaw = 0.5f;
+	const Vector feet = state.player.position;
+	both(press(), 1);
+	check(state.player.acting == Act::Mine && state.mines.empty(), "a press kneels");
+	check(load(save(state, {}), {}) == state, "saved while laying");
+	both({}, static_cast<int>(rules::kLaying / rules::kStep) - 3);
+	check(state.mines.empty(), "nothing yet");
+	both({}, 5);
+	check(state.mines.size() == 1 && state.mines[0].at == feet && state.mines[0].yaw == 0.5f && state.player.mines == 1 && state.player.acting == Act::None, "one at the feet, facing where they looked");
+	check(load(save(state, {}), {}) == state, "saved");
+	both(press(), 1);
+	both({}, static_cast<int>((rules::kLaying + rules::kSwap) / rules::kStep) + 2);
+	check(state.mines.size() == 2 && state.player.mines == 0 && state.player.hands == Hands::First, "after the last the weapon again");
+	both({}, 600);
+	check(state.mines.size() == 2 && state.blasts.empty(), "nothing sets them off");
+	formats::Firearm claymore = rifle();
+	claymore.sort = formats::kEquipment;
+	claymore.name = 0x2C1FB1CD;
+	check(useOf(claymore, {}) == Use::Mine, "known by its name");
+}
+
 int main() {
 	testRearm();
 	testFalls();
@@ -1623,6 +1668,7 @@ int main() {
 	testKnocked();
 	testThrowFrom();
 	testRockets();
+	testMines();
 	testRounds();
 	testStinger();
 	testThrown();

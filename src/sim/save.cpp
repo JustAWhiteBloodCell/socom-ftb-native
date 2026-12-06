@@ -78,6 +78,7 @@ void fields(Archive &archive, S &state) {
 	}
 	archive(p.medkits);
 	archive(p.rockets);
+	archive(p.mines);
 	archive(p.acting);
 	archive(p.actingOn);
 	archive(p.actingLeft);
@@ -236,6 +237,13 @@ void fields(Archive &archive, S &state) {
 			archive(value);
 		}
 		archive(satchel.left);
+	}
+	archive.length(state.mines, kMostMines);
+	for (auto &mine : state.mines) {
+		for (auto &value : mine.at) {
+			archive(value);
+		}
+		archive(mine.yaw);
 	}
 	archive(state.called.strikes);
 	archive(state.called.held);
@@ -449,11 +457,11 @@ public:
 			value = good ? static_cast<Bid>(raw) : Bid::None;
 		} else if constexpr (std::is_same_v<T, Hands>) {
 			const std::uint64_t raw = number(1);
-			good = good && raw <= static_cast<std::uint64_t>(Hands::Launcher);
+			good = good && raw <= static_cast<std::uint64_t>(Hands::Mine);
 			value = good ? static_cast<Hands>(raw) : Hands::First;
 		} else if constexpr (std::is_same_v<T, Act>) {
 			const std::uint64_t raw = number(1);
-			good = good && raw <= static_cast<std::uint64_t>(Act::Stab);
+			good = good && raw <= static_cast<std::uint64_t>(Act::Mine);
 			value = good ? static_cast<Act>(raw) : Act::None;
 		} else if constexpr (std::is_same_v<T, Failure>) {
 			const std::uint64_t raw = number(1);

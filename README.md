@@ -24,7 +24,7 @@ Last updated 2026-12-02.
 | ✅ | Disc, models, textures, levels, animation | Read from the ISO or CSO |
 | ✅ | Graphics | Vulkan and OpenGL, accurate or enhanced |
 | ✅ | Movement, camera, collision | Close to the game's, odd on the steepest slopes |
-| 🟡 | Shooting | The weapon wheel, all grenades, medkits, scopes, launchers and rockets, charges at tasks; no Claymores |
+| ✅ | Shooting | The weapon wheel, all grenades, medkits, scopes, launchers, charges, Claymores laid (not set off, O29) |
 | ✅ | Enemies and teammate | See, hear, chase, shoot, reload and patrol; the teammate takes orders, throws when told and is helped up |
 | ✅ | Missions | All 14 and dynamic ones run to their end, with cutscenes, air strikes and supply drops |
 | ✅ | Menus and HUD | All of the campaign's menus, armory, team and results pages, and the HUD; some of the game's rules are guessed ([open items](docs/open-items.md)) |

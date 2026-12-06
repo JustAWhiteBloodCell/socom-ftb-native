@@ -62,7 +62,7 @@ std::optional<std::string> findFile(assets::Library &library, const std::string 
 }
 
 // Other things that are drawn as people are: keys among the types.
-constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE, kLaunching = 0xFFFFFFFD;
+constexpr std::uint32_t kArmedOtherwise = 0xFFFFFFFE, kLaunching = 0xFFFFFFFD, kMine = 0xFFFFFFFC;
 constexpr std::array<std::uint32_t, 5> kGrenades{0xFFFFFFF0, 0xFFFFFFF1, 0xFFFFFFF2, 0xFFFFFFF3, 0xFFFFFFF4};  // and what the two weapons and a launcher fire
 // How many pixels of the PSP's screen the mouse of an event goes for each of its own.
 float mouseScale(const SDL_Event &event) {
@@ -342,6 +342,10 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (auto asset = arsenal.rounds[i].speed > 0 ? library.round(*levelFile, arsenal.rounds[i].name) : std::unexpected(assets::Error{})) {
 			carried.emplace(kGrenades[sim::kFired + i], std::move(*asset));
 		}
+	}
+	// docs/re/weapons.md: a Claymore that was laid.
+	if (auto asset = arsenal.mines > 0 ? library.item(*levelFile, arsenal.mineName) : std::unexpected(assets::Error{})) {
+		carried.emplace(kMine, std::move(*asset));
 	}
 	apps::Scenery::Things things;
 	for (const auto &[key, asset] : carried) {
@@ -645,6 +649,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 			const auto thing = one.item == 0 && one.sort < kGrenades.size() ? things.find(kGrenades[one.sort]) : things.end();
 			if (thing != things.end()) {
 				out.push_back({thing->first, {assets::palette(*thing->second, {}, std::vector<convert::Matrix>(thing->second->pieces.size(), one.sort >= sim::kFired ? apps::pointed(one) : apps::tumbled(one))), one.position, apps::Character::Posed{}.reach}});
+			}
+		}
+		if (const auto mine = things.find(kMine); mine != things.end()) {
+			// Which way the model's front is was not seen: it is taken to look along -z, as a character does.
+			for (const sim::Mine &one : state.mines) {
+				out.push_back({kMine, {assets::palette(*mine->second, {}, std::vector<convert::Matrix>(mine->second->pieces.size(), apps::turned(one.yaw))), one.at, apps::Character::Posed{}.reach}});
 			}
 		}
 		return out;

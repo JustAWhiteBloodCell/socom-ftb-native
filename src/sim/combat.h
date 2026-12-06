@@ -57,6 +57,8 @@ struct Arsenal {
 	std::map<std::uint32_t, Grenade> bombs{};        // what scripts can fire, by name
 	std::uint8_t medkits = 0;
 	std::uint32_t medkitText = 0;
+	std::uint8_t mines = 0;                   // Claymores
+	std::uint32_t mineName = 0, mineText = 0;
 	Body player;
 	std::vector<float> scope{}, secondScope{};       // what their scopes bring things nearer by, step by step
 	std::map<std::uint32_t, Body> bodies;    // by type of character
@@ -65,8 +67,8 @@ struct Arsenal {
 // From 0 to 1, without 1.
 [[nodiscard]] float chance(std::uint64_t &random);
 
-// What one thing of the player's is to a mission. What is nothing is carried for no use yet: what is laid or fired at a distance and goes off.
-enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher };
+// What one thing of the player's is to a mission. What is nothing is carried for no use yet: what is fired at a distance and goes off.
+enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher, Mine };
 [[nodiscard]] Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition);
 
 // Of a mission's characters, whose first is the player and whose first four are the two teams, and all weapons.

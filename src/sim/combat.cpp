@@ -838,6 +838,9 @@ void choose(const Arsenal &arsenal, Player &player, const Input &input) {
 	if (input.reload && player.rockets > 0 && arsenal.rounds[2].speed > 0) {
 		// docs/re/weapons.md: square, where a medkit would be.
 		wanted = Hands::Launcher;
+	} else if (input.reload && player.mines > 0) {
+		// docs/re/weapons.md: so are Claymores.
+		wanted = Hands::Mine;
 	} else if (input.strafe && arsenal.weapon) {
 		wanted = Hands::First;
 	} else if (input.lock && arsenal.second) {
@@ -926,7 +929,11 @@ bool givesSmoke(const formats::Ammunition &one) { return one.blast <= 0 && one.r
 }  // namespace
 
 Use useOf(const formats::Firearm &thing, const formats::Ammunition &ammunition) {
-	constexpr std::uint32_t kMedkit = 0xB713A3C2;
+	// CRC-32 of MEDKIT and CLAYMORE, the internal names that the disc's strings give them. docs/re/weapons.md
+	constexpr std::uint32_t kMedkit = 0xB713A3C2, kClaymore = 0x2C1FB1CD;
+	if (thing.sort == formats::kEquipment && thing.name == kClaymore) {
+		return Use::Mine;
+	}
 	if (thing.sort == formats::kGrenade) {
 		return ammunition.blast > rules::kLeastBlast || ammunition.dazzles || leaksGas(ammunition) || givesSmoke(ammunition) || knocksDown(ammunition) ? Use::Grenade : Use::None;
 	}
@@ -1014,6 +1021,10 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		} else if (use == Use::Medkit) {
 			out.medkits = static_cast<std::uint8_t>(std::min(all, 255));
 			out.medkitText = found->text;
+		} else if (use == Use::Mine && out.mines == 0) {
+			out.mines = static_cast<std::uint8_t>(std::min(all, 255));
+			out.mineName = found->name;
+			out.mineText = found->text;
 		} else if (weapons < 2 && i == weapons && found->interval > 0) {
 			(weapons == 0 ? out.weapon : out.second) = *found;
 			(weapons == 0 ? out.damage : out.secondDamage) = rules::kDamage * found->damage * ammunition.damage;
@@ -1063,6 +1074,7 @@ void arm(const Arsenal &arsenal, State &state) {
 	player.grenades = {arsenal.grenades[0].count, arsenal.grenades[1].count};
 	player.medkits = arsenal.medkits;
 	player.rockets = arsenal.rounds[2].speed > 0 ? arsenal.rounds[2].count : std::uint8_t{0};
+	player.mines = arsenal.mines;
 	player.parts = arsenal.player.whole;
 	player.armour = arsenal.player.armour;
 	for (Person &person : state.people) {
@@ -1205,6 +1217,15 @@ void step(const Ground &ground, const Arsenal &arsenal, State &state, const Inpu
 		gun.burst = 0;
 		if (player.swap <= 0 && !open && pressed) {
 			fireRocket(ground, arsenal, state);
+		}
+		return;
+	}
+	if (player.hands == Hands::Mine) {
+		gun.burst = 0;
+		// docs/re/weapons.md: each press of cross kneels, and one lies when it is over (sim::act).
+		if (player.swap <= 0 && !open && pressed && player.mines > 0 && player.acting == Act::None && player.grounded) {
+			player.acting = Act::Mine;
+			player.actingLeft = rules::kLaying;
 		}
 		return;
 	}

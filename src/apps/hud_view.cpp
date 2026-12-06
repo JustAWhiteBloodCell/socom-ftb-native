@@ -327,7 +327,8 @@ std::uint32_t offerText(const sim::Story &story, const sim::State &state, const 
 		return 0;
 	case sim::Act::None:
 	case sim::Act::Strike:
-	case sim::Act::Photo: return 0;
+	case sim::Act::Photo:
+	case sim::Act::Mine: return 0;
 	}
 	return 0;
 }
@@ -358,8 +359,10 @@ std::expected<void, std::string> HudView::step(const sim::State &state, const Se
 		};
 		const auto some = [&](std::uint32_t text, int count) { return count > 0 ? hud::Item{said(text), "x" + std::to_string(count), 0, true} : hud::Item{}; };
 		facts.items = {gun(seen.arsenal->weapon, player.second ? player.other : player.gun), gun(seen.arsenal->second, player.second ? player.gun : player.other), some(seen.arsenal->grenades[0].text, player.grenades[0]),
-					   some(seen.arsenal->grenades[1].text, player.grenades[1]), some(seen.arsenal->medkitText, player.medkits), hud::Item{said(kBinoculars), "", 0, true}};
-		facts.inHands = static_cast<int>(player.hands);
+					   some(seen.arsenal->grenades[1].text, player.grenades[1]), player.medkits == 0 && player.mines > 0 ? some(seen.arsenal->mineText, player.mines) : some(seen.arsenal->medkitText, player.medkits), hud::Item{said(kBinoculars), "", 0, true}};
+		// The wheel's slots: Claymores are the square's, as a launcher is.
+		facts.inHands = player.hands == sim::Hands::Mine ? 4 : static_cast<int>(player.hands);
+		facts.launching = player.hands == sim::Hands::Launcher;
 	}
 	constexpr std::array<float, 4> kTimes{1, 4, 6, 8};
 	facts.view = player.binoculars ? hud::View::Scopes : sim::zoomed(player) ? hud::View::Sight : player.gun.modeHeld >= sim::rules::kModeHeld && !player.chosen ? hud::View::Wheel : hud::View::Usual;

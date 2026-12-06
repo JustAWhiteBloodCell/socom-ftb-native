@@ -49,10 +49,10 @@ struct Gun {
 inline constexpr std::uint8_t kEndless = 255;  // of a burst
 
 // Something that is done by hand and takes a while.
-enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal, Strike, Stab };
+enum class Act : std::uint8_t { None, Restrain, Charge, Intel, Photo, Use, Heal, Strike, Stab, Mine };
 
 // What is in the hands.
-enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade, Launcher };
+enum class Hands : std::uint8_t { First, Second, Grenade, OtherGrenade, Launcher, Mine };
 
 // How well someone is hidden, as shown, and the last place on the AI's map, which counts where they stand on none. docs/re/ui-hud.md
 struct Concealment {
@@ -90,6 +90,7 @@ struct Player {
 	std::array<std::uint8_t, 2> grenades{};
 	std::uint8_t medkits = 0;
 	std::uint8_t rockets = 0;    // of a launcher that is carried as equipment
+	std::uint8_t mines = 0;      // Claymores, still to lay
 	Act acting = Act::None;
 	std::uint32_t actingOn = 0;  // a place in the people or a number of a task
 	float actingLeft = 0;
@@ -237,6 +238,13 @@ struct Satchel {
 	bool operator==(const Satchel &) const = default;
 };
 inline constexpr std::size_t kMostSatchels = 16, kMostTold = 16, kMostSaid = 16;
+// A Claymore that was laid: at the player's feet, facing where they looked. Nothing sets it off yet (docs/open-items.md, O29).
+struct Mine {
+	Vector at{};
+	float yaw = 0;
+	bool operator==(const Mine &) const = default;
+};
+inline constexpr std::size_t kMostMines = 16;
 // Gas or smoke that hangs in the air.
 struct Cloud {
 	Vector at{};
@@ -393,6 +401,7 @@ struct State {
 	std::vector<Vector> blasts;                        // of the last step
 	std::vector<Charge> charges;
 	std::vector<Satchel> satchels;
+	std::vector<Mine> mines;
 	std::vector<Cloud> clouds;
 	std::vector<Told> told;                            // what scripts told in the last step
 	std::vector<Saying> saying;                        // the first is said now, and then the others

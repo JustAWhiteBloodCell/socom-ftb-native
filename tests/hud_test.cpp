@@ -270,10 +270,15 @@ void testViews() {
 		hud::State launching = state;
 		launching.facts.view = hud::View::Usual;
 		launching.facts.inHands = 4;
+		launching.facts.launching = true;
 		const auto shown = Hud::pieces(launching);
 		const bool bracket = std::ranges::any_of(shown, [](const auto &one) { return one.what == hud::Hud::Piece::What::Launcher && one.scale == 5; });
 		const bool dot = std::ranges::any_of(shown, [](const auto &one) { return one.what == hud::Hud::Piece::What::Dot || one.what == hud::Hud::Piece::What::Up; });
 		check(bracket && !dot, "a launcher's reticle");
+		// Claymores, also chosen by square, keep the usual one.
+		launching.facts.launching = false;
+		const auto usual = Hud::pieces(launching);
+		check(std::ranges::none_of(usual, [](const auto &one) { return one.what == hud::Hud::Piece::What::Launcher; }), "Claymores' reticle is the usual one");
 	}
 	facts.view = hud::View::Sight;
 	facts.zoom = 1.5f;

@@ -6,6 +6,8 @@
 
 namespace socom::apps {
 
+// How something is turned that looks along -z in its own space, as a character does, to face yaw.
+[[nodiscard]] convert::Matrix turned(float yaw);
 // How a grenade is turned that flies: over, the way it goes. How fast is ours.
 [[nodiscard]] convert::Matrix tumbled(const sim::Thrown &one);
 // How a round that a launcher fires is turned: its x along the way it goes (ours, by pictures).

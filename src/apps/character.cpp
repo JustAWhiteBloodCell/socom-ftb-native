@@ -23,13 +23,12 @@ constexpr std::uint32_t kBlow = 223, kStab = 222, kHelp = 410;
 // docs/re/animations.md: with a launcher in the hands, crouching, and going down to lie (held at its end). Standing was not seen.
 constexpr std::array<std::uint32_t, 3> kLaunchers{0, 175, 176};
 
-// Looks along -z in its own space.
+}  // namespace
+
 convert::Matrix turned(float yaw) {
 	const float s = std::sin(yaw), c = std::cos(yaw);
 	return {-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, 0, 0, 0, 1};
 }
-
-}  // namespace
 
 convert::Matrix tumbled(const sim::Thrown &one) {
 	constexpr float kSpins = 12;  // radians a second
@@ -96,6 +95,10 @@ Character::Choice Character::choose(const sim::Player &player, const std::array<
 	// docs/re/animations.md: beside someone armed.
 	if (player.acting == sim::Act::Strike || player.acting == sim::Act::Stab || player.acting == sim::Act::Heal) {
 		return {player.acting == sim::Act::Strike ? kBlow : player.acting == sim::Act::Stab ? kStab : kHelp, false, 0};
+	}
+	// docs/re/weapons.md: laying a Claymore kneels. Which clip the game plays is not known, so it is the crouched still one.
+	if (player.acting == sim::Act::Mine) {
+		return {kNumbers[static_cast<std::size_t>(sim::Stance::Crouching)].still, false, 0};
 	}
 	const Numbers &numbers = kNumbers[stance];
 	if (aim[0] == 0 && aim[1] == 0 && player.hands == sim::Hands::Launcher && kLaunchers[stance] != 0) {

@@ -282,6 +282,19 @@ void finish(const Story &story, State &state) {
 		}
 		use(story, state, which);
 		break;
+	case Act::Mine: {
+		Player &player = state.player;
+		if (player.mines > 0 && state.mines.size() < kMostMines) {
+			state.mines.push_back({player.position, player.yaw});
+			--player.mines;
+		}
+		// After the last the weapon again, as after a launcher's last.
+		if (player.mines == 0 && player.hands == Hands::Mine) {
+			player.hands = player.second ? Hands::Second : Hands::First;
+			player.swap = rules::kSwap;
+		}
+		break;
+	}
 	case Act::None: break;
 	}
 	state.player.acting = Act::None;
