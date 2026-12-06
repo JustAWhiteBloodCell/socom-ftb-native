@@ -76,7 +76,7 @@ public:
 };
 
 // The same for a world of nodes alone, with no regions, as Fireteam Bravo 1's levels are (docs/re/levels.md): its regions,
-// meshes, placements and order are empty, and what it draws is its nodes' meshes.
+// meshes, placements and order are empty, and what it draws is its nodes' meshes. Its nodes have no color: objects are white.
 [[nodiscard]] std::expected<std::optional<Level>, Error> parseLevelNodes(std::span<const std::byte> entry, const std::vector<Part> &parts,
 																		  const std::set<std::uint32_t> &hide = {}, const std::set<std::uint32_t> &apart = {});
 

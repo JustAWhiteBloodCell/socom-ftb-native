@@ -21,6 +21,7 @@ constexpr std::size_t kRegionHeader = 0x40;
 constexpr std::size_t kCell = 24;
 constexpr std::size_t kPlacement = 0x60;
 constexpr std::size_t kAlign = 16;
+constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};  // multiplies nothing
 
 using node::fits;
 using node::isPlacement;
@@ -42,9 +43,10 @@ std::array<std::uint8_t, 4> readColor(std::span<const std::byte> bytes, std::siz
 			static_cast<std::uint8_t>(color >> 24)};
 }
 
-// Reads the nodes below the world.
+// Reads the nodes below the world. Fireteam Bravo 1's nodes have no color (docs/re/levels.md), so theirs leave the
+// vertex colors as they are.
 std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size_t world, const std::set<std::size_t> &known,
-									const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart, Level &level) {
+									const std::set<std::uint32_t> &hide, const std::set<std::uint32_t> &apart, bool colored, Level &level) {
 	struct Pending {
 		std::size_t node;
 		std::size_t depth;
@@ -106,7 +108,7 @@ std::expected<void, Error> readNodes(std::span<const std::byte> entry, std::size
 				return std::unexpected(corrupt("more objects than nodes"));
 			}
 			if (shown) {
-				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, readColor(entry, now.node + 0xD0), below.id});
+				(now.early ? level.earlyObjects : level.objects).push_back({matrix, mesh, colored ? readColor(entry, now.node + 0xD0) : kWhite, below.id});
 			} else {
 				++level.hidden;
 			}
@@ -303,7 +305,7 @@ std::expected<std::optional<Level>, Error> parseLevelNodes(std::span<const std::
 	}
 	std::optional<Level> level{Level{}};
 	level->part = (*world)->part;
-	if (auto done = readNodes(entry, (*world)->offset, (*world)->known, hide, apart, *level); !done) {
+	if (auto done = readNodes(entry, (*world)->offset, (*world)->known, hide, apart, false, *level); !done) {
 		return std::unexpected(done.error());
 	}
 	return level;
@@ -341,7 +343,7 @@ std::expected<std::optional<Level>, Error> parseLevel(std::span<const std::byte>
 			level->far = level->order.size();
 		}
 	}
-	if (auto done = readNodes(entry, world.offset, world.known, hide, apart, *level); !done) {
+	if (auto done = readNodes(entry, world.offset, world.known, hide, apart, true, *level); !done) {
 		return std::unexpected(done.error());
 	}
 	return level;

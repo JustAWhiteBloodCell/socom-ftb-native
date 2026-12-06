@@ -453,6 +453,9 @@ void testNodes() {
 	check((*level)->objects.size() == (*full)->objects.size() && (*level)->earlyObjects.size() == (*full)->earlyObjects.size() && (*level)->places == (*full)->places &&
 			  (*level)->hidden == (*full)->hidden && !(*level)->objects.empty(),
 		  "the same nodes as with regions");
+	const auto white = [](const Placement &o) { return o.color == std::array<std::uint8_t, 4>{255, 255, 255, 255}; };
+	check(std::ranges::all_of((*level)->objects, white) && std::ranges::all_of((*level)->earlyObjects, white) && !std::ranges::all_of((*full)->objects, white),
+		  "its nodes have no color, where those with regions have");
 
 	Bytes nonsense = entry;
 	const auto world = findWorld(nonsense, parts[(*full)->part]);

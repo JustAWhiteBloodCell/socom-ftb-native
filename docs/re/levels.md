@@ -121,6 +121,14 @@ things and in two words, as the player turned round: word 7C of 126 of the nodes
 nodes by the view; that is a guess. For what is on the screen, drawing every node that is shown with its parents, as FTB2 does with its nodes'
 meshes, is likely the same.
 
+FTB1's nodes have **no color**. Word D0, FTB2's ambient color, is 0 in 8,475 of the 8,732 shown nodes with a mesh
+in the 61 levels; the other 257 are all in the `UI/` levels and the multiplayer `OCN_2.ZDB` entries, and hold floats
+such as 1,000,000 and 3,000,000, not colors. In the first campaign level no other word of the node from 60 to 11C
+has the alpha of a color, where FTB2's D0 has it in all 959 (static, one-off scans over the engine's reader, not kept).
+Multiplying by D0 as FTB2 does draws every FTB1 level black, so the engine leaves FTB1's vertex colors as they are.
+That this is how the game draws them is likely: the level then looks as PPSSPP's picture of the same mission does,
+in its colors and its baked shading (one-off, by eye; the same camera was not matched).
+
 ## Live
 
 One mission, three places in it, one frame each (`watch_levels.py`). All of: 1,904 draws of listed meshes used the
