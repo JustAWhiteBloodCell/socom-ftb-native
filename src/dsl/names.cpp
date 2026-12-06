@@ -20,7 +20,7 @@ constexpr std::string_view kKeywords[]{
 	"objectives", "of", "on", "one", "op", "or", "out", "own", "param", "particles", "photograph", "pick", "pin", "place", "player", "plus", "points",
 	"primary", "put", "rank", "raw", "reach", "record", "region", "regions", "relative", "release", "rest", "restrain", "room", "rotate", "say",
 	"script", "secondary", "section", "sees", "self", "sequence", "set", "settings", "short", "show", "size", "sizes", "socom", "sound", "speed",
-	"start", "starts", "state", "stop", "strings", "symbols", "tag", "tail", "task", "tasks", "team", "teammate", "text", "textures", "then", "this",
+	"stance", "start", "starts", "state", "stop", "strings", "symbols", "tag", "tail", "task", "tasks", "team", "teammate", "text", "textures", "then", "this",
 	"timer", "times", "title", "to", "top", "toward", "tracks", "tree", "turn", "type", "until", "unusual", "up", "value", "variable", "wait", "way",
 	"wears", "while", "with", "words", "worth", "x", "zeros",
 };

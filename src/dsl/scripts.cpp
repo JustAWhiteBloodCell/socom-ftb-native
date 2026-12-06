@@ -102,7 +102,7 @@ constexpr std::size_t kLightFixed = 16, kReachKey = 3, kColorKey = 8, kReachAt =
 // ai::MOVE (8C), ai::SETANIMSTATE (96), ai::EVENT (80) (docs/re/gameplay-ai.md, read in the game's handlers): operand 0 is which of
 // the characters of the script's object. MOVE: a place in 1 to 3 in the frame of the object in 8, how far short of it in 7, the way in
 // the low four bits of 9 (1 the only one read) and 40 to keep the character's height; 4 to 6 not read in way 1. SETANIMSTATE: the
-// state in 1, whom in 2 and 3 (FFFF0000 operand 0's character, else a symbol with 1), 3 FFFFFFFF. EVENT: a place in 1 to 3, in the
+// stance in 1, the number of a symbol that names it (gameplay-re: the game finds it by hash among its stances), whom in 2 and 3 (FFFF0000 operand 0's character, else a symbol with 1), 3 FFFFFFFF. EVENT: a place in 1 to 3, in the
 // frame of the object in 6 with flag 80000, how far in 4 (20000) and how long in 5 (40000); its kind in the low 15 bits of 7.
 constexpr std::uint16_t kMove = 0x8C, kAnimation = 0x96, kEvent = 0x80;
 constexpr std::uint32_t kMoveWay = 0x1, kMoveLevel = 0x40, kEventReach = 0x20000, kEventLong = 0x40000, kEventOfObject = 0x80000;
@@ -178,7 +178,64 @@ std::set<std::uint32_t> namedScripts(const Script &script) {
 	return out;
 }
 
-// Gives the script a link of kind 0 to each symbol in wanted that it has none to: its table, grown, at the end of its lists.
+// A script's lists as all 12,961 with code on the disc have them: after its symbols at a multiple of 4, back to back in the order of their
+// places, each as long as its count says (docs/re/story.md: the game sums those sizes as it loads), then only what fills up to its code.
+struct ListPart {
+	std::uint32_t field;
+	std::size_t count, each;
+};
+constexpr std::array<ListPart, 5> kListParts{{{0x44, 0x3A, 8}, {0x48, 0x3B, 8}, {0x50, 0x3C, 8}, {0x54, 0x3D, 16}, {0x58, 0x3F, 12}}};
+
+// Lays the lists out anew after as many symbols as the script now has, from where they were after oldSymbols, the links replaced by
+// links where given. False, and nothing changed, where they are not of that form.
+bool repack(Script &script, std::size_t oldSymbols, const std::vector<std::byte> *links) {
+	if (script.record.size() <= 0x3F) {
+		return false;
+	}
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> order;  // place, field
+	for (const auto &[field, place] : script.places) {
+		order.emplace_back(place, field);
+	}
+	std::ranges::sort(order);
+	std::vector<std::pair<std::uint32_t, std::vector<std::byte>>> parts;
+	// Where the next list must begin for them to be packed: after the symbols, at a multiple of 4.
+	std::size_t next = (2 * oldSymbols + 3) / 4 * 4 - 2 * oldSymbols;
+	for (const auto &[place, field] : order) {
+		const auto part = std::ranges::find(kListParts, field, &ListPart::field);
+		if (part == kListParts.end() || place < 2 * oldSymbols) {
+			return false;
+		}
+		const std::size_t at = place - 2 * oldSymbols, size = part->each * std::to_integer<std::size_t>(script.record[part->count]);
+		if (at != next || at + size > script.lists.size()) {
+			return false;
+		}
+		next = at + size;
+		parts.emplace_back(field, std::vector<std::byte>(script.lists.begin() + static_cast<std::ptrdiff_t>(at), script.lists.begin() + static_cast<std::ptrdiff_t>(at + size)));
+	}
+	// After the last list only what filled up to the code: zeros.
+	if (std::any_of(script.lists.begin() + static_cast<std::ptrdiff_t>(std::min(next, script.lists.size())), script.lists.end(), [](std::byte b) { return b != std::byte{0}; })) {
+		return false;
+	}
+	if (links != nullptr) {
+		const auto found = std::ranges::find(parts, kLinksAt, &std::pair<std::uint32_t, std::vector<std::byte>>::first);
+		if (found != parts.end()) {
+			found->second = *links;
+		} else {
+			parts.emplace_back(kLinksAt, *links);
+		}
+		script.record[kLinkCount] = static_cast<std::byte>(links->size() / kLink);
+	}
+	const std::size_t symbols = 2 * script.symbols.size(), start = (symbols + 3) / 4 * 4;
+	std::vector<std::byte> lists(start - symbols, std::byte{0});
+	for (const auto &[field, bytes] : parts) {
+		script.places[field] = static_cast<std::uint32_t>(symbols + lists.size());
+		lists.insert(lists.end(), bytes.begin(), bytes.end());
+	}
+	script.lists = std::move(lists);
+	return true;
+}
+
+// Gives the script a link of kind 0 to each symbol in wanted that it has none to: its table, grown, its lists laid out anew.
 // An error if it would be too long.
 std::optional<std::string> link(Script &script, const std::set<std::uint32_t> &wanted) {
 	const std::size_t symbols = 2 * script.symbols.size();
@@ -213,12 +270,9 @@ std::optional<std::string> link(Script &script, const std::set<std::uint32_t> &w
 		one[0] = static_cast<std::byte>(symbol);
 		links.insert(links.end(), one.begin(), one.end());
 	}
-	// The table goes after the lists as they were, at a multiple of 4 as all lists are; what was there before stays, and nothing points
-	// into it.
-	script.lists.resize(script.lists.size() + (4 - (symbols + script.lists.size()) % 4) % 4, std::byte{0});
-	script.places[kLinksAt] = static_cast<std::uint32_t>(symbols + script.lists.size());
-	script.lists.insert(script.lists.end(), links.begin(), links.end());
-	script.record[kLinkCount] = static_cast<std::byte>(count + missing.size());
+	if (!repack(script, script.symbols.size(), &links)) {
+		return "its lists are not of the disc's form";
+	}
 	return std::nullopt;
 }
 
@@ -610,7 +664,8 @@ private:
 				return std::nullopt;
 			}
 			const auto who = w[2] == kSelf ? std::optional("character " + std::to_string(w[0])) : w[0] == 0 ? target(w[2], w[3]) : std::nullopt;
-			return who ? std::optional("set animation " + std::to_string(w[1]) + " of " + *who) : std::nullopt;
+			const auto stance = (w[1] >> 16) == 0 ? symbolName(w[1]) : std::nullopt;
+			return who ? std::optional((stance ? "set stance " + *stance : "set animation " + std::to_string(w[1])) + " of " + *who) : std::nullopt;
 		}
 		case kEvent: {
 			if (w.size() != 8) {
@@ -1071,6 +1126,13 @@ public:
 			}
 			messages_.error(form.place, "not a part of a source of scripts");
 		}
+		// Every script's lists packed, with only what fills up to its code after them, as the disc has them all: a script that moved or
+		// grew keeps no hole the game's sum of its lists would not cover.
+		for (Script &script : out.scripts) {
+			if (script.coded) {
+				(void)repack(script, script.symbols.size(), nullptr);
+			}
+		}
 		// Calls and stops that the base's script did not make get their links, so that the game knows them; those it made stay as they
 		// are, also the few without a link on the disc.
 		for (std::size_t i = 0; i < out.scripts.size(); ++i) {
@@ -1164,18 +1226,9 @@ private:
 					}
 					script.symbols.push_back(found->second);
 				}
-				// Its lists follow its symbols, at a multiple of 4 as on all of the disc, the two bytes between when the symbols are odd
-				// being zeros: with more or fewer symbols they move by as much as that place does.
-				const std::size_t oldEnd = 2 * symbolCount, newEnd = 2 * own.size(), oldStart = (oldEnd + 3) / 4 * 4, newStart = (newEnd + 3) / 4 * 4;
-				if (oldEnd != newEnd && script.lists.size() >= oldStart - oldEnd) {
-					script.lists.erase(script.lists.begin(), script.lists.begin() + static_cast<std::ptrdiff_t>(oldStart - oldEnd));
-					script.lists.insert(script.lists.begin(), newStart - newEnd, std::byte{0});
-					const auto moved = static_cast<std::int64_t>(newStart) - static_cast<std::int64_t>(oldStart);
-					for (auto &[field, offset] : script.places) {
-						if (offset >= oldStart) {
-							offset = static_cast<std::uint32_t>(static_cast<std::int64_t>(offset) + moved);
-						}
-					}
+				// Its lists follow its symbols: with more or fewer, they are laid out anew after them, packed as on the disc.
+				if (own.size() != symbolCount && !repack(script, symbolCount, nullptr)) {
+					messages_.error(items[1].place, "the lists of this script are not of the disc's form, so its symbols cannot change");
 				}
 				objects_ = objectsOf(script, own.size(), own);
 				own_ = own;
@@ -1831,15 +1884,18 @@ private:
 			out.push_back(std::move(command));
 			return true;
 		}
-		// set animation S of character N | of WHO
-		if (items.size() == 5 && items[0].is("set") && items[1].is("animation") && items[3].is("of")) {
-			const auto who = target(items[4]);
-			out.push_back({kAnimation, 0, {0, number(items[2]).value_or(0), who[0], who[1]}, std::nullopt});
-			return true;
-		}
-		if (items.size() == 6 && items[0].is("set") && items[1].is("animation") && items[3].is("of") && items[4].is("character")) {
-			out.push_back({kAnimation, 0, {number(items[5]).value_or(0), number(items[2]).value_or(0), kSelf, kFound}, std::nullopt});
-			return true;
+		// set stance NAME of character N | of WHO, and set animation S where the word is no symbol's number
+		if (items.size() >= 5 && items[0].is("set") && (items[1].is("animation") || items[1].is("stance")) && items[3].is("of")) {
+			const std::uint32_t stance = items[1].is("stance") ? symbolNumber(items[2]) & 0xFFFF : number(items[2]).value_or(0);
+			if (items.size() == 5) {
+				const auto who = target(items[4]);
+				out.push_back({kAnimation, 0, {0, stance, who[0], who[1]}, std::nullopt});
+				return true;
+			}
+			if (items.size() == 6 && items[4].is("character")) {
+				out.push_back({kAnimation, 0, {number(items[5]).value_or(0), stance, kSelf, kFound}, std::nullopt});
+				return true;
+			}
 		}
 		// set state S of WHO|nobody with [...] | zeros N
 		if (items.size() >= 5 && items[0].is("set") && items[1].is("state") && items[3].is("of")) {

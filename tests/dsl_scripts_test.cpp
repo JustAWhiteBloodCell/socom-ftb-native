@@ -62,6 +62,7 @@ dsl::Zanm madeUp() {
 	first.symbols = {1, 2, 3};
 	first.lists.resize(10);  // after three symbols of two bytes and two of zeros, so that the list is at a multiple of 4
 	first.places[0x48] = 8;
+	first.record[0x3B] = std::byte{1};  // one item of 8 bytes in it, as the disc's lists are
 	dsl::Block block;
 	block.head[1] = 0x102;
 	block.commands = {
@@ -179,7 +180,8 @@ void throughSource() {
 	if (linkedBack) {
 		const auto &script = linkedBack->scripts[0];
 		const std::size_t links = std::to_integer<std::size_t>(script.record[0x3F]), at = script.places.at(0x58) - 2 * script.symbols.size();
-		check(links == 1 && at + 12 == script.lists.size() && std::to_integer<int>(script.lists[at]) == 3 && std::to_integer<int>(script.lists[at + 1]) == 0,
+		// The links are the last list; after them only the zeros that bring the code to a multiple of 16.
+		check(links == 1 && at + 12 <= script.lists.size() && std::all_of(script.lists.begin() + static_cast<std::ptrdiff_t>(at + 12), script.lists.end(), [](std::byte b) { return b == std::byte{0}; }) && std::to_integer<int>(script.lists[at]) == 3 && std::to_integer<int>(script.lists[at + 1]) == 0,
 			  "a call to a new script gets a link in its caller: " + std::to_string(links));
 	} else {
 		check(false, "a call to a new script compiles: " + (linking.all().empty() ? std::string() : linking.all().front().text));
@@ -213,10 +215,13 @@ void places() {
 	made.symbols.push_back(formats::nameHash("player"));
 	dsl::Script &script = made.scripts[0];
 	script.symbols = {1, 2, 5};
-	script.lists.assign(24, std::byte{0});
+	// Three objects of 8 bytes after two bytes of zeros, and no other list.
+	script.lists.assign(26, std::byte{0});
+	script.places.clear();
 	script.places[0x44] = 8;
 	script.record[0x3A] = std::byte{3};
-	script.lists[3] = std::byte{2};  // object 0 (after two zeros): player; objects 1 and 2: the first symbol
+	script.record[0x3B] = std::byte{0};
+	script.lists[3] = std::byte{2};  // object 0: player; objects 1 and 2: the first symbol
 	const auto f = [](float value) { return std::bit_cast<std::uint32_t>(value); };
 	script.blocks[1].commands = {
 		{0x15, 2, {0x00000001, f(1.5F), f(-2.0F), f(0.25F)}, std::nullopt},
@@ -351,8 +356,8 @@ void scriptWords() {
 		{0x40, 0, {0x00010103, 0x0201, f(-1.0F), 9, f(1.0F), f(2.0F), f(3.0F), f(-0.0F), 0, f(-1.0F)}, std::nullopt},
 		lightWithKeys(),
 		{0x8C, 0, {0, f(13.0F), 0, 0, 0, 0, f(-1.0F), f(18.0F), 0xFA, 0x41}, std::nullopt},
-		{0x96, 0, {0, 11, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt},
-		{0x96, 0, {0, 4, 0x00020001, 0xFFFFFFFF}, std::nullopt},
+		{0x96, 0, {0, 2, 0xFFFF0000, 0xFFFFFFFF}, std::nullopt},
+		{0x96, 0, {0, 0x10004, 0x00020001, 0xFFFFFFFF}, std::nullopt},
 		{0x80, 0, {2, 0, 0, f(-13.0F), f(50.0F), f(0.25F), 0xFA, 0xE0001}, std::nullopt},
 	};
 	const auto bytes = dsl::writeZanm(made);
@@ -378,8 +383,8 @@ void scriptWords() {
 										"\t\trotate this from (0, 0, 0, 1) to (0, -0.5, 0, 0.5) in 0.2s relative\n", "\t\tfollow tracks [(3, object 1), (4, object 0)]\n", "\t\tblur\n",
 										"\t\tfire beta from object 1 at object 2 toward (-0, 0, -1) value -1 plus (1, 2, 3) around self bits 0x00000100 with [0x00000009]\n",
 										"\t\tlight {\n", "\t\t\treach [(0, 0.5, 1), (1.5, 2, 2.5)]\n\t\t\tcolors [(3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5)]\n",
-										"\t\tmove character 0 to (13, 0, 0) of this short 18 level with [0x00000000 0x00000000 0xBF800000]\n", "\t\tset animation 11 of character 0\n",
-										"\t\tset animation 4 of gamma\n", "\t\tevent 1 at (0, 0, -13) of this reach 50 for 0.25s by character 2\n"}) {
+										"\t\tmove character 0 to (13, 0, 0) of this short 18 level with [0x00000000 0x00000000 0xBF800000]\n", "\t\tset stance gamma of character 0\n",
+										"\t\tset animation 65540 of gamma\n", "\t\tevent 1 at (0, 0, -13) of this reach 50 for 0.25s by character 2\n"}) {
 		check(text.contains(line), "a command by its words: " + std::string(line) + "\n" + text);
 	}
 	dsl::Messages messages;
