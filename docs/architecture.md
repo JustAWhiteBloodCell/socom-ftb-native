@@ -32,7 +32,7 @@ window. `socom_assets_view` shows a disc's models. `ui` plays menus, and `socom_
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced settings | asset types, read-only `sim` state |
 | `platform` | SDL3 window, controllers, pacing | everything above |
 | `game` | What differs between games: a profile for each, chosen by the disc's ID ([design](design/games.md)). Which game a disc is (`game::identify`) needs nothing else | `disc` (its errors), `assets` (what it hands the library) |
-| `apps` | Programs: the launcher (`socom_launcher`), its menus (`socom_menu`), the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
+| `apps` | Programs: the launcher (`socom_launcher`), its menus (`socom_menu`, which plays the front end `apps::frontendFor` picks by the profile), the game (`socom_play`), the viewer and the tools that check a disc. Nothing may depend on them | everything above |
 
 ## Decisions
 

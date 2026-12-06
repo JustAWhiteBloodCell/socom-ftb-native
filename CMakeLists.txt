@@ -332,8 +332,6 @@ target_link_libraries(campaign_test PRIVATE socom_menu_parts ZLIB::ZLIB)
 add_test(NAME campaign COMMAND campaign_test)
 add_executable(socom_ui_shot src/apps/socom_ui_shot.cpp)
 target_link_libraries(socom_ui_shot PRIVATE socom_menu_parts ZLIB::ZLIB)
-add_executable(socom_menu src/apps/socom_menu.cpp src/apps/menu_input.cpp)
-target_link_libraries(socom_menu PRIVATE socom_mission socom_film socom_game)
 
 # Which game a disc is, apart from the profiles, so that the launcher needs no readers.
 add_library(socom_game_id STATIC src/game/identify.cpp)
@@ -397,6 +395,14 @@ add_executable(disc_story src/apps/disc_story.cpp src/apps/disc_course.cpp src/a
 target_link_libraries(disc_story PRIVATE socom_game socom_sim)
 add_executable(disc_people src/apps/disc_people.cpp)
 target_link_libraries(disc_people PRIVATE socom_game socom_sim)
+# Each game's front end, chosen by its profile (src/apps/frontend.h).
+add_library(socom_frontends STATIC src/apps/frontend.cpp src/apps/ftb2_frontend.cpp src/apps/menu_input.cpp)
+target_link_libraries(socom_frontends PUBLIC socom_mission socom_film socom_game)
+add_executable(socom_menu src/apps/socom_menu.cpp)
+target_link_libraries(socom_menu PRIVATE socom_frontends)
+add_executable(frontend_test tests/frontend_test.cpp)
+target_link_libraries(frontend_test PRIVATE socom_frontends)
+add_test(NAME frontend COMMAND frontend_test)
 
 add_executable(socom_shots src/apps/socom_shots.cpp)
 target_link_libraries(socom_shots PRIVATE socom_render)
