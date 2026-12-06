@@ -35,6 +35,10 @@ struct MissionOptions {
 	platform::Scheme scheme = platform::Scheme::Modern;
 	sim::Assist assist = sim::Assist::Game;  // of a run with a script; one that is played has the player's, of the controls
 	std::vector<std::pair<int, sim::Input>> script;  // what is done before a picture
+	std::optional<std::uint64_t> fuzz;  // QA: play so many steps of seeded input in place of the script, and say what goes wrong (apps/fuzz.h)
+	int fuzzSteps = 3600;
+	std::string fuzzOut;  // a file for the input that was played, to replay it with --replay
+	std::string replay;   // a file of input, as fuzzOut writes it, for the script
 	std::string image;
 	std::string levelText;  // any part of the path of a file with a level
 	std::string picture;    // a file: one picture without a window

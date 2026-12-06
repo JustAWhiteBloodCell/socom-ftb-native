@@ -1,0 +1,178 @@
+#include "fuzz.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <random>
+#include <sstream>
+
+#include "sim/rules.h"
+
+namespace socom::apps::fuzz {
+
+namespace {
+
+constexpr int kFire = 1, kReload = 2, kMode = 4, kCircle = 8, kStance = 16, kStrafe = 32, kLock = 64, kFreeLook = 128, kZoomIn = 256, kZoomOut = 512, kTwoSticks = 1024;
+
+int bitsOf(const sim::Input &input) {
+	return (input.fire ? kFire : 0) | (input.reload ? kReload : 0) | (input.mode ? kMode : 0) | (input.circle ? kCircle : 0) | (input.stance ? kStance : 0) | (input.strafe ? kStrafe : 0) |
+		   (input.lock ? kLock : 0) | (input.freeLook ? kFreeLook : 0) | (input.zoomIn ? kZoomIn : 0) | (input.zoomOut ? kZoomOut : 0) | (input.twoSticks ? kTwoSticks : 0);
+}
+
+sim::Input fromBits(int bits) {
+	sim::Input out;
+	out.fire = bits & kFire;
+	out.reload = bits & kReload;
+	out.mode = bits & kMode;
+	out.circle = bits & kCircle;
+	out.stance = bits & kStance;
+	out.strafe = bits & kStrafe;
+	out.lock = bits & kLock;
+	out.freeLook = bits & kFreeLook;
+	out.zoomIn = bits & kZoomIn;
+	out.zoomOut = bits & kZoomOut;
+	out.twoSticks = bits & kTwoSticks;
+	return out;
+}
+
+}  // namespace
+
+Script generate(std::uint64_t seed, int steps) {
+	std::mt19937_64 random(seed);
+	const auto below = [&](std::uint64_t n) { return static_cast<int>(random() % n); };
+	Script out;
+	int made = 0;
+	while (made < steps) {
+		sim::Input input;
+		input.twoSticks = true;  // the modern scheme: the stick walks, the other looks
+		// Where to: eight ways and standing, mostly forward, as a player goes.
+		constexpr std::array<std::array<int, 2>, 9> kWays{{{0, 0}, {0, 0}, {0, 0}, {0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}}};
+		const auto way = kWays[static_cast<std::size_t>(below(kWays.size()))];
+		const int speed = below(3) == 0 ? 1 : 0;  // a walk or a run: half the stick or all
+		const int full = speed == 0 ? 127 : 64;
+		input.stickX = static_cast<std::uint8_t>(128 + way[0] * full);
+		input.stickY = static_cast<std::uint8_t>(128 - way[1] * full);
+		if (below(2) == 0) {
+			input.lookX = static_cast<std::int16_t>(below(2400) - 1200);  // hundredths of a degree a step
+		}
+		if (below(3) == 0) {
+			input.lookY = static_cast<std::int16_t>(below(800) - 400);
+		}
+		input.fire = below(6) == 0;
+		input.lock = below(10) == 0;
+		input.strafe = below(12) == 0;
+		input.freeLook = below(14) == 0;
+		// What takes a press: a run of one step, so that it is a tap, then the rest of the stretch.
+		const int tap = below(14);
+		sim::Input pressed = input;
+		pressed.stance = tap == 0;
+		pressed.reload = tap == 1;
+		pressed.circle = tap == 2 || tap == 3;
+		pressed.mode = tap == 4;
+		pressed.zoomIn = tap == 5;
+		pressed.zoomOut = tap == 6;
+		const int length = 10 + below(230);
+		if (tap <= 6) {
+			out.emplace_back(2, pressed);
+			made += 2;
+		}
+		out.emplace_back(length, input);
+		made += length;
+	}
+	return out;
+}
+
+std::string write(const Script &script) {
+	std::ostringstream out;
+	for (const auto &[count, input] : script) {
+		out << count << ' ' << int{input.stickX} << ' ' << int{input.stickY} << ' ' << input.lookX << ' ' << input.lookY << ' ' << bitsOf(input) << '\n';
+	}
+	return out.str();
+}
+
+std::expected<Script, std::string> read(std::string_view text) {
+	std::istringstream in{std::string(text)};
+	Script out;
+	for (std::string line; std::getline(in, line);) {
+		if (line.empty()) {
+			continue;
+		}
+		std::istringstream one(line);
+		int count = 0, x = 0, y = 0, lookX = 0, lookY = 0, bits = 0;
+		if (!(one >> count >> x >> y >> lookX >> lookY >> bits) || count < 0 || count > 1'000'000 || x < 0 || x > 255 || y < 0 || y > 255 || lookX < INT16_MIN || lookX > INT16_MAX || lookY < INT16_MIN ||
+			lookY > INT16_MAX || bits < 0 || bits >= 2 * kTwoSticks) {
+			return std::unexpected("not a run of input: " + line);
+		}
+		sim::Input input = fromBits(bits);
+		input.stickX = static_cast<std::uint8_t>(x);
+		input.stickY = static_cast<std::uint8_t>(y);
+		input.lookX = static_cast<std::int16_t>(lookX);
+		input.lookY = static_cast<std::int16_t>(lookY);
+		out.emplace_back(count, input);
+	}
+	return out;
+}
+
+std::vector<std::string> Watch::look(const sim::State &state) {
+	std::vector<std::string> out;
+	const auto say = [&](const std::string &what, const sim::Vector &at) {
+		char where[96];
+		std::snprintf(where, sizeof where, " at %.1f %.1f %.1f", static_cast<double>(at[0]), static_cast<double>(at[1]), static_cast<double>(at[2]));
+		out.push_back("step " + std::to_string(state.tick) + ": " + what + where);
+	};
+	const auto finite = [](const sim::Vector &at) { return std::isfinite(at[0]) && std::isfinite(at[1]) && std::isfinite(at[2]); };
+	const sim::Vector &at = state.player.position;
+	if (!finite(at) || !std::isfinite(state.player.health) || !std::isfinite(state.player.yaw)) {
+		say("the player is not a number", {0, 0, 0});
+		return out;
+	}
+	const bool scene = state.scene.script != 0;
+	if (before_ && !scene) {
+		const float flat = std::hypot(at[0] - (*before_)[0], at[2] - (*before_)[2]);
+		if (state.player.position == state.player.home && flat > 5) {
+			say("the player was put back at the start from " + std::to_string(static_cast<int>((*before_)[0])) + " " + std::to_string(static_cast<int>((*before_)[1])) + " " + std::to_string(static_cast<int>((*before_)[2])), at);
+		} else if (flat > 12) {
+			say("the player moved " + std::to_string(static_cast<int>(flat)) + " in a step", at);
+		} else if (state.player.grounded && std::abs(at[1] - (*before_)[1]) > 30) {
+			say("the player's height jumped " + std::to_string(static_cast<int>(at[1] - (*before_)[1])) + " in a step", at);
+		}
+	}
+	before_ = at;
+	if (box_ && state.tick >= outsideAt_) {
+		const auto &low = (*box_)[0], &high = (*box_)[1];
+		if (at[0] < low[0] || at[0] > high[0] || at[2] < low[2] || at[2] > high[2] || at[1] < low[1] - 100 || at[1] > high[1] + 100) {
+			say("the player is outside the level's box", at);
+			outsideAt_ = state.tick + 600;
+		}
+	}
+	// Who is in a wall, or not a number.
+	for (std::size_t i = 0; i < state.people.size(); ++i) {
+		const sim::Person &person = state.people[i];
+		if (!finite(person.position)) {
+			say("person " + std::to_string(i) + " is not a number", {0, 0, 0});
+			continue;
+		}
+		if (person.health > 0 && !inWalls_.contains(static_cast<std::uint32_t>(i))) {
+			const auto push = ground_->clear(person.position);
+			if (std::hypot(push[0], push[1]) > 4 && state.tick % 60 == 0) {
+				inWalls_.insert(static_cast<std::uint32_t>(i));
+				say("person " + std::to_string(i) + " is " + std::to_string(static_cast<int>(std::hypot(push[0], push[1]))) + " into a wall", person.position);
+			}
+		}
+	}
+	// The teammate who does not come, far from the player, for twenty seconds.
+	const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);
+	if (mate != state.people.end() && mate->health > 0 && !scene) {
+		const sim::Vector &m = mate->position;
+		if (std::hypot(m[0] - mateAt_[0], m[2] - mateAt_[2]) > 2 || state.tick < mateSince_) {
+			mateAt_ = m;
+			mateSince_ = state.tick;
+		} else if (state.tick - mateSince_ >= 1200 && std::hypot(m[0] - at[0], m[2] - at[2]) > 100) {
+			say("the teammate has not moved for 20 s, " + std::to_string(static_cast<int>(std::hypot(m[0] - at[0], m[2] - at[2]))) + " from the player", m);
+			mateSince_ = state.tick;
+		}
+	}
+	return out;
+}
+
+}  // namespace socom::apps::fuzz

@@ -12,6 +12,7 @@
 #include "chase.h"
 #include "campaign.h"
 #include "results.h"
+#include "fuzz.h"
 #include "hud_input.h"
 #include "hud_view.h"
 #include "acts.h"
@@ -694,11 +695,43 @@ int runMission(MissionOptions options, platform::Window *given) {
 		advance({});
 		// SOCOM_TRACE=N prints where the player and the teammate are every N steps of what --do says, and how far the teammate is above what is under them:
 		// a way to find one that stands on what they cannot climb.
+		// --fuzz or --replay: seeded input, watched, in place of the script.
+		std::optional<apps::fuzz::Watch> watch;
+		if (options.fuzz || !options.replay.empty()) {
+			apps::fuzz::Script played;
+			if (!options.replay.empty()) {
+				std::ifstream in(options.replay);
+				const auto parsed = apps::fuzz::read(std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()});
+				if (!parsed) {
+					return fail(options.replay + ": " + parsed.error());
+				}
+				played = *parsed;
+			} else {
+				played = apps::fuzz::generate(*options.fuzz, options.fuzzSteps);
+			}
+			if (!options.fuzzOut.empty()) {
+				std::ofstream(options.fuzzOut) << apps::fuzz::write(played);
+			}
+			std::optional<std::array<std::array<float, 3>, 2>> box;
+			if (!story.regions.maps.empty()) {
+				box = {story.regions.maps.front().low, story.regions.maps.front().high};
+			}
+			watch.emplace(ground, box, story.teammate);
+			script = std::move(played);
+		}
+		std::size_t told = 0;
 		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
 		long traced = 0;
 		for (const auto &[count, input] : script) {
 			for (int i = 0; i < count; ++i) {
 				advance(input);
+				if (watch) {
+					for (const std::string &what : watch->look(state)) {
+						if (++told <= 60) {
+							std::printf("anomaly %s\n", what.c_str());
+						}
+					}
+				}
 				if (every > 0 && ++traced % every == 0) {
 					const sim::Vector &p = state.player.position;
 					std::printf("trace %ld player %.1f %.1f %.1f", traced, static_cast<double>(p[0]), static_cast<double>(p[1]), static_cast<double>(p[2]));
@@ -710,6 +743,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 					std::printf("\n");
 				}
 			}
+		}
+		if (watch) {
+			std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f\n", options.replay.empty() ? std::to_string(*options.fuzz).c_str() : options.replay.c_str(), told,
+						static_cast<unsigned long long>(state.tick), static_cast<double>(state.player.position[0]), static_cast<double>(state.player.position[1]), static_cast<double>(state.player.position[2]),
+						static_cast<double>(state.player.health));
 		}
 		if (hud && page != hud::Page::Playing) {
 			hud->show(page);

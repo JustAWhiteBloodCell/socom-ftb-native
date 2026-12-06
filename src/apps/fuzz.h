@@ -1,0 +1,48 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "sim/ground.h"
+#include "sim/simulation.h"
+
+namespace socom::apps::fuzz {
+
+// What a player does, as runs of steps with one input each: the same as what --do says. For QA: a mission is played with it and watched.
+using Script = std::vector<std::pair<int, sim::Input>>;
+
+// A seeded sequence of natural input of so many steps in all: the stick, looking, stance, fire, reload, the circle button, the mode button, zoom, aiming aside.
+// The same seed and count give the same script.
+[[nodiscard]] Script generate(std::uint64_t seed, int steps);
+
+// A script as lines of text, one run each: how many steps, the stick's x and y, the look's x and y, and the buttons as bits. It reads back what it writes.
+[[nodiscard]] std::string write(const Script &script);
+[[nodiscard]] std::expected<Script, std::string> read(std::string_view text);
+
+// What a mission is watched for while it is played: things that must not happen in whatever the player does.
+class Watch {
+public:
+	// box: the mission's first map, if it has one. mate: the teammate's name, or 0.
+	Watch(const sim::Ground &ground, std::optional<std::array<std::array<float, 3>, 2>> box, std::uint32_t mate) : ground_(&ground), box_(box), mate_(mate) {}
+	// After a step of the simulation: what is wrong with the state, each thing once in a while, as words.
+	[[nodiscard]] std::vector<std::string> look(const sim::State &state);
+
+private:
+	const sim::Ground *ground_;
+	std::optional<std::array<std::array<float, 3>, 2>> box_;
+	std::uint32_t mate_;
+	std::optional<sim::Vector> before_;
+	sim::Vector mateAt_{};
+	std::uint64_t mateSince_ = 0;
+	std::set<std::uint32_t> inWalls_;  // places among the people that were reported
+	std::uint64_t outsideAt_ = 0;
+};
+
+}  // namespace socom::apps::fuzz
