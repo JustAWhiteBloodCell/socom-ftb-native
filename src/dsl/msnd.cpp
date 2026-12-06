@@ -289,9 +289,11 @@ std::string decompileMsnd(const Msnd &msnd, const std::string &game, const std::
 						  const std::map<std::uint32_t, std::string> &regions) {
 	std::set<std::string> used;
 	const auto name = [&](std::uint32_t hash) {
-		const auto found = known.find(hash);
-		if (found != known.end() && formats::nameHash(found->second) == hash) {
-			used.insert(found->second);
+		// A true name stands alone in the names block; a label says its hash there.
+		if (const auto found = known.find(hash); found != known.end()) {
+			std::array<char, 16> text{};
+			std::snprintf(text.data(), text.size(), " = #%08X", hash);
+			used.insert(formats::nameHash(found->second) == hash ? found->second : found->second + text.data());
 			return found->second;
 		}
 		std::array<char, 16> text{};

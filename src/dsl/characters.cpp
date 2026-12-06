@@ -275,8 +275,11 @@ std::string real(std::uint32_t bits) {
 std::string decompileCharacters(const Characters &characters, const std::string &game, const std::string &base, const Pin &pin, const std::map<std::uint32_t, std::string> &known) {
 	std::set<std::string> used;
 	const auto name = [&](std::uint32_t hash) {
-		if (const auto found = known.find(hash); found != known.end() && formats::nameHash(found->second) == hash) {
-			used.insert(found->second);
+		// A true name stands alone in the names block; a label says its hash there.
+		if (const auto found = known.find(hash); found != known.end()) {
+			std::array<char, 16> text{};
+			std::snprintf(text.data(), text.size(), " = #%08X", hash);
+			used.insert(formats::nameHash(found->second) == hash ? found->second : found->second + text.data());
 			return found->second;
 		}
 		std::array<char, 16> text{};

@@ -117,6 +117,23 @@ void known() {
 	check(!dsl::readNames(scratch.path() / "disc.names", "TEST-00002"), "of another disc it is refused");
 	std::ofstream(scratch.path() / "bad.names", std::ios::binary) << "socom-names 1 TEST-00001\nsymbol #12345678 gate_open true\n";
 	check(!dsl::readNames(scratch.path() / "bad.names", "TEST-00001"), "a name that is not of its hash is refused");
+
+	// mine.names: labels for any hash, but only where labels are allowed; a guess must still be of its hash.
+	std::ofstream(scratch.path() / "mine.names", std::ios::binary) << "socom-names 1 TEST-00001\nsymbol #12345678 crane label\n\nsymbol #00000009 wait label\n";
+	const auto mine = dsl::readNames(scratch.path() / "mine.names", "TEST-00001", true);
+	check(mine && mine->size() == 1 && mine->at(0x12345678) == "crane", "a label is read from mine.names; a word of the language is no label");
+	check(!dsl::readNames(scratch.path() / "mine.names", "TEST-00001"), "a label where only names of their hash may be is refused");
+	const std::string guessedText = dsl::writeGuesses("TEST-00001", {{gate, {"gate_open"}}});
+	std::ofstream(scratch.path() / "guessed.names", std::ios::binary) << guessedText;
+	const auto guessed = dsl::readNames(scratch.path() / "guessed.names", "TEST-00001");
+	check(guessedText.contains(" gate_open guess\n") && guessed && guessed->at(gate) == "gate_open", "guesses written and read again");
+	std::ofstream(scratch.path() / "bad.names", std::ios::binary) << "socom-names 1 TEST-00001\nsymbol #12345678 gate_open guess\n";
+	check(!dsl::readNames(scratch.path() / "bad.names", "TEST-00001"), "a guess that is not of its hash is refused");
+
+	// Yours first, then the disc's, then guessed; a name an earlier hash has is not given to another.
+	const std::map<std::uint32_t, std::string> labels{{gate, "my_gate"}}, disc{{gate, "gate_open"}, {7, "crane"}}, guesses{{7, "other"}, {8, "my_gate"}, {9, "spare"}};
+	const auto merged = dsl::merged({&labels, &disc, &guesses});
+	check(merged == std::map<std::uint32_t, std::string>{{gate, "my_gate"}, {7, "crane"}, {9, "spare"}}, "names merged in their order");
 }
 
 }  // namespace

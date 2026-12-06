@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <set>
 #include <span>
@@ -34,8 +35,15 @@ private:
 // Names that the language can write: those that are words of it and not its keywords, and of a hash with one name only.
 [[nodiscard]] std::map<std::uint32_t, std::string> usable(const std::map<std::uint32_t, std::set<std::string>> &found);
 
-// disc.names: a version line, then a line for each name: its kind, hash, name and `true`.
+// A mapping file: a version line, then a line for each name: its kind, hash, name and sort. `true` and `guess` are names whose
+// CRC-32 is the hash, `guess` where it may be by chance (guessed.names); `label` is yours for any hash (mine.names).
+// disc.names has true names, written by writeNames, guessed.names guesses, written by writeGuesses.
 [[nodiscard]] std::string writeNames(const std::string &disc, const std::map<std::uint32_t, std::set<std::string>> &found);
-[[nodiscard]] std::expected<std::map<std::uint32_t, std::string>, std::string> readNames(const std::filesystem::path &file, const std::string &disc);
+[[nodiscard]] std::string writeGuesses(const std::string &disc, const std::map<std::uint32_t, std::set<std::string>> &guessed);
+// The usable names of a mapping file; labels only where they are allowed, as in mine.names.
+[[nodiscard]] std::expected<std::map<std::uint32_t, std::string>, std::string> readNames(const std::filesystem::path &file, const std::string &disc, bool labels = false);
+// Mappings in their order (yours, the disc's, guessed): the first that names a hash wins, and a name that an earlier hash
+// has is left out, as a source can not give one name two hashes.
+[[nodiscard]] std::map<std::uint32_t, std::string> merged(std::initializer_list<const std::map<std::uint32_t, std::string> *> mappings);
 
 }  // namespace socom::dsl

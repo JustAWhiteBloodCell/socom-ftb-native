@@ -8,6 +8,7 @@
 #include <set>
 #include <fstream>
 #include <sstream>
+#include <tuple>
 
 #include "cache/sha256.h"
 #include "dsl/known.h"
@@ -21,6 +22,7 @@
 #include "dsl/texts.h"
 #include "dsl/variables.h"
 #include "dsl/zrdr.h"
+#include "formats/names.h"
 #include "formats/zdb.h"
 #include "overrides/open.h"
 #include "overrides/parsed.h"
@@ -33,13 +35,15 @@ namespace fs = std::filesystem;
 namespace {
 
 const char *const kUsage =
-	"usage: socom_mission names IMAGE\n"
+	"usage: socom_mission names IMAGE [--guesses FILE]\n"
 	"       socom_mission decompile IMAGE FOLDER [--into DIR]\n"
 	"       socom_mission check IMAGE FILE\n"
 	"       socom_mission compile IMAGE FILE [--overrides DIR]\n"
 	"       socom_mission play IMAGE FILE [OPTIONS OF socom_play]...\n"
 	"  names finds the true names of the scripts' symbols, variables and what characters carry among the strings of the disc, into the cache, where\n"
-	"  decompile reads them. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
+	"  decompile reads them; with --guesses, the names of FILE (one a line, as tools/re/name_clips.py writes them) whose CRC-32 is such a hash\n"
+	"  that the disc does not name go into guessed.names beside them. decompile names by your labels first (mine.names in the data\n"
+	"  directory, lines `symbol #7A3F1C22 crane label`), then the disc's names, then the guessed ones. FOLDER is a mission's directory on the disc, as MOUNTAIN_SP: decompile writes a source for each\n"
 	"  entry of scripts, starting values, missions, maps, actions, lights and fog, characters and settings (ZRDR) there into missions in the data directory (on Linux ~/.local/share/socom-me/missions), and leaves one\n"
 	"  that is there as it is. compile writes the set mission-DIRECTORY-NAME of the overrides, of the source's directory and\n"
 	"  its name without .mission; play compiles it apart and starts socom_play with it alone. Nothing is written into a git\n"
@@ -106,12 +110,18 @@ std::expected<std::vector<Found>, std::string> entriesOf(vfs::Tree &tree, const 
 	return out;
 }
 
-std::optional<fs::path> namesFile(const std::string &disc) {
+// docs/design/mission-dsl.md section 4: what a tool finds goes into the cache, your labels into the data directory.
+std::optional<fs::path> namesFile(const std::string &disc, const char *name = "disc.names") {
 	const auto cache = user::cacheDirectory();
-	return cache ? std::optional(*cache / "names" / disc / "disc.names") : std::nullopt;
+	return cache ? std::optional(*cache / "names" / disc / name) : std::nullopt;
 }
 
-int names(const std::string &image) {
+std::optional<fs::path> labelsFile(const std::string &disc) {
+	const auto data = user::dataDirectory();
+	return data ? std::optional(*data / "names" / disc / "mine.names") : std::nullopt;
+}
+
+int names(const std::string &image, const std::optional<fs::path> &guesses) {
 	auto disc = openDisc(image);
 	if (!disc) {
 		return fail(disc.error());
@@ -177,6 +187,24 @@ int names(const std::string &image) {
 	fs::create_directories(file->parent_path(), error);
 	std::ofstream(*file, std::ios::binary) << dsl::writeNames(disc->id, finder.found());
 	std::printf("%s: %zu of %zu symbols named, %zu of them usable in sources\n", file->string().c_str(), finder.found().size(), wanted.size(), dsl::usable(finder.found()).size());
+	if (guesses) {
+		std::ifstream in(*guesses, std::ios::binary);
+		if (!in) {
+			return fail(guesses->string() + ": cannot be read");
+		}
+		std::map<std::uint32_t, std::set<std::string>> guessed;
+		for (std::string line; std::getline(in, line);) {
+			while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+				line.pop_back();
+			}
+			if (const std::uint32_t hash = formats::nameHash(line); !line.empty() && wanted.contains(hash) && !finder.found().contains(hash)) {
+				guessed[hash].insert(line);
+			}
+		}
+		const auto target = namesFile(disc->id, "guessed.names");
+		std::ofstream(*target, std::ios::binary) << dsl::writeGuesses(disc->id, guessed);
+		std::printf("%s: %zu more symbols named by a guess\n", target->string().c_str(), guessed.size());
+	}
 	return 0;
 }
 
@@ -202,14 +230,19 @@ int decompile(const std::string &image, const std::string &folder, std::optional
 	}
 	std::error_code error;
 	fs::create_directories(*into, error);
-	std::map<std::uint32_t, std::string> known;
-	if (const auto file = namesFile(disc->id); file && fs::exists(*file, error)) {
-		auto read = dsl::readNames(*file, disc->id);
-		if (!read) {
-			return fail(read.error() + ": make it anew with socom_mission names");
+	// Yours first, then the disc's, then the guessed ones; one that is not there names nothing.
+	std::map<std::uint32_t, std::string> mine, onDisc, guessed;
+	for (const auto &[file, target, labels, remedy] : {std::tuple{labelsFile(disc->id), &mine, true, "mend it"}, std::tuple{namesFile(disc->id), &onDisc, false, "make it anew with socom_mission names"},
+													  std::tuple{namesFile(disc->id, "guessed.names"), &guessed, false, "make it anew with socom_mission names --guesses"}}) {
+		if (file && fs::exists(*file, error)) {
+			auto read = dsl::readNames(*file, disc->id, labels);
+			if (!read) {
+				return fail(read.error() + ": " + remedy);
+			}
+			*target = std::move(*read);
 		}
-		known = std::move(*read);
 	}
+	const auto known = dsl::merged({&mine, &onDisc, &guessed});
 	int written = 0, kept = 0;
 	for (const auto &[key, file] : disc->tree->entries()) {
 		if (file.directory || !key.starts_with(vfs::keyOf(base) + "/") || !key.ends_with(".zdb") || key.substr(base.size() + 1).contains('/')) {
@@ -584,7 +617,10 @@ int play(const std::string &image, const fs::path &file, const std::vector<std::
 int main(int argc, char **argv) {
 	const std::vector<std::string> args(argv + 1, argv + argc);
 	if (args.size() == 2 && args[0] == "names") {
-		return names(args[1]);
+		return names(args[1], std::nullopt);
+	}
+	if (args.size() == 4 && args[0] == "names" && args[2] == "--guesses") {
+		return names(args[1], fs::path(args[3]));
 	}
 	if (args.size() >= 3 && args[0] == "decompile") {
 		std::optional<fs::path> into;
