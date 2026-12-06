@@ -187,11 +187,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const formats::Placing &first = **placing;
 		at = {first.position[0], first.position[1] + sim::rules::kClimb, first.position[2], first.heading / 0.0174533f};
 	}
-	// Where the mission has one of the first four, if its scripts do not say.
+	// Where the mission has the player or the teammate, if its scripts do not say.
 	const auto named = [&](std::size_t which) -> std::optional<formats::Placing> {
 		return about && which < about->people.named.size() ? std::optional(sim::placingOf(about->people.named[which], about->regions)) : std::nullopt;
 	};
-	if (const auto there = named(formats::Mission::kPlayer); !at && there) {
+	if (const auto there = named(about ? about->people.team.player : formats::Mission::kPlayer); !at && there) {
 		at = {there->position[0], there->position[1] + sim::rules::kClimb, there->position[2], there->heading / 0.0174533f};
 	}
 	if (!at) {
@@ -231,7 +231,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (!there) {
 			return fail(there.error().message);
 		}
-		if (const auto where = !type ? std::nullopt : *there ? *there : named(formats::Mission::kMate)) {
+		if (const auto where = !type ? std::nullopt : *there ? *there : named(about ? about->people.team.mate : formats::Mission::kMate)) {
 			const formats::Placing &first = *where;
 			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
 			// The first after the player, as in the game.

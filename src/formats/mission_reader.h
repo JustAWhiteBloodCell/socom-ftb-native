@@ -46,10 +46,7 @@ public:
 // Who a mission names (its MSNv entry), and which of them are the player and the teammate.
 class NamedReader {
 public:
-	struct Team {
-		std::size_t player = 0, mate = 0;
-		std::size_t count = 0;  // the first so many are the teams; the rest are others
-	};
+	using Team = Mission::Team;
 	virtual ~NamedReader() = default;
 	[[nodiscard]] virtual std::expected<std::vector<Mission::Named>, Error> read(std::span<const std::byte> entry) const = 0;
 	[[nodiscard]] virtual Team team() const = 0;
@@ -60,7 +57,7 @@ public:
 class NamedMsnv1bc final : public NamedReader {
 public:
 	[[nodiscard]] std::expected<std::vector<Mission::Named>, Error> read(std::span<const std::byte> entry) const override;
-	[[nodiscard]] Team team() const override { return {Mission::kPlayer, Mission::kMate, Mission::kTeams}; }
+	[[nodiscard]] Team team() const override { return {}; }
 	[[nodiscard]] std::string_view layout() const override { return "named-1bc"; }
 };
 

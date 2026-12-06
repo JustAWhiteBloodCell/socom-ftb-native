@@ -195,7 +195,7 @@ int main(int argc, char **argv) {
 		sim::State state;
 		const formats::Mission whole = story.mission;
 		const auto &named = whole.named;
-		const auto first = *start ? *start : named.size() > Mission::kPlayer ? std::optional(sim::placingOf(named[Mission::kPlayer], story.regions)) : std::nullopt;
+		const auto first = *start ? *start : named.size() > whole.team.player ? std::optional(sim::placingOf(named[whole.team.player], story.regions)) : std::nullopt;
 		if (first) {
 			state = sim::start(ground, first->position, first->heading);
 		}

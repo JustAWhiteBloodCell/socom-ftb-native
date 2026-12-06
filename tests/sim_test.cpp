@@ -896,6 +896,11 @@ void testPeople() {
 	check(there.size() >= 2 && there[there.size() - 2].name == 500 && there[there.size() - 2].type == 51 && there[there.size() - 2].position[0] == 70 && close(there[there.size() - 2].position[1], 0, 0.1f) && close(there[there.size() - 2].yaw, -3.14159f / 4), "at a place, and the way they look");
 	check(there.back().side == (kFriend | 0x04000000) && there[there.size() - 2].side == kEnemy, "on their sides");
 	check(there.back().name == 600 && there.back().position[2] == 60 && close(there.back().position[1], 100, 0.1f) && close(there.back().yaw, 3.14159f), "where it says");
+	// A game whose teams are two (FTB1's): the third and fourth are others too.
+	const std::size_t others = there.size();
+	mission.team = {0, 1, 2};
+	check(people(1).size() == others + 2, "after a team of two");
+	mission.team = {};
 	mission.named.clear();
 
 	mission.groups[0].name = "nowhere";

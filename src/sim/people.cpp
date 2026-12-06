@@ -352,7 +352,7 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 			}
 		}
 	}
-	for (std::size_t i = Mission::kTeams; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {
+	for (std::size_t i = mission.team.count; i < mission.named.size() && crowd.people.size() < kMostPeople; ++i) {
 		const Mission::Named &one = mission.named[i];
 		const formats::Placing there = placingOf(one, regions);
 		const auto support = ground.support(there.position[0], there.position[2], there.position[1] + rules::kClimb);

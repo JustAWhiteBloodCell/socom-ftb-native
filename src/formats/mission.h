@@ -90,6 +90,13 @@ struct Mission {
 		std::uint32_t side = 0;  // as a person's
 	};
 	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2;
+	// Which of the named are the player and the teammate; the first `count` are the teams, the rest others. FTB2's are the
+	// constants above; another game's reader of named people says its own (docs/re/missions-ftb1.md).
+	struct Team {
+		std::size_t player = kPlayer, mate = kMate, count = kTeams;
+		bool operator==(const Team &) const = default;
+	};
+	Team team{};
 	std::vector<Named> named;
 	std::vector<Task> tasks;
 	std::vector<Objective> objectives;
