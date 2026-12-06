@@ -31,7 +31,11 @@ links), the rest zero in all but 442. A CALL_ANIMATION finds what it starts amon
 the name's hash, among the scripts the game has loaded. A symbol without a link can be given one while the game runs only if bit 100000 of the
 caller's word 4 is clear, and the game sets that bit as it loads: so a call to a script that the caller has no link for does nothing. On the disc
 9,115 of 9,247 CALL_ANIMATION commands have a link of kind 0 for their symbol; 764 links are of symbols that a STOP_ANIMATION of the same script
-names, likely for it; what the other kinds and the 132 calls without a link are is not known. CINEMA needs none: the first insertion script shows the
+names, likely for it; what the other kinds and the 132 calls without a link are is not known. A script's table cannot grow: with the second script's count raised from 1 to
+2 and the added script's link second ([3, 9]), the call did nothing in the game, while the same entry with the count left at 1 and the one link
+changed to the added script ([9]) began the player where it placed them (the engine session's boots of copies of the ISO, one each, with the
+entry otherwise the same byte for byte). Likely the game reads only as many links as the disc had there, or makes the running copy of a script
+by the disc's sizes; so a call that a source adds can only take the link of one that it drops. CINEMA needs none: the first insertion script shows the
 second with no link at all.
 
 Evidence: read in the game's code, then three boots of copies of the ISO with the first mission's insertion entry compiled by `socom_mission`
