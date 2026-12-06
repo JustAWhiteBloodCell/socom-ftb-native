@@ -1,6 +1,7 @@
 // Which game a disc is, and its profile.
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "game/profile.h"
 
@@ -28,6 +29,10 @@ int main() {
 		check(!refused && refused.error().code == game::ErrorCode::Unsupported, "no profile for '" + std::string(other) + "'");
 		check(!refused && refused.error().message.contains("UCUS-98645"), "the refusal says which discs play");
 	}
+
+	// Where Fireteam Bravo 2 keeps a mission's files, as the library read them before profiles.
+	const auto &files = (*ftb2)->assets().files;
+	check(files.missions == std::vector<std::string>{"SP.ZDB", "SP1.ZDB", "SP2.ZDB"} && files.dynamic == "DYNAMIC.ZDB" && files.common == "VCOMMON_" && files.global == "GLOBAL.ZDB", "Fireteam Bravo 2's files");
 
 	for (const game::Release &release : game::kReleases) {
 		const auto profile = game::profileFor(release.id);

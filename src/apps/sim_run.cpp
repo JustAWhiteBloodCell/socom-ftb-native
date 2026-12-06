@@ -5,6 +5,7 @@
 #include <fstream>
 
 #include "assets/library.h"
+#include "game/open.h"
 #include "sim/rules.h"
 #include "sim/simulation.h"
 
@@ -17,7 +18,7 @@ int main(int argc, char **argv) {
 	}
 	const auto directory = cache::userCacheDirectory();
 	auto store = directory ? cache::Store::open(*directory) : std::unexpected(std::string());
-	auto library = store ? assets::Library::open(argv[1], std::move(*store)) : std::unexpected(disc::Error{});
+	auto library = store ? game::openLibrary(argv[1], std::move(*store)) : std::unexpected(disc::Error{});
 	const auto entries = library ? (*library)->entries(argv[2]) : std::unexpected(disc::Error{});
 	auto polygons = entries && !entries->empty() ? (*library)->collision(argv[2], entries->front().index) : std::unexpected(disc::Error{});
 	if (!polygons) {

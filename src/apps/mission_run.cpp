@@ -1,3 +1,4 @@
+#include "game/open.h"
 #include "mission_run.h"
 
 #include <algorithm>
@@ -126,7 +127,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
-	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
+	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
+	if (!read) {
+		return fail(read.error().message);
+	}
+	const auto owned = std::move(*read);
 	assets::Library &library = *owned;
 	library.setDynamic(options.dynamic);
 	library.setItems(options.items);

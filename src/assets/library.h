@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/game.h"
 #include "cache/store.h"
 #include "convert/model.h"
 #include "convert/pose.h"
@@ -103,9 +104,10 @@ struct EntryInfo {
 // Loads models and their textures from a disc. Textures go through the cache.
 class Library {
 public:
-	[[nodiscard]] static std::expected<std::unique_ptr<Library>, Error> open(const std::string &image, cache::Store store);
+	// game: what its game's profile says of where things are and how they are read.
+	[[nodiscard]] static std::expected<std::unique_ptr<Library>, Error> open(const std::string &image, cache::Store store, Game game);
 	// The same for the files of a disc that is open already. Not null.
-	[[nodiscard]] static std::unique_ptr<Library> over(std::unique_ptr<vfs::Tree> tree, cache::Store store);
+	[[nodiscard]] static std::unique_ptr<Library> over(std::unique_ptr<vfs::Tree> tree, cache::Store store, Game game);
 
 	// What it reads.
 	[[nodiscard]] vfs::Tree &tree() { return *tree_; }
@@ -234,12 +236,13 @@ private:
 		std::size_t index = 0;
 	};
 
+	Game game_;
 	bool dynamic_ = false;
 	std::vector<std::uint32_t> items_;
 
 	// What scripts have people say. Without the sounds of the disc there is nothing.
 	std::map<std::uint32_t, formats::Line> lines(const formats::Program &program, const std::string &global);
-	Library(std::unique_ptr<vfs::Tree> tree, cache::Store store) : tree_(std::move(tree)), store_(std::move(store)) {}
+	Library(std::unique_ptr<vfs::Tree> tree, cache::Store store, Game game) : game_(std::move(game)), tree_(std::move(tree)), store_(std::move(store)) {}
 	// What the ACTN entries of the same directory hide. One that cannot be read is left out and counted in refused.
 	[[nodiscard]] std::set<std::uint32_t> hiddenAtStart(const std::string &file, std::map<std::string, int> &refused);
 	// The universe of the same directory, which a level's models are lit by. If it has none, the first on the disc.

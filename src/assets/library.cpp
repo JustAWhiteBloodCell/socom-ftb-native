@@ -23,18 +23,18 @@ std::string directoryOf(const std::string &path) { return path.substr(0, path.rf
 
 }  // namespace
 
-std::expected<std::unique_ptr<Library>, Error> Library::open(const std::string &image, cache::Store store) {
+std::expected<std::unique_ptr<Library>, Error> Library::open(const std::string &image, cache::Store store, Game game) {
 	auto disc = disc::openDisc(image);
 	auto tree = disc ? vfs::IsoTree::open(std::move(*disc)) : std::unexpected(disc.error());
 	if (!tree) {
 		return std::unexpected(tree.error());
 	}
-	return over(std::make_unique<vfs::IsoTree>(std::move(*tree)), std::move(store));
+	return over(std::make_unique<vfs::IsoTree>(std::move(*tree)), std::move(store), std::move(game));
 }
 
-std::unique_ptr<Library> Library::over(std::unique_ptr<vfs::Tree> tree, cache::Store store) {
+std::unique_ptr<Library> Library::over(std::unique_ptr<vfs::Tree> tree, cache::Store store, Game game) {
 	store.prune({{convert::kTextureConverter}});
-	return std::unique_ptr<Library>(new Library(std::move(tree), std::move(store)));
+	return std::unique_ptr<Library>(new Library(std::move(tree), std::move(store), std::move(game)));
 }
 
 std::vector<std::string> Library::files() const {
@@ -261,11 +261,12 @@ std::expected<Library::MissionFiles, Error> Library::missionFiles(const std::str
 	for (const std::string &candidate : files()) {
 		const std::string name = candidate.starts_with(directory) ? candidate.substr(directory.size()) : "";
 		// The story of a mission, and not its other kinds of game.
-		if (dynamic_ ? name == "DYNAMIC.ZDB" : name == "SP.ZDB" || name == "SP1.ZDB" || name == "SP2.ZDB") {
+		const Layout &layout = game_.files;
+		if (dynamic_ ? name == layout.dynamic : std::ranges::contains(layout.missions, name)) {
 			out.mission = candidate;
-			out.common = directory + "VCOMMON_" + name;
+			out.common = directory + layout.common + name;
 		}
-		out.global = candidate.ends_with("/GLOBAL.ZDB") ? candidate : out.global;
+		out.global = candidate.ends_with("/" + layout.global) ? candidate : out.global;
 	}
 	if (out.mission.empty() || out.global.empty()) {
 		return std::unexpected(Error{ErrorCode::Unsupported, level + ": no mission for one player there, so no player"});

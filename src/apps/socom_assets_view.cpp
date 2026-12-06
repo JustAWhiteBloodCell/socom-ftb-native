@@ -11,6 +11,7 @@
 #include "assets/library.h"
 #include "convert/motion.h"
 #include "formats/names.h"
+#include "game/open.h"
 #include "overrides/open.h"
 #include "drawable.h"
 #include "platform/window.h"
@@ -207,7 +208,11 @@ int main(int argc, char **argv) {
 	for (const std::string &line : overrides::describe(*opened)) {
 		std::fprintf(stderr, "%s\n", line.c_str());
 	}
-	const auto owned = assets::Library::over(std::move(opened->tree), std::move(*store));
+	auto read = game::libraryOver(std::move(opened->tree), opened->disc, std::move(*store));
+	if (!read) {
+		return fail(read.error().message);
+	}
+	const auto owned = std::move(*read);
 	assets::Library &library = *owned;
 	if (wanted.empty()) {
 		for (const std::string &file : library.files()) {

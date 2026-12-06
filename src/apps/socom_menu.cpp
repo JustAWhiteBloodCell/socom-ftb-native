@@ -10,6 +10,7 @@
 
 #include "armory.h"
 #include "armory_models.h"
+#include "game/open.h"
 #include "team_soldier.h"
 #include "assets/library.h"
 #include "film/player.h"
@@ -793,7 +794,11 @@ int main(int argc, char **argv) {
 		return fail(store.error());
 	}
 	// What models of the disc are drawn from.
-	const auto library = assets::Library::over(std::move(opened->tree), *store);
+	auto read = game::libraryOver(std::move(opened->tree), opened->disc, *store);
+	if (!read) {
+		return fail(read.error().message);
+	}
+	const auto library = std::move(*read);
 	vfs::Tree &tree = library->tree();
 	const auto screens = assets::loadScreens(tree, *store, "PSP_GAME/USRDIR/RUN/UI_FLASH/FLASH_SP.ZDB");
 	const auto texts = assets::loadTexts(tree);

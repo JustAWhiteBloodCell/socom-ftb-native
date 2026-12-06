@@ -4,6 +4,7 @@
 #include <memory>
 #include <string_view>
 
+#include "assets/game.h"
 #include "game/identify.h"
 
 // What differs between games, behind one class for each (docs/design/games.md). A profile is made when a disc is
@@ -16,12 +17,18 @@ public:
 	virtual ~Profile() = default;
 	[[nodiscard]] virtual Title title() const = 0;
 	[[nodiscard]] virtual std::string_view name() const = 0;  // for messages
+	// What the library needs of the game: where things are on its disc.
+	[[nodiscard]] virtual const assets::Game &assets() const = 0;
 };
 
 class Ftb2 final : public Profile {
 public:
 	[[nodiscard]] Title title() const override { return Title::Ftb2; }
 	[[nodiscard]] std::string_view name() const override { return "Fireteam Bravo 2"; }
+	[[nodiscard]] const assets::Game &assets() const override { return assets_; }
+
+private:
+	assets::Game assets_{.files = {.missions = {"SP.ZDB", "SP1.ZDB", "SP2.ZDB"}, .dynamic = "DYNAMIC.ZDB", .common = "VCOMMON_", .global = "GLOBAL.ZDB"}};
 };
 
 [[nodiscard]] std::unique_ptr<const Profile> profileFor(Title title);

@@ -1,6 +1,6 @@
 # Several games
 
-Status: design; step 1 of section 8 is built (`src/game`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
+Status: design; steps 1 and 2 of section 8 are built (`src/game`, `assets::Game`). The engine plays Fireteam Bravo 2 (FTB2) only, and the launcher refuses other discs
 by their ID (`launcher/form.cpp`). This says how Fireteam Bravo 1 (FTB1) and, later, the PS2 games come in without
 `if (game == ...)` in every module, and how today's FTB2 code becomes the first version of each piece.
 

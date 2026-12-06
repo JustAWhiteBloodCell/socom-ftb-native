@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "assets/library.h"
+#include "game/profile.h"
 #include "convert/lighting.h"
 #include "formats/bytes.h"
 #include "formats/parts.h"
@@ -495,7 +496,7 @@ void testLights() {
 	const auto open = [&](const char *name, const Bytes &disc) {
 		const fs::path image = work / name;
 		std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
-		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")), game::Ftb2().assets());
 		check(library.has_value(), library ? "" : library.error().message);
 		return library;
 	};
@@ -542,7 +543,7 @@ void testEarly() {
 		const Bytes disc = makeDisc({{"A.ZDB;1", makeZdb({{"ISLE", level}})}});
 		const fs::path image = work / "disc.iso";
 		std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
-		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+		auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")), game::Ftb2().assets());
 		const auto asset = library ? (*library)->load("A.ZDB", 0) : std::unexpected(library.error());
 		check(asset && asset->objects == 2 && asset->model.vertices.size() == 15, "early objects");
 		if (asset && asset->model.vertices.size() == 15) {
@@ -569,7 +570,7 @@ void testActions() {
 								{{"X.ZDB;1", makeZdb({{"ISLE", level}})}});
 	const fs::path image = work / "disc.iso";
 	std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
-	auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")));
+	auto library = assets::Library::open(image.string(), std::move(*cache::Store::open(work / "cache")), game::Ftb2().assets());
 	check(library.has_value(), library ? "" : library.error().message);
 	if (library) {
 		const auto start = (*library)->load("A.ZDB", 0), all = (*library)->load("A.ZDB", 0, std::nullopt, false), other = (*library)->load("SUB/X.ZDB", 0);
@@ -606,7 +607,7 @@ void testLibrary() {
 	const fs::path image = work / "disc.iso";
 	std::ofstream(image, std::ios::binary).write(reinterpret_cast<const char *>(disc.data()), static_cast<std::streamsize>(disc.size()));
 	auto store = cache::Store::open(work / "cache");
-	auto opened = assets::Library::open(image.string(), std::move(*store));
+	auto opened = assets::Library::open(image.string(), std::move(*store), game::Ftb2().assets());
 	check(opened.has_value(), opened ? "" : opened.error().message);
 	if (!opened) {
 		return;
