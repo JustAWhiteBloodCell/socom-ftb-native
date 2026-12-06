@@ -113,6 +113,8 @@ struct Player {
 	float nearer = 0;                  // how many times the step brings things nearer
 	float climb = 0, climbing = 0;     // how far shots have turned the view up, and what is still to come
 	Concealment concealment{};
+	Vector home{};              // where the mission began them, and their way then: where a fall into nothing takes them back to
+	float homeYaw = 0;
 	bool operator==(const Player &) const = default;
 };
 

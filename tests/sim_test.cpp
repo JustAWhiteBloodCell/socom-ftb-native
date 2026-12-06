@@ -965,7 +965,7 @@ void testSave() {
 	// Every field is saved: changing one changes the bytes, and it comes back changed.
 	const std::vector<std::function<void(State &)>> changes{
 		[](State &s) { ++s.tick; }, [](State &s) { ++s.player.position[0]; }, [](State &s) { ++s.player.position[1]; }, [](State &s) { ++s.player.position[2]; },
-		[](State &s) { ++s.player.velocity[0]; }, [](State &s) { ++s.player.velocity[1]; }, [](State &s) { ++s.player.fall; }, [](State &s) { ++s.player.yaw; },
+		[](State &s) { ++s.player.velocity[0]; }, [](State &s) { ++s.player.velocity[1]; }, [](State &s) { ++s.player.fall; }, [](State &s) { ++s.player.home[0]; }, [](State &s) { ++s.player.home[1]; }, [](State &s) { ++s.player.home[2]; }, [](State &s) { ++s.player.homeYaw; }, [](State &s) { ++s.player.yaw; },
 		[](State &s) { ++s.player.pitch; }, [](State &s) { s.player.stance = Stance::Standing; }, [](State &s) { s.player.next = Stance::Standing; },
 		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { ++s.player.tilt[0]; }, [](State &s) { ++s.player.tilt[1]; }, [](State &s) { ++s.player.tilt[2]; },
 		[](State &s) { s.player.backing = false; }, [](State &s) { s.player.across = false; },
@@ -1076,7 +1076,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 1 + 10 + 4 + 32 + 4 + 4 + 14 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 28 + 48 + 8 + 14 + 17 + 4 + 2 * (40 + 48 + 16 + 141 + 17 + 1) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16 + 1;
+	const std::size_t rest = 1 + 10 + 4 + 32 + 4 + 4 + 14 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 1 + 2 + 1 + 28 + 48 + 8 + 14 + 17 + 4 + 2 * (40 + 48 + 16 + 141 + 17 + 1) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16 + 16 + 1;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -1084,7 +1084,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 32 + 4 + 4 + 14 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 32 + 4 + 4 + 14 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16 + 16) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;
@@ -1126,7 +1126,24 @@ void testCameraHeight() {
 	check(cameraHeight(standing) == eyeHeight(standing), "standing, as the eye");
 }
 
+// Over nothing at all the player is put back where the mission began them, at once; over ground far below they fall.
+void testOverNothing() {
+	const Ground floor(std::vector{plane(0)});
+	State state = start(floor, {0, 0, 0}, 1.0f);
+	check(state.player.home == Vector{0, 0, 0} && state.player.homeYaw == 1.0f, "where they began");
+	state.player.position = {kBig + 50, 30, 0};
+	state.player.yaw = 2;
+	state.player.grounded = false;
+	step(floor, state, Input{});
+	check(state.player.position == Vector{0, 0, 0} && state.player.yaw == 1.0f && state.player.fall == 0, "over nothing, back at once");
+	state.player.position = {0, 400, 0};
+	state.player.grounded = false;
+	step(floor, state, Input{});
+	check(state.player.position[1] < 400 && state.player.position[1] > 300, "over ground, falling");
+}
+
 int main() {
+	testOverNothing();
 	testCameraHeight();
 	testSupport();
 	testWithout();

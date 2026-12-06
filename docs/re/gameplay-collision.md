@@ -51,6 +51,7 @@ and 1 of 0C, and in its upper half all stopped the player (one-off, 24 walls).
 | Straight up a slope, speed is multiplied by **ny squared**; across and down it is not. Movement follows the surface | confirmed: 37 of 37; other angles unknown |
 | Walking head on into a wall stops the player **6.3** from it | confirmed: 11 of 24 walls, the others had something in front or were walked past |
 | Standing still the player is not moved to fit the ground. A raised player that does not move stays up | one-off |
+| **Over nothing at all, the player is put back where the mission began them, at once**: in the third mission, put in a gap 16 wide between the two sides of a thick wall at (591, -1480), where no polygon is above or below, at 8 or 30 over the ground's height, they were at the mission's start (826.4, -31.8, -2490.4) within 0.03 s, not falling first. The engine does so (`Player::home`, set where the mission starts them; in `fallDown` when no polygon is below); that their way is set back too is ours. Put 400 over the ground nearby, they fell as usual; put on the ground on either side of the wall, they stood | confirmed, `.harness/gp/gaptest.py` (not kept), one run each |
 | A spot of ground made material 15, with nothing below it, still held the player | one-off |
 
 Each run left out 91 to 92 of its 240 spots: those on material 21 or within reach of something too steep. Both are decided

@@ -357,6 +357,10 @@ void fields(Archive &archive, S &state) {
 	for (auto &task : state.handled) {
 		archive(task);
 	}
+	for (auto &v : state.player.home) {
+		archive(v);
+	}
+	archive(state.player.homeYaw);
 }
 
 class Writer {

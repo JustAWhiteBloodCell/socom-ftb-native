@@ -167,6 +167,15 @@ void fallDown(const Ground &ground, Player &player, const Flat &way) {
 	player.fall = std::max(player.fall - rules::kGravity * rules::kStep, -rules::kFastest);
 	const float to = std::max(from + player.fall * rules::kStep, -rules::kLowest);
 	const auto support = ground.support(player.position[0], player.position[2], from + 0.01f);
+	if (!support) {
+		// docs/re/gameplay-collision.md: over nothing at all the game puts them back where the mission began them, at once.
+		player.position = player.home;
+		player.yaw = player.homeYaw;
+		player.velocity = {};
+		player.fall = 0;
+		player.grounded = true;
+		return;
+	}
 	player.position[1] = to;
 	if (support && to <= support->feet) {
 		player.position[1] = support->feet;
@@ -281,6 +290,8 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 		player.position[1] = support->feet;
 		player.grounded = true;
 	}
+	player.home = player.position;
+	player.homeYaw = yaw;
 	return state;
 }
 
