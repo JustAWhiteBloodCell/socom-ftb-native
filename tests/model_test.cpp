@@ -392,6 +392,19 @@ void testUniverse() {
 	first.resize(0x7F);
 	check(!formats::parseUniverse(first), "lights from 10, cut");
 	check(!formats::parseUniverse(Bytes(4)), "no word 4");
+	Bytes firstMisty(0x80);
+	put(firstMisty, 4, 0x10);
+	putFloat(firstMisty, 0x10, 1);
+	putFloat(firstMisty, 0x20, 1);
+	firstMisty.resize(0x2E0 + 0x1B8);
+	put(firstMisty, 0x150, 0x2E0);
+	putFloat(firstMisty, 0x2E0 + 0x160, 0.5f);
+	putFloat(firstMisty, 0x2E0 + 0x1AC, 800);
+	putFloat(firstMisty, 0x2E0 + 0x1B4, 300);
+	const auto firstFog = formats::parseUniverse(firstMisty);
+	check(firstFog && firstFog->fog && firstFog->fog->color[0] == 0.5f && firstFog->fog->start == 300 && firstFog->fog->end == 800, "fog from the word at 150");
+	put(firstMisty, 0x150, 0x2E1);
+	check(formats::parseUniverse(firstMisty) && !formats::parseUniverse(firstMisty)->fog, "fog of the first, its object outside");
 }
 
 void testModel() {

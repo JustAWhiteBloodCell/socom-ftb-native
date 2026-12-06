@@ -18,8 +18,8 @@ constexpr std::size_t kColors = 0x30;
 constexpr std::size_t kAmbient = 0x60;
 constexpr std::size_t kEnd = 0x70;
 
-// Where an object starts, and in it.
-constexpr std::size_t kObject = 0x180;
+// Where the word that says where an object starts is, after the lights' start, and in that object.
+constexpr std::size_t kObject = 0x140;
 constexpr std::size_t kFogColor = 0x160, kFogFar = 0x1AC, kFogStart = 0x1B4, kFogEnd = 0x1B8;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "universe: " + what}; }
@@ -33,11 +33,11 @@ bool isColor(const std::array<float, 3> &c) {
 }
 
 // The level's entries have it. What is in its place in others is not fog, and shows as values that make no sense.
-std::optional<Fog> readFog(std::span<const std::byte> entry) {
-	if (entry.size() < kObject + 4) {
+std::optional<Fog> readFog(std::span<const std::byte> entry, std::size_t block) {
+	if (entry.size() < block + kObject + 4) {
 		return std::nullopt;
 	}
-	const std::size_t object = le32(entry, kObject);
+	const std::size_t object = le32(entry, block + kObject);
 	if (object > entry.size() || entry.size() - object < kFogEnd) {
 		return std::nullopt;
 	}
@@ -79,7 +79,7 @@ std::expected<Universe, Error> parseUniverse(std::span<const std::byte> entry) {
 	if (!good) {
 		return std::unexpected(corrupt("light"));
 	}
-	out.fog = readFog(entry);
+	out.fog = readFog(entry, block);
 	return out;
 }
 

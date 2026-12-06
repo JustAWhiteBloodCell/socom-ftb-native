@@ -3,7 +3,11 @@
 FTB2 only. Evidence: `tools/re/check_lighting.py` on all 29 UNIV entries; live, `tools/harness/watch_fog.py` on three
 frames of one mission and against PPSSPP's graphics unit.
 
-The word at 180 of a UNIV entry is the offset of an object. In it:
+The word at 180 of a UNIV entry is the offset of an object. On FTB1 that word is at 150, 140 after the lights'
+start as on FTB2 ([lighting.md](lighting.md)): in all 27 of FTB1's entries it leads to an object whose color at 160
+is from 0 to 1 and whose distances at 1AC and 1B4 are 300 to 500 and 615 to 800, the start below the end (`likely`:
+a survey of the disc, not compared with PPSSPP). There, unlike FTB2, 1B0 equals 1AC and 1B8 is up to 20 less
+(`guess` that 1AC is still the end). In it:
 
 | Offset | Meaning | Confidence |
 |---|---|---|
