@@ -823,7 +823,11 @@ void testPeople() {
 	check(there.size() == 2 && there[0].position != there[1].position, "each in a cell of their own");
 	check(there.size() == 2 && close(std::remainder(there[0].yaw, 3.14159265f / 4), 0), "one of eight ways");
 	mission.groups[0].height = 90;
-	check(close(people(1)[0].position[1], 100, 0.1f), "on the floor that is nearest to the group's height");
+	check(close(people(1)[0].position[1], 0, 0.1f), "on the highest floor below the group's height, though another is nearer above it");
+	mission.groups[0].height = 99;
+	check(close(people(1)[0].position[1], 100, 0.1f), "or a little above it");
+	mission.groups[0].height = -20;
+	check(close(people(1)[0].position[1], -20, 0.1f), "over no floor, as high as the group");
 	mission.groups[0].height = 10;
 
 	mission.areas = {{{1, 0, 0}, {1}}};

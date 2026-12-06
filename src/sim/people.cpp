@@ -16,8 +16,7 @@ namespace {
 
 using formats::Mission;
 
-constexpr int kMostFloors = 64;
-constexpr float kAbove = 10;  // a box can end right at the ground
+constexpr float kOver = 1.5f;  // ours: how far above their group's height people settle, more than the 1.1 seen
 
 // SplitMix64: the same on every machine.
 class Random {
@@ -309,21 +308,11 @@ std::optional<Vector> standingPlace(const Mission::Group &group, const std::arra
 	const formats::Regions::Map &map = regions.maps[region->map];
 	const auto middle = [&](std::size_t axis, std::size_t i) { return map.low[axis] + (static_cast<float>(region->first[i] + cell[i]) + 0.5f) * formats::Regions::kCell; };
 	const float x = middle(0, 0), z = middle(2, 1);
-	// The floor that is nearest to the group's height.
-	std::optional<float> best;
-	float highest = map.high[1] + kAbove;
-	for (int i = 0; i < kMostFloors; ++i) {
-		const auto support = ground.stand(x, z, highest);
-		if (!support) {
-			break;
-		}
-		if (!best || std::abs(support->feet - group.height) < std::abs(*best - group.height)) {
-			best = support->feet;
-		}
-		highest = support->feet - 1;
-	}
-	// Without any, as over water that carries boats, as high as the group is.
-	return Vector{x, best.value_or(group.height), z};
+	// The game holds its people at their group's height, over the floor, until they settle onto the highest floor below it, never more
+	// than about 1 above it (docs/re/people.md). Without such a floor, as over water that carries boats or where the floor has no
+	// collision, they stay as high as the group is.
+	const auto support = ground.stand(x, z, group.height + kOver);
+	return Vector{x, support ? support->feet : group.height, z};
 }
 
 formats::Placing placingOf(const Mission::Named &one, const formats::Regions &regions) {

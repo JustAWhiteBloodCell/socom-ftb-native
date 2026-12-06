@@ -21,6 +21,7 @@ A group ([gameplay-missions.md](gameplay-missions.md)):
 | 30 | Vector of cells, x in the low half, z in the high half: where its people can stand, from the first cell of the region with the group's name | confirmed: 143 of 143 who had not moved |
 | 40, 7C, B8 | Three slots | confirmed |
 | FC | Height | confirmed to be in the map's box, and 142 of 143 people within 40 of it. Of the floors the engine finds at a cell, the one nearest to it was within 1 of the person for 90 of 143, the highest for 70 (one-off); most others were exactly at this height, over the ground |
+| FC | **The game holds its people at this height**, over the floor: in the states of the first four missions 131 of the 143 at a cell were at it within 0.1, some 27 over the floor below, and none of them, unmoved, changed height in the next 8 s (first and fourth missions). The 12 others stood on a floor the engine finds within 0.4, the highest at most 1.1 above this height (19 to 52 below it for three of them). So the engine puts them on the highest floor no more than 1.5 above it, or at it where there is none: 13 of 13, the fourth mission's sbathroom at 522.4 2.52 -555.7 among them, where the only floors are 4.3 and 7.5 above it. When the held ones settle, and whether they are drawn so, was not watched | likely: one-off, read from the character list (`watch_people.py`'s) and from `disc_people cells` |
 
 A slot:
 
