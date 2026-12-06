@@ -1252,19 +1252,29 @@ std::vector<formats::Usable> meaningful(const Mission &mission, const formats::P
 
 namespace {
 
-// The game's counts of who is left of each team, aiteam_00 to aiteam_31: one for each bit of a side (missions-ftb1.md, Team counts).
+// The game's counts of who is left of each team, aiteam_00 to aiteam_31: one for each bit of a side (missions-ftb1.md, Team counts, and who lives).
 constexpr std::size_t kTeams = 32;
 
 std::uint32_t teamVariable(std::size_t team) { return formats::nameHash((team < 10 ? "aiteam_0" : "aiteam_") + std::to_string(team)); }
 
 std::uint32_t asFriend(std::uint32_t side) { return side | ((side & kFriend) != 0 ? kWithFriends : 0); }
 
+// Someone's record among the mission's named, or none: the teammate's is the team's, whatever name the engine gives them.
+const Mission::Named *recordOf(const Story &story, const Person &person) {
+	const std::vector<Mission::Named> &named = story.mission.named;
+	const std::size_t mate = story.mission.team.mate;
+	if (story.teammate != 0 && person.name == story.teammate) {
+		return mate < named.size() ? &named[mate] : nullptr;
+	}
+	const auto found = std::ranges::find(named, person.name, &Mission::Named::name);
+	return found == named.end() ? nullptr : &*found;
+}
+
 // The teams someone is counted in. The teammate's by their record, as the game counts them: the side the engine gives the mate is
 // Fireteam Bravo 2's for both games.
 std::uint32_t teamsOf(const Story &story, const Person &person) {
-	const std::vector<Mission::Named> &named = story.mission.named;
-	const std::size_t mate = story.mission.team.mate;
-	return story.teammate != 0 && person.name == story.teammate && mate < named.size() ? asFriend(named[mate].side) : person.side;
+	const Mission::Named *record = story.teammate != 0 && person.name == story.teammate ? recordOf(story, person) : nullptr;
+	return record != nullptr ? asFriend(record->side) : person.side;
 }
 
 }  // namespace
@@ -1354,6 +1364,15 @@ void begin(const Story &story, State &state) {
 	}
 	for (std::size_t team = 0; team < kTeams; ++team) {
 		state.scripts.set(teamVariable(team), teams[team]);
+	}
+	// And whether each lives, by their own variable where the game has one (missions-ftb1.md, Team counts, and who lives).
+	if (story.mission.team.player < story.mission.named.size() && story.mission.named[story.mission.team.player].alive != 0) {
+		state.scripts.set(story.mission.named[story.mission.team.player].alive, 1);
+	}
+	for (const Person &person : state.people) {
+		if (const Mission::Named *record = recordOf(story, person); record != nullptr && record->alive != 0) {
+			state.scripts.set(record->alive, person.health > 0 ? 1 : 0);
+		}
 	}
 	const script::Runner runner(story.program);
 	// Those of tasks run too, and for their task.
@@ -1527,7 +1546,7 @@ void endRoutes(const Story &story, State &state) {
 }
 
 // Has a script of the directory count what has become of people since the step before, docs/re/gameplay-script.md. And takes the
-// newly dead off their teams; one who is helped up is not put back, which was not watched.
+// newly dead off their teams and from the living; one who is helped up is not put back, which was not watched.
 void note(const Story &story, State &state, const script::Runner &runner) {
 	constexpr std::uint32_t kCounts = 0x766D9AA6;  // the script, and the variable that says what happened
 	constexpr std::uint8_t kDead = 1, kBound = 2, kRoused = 4;
@@ -1539,6 +1558,9 @@ void note(const Story &story, State &state, const script::Runner &runner) {
 		const auto now = static_cast<std::uint8_t>((person.health <= 0 ? kDead : 0) | (person.restrained ? kBound : 0) | (person.mind.roused ? kRoused : 0));
 		const std::uint32_t fresh = now & ~std::uint32_t{person.noted};
 		if ((fresh & kDead) != 0) {
+			if (const Mission::Named *record = recordOf(story, person); record != nullptr && record->alive != 0) {
+				state.scripts.set(record->alive, 0);
+			}
 			const std::uint32_t teams = teamsOf(story, person);
 			for (std::size_t team = 0; team < kTeams; ++team) {
 				const std::uint32_t variable = teamVariable(team), left = value(state, variable);

@@ -180,6 +180,7 @@ void testNamed() {
 	check(a.name == nameHash("lead") && a.type == 0x100 && a.place == "s_one" && a.position[0] == 10 && a.way == 2 && a.side == 0x80000006, "the first");
 	check(b.name == nameHash("second") && b.type == 0x101 && b.place == "s_two" && b.position[0] == 20, "the second");
 	check(a.script == nameHash("lead_start") && b.script == nameHash("second_start"), "each one's own script, NAME_start");
+	check(a.alive == nameHash("lead_valve_alive") && b.alive == nameHash("second_valve_alive"), "and whether they live, NAME_valve_alive");
 	const auto bad = [&](const std::string &what, const std::function<void(Bytes &)> &damage) {
 		Bytes bytes = makeNamed();
 		damage(bytes);

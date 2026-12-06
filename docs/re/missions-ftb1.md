@@ -257,7 +257,7 @@ where FTB2 has 8 bytes, the callsign as text, 32 bytes at 20:
 | 50, 16 bytes | 38 | Name of a place of the mission's AIMm, or none | static, 2,060; the places below |
 | 60 to 68 | 48 to 50 | A position, 0 for those with a place | static: floats in range in 2,060 |
 | 6C | 54 | The way they look, 0 to 7, eighths of a turn from -z to the right as FTB2's | likely: in the first mission 2 for both, and both faced +x |
-| 154 | 13C | Whose side they are on, and their teams: one bit for each, counted by `aiteam_NN` (*Team counts*). 40000020 in 1,280, 80000006 in 235, others | sides likely, by the values, which are FTB2's kind; teams confirmed |
+| 154 | 13C | Whose side they are on, and their teams: one bit for each, counted by `aiteam_NN` (*Team counts, and who lives*). 40000020 in 1,280, 80000006 in 235, others | sides likely, by the values, which are FTB2's kind; teams confirmed |
 | 160 on | 148 on | The same floats (0.8, 0.6, 1, 400, 60, 70) in the first two records of a mission of each | static, examples |
 
 FTB1's record is 1C bytes shorter in all, so it lacks 34 bytes after these; where was not looked at.
@@ -271,29 +271,34 @@ so FTB1 has no such variable and the teammate is always the second record (likel
 would hide it; no team screen was looked for in the game). `Mission::Team::choices` carries it, 3 for FTB2 and 0 for FTB1, and
 `Library::teammate` takes the mate where it is 0.
 
-## Team counts
+## Team counts, and who lives
 
-The game keeps 32 script variables of its own, named `aiteam_00` to `aiteam_31` (a format string of that shape is in the game's memory,
-and the CRC-32 of each name is the hash the scripts use). Each counts the named people of the mission whose word at 154 of their MSNv
-record has bit NN; a death takes one off each team the dead was in. No script sets them, and no file of the disc has their hashes but
-the scripts' tables of symbols: the game makes them.
+The game keeps script variables of its own that no script sets and no file of the disc names but the scripts' tables of symbols:
+
+- `aiteam_00` to `aiteam_31` (a format string of that shape is in the game's memory, and the CRC-32 of each name is the hash the
+  scripts use). Each counts the named people of the mission whose word at 154 of their MSNv record has bit NN, friends (bit 31) also in
+  team 26; a death takes one off each team the dead was in.
+- `NAME_valve_alive` for each named person, NAME their name in the MSNv record: 1 while they live, 0 once they die.
 
 | Finding | Confidence |
 |---|---|
-| At the start of CHILE_VILLAGE each of the 32 is the number of named with its bit, 31 of 32: team 8 is 7 (`churchpatrol` and six others), team 30, which every enemy has, 35, and so on | confirmed: `tools/harness/watch_ftb1_teams.py` (6 of 6 claims, `ftb1-second.ppst`) |
-| **Team 26 is 5 there, though no named person has bit 26.** As many as team 31, those with the friend's bit (the two of the team and the three civilians): the game counts friends in 26, as the engine already gives friends that bit (`kWithFriends`) | likely: one mission's counts |
-| One enemy shot dead (the first enemy object, of team 5): team 5 goes from 2 to 1 and team 30 from 35 to 34 within half a second; no other changes | confirmed: the same script |
-| In memory each is a record of FTB2's kind ([gameplay-script.md](gameplay-script.md)), the hash then a word whose top byte is 1 and whose low 16 bits are the count. Its second byte is 2 but in teams 0 and 8 (1); what it means is not known | static, one state |
-| Whether restraining somebody takes them off was not watched | not looked at |
-| **Scripts wait on them.** 115 conditions in 13 of the 14 campaign missions read one, 90 of them whether it is 0: a group has been dealt with | static, all |
-| FTB2's scripts name three of them (teams 0, 8 and 21), in 15 files each | static, the hashes |
+| At the start of CHILE_VILLAGE each of the 32 is the number of named with its bit: team 8 is 7 (`churchpatrol` and six others), team 30, which every enemy has, 35, and so on | confirmed: `tools/harness/watch_ftb1_teams.py` (10 of 10 claims, `ftb1-second.ppst`) |
+| **Team 26 counts friends.** It is 5 there though no named person has bit 26: as many as have bit 31 (the two of the team and the three civilians), as the engine already gives friends that bit (`kWithFriends`) | confirmed: the same script; one mission |
+| Each of the 37 named there has its `NAME_valve_alive`, 1, also those no script reads | confirmed: the same script |
+| One enemy shot dead (the first enemy object, `w_patrol1`, of team 5): team 5 goes from 2 to 1 and team 30 from 35 to 34 within half a second, and `w_patrol1_valve_alive` to 0; nothing else changes | confirmed: the same script |
+| In memory each is a record of FTB2's kind ([gameplay-script.md](gameplay-script.md)), the hash then a word whose top byte is 1 and whose low 16 bits are the value. Its second byte is 2 but in teams 0 and 8 (1); the mission's own variables have 2 as well, so it is not a mark of the game's | static, two states |
+| In CHILE_RAIL (`.harness/states/ftb1-rail.ppst`, made as *Another mission in PPSSPP* below with p334's record, 090D8FA4) the three such variables its scripts read that are not teams, `vargas_valve_alive` and two of the warehouse's, are 1 at the start and 20 s on | one run |
+| Whether restraining somebody changes either was not watched, nor whether one helped up is put back | not looked at |
+| **Scripts wait on them.** 115 conditions in 13 of the 14 campaign missions read a team, 90 of them whether it is 0: a group has been dealt with. 102 `NAME_valve_alive` are read in 10 of them | static, all |
+| FTB2's scripts name three of the teams (0, 8 and 21), in 15 files each; whether it has `NAME_valve_alive` was not looked at | static, the hashes |
 
-**In the engine.** `sim::begin` sets the 32 from the player's record, the teammate's record and the side of everybody else, and
-`note` takes one off each team of one who has just died; one helped up is not put back (not watched). Before, it did not keep them, so
-they read 0, and a script that waits for a team to be gone went on at once: with the player standing still 60 s (`disc_story`, after
-a941b16), nine missions marked objectives done, CHILE_RAIL four; now only CHILE_RAIL, two. Of its four, the warehouse's waits on five variables being 0: teams 9, 13 and 15, and two that no script sets either, hashes E1A2A94F and
-5C68C581, which are not teams and were not named (static, traced from the objective's variable back to the WAIT; the other three
-objectives were not traced).
+**In the engine.** `sim::begin` sets the 32 counts from the player's record, the teammate's record and the side of everybody else, and
+each `Mission::Named::alive` (read as NAME_valve_alive by FTB1's reader, 0 in FTB2's) of the player and of those who are there to 1;
+`note` takes the newly dead off their teams and sets theirs to 0. Before, it kept neither, so they read 0, and a script waiting for a
+group to be gone, or for someone to die, went on at once: with the player standing still 60 s (`disc_story`), nine missions marked
+objectives done (after a941b16); with the teams kept, CHILE_RAIL alone, two, as TOPDOG is neutralized when he is restrained or
+`vargas_valve_alive` is 0, and the warehouse is secure when teams 9, 13 and 15 are gone and two guards of its level two dead. With both,
+none (all 14).
 
 ## Where the player begins
 

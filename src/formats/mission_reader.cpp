@@ -79,7 +79,8 @@ std::expected<std::vector<Mission::Named>, Error> NamedMsnv1a0::read(std::span<c
 	std::vector<Mission::Named> out;
 	for (std::size_t at = begin; at < end; at += kRecord) {
 		const std::string name = textAt(entry, at, kName);
-		Mission::Named one{nameHash(name), le32(entry, at + 0x40), textAt(entry, at + 0x50, kPlace), {}, le32(entry, at + 0x6C), le32(entry, at + 0x154), name.empty() ? 0 : nameHash(name + "_start")};
+		Mission::Named one{nameHash(name), le32(entry, at + 0x40), textAt(entry, at + 0x50, kPlace), {}, le32(entry, at + 0x6C), le32(entry, at + 0x154), name.empty() ? 0 : nameHash(name + "_start"),
+							 name.empty() ? 0 : nameHash(name + "_valve_alive")};
 		for (std::size_t axis = 0; axis < 3; ++axis) {
 			one.position[axis] = std::bit_cast<float>(le32(entry, at + 0x60 + 4 * axis));
 			if (!(std::abs(one.position[axis]) < 1e6f)) {

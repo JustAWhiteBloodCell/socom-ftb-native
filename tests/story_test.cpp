@@ -1308,7 +1308,8 @@ void testOwnScripts() {
 void testTeams() {
 	sim::Story story = plot();
 	const auto team = [](int n) { return formats::nameHash((n < 10 ? "aiteam_0" : "aiteam_") + std::to_string(n)); };
-	const auto named = [](const std::string &name, std::uint32_t side) { return formats::Mission::Named{formats::nameHash(name), 0, {}, {}, 0, side, 0}; };
+	const auto named = [](const std::string &name, std::uint32_t side) { return formats::Mission::Named{formats::nameHash(name), 0, {}, {}, 0, side, 0, formats::nameHash(name + "_valve_alive")}; };
+	const auto lives = [](const sim::State &of, const std::string &name) { return of.scripts.variable(formats::nameHash(name + "_valve_alive")); };
 	story.mission.named = {named("player", 0x80000006), named("other", 0), named("mate", 0x80000006), named("other2", 0), named("a", 0x40000020),
 						   named("b", 0x40000020), named("civilian", 0xD0001000)};
 	story.teammate = formats::nameHash("mate");
@@ -1323,15 +1324,18 @@ void testTeams() {
 	check(left(26) == 3, "friends, the player too, are in team 26");
 	check(left(21) == 0 && left(20) == 0, "the player and the teammate by their records, not the engine's sides");
 	check(left(0) == 0 && state.scripts.variables.contains(team(0)), "and every team has one, also of none");
+	check(lives(state, "player") == 1 && lives(state, "mate") == 1 && lives(state, "a") == 1 && lives(state, "civilian") == 1, "each who is there lives");
+	check(!state.scripts.variables.contains(formats::nameHash("other_valve_alive")), "not those of the team who are not");
 	sim::Skipped skipped;
 	state.people[1].health = 0;
 	sim::step(story, kRules, state, skipped);
 	check(left(5) == 1 && left(30) == 2 && left(12) == 1 && left(31) == 3, "a death takes one off each team of the dead");
+	check(lives(state, "a") == 0 && lives(state, "b") == 1, "and they no longer live");
 	sim::step(story, kRules, state, skipped);
 	check(left(5) == 1, "and once");
 	state.people[0].health = 0;
 	sim::step(story, kRules, state, skipped);
-	check(left(1) == 1 && left(26) == 2 && left(21) == 0, "the teammate's, by their record");
+	check(left(1) == 1 && left(26) == 2 && left(21) == 0 && lives(state, "mate") == 0, "the teammate's, by their record");
 }
 
 // FALSE is never true, and is not a command the engine does not know.

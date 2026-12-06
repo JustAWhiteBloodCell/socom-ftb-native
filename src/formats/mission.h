@@ -89,6 +89,7 @@ struct Mission {
 		std::uint32_t way = 0;   // that they look: an eighth of a turn each, from -z to the right
 		std::uint32_t side = 0;  // as a person's
 		std::uint32_t script = 0;  // their own, which begins with the mission, or 0: Fireteam Bravo 1's NAME_start (missions-ftb1.md)
+		std::uint32_t alive = 0;   // the variable that is 1 while they live, or 0: Fireteam Bravo 1's NAME_valve_alive (missions-ftb1.md)
 	};
 	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2, kChoices = 3;
 	// Which of the named are the player and the teammate; the first `count` are the teams, the rest others. `choices` is how
