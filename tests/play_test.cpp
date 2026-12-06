@@ -37,6 +37,9 @@ void testSidekick() {
 	check(Library::mate(0, 4) == 1 && Library::mate(1, 4) == 2 && Library::mate(2, 4) == 3, "the chosen teammate");
 	check(Library::mate(Library::kSidekick, 6) == 2, "Wraith without a choice");
 	check(!Library::mate(3, 6) && !Library::mate(0, 3), "no such teammate");
+	check(Library::mate(0, 4, 0) == 1 && Library::mate(2, 2, 0) == 1, "no choice: the game's mate, whatever gv_Sidekick says");
+	check(!Library::mate(0, 1, 0), "no choice and no mate");
+	check(Library::mate(1, 3, 2) == 2 && !Library::mate(2, 3, 2), "two to choose from");
 }
 
 void testOffer() {

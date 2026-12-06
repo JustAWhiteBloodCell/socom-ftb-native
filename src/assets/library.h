@@ -147,10 +147,12 @@ public:
 	[[nodiscard]] std::expected<Asset, Error> dressed(const std::string &level, std::size_t place, std::span<const std::uint32_t> items);
 	// What gv_Sidekick starts with, in GLOBAL.ZDB's VALV entry: the third character. docs/re/ui-missions.md
 	static constexpr std::uint32_t kSidekick = 1;
-	// The type of the player's teammate, whom the team screen chose by gv_Sidekick: 0 to 2, the second to the fourth character.
+	// The type of the player's teammate: the one the team screen chose by gv_Sidekick (in FTB2 0 to 2, the second to the
+	// fourth character), or the game's mate where its team offers no choice.
 	[[nodiscard]] std::expected<std::uint32_t, Error> teammate(const std::string &level, std::uint32_t sidekick = kSidekick);
-	// Which of so many characters the teammate is, by gv_Sidekick; none if there is no such one.
-	[[nodiscard]] static std::optional<std::size_t> mate(std::uint32_t sidekick, std::size_t characters);
+	// Which of so many characters the teammate is, by gv_Sidekick among `choices` (the team's), or the second without a
+	// choice; none if there is no such one.
+	[[nodiscard]] static std::optional<std::size_t> mate(std::uint32_t sidekick, std::size_t characters, std::size_t choices = formats::Mission::kChoices);
 	// Who is in a mission and what they can take, and what weapons do.
 	struct Arms {
 		formats::Characters characters;

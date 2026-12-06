@@ -206,6 +206,11 @@ FTB1's record is 1C bytes shorter in all, so it lacks 34 bytes after these; wher
 (static). FTB2 has four records for the two teams, its teammate the third. The engine reads these records with `formats::NamedMsnv1a0`,
 whose `team()` says so (`src/formats/mission_reader.*`).
 
+**No choice of teammate.** FTB2's disc names its team screen's variable `gv_Sidekick` 118 times in its raw bytes; FTB1's disc not once,
+so FTB1 has no such variable and the teammate is always the second record (likely: a search of the whole image, where a compressed file
+would hide it; no team screen was looked for in the game). `Mission::Team::choices` carries it, 3 for FTB2, and
+`Library::teammate` takes the mate where it is 0. `NamedMsnv1a0::team()` does not say 0 yet ([open items](../open-items.md) O41).
+
 ## Where the player begins
 
 The mission's AIMm has FTB2's layout of maps and places ([gameplay-missions.md](gameplay-missions.md)): FTB2's reading of its places gives,

@@ -502,10 +502,13 @@ std::expected<Asset, Error> Library::round(const std::string &level, std::uint32
 	return asset;
 }
 
-std::optional<std::size_t> Library::mate(std::uint32_t sidekick, std::size_t characters) {
-	// The three to choose from follow the player; the first four are two teams of two, so one without four has no teammate.
-	constexpr std::uint32_t kChoices = 3;
-	if (sidekick >= kChoices || characters < kChoices + 1) {
+std::optional<std::size_t> Library::mate(std::uint32_t sidekick, std::size_t characters, std::size_t choices) {
+	// Without a choice the game's mate is second, as characters() puts them; with one, those to choose from follow the
+	// player, and a mission without all of them has no teammate.
+	if (choices == 0) {
+		return characters >= 2 ? std::optional<std::size_t>{1} : std::nullopt;
+	}
+	if (sidekick >= choices || characters < choices + 1) {
 		return std::nullopt;
 	}
 	return sidekick + 1;
@@ -517,7 +520,7 @@ std::expected<std::uint32_t, Error> Library::teammate(const std::string &level, 
 	if (!all) {
 		return std::unexpected(all.error());
 	}
-	const auto at = mate(sidekick, all->types.size());
+	const auto at = mate(sidekick, all->types.size(), game_.readers.named->team().choices);
 	if (!at) {
 		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no teammate " + std::to_string(sidekick)});
 	}

@@ -89,11 +89,12 @@ struct Mission {
 		std::uint32_t way = 0;   // that they look: an eighth of a turn each, from -z to the right
 		std::uint32_t side = 0;  // as a person's
 	};
-	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2;
-	// Which of the named are the player and the teammate; the first `count` are the teams, the rest others. FTB2's are the
-	// constants above; another game's reader of named people says its own (docs/re/missions-ftb1.md).
+	static constexpr std::size_t kTeams = 4, kPlayer = 0, kMate = 2, kChoices = 3;
+	// Which of the named are the player and the teammate; the first `count` are the teams, the rest others. `choices` is how
+	// many characters after the player the team screen offers as the teammate, 0 if the game gives the mate and no choice.
+	// FTB2's are the constants above; another game's reader of named people says its own (docs/re/missions-ftb1.md).
 	struct Team {
-		std::size_t player = kPlayer, mate = kMate, count = kTeams;
+		std::size_t player = kPlayer, mate = kMate, count = kTeams, choices = kChoices;
 		bool operator==(const Team &) const = default;
 	};
 	Team team{};
