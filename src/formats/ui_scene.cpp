@@ -17,11 +17,13 @@ constexpr std::uint32_t kScript = 1;
 
 // A text record is found by its head: its kind, a word of all linked records, and an empty list (pointing at itself twice, and the
 // word that ends a list). Then the node at 8; at 20 its characters, their room and length; the font at 30, the size at 48, the
-// color at 60; at 94 a byte whose two low bits say how the line is aligned, the bits above them not known.
+// color at 60; at 94 a byte whose two low bits say how the line is aligned across, and bit 4 how high it stands: its top 15 texels above
+// the node if set, else 25. The other bits are not known.
 constexpr std::array<std::uint32_t, 2> kTextKinds{0x5C6A450F, 0x5E6A383A};  // the second a button's
 constexpr std::uint32_t kLinked = 0xEEC2DA6D, kListEnd = 0x8D288C;
 constexpr std::size_t kText = 0xE0, kNode = 0x08, kList = 0x0C, kChars = 0x20, kRoom = 0x24, kLength = 0x28, kFont = 0x30, kSize = 0x48, kColor = 0x60,
 					  kAlign = 0x94;
+constexpr std::uint8_t kHigh = 0x10;
 
 // A button of the title's kind: its kind, a word, and an empty list at C; its slots' begin and end at 28. Its words are the text
 // record between its head and its slots.
@@ -89,6 +91,7 @@ std::expected<std::vector<std::pair<std::size_t, UiText>>, disc::Error> uiTextPl
 		default:
 			return std::unexpected(error(disc::ErrorCode::Corrupt, "a text's alignment"));
 		}
+		text.above = (std::to_integer<std::uint8_t>(entry[at + kAlign]) & kHigh) != 0 ? 15 : 25;
 		text.font = le32(entry, at + kFont);
 		text.size = std::bit_cast<float>(le32(entry, at + kSize));
 		for (std::size_t i = 0; i < text.color.size(); ++i) {

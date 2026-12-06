@@ -40,9 +40,10 @@ public:
 	// Which of its buttons is highlighted.
 	[[nodiscard]] std::size_t highlighted() const { return highlighted_; }
 	// Moves the highlight by so many buttons, round at both ends, and starts the script of being highlighted of the button that it comes
-	// to. False if that script is not in the program; true with no menu, where it does nothing.
+	// to at the next step. False if that script is not in the program; true with no menu, where it does nothing.
 	bool move(int by);
-	// A button of the pad pressed: starts the highlighted button's script of it, if it has one. False if that is not in the program.
+	// A button of the pad pressed: starts the highlighted button's script of it at the next step, if it has one. False if that is not
+	// in the program.
 	bool press(std::uint32_t event);
 	// What the program last wrote into the text of a node (request CAPTION), or none.
 	[[nodiscard]] const std::string *caption(std::uint32_t node) const;
@@ -68,6 +69,10 @@ private:
 	std::uint32_t menu_ = 0;  // by its node; 0 none
 	std::size_t highlighted_ = 0;
 	std::map<std::uint32_t, std::string> captions_;
+	std::vector<std::uint32_t> pending_;  // scripts that the program starts at the next step
+
+	// Starts a script of a button at the next step; 0 is none. False if it is not in the program.
+	bool later(std::uint32_t script);
 
 	// Takes a menu: its first button highlighted, and its script started.
 	bool take(std::uint32_t menu);

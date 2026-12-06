@@ -56,14 +56,18 @@ formats::Script called(std::uint32_t name, std::vector<std::uint32_t> symbols, s
 constexpr std::uint32_t kTakeMenu = 0x7F525F5E, kCaption = 0xC939B77F, kMenu = 0xFA48, kTitle = 0x71, kHelp = 0x72;
 
 // A menu of three buttons: being highlighted writes the button's number into the help line, but the third's script is not in the program;
-// cross on the second writes PRESSED. A script that starts with the scene takes the menu and writes its title.
+// cross on the second writes PRESSED. A script that starts with the scene calls one that hides the menu's node, takes the menu and writes
+// its title; the first button's script of being highlighted shows the node again.
 void testMenu() {
 	formats::Program program;
-	formats::Script open = called(0xA, {0, 0xA, 0, kTakeMenu, kMenu, kCaption}, {0x2EF8, kTitle},
-								  {command(static_cast<std::uint16_t>(Op::Program), {3, 4, 0, 0}), caption(5, 1, "MAIN MENU")});
+	constexpr std::uint32_t kHider = 0xD;
+	formats::Script open = called(0xA, {0, 0xA, 0, kTakeMenu, kMenu, kCaption, kHider}, {0x2EF8, kTitle},
+								  {command(static_cast<std::uint16_t>(Op::CallAnimation), {6u << 24, 0, 0, 0}),
+								   command(static_cast<std::uint16_t>(Op::Program), {3, 4, 0, 0}), caption(5, 1, "MAIN MENU")});
 	open.starts = true;
 	program.scripts.push_back(open);
-	program.scripts.push_back(called(0xB1, {0, 0xB1, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "ONE")}));
+	program.scripts.push_back(called(kHider, {0, kHider, 0}, {0x2EF8, kMenu}, {active(1, false)}));
+	program.scripts.push_back(called(0xB1, {0, 0xB1, 0, kCaption}, {0x2EF8, kHelp, kMenu}, {caption(3, 1, "ONE"), active(2, true)}));
 	program.scripts.push_back(called(0xB2, {0, 0xB2, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "TWO")}));
 	program.scripts.push_back(called(0xC2, {0, 0xC2, 0, kCaption}, {0x2EF8, kHelp}, {caption(3, 1, "PRESSED")}));
 	formats::UiMenu menu{kMenu, {}};
@@ -72,6 +76,7 @@ void testMenu() {
 	}
 	using State = apps::Ftb1Scene::State;
 	std::map<std::uint32_t, formats::Apart> objects;
+	objects[kMenu] = {.above = 0, .shown = true};
 	for (const formats::UiButton &button : menu.buttons) {
 		objects[button.node] = {.above = 0, .shown = true};
 		for (const State state : {State::Normal, State::Active, State::Pressed, State::Disabled}) {
@@ -97,6 +102,7 @@ void testMenu() {
 	check(words(scene, kTitle) == "MAIN MENU" && words(scene, kHelp) == "ONE", "the texts written, the help line by the button's script");
 	check(scene.caption(0x999) == nullptr, "no text where none was written");
 	check(scene.asked().requests.empty(), "neither request is told as not done");
+	check(scene.shown(kMenu), "the script of being highlighted runs after the one called before the menu was taken");
 
 	check(scene.move(1), "down");
 	scene.step();

@@ -27,6 +27,7 @@ struct UiText {
 	bool button = false;           // a button's words: of the kind that the chosen button's are
 	// Where the line is across its node: starting there, centred on it, or ending there (Right is a guess, docs/re/ftb1.md).
 	enum class Align : std::uint8_t { Left, Centre, Right } align = Align::Centre;
+	std::uint32_t above = 15;  // texels from the node up to the top of the line
 };
 
 // What runs one of a button's scripts: a state that it comes into, or a button of the pad pressed on it, by the event's number.

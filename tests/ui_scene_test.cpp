@@ -86,10 +86,13 @@ void testTexts() {
 		check(texts->back().chars.empty(), "a text that the program fills in");
 		check(!first.button && texts->back().button, "a button's words by their kind");
 		check(first.align == formats::UiText::Align::Left, "a line that starts at its node");
+		check(first.above == 25, "with its top 25 texels above it");
 	}
 	Bytes aligned = bytes;
 	aligned[0x10 + 0x94] = std::byte{0x61};
 	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().align == formats::UiText::Align::Centre, "one centred on it, by the low bits only");
+	aligned[0x10 + 0x94] = std::byte{0xB0};
+	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().above == 15, "or 15, by bit 4");
 	aligned[0x10 + 0x94] = std::byte{0x02};
 	check(formats::uiTexts(aligned) && formats::uiTexts(aligned)->front().align == formats::UiText::Align::Right, "one that ends there");
 	aligned[0x10 + 0x94] = std::byte{0x03};

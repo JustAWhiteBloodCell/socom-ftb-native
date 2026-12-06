@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <utility>
 
 #include "formats/names.h"
 
@@ -123,9 +124,18 @@ bool Ftb1Scene::highlight(std::size_t button) {
 	}
 	highlighted_ = button;
 	showStates();
-	const std::uint32_t script = taken->buttons[button].script(true, formats::kHighlighted);
-	const std::array<std::uint32_t, 1> scripts{script};
-	return script == 0 || open(scripts);
+	return later(taken->buttons[button].script(true, formats::kHighlighted));
+}
+
+bool Ftb1Scene::later(std::uint32_t script) {
+	if (script == 0) {
+		return true;
+	}
+	if (!std::ranges::contains(program_.scripts, script, &formats::Script::name)) {
+		return false;
+	}
+	pending_.push_back(script);
+	return true;
 }
 
 bool Ftb1Scene::move(int by) {
@@ -143,9 +153,7 @@ bool Ftb1Scene::press(std::uint32_t event) {
 	if (taken == nullptr || highlighted_ >= taken->buttons.size()) {
 		return true;
 	}
-	const std::uint32_t script = taken->buttons[highlighted_].script(false, event);
-	const std::array<std::uint32_t, 1> scripts{script};
-	return script == 0 || open(scripts);
+	return later(taken->buttons[highlighted_].script(false, event));
 }
 
 const std::string *Ftb1Scene::caption(std::uint32_t node) const {
@@ -177,6 +185,11 @@ bool Ftb1Scene::open(std::span<const std::uint32_t> scripts) {
 }
 
 void Ftb1Scene::step() {
+	// The program's own scripts, of the lists and the pad, start here: after those that scripts called in the step before, as the
+	// profile page shows its list only if its script of being highlighted runs after the call that hides it (docs/re/ftb1.md).
+	for (const std::uint32_t name : std::exchange(pending_, {})) {
+		script::Runner(program_).start(state_, name);
+	}
 	Machine machine(*this);
 	script::Runner(program_).step(state_, machine);
 }

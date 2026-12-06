@@ -8,9 +8,9 @@ namespace socom::apps {
 
 namespace {
 
-// Fitted to three lines of the title at two sizes and its button picture (docs/re/ftb1.md): the top of a line is 0.75 above the
-// node and 0.1 nearer, whatever the size, and each glyph is centred in a line of 24 texels, a half texel left below.
-constexpr float kAbove = 0.75f, kNearer = 0.1f;
+// Fitted to lines of the title and the main menu and the title's button picture (docs/re/ftb1.md): a line is 0.1 nearer than its
+// node, and each glyph is centred in a line of 24 texels, a half texel left below.
+constexpr float kNearer = 0.1f;
 constexpr int kLine = 24;
 // The chosen button's words, measured on the title (docs/re/ftb1.md): their alpha is half and whole each 60 steps, as the
 // absolute value of a sine.
@@ -40,7 +40,7 @@ Words layOut(const formats::Font &font, const formats::UiText &text, std::array<
 		}
 	}
 	const std::array<std::uint8_t, 4> color{channel(text.color[0]), channel(text.color[1]), channel(text.color[2]), channel(alpha.value_or(text.color[3]))};
-	const float top = node[1] + kAbove, z = node[2] + kNearer;
+	const float top = node[1] + static_cast<float>(text.above) * texel, z = node[2] + kNearer;
 	float pen = node[0];
 	if (text.align == formats::UiText::Align::Centre) {
 		pen -= across / 2;
