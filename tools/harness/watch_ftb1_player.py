@@ -22,6 +22,8 @@ from watch_gameplay_common import Claims, f32, stick, vector
 
 # Where these are in the state (gameplay-player.md, "Fireteam Bravo 1").
 POSITION, EYE, FACING, CAMERA, FRAME_TIME = 0x08D55360, 0x08D2A7E8, 0x08D2AF70, 0x08D57790, 0x08C422DC
+# The player's frame: rows right, up, back, of 4 floats.
+BODY = 0x08D2A940
 FRAME = 16_667
 # FTB1's import of sceGeListEnQueue, whose a0 is the frame's display list (ftb1.md).
 ENQUEUE = 0x08BF199C
@@ -31,6 +33,8 @@ FORWARD, BACKWARD = 64.370, 36.645
 STILL = {7: 0.0315, 32: 0.1510, 71: 0.6815, 102: 2.3220}
 PITCH_RATE, PITCH_UP, PITCH_DOWN, PITCH_REST = 49.27, 59.45, -70.56, -1.73
 EYE_OVER = {"standing": 19.76, "prone": 8.91}
+# The eye from the position in the player's frame, still: right, and back by stance.
+EYE_RIGHT, EYE_BACK = 3.96, {"crouched": 18.17, "standing": 18.35, "prone": 13.12}
 SCALE_X, SCALE_Y, NEAR, FAR = 1.4281, 2.5202, 4.0, 800.0
 # Triangle from crouched: prone, then standing.
 PRESSES = {"crouched": 0, "prone": 1, "standing": 2}
@@ -163,6 +167,14 @@ def eyes(game, claims):
         game.psp.run_for(1_000_000)
         over = vector(game.psp, EYE)[1] - vector(game.psp, POSITION)[1]
         claims.check(near(over, want, absolute=0.05), f"{stance}, still: the eye {over:.2f} over the position, spec {want}")
+    for stance, want in EYE_BACK.items():
+        game.begin(stance)
+        game.psp.run_for(1_000_000)
+        rows = [vector(game.psp, BODY + 16 * k) for k in range(3)]
+        off = [a - b for a, b in zip(vector(game.psp, EYE), vector(game.psp, POSITION))]
+        right, back = (sum(x * y for x, y in zip(rows[k], off)) for k in (0, 2))
+        claims.check(near(back, want, absolute=0.05) and near(right, EYE_RIGHT, absolute=0.05),
+                     f"{stance}, still: the eye {right:.2f} right and {back:.2f} behind, spec {EYE_RIGHT} and {want}")
 
 
 ONLY = []

@@ -160,7 +160,7 @@ frame's time gives speeds and turn rates, each frame within 0.01% unless said.
 | Free look (right on the pad): stick y pitches at **49.27 degrees/s**, every frame, to 59.45 up and -70.56 down; at rest -1.73. FTB2's limits and rest read the same by this script; its rate is 60 | confirmed, `tools/harness/watch_ftb1_player.py` (down it reads 49.32, within 0.1%) |
 | Triangle goes crouch, prone, stand, crouch, as FTB2. The eye's height over the position settles at 8.91 prone, 19.76 standing, 13.254 crouched (FTB2 9.03, 19.66, 13.254) | confirmed, `tools/harness/watch_ftb1_player.py` for prone and standing; crouched likely (it settles at one of three, gameplay-camera.md) |
 | A change of stance takes about as long as FTB2's: 90% of the eye's move in 1.20, 1.00 and 0.73 s (crouch to prone, prone to standing, standing to crouch) against 1.00, 0.97 and 0.71 in FTB2's clock. The first started from an eye of 14.0, not 13.25, which may explain its 0.2 s | one run |
-| The camera's eye, crouched and still: 3.96 right, 17.76 behind (FTB2 3.99, 17.75). Moving crouched it rises to 18.9, as FTB2's | likely, one run |
+| The camera's eye, crouched and still: 3.96 right, 18.17 behind in the player's frame (FTB2 3.99, 17.75); 17.76 was first read along the world's axes, which the heading turns. Moving crouched it rises to 18.9, as FTB2's | confirmed, `tools/harness/watch_ftb1_player.py` for the eye still; moving likely, one run |
 | Stick left or right turns in place, as in FTB2 | likely |
 
 | counts | 7 | 13 | 20 | 32 | 45 | 58 | 71 | 83 | 90 | 96 | 102 |

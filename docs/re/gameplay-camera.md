@@ -47,7 +47,7 @@ position at 08D55360. One run each, so `likely` at most.
 
 | Finding | Confidence |
 |---|---|
-| The eye is **3.96 right and 18.17 behind** crouched and still, 18.35 standing (FTB2 3.99 and 17.75 in both) | likely |
+| The eye is **3.96 right and 18.17 behind** crouched and still, 18.35 standing, and **13.12 prone** (FTB2 3.99 and 17.75 in every stance), in the player's frame (08D2A940) | confirmed, `tools/harness/watch_ftb1_player.py` |
 | Standing still it is 19.76 over the position (FTB2 19.66); prone 8.91 (9.03) | likely |
 | Crouched and still it settles at **one of three heights**, each steady for seconds: 12.77 (4 of 6 stops after walking 0.6 to 1.5 s forward or back), 13.25 (once, after 1 s forward), and 13.92 to 14.00 (from the saved state, and after 0.3 s). Where it stood did not decide it (the same slope gave 12.77 and 13.25). So probably the still clip it settles in (`guess`); which clip, and what picks it, was not found. FTB2's is 13.25 every time | one run of seven stops, `.harness/f1still.py` |
 | Crouched and moving it rises as FTB2's: 17.21 at 7.8 a second, 17.68 at 23, 18.72 at 42, 18.88 at 60, 19.18 going back at 35 (FTB2 by the same script 16.68, 17.44, 18.77, 18.85, 19.17). It also goes 0.15 farther back (18.32) | likely |
