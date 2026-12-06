@@ -121,11 +121,44 @@ offset at 0 too (static, all):
 
 Of a weapon's parameters ([weapons.md](weapons.md)), FTB1's lack one word at C: from C on, FTB1's word at k has the value of FTB2's at
 k + 4 for 10 to 24 of the 27 weapons that both have, and at the same place for none (likely: the games' values differ for many weapons, so
-not all can match). That holds to the ranges (FTB1's 24 to 2C). The cones do not follow it: FTB1 has three records of 24 bytes from 5C,
-for standing, crouching and prone by the order, packed in bytes, where FTB2 has 40 bytes each with floats. Some bytes fall from standing to
-prone as FTB2's base and most do (the AK-47's bytes 8 and D: 9, 4, 2 and 15, 10, 5, where FTB2 has 6, 4, 2 and 14, 10, 5), but none
-matches a field of FTB2's in more than 37 of 81 cones (static), so what they are is not known. Neither is where FTB1 keeps the seconds
-before a cone closes (FTB2's record 1D8). The engine therefore reads FTB1's weapon models but not its shooting (open item O39).
+not all can match). That holds to the ranges (FTB1's 24 to 2C).
+
+### How FTB1's shots scatter
+
+FTB1 keeps a weapon's cone in a model of its own, not FTB2's. It was measured in PPSSPP in the first mission
+(`ftb1-m1.ppst` with the help pages closed, the player crouched with the M4A1), by changing bytes of the weapon's parameters in memory
+and watching the cone, then by stopping the emulator where the game reads them. The probes are scratch in `.harness/gp/o39`, not kept,
+so what was seen in one run is one-off.
+
+The parameters have three records of 24 bytes from 5C, for standing, crouching and prone: the player crouched used the second (its rest
+byte changed the cone, the other two's did not), and the game picks the record by the stance it gives the player, three at most. Offsets
+are in the record:
+
+| Byte | What | Confidence |
+|---|---|---|
+| A | The cone at rest, a quarter of the byte (4: 1.0) | one-off: 4 and 8 gave 1.0 and 2.0 |
+| B | The most the cone opens to (25 crouching) | one-off: the game reads it as the limit of the cone; doubling it moved only the first frames of a walk, the rest of a walk used the standing record |
+| 7 | A shot adds a quarter of it to the cone (28: 7) | one-off: doubled, the jump of the first shot doubled (from 1.0 to 8 and to 15) |
+| 8 | While the cone is below where it is going, it opens by a quarter of this each frame | one-off: 4 gave 1.0 a frame, doubled 2.0 |
+| 9 | While it is above, it closes by this much a second | one-off: 52 closed 0.87 a frame; doubled, twice as fast |
+| 5 | How fast the view's own swing after a shot comes back, by the same rule | likely: read with the frame's time as the closing rate; not changed in a run |
+| 4, 6 | Whole numbers the game reads at a shot for how far the view swings | likely, read only |
+| 0 to 3 as a word | Bits 8 to 10, 16 to 18, 19 to 23, 24 to 26 and 27 to 31 are small numbers read at a shot; with the shots fired in a row they make a later shot's kick larger | likely, read only; how much was not settled |
+| C, D to 10, 11 to 14 | Read by the game (C signed, in hundredths; 11 to 14 in 255ths), not followed | not known |
+
+Where the cone goes: the most is B, and the cone aims at the rest plus (most − rest) × (half of how much the player moves, plus 0.3 of how
+much they turn), each at most 1; it opens towards that at byte 8's pace and closes towards it at byte 9's, never below the rest nor above the
+most (likely: from the routine that writes it each frame; the walk's numbers agree to 1% with the standing record, rest 1 and most 31,
+reaching 15.85 where the rule gives 16 with the stick at 0.99). There is no wait before it closes, as FTB2's 0.2 s.
+
+**A shot** goes off by an angle of at most 13 degrees × ((1 − the weapon's accuracy) + the float at 20 of the parameters × how far the cone
+is from its rest towards its most, 0 to 1), each way, chosen evenly. The weapon's accuracy is a number between bytes 1D and 1E of the
+parameters, as 255ths, picked at random between them; the M4A1 has 209 and 209 and 0.22 at 20, so at rest a shot goes off by at most 2.3
+degrees (likely: the routine that turns a shot; when stopped there at a shot from rest, the factor was 0.180392, which is 1 − 209/255, and
+the cone's part 0). So FTB1's scatter at rest is the weapon's, not the cone's; the cone only adds to it. The 13 degrees is twice a constant
+of the program (0.1134 radians).
+
+The cone the HUD draws is 1.75 times this cone, seen through the camera's angle of view (70 degrees); it is drawing only (one-off).
 
 ## Things to use: ACTN
 
