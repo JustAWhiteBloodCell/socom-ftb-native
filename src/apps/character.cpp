@@ -85,7 +85,7 @@ Character::Character(assets::Library &library, assets::Asset asset, std::optiona
 }
 
 std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n) {
-	if (player.health <= 0 || player.flinch != 0 || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
+	if (player.health <= 0 || player.flinch != Clip::None || player.change > 0 || player.stance == sim::Stance::Prone || (aim[0] == 0 && aim[1] == 0)) {
 		return 0;
 	}
 	return player.gun.reload > 0 ? n[player.second ? Clip::ReloadSecondOver : Clip::ReloadOver] : player.threw > 0 ? n[Clip::ThrowOver] : player.swap > 0 ? n[Clip::SwapOver] : 0;
@@ -93,10 +93,10 @@ std::uint32_t Character::chooseOver(const sim::Player &player, const std::array<
 
 Character::Choice Character::choose(const sim::Player &player, const std::array<float, 2> &aim, const sim::ClipNumbers &n) {
 	if (player.health <= 0) {
-		return {player.death != 0 ? player.death : n[Clip::ProneStill], false, 0};
+		return {n[player.death != Clip::None ? player.death : Clip::ProneStill], false, 0};
 	}
-	if (player.flinch != 0) {
-		return {player.flinch, false, 0};
+	if (player.flinch != Clip::None) {
+		return {n[player.flinch], false, 0};
 	}
 	const auto stance = static_cast<std::size_t>(player.stance);
 	const bool prone = player.stance == sim::Stance::Prone;
@@ -252,7 +252,7 @@ Character::Posed Character::posed(const sim::Player &player, const Character &fr
 
 Character::Posed Character::after(const sim::Player &player, std::uint32_t number, float seconds, std::optional<float> left, std::uint32_t before) const {
 	constexpr float kEnd = 60;  // longer than any
-	const auto clip = library_->clipOf(number), first = before != 0 ? library_->clipOf(before) : std::nullopt;
+	const auto clip = number != 0 ? library_->clipOf(number) : std::nullopt, first = before != 0 ? library_->clipOf(before) : std::nullopt;
 	if (!clip) {
 		return posed(player);
 	}

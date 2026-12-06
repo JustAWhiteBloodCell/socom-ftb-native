@@ -237,7 +237,7 @@ void hit(const Story &story, State &state, std::uint32_t which) {
 	}
 	throwBack(person, state.player.position);
 	person.reels = std::max(person.reels, rules::kStruck);
-	person.flinch = 0;
+	person.flinch = Clip::None;
 	person.flinched = 0;
 	person.mind.alarmed = true;
 	person.blows = static_cast<std::uint8_t>(std::min<int>(person.blows + 1, rules::kBlowsToGiveUp));

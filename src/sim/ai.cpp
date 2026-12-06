@@ -211,8 +211,8 @@ void reload(const Arsenal &arsenal, Person &person, const Arsenal::Gun &gun) {
 	}
 	person.mind.fired = 0;
 	person.mind.burst = 0;
-	const std::uint16_t clip = kTheirReloads[person.stance == Stance::Crouching ? 1 : 0];
-	person.flinch = std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip) ? clip : std::uint16_t{0};
+	const Clip clip = kTheirReloads[person.stance == Stance::Crouching ? 1 : 0];
+	person.flinch = std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip) ? clip : Clip::None;
 	person.flinched = 0;
 	person.reels = rules::kTheirReload;
 }
@@ -275,7 +275,7 @@ bool meets(const Ground &ground, const Doors &doors, const State &state, Person 
 		mind.opens = struck->node;
 		mind.opening = rules::kTheirOpening;
 		turnTo(person, std::atan2(x, z));
-		if (person.flinch == 0) {
+		if (person.flinch == Clip::None) {
 			person.flinch = kOpensDoor;
 			person.flinched = 0;
 			person.reels = std::max(person.reels, rules::kTheirOpening);
@@ -502,7 +502,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		return;
 	}
 	// Getting up, at a door, or filling a magazine.
-	if (mate.flinch != 0 && mate.reels > 0) {
+	if (mate.flinch != Clip::None && mate.reels > 0) {
 		mind.going = false;
 		return;
 	}
@@ -623,7 +623,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 			Person &other = state.people[foe->who];
 			throwBack(other, mate.position);
 			other.reels = std::max(other.reels, rules::kStruck);
-			other.flinch = 0;
+			other.flinch = Clip::None;
 			other.flinched = 0;
 			other.mind.alarmed = true;
 			mind.wait = rules::kTheirBlows - rules::kTheirBlow;

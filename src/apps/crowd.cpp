@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "clip_numbers.h"
 #include "sim/ai_doors.h"
 #include "sim/rules.h"
 
@@ -12,19 +13,16 @@ namespace {
 
 // Standing up and crouching down: docs/re/gameplay-ai.md.
 constexpr float kStanceTakes = 0.65f;
-// The clips of someone who was restrained and lies, and of someone who surrendered, by their names.
-constexpr std::uint32_t kRestrained = 326, kSurrendered = 202;
-// How those go who fight: docs/re/gameplay-ai.md.
-constexpr std::uint32_t kFightAhead = 35, kFightBack = 39;
+// docs/re/gameplay-ai.md: how those go who fight.
 constexpr float kRuns = 30;  // faster than that they are shown running
 
-// What someone plays whatever they do.
-std::optional<std::uint32_t> onlyOf(Pose pose) {
+// What someone plays whatever they do: of someone who was restrained and lies, who surrendered, and who fights.
+std::optional<sim::Clip> onlyOf(Pose pose) {
 	switch (pose) {
-	case Pose::Restrained: return kRestrained;
-	case Pose::Surrendered: return kSurrendered;
-	case Pose::FightAhead: return kFightAhead;
-	case Pose::FightBack: return kFightBack;
+	case Pose::Restrained: return sim::Clip::Restrained;
+	case Pose::Surrendered: return sim::Clip::Surrendered;
+	case Pose::FightAhead: return sim::Clip::FightAhead;
+	case Pose::FightBack: return sim::Clip::FightBack;
 	default: return std::nullopt;
 	}
 }
@@ -45,7 +43,7 @@ std::array<float, 2> velocityOf(Pose pose) {
 Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.health <= 0) {
 		// Until the next step, which is when it is known how they fall, they stand as they did.
-		if (person.death != 0) {
+		if (person.death != sim::Clip::None) {
 			return Pose::Dying;
 		}
 		return !fall || person.stance == sim::Stance::Prone ? Pose::Lying : person.stance == sim::Stance::Crouching ? Pose::Crouching : Pose::Standing;
@@ -53,7 +51,7 @@ Pose poseOf(const sim::Person &person, bool fall) {
 	if (person.restrained || person.surrendered) {
 		return person.restrained ? Pose::Restrained : Pose::Surrendered;
 	}
-	if (person.flinch != 0) {
+	if (person.flinch != sim::Clip::None) {
 		return Pose::Flinching;
 	}
 	if (person.act != 0 && !person.mind.going) {
@@ -67,13 +65,13 @@ Pose poseOf(const sim::Person &person, bool fall) {
 
 }  // namespace
 
-std::uint32_t clipBefore(std::uint32_t number) {
+sim::Clip clipBefore(sim::Clip clip) {
 	for (std::size_t i = 0; i < sim::kBlown.size(); ++i) {
-		if (number == sim::kBlownDown[i] || number == sim::kGetsUp[i]) {
-			return number == sim::kGetsUp[i] ? sim::kBlownDown[i] : sim::kBlown[i];
+		if (clip == sim::kBlownDown[i] || clip == sim::kGetsUp[i]) {
+			return clip == sim::kGetsUp[i] ? sim::kBlownDown[i] : sim::kBlown[i];
 		}
 	}
-	return 0;
+	return sim::Clip::None;
 }
 
 Pose poseOfGoing(const sim::Person &person) {
@@ -107,28 +105,30 @@ float PoseChange::share() const {
 std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	constexpr std::uint32_t kRoot = 0x89ED856D;  // the node whose track says where a clip goes
 	std::vector<sim::Arsenal::Fall> out;
-	std::set<std::uint16_t> numbers;
-	numbers.insert(sim::kFalls.begin(), sim::kFalls.end());
-	numbers.insert(sim::kFallsOfHead.begin(), sim::kFallsOfHead.end());
-	numbers.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
-	numbers.insert(sim::kBlown.begin(), sim::kBlown.end());
-	numbers.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
-	numbers.insert(sim::kGetsUp.begin(), sim::kGetsUp.end());
-	numbers.insert({sim::kStabbedDown, sim::kRises});
-	numbers.insert(sim::kOpensDoor);
-	numbers.insert(sim::kCowers);
-	numbers.insert(sim::kCoughs);
-	numbers.insert(sim::kTheirReloads.begin(), sim::kTheirReloads.end());
-	numbers.insert(sim::kFlinches.begin(), sim::kFlinches.end());
-	numbers.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
-	for (const std::uint16_t number : numbers) {
-		const auto clip = library.clipOf(number);
+	std::set<sim::Clip> named;
+	named.insert(sim::kFalls.begin(), sim::kFalls.end());
+	named.insert(sim::kFallsOfHead.begin(), sim::kFallsOfHead.end());
+	named.insert(sim::kFallsCrouching.begin(), sim::kFallsCrouching.end());
+	named.insert(sim::kBlown.begin(), sim::kBlown.end());
+	named.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
+	named.insert(sim::kGetsUp.begin(), sim::kGetsUp.end());
+	named.insert({sim::kStabbedDown, sim::kRises});
+	named.insert(sim::kOpensDoor);
+	named.insert(sim::kCowers);
+	named.insert(sim::kCoughs);
+	named.insert(sim::kTheirReloads.begin(), sim::kTheirReloads.end());
+	named.insert(sim::kFlinches.begin(), sim::kFlinches.end());
+	named.insert(sim::kFallsOfLimb.begin(), sim::kFallsOfLimb.end());
+	const sim::ClipNumbers numbers = clipNumbers(library.animations()).numbers;
+	for (const sim::Clip which : named) {
+		// What the disc lacks is not known to the simulation, which then does without it (docs/open-items.md O43).
+		const auto clip = numbers[which] != 0 ? library.clipOf(numbers[which]) : std::nullopt;
 		if (!clip) {
 			continue;
 		}
 		const formats::Clip &one = library.animations().clips[*clip];
 		const auto track = std::ranges::find(one.tracks, kRoot, &formats::Track::bone);
-		sim::Arsenal::Fall fall{number, one.seconds, {}};
+		sim::Arsenal::Fall fall{which, one.seconds, {}};
 		for (std::size_t i = 0; track != one.tracks.end() && i < track->positions.size(); ++i) {
 			fall.path.push_back({track->positions[i][0] - track->positions[0][0], track->positions[i][2] - track->positions[0][2]});
 		}
@@ -137,7 +137,8 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	return out;
 }
 
-Crowd::Crowd(assets::Library &library, std::string level) : library_(&library), level_(std::move(level)), fall_(library.clipOf(sim::kFalls.front()).has_value()) {}
+Crowd::Crowd(assets::Library &library, std::string level)
+	: library_(&library), numbers_(clipNumbers(library.animations()).numbers), level_(std::move(level)), fall_(numbers_[sim::kFalls.front()] != 0 && library.clipOf(numbers_[sim::kFalls.front()]).has_value()) {}
 
 std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 	std::vector<std::string> out;
@@ -187,7 +188,8 @@ void Crowd::step(std::span<const sim::Person> people, float seconds) {
 		if (!shown.contains(person.type)) {
 			assets::Asset asset = found->second.asset();
 			asset.textures.clear();
-			shown.emplace(person.type, Character(*library_, std::move(asset), onlyOf(pose)));
+			const auto only = onlyOf(pose);
+			shown.emplace(person.type, Character(*library_, std::move(asset), only ? std::optional<std::uint32_t>(numbers_[*only]) : std::nullopt));
 		}
 	}
 	for (auto &[pose, all] : others_) {
@@ -240,7 +242,7 @@ std::vector<Crowd::Shown> Crowd::near(std::span<const sim::Person> people, const
 		if (pose == Pose::Flinching || pose == Pose::Dying) {
 			const Character *low = person.stance == sim::Stance::Crouching ? shownAs(person.type, Pose::Crouching) : nullptr;
 			const Character *from = low != nullptr ? low : shownAs(person.type, Pose::Standing);
-			out.push_back({person.type, pose == Pose::Dying ? from->after(at, person.death, person.dying, std::nullopt, clipBefore(person.death)) : from->after(at, person.flinch, person.flinched, person.reels, clipBefore(person.flinch))});
+			out.push_back({person.type, pose == Pose::Dying ? from->after(at, numbers_[person.death], person.dying, std::nullopt, numbers_[clipBefore(person.death)]) : from->after(at, numbers_[person.flinch], person.flinched, person.reels, numbers_[clipBefore(person.flinch)])});
 			continue;
 		}
 		const Character *shown = shownAs(person.type, pose);

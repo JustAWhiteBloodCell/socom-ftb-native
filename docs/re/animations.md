@@ -166,9 +166,10 @@ in `AUX_GZAN.ZDB`'s first entry on both discs.
 | Every name the engine plays (`kClipNames`, `src/sim/clips.h`) has one number on each disc, but FTB1 has no clip of the name of FTB2's 323 (getting up, helped) or 410 (helping a teammate up) | confirmed, checker |
 | A clip of the same name is the same motion: same frames and length in nearly all; of those the engine plays, 371 (13 frames against 11) and 266 (30 frames, 3.0 s against 27, 3.5 s) differ | likely: names match, tracks not compared |
 
-The engine knows the player's clips by name and asks the disc for their numbers (`apps::clipNumbers`). A clip the disc
-lacks has the number 0, which plays nothing new: on FTB1 the player keeps the clip before while helping a teammate up.
-The simulation's clips are not yet so ([open-items.md](../open-items.md) O43).
+The engine knows clips by name (`sim::Clip`): the simulation keeps them so in its state, and what shows them asks the
+disc for their numbers (`apps::clipNumbers`), as do the falls the simulation is given (`apps::falls`). A clip the disc
+lacks has the number 0, which plays nothing new, and the simulation is given no fall of it
+([open-items.md](../open-items.md) O43).
 
 FTB1's crouched-still eye settles at one of three heights by how long the walk before it was
 ([gameplay-camera.md](gameplay-camera.md)). FTB1 keeps no live clip slots where FTB2 has them: over all of RAM, no word

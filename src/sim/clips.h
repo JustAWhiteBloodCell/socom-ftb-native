@@ -1,15 +1,18 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 namespace socom::sim {
 
-// The clips the engine plays, by what they show. Each game numbers its clips its own way: Fireteam Bravo 1 has no
-// clips of Fireteam Bravo 2's own, so its numbers run lower (docs/re/animations.md). A clip is known by the hash of
-// its name, which both games share, and the disc says its number. FTB2's numbers are in the comments.
+// The clips the engine plays, by what they show. Each game numbers its clips its own way: Fireteam Bravo 1 lacks some
+// of Fireteam Bravo 2's and has others, so the same clip has another number (docs/re/animations.md). A clip is known
+// by the hash of its name, which both games share, and the disc says its number. FTB2's numbers are in the comments.
+// The simulation keeps clips so; only what shows them asks for numbers.
 enum class Clip : std::uint8_t {
+	None,        // only standing still
 	FirstStill,  // 4, until the player does anything
 	Still,       // 5
 	Forward,     // 12, a blend, as are the other ways of going
@@ -89,6 +92,7 @@ inline constexpr std::size_t kClips = static_cast<std::size_t>(Clip::Count);
 
 // The hashes of their names, by Clip. Read from both discs' BONE entries: docs/re/animations.md.
 inline constexpr std::array<std::uint32_t, kClips> kClipNames{
+	0,
 	0xCE3FBAB8, 0x5736EB02, 0x54757C59, 0x1476410D, 0x2A7F16F2, 0xAB91A26F,
 	0x03295FA5, 0x058C9A6F, 0x3387C751, 0x1853E9F2, 0x5F024143,
 	0xF84679AB, 0xBC605B44, 0xBAF9CA58, 0x8D182DCB,
@@ -109,12 +113,22 @@ inline constexpr std::array<std::uint32_t, kClips> kClipNames{
 	0x8E871A63, 0x6A8089D2, 0xCC7E66A5, 0xB6998F50,
 };
 
+static_assert(std::ranges::count(kClipNames, 0u) == 1, "a name for each clip but None");
+
 [[nodiscard]] constexpr std::uint32_t nameOf(Clip clip) { return kClipNames[static_cast<std::size_t>(clip)]; }
 
-// What a disc numbers them: 0 for a clip it has none of.
+// What a disc numbers them: 0 for None and for a clip it has none of.
 struct ClipNumbers {
 	std::array<std::uint16_t, kClips> numbers{};
 	[[nodiscard]] constexpr std::uint16_t operator[](Clip clip) const { return numbers[static_cast<std::size_t>(clip)]; }
+	template <std::size_t N>
+	[[nodiscard]] constexpr std::array<std::uint16_t, N> operator[](const std::array<Clip, N> &clips) const {
+		std::array<std::uint16_t, N> out{};
+		for (std::size_t i = 0; i < N; ++i) {
+			out[i] = (*this)[clips[i]];
+		}
+		return out;
+	}
 	bool operator==(const ClipNumbers &) const = default;
 };
 

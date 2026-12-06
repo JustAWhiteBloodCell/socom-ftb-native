@@ -435,7 +435,7 @@ void testGrenades() {
 	}
 	const auto blown = [&](float yaw, bool known, int count) {
 		Arsenal with = arsenal;
-		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1]}) {
+		for (const Clip clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1]}) {
 			if (known) {
 				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
 			}
@@ -1297,7 +1297,7 @@ void testDazzling() {
 	for (int i = 0; i < 400; ++i) {
 		step(ground, kRules, kScatter, arsenal, state, {});
 	}
-	check(state.player.dazzle == 0 && state.people[0].flinch == 0, "and it passes");
+	check(state.player.dazzle == 0 && state.people[0].flinch == Clip::None, "and it passes");
 	// How long until it goes off is its own.
 	State thrown = scene(ground, arsenal, 130, kEnemy, 0);
 	thrown.player.hands = Hands::OtherGrenade;
@@ -1322,7 +1322,7 @@ void testGas() {
 		}
 	};
 	go(0.5f);
-	check(state.clouds.size() == 1 && state.people[0].flinch == 0 && state.thrown.empty() && state.blasts.empty(), "gas comes out");
+	check(state.clouds.size() == 1 && state.people[0].flinch == Clip::None && state.thrown.empty() && state.blasts.empty(), "gas comes out");
 	go(1.5f);
 	check(state.people[0].flinch == kCoughs && !state.people[0].surrendered, "and reaches them");
 	State away = state;
@@ -1331,7 +1331,7 @@ void testGas() {
 	go(10);
 	check(state.clouds.empty(), "it goes");
 	state = away;
-	state.people[0].flinch = 0;
+	state.people[0].flinch = Clip::None;
 	state.people[0].reels = 0;
 	state.people[0].position[2] += 200;
 	go(6);
@@ -1347,7 +1347,7 @@ void testThrown() {
 	Arsenal arsenal = makeArsenal();
 	const auto struck = [&](bool known, auto change, int steps, auto each) {
 		Arsenal with = arsenal;
-		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
+		for (const Clip clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
 			if (known) {
 				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
 			}
@@ -1367,22 +1367,22 @@ void testThrown() {
 	};
 	const auto nothing = [](Person &) {};
 	float high = 0;
-	std::vector<std::uint16_t> seen;
+	std::vector<Clip> seen;
 	const Person up = struck(true, nothing, 240, [&](Person &person) {
 		high = std::max(high, person.position[1]);
-		if (person.flinch != 0 && (seen.empty() || seen.back() != person.flinch)) {
+		if (person.flinch != Clip::None && (seen.empty() || seen.back() != person.flinch)) {
 			seen.push_back(person.flinch);
 		}
 	});
 	check(high > 4 && high < 5 && std::abs(up.position[2] - 337) < 3 && up.position[1] == 0 && up.health == 1, "thrown as far as by a blast, unhurt: " + std::to_string(up.position[2]));
-	check(seen == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp[1]} && up.flinch == 0 && up.reels == 0 && up.blown == Vector{}, "and gets up");
+	check(seen == std::vector<Clip>{kBlown[1], kBlownDown[1], kGetsUp[1]} && up.flinch == Clip::None && up.reels == 0 && up.blown == Vector{}, "and gets up");
 	seen.clear();
 	const Person ahead = struck(true, [](Person &person) { person.yaw = 0.4f; }, 240, [&](Person &person) {
-		if (person.flinch != 0 && (seen.empty() || seen.back() != person.flinch)) {
+		if (person.flinch != Clip::None && (seen.empty() || seen.back() != person.flinch)) {
 			seen.push_back(person.flinch);
 		}
 	});
-	check(seen == std::vector<std::uint16_t>{kBlown[0], kBlownDown[0], kGetsUp[0]} && ahead.yaw == 0.4f && ahead.position[2] > 330, "from behind, ahead, and does not turn");
+	check(seen == std::vector<Clip>{kBlown[0], kBlownDown[0], kGetsUp[0]} && ahead.yaw == 0.4f && ahead.position[2] > 330, "from behind, ahead, and does not turn");
 	const Person turned = struck(true, nothing, 30, nothing);
 	check(std::abs(std::remainder(turned.yaw, 2 * rules::kHalfTurn)) > rules::kHalfTurn / 2 + 0.5f, "turning to where it came from");
 	check(struck(true, nothing, 60, nothing).reels > 1, "for a while");
@@ -1399,7 +1399,7 @@ void testKnocked() {
 	arsenal.grenades[1].knocks = true;
 	const auto go = [&](bool known, float away, auto change) {
 		Arsenal with = arsenal;
-		for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
+		for (const Clip clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
 			if (known) {
 				with.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
 			}
@@ -1412,7 +1412,7 @@ void testKnocked() {
 		change(state.player);
 		state.thrown = {{1, {0, 0.5f, away}, {}, rules::kStep / 2}};
 		struct Seen {
-			std::vector<std::uint16_t> clips;
+			std::vector<Clip> clips;
 			float high = 0, gone = 0;
 			int down = 0;
 		} out;
@@ -1431,7 +1431,7 @@ void testKnocked() {
 				}
 			}
 		}
-		check(state.player.flinch == 0 && state.player.grounded && state.player.health > 0, "up again");
+		check(state.player.flinch == Clip::None && state.player.grounded && state.player.health > 0, "up again");
 		check(!with.grenades[1].knocks || state.player.health == 1, "unhurt by a stinger");
 		check(std::hypot(state.player.position[0], state.player.position[2]) > 10, "and goes on");
 		return out;
@@ -1439,8 +1439,8 @@ void testKnocked() {
 	const auto nothing = [](Player &) {};
 	const auto near = go(true, 20, nothing);
 	check(near.high > 4 && near.high < 5 && near.gone < 2 && near.down > 140 && near.down < 165, "up and down where they are: " + std::to_string(near.down));
-	check(near.clips == std::vector<std::uint16_t>{kBlown[1], kBlownDown[1], kGetsUp[1]}, "backwards");
-	check(go(true, -20, nothing).clips == std::vector<std::uint16_t>{kBlown[0], kBlownDown[0], kGetsUp[0]}, "ahead");
+	check(near.clips == std::vector<Clip>{kBlown[1], kBlownDown[1], kGetsUp[1]}, "backwards");
+	check(go(true, -20, nothing).clips == std::vector<Clip>{kBlown[0], kBlownDown[0], kGetsUp[0]}, "ahead");
 	check(go(true, 45, nothing).down == 0 && go(false, 20, nothing).down == 0, "not from so far, nor without clips");
 	check(go(true, 20, [](Player &player) { player.stance = player.next = Stance::Prone; }).down == 0, "nor who lies");
 	// By a blast, which they live through: away from it too.
@@ -1454,7 +1454,7 @@ void testStinger() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
 	arsenal.grenades[1] = {9, 0.1f, 110, 2, 0, 2.5f, false, false, false, true};
-	for (const std::uint16_t clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
+	for (const Clip clip : {kBlown[0], kBlown[1], kBlownDown[0], kBlownDown[1], kGetsUp[0], kGetsUp[1]}) {
 		arsenal.falls.push_back({clip, 2, {{0, 0}, {0, 0}}});
 	}
 	const auto after = [&](float z, const Ground &on, int steps) {
@@ -1491,7 +1491,7 @@ void testSmoke() {
 	check(throughSmoke(state, {0, 10, 100}, {0, 10, 500}) && throughSmoke(state, {0, 10, 300}, {0, 10, 310}) && throughSmoke(state, {90, 10, 100}, {90, 10, 500}) && throughSmoke(state, {0, 10, 300}, {0, 10, 300}), "through it and in it");
 	check(!throughSmoke(state, {0, 10, 100}, {0, 10, 190}) && !throughSmoke(state, {110, 10, 100}, {110, 10, 500}), "not before it, nor beside it");
 	go(5);
-	check(state.people[0].flinch == 0 && !state.people[0].surrendered && state.people[0].health == 1, "it does nobody anything");
+	check(state.people[0].flinch == Clip::None && !state.people[0].surrendered && state.people[0].health == 1, "it does nobody anything");
 	State gas = state;
 	gas.clouds[0].smoke = false;
 	check(!throughSmoke(gas, {0, 10, 100}, {0, 10, 500}), "gas is seen through");
@@ -1504,7 +1504,7 @@ void testSmoke() {
 void testFlinches() {
 	const Ground ground = flat();
 	Arsenal arsenal = makeArsenal();
-	for (const std::uint16_t clip : kFlinches) {
+	for (const Clip clip : kFlinches) {
 		arsenal.falls.push_back({clip, 1.6f, {{0, 0}, {0, 0}, {0, 0}, {0, 0}}});
 	}
 	Person person;
@@ -1517,10 +1517,10 @@ void testFlinches() {
 		return one;
 	};
 	const auto same = [](Person &) {};
-	check(after(kTorso, same).reels == rules::kReels && after(kTorso, same).flinch == 0, "a hit on the torso only holds them up");
+	check(after(kTorso, same).reels == rules::kReels && after(kTorso, same).flinch == Clip::None, "a hit on the torso only holds them up");
 	const Person head = after(kHead, same), leg = after(4, same);
 	check(std::ranges::contains(kFlinches, head.flinch) && close(head.reels, 0.9f) && std::ranges::contains(kFlinches, leg.flinch), "others have them flinch");
-	check(after(4, [](Person &one) { one.mind.going = true; }).flinch == 0 && after(4, [](Person &one) { one.stance = Stance::Crouching; }).flinch == 0, "only who stands");
+	check(after(4, [](Person &one) { one.mind.going = true; }).flinch == Clip::None && after(4, [](Person &one) { one.stance = Stance::Crouching; }).flinch == Clip::None, "only who stands");
 	check(after(4, [](Person &one) { one.health = 0; }).reels == 0 && after(kTorso, [](Person &one) { one.restrained = true; }).reels == 0 && after(4, [](Person &one) { one.side = kMateSide; }).reels == 0, "nor the dead, the restrained or the teammate");
 	Person going = head;
 	going.reels = 0.3f;
@@ -1536,11 +1536,11 @@ void testFlinches() {
 	for (int i = 0; i < 30; ++i) {
 		step(ground, kRules, kScatter, arsenal, state, {});
 	}
-	check(state.people[0].flinch == 0 && state.people[0].flinched == 0 && state.people[0].reels == 0, "and no longer");
+	check(state.people[0].flinch == Clip::None && state.people[0].flinched == 0 && state.people[0].reels == 0, "and no longer");
 	state.people = {head};
 	state.people[0].health = 0;
 	step(ground, kRules, kScatter, arsenal, state, {});
-	check(state.people[0].flinch == 0, "not who dies");
+	check(state.people[0].flinch == Clip::None, "not who dies");
 	arsenal.falls.clear();
 	check(after(kHead, same).reels == 0, "not without the disc's");
 }
@@ -1550,7 +1550,7 @@ void testFalls() {
 															   {{{500, 0, -8}, {-500, 0, -8}, {-500, 100, -8}, {500, 100, -8}}, 12}, {{{-500, 0, -8}, {500, 0, -8}, {500, 100, -8}, {-500, 100, -8}}, 12}});
 	Arsenal arsenal;
 	// Back by 12 in the first quarter, then there.
-	for (const std::uint16_t clip : kFalls) {
+	for (const Clip clip : kFalls) {
 		arsenal.falls.push_back({clip, 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
 	}
 	arsenal.falls.push_back({kFallsOfLimb[0], 1.6f, {{0, 0}, {0, 12}, {0, 12}, {0, 12}}});
@@ -1602,11 +1602,11 @@ void testFalls() {
 		return of.people[0];
 	};
 	check(lower(Stance::Crouching).death == kFallsCrouching[1], "who crouches, another");
-	check(lower(Stance::Prone).death == 0 && lower(Stance::Prone).position[2] == 100, "who lies stays so");
+	check(lower(Stance::Prone).death == Clip::None && lower(Stance::Prone).position[2] == 100, "who lies stays so");
 	state = dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 1);
 	int legs = 0;
 	for (std::uint64_t random = 1; random <= 40; ++random) {
-		state.people[0].death = 0;
+		state.people[0].death = Clip::None;
 		state.random = random * 0x9E3779B97F4A7C15;
 		step(ground, kRules, kScatter, arsenal, state, {});
 		legs += state.people[0].death == kFallsOfLimb[0] ? 1 : 0;
@@ -1616,7 +1616,7 @@ void testFalls() {
 	state = dead({}, {0, 0, 100}, 0, 30);
 	state.people[0].health = 1;
 	step(ground, kRules, kScatter, arsenal, state, {});
-	check(state.people[0].death == 0 && state.people[0].dying == 0, "up again");
+	check(state.people[0].death == Clip::None && state.people[0].dying == 0, "up again");
 	state.player.health = 0;
 	state.player.parts = {};
 	const Vector there = state.player.position;
@@ -1625,8 +1625,8 @@ void testFalls() {
 	state = dead({}, {0, 0, 100}, 0, 1);
 	arsenal.falls.clear();
 	const State without = dead({}, {0, 0, 100}, 0, 100);
-	check(without.people[0].death == 0 && without.people[0].position[2] == 100, "not without the disc's");
-	state.people[0].death = 9999;
+	check(without.people[0].death == Clip::None && without.people[0].position[2] == 100, "not without the disc's");
+	state.people[0].death = Clip::Fall1;  // which the disc has no fall of
 	step(ground, kRules, kScatter, arsenal, state, {});
 	check(state.people[0].position[2] > 80, "one that there is not");
 }

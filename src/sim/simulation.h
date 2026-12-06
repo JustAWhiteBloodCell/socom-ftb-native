@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "script/runner.h"
+#include "sim/clips.h"
 #include "sim/ground.h"
 #include "sim/rules.h"
 
@@ -102,9 +103,9 @@ struct Player {
 	float dazzle = 0;            // how white it is before their eyes, from 1 on all of it
 	std::uint8_t zoom = 0;       // of the binoculars, a place among the steps
 	bool heldZoom = false;       // in the step before
-	std::uint16_t death = 0;     // as of others
+	Clip death = Clip::None;     // as of others
 	float dying = 0;
-	std::uint16_t flinch = 0;    // knocked down, as of others
+	Clip flinch = Clip::None;    // knocked down, as of others
 	float flinched = 0, reels = 0;
 	std::array<float, 6> parts{}, armour{};  // as a person's
 	std::uint32_t lockedOn = kNobody;  // whose place in the people it is, with target lock
@@ -190,9 +191,9 @@ struct Person {
 	std::uint32_t side = kEnemy;
 	Stance stance = Stance::Standing;
 	std::array<float, kParts> parts{}, armour{};  // points left; those of the torso are in health
-	std::uint16_t death = 0;  // which fall it is of who is dead, by its clip's number
+	Clip death = Clip::None;  // which fall it is of who is dead
 	float dying = 0;          // and for how long
-	std::uint16_t flinch = 0;  // what a hit has them do, by the number of a clip, or only stand still
+	Clip flinch = Clip::None;  // what a hit has them do, or only stand still
 	float flinched = 0;        // for how long
 	float reels = 0;           // and how long they still do
 	std::uint16_t act = 0;     // what a script has them do, by the number of a clip

@@ -9,6 +9,7 @@
 #include "formats/characters.h"
 #include "formats/mission.h"
 #include "formats/weapon.h"
+#include "sim/clips.h"
 #include "sim/rules.h"
 #include "sim/simulation.h"
 
@@ -49,7 +50,7 @@ struct Arsenal {
 	};
 	// One way to fall down dead: the clip, and where it takes them, at even times, to the right and back.
 	struct Fall {
-		std::uint16_t clip = 0;
+		Clip clip = Clip::None;
 		float seconds = 0;
 		std::vector<std::array<float, 2>> path;
 	};
@@ -107,25 +108,25 @@ enum class Use : std::uint8_t { None, Gun, Grenade, Medkit, Launcher, Mine };
 [[nodiscard]] Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &firearms, std::span<const std::uint32_t> side);
 
 // The clips that people fall down dead with, by what killed them.
-inline constexpr std::array<std::uint16_t, 4> kFallsOfHead{374, 375, 376, 377};
-inline constexpr std::array<std::uint16_t, 1> kFallsOfLimb{367};
+inline constexpr std::array<Clip, 4> kFallsOfHead{Clip::FallOfHead1, Clip::FallOfHead2, Clip::FallOfHead3, Clip::FallOfHead4};
+inline constexpr std::array<Clip, 1> kFallsOfLimb{Clip::FallOfLimb};
 // Of those who crouch, whatever killed them.
-inline constexpr std::array<std::uint16_t, 4> kFallsCrouching{370, 371, 372, 384};
-inline constexpr std::array<std::uint16_t, 6> kFalls{368, 383, 388, 394, 398, 399};
+inline constexpr std::array<Clip, 4> kFallsCrouching{Clip::FallCrouched1, Clip::FallCrouched2, Clip::FallCrouched3, Clip::FallCrouched4};
+inline constexpr std::array<Clip, 6> kFalls{Clip::Fall1, Clip::Fall2, Clip::Fall3, Clip::Fall4, Clip::Fall5, Clip::Fall6};
 
 // Blown through the air by what went off, the way they face or not, and then on the ground.
-inline constexpr std::array<std::uint16_t, 2> kBlown{122, 125}, kBlownDown{123, 126};
+inline constexpr std::array<Clip, 2> kBlown{Clip::BlownAhead, Clip::BlownBack}, kBlownDown{Clip::BlownDownAhead, Clip::BlownDownBack};
 // Who is stabbed, and who is helped up.
-inline constexpr std::uint16_t kStabbedDown = 266, kRises = 323;
+inline constexpr Clip kStabbedDown = Clip::StabbedDown, kRises = Clip::Rises;
 // And up again, for those who live.
-inline constexpr std::array<std::uint16_t, 2> kGetsUp{124, 127};
+inline constexpr std::array<Clip, 2> kGetsUp{Clip::GetsUpAhead, Clip::GetsUpBack};
 
 // Those that hits on heads and limbs have people do who stand.
-inline constexpr std::array<std::uint16_t, 3> kFlinches{302, 303, 304};
-// Of whom a grenade dazzles.
+inline constexpr std::array<Clip, 3> kFlinches{Clip::Flinch1, Clip::Flinch2, Clip::Flinch3};
 // Filling a magazine, standing and crouching.
-inline constexpr std::array<std::uint16_t, 2> kTheirReloads{129, 128};
-inline constexpr std::uint16_t kCowers = 292;
+inline constexpr std::array<Clip, 2> kTheirReloads{Clip::Reload, Clip::CrouchedReload};
+// Of whom a grenade dazzles.
+inline constexpr Clip kCowers = Clip::Cowers;
 // Someone who lives is struck from there: through the air and backwards, and up again. docs/re/animations.md
 void throwBack(Person &person, const Vector &from, float speed = rules::kBlownAway);
 
@@ -137,7 +138,7 @@ std::optional<Thrown> throwFrom(const Arsenal &arsenal, State &state, const Pers
 [[nodiscard]] bool throughSmoke(const State &state, const Vector &from, const Vector &to);
 
 // Of whom gas reaches, before they give up.
-inline constexpr std::uint16_t kCoughs = 270;
+inline constexpr Clip kCoughs = Clip::Coughs;
 
 // What a hit that has not killed has someone do, but the teammate.
 void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random);

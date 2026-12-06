@@ -342,7 +342,7 @@ bool harmless(const Arsenal &arsenal, const Player &player) { return (player.sec
 
 // docs/re/weapons.md: up and down again, so fast away from where it went off. Those who lie are ours.
 void knockDown(const Arsenal &arsenal, Player &player, const Vector &from, float speed) {
-	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	const auto known = [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
 	if (player.health <= 0 || player.stance == Stance::Prone || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known)) {
 		return;
 	}
@@ -386,7 +386,7 @@ int hurtByBlast(const Ground &ground, const Arsenal::Grenade &grenade, const Ars
 }
 
 // What killed someone shows in the parts: all limbs go with the torso, and only one if it was that.
-std::span<const std::uint16_t> fallsOf(Stance stance, const std::array<float, kParts> &parts, std::uint64_t &random) {
+std::span<const Clip> fallsOf(Stance stance, const std::array<float, kParts> &parts, std::uint64_t &random) {
 	if (stance == Stance::Crouching) {
 		return kFallsCrouching;
 	}
@@ -395,7 +395,7 @@ std::span<const std::uint16_t> fallsOf(Stance stance, const std::array<float, kP
 	if (!limbs || chance(random) >= rules::kOwnFall) {
 		return kFalls;
 	}
-	return parts[kHead] <= 0 ? std::span<const std::uint16_t>(kFallsOfHead) : limb ? std::span<const std::uint16_t>(kFallsOfLimb) : kFalls;
+	return parts[kHead] <= 0 ? std::span<const Clip>(kFallsOfHead) : limb ? std::span<const Clip>(kFallsOfLimb) : kFalls;
 }
 
 // Where a fall has taken someone after a time.
@@ -413,18 +413,18 @@ std::array<float, 2> along(const Arsenal::Fall &fall, float seconds) {
 template <typename Someone>
 const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &random) {
 	if (one.health > 0) {
-		one.death = 0;
+		one.death = Clip::None;
 		one.dying = 0;
 		return nullptr;
 	}
-	if (one.death == 0) {
+	if (one.death == Clip::None) {
 		// Who lies stays so: it was not seen.
 		if (one.stance == Stance::Prone) {
 			return nullptr;
 		}
 		const auto of = fallsOf(one.stance, one.parts, random);
-		std::vector<std::uint16_t> known;
-		std::ranges::copy_if(of, std::back_inserter(known), [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); });
+		std::vector<Clip> known;
+		std::ranges::copy_if(of, std::back_inserter(known), [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); });
 		if (known.empty()) {
 			return nullptr;
 		}
@@ -436,7 +436,7 @@ const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &
 
 // Whom something that went off has killed, away from it, where the disc's clips of that are known.
 void blow(const Arsenal &arsenal, Person &person, const Vector &at) {
-	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	const auto known = [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
 	if (person.stance == Stance::Prone || person.restrained || !std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known)) {
 		return;
 	}
@@ -498,7 +498,7 @@ void thrown(const Ground &ground, const Arsenal &arsenal, Person &person) {
 		}
 		return;
 	}
-	const auto known = [&](std::uint16_t clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+	const auto known = [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
 	if (!std::ranges::all_of(kBlown, known) || !std::ranges::all_of(kBlownDown, known) || !std::ranges::all_of(kGetsUp, known) || person.restrained || person.stance == Stance::Prone) {
 		person.blown = {};
 		return;
@@ -526,7 +526,7 @@ void getUp(Player &player) {
 	player.flinched += rules::kStep;
 	const auto flies = std::ranges::find(kBlown, player.flinch), lies = std::ranges::find(kBlownDown, player.flinch);
 	if (player.reels <= 0) {
-		player.flinch = 0;
+		player.flinch = Clip::None;
 		player.flinched = 0;
 	} else if (flies != kBlown.end()) {
 		player.reels = rules::kThrownLies + rules::kGettingUp;
@@ -548,10 +548,10 @@ void die(const Ground &ground, const Arsenal &arsenal, State &state) {
 	for (Person &person : state.people) {
 		person.reels = person.health > 0 ? std::max(person.reels - rules::kStep, 0.0f) : 0;
 		person.flinched = person.reels > 0 ? person.flinched + rules::kStep : 0;
-		person.flinch = person.reels > 0 ? person.flinch : 0;
+		person.flinch = person.reels > 0 ? person.flinch : Clip::None;
 		thrown(ground, arsenal, person);
 		// Whole again, who was dead.
-		if (const Arsenal::Body *body = person.health > 0 && person.death != 0 ? bodyOf(arsenal, person) : nullptr) {
+		if (const Arsenal::Body *body = person.health > 0 && person.death != Clip::None ? bodyOf(arsenal, person) : nullptr) {
 			person.parts = body->whole;
 		}
 		if (flies(ground, person)) {
@@ -595,7 +595,7 @@ void dazzle(const Ground &ground, const Arsenal &arsenal, State &state, const Ar
 		}
 		person.reels = rules::kCowering;
 		person.flinched = 0;
-		person.flinch = std::ranges::contains(arsenal.falls, kCowers, &Arsenal::Fall::clip) ? kCowers : std::uint16_t{0};
+		person.flinch = std::ranges::contains(arsenal.falls, kCowers, &Arsenal::Fall::clip) ? kCowers : Clip::None;
 	}
 }
 
@@ -1264,7 +1264,7 @@ std::optional<std::uint32_t> aimedAtWhom(const Ground &ground, const Arsenal &ar
 
 void flinch(const Arsenal &arsenal, Person &person, std::size_t part, std::uint64_t &random) {
 	// One that goes on is not begun again.
-	if (person.health <= 0 || person.restrained || person.flinch != 0 || (person.side & kMateSide) == kMateSide) {
+	if (person.health <= 0 || person.restrained || person.flinch != Clip::None || (person.side & kMateSide) == kMateSide) {
 		return;
 	}
 	if (part == kTorso) {

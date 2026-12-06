@@ -205,7 +205,7 @@ void testRestraining() {
 	check(w.offer().act == Act::None, "near by");
 	w.state.people[0].position = {0, 0, 24};
 	w.tap();
-	check(w.state.people[0].health == 0.75f && w.state.player.acting == Act::Heal && value(w.state, 0xCE55F006) == 1 && w.state.people[0].flinch == 0, "at once, and counted");
+	check(w.state.people[0].health == 0.75f && w.state.player.acting == Act::Heal && value(w.state, 0xCE55F006) == 1 && w.state.people[0].flinch == Clip::None, "at once, and counted");
 	w.run({}, 245);
 	check(w.state.player.acting == Act::None, "the player is busy for 4 s");
 	heal(w.state, 0);
@@ -225,11 +225,11 @@ void testRestraining() {
 	check(w.state.people[0].health == 0.75f && w.state.people[0].flinch == kRises && w.state.people[0].reels > 6, "gets up");
 	w.run({}, 60 * 25);
 	check(w.state.mateDown == 0 && w.state.failure == Failure::None, "and the mission is not lost");
-	w.state.people[0].flinch = 0;
+	w.state.people[0].flinch = Clip::None;
 	w.state.people[0].reels = 0;
 	check(w.offer() == Offer{Act::Heal, 0}, "hurt");
 	w.tap();
-	check(w.state.people[0].health == 1 && w.state.people[0].flinch == 0, "whole");
+	check(w.state.people[0].health == 1 && w.state.people[0].flinch == Clip::None, "whole");
 	w.run({}, 240);
 	check(w.offer().act == Act::None, "and then no more");
 	w.state.people[0].health = 0.5f;

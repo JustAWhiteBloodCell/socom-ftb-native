@@ -13,8 +13,8 @@ namespace socom::apps {
 
 // How someone is shown, and how they go from one such way to another.
 enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, FightAhead, FightBack, FightRight, FightLeft, Dying, Flinching, Acting };
-// The clip that another goes on from, as they come one after the other, or 0.
-[[nodiscard]] std::uint32_t clipBefore(std::uint32_t number);
+// The clip that another goes on from, as they come one after the other, or None.
+[[nodiscard]] sim::Clip clipBefore(sim::Clip clip);
 // Of one who goes, by where that is from where they look.
 [[nodiscard]] Pose poseOfGoing(const sim::Person &person);
 struct PoseChange {
@@ -53,6 +53,7 @@ public:
 
 private:
 	assets::Library *library_;
+	sim::ClipNumbers numbers_;  // of this disc
 	std::string level_;
 	std::map<std::uint32_t, Character> types_;  // one poses for all of its type
 	std::map<Pose, std::map<std::uint32_t, Character>> others_;  // in other ways, of types of which someone is shown so

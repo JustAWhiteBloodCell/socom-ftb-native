@@ -465,6 +465,10 @@ public:
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Hands::Mine);
 			value = good ? static_cast<Hands>(raw) : Hands::First;
+		} else if constexpr (std::is_same_v<T, Clip>) {
+			const std::uint64_t raw = number(1);
+			good = good && raw < kClips;
+			value = good ? static_cast<Clip>(raw) : Clip::None;
 		} else if constexpr (std::is_same_v<T, Act>) {
 			const std::uint64_t raw = number(1);
 			good = good && raw <= static_cast<std::uint64_t>(Act::Mine);

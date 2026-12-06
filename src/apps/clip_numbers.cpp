@@ -7,7 +7,7 @@ namespace socom::apps {
 
 ClipsFound clipNumbers(const formats::Animations &animations) {
 	ClipsFound out;
-	for (std::size_t i = 0; i < sim::kClips; ++i) {
+	for (std::size_t i = 1; i < sim::kClips; ++i) {  // past None
 		const auto clip = static_cast<sim::Clip>(i);
 		const std::uint32_t name = sim::nameOf(clip);
 		const auto played = std::ranges::find_if(animations.clips, [name](const formats::Clip &c) { return c.hash == name && !c.ofBlend; });

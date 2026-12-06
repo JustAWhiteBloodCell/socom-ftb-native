@@ -127,10 +127,10 @@ void testWorn() {
 }
 
 // Fireteam Bravo 2's numbers of the clips, by sim::Clip, as its disc has them: docs/re/animations.md.
-constexpr sim::ClipNumbers kFtb2{{4, 5, 12, 44, 42, 40, 9, 34, 38, 37, 36, 81, 83, 84, 85, 7, 221, 82, 73, 74, 79, 129, 128, 136, 137, 138, 139,
+constexpr sim::ClipNumbers kFtb2{{0, 4, 5, 12, 44, 42, 40, 9, 34, 38, 37, 36, 81, 83, 84, 85, 7, 221, 82, 73, 74, 79, 129, 128, 136, 137, 138, 139,
 	142, 157, 158, 191, 135, 140, 143, 170, 223, 222, 410, 175, 176, 374, 375, 376, 377, 367, 370, 371, 372, 384, 368, 383, 388, 394, 398, 399,
 	122, 123, 124, 125, 126, 127, 266, 323, 302, 303, 304, 292, 270, 213, 326, 202, 35, 39}};
-static_assert(std::ranges::none_of(kFtb2.numbers, [](std::uint16_t n) { return n == 0; }), "one for each clip");
+static_assert(std::ranges::count(kFtb2.numbers, 0) == 1, "one for each clip but None");
 
 void testClipNumbers() {
 	formats::Animations animations;
@@ -147,7 +147,7 @@ void testClipNumbers() {
 	check(found.numbers[sim::Clip::Still] == 4, "a clip by its name, the first with it");
 	check(found.numbers[sim::Clip::Forward] == 11, "a blend by its name");
 	check(found.numbers[sim::Clip::Back] == 43, "not one that is only part of a blend");
-	check(found.numbers[sim::Clip::Help] == 0 && std::ranges::contains(found.missing, sim::Clip::Help) && found.missing.size() == sim::kClips - 3, "none of a name the disc lacks");
+	check(found.numbers[sim::Clip::Help] == 0 && std::ranges::contains(found.missing, sim::Clip::Help) && found.missing.size() == sim::kClips - 4, "none of a name the disc lacks");
 	// The player of a disc without the clip of helping up goes on with what it played.
 	sim::ClipNumbers lacking = kFtb2;
 	lacking.numbers[static_cast<std::size_t>(sim::Clip::Help)] = 0;
@@ -194,9 +194,9 @@ void testOver() {
 	check(Character::choose(player, {0, 0}, kFtb2).number == 176, "and lying");
 	player.stance = sim::Stance::Standing;
 	player.hands = sim::Hands::First;
-	player.flinch = 125;
+	player.flinch = sim::Clip::BlownBack;
 	check(over(0, -30) == 0 && Character::choose(player, {0, -30}, kFtb2).number == 125, "knocked down");
-	player.flinch = 0;
+	player.flinch = sim::Clip::None;
 	player.threw = 0;
 	player.swap = 1;
 	check(over(0, -30) == 170, "changing weapons");
@@ -434,7 +434,7 @@ void testGoing() {
 
 void testClipsInTurn() {
 	check(apps::clipBefore(sim::kBlownDown[0]) == sim::kBlown[0] && apps::clipBefore(sim::kBlownDown[1]) == sim::kBlown[1] && apps::clipBefore(sim::kGetsUp[0]) == sim::kBlownDown[0] && apps::clipBefore(sim::kGetsUp[1]) == sim::kBlownDown[1], "one after the other");
-	check(apps::clipBefore(sim::kBlown[0]) == 0 && apps::clipBefore(368) == 0, "or from how they stand");
+	check(apps::clipBefore(sim::kBlown[0]) == sim::Clip::None && apps::clipBefore(sim::Clip::Fall1) == sim::Clip::None, "or from how they stand");
 }
 
 void testCrowd() {

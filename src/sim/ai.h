@@ -9,7 +9,7 @@
 namespace socom::sim {
 
 // What striking the player has people do, by the number of its clip.
-inline constexpr std::uint16_t kTheirBlowClip = 223;
+inline constexpr Clip kTheirBlowClip = Clip::Blow;
 
 // Goes on by one step: what those who are against the player notice, and what they do about it, and the teammate, by the CRC-32 of their name. After the step of the player's weapon,
 // whose shots they hear, as theirs are added to the state's. shut: the nodes of doors that are, which those open that go through them (ai_doors.h). docs/re/gameplay-ai.md

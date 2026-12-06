@@ -689,7 +689,7 @@ void testReloading() {
 	const Ground open = flat();
 	Arsenal arsenal = makeArsenal();
 	arsenal.bodies[kGuard].gun->rounds = 5;
-	arsenal.falls = {{129, 1.6f, {}}, {128, 1.9f, {}}};
+	arsenal.falls = {{Clip::Reload, 1.6f, {}}, {Clip::CrouchedReload, 1.9f, {}}};
 	State state = scene(open, {someone(0, 60, 180)});
 	std::vector<int> shots;
 	int shown = 0;
@@ -700,11 +700,11 @@ void testReloading() {
 		// As the combat's step does.
 		Person &one = state.people[0];
 		one.reels = std::max(one.reels - rules::kStep, 0.0f);
-		one.flinch = one.reels > 0 ? one.flinch : 0;
+		one.flinch = one.reels > 0 ? one.flinch : Clip::None;
 		for (std::size_t n = 0; n < state.shots.size(); ++n) {
 			shots.push_back(i);
 		}
-		shown += state.people[0].flinch == 128 ? 1 : 0;
+		shown += state.people[0].flinch == Clip::CrouchedReload ? 1 : 0;
 		check(!state.people[0].mind.alarmed || state.people[0].mind.going || state.people[0].stance == Stance::Crouching, "who fights crouches");
 		check(state.people[0].reels <= 0 || state.shots.size() <= 1, "no shot meanwhile");
 	}
@@ -853,7 +853,7 @@ void testBlows() {
 			// As the combat's step does.
 			Person &one = state.people[0];
 			one.reels = std::max(one.reels - rules::kStep, 0.0f);
-			one.flinch = one.reels > 0 ? one.flinch : 0;
+			one.flinch = one.reels > 0 ? one.flinch : Clip::None;
 		}
 		check(shots == 0, "nobody shoots from there");
 		return state.people[0];
@@ -869,7 +869,7 @@ void testBlows() {
 	for (int i = 0; i < 200; ++i) {
 		state.player.health = 1;
 		think(open, kNowhere, arsenal, state);
-		check(state.people[0].flinch == 0, "nor from farther away");
+		check(state.people[0].flinch == Clip::None, "nor from farther away");
 	}
 	state = scene(open, {someone(0, 18, 180)});
 	state.people[0].mind.alarmed = true;
@@ -1026,7 +1026,7 @@ void testMate() {
 			blows += mate.reels > before ? 1 : 0;
 			blown = blown || (other.blown[2] > 90 && other.blown[1] > 0);
 			mate.reels = std::max(mate.reels - rules::kStep, 0.0f);
-			mate.flinch = mate.reels > 0 ? mate.flinch : 0;
+			mate.flinch = mate.reels > 0 ? mate.flinch : Clip::None;
 			other.reels = 0;
 			shots += state.shots.size();
 			check(other.health == 1, "unhurt");
@@ -1048,7 +1048,7 @@ void testMate() {
 			think(open, all, few, state, {}, kName);
 			Person &one = state.people[0];
 			one.reels = std::max(one.reels - rules::kStep, 0.0f);
-			one.flinch = one.reels > 0 ? one.flinch : 0;
+			one.flinch = one.reels > 0 ? one.flinch : Clip::None;
 			for (std::ptrdiff_t n = std::ranges::count(state.shots, 0u, &Shot::by); n > 0; --n) {
 				shots.push_back(i);
 			}
