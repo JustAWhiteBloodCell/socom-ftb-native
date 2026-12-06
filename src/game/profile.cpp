@@ -58,6 +58,7 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	// docs/re/missions-ftb1.md, "Who is awake": everyone within about 700 of the player wakes when play begins, with no limit
 	// of 8, and nobody sleeps again.
 	rules.waking = {700, false};
+	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
 	// its heights over the feet there.
 	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};
