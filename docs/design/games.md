@@ -16,11 +16,9 @@ A profile is made once, when a disc is opened, and does not change after that.
     class Profile {
     public:
         virtual ~Profile() = default;
-        [[nodiscard]] virtual std::string_view name() const = 0;           // "Fireteam Bravo 2", for messages
-        [[nodiscard]] virtual const formats::Readers &readers() const = 0; // section 2
-        [[nodiscard]] virtual const assets::Layout &files() const = 0;     // where things are on the disc
-        [[nodiscard]] virtual const sim::Rules &rules() const = 0;         // section 4
-        [[nodiscard]] virtual std::expected<std::unique_ptr<apps::Frontend>, Error> frontend(...) const = 0;
+        [[nodiscard]] virtual Title title() const = 0;
+        [[nodiscard]] virtual std::string_view name() const = 0;          // "Fireteam Bravo 2", for messages
+        [[nodiscard]] virtual const assets::Game &assets() const = 0;     // its file layout and readers (section 2)
     };
 
     // The profile of a disc, by its ID; an unknown ID is an error that names it.
@@ -39,6 +37,10 @@ What a profile owns:
 
 `profileFor` is a plain function over a fixed table. It does not register anything at start-up and keeps no
 static instance: the program that opens the disc owns the profile, as it owns the `Library`.
+
+The front end is not in the profile. `game` sits below `apps`, so a profile cannot name `apps::Frontend`.
+`apps` holds the interface and picks the implementation itself, with `apps::frontendFor(const game::Profile &)`,
+a switch over `title()`. Rules join the profile when step 6 is built.
 
 ## 2. Readers with a version
 
@@ -107,7 +109,7 @@ supplies an implementation. Lower modules never include `game/`.
 |---|---|---|
 | Numbers | A plain struct of values, made by the profile | `sim/rules.h` becomes `sim::Rules` with FTB2's numbers as one value; FTB1 has another |
 | Behaviour inside the simulation | An interface defined in `sim`, implemented in `game` | the grade of a mission (`sim::Grading`), how objectives become done |
-| Behaviour around missions | An interface defined in `apps`, one implementation per game | `apps::Frontend`: FTB2's is the FSHl movies through `ui::Session`; FTB1's menus are scenes of meshes run by scripts, so its own class |
+| Behaviour around missions | An interface defined in `apps`, one implementation per game, chosen by `apps::frontendFor` from the profile's title | `apps::Frontend`: FTB2's is the FSHl movies through `ui::Session`; FTB1's menus are scenes of meshes run by scripts, so its own class |
 | Script commands | A table from numbers to shared commands, and operand layouts, by version, in `script` and `dsl` | below |
 
 **Script commands, the clearest example.** FTB1's commands have 160 of their 161 names in FTB2's table, but numbered
@@ -240,7 +242,8 @@ the existing `disc_*` counts and tests before and after.
    is FTB2's, for what reads only FTB2 (its menus, which are per game, and overrides).
 6. **Rules.** `sim/rules.h` becomes `sim::Rules`, a value given to the simulation, with FTB2's numbers. Grading
    goes behind `sim::Grading`. Saves do not change, as rules are not state.
-7. **Front end.** `apps` gets `Frontend` from the profile. FTB2's is today's menus, wrapped.
+7. **Front end.** `apps::frontendFor(profile)` gives the `apps::Frontend` of the profile's title; the profile
+   has no front end of its own. FTB2's is today's menus, wrapped.
 8. **Then FTB1:** `Ftb1` with `Mesh180` (after its checker holds), its level reader, and errors that name every
    format not read yet. The launcher then accepts FTB1's ID. The README gets an FTB1 row.
 
