@@ -127,7 +127,9 @@ A walk is played by the engine from its first movie on; all that opens and close
 (434 of 434), the profile's data with a question that is answered no (533 of 534) and yes (494 of 494), and the campaign with its map, with one mission (456 of 457) and with all (876 of 877); and one through the lobby of a mission (653 of 653, [ui-missions.md](ui-missions.md)); the last four with the scripts
 running ([ui-scripts.md](ui-scripts.md)). **Five frames differ and are not understood**: in two of the first walk and one of each of the campaign's, at the start
 of a lobby's fade, one label of the map is a line higher than PPSSPP's; in one of the last a tab lights up a frame late, as if a loop of two frames were at
-its other one (guess). The claims allow these numbers.
+its other one (guess). The claims allow these numbers. Those of the first walk (again 412 of 414 on 2026-12-06) are both one draw on the first frame of a movie that opens
+(7123B7B8 and FAFDB58B, which have the same parts): the highlight of the chosen row, clip 4 in clip 9, which the engine draws where clip 9 places it (its corner at y 140) and
+the game a row lower (150); the frames before and after are the same. So the game's list starts that movie one row on for a frame (one-off, `.harness/walk_dbg.py`; why is not known).
 
 | Call | What it does | Confidence |
 |---|---|---|
