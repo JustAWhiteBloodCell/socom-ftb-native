@@ -168,14 +168,19 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			outsideAt_ = state.tick + 600;
 		}
 	}
-	// Who is in a wall, or not a number.
+	// Who is in a wall, or not a number. In a wall is nearer than 2.3 to it, a push over 4 with the wall's sphere of 6.3: the game's teammate
+	// came to 2.35 from a wall 40 high (watch_gameplay_mate_edges.py). Not until 60 steps after the first look, as people put down at
+	// the start are still being put where they stand.
+	if (!first_) {
+		first_ = state.tick;
+	}
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		const sim::Person &person = state.people[i];
 		if (!finite(person.position)) {
 			say("person " + std::to_string(i) + " is not a number", {0, 0, 0});
 			continue;
 		}
-		if (person.health > 0 && !inWalls_.contains(static_cast<std::uint32_t>(i))) {
+		if (person.health > 0 && state.tick > *first_ + 60 && !inWalls_.contains(static_cast<std::uint32_t>(i))) {
 			const auto push = ground_->clear(person.position);
 			if (std::hypot(push[0], push[1]) > 4 && state.tick % 60 == 0) {
 				inWalls_.insert(static_cast<std::uint32_t>(i));

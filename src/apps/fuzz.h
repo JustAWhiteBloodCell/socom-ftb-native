@@ -51,6 +51,7 @@ private:
 	std::set<std::uint32_t> inAir_;    // as well, and the player as kNobody
 	std::map<std::uint32_t, sim::Vector> onEdge_;  // who rested on an edge at the last look, and where
 	std::uint64_t outsideAt_ = 0;
+	std::optional<std::uint64_t> first_;  // the tick of the first look
 };
 
 }  // namespace socom::apps::fuzz

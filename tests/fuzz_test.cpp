@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -110,6 +111,27 @@ void testInAir() {
 	state.tick = 780;
 	const auto told = mate.look(state);
 	check(!told.empty() && told.front().find("the teammate rests") != std::string::npos, "the teammate is named");
+	// One 1 from a wall 40 high is in it, nearer than the game's teammate comes; not told while the start puts people down.
+	const sim::Ground walled(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+																	 {{{-100, 0, 20}, {-100, 40, 20}, {100, 40, 20}, {100, 0, 20}}, 12},
+																	 {{{100, 0, 20}, {100, 40, 20}, {-100, 40, 20}, {-100, 0, 20}}, 12}});
+	sim::State inWall = state;
+	inWall.people = {beside};
+	inWall.people.front().position = {0, 0, 19};
+	inWall.tick = 0;
+	fuzz::Watch walls(walled, std::nullopt, 0);
+	const auto wallSaid = [&](std::uint64_t tick) {
+		inWall.tick = tick;
+		return std::ranges::any_of(walls.look(inWall), [](const std::string &one) { return one.find("into a wall") != std::string::npos; });
+	};
+	check(!wallSaid(0) && !wallSaid(60), "not at the start's putting down");
+	check(wallSaid(120), "in a wall after that");
+	inWall.people.front().position = {0, 0, 17.6f};
+	fuzz::Watch near(walled, std::nullopt, 0);
+	inWall.tick = 0;
+	(void)near.look(inWall);
+	inWall.tick = 120;
+	check(std::ranges::none_of(near.look(inWall), [](const std::string &one) { return one.find("into a wall") != std::string::npos; }), "2.4 from it is not");
 }
 
 }  // namespace
