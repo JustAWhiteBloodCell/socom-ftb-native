@@ -5,6 +5,12 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 option(SOCOM_SANITIZE "Build with address and undefined-behaviour sanitizers" OFF)
+# Every worktree compiles the same sources, so one ccache serves them all: paths are taken relative to the source tree, and the
+# build directory is not hashed. The cache's folder comes from CCACHE_DIR, which the build scripts share (tools/build_env.sh).
+find_program(SOCOM_CCACHE ccache)
+if(SOCOM_CCACHE)
+	set(CMAKE_CXX_COMPILER_LAUNCHER "${SOCOM_CCACHE}" "base_dir=${CMAKE_SOURCE_DIR}" "hash_dir=false")
+endif()
 
 add_library(socom_options INTERFACE)
 target_compile_options(socom_options INTERFACE

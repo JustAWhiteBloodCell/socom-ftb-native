@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The gate for every commit: repository rules, build, tests. See CLAUDE.md."""
+import os
 import pathlib
 import re
 import subprocess
@@ -90,8 +91,22 @@ def run(*cmd):
 
 # The host lacks development headers, so everything is built and run in the Flatpak SDK.
 # devel: LeakSanitizer needs ptrace.
-SDK = ["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}", "--command=sh", "org.freedesktop.Sdk", "-c",
-       'cd "$0" && exec "$@"', str(ROOT)]
+# One compiler cache for every worktree, kept on the host (tools/build_env.sh).
+SDK = ["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}",
+       *subprocess.run([str(ROOT / "tools" / "build_env.sh")], check=True, capture_output=True, text=True).stdout.split(),
+       "--command=sh", "org.freedesktop.Sdk", "-c", 'cd "$0" && exec "$@"', str(ROOT)]
+# Text only, nothing that is built or run: a commit of these alone needs the rules, not the build.
+DOCS_ONLY = re.compile(r"(docs/.*\.md|README\.md)")
+
+
+def only_docs(paths):
+    """Whether a commit of these paths changes nothing that is built or tested."""
+    return bool(paths) and all(DOCS_ONLY.fullmatch(p) for p in paths)
+
+
+def staged():
+    out = subprocess.run(["git", "diff", "--cached", "--name-only", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+    return [p for p in out.decode().split("\0") if p]
 
 
 def main():
@@ -101,9 +116,15 @@ def main():
         print(problem, file=sys.stderr)
     if problems:
         return 1
+    # The commit hook passes --staged; the gate before main never does, so it always builds.
+    if "--staged" in sys.argv[1:] and only_docs(staged()):
+        print("only docs staged: rules checked, build and tests skipped")
+        return 0
+    # The tests share nothing, so they run side by side: the slowest sets the time, not the sum.
+    jobs = str(max(2, (os.cpu_count() or 4) // 2))
     ok = (run(*SDK, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DSOCOM_SANITIZE=ON")
           and run(*SDK, "cmake", "--build", "build/check-sdk")
-          and run(*SDK, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure")
+          and run(*SDK, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", jobs)
           and run(sys.executable, "-m", "unittest", "discover", "-s", "tools/harness", "-p", "test_*.py")
           and run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py"))
     return 0 if ok else 1

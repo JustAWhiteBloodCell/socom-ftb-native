@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python3 "$(git rev-parse --show-toplevel)/tools/check.py"
+exec python3 "$(git rev-parse --show-toplevel)/tools/check.py" --staged
