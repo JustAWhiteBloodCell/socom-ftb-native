@@ -442,16 +442,24 @@ void testWays() {
 		tight.maps[0].cells[25 * 40 + x] = 0;
 	}
 	check(!wayTo(tight, open, {5, 0, 5}, {5, 0, 105}), "too little room");
-	// Whoever stands where nobody goes starts from beside it.
+	// Whoever stands on a cell of a kind that is walked starts from it, whatever its clearance (re/gameplay-ai.md, "Finding the way").
 	formats::AiGrid on = all;
 	on.maps[0].cells[20 * 40 + 20] = formats::AiGrid::kBlocked;
-	check(wayTo(on, open, {5, 0, 5}, {5, 0, 105}).has_value(), "from a blocked cell");
-	// And not from the other side of a wall that is nearer.
+	check(wayTo(on, open, {5, 0, 5}, {5, 0, 105}).has_value(), "from a cell with no room");
+	// From one of a kind nobody walks, ours starts at the nearest free cell that no wall is before (the game's has no way, O53).
 	const Ground wall = flat(21);
 	const formats::AiGrid beside = gridOf([](std::uint32_t, std::uint32_t z) { return z < 20 || z >= 22; });
 	const auto here = wayTo(beside, open, {5, 0, 17}, {5, 0, 105}), there = wayTo(beside, wall, {5, 0, 17}, {5, 0, -105});
 	check(here && (*here)[1] > 20, "what is nearest");
 	check(there && (*there)[1] < 0 && !wayTo(beside, wall, {5, 0, 17}, {5, 0, 105}), "but not through a wall");
+	// Nor over cells of a kind nobody walks, whatever their clearance.
+	for (const std::uint8_t kind : std::array<std::uint8_t, 4>{0, 8, 9, 10}) {
+		formats::AiGrid kinds = all;
+		for (std::size_t x = 0; x < 40; ++x) {
+			kinds.maps[0].kinds[25 * 40 + x] = kind;
+		}
+		check(!wayTo(kinds, open, {5, 0, 5}, {5, 0, 105}), "nor over cells of kind " + std::to_string(kind) + ", with room as they have");
+	}
 	// Of two maps one that has both.
 	formats::AiGrid two = all;
 	two.maps.push_back(all.maps[0]);

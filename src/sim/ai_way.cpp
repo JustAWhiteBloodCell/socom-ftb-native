@@ -1,6 +1,7 @@
 #include "sim/ai_way.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <queue>
@@ -29,9 +30,15 @@ std::optional<Cell> cellOf(const Map &map, const Vector &at) {
 	return Cell{static_cast<std::int32_t>(x), static_cast<std::int32_t>(z)};
 }
 
+// The kinds of cell nobody walks: a way does not go over one (re/gameplay-ai.md, "Finding the way").
+constexpr std::array<std::uint8_t, 4> kUnwalked{0, 8, 9, 10};
+
+bool walked(const Map &map, const Cell &cell) { return !std::ranges::contains(kUnwalked, map.kindAt(cell.x, cell.z)); }
+
+// A cell a way goes over: of a kind that is walked, with a clearance of 1 or more.
 bool isFree(const Map &map, const Cell &cell) {
 	const std::uint8_t clear = map.at(cell.x, cell.z);
-	return clear != formats::AiGrid::kBlocked && clear >= 1;
+	return clear != formats::AiGrid::kBlocked && clear >= 1 && walked(map, cell);
 }
 
 // The cell itself, or the nearest one around that is free: somebody can stand where nobody goes.
@@ -134,7 +141,11 @@ std::optional<std::vector<Cell>> shortest(const Map &map, const Cell &from, cons
 std::optional<std::array<float, 2>> wayTo(const formats::AiGrid &grid, const Ground &ground, const Vector &from, const Vector &to) {
 	for (const Map &map : grid.maps) {
 		const auto inFrom = cellOf(map, from), inTo = cellOf(map, to);
-		const auto a = inFrom ? nearest(map, ground, from, *inFrom) : std::nullopt, b = inTo ? nearest(map, ground, to, *inTo) : std::nullopt;
+		// The way starts on the cell they stand on where it is of a kind that is walked, whatever its clearance, as the game's does.
+		// The game has no way at all from one of a kind nobody walks; ours walks onto such cells beside walls, where the game's may not
+		// (O53), so from there it starts at the nearest free cell that no wall is before, as the end does (ours).
+		const auto a = !inFrom ? std::nullopt : walked(map, *inFrom) ? inFrom : nearest(map, ground, from, *inFrom);
+		const auto b = inTo ? nearest(map, ground, to, *inTo) : std::nullopt;
 		const auto way = a && b ? shortest(map, *a, *b) : std::nullopt;
 		if (!way) {
 			continue;
