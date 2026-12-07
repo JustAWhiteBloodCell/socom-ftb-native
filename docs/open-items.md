@@ -127,8 +127,9 @@
 - **O52** Who crouches asleep, and what an idle guard plays ([re/animsets.md](re/animsets.md), *Kinds of character*). In FTB1
   every enemy starts crouched (action 27) and stands (action 22) at its AI's second update; the game stops updating them group by
   group about a second after a mission loads, and those stopped before that update stay crouched, waking or not: in CHILE_VILLAGE five
-  (n_patrol1, n_patrol2, cent_house, generator3, generator4), as PPSSPP shows (2026-12-07). The engine does not have the game's
-  schedule of updates and stops, which the reader was asked to lay out; until then its rule is ours and per game
+  (n_patrol1, n_patrol2, cent_house, generator3, generator4), as PPSSPP shows (2026-12-07). The stops are the opening script's team
+  sleep commands (`ai::COMM`), one per frame, and how often an AI is updated goes by its distance from the camera (same section,
+  likely); the engine runs neither yet, so until it does its rule is ours and per game
   (`sim::Rules::asleepCrouch`): FTB2's asleep crouch, FTB1's stand, so in CHILE_VILLAGE the five stand where the game has them crouch. Standing still, FTB1's GUARD plays 66, of action 43b9fe3c, and
   its civilians 306, of 64b918b6, the named clips' (2026-12-06, the same run); in FTB2 (2026-12-07, five states, 6 s each, 222
   characters) the one guard that stood still played 1, of 64b918b6, and 67 (43b9fe3c) was seen only on two who were walking, between
