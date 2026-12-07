@@ -142,7 +142,6 @@
   its missions. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
   guesses or one-off, and the names over the teammates are not drawn. The weapon box shows HUD.mb's own rifle, not that of what
   is in the hands; and at CHILE_VILLAGE's start the engine counts 4 magazines where PPSSPP's frame showed 10: whether the loadout or how the count is made differs is not known.
-
 - **O55** Where some of FTB1's people stand at the start is not the game's height. In CHILE_RAIL (`.harness/states/ftb1-rail.ppst`)
   each of the engine's 41 people was looked for in the game's memory by place: 31 have the engine's height there (8 or 9 copies) and a
   second about 0.9 higher (2), and 10 have only a height 0.8 to 1 above the engine's (10 copies); `repairbay1`, among barrels by the

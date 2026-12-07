@@ -371,7 +371,7 @@ Each of the 14 run in `socom_play IMAGE LEVEL --no-hud --no-sound --do 300,0,0,-
 | Mission | Level | People | At 300 steps | State |
 |---|---|---|---|---|
 | P311 | MOROCCO_VILLAGE | 26 | the player on a path by houses at night, the teammate beside | looks right |
-| P312 | MOROCCO_GRAND | 25 | its opening scene: the camera over the walls, the mission's clock still at tick 1; at step 1 the player is in an alley | looks right |
+| P312 | MOROCCO_GRAND | 25 | its opening scene: the camera over the walls, the mission's clock still at tick 1; at step 1 the player is in an alley | **as the game** in length: in PPSSPP, begun by the record swap with nothing pressed after deploying, the talk on the balcony goes on for 70 to 75 s (a picture each 5 s), then the player is in the alley; the engine's scene script moves for 10 s and then waits 63 s (WAIT 63.0), so it ends at 73 s, in the same alley, crouched (one run each). Cross ends it in both |
 | P313 | MOROCCO_CONVOY | 33 | both on a bare dune at -150 before a dark slope, the teammate 2.3 over the ground below | **as the game**: in PPSSPP the player begins at (4482.40, -150.00, 4940.01) and LONESTAR at (4492.40, -150.00, 4920.01), facing -z, as in the engine, on the same dune before the same slope (confirmed, one run; how below) |
 | P314 | MOROCCO_CASBAH | 18 | by a wall with a lamp, night | looks right |
 | P321 | BANG_VILLAGE | 28 | a jungle path, the teammate ahead | looks right; it was refused, as one block crosses an IF and a WHILE (*Scripts*), until 6a413dd |
