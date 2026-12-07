@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check docs/re/people.md, "Fireteam Bravo 1: who is not awake yet", in the first disc's CHILE_RAIL.
+"""Check docs/re/people.md, "Fireteam Bravo 1: who is not put down yet", in the first disc's CHILE_RAIL.
 
     watch_people_ftb1_rail.py ISO    needs .harness/states/ftb1-rail.ppst (missions-ftb1.md, "Another mission in PPSSPP")
 
-Each person is looked for in memory by their place's x and z. At the state's start, `repairbay1` and `repairbay3`, not yet awake,
-have only their file's height plus 1 there, and `repairbay2`, awake, stands on the floor. Then the player is put by `bomb2_1`,
-within 700 of the two, by writing every copy of the player's place, and the two are on the floor within 0.1 s: `repairbay1` at
+Each person is looked for in memory by their place's x and z. At the state's start, `repairbay1` and `repairbay3`, not put down yet,
+have only their file's height plus 1 there, and `repairbay2` stands on the floor. Then the player is put by `bomb2_1`, 163 and 126
+from the two, by writing every copy of the player's place, with nothing fired, and the two are on the floor within 0.1 s: `repairbay1` at
 0 among the barrels, as the engine puts them at the start.
 """
 import struct
@@ -56,9 +56,9 @@ def main(disc):
         for name in ("repairbay1", "repairbay3"):
             y = PEOPLE[name][2]
             claims.check(on(start[name], y + 1) >= 8 and sum(start[name].values()) == on(start[name], y + 1),
-                         f"{name}, not awake, is only at their file's height plus 1, {y + 1:.2f}")
+                         f"{name}, not put down yet, is only at their file's height plus 1, {y + 1:.2f}")
         claims.check(on(start["repairbay2"], FLOOR["repairbay2"]) >= 8 and on(start["repairbay2"], PEOPLE["repairbay2"][2] + 1) >= 1,
-                     "repairbay2, awake, stands on the floor, and their file's height plus 1 is kept beside it")
+                     "repairbay2 stands on the floor, and their file's height plus 1 is kept beside it")
 
         me = mem[POSITION - MEMORY[0]:POSITION - MEMORY[0] + 12]
         copies = [MEMORY[0] + i for i in range(0, len(mem) - 12, 4) if mem[i:i + 12] == me]
@@ -70,7 +70,7 @@ def main(disc):
         woken = heights(memory(psp), NEAR)
         print(f"      0.1 s on {woken}")
         for name in ("repairbay1", "repairbay3"):
-            claims.check(on(woken[name], FLOOR[name]) >= 8, f"{name}, awake, stands at {FLOOR[name]:.2f}, the engine's floor there")
+            claims.check(on(woken[name], FLOOR[name]) >= 8, f"{name}, put down, stands at {FLOOR[name]:.2f}, the engine's floor there")
     return claims.done()
 
 

@@ -66,22 +66,23 @@ Word D8 of a character in memory. Bits of it, by what has them:
   moved yet holds it at the hand itself, without a place.
 - The teammate, `able2`, is the **third** type, with its list of gear (4 of 4; the second's list is another one).
 
-## Fireteam Bravo 1: who is not awake yet
+## Fireteam Bravo 1: who is not put down yet
 
-The first game keeps a named person who is not awake yet ([missions-ftb1.md](missions-ftb1.md): they wake within about 700 of the
-player) at the height of their MSNv record plus 1, where they are put: they do not come down to a floor until they wake. Once
-awake they stand on the floor under that point, the one the engine's `Ground::stand` finds from the record's height plus
-`rules::kClimb`, which is where the engine puts everyone at the start.
+The first game keeps some named people at the height of their MSNv record plus 1, where they are put, and does not bring them down
+to a floor until the player comes near. This is not being awake ([gameplay-ai.md](gameplay-ai.md): FTB1 wakes by hearing a shot,
+and who comes near does not wake): in the watch below no shot is fired and no button pressed. Once put down they stand on the floor
+under that point, the one the engine's `Ground::stand` finds from the record's height plus `rules::kClimb`, which is where the
+engine puts everyone at the start.
 
 | Observation | Evidence |
 |---|---|
 | In CHILE_RAIL's state, of the engine's 40 named people looked for in memory by their x and z, 30 stand where the engine puts them, within 0.03 (8 or 9 copies), with a second copy at their record's height plus 1 (2 copies). The 10 others are only at their record's height plus 1 (10 copies), and stay there 20 s on | one run, `.harness/states/ftb1-rail.ppst` |
 | What sets the 10 apart is not their side, group or place: a bit (10) of a word of their object is clear, set in the 30 | one run, 4 of each; the word was not looked at further |
-| `repairbay1`, at 3.22 at the start (record 2.22), and `repairbay3`, at 2.15 (record 1.15), are on the floor 0.1 s after the player is put within 700 of them: `repairbay1` at 0.00 among the barrels by the tank wagon, as in the engine, and `repairbay3` at 1.22 (engine 1.21) | confirmed: `tools/harness/watch_people_ftb1_rail.py` (6 of 6 claims) |
+| `repairbay1`, at 3.22 at the start (record 2.22), and `repairbay3`, at 2.15 (record 1.15), are on the floor 0.1 s after the player is put 163 and 126 from them, with nothing fired: `repairbay1` at 0.00 among the barrels by the tank wagon, as in the engine, and `repairbay3` at 1.22 (engine 1.21) | confirmed: `tools/harness/watch_people_ftb1_rail.py` (6 of 6 claims) |
 
-So nothing holds `repairbay1` up among the barrels: the game, too, stands them at 0 there once awake. The engine does not keep
-those not awake at their record's height plus 1: they are drawn on the floor from the start. Whether the game draws them at that
-height before they wake was not looked at.
+So nothing holds `repairbay1` up among the barrels: the game, too, stands them at 0 there once put down. How near the player must
+come, whether they also wake then (word 3C was not read), and whether the game draws them at the raised height before, were not
+looked at. The engine puts everyone down from the start.
 
 ## Where the teammate starts
 
