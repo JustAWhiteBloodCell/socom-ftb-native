@@ -1,0 +1,102 @@
+// Fireteam Bravo 1's playing HUD: which nodes of HUD.mb are drawn and what is written, from plain facts.
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
+#include "formats/names.h"
+#include "hud/ftb1_hud.h"
+
+using namespace socom;
+using formats::nameHash;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+std::vector<std::uint32_t> path(std::initializer_list<const char *> names) {
+	std::vector<std::uint32_t> out;
+	for (const char *name : names) {
+		out.push_back(nameHash(name));
+	}
+	return out;
+}
+
+const hud::Ftb1Piece *find(const hud::Ftb1Shown &shown, const std::vector<std::uint32_t> &at) {
+	const auto found = std::ranges::find(shown.pieces, at, &hud::Ftb1Piece::path);
+	return found == shown.pieces.end() ? nullptr : &*found;
+}
+
+const hud::Ftb1Line *line(const hud::Ftb1Shown &shown, const std::vector<std::uint32_t> &at) {
+	const auto found = std::ranges::find(shown.lines, at, &hud::Ftb1Line::path);
+	return found == shown.lines.end() ? nullptr : &*found;
+}
+
+hud::Ftb1Facts playing() {
+	hud::Ftb1Facts facts;
+	facts.player = {0.5f, 1, false};
+	facts.mate = hud::Ftb1Facts::Who{1, 0, true};
+	facts.ammo = hud::Ftb1Facts::Ammo{28, 30, 10};
+	return facts;
+}
+
+void testCounts() {
+	const hud::Ftb1Shown shown = hud::ftb1Playing(playing());
+	const auto *bullets = line(shown, path({"weaponInfoBox", "bullets", "text_bullet_count"}));
+	const auto *magazines = line(shown, path({"weaponInfoBox", "magazine", "text_mag_count"}));
+	check(bullets != nullptr && bullets->text == "28/30", "the rounds in the magazine, of what it takes");
+	check(magazines != nullptr && magazines->text == "10", "the magazines besides");
+	check(bullets != nullptr && bullets->color == std::array<std::uint8_t, 4>{255, 255, 255, 255}, "white");
+	hud::Ftb1Facts unarmed = playing();
+	unarmed.ammo.reset();
+	const hud::Ftb1Shown none = hud::ftb1Playing(unarmed);
+	check(none.lines.empty(), "no counts without a gun");
+	check(find(none, path({"reticule", "XM8_auto_burst", "ray_north"})) == nullptr, "nor a reticle");
+	check(find(none, path({"weaponInfoBox"})) != nullptr, "but the box");
+}
+
+void testBoxes() {
+	const hud::Ftb1Shown shown = hud::ftb1Playing(playing());
+	const auto *meter = find(shown, path({"teammateInfoBox", "teammate1", "healthmeter"}));
+	check(meter != nullptr && meter->across == 0.5f, "the player's meter as wide as their health");
+	check(meter != nullptr && meter->color == std::array<std::uint8_t, 4>{0, 255, 0, 255}, "and green");
+	const auto *ray = find(shown, path({"reticule", "XM8_auto_burst", "ray_north"}));
+	check(ray != nullptr && ray->color == std::array<std::uint8_t, 4>{224, 224, 224, 255}, "the reticle's rays light grey");
+	check(find(shown, path({"teammateInfoBox", "teammate1", "stance", "crouch"})) != nullptr, "their stance");
+	check(find(shown, path({"teammateInfoBox", "teammate1", "stance", "stand"})) == nullptr, "only that one");
+	check(find(shown, path({"teammateInfoBox", "teammate2", "AI_icons", "icon_moving"})) != nullptr, "the teammate on the way");
+	hud::Ftb1Facts facts = playing();
+	facts.mate->goes = false;
+	facts.mate->health = 2;
+	facts.player.stance = 2;
+	const hud::Ftb1Shown other = hud::ftb1Playing(facts);
+	check(find(other, path({"teammateInfoBox", "teammate2", "AI_icons", "icon_holding"})) != nullptr, "the teammate staying");
+	check(find(other, path({"teammateInfoBox", "teammate1", "stance", "prone"})) != nullptr, "lying");
+	const auto *full = find(other, path({"teammateInfoBox", "teammate2", "healthmeter"}));
+	check(full != nullptr && full->across == 1, "a meter no wider than whole");
+	facts.mate.reset();
+	const hud::Ftb1Shown alone = hud::ftb1Playing(facts);
+	check(find(alone, path({"teammateInfoBox", "teammate2"})) == nullptr, "no teammate's box without one");
+}
+
+void testOrder() {
+	const hud::Ftb1Shown shown = hud::ftb1Playing(playing());
+	check(!shown.pieces.empty() && shown.pieces.front().path == std::vector<std::uint32_t>{0x737F0D43}, "the piece of every state first");
+	const auto at = [&](const std::vector<std::uint32_t> &p) { return std::ranges::find(shown.pieces, p, &hud::Ftb1Piece::path) - shown.pieces.begin(); };
+	check(at(path({"teammateInfoBox", "teammate1"})) < at(path({"teammateInfoBox", "teammate1", "healthmeter"})), "a box before what is on it");
+}
+
+}  // namespace
+
+int main() {
+	testCounts();
+	testBoxes();
+	testOrder();
+	return failures == 0 ? 0 : 1;
+}

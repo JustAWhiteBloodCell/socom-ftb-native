@@ -1,0 +1,249 @@
+#include "ftb1_hud_view.h"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+#include "formats/hud_scene.h"
+#include "formats/mesh.h"
+#include "formats/names.h"
+#include "formats/source.h"
+#include "formats/zdb.h"
+
+namespace socom::apps {
+
+namespace {
+
+constexpr std::string_view kModels = "PSP_GAME/USRDIR/RUN/KEYSTONE.ZDB", kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
+// How the game draws HUD.mb, measured in one frame (docs/re/ui-hud-ftb1.md): 283 away, through the front end's projection.
+constexpr float kEye = 283, kAcross = 1.428f, kUpward = 2.52f;
+// Its lines: a texel is 4/7 of a pixel, and a line's top about 9.5 pixels above its node (docs/re/ui-hud-ftb1.md).
+constexpr float kTexel = 4.0f / 7.0f, kAbove = 9.5f;
+constexpr float kWide = 480, kHigh = 272;
+
+std::expected<std::vector<std::byte>, std::string> entryOf(vfs::Tree &tree, std::string_view file, std::string_view type) {
+	const vfs::Entry *found = tree.find(std::string(file));
+	if (found == nullptr || found->directory) {
+		return std::unexpected(std::string(file) + ": no such file on the disc");
+	}
+	formats::FileSource source(tree, *found);
+	const auto zdb = formats::Zdb::open(source);
+	if (!zdb) {
+		return std::unexpected(std::string(file) + ": " + zdb.error().message);
+	}
+	for (const formats::ZdbEntry &entry : zdb->entries()) {
+		if (entry.typeName() == type) {
+			auto bytes = zdb->load(entry);
+			return bytes ? std::expected<std::vector<std::byte>, std::string>(std::move(*bytes)) : std::unexpected(std::string(file) + ": " + bytes.error().message);
+		}
+	}
+	return std::unexpected(std::string(file) + ": no " + std::string(type) + " entry");
+}
+
+// Where a point of the HUD's scene is on the screen, in clip coordinates, y down.
+std::array<float, 2> clip(float x, float y, float z) {
+	const float far = kEye - z;
+	return {x * kAcross / far, -y * kUpward / far};
+}
+
+// Every path that the playing HUD can draw or write at.
+std::set<std::vector<std::uint32_t>> wanted() {
+	std::set<std::vector<std::uint32_t>> out;
+	for (int stance = 0; stance < 3; ++stance) {
+		for (const bool goes : {false, true}) {
+			hud::Ftb1Facts facts;
+			facts.player.stance = stance;
+			facts.mate = hud::Ftb1Facts::Who{1, 0, goes};
+			facts.ammo = hud::Ftb1Facts::Ammo{};
+			for (const hud::Ftb1Piece &piece : hud::ftb1Playing(facts).pieces) {
+				out.insert(piece.path);
+			}
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(assets::Library &library) {
+	std::unique_ptr<Ftb1HudView> out(new Ftb1HudView());
+	vfs::Tree &tree = library.tree();
+	const auto entry = entryOf(tree, kModels, "ASST");
+	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(formats::Error{disc::ErrorCode::OutOfRange, entry.error()});
+	const auto scene = parts ? formats::parseScene(*entry, *parts, formats::nameHash("HUD.mb")) : std::unexpected(parts.error());
+	const auto entries = library.entries(std::string(kModels));
+	if (!scene || !entries || entries->empty()) {
+		return std::unexpected(!scene ? scene.error().message : !entries ? entries.error().message : std::string(kModels) + ": no models");
+	}
+	if (scene->empty()) {
+		return std::unexpected(std::string(kModels) + ": no HUD.mb");
+	}
+	// Each node's path of names below HUD.mb, parents first.
+	std::vector<std::vector<std::uint32_t>> paths(scene->size());
+	for (std::size_t i = 1; i < scene->size(); ++i) {
+		paths[i] = paths[(*scene)[i].parent];
+		paths[i].push_back((*scene)[i].name);
+		out->places_.emplace(paths[i], (*scene)[i].place);
+	}
+	const auto drawn = wanted();
+	for (std::size_t i = 1; i < scene->size(); ++i) {
+		const formats::SceneNode &node = (*scene)[i];
+		if (!drawn.contains(paths[i]) || node.meshes.empty() || out->models_.contains(paths[i])) {
+			continue;
+		}
+		auto asset = library.load(std::string(kModels), entries->front().index, node.meshes.front());
+		if (!asset) {
+			return std::unexpected(asset.error().message);
+		}
+		if (asset->pieces.empty()) {
+			return std::unexpected(std::string(kModels) + ": a piece of the HUD without a mesh");
+		}
+		// Its colors as they are: the HUD is not lit.
+		const formats::Mesh mesh = asset->pieces.front().mesh;
+		asset->model = {};
+		convert::append(asset->model, asset->pieces.front().object, mesh);
+		out->models_.emplace(paths[i], Model{std::move(*asset), node.place, {}});
+	}
+	for (const auto &path : drawn) {
+		if (!out->models_.contains(path)) {
+			return std::unexpected(std::string(kModels) + ": HUD.mb has no mesh at a node the HUD draws");
+		}
+	}
+	const auto bytes = entryOf(tree, kGlobal, "FONT");
+	auto fonts = bytes ? formats::readFonts(*bytes) : std::unexpected(disc::Error{disc::ErrorCode::OutOfRange, bytes.error()});
+	if (!fonts || fonts->empty()) {
+		return std::unexpected(std::string(kGlobal) + ": " + (fonts ? std::string("no fonts") : fonts.error().message));
+	}
+	// Its fonts have the same glyphs (docs/re/ui-hud-ftb1.md); which one the HUD names is not known.
+	out->font_ = std::move(fonts->front());
+	out->pages_ = library.pictures(out->font_.textures);
+	if (!out->pages_.textures.contains(out->font_.textures[0])) {
+		return std::unexpected(std::string(kGlobal) + ": the font's letters are not on the disc");
+	}
+	return out;
+}
+
+void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal) {
+	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};
+	facts_.mate.reset();
+	if (mate != nullptr) {
+		// Whether they go, after the player or where they were sent, rather than stay: as FTB2's (docs/re/ui-hud.md).
+		const bool stays = mate->mind.stays && !mate->mind.sent && mate->mind.plants == 0;
+		facts_.mate = hud::Ftb1Facts::Who{mate->health, 0, !stays};
+	}
+	facts_.ammo.reset();
+	if (arsenal != nullptr && arsenal->weapon) {
+		const int takes = arsenal->weapon->rounds;
+		const sim::Gun &gun = state.player.gun;
+		facts_.ammo = hud::Ftb1Facts::Ammo{gun.rounds, takes, takes > 0 ? (gun.reserve + takes - 1) / takes : 0};
+	}
+}
+
+void Ftb1HudView::release() {
+	for (auto &[path, model] : models_) {
+		model.drawable.reset();
+	}
+	pagesDrawn_.reset();
+}
+
+std::expected<void, render::Error> Ftb1HudView::prepare(render::Renderer &renderer) {
+	release();
+	for (auto &[path, model] : models_) {
+		auto made = Drawable::make(renderer, model.asset);
+		if (!made) {
+			return std::unexpected(made.error());
+		}
+		model.drawable = std::move(*made);
+	}
+	auto pages = Drawable::make(renderer, pages_);
+	if (!pages) {
+		return std::unexpected(pages.error());
+	}
+	pagesDrawn_ = std::move(*pages);
+	return {};
+}
+
+void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
+	const hud::Ftb1Shown shown = hud::ftb1Playing(facts_);
+	for (const hud::Ftb1Piece &piece : shown.pieces) {
+		const auto found = models_.find(piece.path);
+		if (found == models_.end() || !found->second.drawable) {
+			continue;
+		}
+		const Model &model = found->second;
+		const auto base = static_cast<std::uint32_t>(vertices.size());
+		float left = 0;
+		if (!model.drawable->vertices.empty()) {
+			left = std::ranges::min(model.drawable->vertices, {}, [](const render::Vertex &v) { return v.position[0]; }).position[0];
+		}
+		for (render::Vertex v : model.drawable->vertices) {
+			const float x = left + (v.position[0] - left) * piece.across + model.place[12];
+			const auto [cx, cy] = clip(x, v.position[1] + model.place[13], v.position[2] + model.place[14]);
+			v.position = {cx, cy, 0};
+			v.color = piece.color.value_or(v.color);
+			vertices.push_back(v);
+		}
+		const auto first = static_cast<std::uint32_t>(indices.size());
+		for (const std::uint32_t index : model.asset.model.indices) {
+			indices.push_back(base + index);
+		}
+		for (render::Batch batch : model.drawable->batches) {
+			batch.first += first;
+			batch.material.flat = true;
+			batch.material.writeDepth = false;
+			batch.material.fogged = false;
+			batch.material.hideClockwise = false;
+			batches.push_back(batch);
+		}
+	}
+	if (!pagesDrawn_) {
+		return;
+	}
+	const auto letters = pagesDrawn_->textures.find(font_.textures[0]);
+	const auto picture = pages_.textures.find(font_.textures[0]);
+	if (letters == pagesDrawn_->textures.end() || picture == pages_.textures.end()) {
+		return;
+	}
+	const float wide = static_cast<float>(picture->second.picture.width), high = static_cast<float>(picture->second.picture.height);
+	render::Batch batch;
+	batch.first = static_cast<std::uint32_t>(indices.size());
+	batch.material.texture = &letters->second;
+	batch.material.blend = render::Blend::Mix;
+	batch.material.writeDepth = false;
+	batch.material.flat = true;
+	for (const hud::Ftb1Line &line : shown.lines) {
+		const auto place = places_.find(line.path);
+		if (place == places_.end()) {
+			continue;
+		}
+		const auto [nx, ny] = clip(place->second[12], place->second[13], place->second[14]);
+		const float atX = (nx + 1) * kWide / 2, top = (ny + 1) * kHigh / 2 - kAbove;
+		float pen = 0;  // in texels
+		for (const char c : line.text) {
+			const auto found = font_.glyphs.find(static_cast<std::uint8_t>(c));
+			if (found == font_.glyphs.end() || found->second.texture != 0) {
+				continue;
+			}
+			const formats::FontGlyph &glyph = found->second;
+			// The game puts each glyph on a whole pixel.
+			const float x0 = std::floor(atX + pen * kTexel), x1 = x0 + static_cast<float>(glyph.width) * kTexel;
+			const float y0 = std::floor(top), y1 = y0 + static_cast<float>(glyph.height()) * kTexel;
+			pen += static_cast<float>(glyph.width + font_.spacing);
+			const float u0 = static_cast<float>(glyph.x) / wide, u1 = static_cast<float>(glyph.x + glyph.width) / wide;
+			const float v0 = (high + static_cast<float>(glyph.atTop)) / high, v1 = (high + static_cast<float>(glyph.pastBottom)) / high;
+			const auto at = static_cast<std::uint32_t>(vertices.size());
+			const auto toClip = [&](float x, float y) { return std::array<float, 3>{x / kWide * 2 - 1, y / kHigh * 2 - 1, 0}; };
+			vertices.push_back({toClip(x0, y0), line.color, {u0, v0}});
+			vertices.push_back({toClip(x1, y0), line.color, {u1, v0}});
+			vertices.push_back({toClip(x1, y1), line.color, {u1, v1}});
+			vertices.push_back({toClip(x0, y1), line.color, {u0, v1}});
+			indices.insert(indices.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
+		}
+	}
+	batch.count = static_cast<std::uint32_t>(indices.size()) - batch.first;
+	if (batch.count > 0) {
+		batches.push_back(batch);
+	}
+}
+
+}  // namespace socom::apps

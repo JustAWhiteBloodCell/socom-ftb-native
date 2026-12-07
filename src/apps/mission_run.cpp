@@ -15,6 +15,7 @@
 #include "results.h"
 #include "fuzz.h"
 #include "hud_input.h"
+#include "ftb1_hud_view.h"
 #include "hud_view.h"
 #include "acts.h"
 #include "leaving.h"
@@ -345,13 +346,27 @@ int runMission(MissionOptions options, platform::Window *given) {
 	gather();
 	// Only where there is a mission.
 	std::unique_ptr<apps::HudView> hud;
+	std::unique_ptr<apps::Ftb1HudView> model;  // Fireteam Bravo 1's, which is a model and no movies: only the playing HUD
 	if (showHud && seed && !story.mission.objectives.empty()) {
-		auto view = apps::HudView::open(library.store(), library, *levelFile);
-		if (!view) {
-			return fail(view.error());
+		switch ((*profile)->title()) {
+		case game::Title::Ftb2: {
+			auto view = apps::HudView::open(library.store(), library, *levelFile);
+			if (!view) {
+				return fail(view.error());
+			}
+			hud = std::move(*view);
+			hud->picture(library, *levelFile, arsenal);
+			break;
 		}
-		hud = std::move(*view);
-		hud->picture(library, *levelFile, arsenal);
+		case game::Title::Ftb1: {
+			auto view = apps::Ftb1HudView::open(library);
+			if (!view) {
+				return fail(view.error());
+			}
+			model = std::move(*view);
+			break;
+		}
+		}
 	}
 	apps::Character character(library, std::move(*person));
 	// With the second weapon, and what can be thrown: only if they are on the disc.
@@ -428,10 +443,13 @@ int runMission(MissionOptions options, platform::Window *given) {
 	sim::Assist assist = options.assist;
 	hud::Buttons menu;  // of the team menu, in the step that is
 	const auto look = [&](const hud::Buttons &buttons) {
+		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
+		if (model) {
+			model->step(state, mate == state.people.end() ? nullptr : &*mate, &arsenal);
+		}
 		if (!hud) {
 			return;
 		}
-		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		const auto aimed = state.player.binoculars || sim::zoomed(state.player) ? sim::aimedAt(ground, state.player, 5000) : std::nullopt;
 		const auto range = aimed ? std::optional(std::hypot(aimed->at[0] - state.player.position[0], aimed->at[1] - state.player.position[1], aimed->at[2] - state.player.position[2])) : std::nullopt;
 		const sim::Offer offer = sim::offered(ground, *rules, story, state);
@@ -717,7 +735,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return fail(scenery.error().message);
 		}
 		const apps::HudRelease release(hud);
-		if (const auto done = hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{}; !done) {
+		const apps::Ftb1HudRelease releaseModel(model);
+		if (const auto done = hud ? hud->prepare(*renderer) : model ? model->prepare(*renderer) : std::expected<void, render::Error>{}; !done) {
 			return fail(done.error().message);
 		}
 		advance({});
@@ -862,6 +881,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 				hud->see(seen);
 				scenery->cover(*hud);
 			}
+			if (model && showHud) {
+				scenery->cover(*model);
+			}
 			phases.lap("hud");
 			if (auto done = renderer->finish(scenery->scene(seen, clear(), fog(), &phases)); !done) {
 				return fail(done.error().message);
@@ -889,6 +911,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (hud && showHud) {
 			hud->see(seen);
 			scenery->cover(*hud);
+		}
+		if (model && showHud) {
+			scenery->cover(*model);
 		}
 		if (showControls) {
 			platform::Layout usual(scheme);
@@ -944,10 +969,14 @@ int runMission(MissionOptions options, platform::Window *given) {
 	std::optional<render::Renderer> renderer;
 	std::optional<apps::Scenery> scenery;
 	const apps::HudRelease release(hud);
+	const apps::Ftb1HudRelease releaseModel(model);
 	const auto remake = [&]() -> std::expected<void, render::Error> {
 		scenery.reset();
 		if (hud) {
 			hud->release();
+		}
+		if (model) {
+			model->release();
 		}
 		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
@@ -959,7 +988,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			return std::unexpected(drawn.error());
 		}
 		scenery.emplace(std::move(*drawn));
-		return hud ? hud->prepare(*renderer) : std::expected<void, render::Error>{};
+		return hud ? hud->prepare(*renderer) : model ? model->prepare(*renderer) : std::expected<void, render::Error>{};
 	};
 	if (auto done = remake(); !done) {
 		return fail(done.error().message);
@@ -1246,6 +1275,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (hud && showHud) {
 			hud->see(seen);
 			scenery->cover(*hud);
+		}
+		if (model && showHud) {
+			scenery->cover(*model);
 		}
 		if (helping) {
 			scenery->cover(apps::layOut(controlsPage.lines()));

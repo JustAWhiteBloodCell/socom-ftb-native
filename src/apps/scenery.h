@@ -5,7 +5,7 @@
 #include "crowd.h"
 #include "drawable.h"
 #include "effects.h"
-#include "hud_view.h"
+#include "covering.h"
 #include "overlay.h"
 #include "render/frustum.h"
 
@@ -25,7 +25,7 @@ public:
 	// After what update drew.
 	void add(const Effects::Shown &shown, const assets::Asset &asset);
 	// Over everything that update drew.
-	void cover(HudView &hud) { hud.draw(vertices_, indices_, batches_); }
+	void cover(Covering &hud) { hud.draw(vertices_, indices_, batches_); }
 	void cover(const Flat &flat);
 
 	[[nodiscard]] render::Scene scene(const render::Matrix &seen, const std::array<float, 4> &clear, const render::Fog &fog, render::Phases *phases = nullptr) const { return {vertices_, indices_, seen, clear, batches_, fog, rows_, phases}; }

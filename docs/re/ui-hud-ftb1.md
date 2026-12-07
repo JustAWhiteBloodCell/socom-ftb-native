@@ -75,6 +75,22 @@ blue and alpha from the low end.
 | The colour is 16-bit, 4 bits each of red, green, blue and alpha from the low end: the names, counts and texts are white; the waypoints' distance and name white at alpha 11/15 (BFFF); the line off screen at 6/15 | the draws | one-off |
 | The line *CURRENT OBJECTIVE:* and the objective's own text stand in the update box at the start | the draws | one-off |
 
+## In the engine
+
+`hud::ftb1Playing` says which nodes the playing HUD draws and what it writes, from the state's facts; `apps::Ftb1HudView` loads those
+nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's picture in `socom_play`. What it does that was not seen:
+
+| Choice | Confidence |
+|---|---|
+| The bullets' count is the rounds in the magazine over what a magazine takes (28/30); the magazines' count is the rounds besides over what one takes, rounded up (10) | likely: one frame, the counts fit an M4A1 |
+| A health meter is drawn as wide as the health, from its mesh's left edge | guess: only whole health was seen |
+| The meter is drawn green (00FF00), the reticle's dot yellow (FFD800) and its rays light grey (E0E0E0), in place of the meshes' own colours, as the game's draws have them | one-off; whether the meter turns another colour when low is not known |
+| The weapon box shows HUD.mb's own `weapon` mesh. The game showed another rifle there, scoped, so it likely draws the picture of what is in the hands | the engine's picture against the game's |
+| The player's box has the sign of their stance (`stand`, `crouch`, `prone`); the teammate's `icon_moving` while they go, as FTB2's order sign, and `icon_holding` while they stay | likely for crouching and moving, the others guesses |
+| A line's top is 9.5 pixels above its node | likely: the counts, names and messages within a pixel; the update box's lines are not drawn yet |
+| The reticle's rays at their places in the model, whatever the scatter | guess: how they open is not known |
+| The map, pause menu, team menu, weapon selection, compass, waypoints, messages and update box are not drawn | not built yet (O54) |
+
 ## Not known
 
 - What chooses each piece by state: stance and order signs, the meter's width, scopes, the reticle by weapon, the threats, the timers.

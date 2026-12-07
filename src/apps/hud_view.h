@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "armory_models.h"
+#include "covering.h"
 #include "assets/library.h"
 #include "drawable.h"
 #include "drop_page.h"
@@ -24,7 +25,7 @@ namespace socom::apps {
 [[nodiscard]] std::optional<std::array<float, 2>> objectivePlace(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text);
 
 // The HUD of a mission over its picture. Only looks at the state.
-class HudView {
+class HudView final : public Covering {
 public:
 	// level: the file with the mission's level. library must not go before it.
 	[[nodiscard]] static std::expected<std::unique_ptr<HudView>, std::string> open(cache::Store store, assets::Library &library, const std::string &level);
@@ -83,7 +84,7 @@ public:
 	// What the picture is seen with, for what is marked in it.
 	void see(const render::Matrix &seen) { seen_ = seen; }
 	// Adds it to a picture.
-	void draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches);
+	void draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) override;
 
 private:
 	struct Model {
