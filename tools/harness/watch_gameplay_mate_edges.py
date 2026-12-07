@@ -58,7 +58,7 @@ def main(disc, stand, level):
 
         # A: the player walks from the floor up the step and on; the teammate, 8 behind it, follows.
         climbs = {}
-        for h in (5.0, 6.0, 7.0, 9.0):
+        for h in (5.0, 6.0, 6.5, 6.6, 7.0, 9.0):
             game.buttons(psp)
             game.start(psp, stand, 250_000)
             a.build(step(h))
@@ -82,6 +82,7 @@ def main(disc, stand, level):
             print(f"teammate last {last}, nearest the riser on the floor {min((x for x, y in rows if y < 0.3), default=None)}, most off the edge rest {max(off) if off else None}")
             climbs[h] = (any(abs(y - h) < 0.3 for x, y in rows if -6 < x < 0), round(min((x for x, y in rows if y < 0.3), default=99), 2), max((y for x, y in rows if 0.5 < x < R - 0.1), default=0))
         print(f"(step: stood on its top, nearest the riser on the floor, highest in front of it) {climbs}")
+        claims.check(climbs[6.5][0] and not climbs[6.6][0], f"a step of 6.5 is gone up and one of 6.6 is not: {climbs}")
         claims.check(all(climbs[h][0] and climbs[h][1] < 0.3 for h in (5.0, 6.0)),
                      f"steps of 5 and 6 are gone up at once: on the floor to within 0.3 of the riser, then on its top: {climbs}")
         claims.check(not any(climbs[h][0] for h in (7.0, 9.0)), "steps of 7 and 9 are not gone up")

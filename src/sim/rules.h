@@ -40,7 +40,7 @@ inline constexpr float kGround = 0.7660f;   // what is less up than this is too 
 inline constexpr std::uint32_t kWater = 15, kSoft = 21;  // materials
 inline constexpr float kSink = 0.8f;        // into the soft one
 inline constexpr float kTilt = 1.5707963f;  // how quickly the slope that counts for speed becomes the one that is there, per second
-inline constexpr float kClimb = 6.5f;       // ours: how high a step is; the game's data has that number, but no effect of it was found
+inline constexpr float kClimb = 6.5f;       // how high a step is: the game's teammate goes up 6.5 and not 6.6 (re/gameplay-ai.md, "On edges, steps and walls")
 inline constexpr float kFriction = 0.8f, kFrictionless = 0.695f;  // what is less up than that has none
 inline constexpr float kSlide = 170;        // ours: the fastest down what is too steep
 inline constexpr float kRunUp = 50;         // the fastest that is run up it, and less the faster it slides

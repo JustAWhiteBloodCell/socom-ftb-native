@@ -344,7 +344,7 @@ In the engine so; a hurt teammate is offered only where nothing else is, and for
 
 ### On edges, steps and walls
 
-`tools/harness/watch_gameplay_mate_edges.py`, 5 of 5 claims, in the first mission. It builds a step (an upright face and a floor on top) 12 ahead of the
+`tools/harness/watch_gameplay_mate_edges.py`, 6 of 6 claims, in the first mission. It builds a step (an upright face and a floor on top) 12 ahead of the
 player's start and writes the teammate's place (character + 18). The player's body rests on edges in the air ([gameplay-collision.md](gameplay-collision.md),
 "Edges are stood on, in the air"); the teammate's does not.
 
@@ -353,6 +353,7 @@ player's start and writes the teammate's place (character + 18). The player's bo
 | Put still in the air 0.5 to 5 in front of a desk 5 or 9 high, where a sphere of 6 would rest on its edge, it is on the floor within 1 s. Put 1 or 2 over its top, it stays on the top | confirmed, two runs |
 | Following the player, it walks on the floor up to 0.06 to 0.12 from the riser of a step of 5 or 6, and is then on its top at once: it stands on what is right under it | confirmed, three runs for 5, two for 6 |
 | It does not go up a step of 7 or 9; it rested 4.9 in front of it, as far as it rests from its place (see Following), not held by the riser | confirmed that it does not go up; why it rests there likely |
+| It goes up a step of 6.25 and of 6.5, and not one of 6.6, 6.7 or 6.75: the highest step is 6.5 to within 0.1, the engine's `rules::kClimb` | confirmed for 6.5 and 6.6 (the watch); 6.25, 6.7 and 6.75 one-off |
 | A wall 40 high: it came to 2.35 and 3.94 of it, following a player beyond it | one-off, two starts |
 | A slab 3.4 thick and 11 high in the second mission (POPPY_FIELD, -158 -74 -590), whose grid cells are open (kind 4, clearance 4 and 5, read from ISLAND_P's AIMi): following a player who ran east past it, the teammate came to its west face and went along it round its north end, from -163.4 -599.4 to -149.1 -582.1 in a second. In two other runs it went elsewhere after the player stopped. With the player standing it does not move | likely, one run of three, by a script not kept |
 | The foot of a rise about 60 degrees steep (faces with ny 0.47 to 0.51) and 15 high on POPPY_FIELD's plateau at 387.5 -38.3 -130.4, where the engine's teammate was left by a fuzzed run with its body pushed 4.8 by the rise. Put there, with the player put at 440 -51.2 -142 and run east for 1.5 s, the teammate first stepped out from the rise to -132.9, 2.5 further from it, within 2 s, then went along its foot east to 486 -132. Put at 377.5 -37.9 -129.7, a little to the west, it went past the same place to 447 -135 within 3 s. Put at 370 -37.9 -128.5 it did not move in 12 s, why not looked at | one-off, three starts, by a script not kept |
