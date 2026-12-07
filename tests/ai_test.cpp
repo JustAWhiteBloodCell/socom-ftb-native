@@ -1067,6 +1067,33 @@ void testWalkBack() {
 	check(never[0] == 75 && never[2] == 5, "with nowhere to go back to, they stay");
 }
 
+// A riser 4 high, leaning back so its face's normal is so far up, with a floor on top: the game's teammate goes up from 0.77 (40
+// degrees), stops below; one 0.64 or 1 high it goes up however steep, 3 high not (gameplay-ai.md, "On edges, steps and walls").
+// Ours walks up faces that hold, 0.643 to 0.766 up, so 0.7 is not tried (O60).
+void testSlopes() {
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{-20, 0}, {60, 0}}}}};
+	const auto up = [&](float high, float ny) {
+		const float back = high * ny / std::sqrt(1 - ny * ny);
+		std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {10, 0, 2000}, {10, 0, -2000}}, 12}};
+		faces.push_back({{{10 + back, high, -2000}, {10 + back, high, 2000}, {2000, high, 2000}, {2000, high, -2000}}, 12});
+		faces.push_back({{{10, 0, -2000}, {10, 0, 2000}, {10 + back, high, 2000}, {10 + back, high, -2000}}, 12});
+		const Ground ground(faces);
+		State state = scene(ground, {someone(-20, 0, 90)});
+		state.player.position = {400, 1, -400};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		for (int i = 0; i < 60 * 10; ++i) {
+			think(ground, all, arsenal, state, routes);
+		}
+		return std::abs(state.people[0].position[1] - high) < 0.1f && state.people[0].position[0] > 40;
+	};
+	for (const auto &[high, ny, goes] : std::array<std::tuple<float, float, bool>, 8>{{{4, 0.87f, true}, {4, 0.8f, true}, {4, 0.6f, false}, {4, 0.5f, false}, {0.64f, 0.5f, true}, {0.64f, 0.89f, true}, {1, 0.6f, true}, {3, 0.6f, false}}}) {
+		check(up(high, ny) == goes, "a riser " + std::to_string(high) + " high, normal " + std::to_string(ny) + " up: " + (goes ? "up it" : "not"));
+	}
+}
+
 // A post 2 thick, 10 wide and 28 high right on the way, as on WATER_RIG_SP at -112.7 183 72 where the fuzz (seeds 1 and 3) left the teammate
 // for good, walked at head on: they go round it, as the game's teammate goes round the end of a slab (re/gameplay-ai.md, "On edges,
 // steps and walls"), not stop.
@@ -1816,6 +1843,7 @@ int main() {
 	testLeaning();
 	testBareEdges();
 	testWalkBack();
+	testSlopes();
 	testPost();
 	testBlows();
 	testMate();

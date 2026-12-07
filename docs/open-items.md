@@ -158,3 +158,12 @@
   *Along a wall*); whether the teammate and others have it is not known. At 0.3 of the stick the game's player stops 3 to 4 short of
   the engine's at walls turned 30 and 45, why is not known. Under the harness the game's frames are shorter than the engine's step, so
   walks along a wall at 6 to 7.4 a second differ there.
+- **O60** The game's teammate stops at a face steeper than 40 degrees (normal under 0.766 up) taller than 1 to 2
+  ([re/gameplay-ai.md](re/gameplay-ai.md), "On edges, steps and walls", the reader's arena, one run each). The engine (`go()` in
+  `src/sim/ai.cpp`) stops only where that face holds nobody (under 0.643 up); it walks up faces 0.643 to 0.766 up however tall.
+  Stopping there too stranded the teammate on slopes the grid routes over: WATER_RIG_SP -1117.5 47.1 426.2 (0.73, 2.2 up),
+  VILLAGE_SP2 -430.6 229.2 -411.1 (0.744, 2.9 up), VILLA_SP 121.4 10.7 99.4 (0.758, 4.3 up), each going +x (fuzz --place). Rebuilt
+  in the reader's arena (one run each), the game's teammate goes up the first, and on the other two gets 2.3 and 3.6 up and slides
+  back, trying again: on these faces it slides as the player does (contact.md, state 5, likely), so how far it gets depends on
+  steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide,
+  which lies in `movement`. Not verified at the real places (the reader's WATER_RIG state did not have it follow).

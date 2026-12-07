@@ -338,7 +338,10 @@ bool isStep(const Ground &ground, const Vector &feet, const std::array<float, 2>
 namespace {
 
 constexpr float kRise = 0.4f;  // ours: what is less is not a step up, as for isStep
-constexpr float kBareEdge = 11.5f;  // how high a floor with nothing under its edge is gone onto: re/gameplay-ai.md, "On edges, steps and walls"
+constexpr float kSteepStep = 1.5f;  // a steep face lower than this is walked up (gameplay-ai.md, "On edges, steps and walls")
+constexpr float kSteepRun = 12.0f;  // ours: how far ahead the top of a steep face is looked for
+constexpr float kProbe = 0.5f;      // ours: the spacing of that look
+constexpr float kBareEdge = 11.5f;  // floor with a bare edge gone onto (gameplay-ai.md, "On edges, steps and walls")
 
 // Goes to a place, over the grid.
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
@@ -388,11 +391,27 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		higher && higher->face && higher->feet > person.position[1] + rules::kClimb && bare(higher->feet, to[0], to[2])) {
 		support = higher;
 	}
-	// Nor up a face that holds nobody, by the edge at its top that the sphere of the body rests on: the game's teammate stays at the
-	// foot of a riser that leans back 65 degrees, 5 high as 6.45, where it goes up an upright one (re/gameplay-ai.md, "On edges,
-	// steps and walls"). Over a seam, where there is no face at all, the sphere still carries them. Down they go however far: the
-	// game's teammate walks off every drop tried, 5 to 40, and falls; here they are down at once (ours, as it falls is not known).
-	if (!support || (!support->face && support->feet > person.position[1] + kRise && ground.under(to[0], to[2], support->feet) && !bare(support->feet, to[0], to[2]))) {
+	// Not up a face that holds nobody whose top, the first flatter face ahead, is over a low step; up steep faces that hold (O60);
+	// down any drop at once (the fall is ours). (gameplay-ai.md, "On edges, steps and walls")
+	// Followed up the face itself, a probe at a time, so a floor overhead is not taken for its top.
+	const auto ends = [&] {
+		float last = support->feet;
+		for (float ahead = far + kProbe; ahead < kSteepRun; ahead += kProbe) {
+			const auto on = ground.stand(person.position[0] + ahead * std::sin(yaw), person.position[2] + ahead * std::cos(yaw), last + kProbe * 2);
+			if (!on || on->feet < last - kProbe * 2) {
+				return last;
+			}
+			last = on->feet;
+			if (on->face && on->normal[1] >= rules::kGround) {
+				return last;
+			}
+		}
+		return last;
+	};
+	const bool leaning = support && !support->face && support->feet > person.position[1] + kRise && ground.under(to[0], to[2], support->feet) &&
+						 !bare(support->feet, to[0], to[2]);
+	const bool steep = !support || (leaning && ends() > person.position[1] + kSteepStep);
+	if (steep) {
 		mind.going = false;
 		return;
 	}
