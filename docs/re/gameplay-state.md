@@ -7,7 +7,7 @@ the first campaign mission (level folder `MOUNTAIN_SP`), default difficulty, the
 
 `tools/harness/watch_gameplay_state.py ISO make` boots, walks the menus with no saved game and saves
 `.harness/states/mission.ppst`; `... stances` derives a standing and a prone state from it. The script holds the steps,
-and fails if the player does not walk in the state it made. The player starts crouching.
+and fails if the player does not walk in the state it made. The player starts crouching, as the engine has them (`sim::beginMission`).
 
 - The state was made three times and the player was at the same addresses each time (three runs, `likely` in general).
   They are in `watch_gameplay_common.py`. They are heap addresses of this mission only.

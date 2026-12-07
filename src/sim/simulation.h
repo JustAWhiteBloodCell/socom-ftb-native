@@ -438,6 +438,9 @@ struct State {
 // A player who stands at a place, or on what is below it.
 [[nodiscard]] State start(const Ground &ground, const Vector &position, float yaw, Stance stance = Stance::Standing);
 
+// A player at the start of a mission: crouched, as both games begin one (re/gameplay-state.md, re/missions-ftb1.md).
+[[nodiscard]] State beginMission(const Ground &ground, const Vector &position, float yaw);
+
 // Goes on by one step.
 void step(const Ground &ground, const Rules &rules, State &state, const Input &input);
 // Notes who is awake now as having been, after everything of a step that wakes people.

@@ -210,7 +210,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const auto &corner = polygons->empty() ? std::array<float, 3>{} : (*polygons)[polygons->size() / 2].corners.front();
 		at = {corner[0], corner[1] + 20, corner[2], 0};
 	}
-	sim::State state = sim::start(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
+	sim::State state = sim::beginMission(ground, {(*at)[0], (*at)[1], (*at)[2]}, (*at)[3] * 0.0174533f);
 	const auto concealment = library.concealment(*levelFile);
 	if (!concealment || concealment->characters.empty()) {
 		return fail(!concealment ? concealment.error().message : *levelFile + ": no characters, so nothing of how hidden they are");

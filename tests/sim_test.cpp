@@ -228,6 +228,13 @@ void testRules() {
 	check(close(turnRate(turning, Stance::Standing, 0.5f, 0), 2 * turnRate(kRules, Stance::Standing, 0.5f, 0)), "turns as fast as the rules say");
 }
 
+void testBeginMission() {
+	const Ground ground(std::vector{plane(0, 0, kBig)});
+	const State begun = beginMission(ground, {0, 3, 0}, kAlongX);
+	check(begun.player.stance == Stance::Crouching && begun.player.next == Stance::Crouching && begun.player.change == 0, "a mission begins crouched, not changing");
+	check(begun.player.grounded && close(begun.player.position[1], 0) && close(begun.player.yaw, kAlongX), "on the ground, facing the given way");
+}
+
 void testStick() {
 	check(deflection(128) == 0 && deflection(128 + 25) == 0 && deflection(128 - 25) == 0, "dead zone");
 	check(close(deflection(0), -102.0f / 103) && close(deflection(255), 102.0f / 103) && close(deflection(154), 1.0f / 103), "deflection");
@@ -1252,6 +1259,7 @@ int main() {
 	testCameraHeight();
 	testEyeNearer();
 	testSupport();
+	testBeginMission();
 	testStand();
 	testWithout();
 	testTurned();

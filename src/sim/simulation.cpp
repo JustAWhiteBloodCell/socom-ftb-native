@@ -344,6 +344,8 @@ State start(const Ground &ground, const Vector &position, float yaw, Stance stan
 	return state;
 }
 
+State beginMission(const Ground &ground, const Vector &position, float yaw) { return start(ground, position, yaw, Stance::Crouching); }
+
 bool sideways(const Input &input) { return input.strafe || input.twoSticks; }
 
 float lookOf(std::int16_t value) { return static_cast<float>(value) * 0.01f / kDegrees; }

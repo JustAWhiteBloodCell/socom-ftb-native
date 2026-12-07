@@ -385,6 +385,16 @@ Each of the 14 run in `socom_play IMAGE LEVEL --no-hud --no-sound --do 300,0,0,-
 | P342 | POLAND_MINE | 31 | the mouth of a mine, a crate | looks right |
 | P343 | POLAND_MILK | 40 | a road at night, trees | looks right |
 
+**Both of the team begin crouched.** The other 12 missions were begun in PPSSPP too, by the record swap below (the same menu steps for
+each, about 20 s from the main menu past the briefing, nothing pressed in the mission), and their pictures set beside the engine's at
+600 steps: the same place, way and scenery in all, but in all 12 the HUD's sign of the player's stance is the crouching one, and the
+teammate kneels beside them; in the engine both stood. In MOROCCO_CONVOY (`ftb1-convoy-d.ppst`, a few seconds in) the teammate
+stands at first and kneels within 1 s; with the player then made to lie, stand and crouch (triangle, 4 s each) the teammate stood and
+knelt again with them, and stayed kneeling while the player lay (likely: 12 of 12 pictures; the teammate one run, pictures only, scripts
+not kept). FTB2's player begins crouched as well ([gameplay-state.md](gameplay-state.md)). The engine begins a mission so for both games
+(`sim::beginMission`); its teammate takes the player's stance at rest as FTB2's does ([gameplay-ai.md](gameplay-ai.md)), and kneels.
+Not compared: whether FTB1's teammate ever lies.
+
 **CHILE_VILLAGE past the start.** The player walks ahead 3.3 s and waits, in PPSSPP (`ftb1-o39-free.ppst`, hints closed with cross as
 they come, `watch_combat_ftb1.py`) and in the engine (`--do 198,0,1,- --do 2400,0,0,-`, with `SOCOM_TRACE=60 SOCOM_TRACE_NEAR=450`,
 which print the player and everybody within 450 every 60 steps). Both stop near (2140, -49, 2453).
