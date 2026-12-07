@@ -366,14 +366,14 @@ in FTB1. Whether FTB1's levels have a concealment of their own was not found.
 
 Each of the 14 run in `socom_play IMAGE LEVEL --no-hud --no-sound --do 300,0,0,- --picture`, with what the mission gives the player,
 5 s with the stick at rest, and the picture looked at (2026-12-06, after e7caf7f and 6a413dd). People are the others the engine placed.
-"Looks right" is at a glance only: none was compared with PPSSPP but CHILE_VILLAGE and MOROCCO_CONVOY.
+"Looks right" is at a glance; at the start all were compared with PPSSPP (*Both of the team begin crouched* below): CHILE_VILLAGE and MOROCCO_CONVOY by places, the other 12 by pictures.
 
 | Mission | Level | People | At 300 steps | State |
 |---|---|---|---|---|
 | P311 | MOROCCO_VILLAGE | 26 | the player on a path by houses at night, the teammate beside | looks right |
 | P312 | MOROCCO_GRAND | 25 | its opening scene: the camera over the walls, the mission's clock still at tick 1; at step 1 the player is in an alley | **as the game** in length: in PPSSPP, begun by the record swap with nothing pressed after deploying, the talk on the balcony goes on for 70 to 75 s (a picture each 5 s), then the player is in the alley; the engine's scene script moves for 10 s and then waits 63 s (WAIT 63.0), so it ends at 73 s, in the same alley, crouched (one run each). Cross ends it in both |
 | P313 | MOROCCO_CONVOY | 33 | both on a bare dune at -150 before a dark slope, the teammate 2.3 over the ground below | **as the game**: in PPSSPP the player begins at (4482.40, -150.00, 4940.01) and LONESTAR at (4492.40, -150.00, 4920.01), facing -z, as in the engine, on the same dune before the same slope (confirmed, one run; how below) |
-| P314 | MOROCCO_CASBAH | 18 | by a wall with a lamp, night | looks right |
+| P314 | MOROCCO_CASBAH | 18 | by a wall with a lamp, night | looks right. The armory's charge (`satchel01_a`, its record in ACTN and `actions`) is offered to the player 9.6 before it, facing it, and taken by the button to act (`SOCOM_TRACE`, offer 5 then 0; one run); what comes of it was not compared with the game |
 | P321 | BANG_VILLAGE | 28 | a jungle path, the teammate ahead | looks right; it was refused, as one block crosses an IF and a WHILE (*Scripts*), until 6a413dd |
 | P322 | BANG_CHEMICAL | 30 | a jungle path by a cliff, the teammate 2.7 over the ground below | looks right |
 | P323 | BANG_BUNKER | 31 | a dune by the sea, a bunker ahead | looks right; it was refused, as a motion key of 1/30 s has a cubic power over a million ([scenes.md](scenes.md)), until e7caf7f |
