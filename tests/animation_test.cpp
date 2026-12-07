@@ -301,9 +301,15 @@ void testSet() {
 	check(other.size() == 2 && other[0].clip == 0x200, "set: a style that is missing");
 	check(formats::pick(first, 0) == 0x200 && formats::pick(first, 0.24f) == 0x200 && formats::pick(first, 0.26f) == 0x201 &&
 			  formats::pick(first, 1) == 0x201 && formats::pick(only, 0.5f) == 0x123, "set: pick");
-	// Weights count against their sum.
-	const std::vector<formats::AnimationSet::Choice> heavy{{1, 3}, {2, 1}};
-	check(formats::pick(heavy, 0.7f) == 1 && formats::pick(heavy, 0.8f) == 2, "set: pick by share");
+	// The weights are not scaled to their sum: a roll past it takes the last clip, and a first weight of 0 takes a roll of 0.
+	const std::vector<formats::AnimationSet::Choice> light{{1, 0}, {2, 0.25f}, {3, 0.5f}};
+	check(formats::pick(light, 0) == 1 && formats::pick(light, 0.25f) == 2 && formats::pick(light, 0.6f) == 3 && formats::pick(light, 0.9f) == 3,
+		  "set: pick by running sum");
+	// A style not listed falls back to style 0 wherever it is, and without style 0 to the record's own clip.
+	const formats::AnimationSet::Record later{.clip = 7, .styles = {{.number = 1, .choices = {{8, 1}}}, {.number = 0, .choices = {{9, 1}}}}};
+	const formats::AnimationSet::Record without{.clip = 7, .styles = {{.number = 1, .choices = {{8, 1}}}}};
+	const auto zero = set.choices(later, 0x99), own = set.choices(without, 0x99);
+	check(zero.size() == 1 && zero[0].clip == 9 && own.size() == 1 && own[0].clip == 7, "set: fallback to style 0, then the record's clip");
 }
 
 void testSetHostile() {

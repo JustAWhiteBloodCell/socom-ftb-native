@@ -82,27 +82,23 @@ const AnimationSet::Record *AnimationSet::find(std::uint32_t kind, std::uint32_t
 }
 
 std::vector<AnimationSet::Choice> AnimationSet::choices(const Record &record, std::uint32_t style) const {
-	if (record.styles.empty()) {
-		return {{record.clip, 1}};
-	}
 	const auto number = styles.find(style);
-	const auto found = number == styles.end() ? record.styles.end() : std::ranges::find(record.styles, number->second, &Style::number);
-	return found == record.styles.end() ? record.styles.front().choices : found->choices;
+	auto found = number == styles.end() ? record.styles.end() : std::ranges::find(record.styles, number->second, &Style::number);
+	if (found == record.styles.end()) {
+		found = std::ranges::find(record.styles, 0u, &Style::number);
+	}
+	return found == record.styles.end() ? std::vector<Choice>{{record.clip, 1}} : found->choices;
 }
 
 std::uint32_t pick(std::span<const AnimationSet::Choice> choices, float roll) {
-	float all = 0;
+	float sum = 0;
 	for (const auto &choice : choices) {
-		all += choice.weight;
-	}
-	float left = roll * all;
-	for (const auto &choice : choices) {
-		left -= choice.weight;
-		if (left < 0) {
+		sum += choice.weight;
+		if (sum >= roll) {
 			return choice.clip;
 		}
 	}
-	return choices.back().clip;  // a roll of 1, or rounding
+	return choices.back().clip;
 }
 
 std::expected<AnimationSet, Error> parseAnimationSet(std::span<const std::byte> entry) {

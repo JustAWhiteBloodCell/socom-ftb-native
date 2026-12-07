@@ -37,12 +37,11 @@ struct AnimationSet {
 
 	// What a kind (its place in kinds) plays for an action (its hash), or null.
 	[[nodiscard]] const Record *find(std::uint32_t kind, std::uint32_t action) const;
-	// What a record plays in a style (its hash). In one that it does not have, its first style: that is style 0 in the
-	// game's own file. Without styles, its clip alone.
+	// What a record plays in a style (its hash): that style, else style 0, else its own clip alone.
 	[[nodiscard]] std::vector<Choice> choices(const Record &record, std::uint32_t style) const;
 };
 
-// The clip for a roll from 0 to 1, by weight. choices is not empty.
+// The first clip whose running sum of weights reaches a roll in [0, 1), else the last. choices is not empty.
 [[nodiscard]] std::uint32_t pick(std::span<const AnimationSet::Choice> choices, float roll);
 
 // Parses an ANMS entry.

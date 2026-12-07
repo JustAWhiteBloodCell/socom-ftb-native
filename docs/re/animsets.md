@@ -110,16 +110,33 @@ From 170, 16 bytes; 419 are used.
 
 The styles of a record: for each, a byte with the style's number, a byte FF (the file, as at 0D), a byte with the number of clips
 and an unused byte; then for each clip 16 bits of number, FFFF (the place, as at 06) and its weight. The weights of
-a style add up to 1 (confirmed), so they are probably chances (likely). All 36 records with styles have style 0 first, and their own
-clip is one of its clips (confirmed), so it is probably what a style that is not listed gets (likely, not watched).
+a style add up to 1 (confirmed). All 36 records with styles have style 0 first, and their own clip is one of its clips (confirmed).
+
+How FTB2 picks a clip each time an action starts one (`formats::AnimationSet::choices` and `formats::pick`):
+
+| Finding | Confidence |
+|---|---|
+| It takes the character's style among the record's, by number, in order. It draws r from its random stream: seed = seed × 214013 + 2531011 (32 bits), r = ((seed >> 16) & 7FFF) × 3.05213e-5, so 0 ≤ r < 1. It takes the first clip whose running sum of weights is at least r, and the last clip if none is | confirmed: the reader, from the code; at a breakpoint 81 of 81 predicted picks were the game's, with styles of up to 8 clips and a style that is not listed |
+| A style that is not listed gets style 0, and a record without style 0 or without styles its own clip at 04 | likely: from the code |
+| It draws anew at every start of a clip and keeps nothing. Which events start one was not read | likely: from the code |
+| The seed is one the whole game shares (AI, effects and more, about 260 places), so its picks follow the order of every draw in a frame. A stream of the engine's own gives the same odds, not the same picks | likely: from the code |
+| Bit 7 of 0C is masked off by every reader of it | likely: from the code; what it means is unknown |
+
+The engine has the pick and the fallbacks, but no character plays by style yet: each plays its record's own clip (open-items O16).
+FTB1 was not looked at.
 
 ## Clip numbers
 
 A clip's number is the low 10 bits of its word at 58 (see [animations.md](animations.md)). Every clip has another number, except for one
 that is in two files (confirmed). In memory the game had filled in 565 clips, and all 565 were the clip with the number
 beside it, in both states (confirmed, live). 99 were not filled in; 26 of those have a number that no clip has.
-Of the 375 numbers used, 351 are of clips on the disc, and 16 clips are used by no record. What picks the file when two have
-a number, and when the rest are filled in, is not known.
+Of the 375 numbers used, 351 are of clips on the disc, and 16 clips are used by no record.
+
+When a file of clips is bound, the game goes through its clips in order and writes the file's slot and the clip's place into every
+record and style clip with that number (the bytes at 0D and 06, and those of a style). So the file bound last wins; a full binding
+goes through slots 0 to 7, so the higher slot wins; and in one file the later clip. Unbinding a file clears what points at it, and
+playing a clip searches nothing (likely: the reader, from the code, not run). The engine takes the first clip with a number
+(`assets::Library::clipOf`); which file is in which slot was not watched, so the one number in two files may differ (open-items O16).
 
 Found by stopping at the write to one record's place while the game started.
 
