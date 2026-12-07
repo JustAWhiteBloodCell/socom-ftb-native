@@ -720,6 +720,15 @@ void testGround() {
 		const float gone = std::abs(state.player.position[2] - z);
 		check(close(state.player.position[0], 50 - 6.3f, 0.05f) && (along ? gone > 8 : gone == 0), "along a wall at " + std::to_string(degrees) + " degrees: " + std::to_string(gone));
 	}
+	{
+		Rules firstGame = kRules;
+		firstGame.wall = 6.2f;
+		state = start(high, {0, 0, 0}, kAlongX);
+		for (int i = 0; i < 120; ++i) {
+			step(high, firstGame, state, kForward);
+		}
+		check(close(state.player.position[0], 50 - 6.2f, 0.02f), "a wall stops at the game's distance: " + std::to_string(state.player.position[0]));
+	}
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};
 	room.push_back({{{-kBig, 0, 30}, {-kBig, 40, 30}, {kBig, 40, 30}, {kBig, 0, 30}}, kPlain});

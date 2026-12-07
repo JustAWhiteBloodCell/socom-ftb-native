@@ -287,8 +287,7 @@ std::optional<float> Ground::water(float x, float z, float lowest) const {
 	return best;
 }
 
-std::array<float, 2> Ground::clear(const Vector &feet) const {
-	constexpr float radius = rules::kWall;
+std::array<float, 2> Ground::clear(const Vector &feet, float radius) const {
 	std::array<float, 2> move{};
 	float most = 1e-4f;  // Of the triangles, the one that asks for the farthest move.
 	near(feet[0] - radius, feet[2] - radius, feet[0] + radius, feet[2] + radius, [&](const Triangle &triangle) {

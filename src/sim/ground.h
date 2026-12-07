@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "formats/collision.h"
+#include "sim/rules.h"
 
 namespace socom::sim {
 
@@ -59,7 +60,7 @@ public:
 	[[nodiscard]] std::optional<float> water(float x, float z, float lowest) const;
 
 	// How far to move a body along x and z so that it is clear of walls. Two of them may take several calls.
-	[[nodiscard]] std::array<float, 2> clear(const Vector &feet) const;
+	[[nodiscard]] std::array<float, 2> clear(const Vector &feet, float radius = rules::kWall) const;
 
 	// The part of the way from one point to another, 0 to 1, that nothing is in that stops a shot.
 	[[nodiscard]] float open(const Vector &from, const Vector &to) const;

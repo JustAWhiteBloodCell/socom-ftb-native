@@ -61,6 +61,7 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.waking = {true, false};
 	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
 	rules.loadout = 2;             // the SEALs begin with twice their weapons' magazines (missions-ftb1.md, Magazines)
+	rules.wall = 6.2f;             // the player stops 6.2 from a wall (gameplay-collision.md, Along a wall)
 	// Most of who is asleep stands (open-items O52).
 	rules.asleepCrouch = false;
 	// Its guards standing still play 66, of action 43b9fe3c; its civilians 306 as Fireteam Bravo 2's (open-items O52).

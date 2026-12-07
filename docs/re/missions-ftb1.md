@@ -103,7 +103,7 @@ wait on regions.
 
 **Walking to the village.** From `qa-ftb1-o39-free.ppst` (the player at 1985, -70.5, 2435, the engine's start too) the stick held
 ahead takes both east up the valley the same way: at 1 s 2039 and 2040 along x, at 4 s (2168, -45, 2461) in both. At 6 s both meet a rock face
-nearly head on and stop dead, the game's at (2221.9, -35.8, 2487.5) and the engine's at (2221.8, -35.7, 2487.7), as what a wall
+nearly head on and stop dead, the game's at (2221.9, -35.8, 2487.5) and the engine's at (2221.9, -35.7, 2487.6), as what a wall
 leaves of a step is not gone under 0.1 ([gameplay-collision.md](gameplay-collision.md), *Along a wall*;
 `tools/harness/watch_ftb1_rock_face.py`). Turned about by hand in the game and walked west, its player stopped at (2132, -51, 2496),
 6.2 from an upright face of material 2 at x 2125.8; the engine was not walked that way.

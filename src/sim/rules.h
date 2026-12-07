@@ -321,6 +321,8 @@ struct Rules {
 	// How many times its record's magazines each of the player's two weapons begins with, the loaded one among them: Fireteam
 	// Bravo 1 gives its SEALs twice as many (missions-ftb1.md, Magazines).
 	std::uint8_t loadout;
+	// How far the player is kept from a wall: Fireteam Bravo 1's stops 6.2 from one (gameplay-collision.md, "Along a wall").
+	float wall;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -329,7 +331,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout, kWall};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

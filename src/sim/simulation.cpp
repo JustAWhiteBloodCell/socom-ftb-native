@@ -116,14 +116,14 @@ float wading(const Rules &r, const Ground &ground, const Vector &feet) {
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
 
 // Moves along x and z by a short way, not into walls.
-void moveAside(const Ground &ground, Player &player, const Flat &way) {
+void moveAside(const Ground &ground, Player &player, const Flat &way, float wall) {
 	const Vector before = player.position;
 	player.position[0] += way[0];
 	player.position[2] += way[1];
 	constexpr int kTries = 4;
 	bool met = false;
 	for (int i = 0; i < kTries; ++i) {
-		const auto move = ground.clear(player.position);
+		const auto move = ground.clear(player.position, wall);
 		if (move == Flat{}) {
 			break;
 		}
@@ -139,7 +139,7 @@ void moveAside(const Ground &ground, Player &player, const Flat &way) {
 	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
 	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
 	constexpr float kIn = 0.1f;
-	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(player.position)) > kIn) && length(ground.clear(before)) <= kIn) {
+	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(player.position, wall)) > kIn) && length(ground.clear(before, wall)) <= kIn) {
 		player.position = before;
 	}
 }
@@ -147,10 +147,10 @@ void moveAside(const Ground &ground, Player &player, const Flat &way) {
 // On the ground: along x and z, then up or down to what is there.
 // A step is rolled up: the sphere rests on its edge, its feet in the air beside it, as the game has it. But only an edge lower than
 // the middle of the sphere is rolled onto: a step of 5 is walked up, one of 6 is not (docs/re/gameplay-collision.md).
-void walk(const Ground &ground, Player &player, const Flat &way) {
+void walk(const Ground &ground, Player &player, const Flat &way, float wall) {
 	const float before = player.position[1];
 	const Vector from = player.position;
-	moveAside(ground, player, way);
+	moveAside(ground, player, way, wall);
 	const auto support = ground.support(player.position[0], player.position[2], before + rules::kClimb);
 	if (support && support->feet + rules::kBody * (1 - support->normal[1]) >= before + rules::kBody) {
 		player.position = from;
@@ -175,8 +175,8 @@ Flat slideDown(Player &player, const Vector &n, const Flat &way) {
 	return {way[0] + on.down[0] * change, way[1] + on.down[1] * change};
 }
 
-void fallDown(const Ground &ground, Player &player, const Flat &way) {
-	moveAside(ground, player, way);
+void fallDown(const Ground &ground, Player &player, const Flat &way, float wall) {
+	moveAside(ground, player, way, wall);
 	player.slide = 0;
 	const float from = player.position[1];
 	// Over nothing it would go on for ever.
@@ -443,7 +443,7 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 	aim = {aim[0] * slower, aim[1] * slower};
 	if (!player.grounded) {
 		const Flat world = toWorld(player.velocity, player.yaw);
-		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep});
+		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep}, r.wall);
 		return;
 	}
 	const auto on = ground.support(player.position[0], player.position[2], player.position[1] + 0.01f);
@@ -475,7 +475,7 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 		}
 	}
 	// A step is never longer than the body, so nothing is passed through: rules::fits says that of every game's rules.
-	walk(ground, player, way);
+	walk(ground, player, way, r.wall);
 }
 
 }  // namespace socom::sim
