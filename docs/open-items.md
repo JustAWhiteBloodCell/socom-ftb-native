@@ -142,12 +142,6 @@
   its missions. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
   guesses or one-off, and the names over the teammates are not drawn. The weapon box shows HUD.mb's own rifle, not that of what
   is in the hands; and its magazine count is the rest besides the loaded one, where the game's is all of them (O58).
-- **O55** Where some of FTB1's people stand at the start is not the game's height. In CHILE_RAIL (`.harness/states/ftb1-rail.ppst`)
-  each of the engine's 41 people was looked for in the game's memory by place: 31 have the engine's height there (8 or 9 copies) and a
-  second about 0.9 higher (2), and 10 have only a height 0.8 to 1 above the engine's (10 copies); `repairbay1`, among barrels by the
-  tank wagon at (2661.56, 2086.93), is at 3.22 in the game and 0.00 in the engine, where the fuzz watch finds them 5 into a wall
-  (seeds 1 to 3). The game has them at the same x and z, so likely among the barrels too. Not known: what the higher copies are, and
-  what holds `repairbay1` up at 3.22 (one state, scripts not kept).
 - **O56** A script that never runs in FTB1's CHILE_VILLAGE (for `script-runner`, after O50). Seven `NAME_start` scripts (n_patrol1, n_patrol2,
   cent_house, generator1 to 4) begin by waiting until the variable 4e3791c4 is 1, and then give their GOTO. Only script 27c5f287 sets it to 1
   (its 14th command), and in `disc_story` CHILE_VILLAGE 20 it has not begun, so the variable stays 0 and those seven never move (2026-12-07,
