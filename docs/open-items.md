@@ -132,3 +132,13 @@
   moved 0.4 killed by the head, 0 by the torso, and 8.8 by a leg, all of it within 0.5 s (one-off, one death each, script not kept). So
   not a fault, likely. Not compared: which fall the game's teammate plays when killed and how far it goes; the engine's went on for 3 s,
   the game's leg fall for 0.5 s, so whether it was the same fall, or a longer one, is not known.
+- **O52** Who crouches asleep, and what an idle guard plays ([re/animsets.md](re/animsets.md), *Kinds of character*). In PPSSPP
+  (2026-12-06, `ftb1-play.ppst`, CHILE_VILLAGE, 20 s, one run) most of FTB1's asleep people stand: twelve guards far off by 66 and the
+  civilians by 306; five crouch by 7 (n_patrol1, n_patrol2, cent_house, generator3, generator4). Their MSNv records differ in
+  nothing found; their `NAME_start` scripts do: each of the five gives itself a GOTO (84, flags 5, one cell), which waits while they
+  sleep, where the twelve's wait on FALSE and give no order. So "asleep with an order waiting crouches" is likely, and in FTB2
+  all 120 asleep at four mission starts crouched (whether each had an order was not looked at). Until that is wired (O50's
+  script work), the engine's rule is ours and per game (`sim::Rules::asleepCrouch`): FTB2's asleep crouch, FTB1's stand, so in
+  CHILE_VILLAGE the five stand where the game has them crouch. Also not known: what an idle guard plays. FTB1's awake guards stood
+  by 66, GUARD's clip of action 43b9fe3c, where the engine plays 1, its clip of 64b918b6; in FTB2 (VILLAGE_SP1, one run) one idle
+  guard played 1 and another 67 (43b9fe3c) before walking off, so which of the two the game picks is not settled.

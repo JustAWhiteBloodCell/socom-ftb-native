@@ -335,7 +335,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	state.called.drops = options.drops;
 	const sim::State beginning = state;
 	sim::Skipped skipped;
-	apps::Crowd crowd(library, *levelFile);
+	apps::Crowd crowd(library, *levelFile, rules->asleepCrouch);
 	const auto gather = [&] {
 		for (const std::string &what : crowd.gather(state.people)) {
 			std::fprintf(stderr, "%s\n", what.c_str());

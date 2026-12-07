@@ -44,6 +44,7 @@ int main() {
 	check(olderRules && rules && olderRules->waking == sim::rules::Waking{700, false} && rules->waking == sim::rules::kWaking,
 		  "who is awake: all within 700 at the start in the first game, by points in the second");
 	check(olderRules && rules && olderRules->restrainedState == 0x17 && rules->restrainedState == sim::rules::kRestrainedState, "INSTATE's restrained state: 17 in the first game, 16 in the second");
+	check(olderRules && rules && !olderRules->asleepCrouch && rules->asleepCrouch, "who is asleep stands in the first game, crouches in the second");
 	check(olderRules && olderRules->theirArmour == sim::rules::Armour{1, 0.5f, 1, 0.25f} && olderRules->playerArmour == sim::rules::Armour{1, 1, 0.65f, 0.25f},
 		  "Fireteam Bravo 1's armour: an enemy's stops half of itself, the player's all, and the player takes 0.65 of the rest");
 	check(olderRules && sim::rules::fits(*olderRules) && olderRules->speeds == rules->speeds && olderRules->stanceChange == rules->stanceChange,

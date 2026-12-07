@@ -15,9 +15,10 @@ namespace socom::apps {
 enum class Pose { Standing, Lying, Restrained, Surrendered, Crouching, Running, Walking, FightAhead, FightBack, FightRight, FightLeft, Dying, Flinching, Acting };
 // The clip that another goes on from, as they come one after the other, or None.
 [[nodiscard]] sim::Clip clipBefore(sim::Clip clip);
-// How someone is shown. Who has not been awake yet crouches, as everyone asleep at a mission's start does in the game
-// (docs/re/animsets.md, *Kinds of character*); once awake (sim::Person::woke) they stand, and keep standing if they sleep again.
-[[nodiscard]] Pose poseShown(const sim::Person &person, bool fall);
+// How someone is shown. Where the game's rules say so (sim::Rules::asleepCrouch), who has not been awake yet crouches, as everyone
+// asleep at a mission's start does in Fireteam Bravo 2 (docs/re/animsets.md, *Kinds of character*); once awake (sim::Person::woke)
+// they stand, and keep standing if they sleep again.
+[[nodiscard]] Pose poseShown(const sim::Person &person, bool fall, bool asleepCrouch);
 // Of one who goes, by where that is from where they look.
 [[nodiscard]] Pose poseOfGoing(const sim::Person &person);
 struct PoseChange {
@@ -37,7 +38,7 @@ struct PoseChange {
 // Shows the other people of a mission, standing. Nothing in the simulation depends on it.
 class Crowd {
 public:
-	Crowd(assets::Library &library, std::string level);
+	Crowd(assets::Library &library, std::string level, bool asleepCrouch);
 
 	// Makes sure that these can be shown. Says what could not be loaded, once for each type.
 	[[nodiscard]] std::vector<std::string> gather(std::span<const sim::Person> people);
@@ -69,6 +70,7 @@ private:
 	[[nodiscard]] const Character *shownAs(std::uint32_t type, Pose pose) const;
 	std::vector<PoseChange> changes_;  // of each of the people
 	bool fall_ = false;  // whether the disc has how people fall
+	bool asleepCrouch_;  // of the game's rules
 };
 
 }  // namespace socom::apps

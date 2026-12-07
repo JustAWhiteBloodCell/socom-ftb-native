@@ -61,8 +61,12 @@ near, and why is not known (likely for the clip played backwards, one-off for 31
 some kept 315 and 316, and some enemies 7, standing with the weapon up: who has been awake keeps what they last played (likely,
 two states of VILLAGE_SP1).
 
+FTB1 differs: in CHILE_VILLAGE most of those asleep stood (by 66, civilians 306) and five crouched by 7; which ones is likely by
+whether their start script gives them an order that waits while they sleep (open-items O52, one run).
+
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
-once awake as the simulation has them (`apps::poseShown`). Whether they have been is kept in the saved state (`sim::Person::woke`, set by
+once awake as the simulation has them (`apps::poseShown`). That is FTB2's; FTB1's rules (`sim::Rules::asleepCrouch`) have them stand
+until O52 is wired. Whether they have been is kept in the saved state (`sim::Person::woke`, set by
 `sim::noteAwake` after each step), so a save loaded mid-mission shows them as before. Between standing and crouching the crowd plays the kind's clip of getting down (`sim::Clip::FromStanding`), backwards getting up
 (`apps::PoseChange::intoStance`); a disc without it blends in 0.65 s. In VILLAGE_SP1 a civilian beside the player rose so in about
 0.5 s and then stood (`socom_play --picture`, one-off).
