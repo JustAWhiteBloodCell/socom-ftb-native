@@ -169,6 +169,7 @@ struct Mind {
 	std::uint32_t bidBy = 0;        // which run of a script that was
 	bool held = false;              // by SIGNAL 2 until SIGNAL 3: they do nothing of their own, but what they are ordered to
 	bool operator==(const Mind &) const = default;
+	float aside = 0;     // the side they go along a wall met head on, -1 or 1, until nothing pushes them; or 0
 };
 
 // Bits of whose side someone is on. Those that stand for neither have both.

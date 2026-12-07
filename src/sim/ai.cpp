@@ -347,15 +347,30 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	const auto push = ground.clear(to), now = ground.clear(person.position);
 	const float pushed = std::hypot(push[0], push[1]);
 	const float before = std::hypot(now[0], now[1]);
+	if (pushed <= rules::kBeside / 2) {
+		mind.aside = 0;
+	}
 	if (pushed > rules::kBeside / 2 && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
 		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
-		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"); met nearly head on, they stop.
-		// Round a corner the push may grow by a quarter of the step past 4, no nearer than 2 to the wall (ours).
+		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"). Met nearly head on, as a post the
+		// grid's cells are wider than, they go along it by half a step to the side it pushes less on, the left where both are alike
+		// (ours), as WATER_RIG_SP's teammate did not at -112.7 183 69. Round a corner the push may grow by a quarter of the step past 4,
+		// no nearer than 2 to the wall (ours).
 		const float out[2] = {push[0] / pushed, push[1] / pushed};
 		const float way[2] = {to[0] - person.position[0], to[2] - person.position[2]};
 		const float in = std::min(way[0] * out[0] + way[1] * out[1], 0.0f);
-		const float along[2] = {way[0] - in * out[0], way[1] - in * out[1]};
+		std::array<float, 2> along{way[0] - in * out[0], way[1] - in * out[1]};
+		// Once they have gone to one side, they keep to it while the wall pushes them, not back to where the way meets it again.
+		const float kept = along[0] * -out[1] + along[1] * out[0];
+		if (std::hypot(along[0], along[1]) < far / 4 || (mind.aside != 0 && kept * mind.aside < 0)) {
+			const auto pushes = [&](float side) {
+				const auto there = ground.clear({person.position[0] - out[1] * side * far, person.position[1], person.position[2] + out[0] * side * far});
+				return std::hypot(there[0], there[1]);
+			};
+			mind.aside = mind.aside != 0 ? mind.aside : pushes(-1) < pushes(1) ? -1.0f : 1.0f;
+			along = {-out[1] * mind.aside * far / 2, out[0] * mind.aside * far / 2};
+		}
 		Vector slid{person.position[0] + along[0], person.position[1], person.position[2] + along[1]};
 		auto still = ground.clear(slid);
 		if (const float deep = std::hypot(still[0], still[1]); deep > rules::kBeside / 2) {

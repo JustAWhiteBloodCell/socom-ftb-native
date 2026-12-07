@@ -966,6 +966,34 @@ void testLeaning() {
 	}
 }
 
+// A post 2 thick, 10 wide and 28 high right on the way, as on WATER_RIG_SP at -112.7 183 72 where the fuzz (seeds 1 and 3) left the teammate
+// for good, walked at head on: they go round it, as the game's teammate goes round the end of a slab (re/gameplay-ai.md, "On edges,
+// steps and walls"), not stop.
+void testPost() {
+	std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const std::array<Vector, 4> top{{{-5, 28, 9}, {-5, 28, 11}, {5, 28, 11}, {5, 28, 9}}};
+	faces.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		faces.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+		faces.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+	}
+	const Ground post(faces);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	State state = scene(post, {someone(0, -20, 0)});
+	state.player.position = {400, 1, -400};
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{0, -20}, {0, 60}}}}};
+	state.people[0].mind.route = 0;
+	state.people[0].mind.point = 1;
+	float farthest = -100;
+	for (int i = 0; i < 60 * 10; ++i) {
+		think(post, all, arsenal, state, routes);
+		farthest = std::max(farthest, state.people[0].position[2]);
+	}
+	check(farthest > 40, "round a post on the way, met head on: as far as " + std::to_string(farthest));
+}
+
 void testBoxSide() {
 	std::vector<formats::CollisionPolygon> box{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
 	const std::array<Vector, 4> top{{{0, 6, 0}, {0, 6, 20}, {40, 6, 20}, {40, 6, 0}}};
@@ -1622,6 +1650,7 @@ int main() {
 	testRise();
 	testBoxSide();
 	testLeaning();
+	testPost();
 	testBlows();
 	testMate();
 	testFriends();
