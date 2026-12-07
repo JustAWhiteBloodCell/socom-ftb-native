@@ -148,3 +148,7 @@
   tank wagon at (2661.56, 2086.93), is at 3.22 in the game and 0.00 in the engine, where the fuzz watch finds them 5 into a wall
   (seeds 1 to 3). The game has them at the same x and z, so likely among the barrels too. Not known: what the higher copies are, and
   what holds `repairbay1` up at 3.22 (one state, scripts not kept).
+- **O56** A script that never runs in FTB1's CHILE_VILLAGE (for `script-runner`, after O50). Seven `NAME_start` scripts (n_patrol1, n_patrol2,
+  cent_house, generator1 to 4) begin by waiting until the variable 4e3791c4 is 1, and then give their GOTO. Only script 27c5f287 sets it to 1
+  (its 14th command), and in `disc_story` CHILE_VILLAGE 20 it has not begun, so the variable stays 0 and those seven never move (2026-12-07,
+  one run, scripts read locally). What starts 27c5f287 in the game is not known; the reader was asked. Bears on O52: five of the seven crouch asleep.
