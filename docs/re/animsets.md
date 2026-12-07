@@ -122,8 +122,12 @@ How FTB2 picks a clip each time an action starts one (`formats::AnimationSet::ch
 | The seed is one the whole game shares (AI, effects and more, about 260 places), so its picks follow the order of every draw in a frame. A stream of the engine's own gives the same odds, not the same picks | likely: from the code |
 | Bit 7 of 0C is masked off by every reader of it | likely: from the code; what it means is unknown |
 
+FTB1 picks the same way, and only its draw differs: its C library's generator, state = state × 1103515245 + 12345 (32 bits),
+r = (state & 7FFFFFFF) / 2^31, from a state the whole game shares (confirmed: the reader, from the code; at a breakpoint in
+CHILE_VILLAGE 40 of 40 predicted picks were the game's, styles 0 and 2 of a record with 11 and records of two clips). Its
+fallbacks and binding of files are the same code as FTB2's (likely: from the code).
+
 The engine has the pick and the fallbacks, but no character plays by style yet: each plays its record's own clip (open-items O16).
-FTB1 was not looked at.
 
 ## Clip numbers
 
