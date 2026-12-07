@@ -158,11 +158,14 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 	}
 	from_ = state.player.position;
 	marks_.clear();
-	// The places with a mark that no script has hidden, as FTB2's (docs/re/ui-hud.md, Marks).
+	// The game lists the first 15 marked places, 2 m above each (ui-hud-ftb1.md, "Which marks").
+	constexpr std::size_t kMostMarks = 15;
+	std::size_t listed = 0;
 	for (const formats::Regions::Place &place : story != nullptr ? story->regions.places : std::vector<formats::Regions::Place>{}) {
-		if (place.marked && !std::ranges::contains(state.hidden, formats::nameHash(place.name))) {
-			marks_.emplace_back(place.name, place.position);
+		if (!place.marked || listed++ >= kMostMarks || std::ranges::contains(state.hidden, formats::nameHash(place.name))) {
+			continue;
 		}
+		marks_.emplace_back(place.name, sim::Vector{place.position[0], place.position[1] + hud::kFtb1MarkAbove, place.position[2]});
 	}
 	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};
 	facts_.mate.reset();
@@ -204,14 +207,18 @@ std::expected<void, render::Error> Ftb1HudView::prepare(render::Renderer &render
 }
 
 void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
-	// The marks where the picture has them, those in front.
 	facts_.marks.clear();
-	for (const auto &[name, place] : marks_) {
+	std::vector<std::array<float, 3>> places;
+	for (const auto &mark : marks_) {
+		places.push_back(mark.second);
+	}
+	for (const hud::Ftb1Slot &slot : hud::ftb1Slots(places, from_, facts_.yaw)) {
+		const auto &[name, place] = marks_[slot.mark];
 		const auto of = [&](std::size_t row) { return seen_[row] * place[0] + seen_[4 + row] * place[1] + seen_[8 + row] * place[2] + seen_[12 + row]; };
 		const float w = of(3);
 		if (w > 0) {
 			const float away = std::hypot(place[0] - from_[0], place[1] - from_[1], place[2] - from_[2]);
-			facts_.marks.push_back({name, away, {kWide / 2 * (1 + of(0) / w), kHigh / 2 * (1 + of(1) / w)}});
+			facts_.marks.push_back({name, away, {kWide / 2 * (1 + of(0) / w), kHigh / 2 * (1 + of(1) / w)}, slot.shown});
 		}
 	}
 	const hud::Ftb1Shown shown = hud::ftb1Playing(facts_);

@@ -31,6 +31,7 @@ struct Ftb1Facts {
 		std::string name;
 		float away = 0;
 		std::array<float, 2> at{};
+		float shown = 1;  // how far it has faded in, 0 to 1
 		bool operator==(const Mark &) const = default;
 	};
 	std::vector<Mark> marks;
@@ -72,5 +73,15 @@ struct Ftb1Shown {
 // (docs/re/missions-ftb1.md, Magazines). rounds: in the loaded one; spare: the rest's rounds, which the engine keeps as one pool;
 // takes: what a magazine takes.
 [[nodiscard]] int ftb1Magazines(int rounds, int spare, int takes);
+
+// The two nearest marks take the HUD's two slots; one out of view or too near leaves its slot empty (ui-hud-ftb1.md, "Which marks").
+// facing: the camera's yaw, taken to be the player's.
+struct Ftb1Slot {
+	std::size_t mark = 0;
+	float shown = 1;
+	bool operator==(const Ftb1Slot &) const = default;
+};
+[[nodiscard]] std::vector<Ftb1Slot> ftb1Slots(const std::vector<std::array<float, 3>> &marks, const std::array<float, 3> &from, float facing);
+inline constexpr float kFtb1MarkAbove = 20;
 
 }  // namespace socom::hud

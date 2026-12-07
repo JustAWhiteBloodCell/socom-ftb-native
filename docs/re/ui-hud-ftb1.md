@@ -92,7 +92,7 @@ nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's
 | The compass's plate turns by π less the player's yaw, as FTB2's dial | confirmed: `.harness/hud1/compass.py` set four yaws in PPSSPP and read the plate's turn from the draws, each within 0.2° |
 | The teammate's sign on the dial is `objective_1` in `objective_bravo.tif`, white, placed as FTB2's blip: distance clamped to 30..300, times 23/300, at the yaw less the bearing | confirmed: same probe, the sign's place against the teammate's at each yaw |
 | The other `objective_1` on the dial (a star, at a bearing of 72.6° at CHILE_VILLAGE's start) is not drawn | its target is not known; by bearing, near the mark DELTA (guess) |
-| A waypoint is each place of the mission marked and not hidden, as in FTB2: `indicator1` at its point on the screen, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15 | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both). Which places differs: at CHILE_VILLAGE's start the game marked DELTA and CHARLIE, the engine ECHO and FOXTROT too (O54). The game chooses them otherwise: see *Which marks* below |
+| A waypoint is drawn in a slot as *Which marks* says: `indicator1` at the mark's point on the screen, 2 m above its place, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15; the chevron and its words fade in together from 15 to 20 m | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both); that the words fade with the chevron is a guess, and the chevron's size, which the game caps at 0.75 near, is not done |
 | The map, pause menu, team menu, weapon selection, messages and update box are not drawn | not built yet (O54) |
 
 ## Which marks
@@ -107,8 +107,16 @@ by writing every copy of their place, the hints closed by cross, then the chevro
 | Put 30 m from FOXTROT, after hints, the current objective reads "Disable generator" and FOXTROT alone has a chevron | the probe and its picture | one-off |
 | No script of the mission names a mark, by its text or by the CRC-32 of its name, as FTB2's HUD_NAVPOINT does | the mission's files searched | static |
 
-So the marks shown likely follow the mission's progress, by the objective or a trigger, and not FTB2's rule; how is asked of the
-reader (O54).
+The reader's account of the program (2026-12-07, *ftb1-hud-navpoints*), which fits every probe above:
+
+| Claim | Evidence | Confidence |
+|---|---|---|
+| At a mission's start the game lists each place with the mark bit, up to 15, 20 units (2 m) above it and switched on | the reader; the list found in memory at 08D58A3C, records of 2C: kind, the switch at +4, the place at +8, the name at +14 | likely; the list confirmed |
+| Each frame the marks switched on within 10000 units are sorted nearest first, and the two nearest take the HUD's two slots | the reader; the probe: with CHARLIE switched off in memory at the start, DELTA and FOXTROT were drawn | confirmed for two slots and the nearest (one run) |
+| A slot stays empty, and the third does not take it, when its mark is out of the camera's view across (its bearing's cosine from the facing under 0.69, about 46°) or under 15 m away; from 15 to 20 m it fades in | the reader; the probe at 600 and 300 from FOXTROT, where CHARLIE was among the two nearest but behind and FOXTROT was drawn alone | likely |
+| Command A0 (FTB2's A9, HUD_NAVPOINT) switches a mark off (1) or on (0) by name | the reader: the table of commands in memory | likely; FTB1's commands are mapped so (missions-ftb1.md) |
+
+In the engine `hud::ftb1Slots` chooses so, with the player's yaw for the camera's facing (a guess: the camera looks where the player does).
 
 ## Not known
 

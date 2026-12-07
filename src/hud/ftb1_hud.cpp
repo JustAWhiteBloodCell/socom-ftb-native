@@ -54,6 +54,31 @@ int ftb1Magazines(int rounds, int spare, int takes) {
 	return (spare + takes - 1) / takes + (rounds > 0 ? 1 : 0);
 }
 
+std::vector<Ftb1Slot> ftb1Slots(const std::vector<std::array<float, 3>> &marks, const std::array<float, 3> &from, float facing) {
+	constexpr std::size_t kSlots = 2;
+	constexpr float kReach = 10000, kInView = 0.69f, kNearest = 150, kWhole = 200;
+	std::vector<std::pair<float, std::size_t>> near;
+	for (std::size_t i = 0; i < marks.size(); ++i) {
+		const float away = std::hypot(marks[i][0] - from[0], marks[i][1] - from[1], marks[i][2] - from[2]);
+		if (away <= kReach) {
+			near.emplace_back(away, i);
+		}
+	}
+	// Ties go by list order, so the choice does not depend on the sort.
+	std::ranges::sort(near);
+	std::vector<Ftb1Slot> out;
+	for (std::size_t slot = 0; slot < std::min(kSlots, near.size()); ++slot) {
+		const auto [away, i] = near[slot];
+		const float dx = marks[i][0] - from[0], dz = marks[i][2] - from[2], across = std::hypot(dx, dz);
+		const float ahead = across > 0 ? (dx * std::sin(facing) + dz * std::cos(facing)) / across : 1;
+		if (ahead < kInView || away < kNearest) {
+			continue;
+		}
+		out.push_back({i, std::min(1.0f, (away - kNearest) / (kWhole - kNearest))});
+	}
+	return out;
+}
+
 Ftb1Shown ftb1Playing(const Ftb1Facts &facts) {
 	Ftb1Shown out;
 	// Drawn in every state the game was seen in, first.
@@ -84,10 +109,14 @@ Ftb1Shown ftb1Playing(const Ftb1Facts &facts) {
 		out.pieces.push_back({{compass, kDial, nameHash("objective_1")}, 1, kWhite, dialPlace(*facts.toMate, facts.yaw), 0, std::nullopt, nameHash("objective_bravo.tif")});
 	}
 	for (const Ftb1Facts::Mark &mark : facts.marks) {
-		out.pieces.push_back({{kChevron}, 1, kChevronColor, {}, 0, mark.at, 0});
+		const auto faded = [&](std::array<std::uint8_t, 4> color) {
+			color[3] = static_cast<std::uint8_t>(std::lround(color[3] * std::clamp(mark.shown, 0.0f, 1.0f)));
+			return color;
+		};
+		out.pieces.push_back({{kChevron}, 1, faded(kChevronColor), {}, 0, mark.at, 0});
 		const long metres = std::lround(mark.away / kUnitsAMetre);
-		out.lines.push_back({{}, std::to_string(metres) + " m", kMarkWords, std::array{mark.at[0], mark.at[1] - kDistanceAbove}, true});
-		out.lines.push_back({{}, mark.name, kMarkWords, std::array{mark.at[0], mark.at[1] + kNameBelow}, true});
+		out.lines.push_back({{}, std::to_string(metres) + " m", faded(kMarkWords), std::array{mark.at[0], mark.at[1] - kDistanceAbove}, true});
+		out.lines.push_back({{}, mark.name, faded(kMarkWords), std::array{mark.at[0], mark.at[1] + kNameBelow}, true});
 	}
 	return out;
 }

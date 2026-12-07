@@ -115,7 +115,7 @@ void testCompass() {
 // A waypoint: the chevron at its point, the distance in metres above and the name below, centred.
 void testMarks() {
 	hud::Ftb1Facts facts = playing();
-	facts.marks.push_back({"ALPHA", 1234, {200, 100}});
+	facts.marks.push_back({"ALPHA", 1234, {200, 100}, 1});
 	const hud::Ftb1Shown shown = hud::ftb1Playing(facts);
 	const auto *chevron = find(shown, {0xD165391Cu});
 	check(chevron != nullptr && chevron->at == std::array<float, 2>{200, 100}, "the chevron at the mark");
@@ -134,6 +134,25 @@ void testMagazines() {
 	check(hud::ftb1Magazines(5, 0, 0) == 0, "nothing without what a magazine takes");
 }
 
+// CHILE_VILLAGE's start, facing +x, as PPSSPP shows it (ui-hud-ftb1.md, "Which marks").
+void testSlots() {
+	const std::array<float, 3> from{1985, -70.5f, 2435};
+	const float facing = std::numbers::pi_v<float> / 2;
+	const std::vector<std::array<float, 3>> village{{2675, 40, 2545}, {3305, 40, 3015}, {3525, 40, 1345}, {3085, 40, 1995}};
+	check(hud::ftb1Slots(village, from, facing) == std::vector<hud::Ftb1Slot>{{0, 1}, {3, 1}}, "CHARLIE and DELTA, the two nearest");
+	const std::vector<std::array<float, 3>> without{village[1], village[2], village[3]};
+	check(hud::ftb1Slots(without, from, facing) == std::vector<hud::Ftb1Slot>{{2, 1}, {0, 1}}, "DELTA and FOXTROT without CHARLIE");
+	check(hud::ftb1Slots(village, from, -facing).empty(), "facing away, none");
+	const auto near = hud::ftb1Slots({{from[0] + 175, from[1], from[2]}, {from[0] + 100, from[1], from[2]}}, from, facing);
+	check(near.size() == 1 && near[0].mark == 0 && std::abs(near[0].shown - 0.5f) < 1e-5f, "half faded in at 17.5 m, none at 10 m");
+	check(hud::ftb1Slots({{from[0] + 10001, from[1], from[2]}}, from, facing).empty(), "none beyond reach");
+	hud::Ftb1Facts facts = playing();
+	facts.marks.push_back({"ALPHA", 175, {200, 100}, 0.5f});
+	const hud::Ftb1Shown shown = hud::ftb1Playing(facts);
+	const auto *chevron = find(shown, {0xD165391Cu});
+	check(chevron != nullptr && (*chevron->color)[3] == 128, "the chevron at half its alpha");
+}
+
 }  // namespace
 
 int main() {
@@ -143,5 +162,6 @@ int main() {
 	testCompass();
 	testMarks();
 	testMagazines();
+	testSlots();
 	return failures == 0 ? 0 : 1;
 }
