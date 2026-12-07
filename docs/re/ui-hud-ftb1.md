@@ -92,8 +92,23 @@ nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's
 | The compass's plate turns by π less the player's yaw, as FTB2's dial | confirmed: `.harness/hud1/compass.py` set four yaws in PPSSPP and read the plate's turn from the draws, each within 0.2° |
 | The teammate's sign on the dial is `objective_1` in `objective_bravo.tif`, white, placed as FTB2's blip: distance clamped to 30..300, times 23/300, at the yaw less the bearing | confirmed: same probe, the sign's place against the teammate's at each yaw |
 | The other `objective_1` on the dial (a star, at a bearing of 72.6° at CHILE_VILLAGE's start) is not drawn | its target is not known; by bearing, near the mark DELTA (guess) |
-| A waypoint is each place of the mission marked and not hidden, as in FTB2: `indicator1` at its point on the screen, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15 | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both). Which places differs: at CHILE_VILLAGE's start the game marked DELTA and CHARLIE, the engine ECHO and FOXTROT too (O54) |
+| A waypoint is each place of the mission marked and not hidden, as in FTB2: `indicator1` at its point on the screen, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15 | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both). Which places differs: at CHILE_VILLAGE's start the game marked DELTA and CHARLIE, the engine ECHO and FOXTROT too (O54). The game chooses them otherwise: see *Which marks* below |
 | The map, pause menu, team menu, weapon selection, messages and update box are not drawn | not built yet (O54) |
+
+## Which marks
+
+What the game showed in CHILE_VILLAGE (`.harness/hud1/marks.py`, from `ftb1-play.ppst`: the player put at a distance from a mark
+by writing every copy of their place, the hints closed by cross, then the chevrons counted in the display list):
+
+| Claim | Evidence | Confidence |
+|---|---|---|
+| All four of its marked places (CHARLIE, FOXTROT, ECHO, DELTA) have the mark bit (100) in the map record, and the game keeps all four in one list in memory, alike | the map record P331 and the game's memory at the start | static and one-off |
+| Distance does not choose them: at the start CHARLIE (71 m) and DELTA (119 m) have a chevron and FOXTROT (144 m) and ECHO (189 m) none; put 100 m from FOXTROT, still CHARLIE and DELTA alone | the probe at 1442, 1400 and 1000 from FOXTROT | one-off |
+| Put 30 m from FOXTROT, after hints, the current objective reads "Disable generator" and FOXTROT alone has a chevron | the probe and its picture | one-off |
+| No script of the mission names a mark, by its text or by the CRC-32 of its name, as FTB2's HUD_NAVPOINT does | the mission's files searched | static |
+
+So the marks shown likely follow the mission's progress, by the objective or a trigger, and not FTB2's rule; how is asked of the
+reader (O54).
 
 ## Not known
 

@@ -140,7 +140,7 @@
 - **O54** Fireteam Bravo 1's HUD ([re/ui-hud-ftb1.md](re/ui-hud-ftb1.md)) draws only the playing boxes, counts, reticle, compass and
   waypoints. Its map, pause menu, team menu, weapon selection, messages and update box are not drawn, so those pages do not open
   in its missions, nor is the compass's second sign. Its marks are FTB2's (marked places that no script hid), and at CHILE_VILLAGE's
-  start that is two more than the game shows (ECHO, FOXTROT): what hides them in FTB1 is not known. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
+  start that is two more than the game shows (ECHO, FOXTROT): what hides them in FTB1 is not known: no script names a mark, distance does not decide, and after the objective became "Disable generator" FOXTROT alone showed (re/ui-hud-ftb1.md, *Which marks*; asked of the reader). The pause menu's words and the map's title and keys' help are in the program alone (EBOOT.BIN, not read), not in any file of the disc. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
   guesses or one-off, and the names over the teammates are not drawn. The weapon box shows HUD.mb's own rifle, not that of what
   is in the hands; its magazine count is made from the engine's pool of rounds (O58).
 - **O57** Whether a suppressor lessens how far a shot is heard is not known in either game: every one of FTB1's 26 kinds of
