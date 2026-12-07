@@ -623,8 +623,9 @@ private:
 			++(*skipped_)[command.number];
 			return Done::Yes;
 		}
-		auto support = ground_->support(to[0], to[1], person->position[1] + rules::kClimb);
-		support = support ? support : ground_->support(to[0], to[1], regions.maps.front().high[1]);
+		// On the face right under the cell, as everyone but the player stands, not on an edge the sphere of the body rests on (O38).
+		auto support = ground_->stand(to[0], to[1], person->position[1] + rules::kClimb);
+		support = support ? support : ground_->stand(to[0], to[1], regions.maps.front().high[1]);
 		if (support) {
 			person->position = {to[0], support->feet, to[1]};
 			mind.going = false;
@@ -773,8 +774,12 @@ private:
 			if (name != kPlayer) {
 				person->mind.turning = false;
 			}
+		} else if (name == kPlayer) {
+			state_->player.position = to;
 		} else {
-			(name == kPlayer ? state_->player.position : person->position) = to;
+			// Anyone else stands on the face right under the place, as all but the player do: MOUNTAIN's script puts the teammate 0.7
+			// under the face there (fuzz seeds 5 and 6, O38). The player's body falls onto what is below by itself.
+			person->position = ground_ == nullptr ? to : standingAt(*ground_, to);
 		}
 		return true;
 	}

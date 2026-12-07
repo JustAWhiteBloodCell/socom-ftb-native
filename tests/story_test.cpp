@@ -1054,6 +1054,15 @@ void testScenes() {
 	step(state, 40);
 	check(state.scene == sim::Scene{} && state.moving.empty() && state.scripts.threads.empty() && sim::value(state, 103) == 1, "over");
 	check(state.player.position == sim::Vector{5, 6, 7} && std::abs(state.player.yaw - (sim::rules::kHalfTurn - 0.5f)) < 1e-5f && state.people[0].position == sim::Vector{8, 9, 10}, "and everyone is where they begin");
+	{
+		// Put 0.7 under the face there, as MOUNTAIN's script puts the teammate (O38): they stand on it.
+		const sim::Ground lip(std::vector<formats::CollisionPolygon>{{{{-900, 9.7f, -900}, {-900, 9.7f, 900}, {900, 9.7f, 900}, {900, 9.7f, -900}}, 12}});
+		sim::State over = begun();
+		for (int i = 0; i < 110; ++i) {
+			sim::step(story, kRules, over, skipped, &lip);
+		}
+		check(over.people[0].position == sim::Vector{8, 9.7f, 10}, "who is put under the face there stands on it: " + std::to_string(over.people[0].position[1]));
+	}
 	sim::State skips = begun();
 	step(skips, 10);
 	sim::skipScene(story, skips);
@@ -1444,6 +1453,19 @@ void testGoTo() {
 	sim::State put = begun(go(kPut | kGo | points(1), {cell(3, 7)}));
 	step(put);
 	check(done(put) && put.people[0].position == sim::Vector{35, 0, 75}, "put there at once");
+	// Beside a desk 5 high whose edge the sphere of a body there would rest on, on the floor right under the cell, as everyone stands
+	// (Ground::stand), not 0.7 under it as MOUNTAIN's teammate was put by the fuzz (seeds 5 and 6, O38).
+	{
+		std::vector<formats::CollisionPolygon> desk = flat;
+		desk.push_back({{{-900, 5, -900}, {-900, 5, 900}, {32, 5, 900}, {32, 5, -900}}, 12});
+		desk.push_back({{{32, 5, -900}, {32, 5, 900}, {32, 0, 900}, {32, 0, -900}}, 12});
+		desk.push_back({{{32, 0, -900}, {32, 0, 900}, {32, 5, 900}, {32, 5, -900}}, 12});
+		const sim::Ground beside(desk);
+		sim::State there = begun(go(kPut | kGo | points(1), {cell(3, 7)}));
+		sim::step(story, kRules, there, skipped, &beside);
+		check(beside.support(35, 75, 6.5f)->feet > 0.5f && there.people[0].position == sim::Vector{35, 0, 75},
+			  "put beside a desk on the floor, not on its edge: " + std::to_string(there.people[0].position[1]));
+	}
 	sim::State along = begun(go(1u << 24 | 1u << 18 | kAlong | kGo, {0}, 1));
 	step(along);
 	check(done(along) && along.people[0].mind.route == 2 && along.people[0].mind.bidSpeed == 65, "along a route of a map");
