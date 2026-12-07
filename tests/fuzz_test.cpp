@@ -93,6 +93,20 @@ void testInAir() {
 	check(said.size() == 1 && said.front().find("person 1 rests on an edge 4.0 beside") != std::string::npos, "beside the desk, in the air: " + (said.empty() ? std::string("nothing") : said.front()));
 	state.tick = 720;
 	check(watch.look(state).empty(), "told once");
+	// The player rests on such an edge as the game's does, put 2 to 5 from a desk's (re/gameplay-collision.md, "Edges are stood on, in the
+	// air"): not told of; further than was seen, they are.
+	const auto player = [&](float aside) {
+		sim::State alone = sim::start(ground, {100 - aside, 5 + std::sqrt(36 - aside * aside) - 6, 0}, 0);
+		alone.player.grounded = true;
+		alone.tick = 600;
+		fuzz::Watch looks(ground, std::nullopt, 0);
+		(void)looks.look(alone);
+		alone.tick = 660;
+		return looks.look(alone);
+	};
+	check(player(4).empty() && player(5).empty(), "the player 4 or 5 beside the edge of a desk, as the game's");
+	const auto far = player(5.5f);
+	check(far.size() == 1 && far.front().find("the player rests on an edge 5.5 beside") != std::string::npos, "the player 5.5 beside it: " + (far.empty() ? std::string("nothing") : far.front()));
 	// Feet on the floor at the foot of a box 2.7 high, the sphere touching its edge 5 aside as well: on the floor.
 	const sim::Ground box(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
 																  {{{101, 2.7f, -20}, {101, 2.7f, 20}, {141, 2.7f, 20}, {141, 2.7f, -20}}, 12}});

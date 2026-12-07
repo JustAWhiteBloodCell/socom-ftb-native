@@ -199,7 +199,7 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 	if (state.tick % 60 == 0) {
 		std::map<std::uint32_t, sim::Vector> onEdge;
 		const auto inAir = [&](std::uint32_t who, const sim::Vector &feet, const std::string &name) {
-			constexpr float kLeans = 0.9f, kGap = 0.4f;
+			constexpr float kLeans = 0.9f, kGap = 0.4f, kPlayerRests = 5.05f;
 			if (inAir_.contains(who)) {
 				return;
 			}
@@ -215,11 +215,16 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			if (const auto on = ground_->stand(feet[0], feet[2], feet[1] + kGap); on && on->face && std::abs(feet[1] - on->feet) < kGap) {
 				return;
 			}
+			// The game's player rests so on the edge of a desk from 2 to 5 beside it (re/gameplay-collision.md, "Edges are stood on, in the
+			// air"); further than that was not seen.
+			const float aside = sim::rules::kBody * std::sqrt(std::max(0.0f, 1 - rest->normal[1] * rest->normal[1]));
+			if (who == sim::kNobody && aside <= kPlayerRests) {
+				return;
+			}
 			onEdge[who] = feet;
 			const auto before = onEdge_.find(who);
 			if (before != onEdge_.end() && std::hypot(feet[0] - before->second[0], feet[2] - before->second[2]) < 1) {
 				inAir_.insert(who);
-				const float aside = sim::rules::kBody * std::sqrt(std::max(0.0f, 1 - rest->normal[1] * rest->normal[1]));
 				char what[64];
 				std::snprintf(what, sizeof what, " rests on an edge %.1f beside their feet", static_cast<double>(aside));
 				say(name + what, feet);
