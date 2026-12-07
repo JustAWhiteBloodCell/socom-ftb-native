@@ -1027,6 +1027,33 @@ void addBox(std::vector<formats::CollisionPolygon> &faces, float x0, float z0, f
 	}
 }
 
+// Behind a face that looks the way they go, as from inside something whose faces look out: the push of the face once they are
+// past it is along their way, not a wall across it, and they go on out (MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806,
+// fuzz seeds 1 to 3). The game does not push from behind a face (re/gameplay-collision.md).
+void testOutOfBehind() {
+	const auto wall = [](bool flipped) {
+		std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+		const Vector a{0, 0, -200}, b{0, 0, 200}, c{0, 28, 200}, d{0, 28, -200};
+		faces.push_back(flipped ? formats::CollisionPolygon{{d, c, b, a}, 12} : formats::CollisionPolygon{{a, b, c, d}, 12});
+		return Ground(faces);
+	};
+	const Ground one = wall(false), other = wall(true);
+	// The one whose face looks west, to -x: pushes west who is just west of it.
+	const Ground &out = one.clear({-1, 3, 0})[0] < 0 ? one : other;
+	check(out.clear({-1, 3, 0})[0] < 0 && out.clear({1, 3, 0}) == std::array<float, 2>{}, "a face that looks west, and nothing behind it");
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	State state = scene(out, {someone(8, 0, -90)});
+	state.player.position = {400, 1, -400};
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{8, 0}, {-60, 0}}}}};
+	state.people[0].mind.route = 0;
+	state.people[0].mind.point = 1;
+	for (int i = 0; i < 60 * 10; ++i) {
+		think(out, all, arsenal, state, routes);
+	}
+	check(state.people[0].position[0] < -40, "out through the back of a face: as far west as " + std::to_string(state.people[0].position[0]));
+}
+
 // In the corner of a wall to the north and a box to the east, with the way south-east past the box: the side kept along the wall
 // before is not kept along the box, which goes another way, as POLAND_MINE's teammate kept it into the corner (fuzz seed 2).
 void testCorner() {
@@ -1706,6 +1733,7 @@ int main() {
 	testRise();
 	testBoxSide();
 	testCorner();
+	testOutOfBehind();
 	testLeaning();
 	testPost();
 	testBlows();

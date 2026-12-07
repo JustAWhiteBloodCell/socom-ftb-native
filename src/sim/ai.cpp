@@ -380,7 +380,11 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	if (pushed <= rules::kBeside / 2) {
 		mind.aside = 0;
 	}
-	if (pushed > rules::kBeside / 2 && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
+	// A push that grows along the way is not a wall across it but a face they come out of from behind, as from inside something
+	// whose faces look out, which pushes nothing until they are past it: the game skips the back of a face (re/gameplay-collision.md),
+	// and so they go on out of it. MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806 (ours).
+	const bool outOf = pushed > before && push[0] * (to[0] - person.position[0]) + push[1] * (to[2] - person.position[2]) > 0;
+	if (pushed > rules::kBeside / 2 && !outOf && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
 		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
 		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"). Met nearly head on, as a post the
