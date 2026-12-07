@@ -637,13 +637,13 @@ void testRunning() {
 		}
 	}
 	check(nearest >= 7.9f, "apart");
-	// Not over an edge.
+	// Over an edge and down, as the game's teammate walks off every drop tried, 5 to 40 (re/gameplay-ai.md, "On edges, steps and walls").
 	const Ground edge(std::vector<formats::CollisionPolygon>{{{{-2000, 0, 100}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, 100}}, 12}, {{{-2000, -50, -2000}, {-2000, -50, 100}, {2000, -50, 100}, {2000, -50, -2000}}, 12}});
 	state = scene(edge, {someone(0, 150, 180)});
 	state.people[0].mind.alarmed = true;
 	state.player.position = {0, 0, 0};
 	going(edge, all, state, 600);
-	check(state.people[0].position[1] > -10 && state.people[0].position[2] > 90, "not down an edge");
+	check(std::abs(state.people[0].position[1] + 50) < 0.1f && state.people[0].position[2] < 100, "down an edge of 50");
 	// The same again from a saved state.
 	state = scene(wall, {someone(0, 150, 180)});
 	state.people[0].mind.alarmed = true;
@@ -993,6 +993,39 @@ void testLeaning() {
 			farthest = std::max(farthest, state.people[0].position[0]);
 		}
 		check(most < 1 && farthest < 10.5f, "not up a riser leaning back 65 degrees, " + std::to_string(high) + " high: as high as " + std::to_string(most) + ", as far as " + std::to_string(farthest));
+	}
+}
+
+// A floor plate with nothing under its edge, so high over the ground, and a ground that drops so far: the game's teammate goes onto
+// such a plate in one go up to 11.5 high, not 11.75, and walks off every drop tried, 5 to 40 (re/gameplay-ai.md, "On edges, steps and
+// walls"), where ours stopped at an edge of 0.6 (BANG_BUNKER) and a drop of 7.8 (CHILE_VILLAGE).
+void testBareEdges() {
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{-20, 0}, {60, 0}}}}};
+	const auto walk = [&](const Ground &ground, float from) {
+		State state = scene(ground, {someone(-20, 0, 90)});
+		state.people[0].position[1] = from;
+		state.player.position = {400, 1, -400};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		for (int i = 0; i < 60 * 10; ++i) {
+			think(ground, all, arsenal, state, routes);
+		}
+		return state.people[0].position;
+	};
+	for (const float high : {0.6f, 3.0f, 9.0f, 11.0f, 14.0f}) {
+		const Ground plate(std::vector<formats::CollisionPolygon>{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12},
+																 {{{10, high, -2000}, {10, high, 2000}, {2000, high, 2000}, {2000, high, -2000}}, 12}});
+		const Vector at = walk(plate, 0);
+		const bool on = std::abs(at[1] - high) < 0.1f;
+		check(at[0] > 40 && on == (high <= 11.5f), "onto a plate with nothing under its edge, " + std::to_string(high) + " high, up to 11.5: at " + std::to_string(at[0]) + " " + std::to_string(at[1]));
+	}
+	for (const float high : {7.8f, 19.0f}) {  // the grid of the test is no higher
+		const Ground drop(std::vector<formats::CollisionPolygon>{{{{-2000, high, -2000}, {-2000, high, 2000}, {10, high, 2000}, {10, high, -2000}}, 12},
+																{{{10, 0, -2000}, {10, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}});
+		const Vector at = walk(drop, high);
+		check(at[0] > 40 && std::abs(at[1]) < 0.1f, "off a drop of " + std::to_string(high) + ": at " + std::to_string(at[0]) + " " + std::to_string(at[1]));
 	}
 }
 
@@ -1743,6 +1776,7 @@ int main() {
 	testCorner();
 	testOutOfBehind();
 	testLeaning();
+	testBareEdges();
 	testPost();
 	testBlows();
 	testMate();

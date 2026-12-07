@@ -338,6 +338,7 @@ bool isStep(const Ground &ground, const Vector &feet, const std::array<float, 2>
 namespace {
 
 constexpr float kRise = 0.4f;  // ours: what is less is not a step up, as for isStep
+constexpr float kBareEdge = 11.5f;  // how high a floor with nothing under its edge is gone onto: re/gameplay-ai.md, "On edges, steps and walls"
 
 // Goes to a place, over the grid.
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
@@ -360,12 +361,26 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	}
 	const float far = std::min(speed * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
 	Vector to{person.position[0] + far * std::sin(yaw), person.position[1], person.position[2] + far * std::cos(yaw)};
-	const auto support = ground.stand(to[0], to[2], person.position[1] + rules::kClimb);
+	auto support = ground.stand(to[0], to[2], person.position[1] + rules::kClimb);
+	// Whether nothing rises from here toward a place as far as the body reaches, below a height: no riser, upright or leaning, only the
+	// edge of a floor with nothing under it.
+	const auto bare = [&](float top, float x, float z) {
+		const float middle = (person.position[1] + top) / 2, apart = std::hypot(x - person.position[0], z - person.position[2]);
+		if (apart < 1e-3f) {
+			return false;
+		}
+		const float reach = (apart + rules::kBody) / apart;
+		return ground.open({person.position[0], middle, person.position[2]}, {person.position[0] + (x - person.position[0]) * reach, middle, person.position[2] + (z - person.position[2]) * reach}) >= 1;
+	};
+	if (const auto higher = ground.stand(to[0], to[2], person.position[1] + kBareEdge);
+		higher && higher->face && higher->feet > person.position[1] + rules::kClimb && bare(higher->feet, to[0], to[2])) {
+		support = higher;
+	}
 	// Nor up a face that holds nobody, by the edge at its top that the sphere of the body rests on: the game's teammate stays at the
 	// foot of a riser that leans back 65 degrees, 5 high as 6.45, where it goes up an upright one (re/gameplay-ai.md, "On edges,
-	// steps and walls"). Over a seam, where there is no face at all, the sphere still carries them.
-	if (!support || person.position[1] - support->feet > rules::kClimb ||
-		(!support->face && support->feet > person.position[1] + kRise && ground.under(to[0], to[2], support->feet))) {
+	// steps and walls"). Over a seam, where there is no face at all, the sphere still carries them. Down they go however far: the
+	// game's teammate walks off every drop tried, 5 to 40, and falls; here they are down at once (ours, as it falls is not known).
+	if (!support || (!support->face && support->feet > person.position[1] + kRise && ground.under(to[0], to[2], support->feet) && !bare(support->feet, to[0], to[2]))) {
 		mind.going = false;
 		return;
 	}
@@ -384,7 +399,13 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	// whose faces look out, which pushes nothing until they are past it: the game skips the back of a face (re/gameplay-collision.md),
 	// and so they go on out of it. MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806 (ours).
 	const bool outOf = pushed > before && push[0] * (to[0] - person.position[0]) + push[1] * (to[2] - person.position[2]) > 0;
-	if (pushed > rules::kBeside / 2 && !outOf && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed})) {
+	// Nor is the edge of a floor with nothing under it, up to 11.5 over the feet: they go on under it until they are onto it, as above.
+	const auto overhead = [&] {
+		const float x = person.position[0] - push[0] / pushed * rules::kBody, z = person.position[2] - push[1] / pushed * rules::kBody;
+		const auto top = ground.stand(x, z, person.position[1] + kBareEdge);
+		return top && top->face && top->feet > person.position[1] + kRise && bare(top->feet, x, z);
+	};
+	if (pushed > rules::kBeside / 2 && !outOf && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed}) && !overhead()) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
 		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
 		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"). Met nearly head on, as a post the
