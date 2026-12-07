@@ -279,6 +279,20 @@ std::uint32_t chosenWords(const Loaded &loaded, const Ftb1Scene &scene) {
 	return 0;
 }
 
+// The colour of a list button's words by its state (docs/re/ftb1.md, the main menu): highlighted if its list is the menu's and it is the
+// highlighted one, else as it is. None for words that are no list button's, or whose button has no colours.
+std::optional<std::array<float, 3>> buttonColor(const Loaded &loaded, const Ftb1Scene &scene, std::uint32_t words) {
+	for (const formats::UiMenu &menu : loaded.menus) {
+		for (std::size_t i = 0; i < menu.buttons.size(); ++i) {
+			if (menu.buttons[i].words == words) {
+				const bool highlighted = scene.menu() != nullptr && scene.menu()->node == menu.node && scene.highlighted() == i;
+				return menu.buttons[i].color(highlighted ? formats::UiButtonState::Highlighted : formats::UiButtonState::Normal);
+			}
+		}
+	}
+	return std::nullopt;
+}
+
 // What pressed buttons start (docs/re/ftb1.md, the main menu): in a menu that the program took, up and down move its highlight and cross
 // runs the highlighted button's script of cross; on the title, which takes none, cross runs that of its button. False if a script is
 // not in the program.
@@ -362,6 +376,9 @@ public:
 			}
 			if (!scene.shown(text.node)) {
 				continue;
+			}
+			if (const auto rgb = buttonColor(*loaded_, scene, text.node)) {
+				std::ranges::copy(*rgb, text.color.begin());
 			}
 			std::optional<float> alpha;
 			if (text.node == chosen) {
@@ -528,7 +545,7 @@ private:
 // What the scene asked that is not done yet, so that nobody takes what is shown for the whole front end.
 void tellUndone(const Ftb1Scene &scene) {
 	const Ftb1Scene::Asked &asked = scene.asked();
-	std::fprintf(stderr, "not done yet: fades, the words' colours by a button's state");
+	std::fprintf(stderr, "not done yet: fades, disabled buttons");
 	for (const auto &[number, count] : asked.commands) {
 		std::fprintf(stderr, "; command %X (%u)", number, count);
 	}

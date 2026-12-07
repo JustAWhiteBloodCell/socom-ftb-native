@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,13 +42,20 @@ struct UiSlot {
 inline constexpr std::uint32_t kHighlighted = 2;  // a state: the button is the one chosen
 inline constexpr std::uint32_t kCrossEvent = 9;   // a button of the pad
 
-// A button: its own node (0 for one of the title's kind, which does not say), the node of its words, and its scripts.
+// The state of a button that picks the colour of its words.
+enum class UiButtonState : std::uint8_t { Normal, Highlighted, Disabled };
+
+// A button: its own node (0 for one of the title's kind, which does not say), the node of its words, and its scripts. A button of a list
+// also has its words' colour in each state, RGB 0 to 255; all zero where it has none, and its words keep their text's own colour.
 struct UiButton {
 	std::uint32_t node = 0;
 	std::uint32_t words = 0;
 	std::vector<UiSlot> slots;
+	std::array<std::array<float, 3>, 3> colors{};
 	// The script of an event, 0 if it has none.
 	[[nodiscard]] std::uint32_t script(bool state, std::uint32_t event) const;
+	// Its words' colour in a state, RGB 0 to 1; none if it has no colours.
+	[[nodiscard]] std::optional<std::array<float, 3>> color(UiButtonState state) const;
 };
 
 // The buttons of the title's kind, in the entry's order.

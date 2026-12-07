@@ -34,10 +34,12 @@ constexpr std::size_t kButton = 0x30, kSlots = 0x28;
 // A slot of a button's scripts, 50 bytes: 1 for a state and 0 for a button of the pad, the script at 4, the event at 4C.
 constexpr std::size_t kSlotScript = 4, kSlotEvent = 0x4C;
 // A list of buttons: its kind, a word, and an empty list at C; at 20 a record whose words 4 and 8 are the begin and end of the places
-// of its buttons; its node at 24. Each button: its words' text record at 20, its node at 100, its slots' begin and end at 210.
+// of its buttons; its node at 24. Each button: its words' text record at 20, its node at 100, the colours of its words at 1E8 (three
+// RGB floats 0 to 255 each for normal, highlighted and disabled), its slots' begin and end at 210.
 constexpr std::uint32_t kMenuKind = 0xF20E10B8;
 constexpr std::size_t kMenu = 0x28, kMenuButtons = 0x20, kMenuNode = 0x24, kButtonsBegin = 4, kMenuButton = 0x218, kButtonText = 0x20,
-					  kButtonNode = 0x100, kButtonSlots = 0x210;
+					  kButtonNode = 0x100, kButtonColors = 0x1E8, kButtonSlots = 0x210;
+constexpr float kMostColor = 255;
 
 bool fits(std::span<const std::byte> entry, std::size_t at, std::size_t size) { return at <= entry.size() && size <= entry.size() - at; }
 
@@ -169,6 +171,17 @@ std::uint32_t UiButton::script(bool state, std::uint32_t event) const {
 	return found == slots.end() ? 0 : found->script;
 }
 
+std::optional<std::array<float, 3>> UiButton::color(UiButtonState state) const {
+	if (std::ranges::all_of(colors, [](const std::array<float, 3> &rgb) { return rgb == std::array<float, 3>{}; })) {
+		return std::nullopt;
+	}
+	std::array<float, 3> out = colors[static_cast<std::size_t>(state)];
+	for (float &c : out) {
+		c /= kMostColor;
+	}
+	return out;
+}
+
 std::expected<std::vector<UiMenu>, disc::Error> uiMenus(std::span<const std::byte> entry) {
 	std::vector<UiMenu> out;
 	for (std::size_t at = 0; entry.size() >= kMenu && at <= entry.size() - kMenu; at += 4) {
@@ -194,7 +207,15 @@ std::expected<std::vector<UiMenu>, disc::Error> uiMenus(std::span<const std::byt
 			if (!slots) {
 				return std::unexpected(slots.error());
 			}
-			menu.buttons.push_back({le32(entry, record + kButtonNode), le32(entry, record + kButtonText + kNode), std::move(*slots)});
+			UiButton button{le32(entry, record + kButtonNode), le32(entry, record + kButtonText + kNode), std::move(*slots), {}};
+			for (std::size_t i = 0; i < 9; ++i) {
+				const float c = std::bit_cast<float>(le32(entry, record + kButtonColors + 4 * i));
+				if (!(c >= 0 && c <= kMostColor)) {
+					return std::unexpected(error(disc::ErrorCode::Corrupt, "the colours of a button's words"));
+				}
+				button.colors[i / 3][i % 3] = c;
+			}
+			menu.buttons.push_back(std::move(button));
 		}
 		out.push_back(std::move(menu));
 	}

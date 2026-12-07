@@ -202,6 +202,11 @@ def main():
                         if not claim(record + 0x218 <= len(entry), "a button of a list is in the entry"):
                             continue
                         claim(any(head(record + 0x20, kind) for kind in TEXTS), "a button of a list has its words' text record at 20")
+                        colors = struct.unpack_from("<9f", entry, record + 0x1E8)
+                        claim(all(0 <= c <= 255 and c == int(c) for c in colors),
+                              "a button of a list has its words' colours at 1E8: three RGB, whole floats 0 to 255")
+                        claim(colors[3:6] == (255, 255, 255) or not any(colors),
+                              "the second colour (highlighted) is white, or a button has none")
                         slots(*struct.unpack_from("<2I", entry, record + 0x210))
     keyboards(pathlib.Path(sys.argv[1]), claim)
     print(f"{len(fonts)} fonts, {glyphs} glyphs, {len(pages)} page textures, {records} text records, {menus} lists of {buttons} buttons")

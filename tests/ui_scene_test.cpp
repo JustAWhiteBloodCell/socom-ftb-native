@@ -156,8 +156,8 @@ void testButtons() {
 	}
 }
 
-// A list of buttons at 10 whose record at 40 lists two buttons at 400 and 100: the first with its words' record at 420, node 0xB1 and one
-// slot at 700; the second with node 0xB2 and none.
+// A list of buttons at 10 whose record at 40 lists two buttons at 400 and 100: the first with its words' record at 420, node 0xB1, one
+// slot at 700 and its words' colours; the second with node 0xB2, no slots and no colours.
 Bytes menus() {
 	Bytes out(0x800);
 	put(out, 0x10, 0xF20E10B8);
@@ -173,6 +173,10 @@ Bytes menus() {
 	put(out, 0x84, 0x100);
 	text(out, 0x420, 0x5C6A450F, "GO", 2);
 	put(out, 0x500, 0xB1);
+	const std::array<float, 9> colors{227, 241, 255, 255, 255, 255, 120, 120, 0};
+	for (std::size_t i = 0; i < colors.size(); ++i) {
+		put(out, 0x5E8 + 4 * i, std::bit_cast<std::uint32_t>(colors[i]));
+	}
 	put(out, 0x610, 0x700);
 	put(out, 0x614, 0x750);
 	put(out, 0x700, 0);
@@ -194,6 +198,11 @@ void testMenus() {
 		check(menu.node == 0xFA48, "its node");
 		check(menu.buttons[0].node == 0xB1 && menu.buttons[0].words == 0x51 && menu.buttons[1].node == 0xB2, "its buttons in its order, their nodes and words");
 		check(menu.buttons[0].script(false, formats::kCrossEvent) == 0xCCCC && menu.buttons[1].slots.empty(), "their scripts");
+		const formats::UiButton &first = menu.buttons[0];
+		check(first.color(formats::UiButtonState::Normal) == std::array<float, 3>{227 / 255.0f, 241 / 255.0f, 1}, "its words' colour as it is");
+		check(first.color(formats::UiButtonState::Highlighted) == std::array<float, 3>{1, 1, 1}, "highlighted");
+		check(first.color(formats::UiButtonState::Disabled) == std::array<float, 3>{120 / 255.0f, 120 / 255.0f, 0}, "disabled");
+		check(!menu.buttons[1].color(formats::UiButtonState::Highlighted), "none for a button without colours");
 	} else {
 		check(false, "two buttons");
 	}
@@ -209,6 +218,9 @@ void testMenus() {
 	damaged(0x420, 0x12345678, "a button without its words");
 	damaged(0x614, 0x760, "slots that are not whole");
 	damaged(0x610, 0x800, "slots that end before they begin");
+	damaged(0x5EC, std::bit_cast<std::uint32_t>(256.0f), "a colour above 255");
+	damaged(0x5F0, std::bit_cast<std::uint32_t>(-1.0f), "a colour below 0");
+	damaged(0x5F4, 0x7FC00000, "a colour that is not a number");
 	Bytes other = bytes;
 	put(other, 0x20, 0);
 	check(formats::uiMenus(other) && formats::uiMenus(other)->empty(), "not a list whose own list does not point at itself");
