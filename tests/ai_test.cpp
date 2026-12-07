@@ -937,6 +937,35 @@ void testSlab() {
 // Along the side of a box 6 high, on a way that closes in on it slowly, as by a planter on POPPY_FIELD at -110 -74 -621 (fuzz, seed 5):
 // they go up onto it and on along its top, as the game's teammate does along a step of 6 (re/gameplay-ai.md, "On edges, steps and
 // walls"), not creep along its riser pushed to 5.5. And they get past it.
+// A riser that leans back about 65 degrees, 5 or 6.45 high, with a floor on top: the game's teammate goes up neither, but stays at
+// its foot (re/gameplay-ai.md, "On edges, steps and walls"), as before a placed thing at VILLAGE_SP2 -636 213 139 (O53).
+void testLeaning() {
+	const auto leaning = [](float high) {
+		const float back = high * 0.42f / std::sqrt(1 - 0.42f * 0.42f);
+		std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {10, 0, 2000}, {10, 0, -2000}}, 12}};
+		faces.push_back({{{10 + back, high, -2000}, {10 + back, high, 2000}, {2000, high, 2000}, {2000, high, -2000}}, 12});
+		faces.push_back({{{10, 0, -2000}, {10, 0, 2000}, {10 + back, high, 2000}, {10 + back, high, -2000}}, 12});
+		return Ground(faces);
+	};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{-20, 0}, {60, 0}}}}};
+	for (const float high : {5.0f, 6.45f}) {
+		const Ground ground = leaning(high);
+		State state = scene(ground, {someone(-20, 0, 90)});
+		state.player.position = {400, 1, -400};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		float most = 0, farthest = -100;
+		for (int i = 0; i < 60 * 10; ++i) {
+			think(ground, all, arsenal, state, routes);
+			most = std::max(most, state.people[0].position[1]);
+			farthest = std::max(farthest, state.people[0].position[0]);
+		}
+		check(most < 1 && farthest < 10.5f, "not up a riser leaning back 65 degrees, " + std::to_string(high) + " high: as high as " + std::to_string(most) + ", as far as " + std::to_string(farthest));
+	}
+}
+
 void testBoxSide() {
 	std::vector<formats::CollisionPolygon> box{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
 	const std::array<Vector, 4> top{{{0, 6, 0}, {0, 6, 20}, {40, 6, 20}, {40, 6, 0}}};
@@ -1592,6 +1621,7 @@ int main() {
 	testWaking();
 	testRise();
 	testBoxSide();
+	testLeaning();
 	testBlows();
 	testMate();
 	testFriends();

@@ -307,6 +307,8 @@ bool isStep(const Ground &ground, const Vector &feet, const std::array<float, 2>
 
 namespace {
 
+constexpr float kRise = 0.4f;  // ours: what is less is not a step up, as for isStep
+
 // Goes to a place, over the grid.
 void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
 	Person &person = state.people[who];
@@ -329,7 +331,11 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	const float far = std::min(speed * rules::kStep, left()), yaw = std::atan2(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]);
 	Vector to{person.position[0] + far * std::sin(yaw), person.position[1], person.position[2] + far * std::cos(yaw)};
 	const auto support = ground.stand(to[0], to[2], person.position[1] + rules::kClimb);
-	if (!support || person.position[1] - support->feet > rules::kClimb) {
+	// Nor up a face that holds nobody, by the edge at its top that the sphere of the body rests on: the game's teammate stays at the
+	// foot of a riser that leans back 65 degrees, 5 high as 6.45, where it goes up an upright one (re/gameplay-ai.md, "On edges,
+	// steps and walls"). Over a seam, where there is no face at all, the sphere still carries them.
+	if (!support || person.position[1] - support->feet > rules::kClimb ||
+		(!support->face && support->feet > person.position[1] + kRise && ground.under(to[0], to[2], support->feet))) {
 		mind.going = false;
 		return;
 	}
