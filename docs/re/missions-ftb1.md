@@ -252,7 +252,7 @@ what is left in it, so the list stays as long, and the HUD's count is the list's
 | At the very start of a mission the list is full: not read, the state above is in play | not looked at |
 
 The engine gives the player's two weapons `Rules::loadout` times the record's magazines, the loaded one among them (1 by
-default; FTB1's profile is to give 2, a line under `games`, which another session holds), and keeps the rest as a count of rounds as for FTB2 (`sim::arsenal`, `sim::arm`). So after one reload it has the
+default, as FTB2's; 2 in FTB1's profile), and keeps the rest as a count of rounds as for FTB2 (`sim::arsenal`, `sim::arm`). So after one reload it has the
 game's rounds; it does not keep part-used magazines apart, and its HUD shows the rest, 9, not the list's 10 (O58).
 
 

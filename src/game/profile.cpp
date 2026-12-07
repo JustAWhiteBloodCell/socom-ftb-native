@@ -60,6 +60,7 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	// docs/re/gameplay-ai.md, "Who is awake": whoever hears a shot wakes, with no limit of 8, and nobody sleeps again.
 	rules.waking = {true, false};
 	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
+	rules.loadout = 2;             // the SEALs begin with twice their weapons' magazines (missions-ftb1.md, Magazines)
 	// Most of who is asleep stands (open-items O52).
 	rules.asleepCrouch = false;
 	// Its guards standing still play 66, of action 43b9fe3c; its civilians 306 as Fireteam Bravo 2's (open-items O52).
