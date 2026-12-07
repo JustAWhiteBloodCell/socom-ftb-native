@@ -157,4 +157,4 @@
 - **O59** Along a wall, what is left of a step under 0.1 is not gone, for the player only ([re/gameplay-collision.md](re/gameplay-collision.md),
   *Along a wall*); whether the teammate and others have it is not known. At 0.3 of the stick the game's player stops 3 to 4 short of
   the engine's at walls turned 30 and 45, why is not known. Under the harness the game's frames are shorter than the engine's step, so
-  walks along a wall at 6 to 7.4 a second differ there.
+  walks along a wall at 6 to 7.4 a second differ there. FTB1's player stops 6.20 from a wall, the engine 6.3 for both games.
