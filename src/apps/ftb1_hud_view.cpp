@@ -175,7 +175,7 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 	if (arsenal != nullptr && arsenal->weapon) {
 		const int takes = arsenal->weapon->rounds;
 		const sim::Gun &gun = state.player.gun;
-		facts_.ammo = hud::Ftb1Facts::Ammo{gun.rounds, takes, takes > 0 ? (gun.reserve + takes - 1) / takes : 0};
+		facts_.ammo = hud::Ftb1Facts::Ammo{gun.rounds, takes, hud::ftb1Magazines(gun.rounds, gun.reserve, takes)};
 	}
 }
 

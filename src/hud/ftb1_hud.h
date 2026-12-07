@@ -68,5 +68,9 @@ struct Ftb1Shown {
 
 // The playing HUD: the teammates' boxes, the weapon's box and counts, the rifle's reticle, the compass and the waypoints.
 [[nodiscard]] Ftb1Shown ftb1Playing(const Ftb1Facts &facts);
+// The magazines the weapon box counts: all of them, the loaded one among them while it has rounds, as the game's list
+// (docs/re/missions-ftb1.md, Magazines). rounds: in the loaded one; spare: the rest's rounds, which the engine keeps as one pool;
+// takes: what a magazine takes.
+[[nodiscard]] int ftb1Magazines(int rounds, int spare, int takes);
 
 }  // namespace socom::hud

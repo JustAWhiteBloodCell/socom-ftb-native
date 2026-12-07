@@ -82,7 +82,7 @@ nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's
 
 | Choice | Confidence |
 |---|---|
-| The bullets' count is the rounds in the magazine over what a magazine takes (28/30); the magazines' count is the rounds besides over what one takes, rounded up (10) | likely: one frame, the counts fit an M4A1 |
+| The bullets' count is the rounds in the magazine over what a magazine takes (28/30); the magazines' count is all of them, the loaded one among them while it has rounds: the engine's spare rounds over what one takes, rounded up, and 1 (10) | likely: one frame, and the game's list of 10 ([missions-ftb1.md](missions-ftb1.md), *Magazines*); that an empty loaded one is not counted is a guess |
 | A health meter is drawn as wide as the health, from its mesh's left edge | guess: only whole health was seen |
 | The meter is drawn green (00FF00), the reticle's dot yellow (FFD800) and its rays light grey (E0E0E0), in place of the meshes' own colours, as the game's draws have them | one-off; whether the meter turns another colour when low is not known |
 | The weapon box shows HUD.mb's own `weapon` mesh. The game showed another rifle there, scoped, so it likely draws the picture of what is in the hands | the engine's picture against the game's |

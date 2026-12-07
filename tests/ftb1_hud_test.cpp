@@ -125,6 +125,15 @@ void testMarks() {
 	check(name != shown.lines.end() && name->at == std::array<float, 2>{200, 111} && name->color[3] == 187, "the name 11 below, a little clear");
 }
 
+// The count is of all the magazines, the loaded one among them (O58): 10 at CHILE_VILLAGE's start, 28 in it and 9 full besides.
+void testMagazines() {
+	check(hud::ftb1Magazines(30, 9 * 30, 30) == 10, "the loaded one and nine besides: 10");
+	check(hud::ftb1Magazines(28, 9 * 30, 30) == 10, "a part-used loaded one still counts");
+	check(hud::ftb1Magazines(30, 8 * 30 + 22, 30) == 10, "a part-used spare counts whole");
+	check(hud::ftb1Magazines(0, 2 * 30, 30) == 2, "an empty loaded one does not");
+	check(hud::ftb1Magazines(5, 0, 0) == 0, "nothing without what a magazine takes");
+}
+
 }  // namespace
 
 int main() {
@@ -133,5 +142,6 @@ int main() {
 	testOrder();
 	testCompass();
 	testMarks();
+	testMagazines();
 	return failures == 0 ? 0 : 1;
 }

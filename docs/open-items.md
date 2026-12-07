@@ -140,7 +140,7 @@
   in its missions, nor is the compass's second sign. Its marks are FTB2's (marked places that no script hid), and at CHILE_VILLAGE's
   start that is two more than the game shows (ECHO, FOXTROT): what hides them in FTB1 is not known. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
   guesses or one-off, and the names over the teammates are not drawn. The weapon box shows HUD.mb's own rifle, not that of what
-  is in the hands; and its magazine count is the rest besides the loaded one, where the game's is all of them (O58).
+  is in the hands; its magazine count is made from the engine's pool of rounds (O58).
 - **O56** A script that never runs in FTB1's CHILE_VILLAGE (for `script-runner`, after O50). Seven `NAME_start` scripts (n_patrol1, n_patrol2,
   cent_house, generator1 to 4) begin by waiting until the variable 4e3791c4 is 1, and then give their GOTO. Only script 27c5f287 sets it to 1
   (its 14th command), and in `disc_story` CHILE_VILLAGE 20 it has not begun, so the variable stays 0 and those seven never move (2026-12-07,
@@ -150,8 +150,9 @@
   awake*). The engine reads `Ammunition::heard` and `struck` and nothing lessens them.
 - **O58** Fireteam Bravo 1 keeps a weapon's magazines as a list of counts ([re/missions-ftb1.md](re/missions-ftb1.md), *Magazines*):
   a reload keeps the part-used one, and the HUD counts the list, 10 at CHILE_VILLAGE's start. The engine begins with the game's 10
-  (`Rules::loadout`) but keeps the rest as rounds, as for FTB2, so its HUD shows 9, and after reloads from part-used magazines its
-  count and which rounds are left differ. Not known: whether an empty magazine leaves the list, and what FTB2 does.
+  (`Rules::loadout`) but keeps the rest as rounds, as for FTB2. Its HUD counts the loaded one and the rest rounded up to whole magazines
+  (`hud::ftb1Magazines`), 10 at the start as the game's, but after reloads from part-used magazines its count and which rounds are
+  left differ. Not known: whether an empty magazine leaves the list, and what FTB2 does.
 - **O59** At a steep rock face in FTB1's CHILE_VILLAGE the game stops the player and the engine does not
   ([re/missions-ftb1.md](re/missions-ftb1.md), *Regions*, Walking to the village). Held ahead from `qa-ftb1-o39-free.ppst`, both
   reach (2222, -36, 2487) at 6 s; the game's player stays, the engine's slides 16 along the face and 5 up. Turned and walked west,

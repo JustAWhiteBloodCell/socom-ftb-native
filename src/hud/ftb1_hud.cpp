@@ -47,6 +47,13 @@ void box(Ftb1Shown &out, const char *which, const Ftb1Facts::Who &who, bool play
 
 }  // namespace
 
+int ftb1Magazines(int rounds, int spare, int takes) {
+	if (takes <= 0) {
+		return 0;
+	}
+	return (spare + takes - 1) / takes + (rounds > 0 ? 1 : 0);
+}
+
 Ftb1Shown ftb1Playing(const Ftb1Facts &facts) {
 	Ftb1Shown out;
 	// Drawn in every state the game was seen in, first.
