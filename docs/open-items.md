@@ -124,14 +124,12 @@
   people say and reloading in PPSSPP, as `watch_sound_voices.py` does for FTB2, lay them out, and read them per game.
 - **O49** Who is awake in Fireteam Bravo 1: by hearing a shot, as far as its ammunition's record says (700 for the rifle), with no limit of 8, and nobody sleeps again; coming near wakes nobody ([re/gameplay-ai.md](re/gameplay-ai.md), *Who is awake*, confirmed by `tools/harness/watch_ftb1_waking.py`). The engine does so (`hear()` in `src/sim/ai.cpp`), but a suppressor does not make a shot heard less near, as the game's does by a share of the attachment's, and the noise of 1000 at 2E of the ammunition, of 0.5 s, is not made: what makes it is not known. Whether the strike's 250 is multiplied by what is struck (a factor of 1 seen) is not known. In FTB2 a shot woke nobody beyond its points (one-off).
 - **O50** Fireteam Bravo 1's INSTATE asks 17 where FTB2 asks 16, restrained ([re/missions-ftb1.md](re/missions-ftb1.md), *Scripts*, likely); the engine asks `Rules::restrainedState`, 16 for FTB2 and 17 in FTB1's profile. The team counts `aiteam_NN` and each one's `NAME_valve_alive` that O50 was first about are kept (`sim::begin`, and `note` at each death; same file, *Team counts, and who lives*). In FTB2 (same section, watched) the player's death takes one off each of the player's teams and sets `player_valve_alive` to 0, a death counts every team anew from the living's sides then (so a restrained villager, whose bit 30 a script clears, leaves team 30 at the next death), and a VIP target has 42000000; the engine now does all three, the VIP by its group's `gr_VIP_` name. Not known: whether a VIP of another mission has the same side, whether FTB1 counts anew too, and whether one helped up is put back.
-- **O52** Who crouches asleep, and what an idle guard plays ([re/animsets.md](re/animsets.md), *Kinds of character*). In PPSSPP
-  (2026-12-06, `ftb1-play.ppst`, CHILE_VILLAGE, 20 s, one run) most of FTB1's asleep people stand: twelve guards far off by 66 and the
-  civilians by 306; five crouch by 7 (n_patrol1, n_patrol2, cent_house, generator3, generator4). Their MSNv records differ in
-  nothing found; their `NAME_start` scripts do: each of the five gives itself a GOTO (84, flags 5, one cell), which waits while they
-  sleep, where the twelve's wait on FALSE and give no order. So "asleep with an order waiting crouches" is likely, and in FTB2
-  all 120 asleep at four mission starts crouched (whether each had an order was not looked at). Until that is wired (O50's
-  script work), the engine's rule is ours and per game (`sim::Rules::asleepCrouch`): FTB2's asleep crouch, FTB1's stand, so in
-  CHILE_VILLAGE the five stand where the game has them crouch. Standing still, FTB1's GUARD plays 66, of action 43b9fe3c, and
+- **O52** Who crouches asleep, and what an idle guard plays ([re/animsets.md](re/animsets.md), *Kinds of character*). In FTB1
+  every enemy starts crouched (action 27) and stands (action 22) at its AI's second update; the game stops updating them group by
+  group about a second after a mission loads, and those stopped before that update stay crouched, waking or not: in CHILE_VILLAGE five
+  (n_patrol1, n_patrol2, cent_house, generator3, generator4), as PPSSPP shows (2026-12-07). The engine does not have the game's
+  schedule of updates and stops, which the reader was asked to lay out; until then its rule is ours and per game
+  (`sim::Rules::asleepCrouch`): FTB2's asleep crouch, FTB1's stand, so in CHILE_VILLAGE the five stand where the game has them crouch. Standing still, FTB1's GUARD plays 66, of action 43b9fe3c, and
   its civilians 306, of 64b918b6, the named clips' (2026-12-06, the same run); in FTB2 (2026-12-07, five states, 6 s each, 222
   characters) the one guard that stood still played 1, of 64b918b6, and 67 (43b9fe3c) was seen only on two who were walking, between
   steps. So the engine has FTB1's GUARD stand still by 43b9fe3c (`sim::Rules::stills`), and FTB2's side rests on one guard (likely).

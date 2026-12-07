@@ -61,8 +61,14 @@ near, and why is not known (likely for the clip played backwards, one-off for 31
 some kept 315 and 316, and some enemies 7, standing with the weapon up: who has been awake keeps what they last played (likely,
 two states of VILLAGE_SP1).
 
-FTB1 differs: in CHILE_VILLAGE most of those asleep stood (by 66, civilians 306) and five crouched by 7; which ones is likely by
-whether their start script gives them an order that waits while they sleep (open-items O52, one run).
+FTB1 differs: in CHILE_VILLAGE most of those asleep stood (by 66, civilians 306) and five crouched by 7. Which ones comes from
+the order in which the game stops updating its people after a mission loads, not from any field of theirs (open-items O52):
+
+| Finding | Confidence |
+|---|---|
+| Every enemy is built in a starting state of its AI (the word at +628 of its AI object, the enemy's object +88, is 2) doing action 27, whose clip crouches. The enemy object's +274 bit 0 is the crouch of the clip it plays: set while one that crouches plays, clear otherwise | confirmed: from a state at the restart of CHILE_VILLAGE (`.harness/ft/o52confirm.py`, the AI objects' places from the reader), all 30 crouch with action 27 until about 1.05 s |
+| The AI's second update moves state 2 to state 1, which stands still with action 22 (clip 66). Updates stop, enemy after enemy in groups in the order they were built, between 1.045 and 1.150 s after the restart, when everyone is asleep. An enemy whose updates stop before its second one keeps state 2 and action 27, and crouches. In CHILE_VILLAGE those are the 1st to 3rd (stopped at 1.046 s) and the 6th and 7th (stopped at 1.070 s, whose second update came only then) | confirmed: 29 of the 30 as predicted; the 30th, still in state 2, does action 26 and stands, so the stance is the action's. The groups and their times are the reader's (code, likely) and were seen in one run |
+| Waking does not restart them: after a shot heard by all 32 (radius written to 3000), over 4 s the five keep action 27 and the bit, the others action 22 | confirmed, `qa-ftb1-m1`, `.harness/ft/o52wake2.py` (one run); when a woken enemy is updated again was not watched |
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
 once awake as the simulation has them (`apps::poseShown`). That is FTB2's; FTB1's rules (`sim::Rules::asleepCrouch`) have them stand
