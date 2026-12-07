@@ -445,7 +445,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	const auto look = [&](const hud::Buttons &buttons) {
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		if (model) {
-			model->step(state, mate == state.people.end() ? nullptr : &*mate, &arsenal);
+			model->step(state, mate == state.people.end() ? nullptr : &*mate, &arsenal, &story);
 		}
 		if (!hud) {
 			return;
@@ -882,6 +882,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 				scenery->cover(*hud);
 			}
 			if (model && showHud) {
+				model->see(seen);
 				scenery->cover(*model);
 			}
 			phases.lap("hud");
@@ -913,6 +914,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			scenery->cover(*hud);
 		}
 		if (model && showHud) {
+			model->see(seen);
 			scenery->cover(*model);
 		}
 		if (showControls) {
@@ -1277,6 +1279,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			scenery->cover(*hud);
 		}
 		if (model && showHud) {
+			model->see(seen);
 			scenery->cover(*model);
 		}
 		if (helping) {

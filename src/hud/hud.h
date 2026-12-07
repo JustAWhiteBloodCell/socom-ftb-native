@@ -160,4 +160,8 @@ private:
 	std::array<std::vector<ui::Player>, 7> players_;  // of pages, and of the other views of playing
 };
 
+// Where on the compass's dial a sign goes, from its middle: to is x and z from the player, yaw theirs. At 23/300 of the distance, at least 2.3
+// and at most 23, docs/re/ui-hud.md.
+[[nodiscard]] std::array<float, 2> dialPlace(const std::array<float, 2> &to, float yaw);
+
 }  // namespace socom::hud

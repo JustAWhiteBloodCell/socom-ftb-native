@@ -1,5 +1,7 @@
 // Fireteam Bravo 1's playing HUD: which nodes of HUD.mb are drawn and what is written, from plain facts.
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <cstdio>
 #include <string>
 
@@ -92,11 +94,44 @@ void testOrder() {
 	check(at(path({"teammateInfoBox", "teammate1"})) < at(path({"teammateInfoBox", "teammate1", "healthmeter"})), "a box before what is on it");
 }
 
+// The compass as FTB2's (docs/re/ui-hud-ftb1.md, Compass): the dial turned by pi less the yaw, the teammate's sign where FTB2's blip is.
+void testCompass() {
+	hud::Ftb1Facts facts = playing();
+	facts.yaw = 0.5f;
+	facts.toMate = std::array<float, 2>{0, 100};
+	const hud::Ftb1Shown shown = hud::ftb1Playing(facts);
+	const auto dial = 0xE521309Cu;
+	const auto *plate = find(shown, {nameHash("compass"), dial, nameHash("plate")});
+	check(plate != nullptr && std::abs(plate->turn - (std::numbers::pi_v<float> - 0.5f)) < 1e-6f, "the dial turned by pi less the yaw");
+	const auto *mate = find(shown, {nameHash("compass"), dial, nameHash("objective_1")});
+	check(mate != nullptr && mate->texture == nameHash("objective_bravo.tif"), "the teammate's sign in Bravo's picture");
+	// 100 ahead is 100 * 23 / 300 from the middle, at the yaw less its bearing of 0.
+	const float d = 100.0f * 23 / 300;
+	check(mate != nullptr && std::abs(mate->shift[0] - d * std::sin(0.5f)) < 1e-4f && std::abs(mate->shift[1] - d * std::cos(0.5f)) < 1e-4f, "where FTB2's blip is");
+	facts.toMate.reset();
+	check(find(hud::ftb1Playing(facts), {nameHash("compass"), dial, nameHash("objective_1")}) == nullptr, "no sign without a teammate");
+}
+
+// A waypoint: the chevron at its point, the distance in metres above and the name below, centred.
+void testMarks() {
+	hud::Ftb1Facts facts = playing();
+	facts.marks.push_back({"ALPHA", 1234, {200, 100}});
+	const hud::Ftb1Shown shown = hud::ftb1Playing(facts);
+	const auto *chevron = find(shown, {0xD165391Cu});
+	check(chevron != nullptr && chevron->at == std::array<float, 2>{200, 100}, "the chevron at the mark");
+	const auto distance = std::ranges::find(shown.lines, std::string("123 m"), &hud::Ftb1Line::text);
+	check(distance != shown.lines.end() && distance->centred && distance->at == std::array<float, 2>{200, 76}, "123 m, 24 above");
+	const auto name = std::ranges::find(shown.lines, std::string("ALPHA"), &hud::Ftb1Line::text);
+	check(name != shown.lines.end() && name->at == std::array<float, 2>{200, 111} && name->color[3] == 187, "the name 11 below, a little clear");
+}
+
 }  // namespace
 
 int main() {
 	testCounts();
 	testBoxes();
 	testOrder();
+	testCompass();
+	testMarks();
 	return failures == 0 ? 0 : 1;
 }

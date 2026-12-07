@@ -10,6 +10,7 @@
 #include "formats/font.h"
 #include "hud/ftb1_hud.h"
 #include "sim/combat.h"
+#include "sim/story.h"
 
 namespace socom::apps {
 
@@ -20,8 +21,10 @@ public:
 	// library must not go before it.
 	[[nodiscard]] static std::expected<std::unique_ptr<Ftb1HudView>, std::string> open(assets::Library &library);
 
-	// One step: what the HUD shows of the state. mate: who is the teammate, if there is one; arsenal: the mission's, if it has one.
-	void step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal);
+	// One step: what the HUD shows of the state. mate: who is the teammate, if there is one; arsenal and story: the mission's, if it has them.
+	void step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story);
+	// What the picture is seen with, for the waypoints in it.
+	void see(const render::Matrix &seen) { seen_ = seen; }
 	[[nodiscard]] const hud::Ftb1Facts &facts() const { return facts_; }
 
 	// For a renderer, which must not go before what is made.
@@ -38,12 +41,15 @@ private:
 	};
 	Ftb1HudView() = default;
 
-	std::map<std::vector<std::uint32_t>, Model> models_;                  // of the nodes that can be drawn, by path
+	std::map<std::pair<std::vector<std::uint32_t>, std::uint32_t>, Model> models_;  // of the nodes that can be drawn, by path and texture
 	std::map<std::vector<std::uint32_t>, formats::node::Matrix> places_;  // of every node, by path
 	formats::Font font_;
 	assets::Asset pages_;  // the font's textures
 	std::optional<Drawable> pagesDrawn_;
 	hud::Ftb1Facts facts_;
+	std::vector<std::pair<std::string, sim::Vector>> marks_;  // of the story, by name and place
+	sim::Vector from_{};  // the player
+	render::Matrix seen_{};
 };
 
 // Releases it, if there still is one, when it goes. To be declared after the renderer it is prepared for.

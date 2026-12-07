@@ -89,7 +89,11 @@ nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's
 | The player's box has the sign of their stance (`stand`, `crouch`, `prone`); the teammate's `icon_moving` while they go, as FTB2's order sign, and `icon_holding` while they stay | likely for crouching and moving, the others guesses |
 | A line's top is 9.5 pixels above its node | likely: the counts, names and messages within a pixel; the update box's lines are not drawn yet |
 | The reticle's rays at their places in the model, whatever the scatter | guess: how they open is not known |
-| The map, pause menu, team menu, weapon selection, compass, waypoints, messages and update box are not drawn | not built yet (O54) |
+| The compass's plate turns by π less the player's yaw, as FTB2's dial | confirmed: `.harness/hud1/compass.py` set four yaws in PPSSPP and read the plate's turn from the draws, each within 0.2° |
+| The teammate's sign on the dial is `objective_1` in `objective_bravo.tif`, white, placed as FTB2's blip: distance clamped to 30..300, times 23/300, at the yaw less the bearing | confirmed: same probe, the sign's place against the teammate's at each yaw |
+| The other `objective_1` on the dial (a star, at a bearing of 72.6° at CHILE_VILLAGE's start) is not drawn | its target is not known; by bearing, near the mark DELTA (guess) |
+| A waypoint is each place of the mission marked and not hidden, as in FTB2: `indicator1` at its point on the screen, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15 | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both). Which places differs: at CHILE_VILLAGE's start the game marked DELTA and CHARLIE, the engine ECHO and FOXTROT too (O54) |
+| The map, pause menu, team menu, weapon selection, messages and update box are not drawn | not built yet (O54) |
 
 ## Not known
 

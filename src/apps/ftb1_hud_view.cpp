@@ -9,6 +9,8 @@
 #include "formats/names.h"
 #include "formats/source.h"
 #include "formats/zdb.h"
+#include "formats/texture.h"
+#include "convert/texture.h"
 
 namespace socom::apps {
 
@@ -46,21 +48,42 @@ std::array<float, 2> clip(float x, float y, float z) {
 	return {x * kAcross / far, -y * kUpward / far};
 }
 
-// Every path that the playing HUD can draw or write at.
-std::set<std::vector<std::uint32_t>> wanted() {
-	std::set<std::vector<std::uint32_t>> out;
+// Every path that the playing HUD can draw, with the texture it is drawn with.
+std::set<std::pair<std::vector<std::uint32_t>, std::uint32_t>> wanted() {
+	std::set<std::pair<std::vector<std::uint32_t>, std::uint32_t>> out;
 	for (int stance = 0; stance < 3; ++stance) {
 		for (const bool goes : {false, true}) {
 			hud::Ftb1Facts facts;
 			facts.player.stance = stance;
 			facts.mate = hud::Ftb1Facts::Who{1, 0, goes};
 			facts.ammo = hud::Ftb1Facts::Ammo{};
+			facts.toMate = std::array<float, 2>{0, 1};
+			facts.marks.push_back({});
 			for (const hud::Ftb1Piece &piece : hud::ftb1Playing(facts).pieces) {
-				out.insert(piece.path);
+				out.emplace(piece.path, piece.texture);
 			}
 		}
 	}
 	return out;
+}
+
+// A texture of the entry by its hash.
+std::expected<assets::Texture, std::string> textureOf(cache::Store store, std::span<const std::byte> entry, const std::vector<formats::Part> &parts, std::uint32_t hash) {
+	for (const formats::Part &part : parts) {
+		for (const formats::ObjectRange &range : part.textures) {
+			const auto record = entry.subspan(range.offset, range.size);
+			const auto info = formats::parseTexture(record);
+			if (!info || info->hash != hash) {
+				continue;
+			}
+			auto picture = convert::convertTexture(store, record);
+			if (!picture) {
+				return std::unexpected(picture.error().message);
+			}
+			return assets::Texture{std::move(*picture), info->blend, info->translucent, info->clamped};
+		}
+	}
+	return std::unexpected(std::string(kModels) + ": a texture of the HUD is missing");
 }
 
 }  // namespace
@@ -85,12 +108,12 @@ std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(asset
 		paths[i].push_back((*scene)[i].name);
 		out->places_.emplace(paths[i], (*scene)[i].place);
 	}
-	const auto drawn = wanted();
-	for (std::size_t i = 1; i < scene->size(); ++i) {
-		const formats::SceneNode &node = (*scene)[i];
-		if (!drawn.contains(paths[i]) || node.meshes.empty() || out->models_.contains(paths[i])) {
-			continue;
+	for (const auto &[path, texture] : wanted()) {
+		const auto found = std::ranges::find(paths, path);
+		if (found == paths.end() || found == paths.begin() || (*scene)[static_cast<std::size_t>(found - paths.begin())].meshes.empty()) {
+			return std::unexpected(std::string(kModels) + ": HUD.mb has no mesh at a node the HUD draws");
 		}
+		const formats::SceneNode &node = (*scene)[static_cast<std::size_t>(found - paths.begin())];
 		auto asset = library.load(std::string(kModels), entries->front().index, node.meshes.front());
 		if (!asset) {
 			return std::unexpected(asset.error().message);
@@ -102,12 +125,16 @@ std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(asset
 		const formats::Mesh mesh = asset->pieces.front().mesh;
 		asset->model = {};
 		convert::append(asset->model, asset->pieces.front().object, mesh);
-		out->models_.emplace(paths[i], Model{std::move(*asset), node.place, {}});
-	}
-	for (const auto &path : drawn) {
-		if (!out->models_.contains(path)) {
-			return std::unexpected(std::string(kModels) + ": HUD.mb has no mesh at a node the HUD draws");
+		if (texture != 0) {
+			auto own = textureOf(library.store(), *entry, *parts, texture);
+			if (!own) {
+				return std::unexpected(own.error());
+			}
+			for (convert::Model::Batch &batch : asset->model.batches) {
+				asset->textures.insert_or_assign(batch.material.texture, *own);
+			}
 		}
+		out->models_.emplace(std::pair{path, texture}, Model{std::move(*asset), node.place, {}});
 	}
 	const auto bytes = entryOf(tree, kGlobal, "FONT");
 	auto fonts = bytes ? formats::readFonts(*bytes) : std::unexpected(disc::Error{disc::ErrorCode::OutOfRange, bytes.error()});
@@ -123,7 +150,20 @@ std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(asset
 	return out;
 }
 
-void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal) {
+void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story) {
+	facts_.yaw = state.player.yaw;
+	facts_.toMate.reset();
+	if (mate != nullptr) {
+		facts_.toMate = std::array<float, 2>{mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
+	}
+	from_ = state.player.position;
+	marks_.clear();
+	// The places with a mark that no script has hidden, as FTB2's (docs/re/ui-hud.md, Marks).
+	for (const formats::Regions::Place &place : story != nullptr ? story->regions.places : std::vector<formats::Regions::Place>{}) {
+		if (place.marked && !std::ranges::contains(state.hidden, formats::nameHash(place.name))) {
+			marks_.emplace_back(place.name, place.position);
+		}
+	}
 	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};
 	facts_.mate.reset();
 	if (mate != nullptr) {
@@ -164,9 +204,19 @@ std::expected<void, render::Error> Ftb1HudView::prepare(render::Renderer &render
 }
 
 void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
+	// The marks where the picture has them, those in front.
+	facts_.marks.clear();
+	for (const auto &[name, place] : marks_) {
+		const auto of = [&](std::size_t row) { return seen_[row] * place[0] + seen_[4 + row] * place[1] + seen_[8 + row] * place[2] + seen_[12 + row]; };
+		const float w = of(3);
+		if (w > 0) {
+			const float away = std::hypot(place[0] - from_[0], place[1] - from_[1], place[2] - from_[2]);
+			facts_.marks.push_back({name, away, {kWide / 2 * (1 + of(0) / w), kHigh / 2 * (1 + of(1) / w)}});
+		}
+	}
 	const hud::Ftb1Shown shown = hud::ftb1Playing(facts_);
 	for (const hud::Ftb1Piece &piece : shown.pieces) {
-		const auto found = models_.find(piece.path);
+		const auto found = models_.find(std::pair{piece.path, piece.texture});
 		if (found == models_.end() || !found->second.drawable) {
 			continue;
 		}
@@ -176,9 +226,16 @@ void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::u
 		if (!model.drawable->vertices.empty()) {
 			left = std::ranges::min(model.drawable->vertices, {}, [](const render::Vertex &v) { return v.position[0]; }).position[0];
 		}
+		// Where it is in the scene, or where a pixel is.
+		std::array<float, 2> origin{model.place[12] + piece.shift[0], model.place[13] + piece.shift[1]};
+		if (piece.at) {
+			const float far = kEye - model.place[14];
+			origin = {((*piece.at)[0] / (kWide / 2) - 1) * far / kAcross, (1 - (*piece.at)[1] / (kHigh / 2)) * far / kUpward};
+		}
+		const float c = std::cos(piece.turn), s = std::sin(piece.turn);
 		for (render::Vertex v : model.drawable->vertices) {
-			const float x = left + (v.position[0] - left) * piece.across + model.place[12];
-			const auto [cx, cy] = clip(x, v.position[1] + model.place[13], v.position[2] + model.place[14]);
+			const float x = left + (v.position[0] - left) * piece.across, y = v.position[1];
+			const auto [cx, cy] = clip(c * x - s * y + origin[0], s * x + c * y + origin[1], v.position[2] + model.place[14]);
 			v.position = {cx, cy, 0};
 			v.color = piece.color.value_or(v.color);
 			vertices.push_back(v);
@@ -212,12 +269,26 @@ void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::u
 	batch.material.writeDepth = false;
 	batch.material.flat = true;
 	for (const hud::Ftb1Line &line : shown.lines) {
-		const auto place = places_.find(line.path);
-		if (place == places_.end()) {
+		float atX = 0, top = 0;
+		if (line.at) {
+			atX = (*line.at)[0];
+			top = (*line.at)[1];
+		} else if (const auto place = places_.find(line.path); place != places_.end()) {
+			const auto [nx, ny] = clip(place->second[12], place->second[13], place->second[14]);
+			atX = (nx + 1) * kWide / 2;
+			top = (ny + 1) * kHigh / 2 - kAbove;
+		} else {
 			continue;
 		}
-		const auto [nx, ny] = clip(place->second[12], place->second[13], place->second[14]);
-		const float atX = (nx + 1) * kWide / 2, top = (ny + 1) * kHigh / 2 - kAbove;
+		if (line.centred) {
+			float across = 0;
+			for (const char c : line.text) {
+				if (const auto found = font_.glyphs.find(static_cast<std::uint8_t>(c)); found != font_.glyphs.end() && found->second.texture == 0) {
+					across += static_cast<float>(found->second.width + font_.spacing);
+				}
+			}
+			atX -= (across - static_cast<float>(font_.spacing)) * kTexel / 2;
+		}
 		float pen = 0;  // in texels
 		for (const char c : line.text) {
 			const auto found = font_.glyphs.find(static_cast<std::uint8_t>(c));

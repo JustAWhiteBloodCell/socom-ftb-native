@@ -475,4 +475,6 @@ std::vector<Hud::Piece> Hud::pieces(const State &state) {
 	return out;
 }
 
+std::array<float, 2> dialPlace(const std::array<float, 2> &to, float yaw) { return blip(to, yaw); }
+
 }  // namespace socom::hud

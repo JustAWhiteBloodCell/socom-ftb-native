@@ -24,23 +24,40 @@ struct Ftb1Facts {
 		int magazines = 0;  // besides
 	};
 	std::optional<Ammo> ammo;  // of what is in the hands, if it is a gun
+	float yaw = 0;  // of the player, from +z to +x
+	std::optional<std::array<float, 2>> toMate;  // x and z from the player
+	// A waypoint: its name, how far it is in units, and where on the screen, in pixels of the PSP's, if it is in front.
+	struct Mark {
+		std::string name;
+		float away = 0;
+		std::array<float, 2> at{};
+		bool operator==(const Mark &) const = default;
+	};
+	std::vector<Mark> marks;
 	bool operator==(const Ftb1Facts &) const = default;
 };
 
 // A node of HUD.mb by the hashes of the names of its path below HUD.mb, whose mesh is drawn; across: its width as a share of the mesh's, from the
-// mesh's left edge; color: RGBA in place of the mesh's own, as the game gives some pieces.
+// mesh's left edge; color: RGBA in place of the mesh's own, as the game gives some pieces; shift: from its place in the scene, after it is
+// turned about its place by turn; at: in place of its place, a pixel of the screen; texture: by hash, in place of the mesh's own, or 0.
 struct Ftb1Piece {
 	std::vector<std::uint32_t> path;
 	float across = 1;
 	std::optional<std::array<std::uint8_t, 4>> color;
+	std::array<float, 2> shift{};
+	float turn = 0;
+	std::optional<std::array<float, 2>> at;
+	std::uint32_t texture = 0;
 	bool operator==(const Ftb1Piece &) const = default;
 };
 
-// A line of text whose left edge is at its node, RGBA.
+// A line of text whose left edge is at its node, RGBA; or, with at, whose top is at that pixel and its middle across, or its left edge.
 struct Ftb1Line {
 	std::vector<std::uint32_t> path;
 	std::string text;
 	std::array<std::uint8_t, 4> color{255, 255, 255, 255};
+	std::optional<std::array<float, 2>> at;
+	bool centred = false;
 	bool operator==(const Ftb1Line &) const = default;
 };
 
@@ -49,7 +66,7 @@ struct Ftb1Shown {
 	std::vector<Ftb1Line> lines;    // after all pieces
 };
 
-// The playing HUD: the teammates' boxes, the weapon's box and counts, and the rifle's reticle.
+// The playing HUD: the teammates' boxes, the weapon's box and counts, the rifle's reticle, the compass and the waypoints.
 [[nodiscard]] Ftb1Shown ftb1Playing(const Ftb1Facts &facts);
 
 }  // namespace socom::hud
