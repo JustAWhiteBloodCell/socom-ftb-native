@@ -82,6 +82,7 @@ struct Player {
 	bool freeLook = false;      // the pitch is theirs. With two sticks it always is
 	bool heldStance = false, heldFreeLook = false;  // in the step before
 	float health = 1;                               // 0: dead
+	bool notedDead = false;  // the scripts have been told so, and the teams recounted
 	Gun gun, other;   // the weapon in the hands, or that was before a grenade, and the one that is not
 	bool second = false;  // gun is the second one
 	Hands hands = Hands::First;

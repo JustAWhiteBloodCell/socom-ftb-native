@@ -5,6 +5,7 @@
 #include <limits>
 #include <ranges>
 #include <string>
+#include <string_view>
 
 #include "formats/names.h"
 #include "sim/ai_way.h"
@@ -45,6 +46,8 @@ private:
 
 // Of the slot that people are made as.
 constexpr std::uint32_t kRestrained = 3;  // a kind of task
+constexpr std::string_view kVipGroup = "gr_VIP_";
+constexpr std::uint32_t kVipTeam = 1u << 25;
 constexpr std::array<std::uint32_t, 3> kSides{kEnemy, 0xD4000000, kFriend | 0x04000000};
 
 class Crowd {
@@ -334,9 +337,11 @@ std::vector<Person> populate(const Mission &mission, const formats::Regions &reg
 	for (const std::vector<Mission::Single> &set : mission.singles) {
 		for (const Mission::Single &single : set) {
 			if (single.task >= dealt.size() || dealt[single.task]) {
-				// Who is to be restrained is a civilian, as far as was seen, and who is to be taken an enemy.
+				// Who is to be restrained is a civilian, as far as was seen, and who is to be taken an enemy; the target of a VIP group
+				// also of team 25 (missions-ftb1.md, Team counts, and who lives).
 				const bool civilian = single.task < mission.tasks.size() && mission.tasks[single.task].kind == kRestrained;
-				crowd.put(single.group, {single.kind}, civilian ? kSides[1] : kSides[0]);
+				const bool vip = single.group < mission.groups.size() && mission.groups[single.group].name.starts_with(kVipGroup);
+				crowd.put(single.group, {single.kind}, civilian ? kSides[1] : vip ? kSides[0] | kVipTeam : kSides[0]);
 			}
 		}
 	}

@@ -91,6 +91,7 @@ void fields(Archive &archive, S &state) {
 	archive(p.heldZoom);
 	archive(p.death);
 	archive(p.dying);
+	archive(p.notedDead);
 	archive(p.flinch);
 	archive(p.flinched);
 	archive(p.reels);

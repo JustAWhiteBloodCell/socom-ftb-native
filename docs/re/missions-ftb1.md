@@ -313,10 +313,10 @@ objectives done (after a941b16); with the teams kept, CHILE_RAIL alone, two, as 
 `vargas_valve_alive` is 0, and the warehouse is secure when teams 9, 13 and 15 are gone and two guards of its level two dead. With both,
 none (all 14).
 
-Not yet as the game: the player's death changes neither the player's teams nor `player_valve_alive` (the engine fails the mission
-then, but 9DDAC750 reads it to tell why); a death takes off the dead's own teams rather than counting anew, which differs once a script
-has changed somebody's side, as restraining a villager does; and an enemy who is a VIP target gets 40000000, not 42000000, so team 25
-is 0 where the game's is 1. All in O50.
+The engine does these three as the game (`sim::note`, `sim::populate`, with tests): the player's death, once, sets their own
+`player_valve_alive` to 0 and takes them off their teams; every death counts each team anew from the living as their sides then are;
+and the target of a group whose name begins `gr_VIP_` gets 40000000 with bit 25, 42000000, so team 25 counts it. That the prefix
+names the VIP groups of every mission is a guess from POPPY's one target; FTB1 was not watched (O50).
 
 ## Where the player begins
 

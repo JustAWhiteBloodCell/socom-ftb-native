@@ -1282,6 +1282,28 @@ std::uint32_t teamsOf(const Story &story, const Person &person) {
 	return record != nullptr ? asFriend(record->side) : person.side;
 }
 
+// Sets how many of each team live: the player by their record, and everybody else by their side as it is now. The game counts so at
+// the start and again at every death, so one whose side changed in between, as a villager restrained, counts as they now are.
+void countTeams(const Story &story, State &state) {
+	std::array<std::uint32_t, kTeams> teams{};
+	const auto count = [&](std::uint32_t side) {
+		for (std::size_t team = 0; team < kTeams; ++team) {
+			teams[team] += side >> team & 1;
+		}
+	};
+	if (story.mission.team.player < story.mission.named.size() && state.player.health > 0) {
+		count(asFriend(story.mission.named[story.mission.team.player].side));
+	}
+	for (const Person &person : state.people) {
+		if (person.health > 0) {
+			count(teamsOf(story, person));
+		}
+	}
+	for (std::size_t team = 0; team < kTeams; ++team) {
+		state.scripts.set(teamVariable(team), teams[team]);
+	}
+}
+
 }  // namespace
 
 std::uint32_t value(const State &state, std::uint32_t variable) { return state.scripts.variable(variable); }
@@ -1354,22 +1376,7 @@ void begin(const Story &story, State &state) {
 	for (const std::uint32_t name : {0x17C97491u, 0x3925310Eu, 0x94FB1CEDu}) {
 		state.scripts.set(name, 1);
 	}
-	// How many of each team there are: the player, by their record, and everybody else.
-	std::array<std::uint32_t, kTeams> teams{};
-	const auto count = [&](std::uint32_t side) {
-		for (std::size_t team = 0; team < kTeams; ++team) {
-			teams[team] += side >> team & 1;
-		}
-	};
-	if (story.mission.team.player < story.mission.named.size()) {
-		count(asFriend(story.mission.named[story.mission.team.player].side));
-	}
-	for (const Person &person : state.people) {
-		count(teamsOf(story, person));
-	}
-	for (std::size_t team = 0; team < kTeams; ++team) {
-		state.scripts.set(teamVariable(team), teams[team]);
-	}
+	countTeams(story, state);
 	// And whether each lives, by their own variable where the game has one (missions-ftb1.md, Team counts, and who lives).
 	if (story.mission.team.player < story.mission.named.size() && story.mission.named[story.mission.team.player].alive != 0) {
 		state.scripts.set(story.mission.named[story.mission.team.player].alive, 1);
@@ -1550,13 +1557,15 @@ void endRoutes(const Story &story, State &state) {
 	}
 }
 
-// Has a script of the directory count what has become of people since the step before, docs/re/gameplay-script.md. And takes the
-// newly dead off their teams and from the living; one who is helped up is not put back, which was not watched.
+// Has a script of the directory count what has become of people since the step before, docs/re/gameplay-script.md. And on any
+// death, the player's too, counts the teams again from the living as they now are (missions-ftb1.md, Team counts, and who lives);
+// one who is helped up is not put back, which was not watched.
 void note(const Story &story, State &state, const script::Runner &runner) {
 	constexpr std::uint32_t kCounts = 0x766D9AA6;  // the script, and the variable that says what happened
 	constexpr std::uint8_t kDead = 1, kBound = 2, kRoused = 4;
 	constexpr std::uint32_t kKilled = 1u << 15, kRestrained = 1u << 18, kAlerted = 1u << 12, kRevived = 1u << 22;  // of an enemy, and the next two of a friend, or one who is neither
 	std::uint32_t happened = 0;
+	bool recount = false;
 	for (Person &person : state.people) {
 		const std::uint32_t sides = person.side & (kFriend | kEnemy);
 		const std::uint32_t which = sides == kEnemy ? 0 : sides == kFriend ? 1 : 2;
@@ -1566,17 +1575,22 @@ void note(const Story &story, State &state, const script::Runner &runner) {
 			if (const Mission::Named *record = recordOf(story, person); record != nullptr && record->alive != 0) {
 				state.scripts.set(record->alive, 0);
 			}
-			const std::uint32_t teams = teamsOf(story, person);
-			for (std::size_t team = 0; team < kTeams; ++team) {
-				const std::uint32_t variable = teamVariable(team), left = value(state, variable);
-				if ((teams >> team & 1) != 0 && left > 0) {
-					state.scripts.set(variable, left - 1);
-				}
-			}
+			recount = true;
 		}
 		happened |= ((fresh & kDead) != 0 ? kKilled << which : 0) | ((fresh & kBound) != 0 ? kRestrained << which : 0) | ((fresh & kRoused) != 0 ? kAlerted << which : 0);
 		happened |= (person.noted & kDead) != 0 && person.health > 0 ? kRevived : 0;
 		person.noted = now;
+	}
+	// The player's death, once: their own variable goes to 0, and they are no longer counted.
+	if (state.player.health <= 0 && !state.player.notedDead) {
+		state.player.notedDead = true;
+		if (story.mission.team.player < story.mission.named.size() && story.mission.named[story.mission.team.player].alive != 0) {
+			state.scripts.set(story.mission.named[story.mission.team.player].alive, 0);
+		}
+		recount = true;
+	}
+	if (recount) {
+		countTeams(story, state);
 	}
 	if (happened != 0) {
 		state.scripts.set(kCounts, happened);

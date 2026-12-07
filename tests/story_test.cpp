@@ -1313,7 +1313,7 @@ void testOwnScripts() {
 }
 
 // The game's team counts, aiteam_00 to aiteam_31 (missions-ftb1.md, Team counts): how many of each bit of a side there are, the
-// player and the teammate by their records, and one off for each death.
+// player and the teammate by their records, and counted again from the living at each death, the player's too.
 void testTeams() {
 	sim::Story story = plot();
 	const auto team = [](int n) { return formats::nameHash((n < 10 ? "aiteam_0" : "aiteam_") + std::to_string(n)); };
@@ -1345,6 +1345,16 @@ void testTeams() {
 	state.people[0].health = 0;
 	sim::step(story, kRules, state, skipped);
 	check(left(1) == 1 && left(26) == 2 && left(21) == 0 && lives(state, "mate") == 0, "the teammate's, by their record");
+	state.people[3].side &= ~0x40000000u;  // as restraining a villager does
+	sim::step(story, kRules, state, skipped);
+	check(left(30) == 2, "a side that changes changes no count by itself");
+	state.player.health = 0;
+	sim::step(story, kRules, state, skipped);
+	check(left(30) == 1, "a death counts the teams again, from the sides as they now are");
+	check(left(1) == 0 && left(26) == 1 && lives(state, "player") == 0, "the player's death takes them off their teams, and they no longer live");
+	state.scripts.set(team(26), 7);
+	sim::step(story, kRules, state, skipped);
+	check(left(26) == 7 && state.player.notedDead, "and once");
 }
 
 // FALSE is never true, and is not a command the engine does not know.
