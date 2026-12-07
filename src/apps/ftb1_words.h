@@ -25,4 +25,10 @@ struct Words {
 // The alpha of the chosen button's words so many steps (of 60 a second) after the scene opened: from half to whole and back each second.
 [[nodiscard]] float chosenAlpha(std::uint64_t steps);
 
+// The typed line's cursor (docs/re/ftb1.md, the screen keyboard): the glyph of |, at half alpha, after the line.
+inline constexpr char kCursor = '|';
+inline constexpr float kCursorAlpha = 128.0f / 255.0f;
+// Whether it shows so many steps after the scene opened: for half a second, then hidden for half. Which half the scene starts in is a guess.
+[[nodiscard]] bool cursorShown(std::uint64_t steps);
+
 }  // namespace socom::apps

@@ -27,6 +27,11 @@ float chosenAlpha(std::uint64_t steps) {
 	return static_cast<float>(0.5 + 0.5 * std::fabs(std::sin(std::numbers::pi * turn)));
 }
 
+bool cursorShown(std::uint64_t steps) {
+	constexpr std::uint64_t kHalf = 30;
+	return (steps / kHalf) % 2 == 0;
+}
+
 Words layOut(const formats::Font &font, const formats::UiText &text, std::array<float, 3> node, std::array<std::array<std::uint32_t, 2>, 2> sizes,
 			 std::optional<float> alpha) {
 	const float texel = text.size * font.scale;

@@ -415,7 +415,7 @@ public:
 			}
 		}
 		if (typing != nullptr) {
-			if (auto done = keyboardWords(*typing); !done) {
+			if (auto done = keyboardWords(*typing, steps); !done) {
 				return std::unexpected(done.error());
 			}
 		}
@@ -440,8 +440,13 @@ private:
 		batch.geometry = nullptr;
 	}
 
-	// The words of a text at its node, if it has some and its node is in the level.
-	std::expected<void, std::string> words(const formats::UiText &text, std::optional<float> alpha) {
+	// The words of a text at its node, if it has some and its node is in the level. cursor: in place of them, only the cursor's glyph
+	// where a character after them would stand, at alpha.
+	std::expected<void, std::string> words(const formats::UiText &shown, std::optional<float> alpha, bool cursor = false) {
+		formats::UiText text = shown;
+		if (cursor) {
+			text.chars.push_back(kCursor);
+		}
 		const auto font = std::ranges::find(*fonts_, text.font, &formats::Font::name);
 		const auto place = loaded_->level.apart.find(text.node);
 		if (text.chars.empty() || place == loaded_->level.apart.end()) {
@@ -460,7 +465,15 @@ private:
 				textures[i] = &picture->second;
 			}
 		}
-		const Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
+		Words laid = layOut(*font, text, place->second.frame.at, sizes, alpha);
+		if (cursor) {
+			// The cursor is the last glyph laid out: the last corners of the texture whose glyphs it added to.
+			const Words before = layOut(*font, shown, place->second.frame.at, sizes, alpha);
+			for (std::size_t i = 0; i < 2; ++i) {
+				const bool added = laid.corners[i].size() > before.corners[i].size();
+				laid.corners[i].erase(laid.corners[i].begin(), added ? laid.corners[i].end() - 4 : laid.corners[i].end());
+			}
+		}
 		for (std::size_t i = 0; i < 2; ++i) {
 			if (laid.corners[i].empty()) {
 				continue;
@@ -486,7 +499,8 @@ private:
 
 	// What the program writes on its keyboard: the prompt, the line typed, and the labels of the keys of one character. The labels of the
 	// others are the program's own words, which are not on the disc.
-	std::expected<void, std::string> keyboardWords(const Ftb1Scene::Typing &typing) {
+	// The cursor blinks after the line, so many steps after the scene opened.
+	std::expected<void, std::string> keyboardWords(const Ftb1Scene::Typing &typing, std::uint64_t steps) {
 		const auto text = [](std::uint32_t node, std::string chars, formats::UiText::Align align, std::uint32_t above, float shade) {
 			formats::UiText out;
 			out.node = node;
@@ -517,7 +531,11 @@ private:
 		if (auto drawn = words(text(formats::partOf(typing.object, kPromptNode), typing.prompt, Align::Left, kLineAbove, 1), {}); !drawn) {
 			return drawn;
 		}
-		return words(text(formats::partOf(typing.object, kLineNode), typing.keyboard.line(), Align::Left, kLineAbove, 1), {});
+		const formats::UiText line = text(formats::partOf(typing.object, kLineNode), typing.keyboard.line(), Align::Left, kLineAbove, 1);
+		if (auto drawn = words(line, {}); !drawn) {
+			return drawn;
+		}
+		return cursorShown(steps) ? words(line, kCursorAlpha, true) : std::expected<void, std::string>();
 	}
 	const Loaded *loaded_;
 	const std::vector<formats::Font> *fonts_;
