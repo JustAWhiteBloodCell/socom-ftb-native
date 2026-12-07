@@ -171,6 +171,8 @@ struct Mind {
 	bool held = false;              // by SIGNAL 2 until SIGNAL 3: they do nothing of their own, but what they are ordered to
 	bool operator==(const Mind &) const = default;
 	float aside = 0;     // the side they go along a wall met head on, -1 or 1, until nothing pushes them; or 0
+	std::array<float, 2> walked{};  // x, z of the last walked grid cell they stood on
+	bool hasWalked = false;
 };
 
 // Bits of whose side someone is on. Those that stand for neither have both.

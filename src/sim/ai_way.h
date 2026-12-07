@@ -12,6 +12,9 @@ namespace socom::sim {
 // on one map. docs/re/gameplay-ai.md
 [[nodiscard]] std::optional<std::array<float, 2>> wayTo(const formats::AiGrid &grid, const Ground &ground, const Vector &from, const Vector &to);
 
+// Whether the cell under a place, on the first map that has one there, is of a kind that is walked, or nothing if no map has.
+[[nodiscard]] std::optional<bool> walkedAt(const formats::AiGrid &grid, const Vector &at);
+
 // Whether nothing of a map is between a place and another, along x and z. Not if the first is above or below it.
 [[nodiscard]] bool clearOver(const formats::AiGrid::Map &map, const Vector &from, const std::array<float, 2> &to);
 

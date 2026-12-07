@@ -347,11 +347,23 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	mind.speed = speed;
 	mind.plan = std::max(mind.plan - rules::kStep, 0.0f);
 	const auto left = [&] { return std::hypot(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]); };
+	// No way starts on an unwalked cell: walk straight back to the last walked one first
+	// (gameplay-ai.md, "On edges, steps and walls").
+	const auto onWalked = walkedAt(grid, person.position);
+	if (onWalked.value_or(false)) {
+		mind.walked = {person.position[0], person.position[2]};
+		mind.hasWalked = true;
+	}
 	if (mind.plan <= 0 || (mind.going && left() < rules::kThere)) {
 		mind.plan = rules::kPlans;
-		const auto way = wayTo(grid, ground, person.position, aim);
-		mind.going = way.has_value();
-		mind.goal = way.value_or(std::array<float, 2>{});
+		if (onWalked == false && mind.hasWalked) {
+			mind.going = true;
+			mind.goal = mind.walked;
+		} else {
+			const auto way = wayTo(grid, ground, person.position, aim);
+			mind.going = way.has_value();
+			mind.goal = way.value_or(std::array<float, 2>{});
+		}
 	}
 	if (!mind.going || left() < 1e-3f || mind.opens != 0) {
 		return;

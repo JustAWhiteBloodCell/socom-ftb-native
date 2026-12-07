@@ -446,12 +446,12 @@ void testWays() {
 	formats::AiGrid on = all;
 	on.maps[0].cells[20 * 40 + 20] = formats::AiGrid::kBlocked;
 	check(wayTo(on, open, {5, 0, 5}, {5, 0, 105}).has_value(), "from a cell with no room");
-	// From one of a kind nobody walks, ours starts at the nearest free cell that no wall is before (the game's has no way, O53).
-	const Ground wall = flat(21);
+	// From one of a kind nobody walks there is no way, as in the game, not from the nearest free cell beside it, as before, which
+	// could be over what stood between (VILLAGE_SP2's teammate, O53).
 	const formats::AiGrid beside = gridOf([](std::uint32_t, std::uint32_t z) { return z < 20 || z >= 22; });
-	const auto here = wayTo(beside, open, {5, 0, 17}, {5, 0, 105}), there = wayTo(beside, wall, {5, 0, 17}, {5, 0, -105});
-	check(here && (*here)[1] > 20, "what is nearest");
-	check(there && (*there)[1] < 0 && !wayTo(beside, wall, {5, 0, 17}, {5, 0, 105}), "but not through a wall");
+	check(!wayTo(beside, open, {5, 0, 17}, {5, 0, 105}) && !wayTo(beside, open, {5, 0, 17}, {5, 0, -105}), "not from a cell nobody walks");
+	const auto a = walkedAt(beside, {5, 0, 17}), b = walkedAt(beside, {5, 0, -15}), c = walkedAt(beside, {500, 0, 5});
+	check(a == false && b == true && !c, "which cells are walked: " + std::to_string(a.has_value()) + std::to_string(a.value_or(true)) + " " + std::to_string(b.has_value()) + std::to_string(b.value_or(false)) + " " + std::to_string(c.has_value()));
 	// Nor over cells of a kind nobody walks, whatever their clearance.
 	for (const std::uint8_t kind : std::array<std::uint8_t, 4>{0, 8, 9, 10}) {
 		formats::AiGrid kinds = all;
@@ -1027,6 +1027,44 @@ void testBareEdges() {
 		const Vector at = walk(drop, high);
 		check(at[0] > 40 && std::abs(at[1]) < 0.1f, "off a drop of " + std::to_string(high) + ": at " + std::to_string(at[0]) + " " + std::to_string(at[1]));
 	}
+}
+
+// Put onto cells of a kind nobody walks, 7 cells from where they stood, they walk back there without a way and go on from it, as the
+// game's teammate did on WATER_RIG (re/gameplay-ai.md, "On edges, steps and walls"); ours slides onto such cells beside walls, and
+// POLAND_MINE's then stood for good (O53).
+void testWalkBack() {
+	formats::AiGrid grid = gridOf([](auto, auto) { return true; });
+	for (std::size_t z = 15; z < 26; ++z) {
+		for (std::size_t x = 25; x < 30; ++x) {
+			grid.maps[0].kinds[z * 40 + x] = 9;
+			grid.maps[0].cells[z * 40 + x] = 0;
+		}
+	}
+	const Ground open = flat();
+	const Arsenal arsenal = makeArsenal();
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{5, 5}, {5, 150}}}}};
+	const auto from = [&](bool stood) {
+		State state = scene(open, {someone(5, 5, 0)});
+		state.player.position = {400, 1, -400};
+		state.people[0].mind.route = 0;
+		state.people[0].mind.point = 1;
+		if (stood) {
+			think(open, grid, arsenal, state, routes);
+		}
+		state.people[0].position = {75, 0, 5};
+		state.people[0].mind.plan = 0;
+		Vector farthest = state.people[0].position;
+		for (int i = 0; i < 60 * 30; ++i) {
+			think(open, grid, arsenal, state, routes);
+			if (state.people[0].position[2] > farthest[2]) {
+				farthest = state.people[0].position;
+			}
+		}
+		return farthest;
+	};
+	const Vector back = from(true), never = from(false);
+	check(back[2] > 140, "back to where they stood, and on: as far as " + std::to_string(back[0]) + " " + std::to_string(back[2]));
+	check(never[0] == 75 && never[2] == 5, "with nowhere to go back to, they stay");
 }
 
 // A post 2 thick, 10 wide and 28 high right on the way, as on WATER_RIG_SP at -112.7 183 72 where the fuzz (seeds 1 and 3) left the teammate
@@ -1777,6 +1815,7 @@ int main() {
 	testOutOfBehind();
 	testLeaning();
 	testBareEdges();
+	testWalkBack();
 	testPost();
 	testBlows();
 	testMate();

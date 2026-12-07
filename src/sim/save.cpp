@@ -156,6 +156,9 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.goal[1]);
 		archive(person.mind.going);
 		archive(person.mind.aside);
+		archive(person.mind.walked[0]);
+		archive(person.mind.walked[1]);
+		archive(person.mind.hasWalked);
 		archive(person.mind.turning);
 		archive(person.mind.alarmed);
 		archive(person.mind.fell);

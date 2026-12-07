@@ -141,25 +141,28 @@ std::optional<std::vector<Cell>> shortest(const Map &map, const Cell &from, cons
 std::optional<std::array<float, 2>> wayTo(const formats::AiGrid &grid, const Ground &ground, const Vector &from, const Vector &to) {
 	for (const Map &map : grid.maps) {
 		const auto inFrom = cellOf(map, from), inTo = cellOf(map, to);
-		// The way starts on the cell they stand on where it is of a kind that is walked, whatever its clearance, as the game's does.
-		// The game has no way at all from one of a kind nobody walks; ours walks onto such cells beside walls, where the game's may not
-		// (O53), so from there it starts at the nearest free cell that no wall is before, as the end does (ours).
-		const auto a = !inFrom ? std::nullopt : walked(map, *inFrom) ? inFrom : nearest(map, ground, from, *inFrom);
-		const auto b = inTo ? nearest(map, ground, to, *inTo) : std::nullopt;
+		// Start cell as the game's (gameplay-ai.md, "Finding the way"); the end's nearest free cell is ours.
+		const auto a = inFrom && walked(map, *inFrom) ? inFrom : std::nullopt, b = inTo ? nearest(map, ground, to, *inTo) : std::nullopt;
 		const auto way = a && b ? shortest(map, *a, *b) : std::nullopt;
 		if (!way) {
 			continue;
 		}
 		// As far along it as one can go straight.
-		std::size_t last = 0;
-		if (*a == *inFrom) {
-			last = std::min<std::size_t>(1, way->size() - 1);
-			while (last + 1 < way->size() && straight(map, *a, (*way)[last + 1])) {
-				++last;
-			}
+		std::size_t last = std::min<std::size_t>(1, way->size() - 1);
+		while (last + 1 < way->size() && straight(map, *a, (*way)[last + 1])) {
+			++last;
 		}
 		const Cell &cell = (*way)[last];
 		return std::array{map.low[0] + (static_cast<float>(cell.x) + 0.5f) * kCell, map.low[2] + (static_cast<float>(cell.z) + 0.5f) * kCell};
+	}
+	return std::nullopt;
+}
+
+std::optional<bool> walkedAt(const formats::AiGrid &grid, const Vector &at) {
+	for (const Map &map : grid.maps) {
+		if (const auto cell = cellOf(map, at)) {
+			return walked(map, *cell);
+		}
 	}
 	return std::nullopt;
 }

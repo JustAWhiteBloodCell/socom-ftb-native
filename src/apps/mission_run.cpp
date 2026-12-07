@@ -829,9 +829,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 				watch.emplace(ground, box, story.teammate, &ways);
 				play();
 				const std::uint64_t ticks = state.tick - begun.tick;
-				std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f\n", replayed ? options.replay.c_str() : std::to_string(played).c_str(), told,
+				// -1 when the mission has no teammate.
+				const auto mate = std::ranges::find(state.people, story.teammate, &sim::Person::name);
+				const double mateApart = story.teammate == 0 || mate == state.people.end() ? -1.0 : std::hypot(static_cast<double>(mate->position[0] - state.player.position[0]), static_cast<double>(mate->position[2] - state.player.position[2]));
+				std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f, teammate %.0f from them\n", replayed ? options.replay.c_str() : std::to_string(played).c_str(), told,
 							static_cast<unsigned long long>(ticks), static_cast<double>(state.player.position[0]), static_cast<double>(state.player.position[1]), static_cast<double>(state.player.position[2]),
-							static_cast<double>(state.player.health));
+							static_cast<double>(state.player.health), mateApart);
 				if (told > 0 && !replayed && !options.fuzzOut.empty()) {
 					std::ofstream(options.fuzzOut + std::to_string(played) + ".input") << apps::fuzz::write(script);
 				}
