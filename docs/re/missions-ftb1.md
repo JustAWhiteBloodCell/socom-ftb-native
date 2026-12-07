@@ -106,8 +106,16 @@ ahead takes both east up the valley the same way: at 1 s 2039 and 2040 along x, 
 nearly head on and stop dead, the game's at (2221.9, -35.8, 2487.5) and the engine's at (2221.8, -35.7, 2487.7), as what a wall
 leaves of a step is not gone under 0.1 ([gameplay-collision.md](gameplay-collision.md), *Along a wall*;
 `tools/harness/watch_ftb1_rock_face.py`). Turned about by hand in the game and walked west, its player stopped at (2132, -51, 2496),
-6.2 from an upright face of material 2 at x 2125.8; the engine was not walked that way. Not done:
-a route that reaches o_village by walking, and what the guards on the way do.
+6.2 from an upright face of material 2 at x 2125.8; the engine was not walked that way.
+
+The way to the village goes round that rock: a search over the level's ground (slopes holding the player, steps under 3,
+6 clear of anything else) finds it north along x 2148 to z 2610, then east along z 2664, through the first two guards' route,
+into `o_village` at x 2540. Steered to seven points on it by the same rule, the game's player and the engine's both reach
+(2590, -11, 2670), the engine's way at most 15.5 from the game's and half of it within 3.1, heights within 1.5. Each point
+is reached up to 42 steps (0.7 s) later in the game. Five hints pause the game on the way, the first at (2172, -47, 2660)
+when an enemy comes into view; part of a step in which one comes counts as moving, which explains up to 30 steps of that,
+not all (`likely`, `tools/harness/compare_ftb1_route.py`, 5 of 5; sim_run has no people). Not done: what the guards on the
+way do, and whether POBJ1 is set on arriving this way.
 
 ## Routes
 
