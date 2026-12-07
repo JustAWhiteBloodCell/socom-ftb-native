@@ -23,6 +23,7 @@ struct Arsenal {
 		float effective = 0, farthest = 0;
 		float interval = 0;
 		std::uint16_t rounds = 0;  // that a magazine takes, or 0 if it is never empty
+		float heard = 0, struck = 0;  // how far a shot is heard, and where it strikes
 		[[nodiscard]] float pointsAt(float distance) const;
 		bool operator==(const Gun &) const = default;
 	};
@@ -60,6 +61,8 @@ struct Arsenal {
 	std::uint32_t mate = 0;     // the teammate, by name, who falls dead by kMateKilled where the disc has it; 0 for none
 	std::optional<formats::Firearm> weapon, second;  // the player's
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
+	float heard = 0, secondHeard = 0;                // how far a shot of them is heard
+	float struck = 0, secondStruck = 0;              // and where it strikes
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
 	std::array<Grenade, 3> rounds{};                 // of the two weapons, where they fire what goes off, and of a launcher among the equipment
 	std::map<std::uint32_t, Grenade> carried{};      // all that can be thrown, by name, for who else throws

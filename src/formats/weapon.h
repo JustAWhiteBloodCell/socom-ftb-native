@@ -53,6 +53,8 @@ struct Ammunition {
 	bool dazzles = false;         // whoever is near
 	float speed = 0;              // that it leaves with, or 0
 	std::uint32_t model = 0;      // of what flies, a node's hash
+	float heard = 0;              // how far a shot of it is heard
+	float struck = 0;             // and where it strikes
 };
 
 // An attachment that is looked through.

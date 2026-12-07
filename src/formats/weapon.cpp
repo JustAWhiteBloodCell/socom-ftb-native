@@ -95,7 +95,8 @@ std::expected<Firearms, Error> parseFirearms(std::span<const std::byte> entry) {
 	for (const std::size_t at : *ammunition) {
 		const std::uint32_t blast = le32(entry, at + 0x19C);
 		const float speed = std::bit_cast<float>(le32(entry, at + 0x1A4));
-		out.ammunition.push_back({le32(entry, at + kName), low(entry, at + 0x1A8), low(entry, at + 0x19C), static_cast<float>(blast >> 16), low(entry, at + 0x1B0), le32(entry, at + 0x1B8) != 0 && (blast & 0xFFFF) == 0, std::isfinite(speed) && speed > 0 ? speed : 0, le32(entry, at + 0x1D0)});
+		out.ammunition.push_back({le32(entry, at + kName), low(entry, at + 0x1A8), low(entry, at + 0x19C), static_cast<float>(blast >> 16), low(entry, at + 0x1B0), le32(entry, at + 0x1B8) != 0 && (blast & 0xFFFF) == 0, std::isfinite(speed) && speed > 0 ? speed : 0, le32(entry, at + 0x1D0),
+									 static_cast<float>(le32(entry, at + 0x1BC) & 0xFFFF), static_cast<float>(le32(entry, at + 0x1A8) >> 17)});
 	}
 	for (const std::size_t at : *weapons) {
 		const std::size_t p = le32(entry, at + 0x19C);

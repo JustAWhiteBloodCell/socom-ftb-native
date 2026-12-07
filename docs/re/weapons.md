@@ -38,7 +38,10 @@ A weapon (offsets in its record) has the offset of its parameters at 19C. They s
 Half and double values of 0C, 1C, 20, 24 and 34, and the rest of 08 to 18, changed neither damage nor the cone nor the time to reload (one-off).
 
 A kind of ammunition has its damage at 1A8, the low half, in thousandths (confirmed: 200, 400, 800). The upper half and the
-other words did nothing to the damage (one-off).
+other words did nothing to the damage (one-off). The top 15 bits of 1A8 (from bit 17) are how far its strike is heard, and the
+low half of 1BC how far its shot is: in GLOBAL.ZDB's first twelve kinds the strike 0 to 175 and the shot 75 to 250, the upper half
+of 1BC 1000 in all, not known (likely: as FTB1's 20 and 2C, whose shot QA watched wake people to 700, missions-ftb1.md, *Who is
+awake*; the strike from the reader, not watched). The engine reads both (`Ammunition::heard`, `struck`).
 
 ## A shot
 

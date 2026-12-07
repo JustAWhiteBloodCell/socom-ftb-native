@@ -1171,8 +1171,11 @@ void testArsenal() {
 		characters.types.push_back(type);
 	}
 	formats::Firearms firearms{{rifle()}, {{0, 0.4f, 0, 0}}};
+	firearms.ammunition[0].heard = 700;
+	firearms.ammunition[0].struck = 250;
 	const std::vector<std::uint32_t> side{10, 11, 12, 13};
 	Arsenal made = arsenal(characters, firearms, side);
+	check(made.bodies.at(14).gun && made.bodies.at(14).gun->heard == 700 && made.bodies.at(14).gun->struck == 250 && made.heard == 700 && made.struck == 250, "how far shots are heard, and their strikes, others' and the player's");
 	check(made.weapon && close(made.damage, 35) && made.bodies.size() == 6, "made");
 	check(!made.bodies.at(13).hostile && made.bodies.at(14).hostile && !made.bodies.at(15).hostile, "the teams and the unarmed are no targets");
 	check(close(made.bodies.at(12).whole[kTorso], 6) && close(made.bodies.at(12).armour[5], 12), "bodies");
@@ -1212,6 +1215,9 @@ void testArsenal() {
 	pistol.name = 2;
 	pistol.ammunition = 2;
 	formats::Firearms more{{rifle(), pistol, grenade, smoke, kit}, {{0, 0.4f, 0, 0}, {0, 0, 0.7f, 110}, {0, 0.2f, 0, 0}}};
+	more.ammunition[0].heard = 700;
+	more.ammunition[2].heard = 500;
+	more.ammunition[2].struck = 250;
 	constexpr std::uint32_t kMedkit = 0xB713A3C2;
 	characters.types[0].items = {1, 2, 22, 20};
 	check(arsenal(characters, more, side).medkits == 0, "other equipment is no medkit");
@@ -1229,6 +1235,7 @@ void testArsenal() {
 	more.scopes = {{31, {1.5f, 3}}, {32, {8}}, {33, {9}}};
 	made = arsenal(characters, more, side);
 	check(made.second && made.second->name == 2 && close(made.secondDamage, 17.5f) && made.medkits == 5, "a second weapon and medkits");
+	check(made.heard == 700 && made.secondHeard == 500 && made.secondStruck == 250 && made.struck == 0, "how far a shot of each is heard, and its strike, by its ammunition");
 	check(made.scope == std::vector{1.5f, 3.0f} && made.secondScope == std::vector{8.0f}, "scopes, each on its weapon");
 	check(close(made.grenades[0].points, 98) && close(made.grenades[0].radius, 110) && made.grenades[0].count == 3 && made.grenades[0].name == 20 && made.grenades[1].count == 0, "grenades that go off");
 	characters.types[0].items = {1, 2, 20, 20, 20, 20};

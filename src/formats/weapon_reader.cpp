@@ -95,9 +95,11 @@ std::expected<Firearms, Error> Weapons004::firearms(std::span<const std::byte> e
 	}
 	Firearms out;
 	for (const std::size_t at : *ammunition) {
-		// What dazzles is not known in this layout.
+		// What dazzles is not known in this layout. How far a shot is heard is the lower half of 2C, in the game's units, the upper
+		// half not known; how far its strike is, the top 15 bits of 20 (docs/re/missions-ftb1.md, Who is awake).
 		const float speed = number(entry, at + 0x1C);
-		out.ammunition.push_back({le32(entry, at + 4), low(entry, at + 0x20), low(entry, at + 0x18), static_cast<float>(le32(entry, at + 0x18) >> 16), low(entry, at + 0x24), false, std::isfinite(speed) && speed > 0 ? speed : 0, le32(entry, at + 0x34)});
+		out.ammunition.push_back({le32(entry, at + 4), low(entry, at + 0x20), low(entry, at + 0x18), static_cast<float>(le32(entry, at + 0x18) >> 16), low(entry, at + 0x24), false, std::isfinite(speed) && speed > 0 ? speed : 0, le32(entry, at + 0x34),
+								  static_cast<float>(le32(entry, at + 0x2C) & 0xFFFF), static_cast<float>(le32(entry, at + 0x20) >> 17)});
 	}
 	for (const std::size_t at : *attachments) {
 		out.attachments.push_back({le32(entry, at + 8), le32(entry, at + 0x164), 0, 0, 0});

@@ -152,3 +152,6 @@
   cent_house, generator1 to 4) begin by waiting until the variable 4e3791c4 is 1, and then give their GOTO. Only script 27c5f287 sets it to 1
   (its 14th command), and in `disc_story` CHILE_VILLAGE 20 it has not begun, so the variable stays 0 and those seven never move (2026-12-07,
   one run, scripts read locally). What starts 27c5f287 in the game is not known; the reader was asked. Bears on O52: five of the seven crouch asleep.
+- **O57** Whether a suppressor lessens how far a shot is heard is not known in either game: every one of FTB1's 26 kinds of
+  ammunition has 700, so it would be the attachment's or the weapon's ([re/missions-ftb1.md](re/missions-ftb1.md), *Who is
+  awake*). The engine reads `Ammunition::heard` and `struck` and nothing lessens them.

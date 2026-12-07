@@ -999,7 +999,8 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			// The first is what they hold.
 			const auto found = std::ranges::find(firearms.weapons, type.items.front(), &formats::Firearm::name);
 			if (found != firearms.weapons.end() && found->ammunition < firearms.ammunition.size() && found->interval > 0 && found->sort != formats::kGrenade && found->sort != formats::kEquipment) {
-				gun = {rules::kDamage * found->damage * firearms.ammunition[found->ammunition].damage, found->effective, found->farthest, found->interval, found->rounds};
+				const formats::Ammunition &ammunition = firearms.ammunition[found->ammunition];
+				gun = {rules::kDamage * found->damage * ammunition.damage, found->effective, found->farthest, found->interval, found->rounds, ammunition.heard, ammunition.struck};
 			}
 		}
 		std::vector<std::uint32_t> throws;
@@ -1068,6 +1069,8 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 		} else if (weapons < 2 && i == weapons && found->interval > 0) {
 			(weapons == 0 ? out.weapon : out.second) = *found;
 			(weapons == 0 ? out.damage : out.secondDamage) = rules::kDamage * found->damage * ammunition.damage;
+			(weapons == 0 ? out.heard : out.secondHeard) = ammunition.heard;
+			(weapons == 0 ? out.struck : out.secondStruck) = ammunition.struck;
 			if (use == Use::Gun && firesRounds(ammunition)) {
 				Arsenal::Grenade &round = out.rounds[weapons];
 				round.name = found->name;

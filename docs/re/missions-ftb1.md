@@ -119,13 +119,22 @@ word 3C is 0 for one who is asleep and not 0 (17) for one who is awake; each per
 mission's first hint, closed with cross every 2 s), and from `ftb1-o39-free.ppst` a few seconds later (one-off scripts,
 not kept).
 
+**Correction: a shot wakes them, not nearness.** QA watched the same word in PPSSPP over CHILE_VILLAGE's 32 with and without
+firing: with no shot none of the 32 woke; at the player's first shot the 21 within 672 of the player woke and the one at 709 did
+not. Every one of FTB1's 26 kinds of ammunition (GLOBAL.ZDB's WEAP, records of 3C bytes) has 700 in the lower half of its word
+2C, and the upper half is 1000 in all, meaning unknown; so a shot is heard to 700, its ammunition's lower half of 2C. Where a shot
+strikes is heard too, to the top 15 bits of the word 20 (250 for 5.56, the reader's; QA's impact at 250). Whether a suppressor
+lessens either is not known: no record differs, so it would be the attachment's (O57). The runs below, that seemed to wake all within about 700 when play went on, came from a shot (likely: QA's
+runs, which fire and do not; the edge 672 to 709 as the 692 to 725 below). The engine reads both (`Ammunition::heard` and
+`struck`, the Arsenal's for the player's two weapons and each body's gun); who wakes by them is the `ai` side's.
+
 | Finding | Confidence |
 |---|---|
-| Nobody is awake until play goes on after the first hints; then, in one frame, **everyone within about 700 of the player** on the ground is: from the start, the 8 within 692 and none of those from 725 on; with the player put at (3250, -55, 2950) before it, the 10 within 651 but one, and none from 739 on. So between 695 and 725, and not a number of them: FTB2's 8 is not FTB1's | likely: two places, one run each, the edge 692 to 725. The place written before play goes on took: who woke followed it |
+| Nobody is awake until play goes on after the first hints; then, in one frame, **everyone within about 700 of the player** on the ground is (by a shot, as above, not by nearness): from the start, the 8 within 692 and none of those from 725 on; with the player put at (3250, -55, 2950) before it, the 10 within 651 but one, and none from 739 on. So between 695 and 725, and not a number of them: FTB2's 8 is not FTB1's | likely: two places, one run each, the edge 692 to 725. The place written before play goes on took: who woke followed it |
 | The one within that was not woken, person 19 at 161, is not explained ([gameplay-ai.md](gameplay-ai.md) has one asleep at 151 until the player fired) | one run |
 | **Who is awake stays so.** Of those woken at the start none was asleep again over 24 s of walking and turning | one run. A second, the player put 1,300 away after the start, wrote 3 of the 13 copies of the player's place, so the player likely did not move; QA's runs, which write all 13, agree ([gameplay-ai.md](gameplay-ai.md), *Who is awake*) |
 | Who is asleep does not walk their route: with the player put 1,070 from the slope guards before the start, they went a few units in the first frames and then stood, as they still did 9 s on; near the player they are woken and walk it | likely: one run each way |
-| Who comes within about 700 later wakes within 0.3 s, as at the start: [gameplay-ai.md](gameplay-ai.md), *Who is awake*. A run here that found otherwise wrote 3 of the 13 copies of the player's place after the start, so the player did not move; it is withdrawn | see there |
+| Who comes within about 700 later wakes within 0.3 s, as at the start (to be looked at again: as above, a shot wakes them): [gameplay-ai.md](gameplay-ai.md), *Who is awake*. A run here that found otherwise wrote 3 of the 13 copies of the player's place after the start, so the player did not move; it is withdrawn | see there |
 
 ## Weapons and characters
 

@@ -79,8 +79,9 @@ Bytes makeFtb1() {
 	put(out, kAmmunition + 4, kRound);
 	put(out, kAmmunition + 0x18, 2500 | 3u << 16);
 	putFloat(out, kAmmunition + 0x1C, 400);
-	put(out, kAmmunition + 0x20, 2500);
+	put(out, kAmmunition + 0x20, 2500 | 250u << 17);
 	put(out, kAmmunition + 0x24, 1500);
+	put(out, kAmmunition + 0x2C, 700 | 1000u << 16);
 	put(out, kAmmunition + 0x34, kRoundModel);
 	put(out, kWeapon + 0x18, kParameters);
 	put(out, kParameters, kParameters);
@@ -138,6 +139,7 @@ void testFtb1() {
 	check(gun.cones[0] == Firearm::Cone{} && gun.cones[2] == Firearm::Cone{}, "the other stances, of zeros");
 	const Ammunition &round = firearms->ammunition.front();
 	check(round.name == kRound && near(round.damage, 2.5f) && near(round.blast, 2.5f) && round.radius == 3 && near(round.fuse, 1.5f) && round.speed == 400 && round.model == kRoundModel && !round.dazzles, "the round");
+	check(round.heard == 700 && round.struck == 250, "how far its shot is heard, the lower half of 2C, and its strike, the top of 20");
 	check(firearms->attachments[1].name == kPiece && firearms->attachments[1].sort == kScopeSort, "an attachment's sort");
 }
 

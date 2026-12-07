@@ -57,6 +57,7 @@ Bytes make() {
 		put(out, at + 0x19C, (110 + i) << 16 | 700);
 		put(out, at + 0x1A4, i == 0 ? 0x43D48000u : 0x7FC00000u);
 		put(out, at + 0x1B0, 0x27100000u | 2500);
+		put(out, at + 0x1BC, 0x03E80000u | (200 + i));
 		put(out, at + 0x1D0, 0xD0 + i);
 	}
 	// Two magnifications, a scope that has both, and something else.
@@ -112,6 +113,7 @@ void testGood() {
 		return;
 	}
 	check(read->ammunition.size() == 2 && read->ammunition[1].name == 0xB1 && close(read->ammunition[0].damage, 0.4f) && close(read->ammunition[1].damage, 0.5f) && close(read->ammunition[0].blast, 0.7f) && close(read->ammunition[1].radius, 111) && close(read->ammunition[0].fuse, 2.5f) && close(read->ammunition[0].speed, 425) && read->ammunition[1].speed == 0 && read->ammunition[1].model == 0xD1, "ammunition");
+	check(read->ammunition[1].heard == 201 && read->ammunition[0].struck == 100, "how far a shot is heard, the lower half of 1BC, and its strike, the top of 1A8");
 	check(read->weapons.size() == 1, "one weapon");
 	const formats::Firearm &w = read->weapons.front();
 	check(w.name == 0xAA && w.sort == 0xCC && w.ammunition == 1 && close(w.damage, 2.5f) && w.magazines == 10 && w.rounds == 31 && w.text == 0xEE, "what it takes");
