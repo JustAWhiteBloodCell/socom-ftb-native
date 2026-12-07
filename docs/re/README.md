@@ -8,6 +8,15 @@
 Record in each finding: disc ID, the state's PPSSPP revision, steps, what was seen, and confidence.
 Do not paste disassembly, decompiler output, game text or asset bytes. Addresses and field layouts are fine.
 
+## The disassembly reader (clean room)
+
+Since 2026-12-07 the user allows reading the game's code with a disassembler, in one session kept apart for it: the
+*reader*. It works in `~/socom-disasm`, outside this repository, and never edits or commits here. Other sessions ask it
+how something works; it answers in its own words as behaviour (what is read, compared, set, and when, with addresses and
+field offsets), never as code, listings or a routine's steps to port. Its answers go into `docs/re/` like any finding.
+What the reader says from the code alone is `likely`; a harness run that shows it makes it `confirmed`. Nothing it
+looks at, no listing and no decompiler output, is copied into this repository or into a message, reworded or not.
+
 A claim about a file format can also be `confirmed` by a checker in `tools/re/` that tests it on every such
 file of a disc. Say that it is static.
 
