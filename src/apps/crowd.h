@@ -1,10 +1,13 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <set>
+#include <vector>
 
 #include "character.h"
 #include "sim/combat.h"
+#include "sim/rules.h"
 
 namespace socom::apps {
 
@@ -38,7 +41,7 @@ struct PoseChange {
 // Shows the other people of a mission, standing. Nothing in the simulation depends on it.
 class Crowd {
 public:
-	Crowd(assets::Library &library, std::string level, bool asleepCrouch);
+	Crowd(assets::Library &library, std::string level, const sim::Rules &rules);
 
 	// Makes sure that these can be shown. Says what could not be loaded, once for each type.
 	[[nodiscard]] std::vector<std::string> gather(std::span<const sim::Person> people);
@@ -71,6 +74,7 @@ private:
 	std::vector<PoseChange> changes_;  // of each of the people
 	bool fall_ = false;  // whether the disc has how people fall
 	bool asleepCrouch_;  // of the game's rules
+	std::vector<sim::rules::StillOf> stills_;  // so
 };
 
 }  // namespace socom::apps

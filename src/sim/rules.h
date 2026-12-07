@@ -130,6 +130,12 @@ struct Waking {
 	bool operator==(const Waking &) const = default;
 };
 inline constexpr Waking kWaking{};
+// What a kind of character (its hash, animsets.md) plays standing still where it is another action (its hash) than the one of
+// the named clips. Fireteam Bravo 2 has none (likely, one guard watched); Fireteam Bravo 1's GUARD plays 43b9fe3c (open-items O52).
+struct StillOf {
+	std::uint32_t kind, action;
+	bool operator==(const StillOf &) const = default;
+};
 struct Nearness {
 	float radius, height;  // along the ground, and either way
 	int points;
@@ -307,6 +313,8 @@ struct Rules {
 	// Whether who is asleep and has never woken crouches where they stand. Ours until the game's reason is known (open-items O52):
 	// Fireteam Bravo 2's all did, most of Fireteam Bravo 1's stood.
 	bool asleepCrouch;
+	// What kinds of the other people play otherwise standing still.
+	std::vector<rules::StillOf> stills;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -315,7 +323,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

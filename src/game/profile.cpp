@@ -1,5 +1,7 @@
 #include "game/profile.h"
 
+#include "formats/names.h"
+
 #include <utility>
 
 namespace socom::game {
@@ -61,6 +63,8 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
 	// Most of who is asleep stands (open-items O52).
 	rules.asleepCrouch = false;
+	// Its guards standing still play 66, of action 43b9fe3c; its civilians 306 as Fireteam Bravo 2's (open-items O52).
+	rules.stills = {{formats::nameHash("GUARD"), 0x43b9fe3c}};
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at
 	// its heights over the feet there.
 	rules.eyeNearer = {{8.91f, 18.35f - 13.12f}, {13.25f, 18.35f - 18.17f}, {19.76f, 0}};

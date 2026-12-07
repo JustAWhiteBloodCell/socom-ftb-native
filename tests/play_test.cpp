@@ -176,6 +176,18 @@ void testOfKind() {
 	check(apps::ofKind(kFtb2, set, kCivilian)[sim::Clip::Forward] == 12, "an action of the other kind alone changes nothing");
 	set.uses[{2, 12}] = 99;
 	check(apps::ofKind(kFtb2, set, kCivilian)[sim::Clip::Raised] == 7, "a use of no record is skipped");
+	// A game whose people stand still by another action than the named clips' (sim::Rules::stills).
+	constexpr std::uint32_t kStands = 0xA10, kWaits = 0xA20;
+	set.actions = {{kStands, 10}, {kWaits, 30}};
+	set.records.push_back({6, {}});
+	set.records.push_back({66, {}});
+	set.uses[{1, 30}] = 6;
+	set.uses[{0, 30}] = 7;
+	const sim::ClipNumbers guard = apps::ofKind(kFtb2, set, kGuard, kWaits);
+	check(guard[sim::Clip::Still] == 66 && guard[sim::Clip::FirstStill] == 66 && guard[sim::Clip::Raised] == 7, "a guard stands still by the game's action");
+	check(apps::ofKind(kFtb2, set, kSeal, kStands) == kFtb2, "an action that the kind plays so already changes nothing, of a clip among its styles too");
+	check(apps::ofKind(kFtb2, set, kCivilian, 0xBAD) == apps::ofKind(kFtb2, set, kCivilian) && apps::ofKind(kFtb2, set, kCivilian, kWaits) == apps::ofKind(kFtb2, set, kCivilian),
+		  "an action the disc or the kind lacks changes nothing");
 }
 
 void testOver() {

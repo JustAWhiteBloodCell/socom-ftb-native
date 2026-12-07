@@ -139,6 +139,8 @@
   sleep, where the twelve's wait on FALSE and give no order. So "asleep with an order waiting crouches" is likely, and in FTB2
   all 120 asleep at four mission starts crouched (whether each had an order was not looked at). Until that is wired (O50's
   script work), the engine's rule is ours and per game (`sim::Rules::asleepCrouch`): FTB2's asleep crouch, FTB1's stand, so in
-  CHILE_VILLAGE the five stand where the game has them crouch. Also not known: what an idle guard plays. FTB1's awake guards stood
-  by 66, GUARD's clip of action 43b9fe3c, where the engine plays 1, its clip of 64b918b6; in FTB2 (VILLAGE_SP1, one run) one idle
-  guard played 1 and another 67 (43b9fe3c) before walking off, so which of the two the game picks is not settled.
+  CHILE_VILLAGE the five stand where the game has them crouch. Standing still, FTB1's GUARD plays 66, of action 43b9fe3c, and
+  its civilians 306, of 64b918b6, the named clips' (2026-12-06, the same run); in FTB2 (2026-12-07, five states, 6 s each, 222
+  characters) the one guard that stood still played 1, of 64b918b6, and 67 (43b9fe3c) was seen only on two who were walking, between
+  steps. So the engine has FTB1's GUARD stand still by 43b9fe3c (`sim::Rules::stills`), and FTB2's side rests on one guard (likely).
+  Not watched: what FTB1's teammate and SEALs play standing still, and why a game picks either action.

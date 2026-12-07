@@ -46,7 +46,7 @@ std::vector<std::map<std::uint32_t, std::uint32_t>> actionsOfClips(const formats
 
 }  // namespace
 
-sim::ClipNumbers ofKind(const sim::ClipNumbers &named, const formats::AnimationSet &set, std::uint32_t kind) {
+sim::ClipNumbers ofKind(const sim::ClipNumbers &named, const formats::AnimationSet &set, std::uint32_t kind, std::optional<std::uint32_t> still) {
 	const auto place = std::ranges::find(set.kinds, kind);
 	if (kind == 0 || place == set.kinds.end()) {
 		return named;
@@ -62,14 +62,28 @@ sim::ClipNumbers ofKind(const sim::ClipNumbers &named, const formats::AnimationS
 	}
 	const auto to = static_cast<std::uint32_t>(place - set.kinds.begin());
 	sim::ClipNumbers out = named;
-	if (most == 0 || to == from) {
+	if (most != 0 && to != from) {
+		for (std::uint16_t &number : out.numbers) {
+			const auto action = actions[from].find(number);
+			const auto use = action == actions[from].end() ? set.uses.end() : set.uses.find({to, action->second});
+			if (use != set.uses.end() && use->second < set.records.size()) {
+				number = static_cast<std::uint16_t>(set.records[use->second].clip);
+			}
+		}
+	}
+	const formats::AnimationSet::Record *stands = still ? set.find(to, *still) : nullptr;
+	if (stands == nullptr) {
 		return out;
 	}
-	for (std::uint16_t &number : out.numbers) {
-		const auto action = actions[from].find(number);
-		const auto use = action == actions[from].end() ? set.uses.end() : set.uses.find({to, action->second});
-		if (use != set.uses.end() && use->second < set.records.size()) {
-			number = static_cast<std::uint16_t>(set.records[use->second].clip);
+	// What the record plays in any style is already standing so; else its own clip.
+	const auto plays = [&](std::uint16_t number) {
+		return number == stands->clip || std::ranges::any_of(stands->styles, [&](const formats::AnimationSet::Style &style) {
+				   return std::ranges::contains(style.choices, std::uint32_t{number}, &formats::AnimationSet::Choice::clip);
+			   });
+	};
+	for (const sim::Clip clip : {sim::Clip::FirstStill, sim::Clip::Still}) {
+		if (!plays(out[clip])) {
+			out.numbers[static_cast<std::size_t>(clip)] = static_cast<std::uint16_t>(stands->clip);
 		}
 	}
 	return out;

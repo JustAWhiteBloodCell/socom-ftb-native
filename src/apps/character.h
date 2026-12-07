@@ -41,8 +41,10 @@ public:
 	[[nodiscard]] static Posed standing(const assets::Asset &asset, std::vector<std::vector<convert::Matrix>> bones, const sim::Player &player,
 													 std::vector<convert::Matrix> carried = {});
 
-	// only: a clip that they play whatever the player does, by its number.
-	Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only = std::nullopt);
+	// only: a clip that they play whatever the player does, by its number. still: the action they play standing still, as
+	// ofKind takes it.
+	Character(assets::Library &library, assets::Asset asset, std::optional<std::uint32_t> only = std::nullopt,
+			  std::optional<std::uint32_t> still = std::nullopt);
 
 	// Goes on by a step of the simulation.
 	void step(const sim::Player &player, const std::array<float, 2> &aim, float seconds);

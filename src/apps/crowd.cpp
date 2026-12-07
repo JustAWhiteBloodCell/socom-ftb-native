@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "clip_numbers.h"
 #include "sim/ai_doors.h"
@@ -152,8 +153,8 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	return out;
 }
 
-Crowd::Crowd(assets::Library &library, std::string level, bool asleepCrouch)
-	: library_(&library), numbers_(clipNumbers(library.animations()).numbers), level_(std::move(level)), fall_(numbers_[sim::kFalls.front()] != 0 && library.clipOf(numbers_[sim::kFalls.front()]).has_value()), asleepCrouch_(asleepCrouch) {}
+Crowd::Crowd(assets::Library &library, std::string level, const sim::Rules &rules)
+	: library_(&library), numbers_(clipNumbers(library.animations()).numbers), level_(std::move(level)), fall_(numbers_[sim::kFalls.front()] != 0 && library.clipOf(numbers_[sim::kFalls.front()]).has_value()), asleepCrouch_(rules.asleepCrouch), stills_(rules.stills) {}
 
 std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 	std::vector<std::string> out;
@@ -163,7 +164,9 @@ std::vector<std::string> Crowd::gather(std::span<const sim::Person> people) {
 		}
 		auto asset = library_->person(level_, person.type);
 		if (asset) {
-			types_.emplace(person.type, Character(*library_, std::move(*asset)));
+			const auto still = std::ranges::find(stills_, asset->kind, &sim::rules::StillOf::kind);
+			const std::optional<std::uint32_t> action = still == stills_.end() ? std::nullopt : std::optional(still->action);
+			types_.emplace(person.type, Character(*library_, std::move(*asset), std::nullopt, action));
 		} else {
 			out.push_back(asset.error().message);
 		}

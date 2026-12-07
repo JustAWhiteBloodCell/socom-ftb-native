@@ -66,7 +66,13 @@ whether their start script gives them an order that waits while they sleep (open
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
 once awake as the simulation has them (`apps::poseShown`). That is FTB2's; FTB1's rules (`sim::Rules::asleepCrouch`) have them stand
-until O52 is wired. Whether they have been is kept in the saved state (`sim::Person::woke`, set by
+until O52 is wired.
+
+Standing still is not the same action in both games. FTB1's guards standing still, awake or asleep, play 66, GUARD's clip of action
+43b9fe3c, where its civilians play 306, of 64b918b6 (CHILE_VILLAGE, every 100 ms for 20 s, one run). In FTB2 the one guard seen
+standing still played 1, of 64b918b6, and 67 (43b9fe3c) only came between steps of two who were walking (five states, 6 s each;
+likely, one guard). The engine gives a kind its own action standing still where the game's rules list one (`sim::Rules::stills`,
+read by `apps::ofKind`): FTB1's GUARD 43b9fe3c, nothing in FTB2. Not watched: FTB1's teammate and SEALs standing still. Whether they have been is kept in the saved state (`sim::Person::woke`, set by
 `sim::noteAwake` after each step), so a save loaded mid-mission shows them as before. Between standing and crouching the crowd plays the kind's clip of getting down (`sim::Clip::FromStanding`), backwards getting up
 (`apps::PoseChange::intoStance`); a disc without it blends in 0.65 s. In VILLAGE_SP1 a civilian beside the player rose so in about
 0.5 s and then stood (`socom_play --picture`, one-off).

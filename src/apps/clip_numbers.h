@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "formats/animation.h"
@@ -19,7 +21,9 @@ struct ClipsFound {
 // What a kind of character (its name, docs/re/animsets.md) plays in place of the named clips: the names are the clips of
 // one kind, the one whose actions play most of them, and for each clip the first action that kind plays it for says what
 // this kind plays instead. Civilians stand, walk and lie down so without a weapon. Where the kind has no such action, or
-// the disc no such kind, the named clip.
-[[nodiscard]] sim::ClipNumbers ofKind(const sim::ClipNumbers &named, const formats::AnimationSet &set, std::uint32_t kind);
+// the disc no such kind, the named clip. still: the action (its hash) that the kind plays standing still, where a game's
+// is not the one of the named clips (sim::Rules::stills); one that the kind already plays so, or has none of, changes nothing.
+[[nodiscard]] sim::ClipNumbers ofKind(const sim::ClipNumbers &named, const formats::AnimationSet &set, std::uint32_t kind,
+									  std::optional<std::uint32_t> still = std::nullopt);
 
 }  // namespace socom::apps
