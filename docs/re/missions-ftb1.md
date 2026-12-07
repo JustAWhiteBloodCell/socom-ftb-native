@@ -101,6 +101,12 @@ The engine reads them at `RegionsLayout::regions`, 40 in FTB1's profile. With it
 14 missions' scripts report the same problems with and without (`disc_story`). Not compared: the other missions' objectives that
 wait on regions.
 
+**Walking to the village.** From `qa-ftb1-o39-free.ppst` (the player at 1985, -70.5, 2435, the engine's start too) the stick held
+ahead takes both east up the valley the same way: at 1 s 2039 and 2040 along x, at 4 s (2168, -45, 2461) in both. At 6 s the game's
+player meets a rock face at (2222, -36, 2487) and stops there; the engine's goes 16 along it and 5 up, to (2225.5, -31, 2471.5),
+and stops. Turned about and walked back west, the game's stops again at (2132, -51, 2496), the engine's does not (O59). Not done:
+a route that reaches o_village by walking, and what the guards on the way do.
+
 ## Routes
 
 FTB1's guards patrol by routes, as FTB2's do ([gameplay-ai.md](gameplay-ai.md), *Patrols*); only where a map keeps them differs.
