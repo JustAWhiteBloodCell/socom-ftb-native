@@ -35,8 +35,9 @@ using Script = std::vector<std::pair<int, sim::Input>>;
 // What a mission is watched for while it is played: things that must not happen in whatever the player does.
 class Watch {
 public:
-	// box: the mission's first map, if it has one. mate: the teammate's name, or 0.
-	Watch(const sim::Ground &ground, std::optional<std::array<std::array<float, 3>, 2>> box, std::uint32_t mate) : ground_(&ground), box_(box), mate_(mate) {}
+	// box: the mission's first map, if it has one. mate: the teammate's name, or 0. grid: where people find their way, if known.
+	Watch(const sim::Ground &ground, std::optional<std::array<std::array<float, 3>, 2>> box, std::uint32_t mate, const formats::AiGrid *grid = nullptr)
+		: ground_(&ground), box_(box), mate_(mate), grid_(grid) {}
 	// After a step of the simulation: what is wrong with the state, each thing once in a while, as words.
 	[[nodiscard]] std::vector<std::string> look(const sim::State &state);
 
@@ -44,6 +45,7 @@ private:
 	const sim::Ground *ground_;
 	std::optional<std::array<std::array<float, 3>, 2>> box_;
 	std::uint32_t mate_;
+	const formats::AiGrid *grid_;
 	std::optional<sim::Vector> before_;
 	sim::Vector mateAt_{};
 	std::uint64_t mateSince_ = 0;

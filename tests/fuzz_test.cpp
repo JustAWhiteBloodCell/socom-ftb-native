@@ -192,7 +192,49 @@ void testPlace() {
 	check(!fuzz::place({}, ground, 1), "no place with no map");
 }
 
+// A teammate who stays far from the player for 20 s is told of, but not where the grid has no way between them, as where
+// --fuzz-place put the player on MOUNTAIN (seeds 5 and 6).
+void testMateStays() {
+	const auto gridOf = [](bool walled) {
+		formats::AiGrid::Map map;
+		map.low = {-200, -10, -200};
+		map.high = {200, 10, 200};
+		map.width = map.depth = 40;
+		for (std::uint32_t z = 0; z < 40; ++z) {
+			map.rows.push_back({0, 40, 40 * z});
+			for (std::uint32_t x = 0; x < 40; ++x) {
+				const bool free = !walled || z != 30;
+				map.cells.push_back(free ? std::uint8_t{2} : formats::AiGrid::kBlocked);
+				map.kinds.push_back(free ? std::uint8_t{1} : formats::AiGrid::kNoKind);
+			}
+		}
+		return formats::AiGrid{{map}};
+	};
+	const sim::Ground ground = floor();
+	const auto told = [&](const formats::AiGrid *grid) {
+		sim::State state = sim::start(ground, {5, 0, 175}, 0);
+		sim::Person mate;
+		mate.name = 7;
+		mate.health = 1;
+		mate.position = {5, 0, 5};
+		state.people = {mate};
+		fuzz::Watch watch(ground, std::nullopt, 7, grid);
+		bool said = false;
+		for (std::uint64_t tick = 0; tick <= 1500; tick += 60) {
+			state.tick = tick;
+			for (const std::string &one : watch.look(state)) {
+				said = said || one.find("has not moved") != std::string::npos;
+			}
+		}
+		return said;
+	};
+	const formats::AiGrid open = gridOf(false), walled = gridOf(true);
+	check(told(nullptr) && told(&open), "a teammate who stays, with a way to the player");
+	check(!told(&walled), "not where the grid has no way to them");
+}
+
 int main() {
+	testMateStays();
 	testPlace();
 	testScript();
 	testWatch();

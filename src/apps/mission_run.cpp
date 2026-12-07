@@ -806,7 +806,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 					state.player.position = state.player.home = *there;
 					std::printf("fuzz-place %.1f %.1f %.1f\n", static_cast<double>((*there)[0]), static_cast<double>((*there)[1]), static_cast<double>((*there)[2]));
 				}
-				watch.emplace(ground, box, story.teammate);
+				watch.emplace(ground, box, story.teammate, &ways);
 				play();
 				const std::uint64_t ticks = state.tick - begun.tick;
 				std::printf("fuzz %s: %zu anomalies in %llu steps, player at %.1f %.1f %.1f, health %.2f\n", replayed ? options.replay.c_str() : std::to_string(played).c_str(), told,

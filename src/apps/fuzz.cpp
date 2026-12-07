@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "sim/ai.h"
+#include "sim/ai_way.h"
 #include "sim/rules.h"
 
 namespace socom::apps::fuzz {
@@ -257,7 +258,11 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			mateAt_ = m;
 			mateSince_ = state.tick;
 		} else if (state.tick - mateSince_ >= 1200 && std::hypot(m[0] - at[0], m[2] - at[2]) > 100) {
-			say("the teammate has not moved for 20 s, " + std::to_string(static_cast<int>(std::hypot(m[0] - at[0], m[2] - at[2]))) + " from the player", m);
+			// Not where the grid has no way to the player, as to where --fuzz-place puts them apart from where the mission begins: the
+			// engine's teammate goes by the grid and stays.
+			if (grid_ == nullptr || sim::wayTo(*grid_, *ground_, m, at)) {
+				say("the teammate has not moved for 20 s, " + std::to_string(static_cast<int>(std::hypot(m[0] - at[0], m[2] - at[2]))) + " from the player", m);
+			}
 			mateSince_ = state.tick;
 		}
 	}
