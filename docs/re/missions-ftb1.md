@@ -114,8 +114,15 @@ into `o_village` at x 2540. Steered to seven points on it by the same rule, the 
 (2590, -11, 2670), the engine's way at most 15.5 from the game's and half of it within 3.1, heights within 1.5. Each point
 is reached up to 42 steps (0.7 s) later in the game. Five hints pause the game on the way, the first at (2172, -47, 2660)
 when an enemy comes into view; part of a step in which one comes counts as moving, which explains up to 30 steps of that,
-not all (`likely`, `tools/harness/compare_ftb1_route.py`, 5 of 5; sim_run has no people). Not done: what the guards on the
-way do, and whether POBJ1 is set on arriving this way.
+not all (`likely`, `tools/harness/compare_ftb1_route.py`, 5 of 5; sim_run has no people).
+
+**The guards on the way.** In PPSSPP, walked so, the player passes the first two guards on their route at about (2340, 2645)
+and (2350, 2590) from 9.5 s, and is hit there twice, health 1.0 to 0.92 to 0.85, then walks on into the village; the
+guards' word 3C (*Who is awake*) stays 0 all the while, so who walks a route and shoots is not "awake" by that word (one
+run, `.harness` script not kept). In `socom_play` with the engine's own sticks for the same points, the player reaches
+(2596, -11, 2655) unhurt and the teammate keeps 18 to 35 behind all the way, ending 18 from them: the engine's people 4 and
+5 stand at (2165, 2655) and (2185, 2665), asleep by the FTB2 rule (O49), and nobody shoots. Not done: whether POBJ1 is set
+on arriving this way.
 
 ## Routes
 
