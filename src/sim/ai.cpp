@@ -50,7 +50,7 @@ void attend(Person &person, float heading) {
 }
 
 // Those with most points are awake, and no more than so many. What part of the level can be seen from where is not known, so all of it.
-// By the game's rule (rules::Waking) those near wake at any step, and without points nobody sleeps again.
+// Without points (rules::Waking) nobody sleeps again.
 void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 	const Player &player = state.player;
 	std::vector<std::pair<int, std::size_t>> most;
@@ -61,9 +61,6 @@ void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 			continue;
 		}
 		const float x = person.position[0] - player.position[0], up = std::abs(person.position[1] - player.position[1]), z = person.position[2] - player.position[2], away = std::hypot(x, z);
-		if (std::hypot(x, up, z) < waking.within) {
-			person.asleep = false;
-		}
 		if (!waking.points) {
 			continue;
 		}
@@ -91,6 +88,39 @@ void wake(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
 	std::ranges::sort(most, std::greater<>{});
 	for (std::size_t i = 0; i < most.size() && i < rules::kMostAwake; ++i) {
 		state.people[most[i].second].asleep = false;
+	}
+}
+
+// By the game's rule (rules::Waking) a shot wakes whoever is within how far it is heard of who fired it, and whoever is within how
+// far its strike is heard of where it struck, in three dimensions and through walls; not who fired it (gameplay-ai.md, "Who is
+// awake"). Ours: each is heard in the step it is fired, where the game's noise lasts 0.25 s, and what is fired to go off has no strike.
+void hear(const Arsenal &arsenal, const rules::Waking &waking, State &state) {
+	if (!waking.heard) {
+		return;
+	}
+	for (const Shot &shot : state.shots) {
+		float heard = 0, struck = 0;
+		Vector at{};
+		if (shot.by == kThePlayer) {
+			const bool second = state.player.second;
+			heard = second ? arsenal.secondHeard : arsenal.heard;
+			struck = second ? arsenal.secondStruck : arsenal.struck;
+			at = state.player.position;
+		} else if (shot.by < state.people.size()) {
+			const Person &shooter = state.people[shot.by];
+			if (const Arsenal::Body *body = bodyOf(arsenal, shooter); body != nullptr && body->gun) {
+				heard = body->gun->heard;
+				struck = body->gun->struck;
+			}
+			at = shooter.position;
+		}
+		const bool strikes = between(shot.from, shot.to) > 1.5f;
+		for (std::size_t i = 0; i < state.people.size(); ++i) {
+			Person &person = state.people[i];
+			if (i != shot.by && person.health > 0 && (between(person.position, at) < heard || (strikes && between(person.position, shot.to) < struck))) {
+				person.asleep = false;
+			}
+		}
 	}
 }
 
@@ -932,6 +962,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		accompany(ground, grid, shut, arsenal, state, mate, shots);
 	}
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
+	hear(arsenal, waking, state);
 }
 
 }  // namespace socom::sim

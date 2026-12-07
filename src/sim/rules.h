@@ -121,11 +121,12 @@ inline constexpr std::array<ShotStart, 3> kShotStarts{{{15.90f, 3.50f}, {9.20f, 
 // gameplay-ai.md
 inline constexpr float kAwake = 600;  // ours, for those who are not against the player
 inline constexpr std::size_t kMostAwake = 8;
-// Who wakes otherwise than by points. within: who comes within so far of the player wakes, at any step; none for no one. points:
-// whether the points of gameplay-ai.md choose who else is awake, and may put them to sleep again. Fireteam Bravo 2's are none and so;
-// Fireteam Bravo 1's 700 and not, so nobody sleeps again (missions-ftb1.md, "Who is awake").
+// Who wakes otherwise than by points. heard: whoever hears a shot wakes, as far as its ammunition says (Arsenal). points: whether the
+// points of gameplay-ai.md choose who else is awake, and may put them to sleep again. Fireteam Bravo 2's are not and so: a shot heard
+// as far as 9000 woke nobody beyond its points (one-off); Fireteam Bravo 1's so and not, so nobody sleeps again (gameplay-ai.md,
+// "Who is awake").
 struct Waking {
-	float within = 0;
+	bool heard = false;
 	bool points = true;
 	bool operator==(const Waking &) const = default;
 };

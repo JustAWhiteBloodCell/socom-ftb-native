@@ -166,10 +166,14 @@ dimensions, walls or not, hears it once and wakes.
 | A suppressor makes the shot's reach less, by a share of the attachment's; 1000 at 2E of the ammunition is another noise, of 0.5 s, whose cause is not known | likely: read in the code, not watched |
 | Earlier this said that whoever came within 700 woke within 0.3 s, at the start and later: those runs pressed cross past the hints, which fired the rifle. Withdrawn | |
 | There are no points as FTB2's: none in view beyond 700 woke (743 in view of the far group) | likely |
+| Whoever fires, the player, the teammate or an enemy, makes the same noise, of their own ammunition; FTB2 has the same noises, at 1BC and 1A8 of its ammunition's record | likely: read in the code |
+| In FTB2 a shot wakes nobody beyond the points: at POPPY_FIELD_SP's start, with the rifle's 1BC written 3000 and then 9000, three presses of fire woke none of the 30 asleep, 871 to 1,246 away, and 5 stayed awake | one-off: that each press fired was not checked; one walker near by went otherwise after the second |
 
-In the engine a game's `Rules::waking` says who wakes besides points (`rules::Waking`, used by `wake()` in `sim/ai.cpp`). The first
-game's still wakes whoever comes within 700 at any step, which is wrong (O49), and has no points, so nobody sleeps again (test "the
-first game wakes all within 700").
+In the engine a game's `Rules::waking` says who wakes besides points (`rules::Waking`, used by `hear()` in `sim/ai.cpp`): the first
+game's wakes whoever is within how far a shot is heard of who fired it, or within how far its strike is heard of where it struck,
+by each one's ammunition (`Arsenal`), and has no points, so nobody sleeps again (test "a shot wakes all within 700"). Ours: a
+shot is heard in its own step, where the game's noise lasts 0.25 s; a suppressor does not make it less (O49). The second game's hears
+nothing besides its points.
 
 ## Patrols
 

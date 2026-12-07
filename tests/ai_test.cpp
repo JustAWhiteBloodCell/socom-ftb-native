@@ -366,16 +366,38 @@ void testWaking() {
 		}
 		return out;
 	};
-	const rules::Waking ftb1{700, false};
+	// Shot from the player at the middle, heard as the first game's rifle is: 700, and 250 where it strikes.
+	Arsenal loud = arsenal;
+	loud.heard = 700;
+	loud.struck = 250;
+	const rules::Waking ftb1{true, false};
 	State state = scene(open, people);
-	think(open, kNowhere, arsenal, state, {}, 0, {}, ftb1);
-	check(awake(state) == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, "the first game wakes all within 700 when play begins, and none further: " + std::to_string(awake(state).size()));
-	state.player.position = {0, 1, -1300};
+	state.player.position = {0, 1, 0};
 	for (int i = 0; i < 60 * 5; ++i) {
-		think(open, kNowhere, arsenal, state, {}, 0, {}, ftb1);
+		think(open, kNowhere, loud, state, {}, 0, {}, ftb1);
 	}
-	check(awake(state) == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12},
-		  "and later who is within 700 where the player has gone, not who is 712 away in view; who was awake stays so: " + std::to_string(awake(state).size()));
+	check(awake(state).empty(), "the first game wakes nobody who hears nothing, however near: " + std::to_string(awake(state).size()));
+	state.shots = {{{0, 17, 0}, {350, 1, -900}, kNobody, kThePlayer}};
+	think(open, kNowhere, loud, state, {}, 0, {}, ftb1);
+	check(awake(state) == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13},
+		  "a shot wakes all within 700 of the player and who is within 250 of where it struck, 765 from the player; not 720 or 1,000 away: " + std::to_string(awake(state).size()));
+	for (int i = 0; i < 60 * 5; ++i) {
+		state.shots.clear();
+		think(open, kNowhere, loud, state, {}, 0, {}, ftb1);
+	}
+	check(std::ranges::includes(awake(state), std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13}), "and who woke stays awake");
+	Arsenal quiet = loud;
+	quiet.heard = 300;
+	State hushed = scene(open, people);
+	hushed.shots = {{{0, 17, 0}, {0, 17, 1}, kNobody, kThePlayer}};
+	think(open, kNowhere, quiet, hushed, {}, 0, {}, ftb1);
+	check(awake(hushed).empty(), "how far is the ammunition's: heard 300, nobody at 650 wakes");
+	quiet.bodies[kGuard].gun->heard = 100;
+	State theirs = scene(open, people);
+	theirs.people[10].asleep = false;
+	theirs.shots = {{{0, 17, 720}, {0, 17, 721}, kNobody, 10}};
+	think(open, kNowhere, quiet, theirs, {}, 0, {}, ftb1);
+	check(!theirs.people[11].asleep && !theirs.people[0].asleep && theirs.people[1].asleep, "another's shot wakes who is within how far theirs is heard, 50 and 70 from them, not 428");
 	State two = scene(open, people);
 	think(open, kNowhere, arsenal, two);
 	check(awake(two).size() == rules::kMostAwake, "the second game's wakes eight of them");

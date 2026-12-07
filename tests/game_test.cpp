@@ -42,8 +42,8 @@ int main() {
 	const auto olderRules = older->rules();
 	check(olderRules && rules && olderRules->opening == 0.1f && rules->opening == 0.7f, "each game's wait before a door's script");
 	check(olderRules && rules && olderRules->mateWaits == 0 && rules->mateWaits == sim::rules::kMateDown, "a teammate at 0: killed in the first game, helped up in the second");
-	check(olderRules && rules && olderRules->waking == sim::rules::Waking{700, false} && rules->waking == sim::rules::kWaking,
-		  "who is awake: all within 700 at the start in the first game, by points in the second");
+	check(olderRules && rules && olderRules->waking == sim::rules::Waking{true, false} && rules->waking == sim::rules::kWaking,
+		  "who is awake: who hears a shot in the first game, by points in the second");
 	check(olderRules && rules && olderRules->restrainedState == 0x17 && rules->restrainedState == sim::rules::kRestrainedState, "INSTATE's restrained state: 17 in the first game, 16 in the second");
 	check(olderRules && rules && !olderRules->asleepCrouch && rules->asleepCrouch, "who is asleep stands in the first game, crouches in the second");
 	check(olderRules && rules && olderRules->stills == std::vector<sim::rules::StillOf>{{formats::nameHash("GUARD"), 0x43b9fe3c}} && rules->stills.empty(),

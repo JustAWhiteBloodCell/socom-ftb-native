@@ -57,9 +57,8 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.playerArmour = {1, 1, 0.65f, 0.25f};
 	// docs/re/animations.md: there is no helping up; a teammate at health 0 is killed and the mission is lost.
 	rules.mateWaits = 0;
-	// docs/re/missions-ftb1.md, "Who is awake": everyone within about 700 of the player wakes when play begins, with no limit
-	// of 8, and nobody sleeps again.
-	rules.waking = {700, false};
+	// docs/re/gameplay-ai.md, "Who is awake": whoever hears a shot wakes, with no limit of 8, and nobody sleeps again.
+	rules.waking = {true, false};
 	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
 	// Most of who is asleep stands (open-items O52).
 	rules.asleepCrouch = false;
