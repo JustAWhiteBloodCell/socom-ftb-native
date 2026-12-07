@@ -166,5 +166,5 @@
   VILLAGE_SP2 -430.6 229.2 -411.1 (0.744, 2.9 up), VILLA_SP 121.4 10.7 99.4 (0.758, 4.3 up), each going +x (fuzz --place). Rebuilt
   in the reader's arena (one run each), the game's teammate goes up the first, and on the other two gets 2.3 and 3.6 up and slides
   back, trying again: on these faces it slides as the player does (contact.md, state 5, likely), so how far it gets depends on
-  steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide,
-  which lies in `movement`. Not verified at the real places (the reader's WATER_RIG state did not have it follow).
+  steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide:
+  `sim::slideDown` with `Person::slide` (movement), to be called from `go()` (ai). Not verified at the real places (the reader's WATER_RIG state did not have it follow).

@@ -164,16 +164,20 @@ void walk(const Ground &ground, Player &player, const Flat &way, float wall) {
 	player.fall = 0;
 }
 
-// Down what is too steep. Going up against it soon stops, going down or across does not.
-Flat slideDown(Player &player, const Vector &n, const Flat &way) {
+}  // namespace
+
+// Going up what is too steep soon stops, going down or across does not.
+Flat slideDown(float &slide, const Vector &n, const Flat &way) {
 	const OnSlope on = onSlope(way, n);
 	const float steep = std::sqrt(n[0] * n[0] + n[2] * n[2]);
 	const float gain = rules::kGravity * (steep - (n[1] < rules::kFrictionless ? 0 : rules::kFriction) * n[1]);
-	const float going = std::max(on.part, -rules::kRunUp / (1 + player.slide) * rules::kStep);
-	player.slide = std::min(player.slide + gain * rules::kStep, rules::kSlide);
-	const float change = (going + player.slide * rules::kStep) * n[1] - on.part;
+	const float going = std::max(on.part, -rules::kRunUp / (1 + slide) * rules::kStep);
+	slide = std::min(slide + gain * rules::kStep, rules::kSlide);
+	const float change = (going + slide * rules::kStep) * n[1] - on.part;
 	return {way[0] + on.down[0] * change, way[1] + on.down[1] * change};
 }
+
+namespace {
 
 void fallDown(const Ground &ground, Player &player, const Flat &way, float wall) {
 	moveAside(ground, player, way, wall);
@@ -464,7 +468,7 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 	const Flat world = toWorld(player.velocity, player.yaw);
 	Flat way{world[0] * rules::kStep, world[1] * rules::kStep};
 	if (on && tooSteep(*on)) {
-		way = slideDown(player, on->normal, way);
+		way = slideDown(player.slide, on->normal, way);
 	} else {
 		player.slide = 0;
 		if (way[0] == 0 && way[1] == 0) {

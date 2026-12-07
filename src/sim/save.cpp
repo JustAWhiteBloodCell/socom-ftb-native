@@ -142,6 +142,7 @@ void fields(Archive &archive, S &state) {
 		archive(person.acted);
 		archive(person.acts);
 		archive(person.blows);
+		archive(person.slide);
 		archiveConcealment(archive, person.concealment);
 		for (auto &value : person.blown) {
 			archive(value);

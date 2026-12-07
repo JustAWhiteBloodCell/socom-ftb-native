@@ -212,6 +212,7 @@ struct Person {
 	std::uint8_t noted = 0;    // what of them scripts have been told of: that they are dead, restrained, alarmed
 	Concealment concealment{};
 	std::uint8_t deployed = 0;  // what of their body's throws they have thrown, a bit each
+	float slide = 0;            // down what is too steep, along it, as the player's
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;
@@ -438,6 +439,10 @@ struct State {
 // Where one who is not the player, put at a place, stands: on the face right under it within a step, as everyone but the player
 // walks (Ground::stand); where there is nothing, at the place.
 [[nodiscard]] Vector standingAt(const Ground &ground, const Vector &place);
+// One step of 1/60 s on a face too steep to stand on (normal y under rules::kGround): the step along x and z to take for one
+// meant to be `way`. Its part up the face is cut, the more the faster `slide`, the speed down the face, which grows to
+// rules::kSlide. Off such faces the caller sets slide to 0 (gameplay-collision.md).
+[[nodiscard]] std::array<float, 2> slideDown(float &slide, const Vector &normal, const std::array<float, 2> &way);
 
 // A player who stands at a place, or on what is below it.
 [[nodiscard]] State start(const Ground &ground, const Vector &position, float yaw, Stance stance = Stance::Standing);
