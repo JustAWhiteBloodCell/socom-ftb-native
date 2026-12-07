@@ -322,6 +322,11 @@ std::optional<Aimed> aimedAt(const Ground &ground, const Player &player, float f
 	return struck ? std::optional(Aimed{along(eyeBack(player) + struck->part * farthest), struck->node}) : std::nullopt;
 }
 
+Vector standingAt(const Ground &ground, const Vector &place) {
+	const auto under = ground.stand(place[0], place[2], place[1] + rules::kClimb);
+	return {place[0], under ? under->feet : place[1], place[2]};
+}
+
 State start(const Ground &ground, const Vector &position, float yaw, Stance stance) {
 	State state;
 	Player &player = state.player;

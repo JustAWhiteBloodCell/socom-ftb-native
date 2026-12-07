@@ -1212,6 +1212,8 @@ void testStand() {
 	check(high.stand(kBig + 3, 0, 40) && close(high.stand(kBig + 3, 0, 40)->feet, 0), "and no higher than asked");
 	const Ground none(std::vector{plane(50)});
 	check(none.stand(kBig + 3, 0, 60) && close(none.stand(kBig + 3, 0, 60)->feet, 50 + std::sqrt(27.0f) - 6, 0.02f), "with no face under the point, the sphere on what is near");
+	check(close(standingAt(desk, {kBig + 3, 5, 0})[1], 0), "put beside a desk at its height, as the teammate at its start: on the floor");
+	check(close(standingAt(desk, {kBig - 1, 2, 0})[1], 5) && close(standingAt(none, {0, -40, 0})[1], -40), "on the desk; over nothing, where put");
 	const State begun = start(desk, {kBig + 3, 10, 0}, 0);
 	check(close(begun.player.position[1], 5 + std::sqrt(27.0f) - 6, 0.02f), "the player begun beside it rests on its edge, as their body does: " + std::to_string(begun.player.position[1]));
 }

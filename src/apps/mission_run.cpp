@@ -256,9 +256,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		if (const auto where = !type ? std::nullopt : *there ? *there : named(about ? about->people.team.mate : formats::Mission::kMate)) {
 			const formats::Placing &first = *where;
-			const auto support = ground.support(first.position[0], first.position[2], first.position[1] + sim::rules::kClimb);
-			// The first after the player, as in the game.
-			sim::Person mate{kTeammateName, *type, {first.position[0], support ? support->feet : first.position[1], first.position[2]}, first.heading};
+			// The first after the player, as in the game, standing as the others do, not resting on an edge beside them in the air.
+			sim::Person mate{kTeammateName, *type, sim::standingAt(ground, first.position), first.heading};
 			mate.asleep = false;
 			mate.side = sim::kMateSide;
 			mateType = mate.type;

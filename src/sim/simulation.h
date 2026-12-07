@@ -431,6 +431,10 @@ struct State {
 	bool operator==(const State &) const = default;
 };
 
+// Where one who is not the player, put at a place, stands: on the face right under it within a step, as everyone but the player
+// walks (Ground::stand); where there is nothing, at the place.
+[[nodiscard]] Vector standingAt(const Ground &ground, const Vector &place);
+
 // A player who stands at a place, or on what is below it.
 [[nodiscard]] State start(const Ground &ground, const Vector &position, float yaw, Stance stance = Stance::Standing);
 
