@@ -55,6 +55,12 @@ in 1.0 s, as its script's turn (command 19) says. The script first plays (comman
 then sets the variable, so the game starts the script some 0.05 to 0.15 s after the button is let go, where FTB2's
 starts after 0.7 s (likely). Our engine waits each game's (`Rules::opening`): 0.7 s for FTB2, 0.1 s for FTB1.
 
+In CHILE_VILLAGE the record that disables a generator names script 27c5f287, the only one that sets the variable 4e3791c4 to 1,
+which seven guards' starting scripts wait for before they set off. So those guards move once the player disables a generator, not
+before. In the game that script is one that waits to be called, and it had not started 5 to 30 s after the mission's restart (state
+`o52-restart0`, its state word read every 5 s, one run, the player not moving); the engine keeps the record, as its script sets a
+variable another script looks at (`sim::meaningful`), and starts the script when it is used.
+
 ## The rule
 
 A mission starts without the first node of every record with bit 27, and without the other node of every record that
