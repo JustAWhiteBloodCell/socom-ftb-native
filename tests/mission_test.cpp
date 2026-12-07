@@ -338,15 +338,26 @@ void testRegions() {
 		put(bad, at, value);
 		check(!formats::parseRegions(bad), what);
 	};
-	// Fireteam Bravo 1's layout has its routes 10 earlier in a map: the same route moved there is read, and what is at 84 is not.
+	// Fireteam Bravo 1's layout has its routes and regions 10 earlier in a map: the same moved there are read, and what is at 84
+	// and 50 is not.
 	Bytes older = good;
 	put(older, 0x1B4, 0x390);
 	put(older, 0x1B8, 0x3B0);
 	put(older, 0x1C4, 0x3C9);
 	put(older, 0x1C8, 0);
-	const auto first = formats::readRegions(older, {.routes = 0x74});
-	check(!formats::parseRegions(older) && first && first->routes == read->routes && first->regions.size() == 3 && first->places.size() == 1, "routes at 74 of a map");
-	hostile(older, [](const Bytes &bytes) { return formats::readRegions(bytes, {.routes = 0x74}).has_value(); }, "regions with routes at 74", 0x3E8);
+	for (const auto &[list, begin, end] : {std::array<std::uint32_t, 3>{0x140, 0x200, 0x240}, {0x300, 0x240, 0x260}}) {
+		put(older, list + 0x40, begin);
+		put(older, list + 0x44, end);
+		put(older, list + 0x50, 0);
+		put(older, list + 0x54, 0);
+	}
+	const formats::RegionsLayout firstGame{.routes = 0x74, .regions = 0x40};
+	const auto first = formats::readRegions(older, firstGame);
+	check(!formats::parseRegions(older) && first && first->routes == read->routes && first->places.size() == 1, "routes at 74 of a map");
+	check(first && first->regions.size() == 3 && first->regions[1].first == read->regions[1].first && first->regions[2].map == 1, "and regions at 40");
+	const auto elsewhere = formats::readRegions(older, {.routes = 0x74});
+	check(elsewhere && elsewhere->regions.empty(), "none at 50 there");
+	hostile(older, [&](const Bytes &bytes) { return formats::readRegions(bytes, firstGame).has_value(); }, "regions with routes at 74 and regions at 40", 0x3E8);
 	refused(0, 0x3F0, "maps outside");
 	refused(0x28, 0x4C, "boxes elsewhere");
 	refused(0x2C, 0x8C, "half a box");

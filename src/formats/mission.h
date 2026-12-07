@@ -162,6 +162,7 @@ struct Regions {
 // 74 (docs/re/missions-ftb1.md, "Routes").
 struct RegionsLayout {
 	std::size_t routes = 0x84;
+	std::size_t regions = 0x50;  // the vector of a map's regions, from where its list begins
 };
 
 // Reads what is known of an AIMm entry of that layout.

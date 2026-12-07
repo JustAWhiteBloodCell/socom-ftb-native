@@ -84,6 +84,23 @@ carry IF depth 1, the WHILE carries F8, where its END_WHILE is, and the END_WHIL
 goes to its ENDIF in the loop, and the loop runs either way (static, the one block; how the game runs it was not watched). The engine matches
 IFs with IFs and WHILEs with WHILEs, and so reads the mission; before, it refused it as commands that do not nest.
 
+## Regions
+
+FTB1's maps keep their regions as FTB2's do (records of 20 bytes: a number that is the map in its low 6 bits and the first cell
+across and down above, the cells it spans, a name at 10), but at 40 of a map's record, not 50: a map's record has one vector fewer
+before them, as its routes are at 74, not 84. Before this the engine read 50 and found no regions in FTB1, so every INREGION of its
+scripts was false. FTB1's command 89 is FTB2's 92, INREGION (as above, *Scripts*).
+
+| Finding | Confidence |
+|---|---|
+| **Regions at 40 of a map**: 171 of the disc's 414 maps have some, 2,739 in all, each with its own map in its number and a name of text; the other 243 have none there | static, all (one-off script) |
+| CHILE_VILLAGE's first objective, POBJ1 ("Infiltrate Village"), is set by the mission's main script when the player is in `o_village` (05403F80, x 2540 to 3270, z 1680 to 3000): put there from west of the village, POBJ1 was 1 within 1.5 s; left west of it, 0 after 5 s | confirmed: `tools/harness/watch_ftb1_regions.py`, 6 of 6, from `qa-ftb1-o39-free.ppst` |
+
+The engine reads them at `RegionsLayout::regions`, 40 in FTB1's profile. With it, `socom_play` CHILE_VILLAGE put at (2657, 0,
+2445) has POBJ1 1 within 2.5 s, and at its start (1985, -70.5, 2435, the game's place too) 0 after 30 s; without it, never. The
+14 missions' scripts report the same problems with and without (`disc_story`). Not compared: the other missions' objectives that
+wait on regions.
+
 ## Routes
 
 FTB1's guards patrol by routes, as FTB2's do ([gameplay-ai.md](gameplay-ai.md), *Patrols*); only where a map keeps them differs.

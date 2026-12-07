@@ -24,7 +24,7 @@ Ftb1::Ftb1()
 						  .weapons = std::make_shared<const formats::Weapons004>(),
 						  .sounds = std::make_shared<const formats::SoundListInline>()},
 			  .cast = assets::Cast::Named,
-			  .regions = {.routes = 0x74},
+			  .regions = {.routes = 0x74, .regions = 0x40},
 			  .voices = false,
 			  .reloads = false} {}
 
