@@ -128,7 +128,7 @@ std::vector<sim::Arsenal::Fall> falls(assets::Library &library) {
 	named.insert(sim::kBlown.begin(), sim::kBlown.end());
 	named.insert(sim::kBlownDown.begin(), sim::kBlownDown.end());
 	named.insert(sim::kGetsUp.begin(), sim::kGetsUp.end());
-	named.insert({sim::kStabbedDown, sim::kRises});
+	named.insert({sim::kStabbedDown, sim::kRises, sim::kMateKilled});
 	named.insert(sim::kOpensDoor);
 	named.insert(sim::kCowers);
 	named.insert(sim::kCoughs);

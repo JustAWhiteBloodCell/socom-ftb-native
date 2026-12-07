@@ -125,8 +125,9 @@ The engine takes a hit through armour by these numbers, per game and side (`Rule
 | Killed by the script command, standing and not hit before: 367 20 times, 399 18, 398 12, 394 10, 383 and 368 5 each, 388 never, so they are not as likely as each other then | one-off, 70 |
 | Crouching, hit before and then killed by that command: one of 370 (11), 371 (10), 372 (24) and 384 (15) | one-off, 60 of 60 |
 | Who lies, is in water, and what becomes of the weapon | not looked at |
+| FTB1's teammate killed by the player plays its own clip, 390, whose name and action are 1E1663D8 (4.2 s), crouched before as well, and is moved 11.2 by its root's track, most of it in 1.2 s and none after 1.9 s. FTB2 has no clip of that name | one-off, 2 of 2 in PPSSPP (`ftb1-play.ppst`, the teammate put 30 ahead at 0.02 health and shot, its clip and place read every 50 ms for 5 s, script not kept); the name static, both discs |
 
-In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever they are. Who crouches has one of their four, as likely as each other, and who lies stays so.
+In the engine the simulation chooses the fall, moves them by the disc's track, and keeps both in its state; the teammate (`sim::Arsenal::mate`) has `sim::kMateKilled` where the disc has it, and in CHILE_VILLAGE went 11.4 in 2 s so, much as in the game (`socom_play`, `SOCOM_TRACE`, one run); who dies of the head or a limb has one of those four times of five, and else one of the torso's. Those killed otherwise than by shots, and the player, fall as by the torso, wherever they are. Who crouches has one of their four, as likely as each other, and who lies stays so.
 
 ## What hits do that do not kill
 

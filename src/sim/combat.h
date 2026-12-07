@@ -57,6 +57,7 @@ struct Arsenal {
 		std::vector<std::array<float, 2>> path;
 	};
 	std::vector<Fall> falls{};  // and what hits have people do
+	std::uint32_t mate = 0;     // the teammate, by name, who falls dead by kMateKilled where the disc has it; 0 for none
 	std::optional<formats::Firearm> weapon, second;  // the player's
 	float damage = 0, secondDamage = 0;              // of a shot of them, in points, near by
 	std::array<Grenade, 2> grenades{};               // those that go off with fragments; the others are not carried here
@@ -115,6 +116,8 @@ inline constexpr std::array<Clip, 1> kFallsOfLimb{Clip::FallOfLimb};
 // Of those who crouch, whatever killed them.
 inline constexpr std::array<Clip, 4> kFallsCrouching{Clip::FallCrouched1, Clip::FallCrouched2, Clip::FallCrouched3, Clip::FallCrouched4};
 inline constexpr std::array<Clip, 6> kFalls{Clip::Fall1, Clip::Fall2, Clip::Fall3, Clip::Fall4, Clip::Fall5, Clip::Fall6};
+// Of the teammate, whatever killed them and however they stood: Fireteam Bravo 1's (docs/re/weapons.md, "How the dead fall").
+inline constexpr Clip kMateKilled = Clip::MateKilled;
 
 // Blown through the air by what went off, the way they face or not, and then on the ground.
 inline constexpr std::array<Clip, 2> kBlown{Clip::BlownAhead, Clip::BlownBack}, kBlownDown{Clip::BlownDownAhead, Clip::BlownDownBack};

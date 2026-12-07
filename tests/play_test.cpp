@@ -129,8 +129,8 @@ void testWorn() {
 // Fireteam Bravo 2's numbers of the clips, by sim::Clip, as its disc has them: docs/re/animations.md.
 constexpr sim::ClipNumbers kFtb2{{0, 4, 5, 12, 44, 42, 40, 9, 34, 38, 37, 36, 81, 83, 84, 85, 7, 221, 82, 73, 74, 79, 129, 128, 136, 137, 138, 139,
 	142, 157, 158, 191, 135, 140, 143, 170, 223, 222, 410, 175, 176, 374, 375, 376, 377, 367, 370, 371, 372, 384, 368, 383, 388, 394, 398, 399,
-	122, 123, 124, 125, 126, 127, 266, 323, 302, 303, 304, 292, 270, 213, 326, 202, 35, 39}};
-static_assert(std::ranges::count(kFtb2.numbers, 0) == 1, "one for each clip but None");
+	122, 123, 124, 125, 126, 127, 266, 323, 302, 303, 304, 292, 270, 213, 326, 202, 35, 39, 0}};
+static_assert(std::ranges::count(kFtb2.numbers, 0) == 2, "one for each clip but None and the teammate's death, which FTB2 lacks");
 
 void testClipNumbers() {
 	formats::Animations animations;

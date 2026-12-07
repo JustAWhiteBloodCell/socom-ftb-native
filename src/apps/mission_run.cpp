@@ -270,6 +270,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	if (const auto arms = library.arms(*levelFile)) {
 		arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters), *rules);
 		arsenal.falls = apps::falls(library);
+		arsenal.mate = kTeammateName;
 		if (!arms->characters.types.empty()) {
 			const auto &items = arms->characters.types.front().items;
 			std::copy_n(items.begin(), std::min(items.size(), loadout.items.size()), loadout.items.begin());
@@ -1150,6 +1151,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 						if (const auto arms = library.arms(*levelFile)) {
 							arsenal = sim::arsenal(arms->characters, arms->firearms, sideFor(arms->characters), *rules);
 							arsenal.falls = apps::falls(library);
+							arsenal.mate = kTeammateName;
 							sim::rearm(scatter, arsenal, state);
 						}
 					}

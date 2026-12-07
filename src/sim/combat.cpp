@@ -452,6 +452,14 @@ const Arsenal::Fall *falls(const Arsenal &arsenal, Someone &one, std::uint64_t &
 		if (one.stance == Stance::Prone) {
 			return nullptr;
 		}
+		const auto known = [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); };
+		if constexpr (std::is_same_v<Someone, Person>) {
+			if (arsenal.mate != 0 && one.name == arsenal.mate && known(kMateKilled)) {
+				one.death = kMateKilled;
+			}
+		}
+	}
+	if (one.death == Clip::None) {
 		const auto of = fallsOf(one.stance, one.parts, random);
 		std::vector<Clip> known;
 		std::ranges::copy_if(of, std::back_inserter(known), [&](Clip clip) { return std::ranges::contains(arsenal.falls, clip, &Arsenal::Fall::clip); });

@@ -1653,6 +1653,33 @@ void testFalls() {
 	};
 	check(lower(Stance::Crouching).death == kFallsCrouching[1], "who crouches, another");
 	check(lower(Stance::Prone).death == Clip::None && lower(Stance::Prone).position[2] == 100, "who lies stays so");
+	// The teammate falls by its own clip where the disc has it, crouching too; without it, as anyone does.
+	const auto mate = [&](bool has, Stance stance) {
+		Arsenal with = arsenal;
+		with.mate = 0xAB1E;
+		if (has) {
+			with.falls.push_back({kMateKilled, 4.2f, {{0, 0}, {0, 11}, {0, 11}}});
+		}
+		State of = start(ground, {200, 1, 200}, 0);
+		Person one;
+		one.name = with.mate;
+		one.position = {0, 0, 100};
+		one.health = 0;
+		one.stance = stance;
+		Person other = one;
+		other.name = 0x99;
+		other.position = {50, 0, 100};
+		of.people = {one, other};
+		for (int i = 0; i < 300; ++i) {
+			step(ground, kRules, kScatter, with, of, {});
+		}
+		return of;
+	};
+	const State killed = mate(true, Stance::Standing);
+	check(killed.people[0].death == kMateKilled && near(killed.people[0].position[2], 89), "the teammate by its own fall, as far as it goes");
+	check(std::ranges::contains(kFalls, killed.people[1].death), "nobody else");
+	check(mate(true, Stance::Crouching).people[0].death == kMateKilled, "crouching too");
+	check(std::ranges::contains(kFalls, mate(false, Stance::Standing).people[0].death), "a disc without it: as anyone");
 	state = dead({7, 7, 7, 0, 0, 7}, {0, 0, 100}, 0, 1);
 	int legs = 0;
 	for (std::uint64_t random = 1; random <= 40; ++random) {

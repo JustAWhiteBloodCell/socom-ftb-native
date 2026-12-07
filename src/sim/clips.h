@@ -86,6 +86,7 @@ enum class Clip : std::uint8_t {
 	Surrendered,  // 202
 	FightAhead,   // 35
 	FightBack,    // 39
+	MateKilled,  // none; Fireteam Bravo 1's 390, its teammate killed
 	Count
 };
 inline constexpr std::size_t kClips = static_cast<std::size_t>(Clip::Count);
@@ -111,6 +112,7 @@ inline constexpr std::array<std::uint32_t, kClips> kClipNames{
 	0xC0F8C97F, 0x59F198C5, 0x2EF6A853,
 	0x970E12DF, 0xA37CF92C, 0x20577EEF,
 	0x8E871A63, 0x6A8089D2, 0xCC7E66A5, 0xB6998F50,
+	0x1E1663D8,
 };
 
 static_assert(std::ranges::count(kClipNames, 0u) == 1, "a name for each clip but None");
