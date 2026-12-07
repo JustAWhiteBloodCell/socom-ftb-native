@@ -1076,7 +1076,7 @@ std::expected<std::string, Error> Library::discId() { return vfs::discId(*tree_)
 const formats::Animations &Library::animations() {
 	if (!animations_) {
 		animations_.emplace();
-		for (const std::string &file : files()) {
+		for (const std::string &file : formats::boundClipFiles(files())) {
 			formats::FileSource source(*tree_, *tree_->find(file));
 			const auto zdb = formats::Zdb::open(source);
 			for (const formats::ZdbEntry &entry : zdb ? zdb->entries() : std::vector<formats::ZdbEntry>{}) {

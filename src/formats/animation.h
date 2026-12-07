@@ -5,6 +5,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "disc/disc.h"
@@ -52,6 +53,10 @@ struct Animations {
 // The place of the clip a number plays: the last with it, as the game's file bound last wins (animsets.md, "Clip numbers").
 // A clip that is only part of a blend does not count.
 [[nodiscard]] std::optional<std::size_t> clipOf(const Animations &animations, std::uint32_t number);
+
+// The files of clips a single player mission binds, in the game's order of slots: the general one, then the single player one.
+// Never the multiplayer or the vehicle one (animsets.md, "Clip numbers"). Paths as the disc has them.
+[[nodiscard]] std::vector<std::string> boundClipFiles(std::span<const std::string> files);
 
 // Parses a BONE entry. Leaves out its empty clips that have no blend.
 [[nodiscard]] std::expected<Animations, Error> parseAnimations(std::span<const std::byte> entry);

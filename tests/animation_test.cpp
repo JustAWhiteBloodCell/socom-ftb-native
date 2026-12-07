@@ -94,6 +94,10 @@ void testParse() {
 	two.clips[1].hash = 0xBEEF;
 	two.clips[2].ofBlend = true;
 	check(formats::clipOf(two, 0x3F1) == 1u && !formats::clipOf(two, 0x3F2), "the later clip with a number");
+	const std::vector<std::string> disc{"PSP_GAME/USRDIR/RUN/AUX_MZAN.ZDB", "PSP_GAME/USRDIR/RUN/aux_szan.zdb", "PSP_GAME/USRDIR/RUN/AUX_VZAN.ZDB",
+										"PSP_GAME/USRDIR/RUN/AUX_GZAN.ZDB", "PSP_GAME/USRDIR/RUN/XAUX_GZAN.ZDB"};
+	check(formats::boundClipFiles(disc) == std::vector<std::string>{"PSP_GAME/USRDIR/RUN/AUX_GZAN.ZDB", "PSP_GAME/USRDIR/RUN/aux_szan.zdb"},
+		  "the general and the single player clips, in that order");
 
 	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
 		Bytes bad = good;

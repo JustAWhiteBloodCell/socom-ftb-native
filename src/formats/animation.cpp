@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <bit>
+#include <cctype>
 #include <cmath>
 #include <map>
 #include <string>
+#include <string_view>
 
 #include "formats/bytes.h"
 
@@ -92,6 +94,20 @@ std::expected<Clip, Error> readClip(std::span<const std::byte> entry, std::size_
 }
 
 }  // namespace
+
+std::vector<std::string> boundClipFiles(std::span<const std::string> files) {
+	std::vector<std::string> out;
+	for (const std::string_view name : {"aux_gzan.zdb", "aux_szan.zdb"}) {
+		const auto found = std::ranges::find_if(files, [name](const std::string &path) {
+			const std::string_view base = std::string_view(path).substr(path.find_last_of('/') + 1);
+			return std::ranges::equal(base, name, [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+		});
+		if (found != files.end()) {
+			out.push_back(*found);
+		}
+	}
+	return out;
+}
 
 std::optional<std::size_t> clipOf(const Animations &animations, std::uint32_t number) {
 	const auto &all = animations.clips;

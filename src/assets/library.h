@@ -227,7 +227,7 @@ public:
 	// The disc's ID, such as UCUS-00000.
 	[[nodiscard]] std::expected<std::string, Error> discId();
 
-	// What every BONE entry of the disc has, in its order. Entries that cannot be read are left out.
+	// What the BONE entries of the files a mission binds have (formats::boundClipFiles). Entries that cannot be read are left out.
 	[[nodiscard]] const formats::Animations &animations();
 	// The place of the clip (formats::clipOf), or of the first blend, with a number.
 	[[nodiscard]] std::optional<std::size_t> clipOf(std::uint32_t number);
