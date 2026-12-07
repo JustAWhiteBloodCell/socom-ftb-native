@@ -37,7 +37,13 @@ The design is in [docs/architecture.md](docs/architecture.md), the RE workflow i
 
 - C++23, warnings are errors, no exceptions across module boundaries. RAII only, no owning raw pointers.
 - Small modules under `src/<module>/` with one-way dependencies. No `utils` or `common` dumping grounds.
-- Comments say why. No commented-out code, and no TODO without an entry in `docs/open-items.md`.
+- Comments say why, only where the code does not, in one or two lines of plain technical English. A spec
+  reference such as `(gameplay-ai.md, "Finding the way")` stands in for the evidence. No restating the code, no
+  history (what it did before, sweep counts, who found it): that goes in the commit body or `docs/re/`.
+  No commented-out code, and no TODO without an entry in `docs/open-items.md`.
+- Commit messages: the first line says what changed, concisely, at most 72 characters, for example
+  `ai: paths skip grid cells of kinds 0, 8, 9 and 10`. The body after it is the longer account: why,
+  evidence and confidence, before and after numbers, and what was not verified.
 - No stubs that pretend to work: unsupported paths return an error that names what is missing.
 - Fix causes. If a workaround is unavoidable, record it in `docs/open-items.md`.
 
