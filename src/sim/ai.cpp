@@ -391,8 +391,16 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		const float way[2] = {to[0] - person.position[0], to[2] - person.position[2]};
 		const float in = std::min(way[0] * out[0] + way[1] * out[1], 0.0f);
 		std::array<float, 2> along{way[0] - in * out[0], way[1] - in * out[1]};
-		// Once they have gone to one side, they keep to it while the wall pushes them, not back to where the way meets it again.
-		const float kept = along[0] * -out[1] + along[1] * out[0];
+		// Once they have gone to one side, they keep to it while the wall pushes them, not back to where the way meets it again; but not
+		// into another wall ahead that way, as at an inside corner, where the way leads out along this one. POLAND_MINE_SP's teammate
+		// kept to its side into such a corner at 433 148.8 1185 and stood there until the player went on (ours).
+		float kept = along[0] * -out[1] + along[1] * out[0];
+		if (mind.aside != 0 && kept * mind.aside < 0 && std::hypot(along[0], along[1]) >= far / 4) {
+			const auto ahead = ground.clear({person.position[0] - out[1] * mind.aside * far, person.position[1], person.position[2] + out[0] * mind.aside * far});
+			if (std::hypot(ahead[0], ahead[1]) > std::max(before, rules::kBeside / 2 + far / 4)) {
+				mind.aside = 0;
+			}
+		}
 		if (std::hypot(along[0], along[1]) < far / 4 || (mind.aside != 0 && kept * mind.aside < 0)) {
 			const auto pushes = [&](float side) {
 				const auto there = ground.clear({person.position[0] - out[1] * side * far, person.position[1], person.position[2] + out[0] * side * far});

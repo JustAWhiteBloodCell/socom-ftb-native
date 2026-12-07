@@ -1016,6 +1016,40 @@ void testPost() {
 	check(farthest > 40, "round a post on the way, met head on: as far as " + std::to_string(farthest));
 }
 
+// Boxes 28 high, each as a top and four sides of two faces.
+void addBox(std::vector<formats::CollisionPolygon> &faces, float x0, float z0, float x1, float z1) {
+	const std::array<Vector, 4> top{{{x0, 28, z0}, {x0, 28, z1}, {x1, 28, z1}, {x1, 28, z0}}};
+	faces.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		faces.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+		faces.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+	}
+}
+
+// In the corner of a wall to the north and a box to the east, with the way south-east past the box: the side kept along the wall
+// before is not kept along the box, which goes another way, as POLAND_MINE's teammate kept it into the corner (fuzz seed 2).
+void testCorner() {
+	std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	addBox(faces, 0, -30, 20, 12);
+	addBox(faces, -60, 10, 0, 12);
+	const Ground corner(faces);
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const Arsenal arsenal = makeArsenal();
+	State state = scene(corner, {someone(-2.3f, 6, 90)});
+	state.player.position = {400, 1, -400};
+	const std::array<formats::Regions::Route, 1> routes{{{.points = {{-2.3f, 6}, {30, -50}}}}};
+	state.people[0].mind.route = 0;
+	state.people[0].mind.point = 1;
+	state.people[0].mind.aside = -1;  // north at the box, as along the wall west of the way
+	float least = 100;
+	for (int i = 0; i < 60 * 10; ++i) {
+		think(corner, all, arsenal, state, routes);
+		least = std::min(least, state.people[0].position[2]);
+	}
+	check(least < -35, "out of a corner, past the box the way leads round: as far south as " + std::to_string(least));
+}
+
 void testBoxSide() {
 	std::vector<formats::CollisionPolygon> box{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
 	const std::array<Vector, 4> top{{{0, 6, 0}, {0, 6, 20}, {40, 6, 20}, {40, 6, 0}}};
@@ -1671,6 +1705,7 @@ int main() {
 	testWaking();
 	testRise();
 	testBoxSide();
+	testCorner();
 	testLeaning();
 	testPost();
 	testBlows();
