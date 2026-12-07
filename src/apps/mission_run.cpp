@@ -767,6 +767,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 										static_cast<double>(mate->health));
 						}
 						const auto failing = sim::failed(state);
+						// SOCOM_TRACE_VARIABLE=HASH, in hexadecimal, adds a variable of the scripts, as an objective's.
+						if (const char *traceVariable = std::getenv("SOCOM_TRACE_VARIABLE"); traceVariable != nullptr) {
+							const auto hash = static_cast<std::uint32_t>(std::strtoul(traceVariable, nullptr, 16));
+							std::printf(" variable %08x %d", hash, state.scripts.variables.contains(hash) ? static_cast<int>(sim::value(state, hash)) : -1);
+						}
 						std::printf(" offer %d player's health %.3f%s%s\n", static_cast<int>(sim::offered(ground, *rules, story, state).act), static_cast<double>(state.player.health), failing ? " failed" : "", sim::lost(state) ? " lost" : "");
 						// And who else is within SOCOM_TRACE_NEAR of the player, by their place in the list: to compare what enemies do with the game's.
 						const float near = std::getenv("SOCOM_TRACE_NEAR") != nullptr ? std::strtof(std::getenv("SOCOM_TRACE_NEAR"), nullptr) : 0;

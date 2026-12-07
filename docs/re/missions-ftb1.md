@@ -121,8 +121,9 @@ and (2350, 2590) from 9.5 s, and is hit there twice, health 1.0 to 0.92 to 0.85,
 guards' word 3C (*Who is awake*) stays 0 all the while, so who walks a route and shoots is not "awake" by that word (one
 run, `.harness` script not kept). In `socom_play` with the engine's own sticks for the same points, the player reaches
 (2596, -11, 2655) unhurt and the teammate keeps 18 to 35 behind all the way, ending 18 from them: the engine's people 4 and
-5 stand at (2165, 2655) and (2185, 2665), asleep by the FTB2 rule (O49), and nobody shoots. Not done: whether POBJ1 is set
-on arriving this way.
+5 stand at (2165, 2655) and (2185, 2665), asleep by the FTB2 rule (O49), and nobody shoots. **POBJ1 on arrival:** both set it within about a second of the
+player crossing x 2540: the game between 0.1 and 1.4 s (read every 0.1 s on the way, then every 0.5 s), the engine
+between 0.5 and 1.0 s (`SOCOM_TRACE_VARIABLE=15108ea6`); a second game run was hit three times, to 0.76 (one run each).
 
 ## Routes
 
