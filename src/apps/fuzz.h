@@ -49,6 +49,14 @@ private:
 	std::optional<sim::Vector> before_;
 	sim::Vector mateAt_{};
 	std::uint64_t mateSince_ = 0;
+	// The teammate's last ten seconds, to tell one that walks and comes no nearer: where they began, how far the player was then,
+	// how far they have walked since and where they were at the last look; and whether that was told, until they are near again.
+	sim::Vector paceFrom_{};
+	float paceGap_ = 0;
+	float walked_ = 0;
+	sim::Vector paceAt_{};
+	std::optional<std::uint64_t> paceSince_;
+	bool paced_ = false;
 	std::set<std::uint32_t> inWalls_;  // places among the people that were reported
 	std::set<std::uint32_t> inGround_;  // as well
 	std::set<std::uint32_t> inAir_;    // as well, and the player as kNobody

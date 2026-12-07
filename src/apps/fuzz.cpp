@@ -269,6 +269,33 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			}
 			mateSince_ = state.tick;
 		}
+		// The teammate who walks to and fro, far from the player, and in ten seconds is no nearer them nor 40 from where they began: as
+		// POLAND_MINE's went along a wall the grid's way leads through, to one end and back (fuzz seed 2, --place), at a run of about 40
+		// a second. One that follows a player going away goes further. Told once, until they come near again.
+		const float gap = std::hypot(m[0] - at[0], m[2] - at[2]);
+		if (gap <= 100) {
+			paceSince_.reset();
+			paced_ = false;
+		} else if (!paceSince_ || state.tick < *paceSince_) {
+			paceSince_ = state.tick;
+			paceFrom_ = paceAt_ = m;
+			paceGap_ = gap;
+			walked_ = 0;
+		} else {
+			walked_ += std::hypot(m[0] - paceAt_[0], m[2] - paceAt_[2]);
+			paceAt_ = m;
+			if (state.tick - *paceSince_ >= 600) {
+				const float went = std::hypot(m[0] - paceFrom_[0], m[2] - paceFrom_[2]);
+				if (!paced_ && walked_ > 80 && went < 40 && gap > paceGap_ - 10 && (grid_ == nullptr || sim::wayTo(*grid_, *ground_, m, at))) {
+					paced_ = true;
+					say("the teammate walked " + std::to_string(static_cast<int>(walked_)) + " in 10 s and came no nearer, " + std::to_string(static_cast<int>(gap)) + " from the player", m);
+				}
+				paceSince_ = state.tick;
+				paceFrom_ = m;
+					paceGap_ = gap;
+				walked_ = 0;
+			}
+		}
 	}
 	return out;
 }

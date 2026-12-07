@@ -248,7 +248,39 @@ void testMateStays() {
 	check(!told(&walled), "not where the grid has no way to them");
 }
 
+// A teammate who walks but comes no nearer the player in 10 s is told of, as POLAND_MINE's went to and fro along a wall (fuzz seed 2,
+// --place); not one that comes on, nor one that follows a player who goes away as fast.
+void testMatePaces() {
+	const sim::Ground ground = floor();
+	const auto told = [&](const auto &mateAt, const auto &playerAt) {
+		sim::State state = sim::start(ground, {5, 0, 175}, 0);
+		sim::Person mate;
+		mate.name = 7;
+		mate.health = 1;
+		state.people = {mate};
+		fuzz::Watch watch(ground, std::nullopt, 7);
+		bool said = false;
+		for (std::uint64_t tick = 0; tick <= 1500; tick += 5) {
+			state.tick = tick;
+			const float t = static_cast<float>(tick) / 60;
+			state.people[0].position = mateAt(t);
+			state.player.position = playerAt(t);
+			for (const std::string &one : watch.look(state)) {
+				said = said || one.find("no nearer") != std::string::npos;
+			}
+		}
+		return said;
+	};
+	const auto still = [](float) { return sim::Vector{5, 0, 175}; };
+	// To and fro over 30, at 15 a second.
+	const auto paces = [](float t) { const float u = std::fmod(t * 15, 60.0f); return sim::Vector{5, 0, 5 + (u < 30 ? u : 60 - u)}; };
+	check(told(paces, still), "a teammate who goes to and fro, far from the player");
+	check(!told([](float t) { return sim::Vector{5, 0, std::min(5 + t * 15, 150.0f)}; }, still), "not one that comes on");
+	check(!told([](float t) { return sim::Vector{5, 0, 5 + t * 15}; }, [](float t) { return sim::Vector{5, 0, 175 + t * 15}; }), "nor one that follows a player who goes away");
+}
+
 int main() {
+	testMatePaces();
 	testMateStays();
 	testPlace();
 	testScript();
