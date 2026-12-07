@@ -121,13 +121,20 @@ void moveAside(const Ground &ground, Player &player, const Flat &way) {
 	player.position[0] += way[0];
 	player.position[2] += way[1];
 	constexpr int kTries = 4;
+	bool met = false;
 	for (int i = 0; i < kTries; ++i) {
 		const auto move = ground.clear(player.position);
 		if (move == Flat{}) {
 			break;
 		}
+		met = true;
 		player.position[0] += move[0];
 		player.position[2] += move[1];
+	}
+	// Nearly head on, the wall leaves too little and the player stops (gameplay-collision.md, "Along a wall").
+	if (met && length(Flat{player.position[0] - before[0], player.position[2] - before[2]}) < rules::kLeastAlong) {
+		player.position = before;
+		return;
 	}
 	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
 	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};

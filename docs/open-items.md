@@ -154,8 +154,7 @@
   (`Rules::loadout`) but keeps the rest as rounds, as for FTB2. Its HUD counts the loaded one and the rest rounded up to whole magazines
   (`hud::ftb1Magazines`), 10 at the start as the game's, but after reloads from part-used magazines its count and which rounds are
   left differ. Not known: whether an empty magazine leaves the list, and what FTB2 does.
-- **O59** At a steep rock face in FTB1's CHILE_VILLAGE the game stops the player and the engine does not
-  ([re/missions-ftb1.md](re/missions-ftb1.md), *Regions*, Walking to the village). Held ahead from `qa-ftb1-o39-free.ppst`, both
-  reach (2222, -36, 2487) at 6 s; the game's player stays, the engine's slides 16 along the face and 5 up. Turned and walked west,
-  the game's stops at (2132, -51, 2496) where the engine's goes on. Same input both ways, pictures alike; for `movement`. Not known:
-  whether it is the face's steepness, a kind of surface, or something the engine does not have to collide with.
+- **O59** Along a wall, what is left of a step under 0.1 is not gone, for the player only ([re/gameplay-collision.md](re/gameplay-collision.md),
+  *Along a wall*); whether the teammate and others have it is not known. At 0.3 of the stick the game's player stops 3 to 4 short of
+  the engine's at walls turned 30 and 45, why is not known. Under the harness the game's frames are shorter than the engine's step, so
+  walks along a wall at 6 to 7.4 a second differ there.

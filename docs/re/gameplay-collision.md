@@ -70,6 +70,22 @@ Each run left out 91 to 92 of its 240 spots: those on material 21 or within reac
 from the level, not from the fit. The few misses kept are 0.07 to 0.10 too low, where two slopes meet; why is unknown.
 Material 9 behaved like 21 in one test; a number that no polygon of the level uses crashed the game.
 
+## Along a wall
+
+Met at a slant, a wall leaves the player the part of the step along it, as in the engine (contact.md). But **what a wall leaves
+of a frame's step is not gone if it is shorter than 0.1**: met nearly head on, the player stops dead.
+
+| Finding | Confidence |
+|---|---|
+| In FTB2's first mission, at walls built 25 ahead (contact_arena.py), the game's player stopped dead at 6.3 from an upright wall turned 5 and 6 degrees off head on at full stick (64.37 a second), 8 at 3/4 (44.2) and 15 at half (24.6), and went along it at 7, 10 and 20. So it is not the angle but the speed along the wall, 64.37 sin 6 = 6.7 stops and 44.2 sin 10 = 7.7 goes. Faces leaning back (ny 0.42 and 0.3) turned 5 the same | confirmed, `tools/harness/compare_walks.py` ("nearly head on"); the engine matches since the change |
+| Per frame: walking at 6.5 degrees full and 17.5 half, near the edge, the player went along in some frames and not others. Every frame it moved, it moved 0.1001 or more; in frames it did not, its step along the wall would have been 0.095 to 0.104. So the limit is a length per frame, 0.1, and how fast along a wall stops the player depends on the frame's length | likely: two runs of about 170 frames each, frames of 12.5 to 15 ms under the harness |
+| The engine's step is 1/60 s, the game's frame at its usual rate, so there under 6 units a second along a wall is not gone. Under the harness the game's frames are shorter (13.5 ms), its limit 7.4 a second, and walks between the two differ (turned 6 at full, 15 at half) | likely |
+| FTB1 the same: held ahead from `qa-ftb1-o39-free.ppst` in CHILE_VILLAGE, the player meets a face of ny 0.42 about 5.5 degrees off head on at (2221.9, -35.8, 2487.5) at 6 s and stays within 0.1 for 4 s; met at about 26 degrees it goes along it and up over the rocks to (2220.7, -25.8, 2442.3) | confirmed, `tools/harness/watch_ftb1_rock_face.py` for the first; the second one-off |
+| Whether the same limit holds for the teammate and other people is not known; the engine gives it to the player only | open |
+
+At 0.3 of the stick (8.2 a second) the game's player stops 3 to 4 short of where the engine's does at walls turned 30 and 45,
+before and after this change; why is not known.
+
 ## Wrong turns
 
 - A first walk of 81 spots fitted without exception. A rerun took another way, through a pond, and 20 of 149 did not.
@@ -83,6 +99,5 @@ Material 9 behaved like 21 in one test; a number that no polygon of the level us
 - Put down by hand from close above, the player sometimes climbed to 2.6 above the plane and stayed there, mostly on
   material 21, and when its material was changed under a player already standing on it. Not seen when walking there or
   dropped from 6 above. Probably an effect of the test (`guess`).
-- Height of the body, ceilings, other characters, doors and other moving things, sliding along walls at an angle (seen,
-  not measured), and what the camera collides with.
+- Height of the body, ceilings, other characters, doors and other moving things, and what the camera collides with.
 - What the other materials stand for. What the fourth word of FTB1's corners holds, and whether its materials are FTB2's.

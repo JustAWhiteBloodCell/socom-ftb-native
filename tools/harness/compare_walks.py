@@ -56,6 +56,11 @@ AT_WALLS = [
     ("at a wall", [arena.face()[0]], 1.2, (0, 1)),
     ("along a wall", [arena.face(turned=40)[0]], 1.6, (0, 1)),
     ("along a wall, sharply", [arena.face(turned=75)[0]], 1.6, (0, 1)),
+    # What a wall leaves of a frame's step is not gone if under 0.1 (gameplay-collision.md, "Along a wall"): nearly head on it stops.
+    ("nearly head on", [arena.face(turned=5)[0]], 1.6, (0, 1)),
+    ("nearly head on, slowly", [arena.face(turned=10)[0]], 2.4, (0, .5)),
+    ("nearly head on, at a leaning wall", [arena.face(turned=5, ny=0.42, low=0)[0]], 1.6, (0, 1)),
+    ("a little more than nearly head on", [arena.face(turned=10)[0]], 1.6, (0, 1)),
     ("along a leaning wall", [arena.face(turned=40, ny=0.3, low=0)[0]], 1.6, (0, 1)),
     ("along a wall that leans over", [arena.face(turned=40, ny=-0.3, low=0, high=120)[0]], 1.6, (0, 1)),
     ("into a corner", [arena.face(35, 45, triangle=True)[0], arena.face(35, -45, triangle=True)[0]], 2.0, (0, 1)),

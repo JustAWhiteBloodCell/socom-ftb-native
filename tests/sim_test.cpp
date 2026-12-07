@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <functional>
 #include <limits>
+#include <numbers>
 #include <random>
 #include <set>
 #include <string>
@@ -710,6 +711,15 @@ void testGround() {
 	state = start(high, {0, 0, 0}, kAlongX / 2);
 	steps(high, state, kForward, 180);
 	check(close(state.player.position[0], 50 - 6.3f, 0.02f) && state.player.position[2] > 60, "along a wall");
+	// Under 0.1 of a step left along the wall stops the player (re/gameplay-collision.md, "Along a wall").
+	for (const auto &[degrees, along] : {std::pair{4.0f, false}, {-4.0f, false}, {8.0f, true}}) {
+		state = start(high, {0, 0, 0}, kAlongX - degrees * std::numbers::pi_v<float> / 180);
+		steps(high, state, kForward, 120);
+		const float z = state.player.position[2];
+		steps(high, state, kForward, 60);
+		const float gone = std::abs(state.player.position[2] - z);
+		check(close(state.player.position[0], 50 - 6.3f, 0.05f) && (along ? gone > 8 : gone == 0), "along a wall at " + std::to_string(degrees) + " degrees: " + std::to_string(gone));
+	}
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};
 	room.push_back({{{-kBig, 0, 30}, {-kBig, 40, 30}, {kBig, 40, 30}, {kBig, 0, 30}}, kPlain});
