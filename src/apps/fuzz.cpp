@@ -207,8 +207,12 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			if (!rest || rest->face || rest->normal[1] >= kLeans || std::abs(feet[1] - rest->feet) >= 1) {
 				return;
 			}
-			// Beside an edge as high as the floor they stand on the floor, whatever the sphere touches.
+			// Beside an edge as high as the floor they stand on the floor, whatever the sphere touches; so too on a face right under
+			// them as high as the feet, which the sphere's edge hides from a look below it (POLAND_MINE's teammate, seed 2).
 			if (const auto below = ground_->support(feet[0], feet[2], rest->feet - 0.01f); below && rest->feet - below->feet < kGap) {
+				return;
+			}
+			if (const auto on = ground_->stand(feet[0], feet[2], feet[1] + kGap); on && on->face && std::abs(feet[1] - on->feet) < kGap) {
 				return;
 			}
 			onEdge[who] = feet;

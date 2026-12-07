@@ -104,6 +104,21 @@ void testInAir() {
 	(void)onMat.look(flat);
 	flat.tick += 60;
 	check(onMat.look(flat).empty(), "at the foot of a box");
+	// On a ledge 0.7 over the floor, the sphere touching the edge of a step 2.23 high 4 aside, as high as the feet: on the ledge, as
+	// POLAND_MINE's teammate stood (fuzz seed 2 with --place).
+	const sim::Ground ledge(std::vector<formats::CollisionPolygon>{{{{-500, 0, -500}, {-500, 0, 500}, {500, 0, 500}, {500, 0, -500}}, 12},
+																	{{{80, 0.7f, -20}, {80, 0.7f, 20}, {100, 0.7f, 20}, {100, 0.7f, -20}}, 12},
+																	{{{100, 2.23f, -20}, {100, 2.23f, 20}, {140, 2.23f, 20}, {140, 2.23f, -20}}, 12}});
+	sim::State onLedge = state;
+	onLedge.people = {beside};
+	onLedge.people.front().position = {96, 0.7f, 0};
+	const auto rest = ledge.support(96, 0, 1.2f);
+	check(rest && !rest->face && std::abs(rest->feet - 0.7f) < 0.05f, "the sphere rests on the step's edge, as high as the ledge");
+	fuzz::Watch onTop(ledge, std::nullopt, 7);
+	(void)onTop.look(onLedge);
+	onLedge.tick += 60;
+	const auto ledgeSaid = onTop.look(onLedge);
+	check(ledgeSaid.empty(), "on a ledge as high as the edge the sphere touches: " + (ledgeSaid.empty() ? std::string("nothing") : ledgeSaid.front()));
 	state.people = {on};
 	state.people.front().position = beside.position;
 	fuzz::Watch mate(ground, std::nullopt, 7);
