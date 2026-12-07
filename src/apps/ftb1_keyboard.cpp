@@ -12,10 +12,12 @@ namespace {
 
 // Keys that the cursor passes over (docs/re/ftb1.md, the screen keyboard): the game shows no label on them; why is not known.
 constexpr std::array<std::string_view, 3> kPassedOver{"Recip", "Legend", "null"};
+constexpr unsigned kFirstLatin = 0xA1;  // ¡, the first sign above ASCII on a keyboard
 // Keys of one character named by a word.
 constexpr std::array<std::pair<std::string_view, char>, 4> kNamed{{{"ParenL", '('}, {"ParenR", ')'}, {"Quote1", '\''}, {"Space", ' '}}};
 
-// The character that a key types, or 0 for a key of a word: a name of one character is it, a number of more is its code.
+// The character that a key types, or 0 for a key of a word: a name of one byte is it, a number of more is its code. The fonts take a byte
+// as Latin-1 (docs/re/ftb1.md, the screen keyboard); a code above a byte is 0 here, as the line is of bytes.
 char characterOf(std::string_view key) {
 	if (key.size() == 1) {
 		return key.front();
@@ -25,12 +27,34 @@ char characterOf(std::string_view key) {
 	}
 	unsigned code = 0;
 	const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), code);
-	return error == std::errc() && end == key.data() + key.size() && code > ' ' && code < 0x7F ? static_cast<char>(code) : '\0';
+	const bool shown = (code > ' ' && code < 0x7F) || (code >= kFirstLatin && code <= 0xFF);
+	return error == std::errc() && end == key.data() + key.size() && shown ? static_cast<char>(static_cast<unsigned char>(code)) : '\0';
+}
+
+// Letters of Latin-1: ASCII's, and the accented ones whose capitals are 20 below them, but for the signs × and ÷ between. ß and ÿ have no
+// capital of a byte and stay as they are.
+constexpr unsigned char kLatinCapitals = 0xC0, kLatinSmalls = 0xE0, kTimes = 0xD7, kDivide = 0xF7, kSharpS = 0xDF, kYDiaeresis = 0xFF;
+constexpr unsigned char kCase = 0x20;
+
+bool letter(unsigned char c) {
+	return std::isalpha(c) != 0 || (c >= kLatinCapitals && c != kTimes && c != kDivide);
+}
+
+char asCapital(unsigned char c, bool capital) {
+	if (c < 0x80) {
+		return static_cast<char>(capital ? std::toupper(c) : std::tolower(c));
+	}
+	if (!letter(c) || c == kSharpS || c == kYDiaeresis) {
+		return static_cast<char>(c);
+	}
+	const bool small = c >= kLatinSmalls;
+	return static_cast<char>(capital == small ? (small ? c - kCase : c + kCase) : c);
 }
 
 }  // namespace
 
-Ftb1Keyboard::Ftb1Keyboard(formats::SoftKeyboard keyboard, std::size_t most) : keyboard_(std::move(keyboard)), most_(most) {}
+Ftb1Keyboard::Ftb1Keyboard(formats::SoftKeyboard keyboard, std::size_t most, std::optional<formats::SoftKeyboard> other)
+	: keyboard_(std::move(keyboard)), other_(std::move(other)), most_(most) {}
 
 std::string_view Ftb1Keyboard::key() const {
 	return row_ < keyboard_.grid.size() && column_ < keyboard_.grid[row_].size() ? std::string_view(keyboard_.grid[row_][column_]) : std::string_view();
@@ -78,14 +102,25 @@ Ftb1Keyboard::Done Ftb1Keyboard::press() {
 		shift_ = !shift_;
 		return Done::Typing;
 	}
+	if (pressed == "Exit") {
+		return Done::Exit;
+	}
+	if (pressed == "Switch1") {
+		if (!other_) {
+			return Done::NotDone;
+		}
+		std::swap(keyboard_, *other_);
+		switched_ = !switched_;
+		return Done::Typing;
+	}
 	const char typed = characterOf(pressed);
 	if (typed == '\0') {
 		return Done::NotDone;
 	}
 	if (line_.size() < most_) {
-		const bool letter = std::isalpha(static_cast<unsigned char>(typed)) != 0;
-		line_.push_back(letter ? static_cast<char>(capitals() ? std::toupper(static_cast<unsigned char>(typed)) : std::tolower(static_cast<unsigned char>(typed))) : typed);
-		if (letter) {
+		const auto c = static_cast<unsigned char>(typed);
+		line_.push_back(asCapital(c, capitals()));
+		if (letter(c)) {
 			shift_ = false;
 		}
 	}
@@ -97,8 +132,7 @@ std::string Ftb1Keyboard::label(std::string_view key) const {
 	if (shown == '\0' || shown == ' ') {
 		return {};
 	}
-	const auto c = static_cast<unsigned char>(shown);
-	return std::string(1, std::isalpha(c) != 0 ? static_cast<char>(capitals() ? std::toupper(c) : std::tolower(c)) : shown);
+	return std::string(1, asCapital(static_cast<unsigned char>(shown), capitals()));
 }
 
 }  // namespace socom::apps

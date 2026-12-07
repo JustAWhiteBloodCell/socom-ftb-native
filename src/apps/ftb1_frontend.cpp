@@ -46,9 +46,9 @@ std::string hex(std::uint32_t value) {
 	return text.data();
 }
 
-// The scene's keyboard that the program's keyboard, KEYBOARD, is drawn with (docs/re/ftb1.md, the screen keyboard), and the nodes under it of
-// its prompt and its typed line.
-constexpr std::uint32_t kKeyboardNode = 0xED595888, kPromptNode = 0x20E795B9, kLineNode = 0x0D41FF05;
+// The scene's keyboards that the program's keyboard, KEYBOARD, and the one its Switch1 changes to are drawn with (docs/re/ftb1.md, the
+// screen keyboard), and the nodes under each of its prompt and its typed line.
+constexpr std::uint32_t kKeyboardNode = 0xED595888, kOtherKeyboardNode = 0xDF51252F, kPromptNode = 0x20E795B9, kLineNode = 0x0D41FF05;
 // What the program names the keyboard that it opens, and that keyboard's name in UIParams.rdr (likely: the cursor's walk follows its grid).
 constexpr std::string_view kProgramsKeyboard = "SKB_English", kKeyboard = "KEYBOARD";
 constexpr const char *kParameters = "PSP_GAME/USRDIR/RUN/UI/UI.ZDB", *kParametersEntry = "UIParams.rdr";
@@ -59,9 +59,10 @@ constexpr std::string_view kKeyboardFont = "font_text_01";
 constexpr float kTextSize = 0.0321428f, kLabelGrey = 200.0f / 255.0f, kHighlightShade = 0x8C / 255.0f;
 constexpr std::uint32_t kLabelAbove = 15, kLineAbove = 25;
 
-// The scene's node of a key of KEYBOARD, as a part of the keyboard's node: named by hand, a letter's and a digit's key_ and it, the others
-// as below; four whose names were not found by their hashes.
-std::uint32_t keyNode(std::string_view key) {
+// The scene's node of a key of KEYBOARD, as a part of a keyboard's node: named by hand, a letter's and a digit's key_ and it, the others
+// as below; four whose names were not found by their hashes. The other keyboard's node has the same, a key there drawn at the node of
+// KEYBOARD's key in its cell.
+std::uint32_t keyNode(std::uint32_t keyboard, std::string_view key) {
 	static constexpr auto kNames = std::to_array<std::pair<std::string_view, std::string_view>>({
 		{"BackSpace", "key_backspace"}, {"Legend", "key_legend"}, {"Enter", "key_ENTER"}, {"Shift", "key_SHIFT"}, {"Exit", "key_EXIT"},
 		{"CapsLock", "key_CAPS_LOCK"}, {"Space", "key_spacebar"}, {"~", "key_tilde"}, {"!", "key_exclamation"}, {"@", "key_at"},
@@ -81,7 +82,19 @@ std::uint32_t keyNode(std::string_view key) {
 	} else {
 		hash = formats::nameHash("key_" + std::string(key));
 	}
-	return formats::partOf(kKeyboardNode, hash);
+	return formats::partOf(keyboard, hash);
+}
+
+// The keyboard on the screen that the program opens, and the one that its Switch1 changes to, if it names one.
+struct Keyboards {
+	formats::SoftKeyboard first;
+	std::optional<formats::SoftKeyboard> other;
+};
+
+// The name of the first keyboard's key in a cell, whose node draws the key there of either keyboard.
+std::string_view cellOfFirst(const Ftb1Keyboard &keyboard, std::size_t column, std::size_t row) {
+	const auto &grid = keyboard.first().grid;
+	return row < grid.size() && column < grid[row].size() ? std::string_view(grid[row][column]) : std::string_view();
 }
 
 // The scene's level and the scripts of its ZANM, which share the file.
@@ -92,7 +105,7 @@ struct Loaded {
 	std::vector<formats::UiText> texts;
 	std::vector<formats::UiButton> buttons;  // of the title's kind
 	std::vector<formats::UiMenu> menus;
-	formats::SoftKeyboard keyboard;  // the one the program opens
+	Keyboards keyboard;  // the one the program opens, and the one its Switch1 changes to
 };
 
 constexpr const char *kGlobal = "PSP_GAME/USRDIR/RUN/GLOBAL.ZDB";
@@ -120,8 +133,8 @@ std::expected<std::vector<std::byte>, std::string> firstOf(vfs::Tree &tree, cons
 	return std::unexpected(std::string(path) + ": no " + std::string(name.empty() ? type : name) + " entry");
 }
 
-// The keyboard on the screen that the program opens, from UI.ZDB's UIParams.rdr.
-std::expected<formats::SoftKeyboard, std::string> keyboard(vfs::Tree &tree) {
+// The keyboard on the screen that the program opens, from UI.ZDB's UIParams.rdr, and the one that its Switch1 changes to, if it names one.
+std::expected<Keyboards, std::string> keyboard(vfs::Tree &tree) {
 	const auto bytes = firstOf(tree, kParameters, {}, kParametersEntry);
 	auto params = bytes ? formats::readZrdr(*bytes) : std::unexpected(bytes.error());
 	if (!params) {
@@ -135,7 +148,18 @@ std::expected<formats::SoftKeyboard, std::string> keyboard(vfs::Tree &tree) {
 	if (found == all->end()) {
 		return std::unexpected(std::string(kParameters) + ": no keyboard " + std::string(kKeyboard));
 	}
-	return std::move(*found);
+	Keyboards out{*found, std::nullopt};
+	if (!found->switchTo.empty()) {
+		const auto other = std::ranges::find(*all, found->switchTo, &formats::SoftKeyboard::name);
+		if (other == all->end()) {
+			return std::unexpected(std::string(kParameters) + ": no keyboard " + found->switchTo + ", which " + std::string(kKeyboard) + "'s Switch1 names");
+		}
+		if (other->grid.size() != found->grid.size() || (!other->grid.empty() && other->grid.front().size() != found->grid.front().size())) {
+			return std::unexpected(std::string(kParameters) + ": keyboard " + found->switchTo + " is not of " + std::string(kKeyboard) + "'s cells");
+		}
+		out.other = *other;
+	}
+	return out;
 }
 
 // What the game's variables start with: GLOBAL.ZDB's VALV entry, whose words keep the value in their low half and flags above it
@@ -245,10 +269,12 @@ std::expected<Loaded, std::string> load(assets::Library &library, const formats:
 		}
 	}
 	// The keyboard, each of its keys, which the highlight darkens and whose label is drawn there, and the places of its two lines.
-	objects.insert({kKeyboardNode, formats::partOf(kKeyboardNode, kPromptNode), formats::partOf(kKeyboardNode, kLineNode)});
-	for (const auto &row : keys->grid) {
-		for (const std::string &key : row) {
-			objects.insert(keyNode(key));
+	for (const std::uint32_t drawn : {kKeyboardNode, kOtherKeyboardNode}) {
+		objects.insert({drawn, formats::partOf(drawn, kPromptNode), formats::partOf(drawn, kLineNode)});
+		for (const auto &row : keys->first.grid) {
+			for (const std::string &key : row) {
+				objects.insert(keyNode(drawn, key));
+			}
 		}
 	}
 	auto level = library.load(kScene, *isle, std::nullopt, false, objects);
@@ -351,7 +377,7 @@ public:
 		corners_.clear();
 		indices_.clear();
 		const Ftb1Scene::Typing *typing = scene.typing();
-		const std::uint32_t highlighted = typing != nullptr ? keyNode(typing->keyboard.key()) : 0;
+		const std::uint32_t highlighted = typing != nullptr ? keyNode(typing->object, cellOfFirst(typing->keyboard, typing->keyboard.column(), typing->keyboard.row())) : 0;
 		for (std::size_t i = 0; i < level_->batches.size(); ++i) {
 			const std::uint32_t below = loaded_->level.model.batches[level_->source[i]].below;
 			if (!scene.shown(below)) {
@@ -474,21 +500,24 @@ private:
 		};
 		using Align = formats::UiText::Align;
 		const std::string_view highlighted = typing.keyboard.key();
+		const auto &grid = typing.keyboard.keyboard().grid;
 		std::set<std::string_view> done;
-		for (const auto &row : typing.keyboard.keyboard().grid) {
-			for (const std::string &key : row) {
+		for (std::size_t row = 0; row < grid.size(); ++row) {
+			for (std::size_t column = 0; column < grid[row].size(); ++column) {
+				const std::string &key = grid[row][column];
 				if (!done.insert(key).second) {
 					continue;
 				}
-				if (auto drawn = words(text(keyNode(key), typing.keyboard.label(key), Align::Centre, kLabelAbove, key == highlighted ? 1 : kLabelGrey), {}); !drawn) {
+				const std::uint32_t node = keyNode(typing.object, cellOfFirst(typing.keyboard, column, row));
+				if (auto drawn = words(text(node, typing.keyboard.label(key), Align::Centre, kLabelAbove, key == highlighted ? 1 : kLabelGrey), {}); !drawn) {
 					return drawn;
 				}
 			}
 		}
-		if (auto drawn = words(text(formats::partOf(kKeyboardNode, kPromptNode), typing.prompt, Align::Left, kLineAbove, 1), {}); !drawn) {
+		if (auto drawn = words(text(formats::partOf(typing.object, kPromptNode), typing.prompt, Align::Left, kLineAbove, 1), {}); !drawn) {
 			return drawn;
 		}
-		return words(text(formats::partOf(kKeyboardNode, kLineNode), typing.keyboard.line(), Align::Left, kLineAbove, 1), {});
+		return words(text(formats::partOf(typing.object, kLineNode), typing.keyboard.line(), Align::Left, kLineAbove, 1), {});
 	}
 	const Loaded *loaded_;
 	const std::vector<formats::Font> *fonts_;
@@ -559,7 +588,7 @@ void tellUndone(const Ftb1Scene &scene) {
 		std::fprintf(stderr, "; %u scripts of buttons not in the program", asked.scripts);
 	}
 	if (asked.keys != 0) {
-		std::fprintf(stderr, "; %u presses of keys of the keyboard that are not done (Exit, Switch1)", asked.keys);
+		std::fprintf(stderr, "; %u presses of keys of the keyboard that are not done (codes above a byte)", asked.keys);
 	}
 	std::fprintf(stderr, "\n");
 }
@@ -666,7 +695,7 @@ int Ftb1Frontend::run(const MenuOptions &options, overrides::Opened opened) cons
 	}
 	const assets::Asset pages = (*library)->pictures(pageHashes);
 	std::map<std::string, Ftb1Scene::Keyboard, std::less<>> keyboards;
-	keyboards.emplace(kProgramsKeyboard, Ftb1Scene::Keyboard{loaded->keyboard, kKeyboardNode});
+	keyboards.emplace(kProgramsKeyboard, Ftb1Scene::Keyboard{loaded->keyboard.first, kKeyboardNode, loaded->keyboard.other, kOtherKeyboardNode});
 	Ftb1Scene scene(loaded->program, loaded->level.apart, *values, loaded->menus, std::move(keyboards));
 	// Not where presses are made up, so that those runs repeat, unless a file is given.
 	std::optional<std::filesystem::path> profileFile = options.profile;

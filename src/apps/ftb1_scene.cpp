@@ -191,12 +191,16 @@ bool Ftb1Scene::openKeyboard(const formats::Script &script, std::span<const std:
 	if (found == keyboards_.end()) {
 		return false;
 	}
-	typing_.emplace(Typing{Ftb1Keyboard(found->second.keys, operands[kMost]), textOf(operands.subspan(kPrompt, kNameWords), 0), found->second.object,
-						   symbol((operands[kKeyboardVariable] >> (8 * kVariableByte)) & 0xFF), symbol(operands[kEntered]), symbol(operands[kNone])});
-	if (const auto object = objects_.find(typing_->object); object != objects_.end()) {
-		object->second.shown = true;
-	}
+	typing_.emplace(Typing{Ftb1Keyboard(found->second.keys, operands[kMost], found->second.other), textOf(operands.subspan(kPrompt, kNameWords), 0),
+						   found->second.object, found->second.otherObject, symbol((operands[kKeyboardVariable] >> (8 * kVariableByte)) & 0xFF), symbol(operands[kEntered]), symbol(operands[kNone])});
+	show(typing_->object, true);
 	return true;
+}
+
+void Ftb1Scene::show(std::uint32_t object, bool shown) {
+	if (const auto found = objects_.find(object); found != objects_.end()) {
+		found->second.shown = shown;
+	}
 }
 
 void Ftb1Scene::moveKey(int across, int down) {
@@ -209,19 +213,23 @@ bool Ftb1Scene::pressKey() {
 	if (!typing_) {
 		return true;
 	}
+	const bool switched = typing_->keyboard.switched();
 	const Ftb1Keyboard::Done done = typing_->keyboard.press();
 	if (done == Ftb1Keyboard::Done::NotDone) {
 		++asked_.keys;
 	}
-	if (done != Ftb1Keyboard::Done::Enter) {
+	if (typing_->keyboard.switched() != switched) {
+		show(typing_->object, false);
+		std::swap(typing_->object, typing_->otherObject);
+		show(typing_->object, true);
+	}
+	if (done != Ftb1Keyboard::Done::Enter && done != Ftb1Keyboard::Done::Exit) {
 		return true;
 	}
 	const Typing closed = std::move(*typing_);
 	typing_.reset();
-	if (const auto object = objects_.find(closed.object); object != objects_.end()) {
-		object->second.shown = false;
-	}
-	if (closed.keyboard.line().empty()) {
+	show(closed.object, false);
+	if (done == Ftb1Keyboard::Done::Exit || closed.keyboard.line().empty()) {
 		return later(closed.none);
 	}
 	lines_[closed.variable] = closed.keyboard.line();

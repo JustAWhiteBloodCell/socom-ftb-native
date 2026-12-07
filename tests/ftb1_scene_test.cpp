@@ -161,7 +161,7 @@ void testKeyboard() {
 	std::map<std::uint32_t, formats::Apart> objects;
 	objects[kBoard] = {.above = 0, .shown = true};
 	std::map<std::string, apps::Ftb1Scene::Keyboard, std::less<>> keyboards;
-	keyboards.emplace("MADE", apps::Ftb1Scene::Keyboard{{"MADE", {{"a", "b", "Enter"}}, ""}, kBoard});
+	keyboards.emplace("MADE", apps::Ftb1Scene::Keyboard{{"MADE", {{"a", "b", "Enter"}}, ""}, kBoard, std::nullopt, 0});
 	apps::Ftb1Scene scene(program, objects, {}, {}, keyboards);
 	check(!scene.shown(kBoard) && scene.typing() == nullptr, "a keyboard's object is hidden until it opens");
 	scene.moveKey(1, 0);
@@ -203,6 +203,26 @@ void testKeyboard() {
 	kept.open(asking);
 	kept.step();
 	check(kept.line(kVariable) != nullptr && *kept.line(kVariable) == "ab" && *kept.caption(kLine) == "HELD", "a kept line held from the start");
+
+	// A keyboard whose Switch1 changes to another, drawn by its own object; Exit leaves with the line not kept.
+	constexpr std::uint32_t kOtherBoard = 0x901;
+	objects[kOtherBoard] = {.above = 0, .shown = false};
+	std::map<std::string, apps::Ftb1Scene::Keyboard, std::less<>> two;
+	two.emplace("MADE", apps::Ftb1Scene::Keyboard{{"MADE", {{"a", "Switch1", "Exit"}}, "OTHER"}, kBoard, formats::SoftKeyboard{"OTHER", {{"b", "Switch1", "Exit"}}, "MADE"}, kOtherBoard});
+	apps::Ftb1Scene switching(program, objects, {}, {}, two);
+	switching.step();
+	switching.pressKey();
+	switching.moveKey(1, 0);
+	switching.pressKey();
+	check(switching.typing()->keyboard.switched() && switching.typing()->object == kOtherBoard && switching.shown(kOtherBoard) && !switching.shown(kBoard),
+		  "Switch1 shows the other keyboard's object in place of the first's");
+	switching.moveKey(-1, 0);
+	switching.pressKey();
+	check(switching.typing()->keyboard.line() == "ab", "the line goes on across the switch");
+	switching.moveKey(2, 0);
+	check(switching.pressKey() && switching.typing() == nullptr && !switching.shown(kOtherBoard) && !switching.shown(kBoard), "Exit closes it");
+	switching.step();
+	check(switching.line(kVariable) == nullptr && *switching.caption(kLine) == "NONE", "and runs the script of none, the line not kept");
 
 	apps::Ftb1Scene none(program, objects, {}, {}, {});
 	none.step();

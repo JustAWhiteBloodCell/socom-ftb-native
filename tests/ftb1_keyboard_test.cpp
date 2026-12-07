@@ -86,11 +86,49 @@ void typing() {
 	k.move(1, 0);
 	check(k.key() == "Enter" && k.press() == Done::Enter, "Enter");
 	k.move(0, 1);
-	check(k.key() == "Exit" && k.press() == Done::NotDone, "Exit is not done here");
+	check(k.key() == "Exit" && k.press() == Done::Exit, "Exit");
+	k.move(0, 1);
+	check(k.key() == "Switch1" && k.press() == Done::NotDone && !k.switched(), "Switch1 with no other keyboard is not done");
 	apps::Ftb1Keyboard empty(keyboard(), 2);
 	empty.move(-1, 0);
 	empty.move(-1, 0);
 	check(empty.key() == "BackSpace" && empty.press() == Done::Typing && empty.line().empty(), "BackSpace on nothing");
+}
+
+// KEYBOARD2's kind: letters of Latin-1, a sign by its code, a code above a byte, and Switch1 back.
+formats::SoftKeyboard accented() {
+	return {"ACCENTED", {{"\xC4", "\xDF", "161", "8364", "BackSpace"}, {"Shift", "Shift", "ParenL", "64", "Enter"}, {"CapsLock", "Recip", "x", "Quote1", "Exit"}, {"Space", "Space", "Space", "Space", "Switch1"}}, "MADE"};
+}
+
+void switching() {
+	formats::SoftKeyboard first = keyboard();
+	first.switchTo = "ACCENTED";
+	apps::Ftb1Keyboard k(first, 9, accented());
+	k.press();
+	k.move(0, 2);
+	k.press();
+	k.move(-1, 0);
+	k.move(0, 1);
+	check(k.key() == "Switch1" && k.press() == Done::Typing && k.switched() && k.keyboard().name == "ACCENTED" && k.first().name == "MADE",
+		  "Switch1 changes to the other keyboard");
+	check(at(k, 4, 3) && k.line() == "q" && k.capitals(), "keeping the cursor's cell, the line and CapsLock");
+	k.move(0, 1);
+	k.move(1, 0);
+	check(k.key() == "\xC4" && k.label("\xC4") == "\xC4" && k.press() == Done::Typing && k.line() == "q\xC4", "a capital of Latin-1 with CapsLock");
+	k.move(0, 2);
+	k.press();
+	k.move(0, -2);
+	check(k.label("\xC4") == "\xE4" && k.press() == Done::Typing && k.line() == "q\xC4\xE4", "and small without");
+	k.move(1, 0);
+	k.press();
+	k.move(1, 0);
+	check(k.label("\xDF") == "\xDF" && k.label("161") == "\xA1" && k.press() == Done::Typing && k.line() == "q\xC4\xE4\xDF\xA1",
+		  "\xDF has no capital, and a sign of Latin-1 by its code");
+	k.move(1, 0);
+	check(k.label("8364").empty() && k.press() == Done::NotDone && k.line() == "q\xC4\xE4\xDF\xA1", "a code above a byte is not done");
+	k.move(1, 0);
+	k.move(0, -1);
+	check(k.key() == "Switch1" && k.press() == Done::Typing && !k.switched() && k.keyboard().name == "MADE", "and back");
 }
 
 }  // namespace
@@ -98,6 +136,7 @@ void typing() {
 int main() {
 	moves();
 	typing();
+	switching();
 	apps::Ftb1Keyboard none(formats::SoftKeyboard{}, 3);
 	none.move(1, 1);
 	check(none.key().empty() && none.press() == Done::NotDone, "a keyboard of no cells");

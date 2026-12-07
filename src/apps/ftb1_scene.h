@@ -19,10 +19,13 @@ namespace socom::apps {
 
 class Ftb1Scene {
 public:
-	// A keyboard on the screen that the program can open, and the object that draws it, shown only while it is open.
+	// A keyboard on the screen that the program can open, and the object that draws it, shown only while it is open; and the keyboard that
+	// its key Switch1 changes to, with its own object, if it has one.
 	struct Keyboard {
 		formats::SoftKeyboard keys;
 		std::uint32_t object = 0;
+		std::optional<formats::SoftKeyboard> other;
+		std::uint32_t otherObject = 0;
 	};
 
 	// objects: the scene's nodes that its scripts name, as the library found them, with whether each is shown at first; for the buttons of
@@ -61,7 +64,8 @@ public:
 	struct Typing {
 		Ftb1Keyboard keyboard;
 		std::string prompt;
-		std::uint32_t object = 0;    // that draws it
+		std::uint32_t object = 0;    // that draws it: the first keyboard's, or after Switch1 the other's
+		std::uint32_t otherObject = 0;
 		std::uint32_t variable = 0;  // the hash of the one that takes the line
 		std::uint32_t entered = 0;   // the script of Enter with a line
 		std::uint32_t none = 0;      // and with none
@@ -70,7 +74,8 @@ public:
 	// Moves its cursor; nothing if none is open.
 	void moveKey(int across, int down);
 	// Cross on its key. Enter closes it and starts at the next step the script of Enter with a line, which goes into the variable, or
-	// that of none. False if that script is not in the program. A key whose work is not done here is told in asked().
+	// that of none; Exit closes it and starts that of none, the line not kept. Switch1 shows the other keyboard's object in place of its
+	// own. False if that script is not in the program. A key whose work is not done here is told in asked().
 	bool pressKey();
 	// What the program's keyboard put into a variable, or none.
 	[[nodiscard]] const std::string *line(std::uint32_t variable) const;
@@ -108,6 +113,9 @@ private:
 
 	// Request C6450278 in a script: opens the keyboard it names. False if it is not one of the keyboards.
 	bool openKeyboard(const formats::Script &script, std::span<const std::uint32_t> operands);
+
+	// Shows or hides an object of the scene; nothing if it is not one.
+	void show(std::uint32_t object, bool shown);
 
 	// Starts a script of a button at the next step; 0 is none. False if it is not in the program.
 	bool later(std::uint32_t script);
