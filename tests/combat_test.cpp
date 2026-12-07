@@ -1183,7 +1183,14 @@ void testArsenal() {
 	Rules firstGame = rules::all();
 	firstGame.theirArmour = {1, 0.5f, 1, 0.25f};
 	firstGame.playerArmour = {1, 1, 0.65f, 0.25f};
+	firstGame.loadout = 2;
 	const Arsenal ruled = arsenal(characters, firearms, side, firstGame);
+	check(made.weapon->magazines == 10 && ruled.weapon->magazines == 20, "the player's weapon has its record's magazines, or so many times them as the game gives");
+	{
+		State state;
+		arm(kScatter, ruled, state);
+		check(state.player.gun.rounds == ruled.weapon->rounds && state.player.gun.reserve == 19 * ruled.weapon->rounds, "and begins with one of them loaded, the rest besides");
+	}
 	check(ruled.player.hits == firstGame.playerArmour && ruled.bodies.at(14).hits == firstGame.theirArmour && ruled.bodies.at(13).hits == firstGame.theirArmour, "or a game's: the player's, and everybody else's");
 	// A side that is not the first of the table, as FTB1's: its player first.
 	const std::vector<std::uint32_t> later{14, 13};

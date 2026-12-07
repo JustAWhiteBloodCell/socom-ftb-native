@@ -236,7 +236,26 @@ section. Its opening pace takes a frame as 1/60 s (guess: the probes stepped the
 frames that is was not settled). Not read, as not known: which kind of ammunition dazzles, scopes, the view's swing (bytes 4 to 6), the
 kick of shots in a row and bytes C to 14.
 
-## Things to use: ACTN
+## Magazines
+
+A weapon of the game is a list of magazines, each a count of rounds, and the place of the loaded one among them. The SEALs'
+two weapons begin with twice the magazines of their record (the low 15 bits of parameter 0C, as above), the loaded one among
+them: the M4A1's 5 make 10 of 30, a second weapon's 2 make 4. The enemies' keep their record's. A record with bit 31 of 0C set
+would keep its own; none of FTB1's 27 has it. A reload loads the full one before the loaded one and keeps the one taken out with
+what is left in it, so the list stays as long, and the HUD's count is the list's length, 10 and not 9.
+
+| Finding | Confidence |
+|---|---|
+| The rifle's list in `qa-ftb1-o39-free.ppst` is 10 magazines, nine of 30 and the loaded last with 25; three shots leave it 22; a reload loads the ninth, full, and the 22 stays in the tenth (`tools/harness/watch_combat_magazines_ftb1.py`, the weapon object at 09B75310: the list's begin and end at 4 and 8, a word each, the loaded one's place at 14) | confirmed: 7 of 7 |
+| The count is twice the record's for the SEALs' first weapon and first second weapon; enemies' rifles got 4, their record's; a flag of the item can make it 1 | likely: the reader, from the code and a run of a mission restart |
+| The HUD's 10 is before and after a reload, as the list's length | likely: PPSSPP's frames of CHILE_VILLAGE (25/30, 22/30, 30/30, each with 10), one run |
+| At the very start of a mission the list is full: not read, the state above is in play | not looked at |
+
+The engine gives the player's two weapons `Rules::loadout` times the record's magazines, the loaded one among them (1 by
+default; FTB1's profile is to give 2, a line under `games`, which another session holds), and keeps the rest as a count of rounds as for FTB2 (`sim::arsenal`, `sim::arm`). So after one reload it has the
+game's rounds; it does not keep part-used magazines apart, and its HUD shows the rest, 9, not the list's 10 (O58).
+
+
 
 FTB1's ACTN entries ([actions.md](actions.md)) have FTB2's head and list of offsets (61 of 61), but records of 116 bytes, not 100: all 440 of
 them are so, one after another to the end of the entry (static).

@@ -26,6 +26,7 @@ inline constexpr float kResultLost = 1.5f;   // from when scripts say so to its 
 inline constexpr float kMateDown = 19;      // for which someone struck down can wait
 // The state INSTATE asks of one who is restrained: Fireteam Bravo 2's (missions-ftb1.md, Scripts).
 inline constexpr std::uint32_t kRestrainedState = 0x16;
+inline constexpr std::uint8_t kLoadout = 1;
 inline constexpr float kMapEdge = 10;   // ours: how far above or below a map's box still counts
 
 // gameplay-collision.md
@@ -316,6 +317,9 @@ struct Rules {
 	bool asleepCrouch;
 	// What kinds of the other people play otherwise standing still.
 	std::vector<rules::StillOf> stills;
+	// How many times its record's magazines each of the player's two weapons begins with, the loaded one among them: Fireteam
+	// Bravo 1 gives its SEALs twice as many (missions-ftb1.md, Magazines).
+	std::uint8_t loadout;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -324,7 +328,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

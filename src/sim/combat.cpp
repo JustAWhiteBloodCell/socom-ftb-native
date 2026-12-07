@@ -1068,6 +1068,7 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			out.mineText = found->text;
 		} else if (weapons < 2 && i == weapons && found->interval > 0) {
 			(weapons == 0 ? out.weapon : out.second) = *found;
+			(weapons == 0 ? out.weapon : out.second)->magazines = static_cast<std::uint16_t>(std::min(found->magazines * rules.loadout, 0x7FFF));
 			(weapons == 0 ? out.damage : out.secondDamage) = rules::kDamage * found->damage * ammunition.damage;
 			(weapons == 0 ? out.heard : out.secondHeard) = ammunition.heard;
 			(weapons == 0 ? out.struck : out.secondStruck) = ammunition.struck;

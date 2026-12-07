@@ -141,7 +141,7 @@
   pause menu, team menu, weapon selection, compass, waypoints, messages and update box are not drawn, so those pages do not open in
   its missions. How a health meter shrinks, how the reticle opens, and which stance and order signs show when are
   guesses or one-off, and the names over the teammates are not drawn. The weapon box shows HUD.mb's own rifle, not that of what
-  is in the hands; and at CHILE_VILLAGE's start the engine counts 4 magazines where PPSSPP's frame showed 10: whether the loadout or how the count is made differs is not known.
+  is in the hands; and its magazine count is the rest besides the loaded one, where the game's is all of them (O58).
 - **O55** Where some of FTB1's people stand at the start is not the game's height. In CHILE_RAIL (`.harness/states/ftb1-rail.ppst`)
   each of the engine's 41 people was looked for in the game's memory by place: 31 have the engine's height there (8 or 9 copies) and a
   second about 0.9 higher (2), and 10 have only a height 0.8 to 1 above the engine's (10 copies); `repairbay1`, among barrels by the
@@ -155,3 +155,7 @@
 - **O57** Whether a suppressor lessens how far a shot is heard is not known in either game: every one of FTB1's 26 kinds of
   ammunition has 700, so it would be the attachment's or the weapon's ([re/missions-ftb1.md](re/missions-ftb1.md), *Who is
   awake*). The engine reads `Ammunition::heard` and `struck` and nothing lessens them.
+- **O58** Fireteam Bravo 1 keeps a weapon's magazines as a list of counts ([re/missions-ftb1.md](re/missions-ftb1.md), *Magazines*):
+  a reload keeps the part-used one, and the HUD counts the list, 10 at CHILE_VILLAGE's start. The engine begins with the game's 10
+  (`Rules::loadout`) but keeps the rest as rounds, as for FTB2, so its HUD shows 9, and after reloads from part-used magazines its
+  count and which rounds are left differ. Not known: whether an empty magazine leaves the list, and what FTB2 does.
