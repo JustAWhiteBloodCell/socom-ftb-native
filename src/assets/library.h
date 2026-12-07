@@ -229,7 +229,7 @@ public:
 
 	// What every BONE entry of the disc has, in its order. Entries that cannot be read are left out.
 	[[nodiscard]] const formats::Animations &animations();
-	// The place of the first clip, or blend, with a number. A clip that is only part of a blend does not count.
+	// The place of the clip (formats::clipOf), or of the first blend, with a number.
 	[[nodiscard]] std::optional<std::size_t> clipOf(std::uint32_t number);
 	[[nodiscard]] std::optional<std::size_t> blendOf(std::uint32_t number);
 	// What actions play, from the disc's first ANMS entry.

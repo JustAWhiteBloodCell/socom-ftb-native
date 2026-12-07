@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -47,6 +48,10 @@ struct Animations {
 	std::vector<Clip> clips;
 	std::vector<Blend> blends;
 };
+
+// The place of the clip a number plays: the last with it, as the game's file bound last wins (animsets.md, "Clip numbers").
+// A clip that is only part of a blend does not count.
+[[nodiscard]] std::optional<std::size_t> clipOf(const Animations &animations, std::uint32_t number);
 
 // Parses a BONE entry. Leaves out its empty clips that have no blend.
 [[nodiscard]] std::expected<Animations, Error> parseAnimations(std::span<const std::byte> entry);

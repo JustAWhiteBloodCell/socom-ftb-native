@@ -89,6 +89,11 @@ void testParse() {
 			  c.tracks[0].positions[1] == std::array{3.0f, 0.0f, 0.5f}, "positions");
 	check(c.tracks[0].rotations.size() == 2 && c.tracks[0].rotations[0] == std::array{0.0f, 0.0f, 0.0f, 1.0f}, "rotations");
 	check(c.tracks[1].rotations.size() == 1 && c.tracks[1].rotations[0][0] == -1 && c.tracks[1].positions.size() == 1, "one key");
+	// Of two clips with one number the later plays, and a clip of a blend never does.
+	formats::Animations two{.clips = {c, c, c}, .blends = {}};
+	two.clips[1].hash = 0xBEEF;
+	two.clips[2].ofBlend = true;
+	check(formats::clipOf(two, 0x3F1) == 1u && !formats::clipOf(two, 0x3F2), "the later clip with a number");
 
 	const auto reject = [&](const std::string &what, const std::string &reason, const std::function<void(Bytes &)> &damage) {
 		Bytes bad = good;

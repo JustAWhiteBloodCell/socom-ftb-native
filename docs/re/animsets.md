@@ -135,8 +135,11 @@ Of the 375 numbers used, 351 are of clips on the disc, and 16 clips are used by 
 When a file of clips is bound, the game goes through its clips in order and writes the file's slot and the clip's place into every
 record and style clip with that number (the bytes at 0D and 06, and those of a style). So the file bound last wins; a full binding
 goes through slots 0 to 7, so the higher slot wins; and in one file the later clip. Unbinding a file clears what points at it, and
-playing a clip searches nothing (likely: the reader, from the code, not run). The engine takes the first clip with a number
-(`assets::Library::clipOf`); which file is in which slot was not watched, so the one number in two files may differ (open-items O16).
+playing a clip searches nothing (likely: the reader, from the code, not run). In five FTB2 states, in five missions, two files were bound, the general one in slot 0 and the single player one in slot 1, and the multiplayer one not at all;
+the one number in two files, of the multiplayer and the single player file, had the single player one's clip (confirmed, a scratch
+watch of the places the game filled in, as `tools/harness/watch_animsets.py` reads them). FTB1 has no number in two files. The engine
+takes the last clip with a number (`formats::clipOf`), and its files go by name, so that number gets the single player file's clip
+as in the game; it reads the multiplayer file too, which the game did not bind.
 
 Found by stopping at the write to one record's place while the game started.
 

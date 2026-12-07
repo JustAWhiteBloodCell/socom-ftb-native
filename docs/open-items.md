@@ -39,8 +39,8 @@
 - **O16** Animations: events, when the game changes to another one, and what it turns by itself are unknown. How it changes was watched on
   the player only; the engine's own steps were not compared with the game frame by frame. What an
   action plays is read, and how FTB2 picks a clip by weight ([re/animsets.md](re/animsets.md)), but no character in the engine
-  plays by style: which style a character has and which events start a clip are not known. Which of two files with a number the
-  game takes is the one bound last (likely, not run); the engine takes the first, and which file is in which slot was not watched. Blends by speed are read and mixed, but the turns of blends that stay in
+  plays by style: which style a character has and which events start a clip are not known. Of two files with a number the engine takes the
+  later by name, which is the game's choice on both discs, though not by its rule of slots. Blends by speed are read and mixed, but the turns of blends that stay in
   place were not watched, so swimming goes round in a thirtieth of a second. 227 of 367 clips, 181 of 317 actions
   and 22 of 39 styles have no name.
 - **O17** Walking in the engine: what is kept while falling, other speeds than full and half while turning, turning while walking back,

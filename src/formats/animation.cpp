@@ -1,5 +1,6 @@
 #include "formats/animation.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <map>
@@ -91,6 +92,12 @@ std::expected<Clip, Error> readClip(std::span<const std::byte> entry, std::size_
 }
 
 }  // namespace
+
+std::optional<std::size_t> clipOf(const Animations &animations, std::uint32_t number) {
+	const auto &all = animations.clips;
+	const auto found = std::ranges::find_last_if(all, [number](const Clip &c) { return c.number == number && !c.ofBlend; });
+	return found.empty() ? std::nullopt : std::optional(static_cast<std::size_t>(found.begin() - all.begin()));
+}
 
 std::expected<Animations, Error> parseAnimations(std::span<const std::byte> entry) {
 	if (entry.size() < kHeader) {

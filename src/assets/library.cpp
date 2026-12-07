@@ -1099,11 +1099,7 @@ const formats::Animations &Library::animations() {
 	return *animations_;
 }
 
-std::optional<std::size_t> Library::clipOf(std::uint32_t number) {
-	const auto &all = animations().clips;
-	const auto found = std::ranges::find_if(all, [number](const formats::Clip &c) { return c.number == number && !c.ofBlend; });
-	return found == all.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - all.begin()));
-}
+std::optional<std::size_t> Library::clipOf(std::uint32_t number) { return formats::clipOf(animations(), number); }
 
 std::optional<std::size_t> Library::blendOf(std::uint32_t number) {
 	const auto &all = animations().blends;
