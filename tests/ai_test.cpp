@@ -1133,8 +1133,9 @@ void addBox(std::vector<formats::CollisionPolygon> &faces, float x0, float z0, f
 	}
 }
 
-// Held at a wall its way leads through, the teammate looks for a fresh way about once a second and steps aside where the way turns
-// back, and gives up after 15; free for 2 s it forgets them (gameplay-ai.md, "Finding the way").
+// Head on at a wall its way leads through, the teammate stops 4.9 from it, where its probe meets it, steps aside and looks for a
+// fresh way, and gives up after 15; at a step that is not a stall it forgets them. Met at a slant, it goes along the wall
+// (gameplay-collision.md, "The teammate at walls"; gameplay-ai.md, "Finding the way").
 void testUnstick() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
@@ -1145,39 +1146,45 @@ void testUnstick() {
 	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
 	Person mate = someone(0, -20, 0, kMate);
 	mate.name = kName;
-	State state = start(wall, {-150, 1, 60}, 0);
-	state.people = {mate};
-	arm(kScatter, arsenal, state);
-	float forward = 10;
-	const auto run = [&](float seconds) {
+	float nearest = -100, first = -100;
+	const auto begin = [&](float x, float z) {
+		State s = start(wall, {x, 1, z}, 0);
+		s.people = {mate};
+		arm(kScatter, arsenal, s);
+		nearest = first = -100;
+		return s;
+	};
+	const auto run = [&](State &s, float seconds, bool north = false) {
 		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
-			state.player.velocity = {forward, 0};
-			state.player.position[0] += forward / 60;
-			think(wall, all, arsenal, state, {}, kName);
+			// Head on, the player paces to and fro north of the wall, so the way stays square to it.
+			const float pace = north ? ((i / 120) % 2 == 0 ? 10.0f : -10.0f) : 10.0f;
+			s.player.velocity = {pace, 0};
+			s.player.position[0] += pace / 60;
+			think(wall, all, arsenal, s, {}, kName);
+			nearest = std::max(nearest, s.people[0].position[2]);
+			if (first < -99 && s.people[0].mind.tries > 0) {
+				first = s.people[0].position[2];
+			}
 		}
 	};
-	run(8);
+	State state = begin(-10, 120);
+	run(state, 8, true);
+	// The game's first stop head on was 5.36 from the wall: within a step past where the probe meets it.
+	check(9 - first >= rules::kProbeReach && 9 - first < rules::kProbeReach + 1, "head on it stops 4.9 to a step more from the wall: " + std::to_string(9 - first));
 	const auto tries = state.people[0].mind.tries;
-	check(tries >= 4 && tries <= 9, "held at a wide wall, a fresh way about once a second: " + std::to_string(tries) + " in 8 s");
-	run(20);
+	check(tries >= 6 && tries <= rules::kMostTries, "a step aside and a fresh way about once a second: " + std::to_string(tries) + " in 8 s");
+	run(state, 20, true);
 	check(state.people[0].mind.tries == rules::kMostTries, "and gives up after 15: " + std::to_string(state.people[0].mind.tries));
 	state.player.position = {state.people[0].position[0] - 60, 1, -60};
-	run(6);
+	run(state, 6);
 	check(state.people[0].mind.tries == 0, "free, it forgets them: " + std::to_string(state.people[0].mind.tries));
 
-	// A fresh way that turns back while held is a step aside of 5 instead, in one of 8 ways.
-	State back = state;
-	Mind &mind = back.people[0].mind;
-	back.people[0].position = {0, 0, 2.5f};
-	mind.going = true;
-	mind.goal = {0, 40};
-	mind.stuck = 0.5f;
-	mind.plan = 0;
-	mind.tries = 0;
-	back.player.position = {0, 1, -60};
-	think(wall, all, arsenal, back, {}, kName);
-	const float out = std::hypot(mind.goal[0] - back.people[0].position[0], mind.goal[1] - back.people[0].position[2]);
-	check(mind.sidestep > 0 && mind.sideways >= 0 && mind.tries == 1 && out > 3 && out <= rules::kSidestepTo + 0.01f, "a way back while held is a step aside: " + std::to_string(out) + " away");
+	// At 22 degrees to the wall the probe meets it 4.9 sin 22 out, and what is left along it is no stall.
+	State slant = begin(-150, 60);
+	run(slant, 3);
+	const float out = 9 - nearest, expected = rules::kProbeReach * std::sin(std::atan2(0.42f, 1.03f));
+	check(slant.people[0].mind.tries == 0 && slant.people[0].position[0] < -40 && std::abs(out - expected) < 0.3f, "met at a slant, it goes along the wall " +
+		  std::to_string(out) + " from it, not " + std::to_string(expected) + ", tries " + std::to_string(slant.people[0].mind.tries) + ", at x " + std::to_string(slant.people[0].position[0]));
 }
 
 // Off a ledge higher than a step the teammate falls, faster and faster, as the player does; down one lower it is on the floor at once

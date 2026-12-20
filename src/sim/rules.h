@@ -203,8 +203,8 @@ inline constexpr float kMateHits = 1.5f;  // ours: times as many of their shots 
 // Their blows: from how near, how long one takes, how long from one to the next, and what it takes.
 inline constexpr float kTheirReach = 21, kTheirBlow = 1.65f, kTheirBlows = 3.3f, kBlowTakes = 0.3f, kBlowTakesMore = 0.08f;
 // The teammate's way out of where a wall holds it: a step aside for 0.75 s toward a point 5 away in one of 8 ways, then a fresh
-// way; it gives up after 15 (gameplay-ai.md, "Finding the way"). Ours: a fresh way after 1 s held, tries forgotten after 2 s free.
-inline constexpr float kSidestep = 0.75f, kSidestepTo = 5, kStuckPlans = 1, kStuckForgets = 2;
+// way; it gives up after 15 (gameplay-ai.md, "Finding the way"). Ours: tries are forgotten after 2 s with no stall.
+inline constexpr float kSidestep = 0.75f, kSidestepTo = 5, kStuckForgets = 2;
 inline constexpr std::uint8_t kMostTries = 15;
 inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another
