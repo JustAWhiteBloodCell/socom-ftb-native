@@ -322,7 +322,7 @@ already. That interrupts what is on top: over an ordered use (11), the use's scr
 | Fireteam Bravo 2 has the same: a level at AI +0x27C from the same adder, 2.5, 2.0 and 1.5 at 0x08D61B28, its think testing the level over 1.5 and the top task against 0x12 (likely its task 18, its numbers one lower than Fireteam Bravo 1's). Written to 1.6 with no shot behind it, the level was 0 in a frame and nothing was put on top | from the code; not seen working |
 
 In the engine (`accompany()`, `Mind::fire`, `pinned`, `refuge`; Rules::underFire, meant for Fireteam Bravo 1 only, as the second
-game's is not seen and its teammate's answering a hit 1.1 to 1.6 s later is; no profile sets it yet, open-items O65): near shots and the fall are the game's; heard shots are
+game's is not seen and its teammate's answering a hit 1.1 to 1.6 s later is; no profile sets it yet, open-items O66): near shots and the fall are the game's; heard shots are
 not counted. Over 1.5 it goes at once to the refuge at 15 a second (the run's 26 in about 1.7 s), for 3.5 s at most or until the
 level is 0.75, then the level is 0; ours where the game stood 1.8 s first and ends 2.5 s after it moves. Not while it is alarmed,
 which stands in for fighting (ours). It does not shoot meanwhile. Test "it goes 3 cells toward the shooter".
