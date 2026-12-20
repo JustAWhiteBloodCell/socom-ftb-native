@@ -370,6 +370,13 @@ void fields(Archive &archive, S &state) {
 	for (auto &task : state.handled) {
 		archive(task);
 	}
+	archive.length(state.painted, kMostPainted);
+	for (auto &cell : state.painted) {
+		archive(cell.map);
+		archive(cell.z);
+		archive(cell.x);
+		archive(cell.kind);
+	}
 	for (auto &v : state.player.home) {
 		archive(v);
 	}

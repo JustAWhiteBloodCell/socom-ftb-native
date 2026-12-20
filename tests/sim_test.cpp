@@ -1171,7 +1171,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "longer", origin);
 	bad = inside;
 // The last of the player's, before their health and everything else.
-	const std::size_t rest = 1 + 10 + 4 + 32 + 4 + 4 + 14 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 4 + 1 + 1 + 2 + 1 + 28 + 48 + 8 + 14 + 17 + 4 + 2 * (40 + 48 + 16 + 166 + 17 + 1) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16 + 16 + 1 + 1;
+	const std::size_t rest = 1 + 10 + 4 + 32 + 4 + 4 + 14 + 2 * 35 + 1 + 1 + 4 + 4 + 4 + 4 + 1 + 1 + 2 + 1 + 28 + 48 + 8 + 14 + 17 + 4 + 2 * (40 + 48 + 16 + 166 + 17 + 1) + 4 + script::write(state.scripts).size() + 4 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 4 + 16 + 16 + 1 + 1;
 	bad[bad.size() - rest - 1] = std::byte{2};
 	refused(sealed(bad), "damaged", "neither true nor false", origin);
 	bad = inside;
@@ -1179,7 +1179,7 @@ void testSave() {
 	refused(sealed(bad), "damaged", "a name longer than anything", origin);
 	// Scripts that are longer than everything.
 	bad = inside;
-	const std::size_t length = bad.size() - (4 + 32 + 4 + 4 + 14 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 16 + 16) - script::write(state.scripts).size() - 4;
+	const std::size_t length = bad.size() - (4 + 32 + 4 + 4 + 14 + 9 + 8 + 4 + 32 + 8 + 4 + 33 + 4 + 12 + 4 + 8 + 4 + 20 + 39 + 32 + 9 + 9 + 4 + 20 + 4 + 16 + 4 + 25 + 4 + 25 + 4 + 29 + 4 + 20 + 4 + 5 + 4 + 4 + 4 + 4 + 16 + 16) - script::write(state.scripts).size() - 4;
 	bad[length + 3] = std::byte{0xFF};
 	refused(sealed(bad), "damaged", "scripts longer than anything", origin);
 	bad = inside;

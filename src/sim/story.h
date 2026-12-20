@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "formats/actions.h"
+#include "formats/ai_grid.h"
 #include "formats/level.h"
 #include "formats/mission.h"
 #include "formats/program.h"
@@ -27,7 +28,11 @@ struct Story {
 	};
 	std::map<std::uint32_t, Act> acts = {};  // of the actions that scripts have people do, by the hashes of their names
 	std::map<std::uint32_t, formats::Apart> nodes = {};  // of the level that can be shown and hidden, by their hash
+	formats::AiGrid ways = {};  // as the disc has it, before scripts paint it
 };
+
+// The path grid as scripts have painted it.
+[[nodiscard]] formats::AiGrid painted(const formats::AiGrid &disc, const State &state);
 
 // The actions that a program has people do, by the hashes of their names.
 [[nodiscard]] std::set<std::uint32_t> actions(const formats::Program &program);

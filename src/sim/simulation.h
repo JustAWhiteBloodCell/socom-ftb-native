@@ -271,7 +271,7 @@ struct Cloud {
 	bool operator==(const Cloud &) const = default;
 };
 inline constexpr std::size_t kMostClouds = 8;
-inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024, kMostTurned = 256;
+inline constexpr std::size_t kMostMarks = 64, kMostCharges = 64, kMostHandled = 1024, kMostSwitched = 1024, kMostTurned = 256, kMostPainted = 65536;
 
 // A grenade on its way.
 struct Thrown {
@@ -305,6 +305,14 @@ struct Switched {
 	std::uint32_t node = 0;  // by the hash of its name
 	bool shown = false;
 	bool operator==(const Switched &) const = default;
+};
+
+// A cell of the path grid whose kind a script has painted (gameplay-script.md, "PAINT").
+struct Painted {
+	std::uint8_t map = 0;
+	std::uint16_t z = 0, x = 0;
+	std::uint8_t kind = 0;
+	bool operator==(const Painted &) const = default;
 };
 
 // A node of the level that a script has turned about its own y.
@@ -437,6 +445,7 @@ struct State {
 	std::vector<Moving> moving;
 	std::vector<Fired> fired;
 	std::vector<std::uint32_t> handled;                // numbers of tasks that were done by hand
+	std::vector<Painted> painted;                      // by map, z and x
 	bool operator==(const State &) const = default;
 };
 

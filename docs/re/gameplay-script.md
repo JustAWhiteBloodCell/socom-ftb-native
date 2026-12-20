@@ -238,6 +238,24 @@ FADE_SCREEN: a colour, 0, three floats, flags. `tools/harness/watch_gameplay_fad
 
 In the engine the colour is in the state, over the picture and below the HUD, and gone when a scene is skipped (ours). Nothing stays dark in the missions of `disc_story course` but the ends of three, in their last second (one-off).
 
+## PAINT (8D; FTB1's 84)
+
+Sets the kind of the path grid's cells ([gameplay-ai.md](gameplay-ai.md)) in a region. Operands: 0, a region (the 32-byte record of
+`AIMm`, as INREGION's), flags, and a word whose low half is the kind, whose third byte is the mode and whose bit 24 says that the region is a
+node's name instead.
+
+| Finding | Confidence |
+|---|---|
+| It visits every cell from the region's first cell to first plus its size, both ends included, along x and z, on the region's map and on no other, whatever the height; rows and columns beyond the map, and places where a row has no cell, are passed over. It looks at no neighbour | confirmed: WATER_RIG's start (FTB2, restart from the pause menu) painted 388 cells in four regions, all in those rectangles; each rectangle cell that did not change already had the kind, has no cell or is off the map; the gate's reaches both far ends |
+| A cell is set when it has another kind and flags bit 0 is set (forced), or it is of kind 1, or flags bit 1 is set and it is of kind 11. Flags bit 2 chooses setting the kind; bits 4 and 5 choose two other things done to cells, not read | likely: from the code (the reader); the forced case is the run above |
+| Mode 1 paints; mode 3 does something else, not read; other modes nothing. The node form paints the cells under the bottom of a node's box | likely: from the code |
+| Every PAINT on the discs is a region, forced, setting the kind, in mode 1: FTB2's 58 (kinds 1, 9, 10 and 0) and FTB1's 91 (kinds 1, 9 and 0). FTB1's 84 is FTB2's 8D by the table of names, with the same operands | static, the discs' scripts (the reader) |
+| WATER_RIG's first script closes three regions to people with kind 10 and the gate's with kind 0 at the start, 1.1 s after a restart; its 25th, which hides the gate, opens that again with kind 1 | confirmed for the start (the run above); the 25th from its script |
+
+The engine runs the region form, forced or not, in mode 1 (`sim::State::painted`, the cells painted so far, and `sim::painted`, the grid as
+scripts have left it, which people find their way and hide on). At WATER_RIG's start it paints the same 388 cells with the same kinds as the
+game (`disc_story` against the run's list, one-off). The node form, the other modes and the other things done to cells are counted as skipped.
+
 ## What the program tells scripts
 
 Each directory has a script 766D9AA6 that no other calls. By bits of the variable it runs for it counts in variables, and an enemy or a civilian who was alerted has it call the script that sends people to

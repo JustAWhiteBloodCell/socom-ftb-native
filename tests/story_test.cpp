@@ -1357,6 +1357,48 @@ void testTeams() {
 	check(left(26) == 7 && state.player.notedDead, "and once");
 }
 
+// PAINT sets the kind of a region's cells, both ends of its rectangle included. docs/re/gameplay-ai.md
+void testPaint() {
+	sim::Story story = plot();
+	formats::AiGrid::Map map;
+	for (std::uint32_t z = 0; z < 5; ++z) {
+		const std::uint32_t first = z == 3 ? 2 : 0, last = z == 3 ? 6 : 10;
+		map.rows.push_back({first, last, map.kinds.size()});
+		map.kinds.resize(map.kinds.size() + last - first, 1);
+	}
+	map.cells.assign(map.kinds.size(), 5);
+	map.kinds[map.rows[1].index + 2] = 3;
+	map.kinds[map.rows[2].index + 3] = 11;
+	story.ways.maps = {map};
+	const auto painted = [&](std::uint32_t flags, std::uint32_t last, std::uint32_t region = 64) {
+		story.program.scripts[0].blocks = {{10, true, made(Op::Paint, {0, region, flags, last})}};
+		sim::State state;
+		sim::begin(story, state);
+		sim::Skipped skipped;
+		sim::step(story, kRules, state, skipped);
+		return std::pair(state, skipped[static_cast<std::uint16_t>(Op::Paint)]);
+	};
+	const auto [plain, none] = painted(4, 1u << 16 | 9);
+	const formats::AiGrid now = sim::painted(story.ways, plain);
+	const auto kind = [&](std::int64_t x, std::int64_t z) { return now.maps[0].kindAt(x, z); };
+	check(none == 0 && plain.painted.size() == 12, "x 1 to 3 and z 0 to 4, but for the cell row 3 lacks and those of other kinds");
+	check(kind(1, 0) == 9 && kind(3, 4) == 9 && kind(0, 0) == 1 && kind(4, 2) == 1 && kind(2, 1) == 3 && kind(3, 2) == 11, "only open cells, both ends in");
+	check(painted(6, 1u << 16 | 9).first.painted.size() == 13, "with bit 1, kind 11 too");
+	const auto forced = painted(5, 1u << 16 | 9).first;
+	check(forced.painted.size() == 14 && sim::painted(story.ways, forced).maps[0].kindAt(2, 1) == 9, "forced, any kind");
+	check(painted(5, 1u << 16 | 1).first.painted.size() == 2, "a cell that has the kind is left");
+	check(painted(5, 1u << 24 | 1u << 16 | 9).second == 1 && painted(5, 3u << 16 | 9).second == 1 && painted(0x15, 1u << 16 | 9).second == 1, "the node form, mode 3 and the other cell routines are not run");
+	check(painted(5, 1u << 16 | 9, 65).first.painted.empty(), "no region, nothing");
+	sim::State again;
+	story.program.scripts[0].blocks = {{10, true, made(Op::Paint, {0, 64, 5, 1u << 16 | 1})}};
+	sim::begin(story, again);
+	again.painted = plain.painted;
+	sim::Skipped skipped;
+	sim::step(story, kRules, again, skipped);
+	check(sim::painted(story.ways, again).maps[0].kindAt(1, 0) == 1 && again.painted.size() == 14, "painted back, the list keeps the cell");
+	check(sim::load(sim::save(plain, {}), {}) == plain, "saved");
+}
+
 // FALSE is never true, and is not a command the engine does not know.
 void testFalse() {
 	sim::Story story = storyOf();
@@ -1603,6 +1645,7 @@ int main() {
 	testGoTo();
 	testOwnScripts();
 	testTeams();
+	testPaint();
 	testFalse();
 	testRestrainedState();
 	testTold();

@@ -222,6 +222,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 	} else if (grid.error().code != assets::ErrorCode::Unsupported) {
 		return fail(grid.error().message);
 	}
+	// The grid that people find their way on: the disc's, as scripts have painted it since (sim::painted).
+	formats::AiGrid paintedWays = ways;
+	std::vector<sim::Painted> paintedFrom;
 	// The player's side, whose types of character are no targets: the mission's teams, and the teammate chosen.
 	const std::vector<std::uint32_t> teams = about ? sim::sideOf(about->people) : std::vector<std::uint32_t>{};
 	std::optional<std::uint32_t> mateType;
@@ -247,6 +250,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			}
 			story = {mission->people, mission->regions, std::move(scripts->program), std::move(scripts->variables), std::move(*places), {}};
 			story.usables = sim::meaningful(story.mission, story.program, std::move(*usables));
+			story.ways = ways;
 		} else if (mission.error().code != assets::ErrorCode::Unsupported) {
 			return fail(mission.error().message);
 		}
@@ -646,8 +650,12 @@ int runMission(MissionOptions options, platform::Window *given) {
 			sim::count(state, living, story.teammate != 0 && teammate != state.people.end() ? static_cast<std::uint32_t>(teammate - state.people.begin()) : sim::kNobody);
 			sim::act(ground, *rules, story, state, input);
 			sim::openDoors(story, state);
-			sim::think(ground, ways, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state), rules->waking);
-			sim::hide(hiding, ways, state, sim::rules::kStep);
+			if (state.painted != paintedFrom) {
+				paintedWays = sim::painted(ways, state);
+				paintedFrom = state.painted;
+			}
+			sim::think(ground, paintedWays, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state), rules->waking);
+			sim::hide(hiding, paintedWays, state, sim::rules::kStep);
 		}
 		lit.clear();
 		sim::step(story, *rules, state, skipped, &ground, &asked, &lit);
@@ -831,7 +839,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 					state.player.position = state.player.home = *there;
 					std::printf("fuzz-place %.1f %.1f %.1f\n", static_cast<double>((*there)[0]), static_cast<double>((*there)[1]), static_cast<double>((*there)[2]));
 				}
-				watch.emplace(ground, box, story.teammate, &ways);
+				watch.emplace(ground, box, story.teammate, &paintedWays);
 				play();
 				const std::uint64_t ticks = state.tick - begun.tick;
 				// -1 when the mission has no teammate.

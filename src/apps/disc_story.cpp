@@ -200,6 +200,9 @@ int main(int argc, char **argv) {
 		story.nodes = std::move(*nodes);
 		story.acts = apps::acts(**library, sim::actions(story.program));
 		story.usables = sim::meaningful(story.mission, story.program, *usables);
+		if (auto ways = (*library)->ways(file)) {
+			story.ways = std::move(*ways);
+		}
 		sim::State state;
 		const formats::Mission whole = story.mission;
 		const auto &named = whole.named;
@@ -285,6 +288,9 @@ int main(int argc, char **argv) {
 			}
 			for (const auto &[name, value] : state.scripts.variables) {
 				std::printf("variable %08x %x\n", name, value);
+			}
+			for (const sim::Painted &cell : state.painted) {
+				std::printf("painted %u %u %u %u\n", cell.map, cell.x, cell.z, cell.kind);
 			}
 			for (std::uint32_t i = 0; i < story.program.scripts.size(); ++i) {
 				const formats::Script &script = story.program.scripts[i];

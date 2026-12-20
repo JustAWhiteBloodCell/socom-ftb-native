@@ -6,6 +6,7 @@
 #include <ranges>
 #include <set>
 #include <string>
+#include <tuple>
 #include <cmath>
 #include <optional>
 
@@ -37,6 +38,19 @@ constexpr std::array<std::uint32_t, 2> kStrikes{0x0332B307, 0xAD2C1AA5};
 constexpr std::array<std::uint32_t, 3> kMoving{0x6DD5113E, 0xE513C680, 0xDCBBC159};
 // Parameters of characters that are known.
 constexpr std::uint32_t kHealth = 2, kAsleep = 5, kAlert = 7;
+// PAINT's flags and the parts of its last word, gameplay-script.md "PAINT".
+constexpr std::uint32_t kForce = 1, kOverEleven = 2, kSetKind = 4, kOtherCells = 0x30, kByNode = 1u << 24, kPaints = 1;
+constexpr std::uint8_t kOpen = 1, kEleven = 11, kMostKind = 15;
+
+// A cell's place in its map's lists, or none where the map has no cell there.
+std::optional<std::size_t> cellOf(const formats::AiGrid::Map &map, std::int64_t x, std::int64_t z) {
+	if (z < 0 || z >= static_cast<std::int64_t>(map.rows.size())) {
+		return std::nullopt;
+	}
+	const formats::AiGrid::Row &row = map.rows[static_cast<std::size_t>(z)];
+	const auto index = row.index + static_cast<std::size_t>(x - row.first);
+	return x < row.first || x >= row.last || index >= map.kinds.size() ? std::nullopt : std::optional(index);
+}
 
 template <typename T>
 std::optional<bool> compared(std::uint32_t operation, T a, T b) {
@@ -194,6 +208,12 @@ public:
 		}
 		if (command.is(Op::Mark)) {
 			mark(command);
+			return Done::Yes;
+		}
+		if (command.is(Op::Paint)) {
+			if (!paint(command)) {
+				++(*skipped_)[command.number];
+			}
 			return Done::Yes;
 		}
 		if (command.is(Op::Team) && operand(command, 2) <= kClear) {
@@ -872,6 +892,44 @@ private:
 	}
 
 	// A name in 32 bytes, and whether its mark is hidden from now on.
+	// Of what PAINT can do, only setting the kind of a region's cells, which is all the discs use.
+	bool paint(const Command &command) {
+		const std::uint32_t flags = operand(command, 2), last = operand(command, 3), kind = last & 0xFFFF;
+		if ((last & kByNode) != 0 || (last >> 16 & 0xFF) != kPaints || (flags & kOtherCells) != 0 || (flags & kSetKind) == 0 || kind > kMostKind) {
+			return false;
+		}
+		const formats::Regions::Region *region = regionOf(*story_, operand(command, 1));
+		if (region == nullptr || region->map >= story_->ways.maps.size()) {
+			return true;
+		}
+		const formats::AiGrid::Map &map = story_->ways.maps[region->map];
+		auto &painted = state_->painted;
+		// Both ends of the rectangle are in it.
+		const std::uint64_t lastZ = std::min<std::uint64_t>(std::uint64_t{region->first[1]} + region->across[1], map.rows.size() == 0 ? 0 : map.rows.size() - 1);
+		for (std::uint64_t z = region->first[1]; z <= lastZ && !map.rows.empty(); ++z) {
+			const formats::AiGrid::Row &row = map.rows[z];
+			for (std::uint64_t x = std::max<std::uint64_t>(region->first[0], row.first); x <= std::uint64_t{region->first[0]} + region->across[0] && x < row.last; ++x) {
+				const auto index = cellOf(map, static_cast<std::int64_t>(x), static_cast<std::int64_t>(z));
+				if (!index) {
+					continue;
+				}
+				const Painted cell{static_cast<std::uint8_t>(region->map), static_cast<std::uint16_t>(z), static_cast<std::uint16_t>(x), static_cast<std::uint8_t>(kind)};
+				const auto place = std::ranges::lower_bound(painted, std::tuple(cell.map, cell.z, cell.x), {}, [](const Painted &p) { return std::tuple(p.map, p.z, p.x); });
+				const bool listed = place != painted.end() && std::tuple(place->map, place->z, place->x) == std::tuple(cell.map, cell.z, cell.x);
+				const std::uint8_t now = listed ? place->kind : map.kinds[*index];
+				if (now == kind || ((flags & kForce) == 0 && now != kOpen && ((flags & kOverEleven) == 0 || now != kEleven))) {
+					continue;
+				}
+				if (listed) {
+					place->kind = cell.kind;
+				} else if (painted.size() < kMostPainted) {
+					painted.insert(place, cell);
+				}
+			}
+		}
+		return true;
+	}
+
 	void mark(const Command &command) {
 		constexpr std::size_t kLetters = 32;
 		std::string name;
@@ -1307,6 +1365,19 @@ void countTeams(const Story &story, State &state) {
 }  // namespace
 
 std::uint32_t value(const State &state, std::uint32_t variable) { return state.scripts.variable(variable); }
+
+formats::AiGrid painted(const formats::AiGrid &disc, const State &state) {
+	formats::AiGrid out = disc;
+	for (const Painted &cell : state.painted) {
+		if (cell.map < out.maps.size()) {
+			formats::AiGrid::Map &map = out.maps[cell.map];
+			if (const auto index = cellOf(map, cell.x, cell.z)) {
+				map.kinds[*index] = cell.kind;
+			}
+		}
+	}
+	return out;
+}
 
 const formats::Regions::Region *regionOf(const Story &story, std::uint32_t number) {
 	const auto found = std::ranges::find(story.regions.regions, number, &formats::Regions::Region::number);
