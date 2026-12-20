@@ -115,6 +115,9 @@ float wading(const Rules &r, const Ground &ground, const Vector &feet) {
 
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
 
+// Whether feet as high as the sphere would rest on a face, or lower, are on it.
+bool onFace(const Ground::Support &face, float feet) { return feet <= face.feet + rules::kBody * (1 / face.normal[1] - 1) + 0.05f; }
+
 // A wall ahead along the slide shortens it by the skin, and by more close to that wall (gameplay-collision.md, "Along a wall").
 void reachAlong(const Ground &ground, Vector &position, const Vector &before, float wall) {
 	const Flat slid{position[0] - before[0], position[2] - before[2]};
@@ -192,6 +195,25 @@ namespace {
 // On the ground: along x and z, then up or down to what is there.
 // A step is rolled up: the sphere rests on its edge, its feet in the air beside it, as the game has it. But only an edge lower than
 // the middle of the sphere is rolled onto: a step of 5 is walked up, one of 6 is not (docs/re/gameplay-collision.md).
+// Down a face too steep to stand on with the feet on its plane: then on what is under them, a face or where a body stands. Walls
+// are met as by a body whose sphere rests on the face, so that the face itself is none.
+void slideOnFace(const Ground &ground, Player &player, const Vector &normal, const Flat &way, float wall) {
+	const float before = player.position[1];
+	const float lift = rules::kBody * (1 / normal[1] - 1);
+	player.position = slideAlong(ground, {player.position[0], before + lift, player.position[2]}, way, wall);
+	const float x = player.position[0], z = player.position[2];
+	const auto face = ground.face(x, z, before + rules::kClimb);
+	const auto support = ground.support(x, z, before + rules::kClimb);
+	if (support && !tooSteep(*support) && support->feet >= before - rules::kClimb && (!face || support->feet >= face->feet)) {
+		player.position[1] = support->feet;
+	} else if (face && face->feet >= before - rules::kClimb) {
+		player.position[1] = face->feet;
+	} else {
+		player.grounded = false;
+		player.fall = 0;
+	}
+}
+
 void walk(const Ground &ground, Player &player, const Flat &way, float wall) {
 	const float before = player.position[1];
 	const Vector from = player.position;
@@ -224,7 +246,7 @@ Flat slideDown(float &slide, const Vector &n, const Flat &way, float frictionles
 
 namespace {
 
-void fallDown(const Ground &ground, Player &player, const Flat &way, float wall) {
+void fallDown(const Ground &ground, Player &player, const Flat &way, float wall, bool feetOnFace) {
 	player.position = slideAlong(ground, player.position, way, wall);
 	player.slide = 0;
 	const float from = player.position[1];
@@ -243,6 +265,15 @@ void fallDown(const Ground &ground, Player &player, const Flat &way, float wall)
 		return;
 	}
 	player.position[1] = to;
+	// Fireteam Bravo 1's lands on a face too steep to stand on too, and slides down it with the feet on its plane.
+	if (const auto face = feetOnFace ? ground.face(player.position[0], player.position[2], from + 0.01f) : std::nullopt;
+		face && face->normal[1] < rules::kGround && to <= face->feet && (!support || face->feet > support->feet)) {
+		player.position[1] = face->feet;
+		player.grounded = true;
+		player.health = std::max(player.health - std::max(-player.fall - rules::kHurtsFrom, 0.0f) * rules::kHurtPerSpeed, 0.0f);
+		player.fall = 0;
+		return;
+	}
 	if (support && to <= support->feet) {
 		player.position[1] = support->feet;
 		player.grounded = true;
@@ -502,7 +533,7 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 	aim = {aim[0] * slower, aim[1] * slower};
 	if (!player.grounded) {
 		const Flat world = toWorld(player.velocity, player.yaw);
-		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep}, r.wall);
+		fallDown(ground, player, {world[0] * rules::kStep, world[1] * rules::kStep}, r.wall, r.feetOnFace);
 		return;
 	}
 	const auto on = ground.support(player.position[0], player.position[2], player.position[1] + 0.01f);
@@ -522,6 +553,13 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 	}
 	const Flat world = toWorld(player.velocity, player.yaw);
 	Flat way{world[0] * rules::kStep, world[1] * rules::kStep};
+	if (r.feetOnFace && (!on || tooSteep(*on))) {
+		const auto face = ground.face(player.position[0], player.position[2], player.position[1] + 0.01f);
+		if (face && face->normal[1] < rules::kGround && onFace(*face, player.position[1])) {
+			slideOnFace(ground, player, face->normal, slideDown(player.slide, face->normal, way, r.frictionless), r.wall);
+			return;
+		}
+	}
 	if (on && tooSteep(*on)) {
 		way = slideDown(player.slide, on->normal, way, r.frictionless);
 	} else {

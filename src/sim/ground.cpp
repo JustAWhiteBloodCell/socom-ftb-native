@@ -271,6 +271,22 @@ bool Ground::under(float x, float z, float highest) const {
 	return found;
 }
 
+std::optional<Ground::Support> Ground::face(float x, float z, float highest) const {
+	std::optional<Support> best;
+	near(x, z, x, z, [&](const Triangle &triangle) {
+		const auto &c = triangle.corners;
+		const Vector &n = triangle.normal;
+		if (triangle.material == rules::kWater || triangle.walkedThrough || n[1] <= kUpright || !insideFromAbove(c, x, z)) {
+			return;
+		}
+		const float y = c[0][1] - (n[0] * (x - c[0][0]) + n[2] * (z - c[0][2])) / n[1];
+		if (y <= highest && (!best || y > best->feet)) {
+			best = Support{y, n, true, triangle.ambience};
+		}
+	});
+	return best;
+}
+
 std::optional<float> Ground::water(float x, float z, float lowest) const {
 	std::optional<float> best;
 	near(x, z, x, z, [&](const Triangle &triangle) {

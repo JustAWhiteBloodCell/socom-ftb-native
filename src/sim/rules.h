@@ -357,6 +357,9 @@ struct Rules {
 	std::optional<rules::Load> load;
 	// Faces less up than this have no friction for the player's slide: 0 for a game where all have it (gameplay-collision.md, Rules).
 	float frictionless;
+	// Whether who slides down a face too steep to stand on keeps the feet on its plane, however steep, as Fireteam Bravo 1 does;
+	// otherwise the sphere rests on it, and under rules::kHolds they fall (gameplay-collision.md, Rules).
+	bool feetOnFace;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -365,7 +368,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless, false};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

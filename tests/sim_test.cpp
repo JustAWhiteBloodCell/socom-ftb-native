@@ -603,6 +603,29 @@ void testGround() {
 			step(smooth, firstGame, rough, {});
 		}
 		check(close(rough.player.slide, 235 * (std::sqrt(1 - 0.66f * 0.66f) - 0.8f * 0.66f) / 2, 0.1f), "or with friction, as a game has it: " + std::to_string(rough.player.slide));
+		// Fireteam Bravo 1's slides with the feet on the face's plane, even under what holds a body, where Fireteam Bravo 2's falls.
+		firstGame.feetOnFace = true;
+		const float m = 0.6f;
+		const Ground steeper(std::vector{plane(0, slopeOf(m))});
+		for (const bool first : {true, false}) {
+			State on = start(steeper, {900, 3, 0}, 0);
+			on.player.position[1] = 900 * slopeOf(m) + 6 * (1 / m - 1);
+			on.player.grounded = true;
+			std::vector<float> over;
+			for (int i = 0; i < 30; ++i) {
+				step(steeper, first ? firstGame : kRules, on, {});
+				over.push_back(on.player.position[1] - on.player.position[0] * slopeOf(m));
+			}
+			if (first) {
+				const bool onPlane = std::ranges::all_of(over, [](float o) { return std::abs(o) < 0.01f; });
+				// Down it by the slide's speed times ny each step, as on what holds a body: no wall pushes it on.
+				const float gone = 235 * (0.8f - 0.8f * m) / 3600 * m * (30 * 31 / 2);
+				check(onPlane && on.player.grounded && close(900 - on.player.position[0], gone, 0.1f) && close(on.player.slide, 235 * (0.8f - 0.8f * m) / 2, 0.1f),
+					  "the first game's feet on a face of 0.6: " + std::to_string(over.back()) + ", down " + std::to_string(900 - on.player.position[0]) + " of " + std::to_string(gone));
+			} else {
+				check(!on.player.grounded || over.back() > 1, "the second game's not");
+			}
+		}
 	}
 	{
 		// Sliding, the speed and the slope that it is by stay as they are. Over, or fallen off, nothing is left of it.
