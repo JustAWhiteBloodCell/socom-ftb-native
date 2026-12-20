@@ -593,6 +593,16 @@ void testGround() {
 		check(close(slider.player.slide, 235 * std::sqrt(1 - 0.66f * 0.66f) / 2, 0.1f), "without friction");
 		steps(smooth, slider, {}, 60);
 		check(slider.player.slide == rules::kSlide, "no faster than that");
+		// Fireteam Bravo 1's has friction there too.
+		Rules firstGame = rules::all();
+		firstGame.frictionless = 0;
+		State rough = start(smooth, {900, 3, 0}, 0);
+		rough.player.position[1] = 900 * slopeOf(0.66f) + 6 * (1 / 0.66f - 1);
+		rough.player.grounded = true;
+		for (int i = 0; i < 30; ++i) {
+			step(smooth, firstGame, rough, {});
+		}
+		check(close(rough.player.slide, 235 * (std::sqrt(1 - 0.66f * 0.66f) - 0.8f * 0.66f) / 2, 0.1f), "or with friction, as a game has it: " + std::to_string(rough.player.slide));
 	}
 	{
 		// Sliding, the speed and the slope that it is by stay as they are. Over, or fallen off, nothing is left of it.

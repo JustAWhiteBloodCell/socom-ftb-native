@@ -513,7 +513,7 @@ void step(const Ground &ground, const Rules &r, State &state, const Input &raw) 
 	const Flat world = toWorld(player.velocity, player.yaw);
 	Flat way{world[0] * rules::kStep, world[1] * rules::kStep};
 	if (on && tooSteep(*on)) {
-		way = slideDown(player.slide, on->normal, way);
+		way = slideDown(player.slide, on->normal, way, r.frictionless);
 	} else {
 		player.slide = 0;
 		if (way[0] == 0 && way[1] == 0) {
