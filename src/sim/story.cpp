@@ -210,6 +210,13 @@ public:
 			mark(command);
 			return Done::Yes;
 		}
+		if (command.is(Op::Comm)) {
+			if (!comm(command)) {
+				++(*skipped_)[command.number];
+			}
+			pause = 1;  // one a frame (animsets.md, Kinds of character)
+			return Done::Yes;
+		}
 		if (command.is(Op::Paint)) {
 			if (!paint(command)) {
 				++(*skipped_)[command.number];
@@ -895,6 +902,24 @@ private:
 	}
 
 	// A name in 32 bytes, and whether its mark is hidden from now on.
+	// Makes dormant (24) or active again (23) everyone whose team word, the side, has the team's bit; FTB1's sleep is that alone.
+	// 25 and 26 do it by another word, which the engine does not keep.
+	bool comm(const Command &command) {
+		constexpr std::uint32_t kActive = 0x23, kDormant = 0x24, kTeams = 32;
+		const std::uint32_t team = operand(command, 1), operation = operand(command, 2);
+		if (team >= kTeams || (operation != kActive && operation != kDormant)) {
+			return false;
+		}
+		if (rules_->waking.teams) {
+			for (Person &person : state_->people) {
+				if ((person.side >> team & 1) != 0) {
+					person.asleep = operation == kDormant;
+				}
+			}
+		}
+		return true;
+	}
+
 	// Of what PAINT can do, only setting the kind of a region's cells, which is all the discs use.
 	bool paint(const Command &command) {
 		const std::uint32_t flags = operand(command, 2), last = operand(command, 3), kind = last & 0xFFFF;

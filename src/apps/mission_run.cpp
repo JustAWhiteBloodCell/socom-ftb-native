@@ -244,6 +244,11 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const auto &mission = about;
 		if (mission) {
 			state.people = sim::populate(mission->people, mission->regions, ground, *seed, ways);
+			if (rules->waking.teams) {
+				for (sim::Person &one : state.people) {
+					one.asleep = false;  // until a team command makes them dormant (sim::rules::Waking::teams)
+				}
+			}
 			auto places = library.places(*levelFile, levelIndex);
 			if (!places) {
 				return fail(places.error().message);

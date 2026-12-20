@@ -169,11 +169,16 @@ dimensions, walls or not, hears it once and wakes.
 | Whoever fires, the player, the teammate or an enemy, makes the same noise, of their own ammunition; FTB2 has the same noises, at 1BC and 1A8 of its ammunition's record | likely: read in the code |
 | In FTB2 a shot wakes nobody beyond the points: at POPPY_FIELD_SP's start, with the rifle's 1BC written 3000 and then 9000, three presses of fire woke none of the 30 asleep, 871 to 1,246 away, and 5 stayed awake | one-off: that each press fired was not checked; one walker near by went otherwise after the second |
 
-In the engine a game's `Rules::waking` says who wakes besides points (`rules::Waking`, used by `hear()` in `sim/ai.cpp`): the first
-game's wakes whoever is within how far a shot is heard of who fired it, or within how far its strike is heard of where it struck,
-by each one's ammunition (`Arsenal`), and has no points, so nobody sleeps again (test "a shot wakes all within 700"). Ours: a
-shot is heard in its own step, where the game's noise lasts 0.25 s; a suppressor does not make it less (O49). The second game's hears
-nothing besides its points.
+What a shot sets in the first game, word 3C, nothing in its code reads (the reader, likely): an enemy acts or not by whether its
+team is dormant, which only the scripts' team commands set ([animsets.md](animsets.md), *Kinds of character*). So in CHILE_VILLAGE,
+from the opening script's commands, teams 6 to 11, 13 and 14 are dormant and team 5 never; team 6 is woken while the player is in a
+region at the generator and made dormant again when they leave it, and team 7 on a valve the script sets.
+
+In the engine a game's `Rules::waking` says who wakes besides points (`rules::Waking`): the first game's sleep is dormancy alone
+(`Waking::teams`, the COMM command in `sim/story.cpp`), everyone starting awake, and it has no points and hears nothing. With it,
+`socom_play` CHILE_VILLAGE at the generator has teams 8 to 14 dormant and 5 to 7 awake after 10 s, and after an order to the generator
+the five guards that script sends there go to it. `hear()` in `sim/ai.cpp`, the noise of a shot by each one's ammunition (`Arsenal`,
+test "a shot wakes all within 700"), is not used by any game now. The second game's hears nothing besides its points.
 
 ## Patrols
 

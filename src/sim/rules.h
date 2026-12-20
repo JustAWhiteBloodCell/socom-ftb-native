@@ -144,6 +144,9 @@ inline constexpr std::size_t kMostAwake = 8;
 struct Waking {
 	bool heard = false;
 	bool points = true;
+	// Who acts is set by the scripts' team commands (COMM) alone, who sleeps being who is dormant: FTB1's (animsets.md, Kinds of
+	// character). Everyone starts awake, as nobody is dormant before the opening script.
+	bool teams = false;
 	bool operator==(const Waking &) const = default;
 };
 inline constexpr Waking kWaking{};

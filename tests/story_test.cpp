@@ -1464,6 +1464,38 @@ void testUsing() {
 	check(!asks([](sim::State &s) { s.people[1].mind.plants = 7; }), "nor where the game's number is not known");
 }
 
+// COMM makes a team dormant (24) or active (23), one a frame; where the game's sleep is that alone, it is who sleeps (animsets.md,
+// Kinds of character).
+void testComm() {
+	const auto run = [](bool teams, const Code &code) {
+		sim::Story story = storyOf();
+		story.program.scripts[0].blocks = {{10, true, code + set(3, 1)}};
+		sim::State state;
+		state.people = {someone("a"), someone("b")};
+		state.people[0].side = 1u << 6;
+		state.people[1].side = 1u << 7;
+		for (sim::Person &one : state.people) {
+			one.asleep = false;
+		}
+		sim::begin(story, state);
+		sim::Rules rules = kRules;
+		rules.waking.teams = teams;
+		sim::Skipped skipped;
+		std::vector<std::pair<bool, bool>> asleep;
+		for (int i = 0; i < 3; ++i) {
+			sim::step(story, rules, state, skipped);
+			asleep.emplace_back(state.people[0].asleep, state.people[1].asleep);
+		}
+		return std::pair{asleep, skipped.empty() && state.scripts.variable(103) == 1};
+	};
+	const Code both = made(Op::Comm, {0, 6, 0x24}) + made(Op::Comm, {0, 7, 0x24});
+	const auto [slept, done] = run(true, both);
+	check(done && slept[0] == std::pair{true, false} && slept[1] == std::pair{true, true}, "each team dormant, one command a frame");
+	check(run(true, both + made(Op::Comm, {0, 6, 0x23})).first[2] == std::pair{false, true}, "and active again");
+	check(run(false, both).first[1] == std::pair{false, false}, "where the game wakes by other rules, it does not put anyone to sleep");
+	check(!run(true, made(Op::Comm, {0, 6, 0x25})).second, "the second word's operations are skipped");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -1683,6 +1715,7 @@ int main() {
 	testFalse();
 	testRestrainedState();
 	testUsing();
+	testComm();
 	testTold();
 	testObjectives();
 	testEarned();
