@@ -150,6 +150,16 @@ struct Waking {
 	bool operator==(const Waking &) const = default;
 };
 inline constexpr Waking kWaking{};
+// Whom the teammate sees to fight, of its own accord (gameplay-ai.md, "Shooting"): within half this angle of where it faces, its cone
+// 25 wide at the eye, or in front and going faster than 50 a second, or behind and within `behind`. Fireteam Bravo 2's teammate's
+// profile angle of 90 is 117, kept to 90; it has no behind.
+struct MateSight {
+	float cone = 90 * 0.0174533f;
+	float behind = 0;
+	bool operator==(const MateSight &) const = default;
+};
+inline constexpr MateSight kMateSight{};
+inline constexpr float kConeEye = 25, kSeenGoing = 50;
 // What a kind of character (its hash, animsets.md) plays standing still where it is another action (its hash) than the one of
 // the named clips. Fireteam Bravo 2 has none (likely, one guard watched); Fireteam Bravo 1's GUARD plays 43b9fe3c (open-items O52).
 struct StillOf {
@@ -369,6 +379,7 @@ struct Rules {
 	// Whether shots of the other side near the teammate drive it out from under them, ending what it was ordered to use: Fireteam
 	// Bravo 1's (gameplay-ai.md, "Under fire").
 	bool underFire;
+	rules::MateSight mateSight;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -377,7 +388,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless, false, false};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless, false, false, kMateSight};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

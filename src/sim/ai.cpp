@@ -760,6 +760,19 @@ bool aims(const Person &person, const Foe &foe) { return apart(bearing(person.po
 // The teammate: stays near the player, and shoots at those who fight once one of them has hit either. In their mind placed is whether they
 // follow, place where they go to, counted whether they ever have, stay how long the player has had another stance, and alarmed whether they
 // have had to shoot back. theirs: the shots of enemies in this step, to which the teammate's are added.
+// Whether the teammate sees one by the game's three rules: in its cone, in front and going, or behind and near (gameplay-ai.md,
+// "Shooting"). Not whether anything is in the way.
+bool inSight(const Person &mate, const Foe &foe, const rules::MateSight &sight) {
+	const Vector eye = eyes(mate), to{foe.middle[0] - eye[0], foe.middle[1] - eye[1], foe.middle[2] - eye[2]};
+	const float ahead = to[0] * std::sin(mate.yaw) + to[2] * std::cos(mate.yaw);
+	const float far = std::hypot(to[0], to[1], to[2]);
+	if (ahead > 0) {
+		const float aside = std::sqrt(std::max(far * far - ahead * ahead, 0.0f));
+		return aside <= rules::kConeEye + ahead * std::tan(sight.cone / 2) || foe.speed > rules::kSeenGoing;
+	}
+	return far < sight.behind;
+}
+
 // How far a shot passes from a place: from the nearest point of its line.
 float passes(const Shot &shot, const Vector &at) {
 	const Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
@@ -797,7 +810,7 @@ std::array<float, 2> refugeFrom(const formats::AiGrid &grid, const Vector &at, c
 }
 
 void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const Arsenal &arsenal, State &state, std::size_t who, std::vector<Shot> &theirs,
-			   bool underFire) {
+			   bool underFire, const rules::MateSight &sight) {
 	Person &mate = state.people[who];
 	Mind &mind = mate.mind;
 	const Player &player = state.player;
@@ -850,6 +863,11 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		}
 		const Foe one = asFoe(state, i);
 		const float away = between(mate.position, one.feet);
+		// Once alarmed it turns to whoever is nearest in the open, as the game's turned 150 degrees to answer a hit (ours: what
+		// lets it is not traced).
+		if (!mind.alarmed && !inSight(mate, one, sight)) {
+			continue;
+		}
 		if (away <= std::min(body->gun->farthest, rules::kFight) && (!foe || away < between(mate.position, foe->feet)) && ground.open(eyes(mate), one.middle) >= 1 && !throughSmoke(state, eyes(mate), one.middle)) {
 			foe = one;
 			foe->hits = rules::kMateHits;
@@ -1102,7 +1120,7 @@ float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f)
 float aimingTime(float distance) { return line(distance, 45, 90, 0.15f, 1.5f); }
 
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName, std::span<const std::uint32_t> shut,
-		   const rules::Waking &waking, bool underFire) {
+		   const rules::Waking &waking, bool underFire, const rules::MateSight &sight) {
 	const auto named = mateName == 0 ? state.people.end() : std::ranges::find(state.people, mateName, &Person::name);
 	const auto mate = static_cast<std::size_t>(named - state.people.begin());
 	wake(arsenal, waking, state);
@@ -1208,7 +1226,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 	}
 	if (mate < state.people.size()) {
-		accompany(ground, grid, shut, arsenal, state, mate, shots, underFire);
+		accompany(ground, grid, shut, arsenal, state, mate, shots, underFire, sight);
 	}
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
 	hear(arsenal, waking, state);

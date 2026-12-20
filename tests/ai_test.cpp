@@ -1300,6 +1300,37 @@ void testUnderFire() {
 	check(not1.pinned < 0 && not1.state.scripts.threads.size() == 1, "not in the second game");
 }
 
+// Told to fire at will, the teammate fights whom it sees by the game's rules: in its cone, in front and going, or behind and near
+// where the game has that (gameplay-ai.md, "Shooting").
+void testMateSight() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const Ground open = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto fired = [&](float x, float z, const rules::MateSight &sight) {
+		Person mate = someone(20, -20, 0, kMate);
+		mate.name = kName;
+		State state = start(open, {0, 1, -300}, 0);
+		state.people = {mate, someone(x, z, 0)};
+		arm(kScatter, arsenal, state);
+		tell(open, state, kName, Order::FireAtWill);
+		std::size_t shots = 0;
+		for (int i = 0; i < 120; ++i) {
+			state.shots.clear();
+			think(open, all, arsenal, state, {}, kName, {}, rules::kWaking, false, sight);
+			shots += static_cast<std::size_t>(std::ranges::count(state.shots, 0u, &Shot::by));
+		}
+		return shots;
+	};
+	const rules::MateSight first{39 * 2 * 0.0174533f, 100};
+	check(fired(20, 180, rules::kMateSight) > 0, "ahead, in its cone");
+	check(fired(220, 30, rules::kMateSight) == 0, "not off to its side, standing");
+	check(fired(20, -90, rules::kMateSight) == 0, "nor behind");
+	check(fired(20, -90, first) > 0 && fired(20, -150, first) == 0, "the first game's sees behind within 100");
+	check(fired(221.4f, 188.6f, rules::kMateSight) > 0 && fired(221.4f, 188.6f, first) == 0, "at 44 degrees and 290: within the second game's cone, not the first's");
+}
+
 void testStaysAtUse() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground ground = flat(0, 2000);
@@ -2042,6 +2073,7 @@ int main() {
 	testLeash();
 	testStaysAtUse();
 	testUnderFire();
+	testMateSight();
 	testBlows();
 	testMate();
 	testFriends();

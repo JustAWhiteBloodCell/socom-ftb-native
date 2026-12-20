@@ -659,7 +659,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 				paintedWays = sim::painted(ways, state);
 				paintedFrom = state.painted;
 			}
-			sim::think(ground, paintedWays, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state), rules->waking, rules->underFire);
+			sim::think(ground, paintedWays, arsenal, state, story.regions.routes, story.teammate, sim::shutDoors(ground, story, state), rules->waking, rules->underFire, rules->mateSight);
 			sim::hide(hiding, paintedWays, state, sim::rules::kStep);
 		}
 		lit.clear();

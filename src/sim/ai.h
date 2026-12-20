@@ -14,9 +14,9 @@ inline constexpr Clip kTheirBlowClip = Clip::Blow;
 
 // Goes on by one step: what those who are against the player notice, and what they do about it, and the teammate, by the CRC-32 of their name. After the step of the player's weapon,
 // whose shots they hear, as theirs are added to the state's. shut: the nodes of doors that are, which those open that go through them (ai_doors.h). waking: the
-// game's rule of who is awake besides points (Rules::waking). underFire: Rules::underFire. docs/re/gameplay-ai.md
+// game's rule of who is awake besides points (Rules::waking). underFire, sight: Rules::underFire and mateSight. docs/re/gameplay-ai.md
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes = {}, std::uint32_t mate = 0, std::span<const std::uint32_t> shut = {},
-		   const rules::Waking &waking = rules::kWaking, bool underFire = false);
+		   const rules::Waking &waking = rules::kWaking, bool underFire = false, const rules::MateSight &sight = rules::kMateSight);
 
 // Whether the wall that pushes feet the other way, toward, is the riser of a step: within the wall's reach that way a face is stood on
 // that is from 0.4 to a step higher, and from on it nothing pushes (re/gameplay-ai.md, "On edges, steps and walls").
