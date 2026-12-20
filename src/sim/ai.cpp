@@ -288,10 +288,11 @@ constexpr float kOnPlane = 0.05f;  // ours: how far over a steep face's plane th
 
 // What holds someone at x and z: what they stand on, no higher than highest, or else a face too steep for that no higher than the
 // feet, on whose plane the feet go as the game's teammate's do, 0 to 0.02 over it (gameplay-collision.md, "The teammate on steep
-// ground"). Nobody is lifted onto such a face.
+// ground"). Nobody is lifted onto such a face, and nobody falls through one to a floor under it.
 std::optional<Ground::Support> holds(const Ground &ground, float x, float z, float highest, float feet) {
 	const auto on = ground.stand(x, z, highest);
-	return on ? on : ground.face(x, z, std::min(highest, feet + kOnPlane));
+	const auto plane = ground.face(x, z, std::min(highest, feet + kOnPlane));
+	return plane && (!on || plane->feet > on->feet) ? plane : on;
 }
 
 void drop(const Ground &ground, State &state) {
@@ -310,14 +311,7 @@ void drop(const Ground &ground, State &state) {
 	}
 }
 
-// The teammate, going nowhere, falls where nothing within a step holds it, and slides down a face too steep to stand on, with
-// friction on all, as the game's put on one does at once (gameplay-collision.md, "The teammate on steep ground"). Not others: the
-// missions put some on such faces, and whether they slide is not known.
-void rest(const Ground &ground, State &state, std::size_t mate) {
-	if (mate >= state.people.size()) {
-		return;
-	}
-	Person &person = state.people[mate];
+void restOne(const Ground &ground, Person &person) {
 	if (person.health <= 0 || person.fall < 0 || person.mind.going) {
 		return;
 	}
@@ -339,6 +333,14 @@ void rest(const Ground &ground, State &state, std::size_t mate) {
 	} else {
 		person.position = to;
 		person.fall = -rules::kGravity * rules::kStep;
+	}
+}
+
+// Who goes nowhere falls where nothing within a step holds them, and slides down a face too steep to stand on, with friction on
+// all, as the game's teammate and enemies put on one do at once (gameplay-collision.md, "The teammate on steep ground").
+void rest(const Ground &ground, State &state) {
+	for (Person &person : state.people) {
+		restOne(ground, person);
 	}
 }
 
@@ -1270,7 +1272,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 	if (mate < state.people.size()) {
 		accompany(ground, grid, shut, arsenal, state, mate, shots, underFire, sight);
 	}
-	rest(ground, state, mate);
+	rest(ground, state);
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
 	hear(arsenal, waking, state);
 }

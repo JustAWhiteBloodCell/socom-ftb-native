@@ -1331,8 +1331,8 @@ void testMateSight() {
 	check(fired(221.4f, 188.6f, rules::kMateSight) > 0 && fired(221.4f, 188.6f, first) == 0, "at 44 degrees and 290: within the second game's cone, not the first's");
 }
 
-// Put just over a face too steep to stand on (normal y 0.648) and going nowhere, the teammate drops onto it and slides down at once,
-// as the game's does (gameplay-collision.md, "The teammate on steep ground"); on a flat floor it stays.
+// Put just over a face too steep to stand on (normal y 0.648) and going nowhere, the teammate and an enemy drop onto it and slide
+// down at once, as the game's do (gameplay-collision.md, "The teammate on steep ground"); on a flat floor it stays.
 void testRestsOnSteep() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	constexpr float kRise = 1.176f;  // tan of the face's slope
@@ -1345,18 +1345,25 @@ void testRestsOnSteep() {
 	mate.name = kName;
 	mate.position[1] = 0.3f;
 	State state = start(steep, {0, 400 * kRise, -400}, 0);
-	state.people = {mate};
+	Person foe = someone(100, 0, 0, kMate);
+	foe.position[1] = 0.3f;
+	state.people = {mate, foe};
 	arm(kScatter, arsenal, state);
 	for (int i = 0; i < 80; ++i) {
 		think(steep, all, arsenal, state, {}, kName);
 	}
 	const Vector &at = state.people[0].position;
 	check(at[2] > 5 && std::abs(at[1] + at[2] * kRise) < 1, "slides down the face, on it: " + std::to_string(at[1]) + " at z " + std::to_string(at[2]));
+	const Vector &its = state.people[1].position;
+	check(its[2] > 5 && std::abs(its[1] + its[2] * kRise) < 1, "and so does an enemy: " + std::to_string(its[1]) + " at z " + std::to_string(its[2]));
 
 	// Steeper than what the body rests on (normal y 0.605): the feet go on its plane, and it slides down all the same.
 	constexpr float kSteeper = 1.3159f;
 	const std::vector<formats::CollisionPolygon> steeper{{{{-500, 500 * kSteeper, -500}, {-500, -500 * kSteeper, 500}, {500, -500 * kSteeper, 500}, {500, 500 * kSteeper, -500}}, 12}};
-	const Ground cliff(steeper);
+	// A floor far under the face, as under a hill, does not draw them through it.
+	std::vector<formats::CollisionPolygon> withFloor = steeper;
+	withFloor.push_back({{{-500, -900, -500}, {-500, -900, 500}, {500, -900, 500}, {500, -900, -500}}, 12});
+	const Ground cliff(withFloor);
 	State onCliff = start(cliff, {0, 400 * kSteeper, -400}, 0);
 	onCliff.people = {mate};
 	arm(kScatter, arsenal, onCliff);
