@@ -527,6 +527,22 @@ void testUsing() {
 		d.of.mission.tasks.back().kind = kPickUp;
 		check(at().act != Act::Use, "other tasks have their own way");
 	}
+	// The teammate's, where the crosshair cannot be on it: by its place, as near as its radius (actions.md, FTB1's ways).
+	{
+		World d;
+		d.of.usables = {{9, 300, 2, 20, -1, 50, false, 0, 0, 0x200000}};
+		d.of.program.scripts = {{50, false, {300, 310}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::Valve), {1, 1, 0x20B}, {}, 0, 0}}}}}};
+		const auto order = [&](float right, float ahead) {
+			d.restart();
+			d.of.places[9] = {-(rules::kEyeRight + right), 5, ahead};
+			return plantable(d.ground, d.of, d.state);
+		};
+		check(order(0, 15) == 9 && order(6, 15) == 9, "before the player, within its radius");
+		check(order(0, 25) == 0 && order(12, 15) == 0 && order(0, -5) == 0, "not too far, aside or behind");
+		check(d.offer().act == Act::None, "and not the player's");
+		d.ground = Ground(std::vector{floorOf(2000), formats::CollisionPolygon{{{-20, 0, -60}, {0, 0, -60}, {0, 60, -60}, {-20, 60, -60}}, 12, 9}});
+		check(order(0, 15) == 0, "what the crosshair can be on, only by the crosshair");
+	}
 	// Those that mean something: a script asks at the variable, or they tell of what one asks at.
 	const formats::Script asks{51, true, {310, 320}, {{0, true, {{static_cast<std::uint16_t>(formats::Op::WaitUntil), {0x300, 0}, {{static_cast<std::uint16_t>(formats::Op::Valve), {0, 1, 0x202}, {}, 0, 0}}, 0, 0}}}}};
 	const formats::Usable tells{9, 300, 2, 15, 10, 50}, looked{8, 310, 2, 15, 10, 0}, neither{8, 320, 2, 15, 10, 52};

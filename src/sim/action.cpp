@@ -424,10 +424,23 @@ void heal(State &state, std::size_t person) {
 
 std::uint32_t plantable(const Ground &ground, const Story &story, const State &state) {
 	const auto aimed = aimedAt(ground, state.player, rules::kSentFarthest);
-	const auto found = std::ranges::find_if(story.usables, [&](const formats::Usable &one) {
-		return isOn(aimed, one) && (takesSatchel(story, state, one) || (one.how == 2 && one.script != 0 && toBeUsed(story, state, one, kMateSide)));
-	});
-	return found == story.usables.end() ? 0 : found->node;
+	const auto possible = [&](const formats::Usable &one) { return takesSatchel(story, state, one) || (one.how == 2 && one.script != 0 && toBeUsed(story, state, one, kMateSide)); };
+	const auto found = std::ranges::find_if(story.usables, [&](const formats::Usable &one) { return isOn(aimed, one) && possible(one); });
+	if (found != story.usables.end()) {
+		return found->node;
+	}
+	// What the crosshair cannot be on, as for planting: FTB1's generator is the level's own polygons (actions.md, FTB1's ways).
+	for (const formats::Usable &one : story.usables) {
+		const auto place = story.places.find(one.node);
+		if (ground.has(one.node) || ground.has(one.seen) || place == story.places.end() || !possible(one)) {
+			continue;
+		}
+		const Seen at = seen(state.player, place->second);
+		if (at.ahead >= 0 && at.away() <= one.radius && std::abs(at.right - rules::kEyeRight) <= rules::kChargeAside && std::abs(at.up) <= rules::kReachUp) {
+			return one.node;
+		}
+	}
+	return 0;
 }
 
 std::set<std::uint32_t> findable(const formats::Mission &mission) {

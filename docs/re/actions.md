@@ -67,7 +67,9 @@ EQUIPMENT 7); 4, PLANT BOMB (14); 10, photographs (15). That way 3 is the teamma
 PPSSPP (one run) its hint says to order the teammate; held circle with the crosshair on it gave the order DISABLE GENERATOR, and its script
 27c5f287 started 70 s later (the teammate's walk), after which five more guards moved; the player's square did nothing. The rest of way 3
 is likely, by the hint ("explosives, or equipment like this generator") and the texts. The engine reads way 3 as FTB2's way 2 with only
-the teammate's side (`parseUsables`).
+the teammate's side (`parseUsables`). Where the crosshair cannot be on its node, as at the generator, which is the level's own polygons with no node of
+its own, the engine offers the order by the node's place: ahead, within the record's radius and 8 aside of the crosshair, as for a
+satchel (`plantable`; ours, how near the game wants it was not measured). The order then starts its script when the teammate gets there.
 
 ## The rule
 
