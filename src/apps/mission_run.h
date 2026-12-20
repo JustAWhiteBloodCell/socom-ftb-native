@@ -54,6 +54,7 @@ struct MissionOptions {
 	std::string result;     // a file: what a won mission hands back
 	std::size_t personMesh = 0;
 	std::optional<std::array<float, 4>> at;
+	std::optional<std::array<float, 3>> mateAt;  // where the teammate is put, as a harness writes it, to compare with the game
 	std::optional<std::uint64_t> seed = 1;
 	std::vector<std::uint32_t> items;  // that the player takes, by names; none: what the mission gives
 	std::uint32_t sidekick = assets::Library::kSidekick;  // the teammate, as the team screen chose by gv_Sidekick

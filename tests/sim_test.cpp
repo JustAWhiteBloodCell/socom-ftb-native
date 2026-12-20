@@ -837,6 +837,7 @@ void testGround() {
 		check(close(crept[1], std::sin(10 * std::numbers::pi_v<float> / 180), 0.001f) && crept[0] == 0, "at 10 degrees only the sine of the step is left");
 		check(probeWall(ground, {40, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0} && probeWall(ground, {40, 0, 0}, {}) == std::array<float, 2>{}, "away from walls the step is whole");
 		check(probeWall(ground, {46, 0, 0}, {-1, 0}) == std::array<float, 2>{-1, 0}, "and away from a wall");
+		check(probeWall(ground, {52, 0, 0}, {-1, 0}) == std::array<float, 2>{-1, 0}, "and through one from behind");
 		const Ground low(ledge(50, 5));
 		check(probeWall(low, {46, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0}, "what is under the probe does not stop it");
 	}

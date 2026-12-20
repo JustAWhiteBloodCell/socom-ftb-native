@@ -271,6 +271,9 @@ int runMission(MissionOptions options, platform::Window *given) {
 			mate.asleep = false;
 			mate.side = sim::kMateSide;
 			mateType = mate.type;
+			if (options.mateAt) {
+				mate.position = {(*options.mateAt)[0], (*options.mateAt)[1], (*options.mateAt)[2]};
+			}
 			state.people.insert(state.people.begin(), mate);
 		}
 	}

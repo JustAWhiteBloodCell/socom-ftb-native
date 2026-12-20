@@ -152,7 +152,8 @@ not pushed out of its front once over. The engine leaves out a face the body was
 | Fireteam Bravo 1: in CHILE_VILLAGE an upright face of material 2 (normal −0.94, 0, −0.34, from y −13 to −80, one of a set whose normals point out) stands across a slope of ny 0.55 to 0.62. Put on the slope behind it, the player slides through it and on to flat ground 8.5 in front; the same set's face at x 2125.8 stops a player walking at it from the front 6.2 off (*Along a wall*). The reader, with the stick on flat ground at a face of the same kind: from the front it stops 6.22 off and goes along it, from the back it walks through | confirmed for Fireteam Bravo 1's player, `--at 2023.69 -23.82 2570.79` and `.harness/gp` one-offs, the reader's one run each way |
 | Standing 3 or 5 from that face on either side, the player is not pushed off it | confirmed for Fireteam Bravo 1, one run each |
 | Fireteam Bravo 2 the same: in MOUNTAIN_SP's arena a wall 300 wide built 12 ahead of the player walking on stops it 6.3 off; the same wall with its corners in the other order, so that the player comes at its back, it walks through and on | confirmed, a one-off with `contact_arena.py`'s `face` and `Arena.walk`, one run each way |
-| The teammate the same in either game | guess: not run |
+| Fireteam Bravo 2's teammate the same: with the player 10 beyond a built wall walking on, the teammate 14 before it stops 5.4 off its front, as at *The teammate at walls*; with the wall's corners in the other order it walks through and on, 72 past in 3 s. The engine's probe ahead (`probeWall`) meets a face only from its front | confirmed, a one-off after `watch_gameplay_mate_walls.py`, head on, one run each way |
+| Fireteam Bravo 1's teammate the same | guess: not run |
 
 ## Materials walked through
 

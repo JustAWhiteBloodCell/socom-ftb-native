@@ -461,11 +461,11 @@ std::optional<Ground::Struck> Ground::met(const Vector &from, const Vector &to) 
 	std::optional<Struck> out;
 	const Vector way = sub(to, from);
 	crossed(from, to, [&](const Triangle &triangle, float t) {
-		if (triangle.material == rules::kWater || triangle.walkedThrough) {
+		// From behind, a face lets anyone through (gameplay-collision.md, "From behind").
+		if (triangle.material == rules::kWater || triangle.walkedThrough || dot(triangle.normal, way) >= 0) {
 			return false;
 		}
-		const float side = dot(triangle.normal, way) > 0 ? -1.0f : 1.0f;
-		out = Struck{t, triangle.material, {triangle.normal[0] * side, triangle.normal[1] * side, triangle.normal[2] * side}, triangle.below};
+		out = Struck{t, triangle.material, triangle.normal, triangle.below};
 		return true;
 	});
 	return out;
