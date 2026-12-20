@@ -132,6 +132,11 @@ Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view) {
 	add(out, {tacmap, kFrame});
 	const std::array<float, 2> self = onMap(view, facts.at, kFtb1Map);
 	out.pieces.push_back({{tacmap, nameHash("SEAL_1")}, 1, kPlayerSign, {}, 0, self, 0});
+	// The teammate's: the compass's sign for them, drawn at their place on the map.
+	if (facts.toMate) {
+		const std::array<float, 2> mate = onMap(view, {facts.at[0] + (*facts.toMate)[0], facts.at[1] + (*facts.toMate)[1]}, kFtb1Map);
+		out.pieces.push_back({{nameHash("compass"), kDial, nameHash("objective_1")}, 1, kWhite, {}, 0, mate, nameHash("objective_bravo.tif")});
+	}
 	out.underMap = out.pieces.size();
 	out.pieces.push_back({{tacmap, kCone}, 1, std::nullopt, {}, std::numbers::pi_v<float> + facts.yaw, self, 0});
 	// The list's rows, measured in one frame: tops 12 apart from 48, a sub-objective 10 further right.

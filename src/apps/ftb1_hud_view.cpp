@@ -193,6 +193,7 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 	// Those shown, by their variable if they have one; the first not done nor failed is the current one, as FTB1's objectives
 	// have no variable that makes them active (ui-hud-ftb1.md, "Tactical map").
 	facts_.objectives.clear();
+	chosen_.clear();
 	bool current = false;
 	for (std::size_t i = 0; i < objectives_.size(); ++i) {
 		const formats::ObjectiveName &objective = objectives_[i];
@@ -202,6 +203,9 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 		const auto standing = story != nullptr && i < story->mission.objectives.size() ? std::optional(sim::standing(*story, state, i)) : std::nullopt;
 		const bool open = standing != sim::Standing::Done && standing != sim::Standing::Failed;
 		facts_.objectives.push_back({objective.name, objective.sub, open && !std::exchange(current, true)});
+		if (facts_.objectives.back().current) {
+			chosen_ = objective.areas;
+		}
 	}
 	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};
 	facts_.mate.reset();
@@ -284,7 +288,7 @@ void Ftb1HudView::drawMapLines(std::vector<render::Vertex> &vertices, std::vecto
 	batch.material.flat = true;
 	// In twentieths of a pixel, as movies are.
 	constexpr float kUnits = 20;
-	for (const ui::Draw &draw : hud::drawMap(map->lines, view_, {}, hud::kFtb1Map)) {
+	for (const ui::Draw &draw : hud::drawMap(map->lines, view_, chosen_, hud::kFtb1Map)) {
 		for (const ui::Vertex &v : draw.vertices) {
 			indices.push_back(static_cast<std::uint32_t>(vertices.size()));
 			vertices.push_back({{v.x / kUnits / kWide * 2 - 1, v.y / kUnits / kHigh * 2 - 1, 0}, draw.color, {}});

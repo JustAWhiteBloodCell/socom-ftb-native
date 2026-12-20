@@ -81,7 +81,7 @@ struct Ftb1Shown {
 
 // The playing HUD: the teammates' boxes, the weapon's box and counts, the rifle's reticle, the compass and the waypoints.
 [[nodiscard]] Ftb1Shown ftb1Playing(const Ftb1Facts &facts);
-// The tactical map page: tacmap's frame, the objectives' list, and the player's sign and view where they are on the map
+// The tactical map page: tacmap's frame, the objectives' list, the player's sign and view and the teammate's sign where they are on the map
 // (ui-hud-ftb1.md, "Tactical map").
 [[nodiscard]] Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view);
 // The map's window and where its centre is, in pixels, measured in one frame; its lines are FTB2's, at FTB2's scale.

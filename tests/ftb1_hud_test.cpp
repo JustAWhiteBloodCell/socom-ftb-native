@@ -160,9 +160,10 @@ void testMap() {
 	hud::Ftb1Facts facts = playing();
 	facts.at = {1985, 2435};
 	facts.yaw = std::numbers::pi_v<float> / 2;
+	facts.toMate = std::array<float, 2>{0, 20};
 	const hud::Ftb1Shown shown = hud::ftb1Map(facts, {facts.at, 0.2f});
 	const std::uint32_t tacmap = nameHash("tacmap");
-	check(shown.underMap == 4 && shown.pieces.size() == 5 && shown.pieces[1].path == std::vector{tacmap} && shown.pieces[2].path == std::vector{tacmap, 0x2414ED60u}, "the frame, then the sign, under the lines");
+	check(shown.underMap == 5 && shown.pieces.size() == 6 && shown.pieces[1].path == std::vector{tacmap} && shown.pieces[2].path == std::vector{tacmap, 0x2414ED60u}, "the frame, then the signs, under the lines");
 	const auto *sign = find(shown, {tacmap, nameHash("SEAL_1")});
 	check(sign != nullptr && sign->at == std::array<float, 2>{343.5f, 129.5f}, "the player at the middle");
 	const auto *cone = find(shown, {tacmap, 0x7340144Eu});
@@ -170,6 +171,8 @@ void testMap() {
 	// 100 units to the east is 20 pixels right.
 	check(hud::onMap({facts.at, 0.2f}, {2085, 2435}, hud::kFtb1Map) == std::array<float, 2>{363.5f, 129.5f}, "0.2 pixels a unit");
 	check(shown.lines.empty(), "no words: the page's own are the program's");
+	const auto *mate = find(shown, {nameHash("compass"), 0xE521309Cu, nameHash("objective_1")});
+	check(mate != nullptr && mate->at == std::array<float, 2>{343.5f, 129.5f + 4} && mate->texture == nameHash("objective_bravo.tif"), "the teammate 20 south, 4 pixels down, in Bravo's sign");
 	facts.objectives = {{"First", false, true}, {"Under it", true, false}, {"Next", false, false}};
 	const hud::Ftb1Shown listed = hud::ftb1Map(facts, {facts.at, 0.2f});
 	check(listed.lines.size() == 3 && listed.lines[0].at == std::array{14.0f, 48.0f} && listed.lines[0].color == std::array<std::uint8_t, 4>{0x44, 0xBB, 0x44, 255}, "the current one first, green");

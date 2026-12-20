@@ -135,13 +135,14 @@ Select opens it, as in FTB2 ([ui-hud.md](ui-hud.md), *Tactical map*). PPSSPP's f
 | The list has the objectives with no `DISPLAY_VALVE` and those whose variable is not 0, in the file's order: at CHILE_VILLAGE's start the five without one, every `DISPLAY_VALVE` variable being 0 | the drawn rows against the file, and the variables read in PPSSPP (`.harness/hud1/shown.py`) | one-off |
 | Rows are 12 pixels apart, the first's glyphs from (14, 48); an `ISSUB_OBJECTIVE` one starts at 24, not with spaces | the text draws' first glyphs (17 glyphs for "Infiltrate Village", 14 for "Avoid Detection") | one-off |
 | The current one is 44BB44 (4444 colour F4B4), the others white; at the start it is the first, not yet done | the draws; which one is current when the first is done was not seen | one-off; the rule a guess |
+| The current objective's `LINE_IDS` areas are filled (B33BAA at 7/15 in that frame, FTB2's chosen colour, whose alpha pulses there), and the teammate's sign is the compass's (objective_1 with objective_bravo.tif) at their place, drawn after SEAL_1 | CHILE_VILLAGE's first objective has LINE_IDS 1, and the filled strip at x 457 to 466 is its area; the sign at (85.5, 2.1) in the scene, 4 pixels below the player, the teammate being 20 south | one-off |
 
 In the engine `formats::readLineMaps` takes the game's map layout, and Select shows the page with the frame, the lines, the player's sign
 and the view's cone, opened on the player; the mission waits meanwhile, as FTB2's does, which was not watched in FTB1.
 `formats::readObjectiveNames` reads the list's names, `DISPLAY_VALVE`, `ISSUB_OBJECTIVE`, `LINE_IDS` and `LOCATION`; the current one is
 taken to be the first shown that is neither done nor failed. At CHILE_VILLAGE's start the engine's scripts have `SOBJ2Show` at 1 from the
-first step, where the game's is 0, so the engine lists "Have LONESTAR Breach a Door" too. The objectives' marks, moving and zooming the
-map, the descriptions and the page's sounds are not done (O54).
+first step, where the game's is 0, so the engine lists "Have LONESTAR Breach a Door" too. The current objective's areas and the teammate's sign are
+drawn. Moving and zooming the map, the descriptions and the page's sounds are not done (O54).
 
 ## Not known
 

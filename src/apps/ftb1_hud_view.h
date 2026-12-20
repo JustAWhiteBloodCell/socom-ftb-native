@@ -64,6 +64,7 @@ private:
 	hud::Page page_ = hud::Page::Playing;
 	std::vector<formats::LineMap> maps_;
 	std::vector<formats::ObjectiveName> objectives_;
+	std::vector<std::uint32_t> chosen_;  // the current objective's areas of the map
 	hud::MapView view_;
 };
 
