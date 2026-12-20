@@ -84,6 +84,7 @@ private:
 		std::uint32_t below = 0;
 		bool gone = false;
 		std::uint8_t ambience = 0;
+		bool walkedThrough = false;
 	};
 	using Cell = std::pair<std::int32_t, std::int32_t>;
 

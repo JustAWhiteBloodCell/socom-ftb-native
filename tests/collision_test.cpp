@@ -79,7 +79,7 @@ Bytes makeEntry() {
 	list(out, kA + 0x60, kLists + 16, 1);
 	list(out, kBelow + 0x60, kLists + 20, 1);
 	put(out, kB + 0x88, kPrototype);
-	// A triangle of material 12, and four corners of material 63 with other bits set around them.
+	// A triangle of material 12, and four corners of material 255, walked through by bit 19, with other bits set around them.
 	put(out, kFirst + 0xC, 3 << 2 | 12 << 10 | 5u << 27);
 	put(out, kFirst + 0x14, kFirst + 0x20);
 	put(out, kSecond + 0xC, 0xFFFF0003 | 4 << 2 | 63 << 10);
@@ -105,7 +105,8 @@ void testRead() {
 	check(a.ambience == 5 && b.ambience == 31, "the record of the ambient palette, in the top five bits");
 	check(a.material == 12 && a.corners == std::vector<Corner>{{10, 1000, 0}, {11, 1002, 3}, {14, 1005, 6}}, "a node's polygon");
 	// 3 along the prototype's x, which B turns to z. Its z turns to -x.
-	check(b.material == 63 && b.corners == std::vector<Corner>{{20, 1000, 3}, {20, 1000, 4}, {19, 1000, 4}, {19, 1000, 3}}, "a prototype's polygon");
+	check(!a.walkedThrough && b.walkedThrough, "walked through by bit 19 of word 0C");
+	check(b.material == 255 && b.corners == std::vector<Corner>{{20, 1000, 3}, {20, 1000, 4}, {19, 1000, 4}, {19, 1000, 3}}, "a prototype's polygon");
 
 	const auto hidden = parseCollision(makeEntry(), makeParts(), {0xB});
 	check(hidden && hidden->size() == 1 && hidden->front().material == 12, "hidden, with what is below it");
@@ -210,8 +211,37 @@ void testHostile() {
 
 }  // namespace
 
+// Records 1 and 3 are walked through, by bit 0 of word 54 and bit 2 of word 58; 2 has only the other bits of word 58.
+Bytes makeMaterials() {
+	Bytes out(0x38 + 4 * 0x5C);
+	put(out, 0x1C, 0x38);
+	for (std::uint32_t i = 0; i < 4; ++i) {
+		put(out, 0x28 + 4 * i, 0x38 + 0x5C * i);
+	}
+	put(out, 0x38 + 0x5C + 0x54, 0xFFFFFFF1);
+	put(out, 0x38 + 2 * 0x5C + 0x58, 0x1B);
+	put(out, 0x38 + 3 * 0x5C + 0x58, 0x1C);
+	return out;
+}
+
+void testWalkedThrough() {
+	const auto through = parseWalkedThrough(makeMaterials());
+	check(through && *through == std::set<std::uint32_t>{1, 3}, "materials walked through");
+	Bytes bad = makeMaterials();
+	put(bad, 0x2C, 0x38 + 0x5D);
+	check(!parseWalkedThrough(bad), "a record out of order");
+	bad = makeMaterials();
+	put(bad, 0x1C, 0x1000);
+	check(!parseWalkedThrough(bad), "records past the end");
+	const Bytes whole = makeMaterials();
+	for (std::size_t size = 0; size < whole.size(); ++size) {
+		check(!parseWalkedThrough(std::span(whole).first(size)), "cut short");
+	}
+}
+
 int main() {
 	testRead();
+	testWalkedThrough();
 	testManyCorners();
 	testHostile();
 	return failures == 0 ? 0 : 1;

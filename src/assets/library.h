@@ -223,6 +223,8 @@ public:
 	[[nodiscard]] std::expected<std::map<std::uint32_t, formats::Apart>, Error> apart(const std::string &file, std::size_t index, const std::set<std::uint32_t> &nodes);
 	// What is collided with in a level, without what a mission there starts without.
 	[[nodiscard]] std::expected<std::vector<formats::CollisionPolygon>, Error> collision(const std::string &file, std::size_t index, const std::set<std::uint32_t> &apart = {});
+	// The materials of the disc's MATL entry that whoever moves walks through.
+	[[nodiscard]] std::expected<std::set<std::uint32_t>, Error> walkedThrough();
 
 	// The disc's ID, such as UCUS-00000.
 	[[nodiscard]] std::expected<std::string, Error> discId();

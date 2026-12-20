@@ -26,7 +26,7 @@ between list and polygons look like another (`guess`).
 |---|---|---|
 | 00 | Class marker, one value | likely |
 | 04, 08 | Unknown; 04 looks like a set of bits, 08 may say which word of it | unknown |
-| 0C | Bits 2 to 9: number of corners, 3 to 8 in FTB2 (FTB1 below). Bits 10 to 15: material. Bits 27 to 31: the record of the ambient palette that plays over it, 0 for none ([sound-list.md](sound-list.md)). Rest unknown | corners confirmed; the palette's bits confirmed |
+| 0C | Bits 2 to 9: number of corners, 3 to 8 in FTB2 (FTB1 below). Bits 10 to 17: material, 8 bits, a record of MATL. Bit 19: walked through (below). Bits 27 to 31: the record of the ambient palette that plays over it, 0 for none ([sound-list.md](sound-list.md)). Rest unknown | corners confirmed; the palette's bits confirmed; material's width and bit 19 likely |
 | 10 | Unknown; a bit is set at run time | unknown |
 | 14 | Offset of the corners: the next multiple of 16 after offset 18 of the polygon | confirmed |
 
@@ -88,6 +88,22 @@ of a frame's step is not gone if it is shorter than 0.1**: met nearly head on, t
 At 0.3 of the stick (8.2 a second) the game's player stops 3 to 4 short of where the engine's does at walls turned 30 and 45,
 before and after this change; why is not known.
 
+## Materials walked through
+
+Whoever moves, player or teammate alike, walks through a polygon whose word 0C has bit 19 set, or whose material's
+MATL record (in GLOBAL.ZDB, 92 bytes each, behind a list of their offsets) has bit 2 of word 58 or bit 0 of word 54 set.
+On both discs that is materials 3, 5, 6 and 7 (word 58) and 1, 27, 46, 47 and 48 (word 54). Material 2 and 4 walls stop
+everyone. No polygon of either disc has bit 19 set.
+
+| Claim | Confidence |
+|---|---|
+| In FTB2's test arena a wall made material 5 in memory let the player and the teammate through; made material 2 it stopped the player at 6.3 and the teammate slid along it. One run each | confirmed for FTB2 |
+| A memory read trap on that wall's word 0C fired in the routine that decides it, which reads the material as 8 bits and looks at those two words of its record | likely |
+| FTB1 does the same: its routine reads the same bits, and its MATL words match FTB2's. Not run in FTB1 | likely |
+| The floor a player stands on goes by the same rule: not checked, and the engine applies the rule only to walls | open |
+
+What a shot goes through is decided apart from this (bit 4 of word 58 is set in exactly materials 2 to 7, `guess`).
+
 ## Wrong turns
 
 - A first walk of 81 spots fitted without exception. A rerun took another way, through a pond, and 20 of 149 did not.
@@ -102,4 +118,4 @@ before and after this change; why is not known.
   material 21, and when its material was changed under a player already standing on it. Not seen when walking there or
   dropped from 6 above. Probably an effect of the test (`guess`).
 - Height of the body, ceilings, other characters, doors and other moving things, and what the camera collides with.
-- What the other materials stand for. What the fourth word of FTB1's corners holds, and whether its materials are FTB2's.
+- What the other materials stand for. What the fourth word of FTB1's corners holds.

@@ -18,6 +18,8 @@ constexpr std::size_t kPolygon = 0x18;
 constexpr std::size_t kCorner = 16;
 // FTB2 has 3 to 8 and FTB1 one of 11 (docs/re/gameplay-collision.md); the count's 8 bits are the only limit, as each is bounds-checked.
 constexpr std::size_t kMinCorners = 3;
+constexpr std::size_t kMaterial = 0x5C;  // a record of MATL
+constexpr std::size_t kPassed = 0x54, kWalked = 0x58;
 
 using node::Matrix;
 
@@ -113,7 +115,7 @@ private:
 			if (!spend(kPolygon + kCorner * count)) {
 				return std::unexpected(corrupt("polygons shared by nodes"));
 			}
-			CollisionPolygon out{{}, word >> 10 & 0x3F, below, static_cast<std::uint8_t>(word >> 27)};
+			CollisionPolygon out{{}, word >> 10 & 0xFF, below, static_cast<std::uint8_t>(word >> 27), (word >> 19 & 1) != 0};
 			for (std::size_t i = 0; i < count; ++i) {
 				std::array<float, 3> own{}, placed{};
 				for (std::size_t k = 0; k < 3; ++k) {
@@ -154,6 +156,26 @@ std::expected<std::vector<CollisionPolygon>, Error> parseCollision(std::span<con
 		}
 	}
 	return std::move(reader.polygons);
+}
+
+std::expected<std::set<std::uint32_t>, Error> parseWalkedThrough(std::span<const std::byte> materials) {
+	if (!node::fits(materials, 0x1C, 4)) {
+		return std::unexpected(corrupt("materials shorter than their header"));
+	}
+	const std::size_t begin = le32(materials, 0x1C);
+	std::set<std::uint32_t> out;
+	// The offsets of the records come right before them.
+	std::uint32_t number = 0;
+	for (std::size_t at = 0x28; at + 4 <= begin; at += 4, ++number) {
+		const std::size_t record = node::fits(materials, at, 4) ? le32(materials, at) : 0;
+		if (record != begin + kMaterial * number || !node::fits(materials, record, kMaterial)) {
+			return std::unexpected(corrupt("material record"));
+		}
+		if ((le32(materials, record + kWalked) & 4) != 0 || (le32(materials, record + kPassed) & 1) != 0) {
+			out.insert(number);
+		}
+	}
+	return out;
 }
 
 }  // namespace socom::formats

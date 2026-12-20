@@ -64,7 +64,7 @@ Ground::Ground(std::span<const formats::CollisionPolygon> polygons) {
 	for (const formats::CollisionPolygon &polygon : polygons) {
 		// Some are not flat, so each is taken as triangles.
 		for (std::size_t i = 2; i < polygon.corners.size(); ++i) {
-			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material, polygon.below, false, polygon.ambience};
+			Triangle triangle{{polygon.corners[0], polygon.corners[i - 1], polygon.corners[i]}, {}, polygon.material, polygon.below, false, polygon.ambience, polygon.walkedThrough};
 			const auto &c = triangle.corners;
 			triangle.normal = cross(sub(c[1], c[0]), sub(c[2], c[0]));
 			const float length = std::sqrt(dot(triangle.normal, triangle.normal));
@@ -292,7 +292,7 @@ std::array<float, 2> Ground::clear(const Vector &feet, float radius) const {
 	float most = 1e-4f;  // Of the triangles, the one that asks for the farthest move.
 	near(feet[0] - radius, feet[2] - radius, feet[0] + radius, feet[2] + radius, [&](const Triangle &triangle) {
 		const Vector &n = triangle.normal;
-		if (triangle.material == rules::kWater || n[1] < rules::kCeiling) {
+		if (triangle.material == rules::kWater || triangle.walkedThrough || n[1] < rules::kCeiling) {
 			return;
 		}
 		for (const float height : rules::kWallHeights) {

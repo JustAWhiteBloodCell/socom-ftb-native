@@ -1068,7 +1068,26 @@ std::expected<std::vector<formats::CollisionPolygon>, Error> Library::collision(
 		return std::unexpected(parts.error());
 	}
 	std::map<std::string, int> refused;
-	return formats::parseCollision(*data, *parts, hiddenAtStart(file, refused), apart);
+	auto polygons = formats::parseCollision(*data, *parts, hiddenAtStart(file, refused), apart);
+	const auto through = walkedThrough();
+	if (!polygons || !through) {
+		return std::unexpected(!polygons ? polygons.error() : through.error());
+	}
+	for (formats::CollisionPolygon &polygon : *polygons) {
+		polygon.walkedThrough |= through->contains(polygon.material);
+	}
+	return polygons;
+}
+
+std::expected<std::set<std::uint32_t>, Error> Library::walkedThrough() {
+	const std::string end = "/" + game_.files.global;
+	const auto all = files();
+	const auto global = std::ranges::find_if(all, [&](const std::string &file) { return file.ends_with(end); });
+	const auto materials = global != all.end() ? ofType(*global, "MATL") : std::unexpected(Error{});
+	if (!materials || materials->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, game_.files.global + ": no materials, so not which are walked through"});
+	}
+	return formats::parseWalkedThrough(materials->front());
 }
 
 std::expected<std::string, Error> Library::discId() { return vfs::discId(*tree_); }

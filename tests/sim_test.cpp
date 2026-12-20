@@ -201,6 +201,9 @@ void testClear() {
 	CollisionPolygon wet = wall(0, 0, 100);
 	wet.material = rules::kWater;
 	check(stops(Ground(std::vector{wet}), -1) == -1, "nor does water");
+	CollisionPolygon through = wall(0, 0, 100);
+	through.walkedThrough = true;
+	check(stops(Ground(std::vector{through}), -1) == -1, "nor what is walked through");
 
 	check(close(ground.open({-10, 50, 0}, {10, 50, 0}), 0.5f) && close(ground.open({10, 50, 0}, {-30, 50, 0}), 0.25f), "open up to a wall");
 	const Ground walls(std::vector{wall(0, 0, 100), wall(5, 0, 100)});
