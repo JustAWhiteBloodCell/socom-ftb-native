@@ -429,8 +429,18 @@ Input beside(const Player &player, Input input) {
 	return input;
 }
 
-void noteAwake(State &state) {
+void noteAwake(const Rules &rules, State &state) {
 	for (Person &person : state.people) {
+		if (!rules.skipsFrom.empty() && !person.woke) {
+			// The second update is skip frames after the first command; a team that command j made dormant, j at most skip,
+			// keeps its start (animsets.md, Kinds of character).
+			const Vector &a = person.position, &b = state.player.position;
+			const float away = std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+			const auto skip = static_cast<std::uint64_t>(std::ranges::count_if(rules.skipsFrom, [&](float from) { return away >= from; }));
+			if (state.firstComm == 0 || state.tick < state.firstComm + skip) {
+				continue;
+			}
+		}
 		person.woke = person.woke || !person.asleep;
 	}
 }

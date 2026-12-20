@@ -675,7 +675,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		if (launching) {
 			launching->step(state.player, sim::wanted(*rules, state.player, moving), sim::rules::kStep);
 		}
-		sim::noteAwake(state);
+		sim::noteAwake(*rules, state);
 		crowd.step(state.people, sim::rules::kStep);
 		if (effects) {
 			show();

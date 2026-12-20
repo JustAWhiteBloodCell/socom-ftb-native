@@ -47,7 +47,8 @@ int main() {
 	check(olderRules && rules && olderRules->restrainedState == 0x17 && rules->restrainedState == sim::rules::kRestrainedState, "INSTATE's restrained state: 17 in the first game, 16 in the second");
 	check(olderRules && rules && olderRules->loadout == 2 && rules->loadout == 1, "the player's magazines: twice the record's in the first game, the record's in the second");
 	check(olderRules && rules && olderRules->wall == 6.2f && rules->wall == 6.3f, "the player stops 6.2 from a wall in the first game, 6.3 in the second");
-	check(olderRules && rules && !olderRules->asleepCrouch && rules->asleepCrouch, "who is asleep stands in the first game, crouches in the second");
+	check(olderRules && rules && olderRules->asleepCrouch && rules->asleepCrouch, "who has not been awake crouches in both games");
+	check(olderRules && rules && olderRules->skipsFrom == std::vector<float>{1000, 1600, 2000} && rules->skipsFrom.empty(), "the first game's AIs skip frames by distance");
 	check(olderRules && rules && olderRules->stills == std::vector<sim::rules::StillOf>{{formats::nameHash("GUARD"), 0x43b9fe3c}} && rules->stills.empty(),
 		  "a guard of the first game stands still by its own action; others, and all of the second, by the named clips'");
 	check(olderRules && olderRules->theirArmour == sim::rules::Armour{1, 0.5f, 1, 0.25f} && olderRules->playerArmour == sim::rules::Armour{1, 1, 0.65f, 0.25f},

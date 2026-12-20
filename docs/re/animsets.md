@@ -75,8 +75,11 @@ camera; not from any field of theirs (open-items O52):
 | Waking does not restart them: after a shot heard by all 32 (radius written to 3000), over 4 s the five keep action 27 and the bit, the others action 22 | confirmed, `qa-ftb1-m1`, `.harness/ft/o52wake2.py` (one run); when a woken enemy is updated again was not watched |
 
 In the engine the crowd shows who has not been awake yet, as far as it has seen, crouching, by their kind's clip of crouching still, and
-once awake as the simulation has them (`apps::poseShown`). That is FTB2's; FTB1's rules (`sim::Rules::asleepCrouch`) have them stand
-until O52 is wired.
+once awake as the simulation has them (`apps::poseShown`). In FTB1 who has been awake means who has had their second update
+(`sim::noteAwake`): the team commands (`Waking::teams`) run one a frame from the first, whose tick is kept, and someone counts as
+updated again as many frames after it as `Rules::skipsFrom` (1000, 1600, 2000) their distance reaches, from the player, where the
+game's is from the camera. CHILE_VILLAGE from its start in `socom_play` has exactly the five above crouch and the others stand.
+Not done: the skips between later updates, which make far AIs act less often.
 
 Standing still is not the same action in both games. FTB1's guards standing still, awake or asleep, play 66, GUARD's clip of action
 43b9fe3c, where its civilians play 306, of 64b918b6 (CHILE_VILLAGE, every 100 ms for 20 s, one run). In FTB2 the one guard seen

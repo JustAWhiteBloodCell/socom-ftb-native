@@ -29,6 +29,7 @@ template <typename Archive, typename S>
 void fields(Archive &archive, S &state) {
 	auto &p = state.player;
 	archive(state.tick);
+	archive(state.firstComm);
 	for (auto &value : p.position) {
 		archive(value);
 	}

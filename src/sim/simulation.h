@@ -417,6 +417,7 @@ inline constexpr std::size_t kMostFired = 64;
 
 struct State {
 	std::uint64_t tick = 0;
+	std::uint64_t firstComm = 0;  // the tick the first team command ran in, every AI's first update; 0: none yet
 	Assist assist = Assist::Game;
 	Player player;
 	std::vector<Person> people;
@@ -474,8 +475,9 @@ struct State {
 
 // Goes on by one step.
 void step(const Ground &ground, const Rules &rules, State &state, const Input &input);
-// Notes who is awake now as having been, after everything of a step that wakes people.
-void noteAwake(State &state);
+// Notes who is awake now as having been, after everything of a step that wakes people. Where the game's AIs skip frames by
+// distance (Rules::skipsFrom), not before their second update.
+void noteAwake(const Rules &rules, State &state);
 
 // The part of it that goes somewhere: without what the stick looks around with.
 [[nodiscard]] Input going(const Player &player, Input input);

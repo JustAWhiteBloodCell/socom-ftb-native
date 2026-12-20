@@ -343,6 +343,9 @@ struct Rules {
 	// Whether who is asleep and has never woken crouches where they stand. Ours until the game's reason is known (open-items O52):
 	// Fireteam Bravo 2's all did, most of Fireteam Bravo 1's stood.
 	bool asleepCrouch;
+	// Distances from the camera each of which an AI reaches skips one more frame between its updates, so its second update comes
+	// that many frames late: Fireteam Bravo 1's (animsets.md, Kinds of character). None: everyone is updated every frame.
+	std::vector<float> skipsFrom;
 	// What kinds of the other people play otherwise standing still.
 	std::vector<rules::StillOf> stills;
 	// How many times its record's magazines each of the player's two weapons begins with, the loaded one among them: Fireteam
@@ -362,7 +365,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, kLoadout, kWall, {}, kFrictionless};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

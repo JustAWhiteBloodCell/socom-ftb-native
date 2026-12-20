@@ -65,8 +65,10 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.loadout = 2;             // the SEALs begin with twice their weapons' magazines (missions-ftb1.md, Magazines)
 	rules.wall = 6.2f;             // the player stops 6.2 from a wall (gameplay-collision.md, Along a wall)
 	rules.load = sim::rules::Load{50, 150, 0.2f, 50, 20};  // gameplay-player.md, Top speed
-	// Most of who is asleep stands (open-items O52).
-	rules.asleepCrouch = false;
+	// Everyone starts crouched and stands at their second update, unless their team was made dormant before it (animsets.md,
+	// Kinds of character).
+	rules.asleepCrouch = true;
+	rules.skipsFrom = {1000, 1600, 2000};
 	// Its guards standing still play 66, of action 43b9fe3c; its civilians 306 as Fireteam Bravo 2's (open-items O52).
 	rules.stills = {{formats::nameHash("GUARD"), 0x43b9fe3c}};
 	// docs/re/gameplay-camera.md, "Fireteam Bravo 1": the eye still is 13.12 behind prone, 18.17 crouched, 18.35 standing, at

@@ -1087,11 +1087,29 @@ void testNoteAwake() {
 	state.people.resize(3);
 	state.people[1].asleep = false;
 	state.people[2].woke = true;
-	noteAwake(state);
+	const Rules rules = rules::all();
+	noteAwake(rules, state);
 	check(!state.people[0].woke && state.people[1].woke && state.people[2].woke, "who is awake has been, and who has been stays so");
 	state.people[1].asleep = true;
-	noteAwake(state);
+	noteAwake(rules, state);
 	check(state.people[1].woke, "asleep again, they have been awake");
+
+	// Fireteam Bravo 1's: from their second update, which comes as many frames after the first team command as they skip.
+	Rules skipping = rules;
+	skipping.skipsFrom = {1000, 1600, 2000};
+	const auto wokeBy = [&](float away, std::uint64_t tick, std::uint64_t first) {
+		State one;
+		one.people.resize(1);
+		one.people[0].asleep = false;
+		one.people[0].position = {away, 0, 0};
+		one.tick = tick;
+		one.firstComm = first;
+		noteAwake(skipping, one);
+		return one.people[0].woke;
+	};
+	check(!wokeBy(0, 5, 0), "not before any team command");
+	check(wokeBy(500, 10, 10) && wokeBy(1200, 11, 10) && !wokeBy(1200, 10, 10), "near at once, beyond 1000 a frame later");
+	check(!wokeBy(2500, 12, 10) && wokeBy(2500, 13, 10), "beyond 2000 three frames later");
 }
 
 void testSave() {
@@ -1137,7 +1155,7 @@ void testSave() {
 
 	// Every field is saved: changing one changes the bytes, and it comes back changed.
 	const std::vector<std::function<void(State &)>> changes{
-		[](State &s) { ++s.tick; }, [](State &s) { ++s.player.position[0]; }, [](State &s) { ++s.player.position[1]; }, [](State &s) { ++s.player.position[2]; },
+		[](State &s) { ++s.tick; }, [](State &s) { ++s.firstComm; }, [](State &s) { ++s.player.position[0]; }, [](State &s) { ++s.player.position[1]; }, [](State &s) { ++s.player.position[2]; },
 		[](State &s) { ++s.player.velocity[0]; }, [](State &s) { ++s.player.velocity[1]; }, [](State &s) { ++s.player.fall; }, [](State &s) { ++s.player.home[0]; }, [](State &s) { ++s.player.home[1]; }, [](State &s) { ++s.player.home[2]; }, [](State &s) { ++s.player.homeYaw; }, [](State &s) { ++s.player.yaw; },
 		[](State &s) { ++s.player.pitch; }, [](State &s) { s.player.stance = Stance::Standing; }, [](State &s) { s.player.next = Stance::Standing; },
 		[](State &s) { ++s.player.change; }, [](State &s) { s.player.grounded = false; }, [](State &s) { ++s.player.slide; }, [](State &s) { ++s.player.tilt[0]; }, [](State &s) { ++s.player.tilt[1]; }, [](State &s) { ++s.player.tilt[2]; },

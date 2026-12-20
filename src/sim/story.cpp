@@ -911,6 +911,7 @@ private:
 			return false;
 		}
 		if (rules_->waking.teams) {
+			state_->firstComm = state_->firstComm == 0 ? state_->tick : state_->firstComm;
 			for (Person &person : state_->people) {
 				if ((person.side >> team & 1) != 0) {
 					person.asleep = operation == kDormant;
