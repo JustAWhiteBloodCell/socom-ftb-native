@@ -49,6 +49,7 @@ int main() {
 	check(olderRules && rules && olderRules->wall == 6.2f && rules->wall == 6.3f, "the player stops 6.2 from a wall in the first game, 6.3 in the second");
 	check(olderRules && rules && olderRules->asleepCrouch && rules->asleepCrouch, "who has not been awake crouches in both games");
 	check(olderRules && rules && olderRules->skipsFrom == std::vector<float>{1000, 1600, 2000} && rules->skipsFrom.empty(), "the first game's AIs skip frames by distance");
+	check(olderRules && rules && olderRules->frictionless == 0 && rules->frictionless == sim::rules::kFrictionless, "the player's slide has friction on every face in the first game, below 0.695 none in the second");
 	check(olderRules && rules && olderRules->stills == std::vector<sim::rules::StillOf>{{formats::nameHash("GUARD"), 0x43b9fe3c}} && rules->stills.empty(),
 		  "a guard of the first game stands still by its own action; others, and all of the second, by the named clips'");
 	check(olderRules && olderRules->theirArmour == sim::rules::Armour{1, 0.5f, 1, 0.25f} && olderRules->playerArmour == sim::rules::Armour{1, 1, 0.65f, 0.25f},
