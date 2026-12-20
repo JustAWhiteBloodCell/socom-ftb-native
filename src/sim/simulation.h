@@ -457,6 +457,9 @@ struct State {
 // meant to be `way`. Its part up the face is cut, the more the faster `slide`, the speed down the face, which grows to
 // rules::kSlide. Off such faces the caller sets slide to 0 (gameplay-collision.md).
 [[nodiscard]] std::array<float, 2> slideDown(float &slide, const Vector &normal, const std::array<float, 2> &way);
+// Where a body at feet that moves by way along x and z ends: out of the walls to `wall` from them, along them with what they leave
+// of the step if that is over 0.1, and shorter where another wall is ahead along them (gameplay-collision.md, "Along a wall").
+[[nodiscard]] Vector slideAlong(const Ground &ground, const Vector &feet, const std::array<float, 2> &way, float wall);
 
 // A player who stands at a place, or on what is below it.
 [[nodiscard]] State start(const Ground &ground, const Vector &position, float yaw, Stance stance = Stance::Standing);

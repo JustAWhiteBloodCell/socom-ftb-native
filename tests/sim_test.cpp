@@ -753,6 +753,20 @@ void testGround() {
 		check(near(whole) > 100 && near(whole - 0.1f) > 50 && lengths.back() == 0, "along a bending wall, then shorter by the skin: " + std::to_string(near(whole)) + " and " + std::to_string(near(whole - 0.1f)));
 		check(close(fromBend, 6.3f, 0.01f) && close(50 - p[0], 6.3f, 0.05f) && p[2] < at, "stops at the bend: " + std::to_string(fromBend) + ", " + std::to_string(50 - p[0]));
 	}
+	// Anyone's walk by slideAlong, at their own distance from walls: here 2, the game's teammate's (gameplay-ai.md).
+	{
+		const Ground ground(ledge(50, 14));
+		Vector body{40, 0, 0};
+		for (int i = 0; i < 30; ++i) {
+			body = slideAlong(ground, body, {1, 0}, 2);
+		}
+		check(close(body[0], 48, 0.01f) && body[2] == 0, "slideAlong stops at its distance");
+		const Vector before = body;
+		body = slideAlong(ground, body, {1, 0.05f}, 2);
+		check(body == before, "and goes no way along a wall that leaves under 0.1");
+		body = slideAlong(ground, body, {1, 0.5f}, 2);
+		check(close(body[0], 48, 0.01f) && close(body[2], 0.5f, 0.01f), "and along it with the rest: " + std::to_string(body[2]));
+	}
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};
 	room.push_back({{{-kBig, 0, 30}, {-kBig, 40, 30}, {kBig, 40, 30}, {kBig, 0, 30}}, kPlain});

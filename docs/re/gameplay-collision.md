@@ -83,7 +83,7 @@ of a frame's step is not gone if it is shorter than 0.1**: met nearly head on, t
 | FTB1 the same: held ahead from `qa-ftb1-o39-free.ppst` in CHILE_VILLAGE, the player meets a face of ny 0.42 about 5.5 degrees off head on at (2221.9, -35.8, 2487.5) at 6 s and stays within 0.1 for 4 s; met at about 26 degrees it goes along it and up over the rocks to (2220.7, -25.8, 2442.3) | confirmed, `tools/harness/watch_ftb1_rock_face.py` for the first; the second one-off |
 | FTB1 at walls built 25 ahead in CHILE_VILLAGE, frames of 16.7 ms: at full stick the player stopped at 4 and 5 degrees and went along from 6 (along the wall 0.094 and 0.112 a frame); at half (24.2 a second) it stopped at 10 and went along from 15 (0.070 and 0.104). Every frame it moved along a wall it moved 0.1026 or more | confirmed, `tools/harness/watch_ftb1_rock_face.py` (5 and 6 full, 10 and 15 half) |
 | FTB1's player stops **6.20** from an upright wall, not FTB2's 6.3: at all 13 built walls, and 6.2 from a face of the level at x 2125.8 in CHILE_VILLAGE. The engine has it by game (`Rules::wall`) | confirmed, the same watch |
-| Whether the same limit holds for the teammate and other people is not known; the engine gives it to the player only | open |
+| Whether the same limit holds for the teammate and other people is not known; the engine gives it to the player only. `sim::slideAlong` is that walk for anyone, at their own distance from walls, for the teammate's `go()` to use ([gameplay-ai.md](gameplay-ai.md), *On edges, steps and walls*: the teammate keeps about 2.0) | open |
 
 **Looking ahead along a wall.** The game moves a body by a swept sphere of radius 6.1 (FTB1) with a skin of 0.1, which is
 why it rests 6.2 from a wall. What a wall leaves of a step is moved along it in a second pass, and that pass looks ahead along
@@ -102,6 +102,14 @@ pass: a leftover of 0.1 or less is not moved.
 
 At 0.3 of the stick (8.2 a second) the game's player stops 3 to 4 short of where the engine's does at walls turned 30 and 45,
 before and after this change; why is not known.
+
+**The teammate at walls.** It is not held by walls as the player is ([gameplay-ai.md](gameplay-ai.md), *On edges, steps and
+walls*, has how it follows):
+
+| Finding | Confidence |
+|---|---|
+| A wall 300 wide and 40 high built 12 ahead, turned 0, 5, 10, 20 and 45 degrees, the player put 10 beyond it walking on, the teammate 14 before it: it comes to 2.33, 1.98, 2.31, 3.14 and 1.98 of it, never nearer than 1.98, against the player's 6.3. At 45 degrees it goes along the wall 1.98 to 2.01 from it for 18.6, at about 8 a second. At 0 to 20 degrees it does not hold to the wall as the player does: it stops, turns and goes to and fro along it (a new way from its planner, likely), 15 to 30 along it in 5 s. So its body keeps about 2.0 from a wall, the player's resolver at a radius near 1.9 with the skin of 0.1 (`likely`; the reader is asked for the radius it passes) | confirmed, `tools/harness/watch_gameplay_mate_walls.py`, two runs alike |
+| The first disc: walls built 12 ahead in CHILE_VILLAGE the same way, it came to 3.82 of one head on and 1.62 of one turned 10 degrees; at 45 degrees it walked through the wall, which reaches past the node's own box (the player's walls there were built near it) | two runs alike, `tools/harness/watch_ftb1_mate_walls.py`; through the wall not looked into |
 
 ## Materials walked through
 

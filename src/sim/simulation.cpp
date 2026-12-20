@@ -115,7 +115,6 @@ float wading(const Rules &r, const Ground &ground, const Vector &feet) {
 
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
 
-// Moves along x and z by a short way, not into walls.
 // A wall ahead along the slide shortens it by the skin, and by more close to that wall (gameplay-collision.md, "Along a wall").
 void reachAlong(const Ground &ground, Vector &position, const Vector &before, float wall) {
 	const Flat slid{position[0] - before[0], position[2] - before[2]};
@@ -134,36 +133,40 @@ void reachAlong(const Ground &ground, Vector &position, const Vector &before, fl
 	position[2] = before[2] + way[1] * taken;
 }
 
-void moveAside(const Ground &ground, Player &player, const Flat &way, float wall) {
-	const Vector before = player.position;
-	player.position[0] += way[0];
-	player.position[2] += way[1];
+}  // namespace
+
+Vector slideAlong(const Ground &ground, const Vector &feet, const Flat &way, float wall) {
+	Vector at = feet;
+	at[0] += way[0];
+	at[2] += way[1];
 	constexpr int kTries = 4;
 	bool met = false;
 	for (int i = 0; i < kTries; ++i) {
-		const auto move = ground.clear(player.position, wall);
+		const auto move = ground.clear(at, wall);
 		if (move == Flat{}) {
 			break;
 		}
 		met = true;
-		player.position[0] += move[0];
-		player.position[2] += move[1];
+		at[0] += move[0];
+		at[2] += move[1];
 	}
-	// Nearly head on, the wall leaves too little and the player stops (gameplay-collision.md, "Along a wall").
-	if (met && length(Flat{player.position[0] - before[0], player.position[2] - before[2]}) < rules::kLeastAlong) {
-		player.position = before;
-		return;
+	// Nearly head on, the wall leaves too little and the body stops (gameplay-collision.md, "Along a wall").
+	if (met && length(Flat{at[0] - feet[0], at[2] - feet[2]}) < rules::kLeastAlong) {
+		return feet;
 	}
 	if (met) {
-		reachAlong(ground, player.position, before, wall);
+		reachAlong(ground, at, feet, wall);
 	}
 	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
-	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
+	const Flat moved{at[0] - feet[0], at[2] - feet[2]};
 	constexpr float kIn = 0.1f;
-	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(player.position, wall)) > kIn) && length(ground.clear(before, wall)) <= kIn) {
-		player.position = before;
+	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(at, wall)) > kIn) && length(ground.clear(feet, wall)) <= kIn) {
+		return feet;
 	}
+	return at;
 }
+
+namespace {
 
 // On the ground: along x and z, then up or down to what is there.
 // A step is rolled up: the sphere rests on its edge, its feet in the air beside it, as the game has it. But only an edge lower than
@@ -171,7 +174,7 @@ void moveAside(const Ground &ground, Player &player, const Flat &way, float wall
 void walk(const Ground &ground, Player &player, const Flat &way, float wall) {
 	const float before = player.position[1];
 	const Vector from = player.position;
-	moveAside(ground, player, way, wall);
+	player.position = slideAlong(ground, player.position, way, wall);
 	const auto support = ground.support(player.position[0], player.position[2], before + rules::kClimb);
 	if (support && support->feet + rules::kBody * (1 - support->normal[1]) >= before + rules::kBody) {
 		player.position = from;
@@ -201,7 +204,7 @@ Flat slideDown(float &slide, const Vector &n, const Flat &way) {
 namespace {
 
 void fallDown(const Ground &ground, Player &player, const Flat &way, float wall) {
-	moveAside(ground, player, way, wall);
+	player.position = slideAlong(ground, player.position, way, wall);
 	player.slide = 0;
 	const float from = player.position[1];
 	// Over nothing it would go on for ever.
