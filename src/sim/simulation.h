@@ -173,6 +173,10 @@ struct Mind {
 	float aside = 0;     // the side they go along a wall met head on, -1 or 1, until nothing pushes them; or 0
 	std::array<float, 2> walked{};  // x, z of the last walked grid cell they stood on
 	bool hasWalked = false;
+	float stuck = 0;            // how long a wall has held them on their way; less than 0, how long nothing has
+	float sidestep = 0;         // left of a step aside out of where a wall held them
+	std::int8_t sideways = -1;  // the last of 8 ways they stepped aside, or -1
+	std::uint8_t tries = 0;     // steps aside and fresh ways since nothing held them
 };
 
 // Bits of whose side someone is on. Those that stand for neither have both.

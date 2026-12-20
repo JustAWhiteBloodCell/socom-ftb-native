@@ -1133,6 +1133,53 @@ void addBox(std::vector<formats::CollisionPolygon> &faces, float x0, float z0, f
 	}
 }
 
+// Held at a wall its way leads through, the teammate looks for a fresh way about once a second and steps aside where the way turns
+// back, and gives up after 15; free for 2 s it forgets them (gameplay-ai.md, "Finding the way").
+void testUnstick() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	addBox(faces, -1500, 9, 1500, 11);
+	const Ground wall(faces);
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	Person mate = someone(0, -20, 0, kMate);
+	mate.name = kName;
+	State state = start(wall, {-150, 1, 60}, 0);
+	state.people = {mate};
+	arm(kScatter, arsenal, state);
+	float forward = 10;
+	const auto run = [&](float seconds) {
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			state.player.velocity = {forward, 0};
+			state.player.position[0] += forward / 60;
+			think(wall, all, arsenal, state, {}, kName);
+		}
+	};
+	run(8);
+	const auto tries = state.people[0].mind.tries;
+	check(tries >= 4 && tries <= 9, "held at a wide wall, a fresh way about once a second: " + std::to_string(tries) + " in 8 s");
+	run(20);
+	check(state.people[0].mind.tries == rules::kMostTries, "and gives up after 15: " + std::to_string(state.people[0].mind.tries));
+	state.player.position = {state.people[0].position[0] - 60, 1, -60};
+	run(6);
+	check(state.people[0].mind.tries == 0, "free, it forgets them: " + std::to_string(state.people[0].mind.tries));
+
+	// A fresh way that turns back while held is a step aside of 5 instead, in one of 8 ways.
+	State back = state;
+	Mind &mind = back.people[0].mind;
+	back.people[0].position = {0, 0, 2.5f};
+	mind.going = true;
+	mind.goal = {0, 40};
+	mind.stuck = 0.5f;
+	mind.plan = 0;
+	mind.tries = 0;
+	back.player.position = {0, 1, -60};
+	think(wall, all, arsenal, back, {}, kName);
+	const float out = std::hypot(mind.goal[0] - back.people[0].position[0], mind.goal[1] - back.people[0].position[2]);
+	check(mind.sidestep > 0 && mind.sideways >= 0 && mind.tries == 1 && out > 3 && out <= rules::kSidestepTo + 0.01f, "a way back while held is a step aside: " + std::to_string(out) + " away");
+}
+
 // Behind a face that looks the way they go, as from inside something whose faces look out: the push of the face once they are
 // past it is along their way, not a wall across it, and they go on out (MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806,
 // fuzz seeds 1 to 3). The game does not push from behind a face (re/gameplay-collision.md).
@@ -1845,6 +1892,7 @@ int main() {
 	testWalkBack();
 	testSlopes();
 	testPost();
+	testUnstick();
 	testBlows();
 	testMate();
 	testFriends();

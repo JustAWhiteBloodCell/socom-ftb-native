@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <functional>
 
 #include "sim/ai_way.h"
@@ -344,12 +345,32 @@ constexpr float kProbe = 0.5f;      // ours: the spacing of that look
 constexpr float kBareEdge = 11.5f;  // floor with a bare edge gone onto (gameplay-ai.md, "On edges, steps and walls")
 
 // Goes to a place, over the grid.
-void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed) {
+// A step aside, as the teammate takes out of where a wall holds it: toward a point 5 away in one of 8 ways, drawn, never the last.
+void stepAside(State &state, Person &person) {
+	Mind &mind = person.mind;
+	auto way = static_cast<std::int8_t>(std::min(static_cast<int>(chance(state.random) * 8), 7));
+	if (way == mind.sideways) {
+		way = static_cast<std::int8_t>((way + 1) % 8);
+	}
+	const float angle = static_cast<float>(way) * std::numbers::pi_v<float> / 4;
+	mind.sideways = way;
+	mind.sidestep = rules::kSidestep;
+	mind.goal = {person.position[0] + rules::kSidestepTo * std::sin(angle), person.position[2] + rules::kSidestepTo * std::cos(angle)};
+	mind.going = true;
+}
+
+// Goes to a place, over the grid. unsticks: as the teammate, steps aside and looks for a fresh way where a wall holds them.
+void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, State &state, std::size_t who, const Vector &aim, float speed,
+		bool unsticks = false) {
 	Person &person = state.people[who];
 	Mind &mind = person.mind;
 	mind.speed = speed;
 	mind.plan = std::max(mind.plan - rules::kStep, 0.0f);
 	const auto left = [&] { return std::hypot(mind.goal[0] - person.position[0], mind.goal[1] - person.position[2]); };
+	if (mind.sidestep > 0) {
+		mind.sidestep = std::max(mind.sidestep - rules::kStep, 0.0f);
+		mind.plan = mind.sidestep > 0 ? std::max(mind.plan, rules::kStep) : 0;
+	}
 	// No way starts on an unwalked cell: walk straight back to the last walked one first
 	// (gameplay-ai.md, "On edges, steps and walls").
 	const auto onWalked = walkedAt(grid, person.position);
@@ -359,13 +380,22 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 	}
 	if (mind.plan <= 0 || (mind.going && left() < rules::kThere)) {
 		mind.plan = rules::kPlans;
+		mind.sidestep = 0;
 		if (onWalked == false && mind.hasWalked) {
 			mind.going = true;
 			mind.goal = mind.walked;
 		} else {
 			const auto way = wayTo(grid, ground, person.position, aim);
-			mind.going = way.has_value();
-			mind.goal = way.value_or(std::array<float, 2>{});
+			// A fresh way back the way they came, while a wall holds them, is the game's turn about: a step aside first.
+			const bool back = way && mind.going && mind.stuck > 0 &&
+							  ((*way)[0] - person.position[0]) * (mind.goal[0] - person.position[0]) + ((*way)[1] - person.position[2]) * (mind.goal[1] - person.position[2]) < 0;
+			if (unsticks && back && mind.tries < rules::kMostTries) {
+				++mind.tries;
+				stepAside(state, person);
+			} else {
+				mind.going = way.has_value();
+				mind.goal = way.value_or(std::array<float, 2>{});
+			}
 		}
 	}
 	if (!mind.going || left() < 1e-3f || mind.opens != 0) {
@@ -436,7 +466,21 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		const auto top = ground.stand(x, z, person.position[1] + kBareEdge);
 		return top && top->face && top->feet > person.position[1] + kRise && bare(top->feet, x, z);
 	};
-	if (pushed > rules::kBeside / 2 && !outOf && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed}) && !overhead()) {
+	const bool pressed = pushed > rules::kBeside / 2 && !outOf && !isStep(ground, to, {-push[0] / pushed, -push[1] / pushed}) && !overhead();
+	if (unsticks && pressed) {
+		mind.stuck = std::max(mind.stuck, 0.0f) + rules::kStep;
+		if (mind.sidestep <= 0 && mind.stuck >= rules::kStuckPlans && mind.tries < rules::kMostTries) {
+			++mind.tries;
+			mind.stuck = rules::kStep;
+			mind.plan = 0;
+		}
+	} else if (unsticks && mind.sidestep <= 0) {
+		mind.stuck = std::min(mind.stuck, 0.0f) - rules::kStep;
+		if (mind.stuck < -rules::kStuckForgets) {
+			mind.tries = 0;
+		}
+	}
+	if (pressed) {
 		// They go on along the wall with the part of the step that is along it, as the game's teammate goes round the end of a slab
 		// its way leads through, and step out of it to a push of 4, by no more than a step at a time, as the game's teammate steps out
 		// of the foot of a steep rise it stands in (re/gameplay-ai.md, "On edges, steps and walls"). Met nearly head on, as a post the
@@ -475,6 +519,12 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		const auto under = ground.stand(slid[0], slid[2], person.position[1] + rules::kClimb);
 		if (std::hypot(along[0], along[1]) < far / 4 || !under || std::abs(person.position[1] - under->feet) > rules::kClimb ||
 			std::hypot(still[0], still[1]) > std::max(before, rules::kBeside / 2 + far / 4)) {
+			// A step aside the wall stops at once is drawn anew.
+			if (unsticks && mind.sidestep > 0 && mind.tries < rules::kMostTries) {
+				++mind.tries;
+				stepAside(state, person);
+				return;
+			}
 			mind.going = false;
 			return;
 		}
@@ -737,7 +787,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		if (std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentThere) {
 			mind.sent = mind.going = false;
 		} else {
-			go(ground, grid, doors, state, who, to, rules::kSentRuns);
+			go(ground, grid, doors, state, who, to, rules::kSentRuns, true);
 			// Nobody can get there, when the way has just been looked for; or no nearer, where the last cell of it ends.
 			const bool end = std::hypot(to[0] - mate.position[0], to[2] - mate.position[2]) < rules::kSentNear && std::hypot(mind.goal[0] - mate.position[0], mind.goal[1] - mate.position[2]) < rules::kThere;
 			mind.sent = !end && (mind.going || mind.plan < rules::kPlans);
@@ -763,11 +813,11 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 			mind.placed = mind.going = false;
 		} else {
 			const float fast = left <= rules::kMateWalks ? std::clamp(rules::kMateFaster * speed, rules::kSpeeds[0].forward / 4, rules::kMateRuns) : rules::kMateRuns;
-			go(ground, grid, doors, state, who, {mind.place[0], player.position[1], mind.place[1]}, fast);
+			go(ground, grid, doors, state, who, {mind.place[0], player.position[1], mind.place[1]}, fast, true);
 			// Where nobody can get to, as behind a wall: to the player then, when the way has just been looked for.
 			if (!mind.going && mind.plan >= rules::kPlans && away > rules::kMateFollows) {
 				mind.plan = 0;
-				go(ground, grid, doors, state, who, player.position, away > rules::kMateWalks ? rules::kMateRuns : std::max(fast, rules::kMateRuns / 2));
+				go(ground, grid, doors, state, who, player.position, away > rules::kMateWalks ? rules::kMateRuns : std::max(fast, rules::kMateRuns / 2), true);
 			} else if (!mind.going && away <= rules::kMateFollows) {
 				mind.placed = false;
 			}

@@ -160,6 +160,10 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.walked[0]);
 		archive(person.mind.walked[1]);
 		archive(person.mind.hasWalked);
+		archive(person.mind.stuck);
+		archive(person.mind.sidestep);
+		archive(person.mind.sideways);
+		archive(person.mind.tries);
 		archive(person.mind.turning);
 		archive(person.mind.alarmed);
 		archive(person.mind.fell);
