@@ -63,7 +63,8 @@ public:
 	[[nodiscard]] std::optional<float> water(float x, float z, float lowest) const;
 
 	// How far to move a body along x and z so that it is clear of walls. Two of them may take several calls.
-	[[nodiscard]] std::array<float, 2> clear(const Vector &feet, float radius = rules::kWall) const;
+	// A face the body was behind at from does not push it: it went through from the back (gameplay-collision.md, "From behind").
+	[[nodiscard]] std::array<float, 2> clear(const Vector &feet, float radius = rules::kWall, const std::optional<Vector> &from = std::nullopt) const;
 
 	// How far the body goes from feet along way, level and of length 1, up to length, until a wall comes within radius of it, and
 	// how squarely that wall meets the way. Walls already within reach of at are left out: they are what it slides along.

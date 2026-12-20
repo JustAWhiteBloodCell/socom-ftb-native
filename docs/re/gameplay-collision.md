@@ -128,6 +128,17 @@ second on every such face, the friction that the player has only from 0.695 up, 
 | Fireteam Bravo 2: faces of ny 0.80 to 0.44 built 25 ahead, someone put on each 40 up, first the player, then the teammate with the player at the face's foot. At 0.80 both stand. At 0.70, 0.60, 0.50 and 0.44 the teammate's slide gains 35, 75, 107 and 123 a second each second, against 36, 75, 110 and 128 by 235 (sin − 0.8 ny); the player's 175, 208 and 224 at 0.60 to 0.44, without friction (188, 204, 211). From 0.60 on both are at the foot within 1.5 s | confirmed, `tools/harness/watch_gameplay_mate_steep.py`, every frame, two runs alike |
 | Fireteam Bravo 1: faces built in memory hold nobody there (who is put on one drops to the level's ground below in a frame), so the level's own were used: the three largest within 150 of CHILE_VILLAGE's start that are 0.45 to 0.74 up and over 12 high (ny 0.65, 0.60 and 0.68). Put at the middle of each, the player and the teammate go the same way downhill, within 0.14 for 2/3 s, 6.9 to 9.9 of it | confirmed, `tools/harness/watch_ftb1_mate_steep.py`, two runs alike |
 
+## From behind
+
+A wall stops only who comes at it from its front, the side its normal points to. **Who is behind a face goes through it** and is
+not pushed out of its front once over. The engine leaves out a face the body was behind at the start of its step.
+
+| Finding | Confidence |
+|---|---|
+| Fireteam Bravo 1: in CHILE_VILLAGE an upright face of material 2 (normal −0.94, 0, −0.34, from y −13 to −80, one of a set whose normals point out) stands across a slope of ny 0.55 to 0.62. Put on the slope behind it, the player slides through it and on to flat ground 8.5 in front; the same set's face at x 2125.8 stops a player walking at it from the front 6.2 off (*Along a wall*). The reader, with the stick on flat ground at a face of the same kind: from the front it stops 6.22 off and goes along it, from the back it walks through | confirmed for Fireteam Bravo 1's player, `--at 2023.69 -23.82 2570.79` and `.harness/gp` one-offs, the reader's one run each way |
+| Standing 3 or 5 from that face on either side, the player is not pushed off it | confirmed for Fireteam Bravo 1, one run each |
+| Fireteam Bravo 2 the same; the teammate the same in both games | guess: not run |
+
 ## Materials walked through
 
 Whoever moves, player or teammate alike, walks through a polygon whose word 0C has bit 19 set, or whose material's

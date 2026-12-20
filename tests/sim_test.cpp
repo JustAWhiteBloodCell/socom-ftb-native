@@ -804,6 +804,12 @@ void testGround() {
 		check(body == before, "and goes no way along a wall that leaves under 0.1");
 		body = slideAlong(ground, body, {1, 0.5f}, 2);
 		check(close(body[0], 48, 0.01f) && close(body[2], 0.5f, 0.01f), "and along it with the rest: " + std::to_string(body[2]));
+		// From behind a wall the body goes through it, and on in front of it.
+		Vector back{51, 0, 0};
+		for (int i = 0; i < 6; ++i) {
+			back = slideAlong(ground, back, {-1, 0}, 2);
+		}
+		check(close(back[0], 45, 0.01f), "through a wall from behind, and not pushed by it: " + std::to_string(back[0]));
 	}
 	// The game's teammate at a wall, by probeWall: it stops at the last place whose probe did not reach the wall, from 4.9 to 4.9 and
 	// a step times the cosine of its way to the wall's normal from it, and goes on with the part of the step along the wall.

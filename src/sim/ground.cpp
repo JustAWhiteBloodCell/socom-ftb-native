@@ -303,7 +303,7 @@ std::optional<float> Ground::water(float x, float z, float lowest) const {
 	return best;
 }
 
-std::array<float, 2> Ground::clear(const Vector &feet, float radius) const {
+std::array<float, 2> Ground::clear(const Vector &feet, float radius, const std::optional<Vector> &from) const {
 	std::array<float, 2> move{};
 	float most = 1e-4f;  // Of the triangles, the one that asks for the farthest move.
 	near(feet[0] - radius, feet[2] - radius, feet[0] + radius, feet[2] + radius, [&](const Triangle &triangle) {
@@ -317,6 +317,9 @@ std::array<float, 2> Ground::clear(const Vector &feet, float radius) const {
 			Vector away = sub(center, point);
 			const float off = std::sqrt(dot(away, away));
 			if (off >= radius || dot(n, sub(center, triangle.corners[0])) <= 0) {
+				continue;
+			}
+			if (from && dot(n, sub(Vector{(*from)[0], (*from)[1] + height, (*from)[2]}, triangle.corners[0])) <= 0) {
 				continue;
 			}
 			const bool face = dot(away, n) > 0.999f * off;

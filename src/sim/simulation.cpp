@@ -166,7 +166,7 @@ Vector slideAlong(const Ground &ground, const Vector &feet, const Flat &way, flo
 	constexpr int kTries = 4;
 	bool met = false;
 	for (int i = 0; i < kTries; ++i) {
-		const auto move = ground.clear(at, wall);
+		const auto move = ground.clear(at, wall, feet);
 		if (move == Flat{}) {
 			break;
 		}
@@ -184,7 +184,7 @@ Vector slideAlong(const Ground &ground, const Vector &feet, const Flat &way, flo
 	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
 	const Flat moved{at[0] - feet[0], at[2] - feet[2]};
 	constexpr float kIn = 0.1f;
-	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(at, wall)) > kIn) && length(ground.clear(feet, wall)) <= kIn) {
+	if ((length(moved) > 2 * length(way) + 0.5f || length(ground.clear(at, wall, feet)) > kIn) && length(ground.clear(feet, wall)) <= kIn) {
 		return feet;
 	}
 	return at;
