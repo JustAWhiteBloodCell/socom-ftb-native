@@ -128,6 +128,20 @@ second on every such face, the friction that the player has only from 0.695 up, 
 | Fireteam Bravo 2: faces of ny 0.80 to 0.44 built 25 ahead, someone put on each 40 up, first the player, then the teammate with the player at the face's foot. At 0.80 both stand. At 0.70, 0.60, 0.50 and 0.44 the teammate's slide gains 35, 75, 107 and 123 a second each second, against 36, 75, 110 and 128 by 235 (sin − 0.8 ny); the player's 175, 208 and 224 at 0.60 to 0.44, without friction (188, 204, 211). From 0.60 on both are at the foot within 1.5 s | confirmed, `tools/harness/watch_gameplay_mate_steep.py`, every frame, two runs alike |
 | Fireteam Bravo 1: faces built in memory hold nobody there (who is put on one drops to the level's ground below in a frame), so the level's own were used: the three largest within 150 of CHILE_VILLAGE's start that are 0.45 to 0.74 up and over 12 high (ny 0.65, 0.60 and 0.68). Put at the middle of each, the player and the teammate go the same way downhill, within 0.14 for 2/3 s, 6.9 to 9.9 of it | confirmed, `tools/harness/watch_ftb1_mate_steep.py`, two runs alike |
 
+## The end of a slide
+
+Fireteam Bravo 1 sets the feet's height twice a frame: on the plane of the face under them, then again from one of two looks at
+the ground, the plane under the feet (A) or a sphere of radius 6 (B). **B is taken when it is more than 0.1 above A and less than 4
+above the last frame's feet.** A slide ends the first frame the chosen normal is more than 0.766 up: at under 100 a second the
+player stands, after moving one more frame. Above 100 it goes into another state, not yet seen.
+
+| Finding | Confidence |
+|---|---|
+| The choice of A or B, the 0.1 and the 4 (2 in one state not yet named), and the end of a slide at 0.766 and 100 a second | likely, the reader from the code, with one harness run each of the cases below |
+| On CHILE_VILLAGE's 0.68 face B is empty until the feet are 5.92 across the ground from the edge the face shares with a 0.814 face, at frame 27; then it gives the sphere's rest on the 0.68 face, 6/ny − 6 = 2.82 over it, and the feet slide on at that height onto the 0.814 face and stop 3.5 into it | confirmed for this case, `ps1.json`'s rows and the reader's trace of frames 26 and 27 |
+| On the 0.648 face B already answers at frame 44 with an edge between a 0.751 and a 0.929 face, 4.2 off across the ground, normal straight up and 4.28 over the edge (√(6² − 4.2²)); A wins until the feet cross onto the 0.751 face at frame 46, B then, and the player stands | confirmed for frames 44 to 47, the reader's trace |
+| Why B answers only near some edges, why it left out the 0.648 face it touched, and why its height over an edge is not that of a sphere resting on it with its middle 6 over the feet | unknown |
+
 ## From behind
 
 A wall stops only who comes at it from its front, the side its normal points to. **Who is behind a face goes through it** and is
