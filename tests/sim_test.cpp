@@ -1102,6 +1102,20 @@ void testPeople() {
 	const Ground empty(std::vector<CollisionPolygon>{});
 	const auto afloat = standingPlace(mission.groups[0], {0, 0}, regions, empty);
 	check(afloat && close((*afloat)[1], 10), "over nothing");
+	// A cell right by a wall is no place to stand.
+	std::vector<CollisionPolygon> walled{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+	const float wx = (*afloat)[0] + 1, wz = (*afloat)[2];
+	const std::array<Vector, 4> top{{{wx, 30, wz - 20}, {wx, 30, wz + 20}, {wx + 20, 30, wz + 20}, {wx + 20, 30, wz - 20}}};
+	walled.push_back({{top[0], top[1], top[2], top[3]}, 12});
+	for (std::size_t i = 0; i < 4; ++i) {
+		const Vector &a = top[i], &b = top[(i + 1) % 4];
+		walled.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+		walled.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+	}
+	check(!standingPlace(mission.groups[0], {0, 0}, regions, Ground(walled)), "not right by a wall");
+	walled.resize(1);
+	const auto onFloor = standingPlace(mission.groups[0], {0, 0}, regions, Ground(walled));
+	check(onFloor && close((*onFloor)[1], 0), "but on the floor without it");
 	regions.regions.back().map = 7;
 	check(people(1).empty(), "a map that is not there");
 	// A great many.

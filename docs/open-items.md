@@ -188,8 +188,3 @@
   a route passes the stall test's gates and starts the same unstick task (sidestep, then a fresh way) when the stall is forced
   (FTB2 task 15, FTB1 task 16). Neither a natural stall nor the sidestep's motion was seen. Those ten cases drive guards; the
   teammate gets past each in testMateGetsPast, so they are to be rebuilt for walk(), not dropped.
-- **O69** FTB2 guards placed where the game has nobody, 12 of the 23 FTB2 fuzz anomalies (seeds 1-4, every seed). RIVERBED's
-  person 30 is placed at 4249.12 79.31 2555.24, inside a sloped wall (faces of ny 0.26 at 92.8 and 50.6 under it). The game's list
-  (0x08D58910, mis-riverbed.ppst) has nobody within 85; a placement-like record holds 4249.12 100.43 2545.24, 21 higher and 10 off
-  in z. BORDER_TOWN_SP's person 31 is at 115.0 74.3 -505.0, where the game's 41 stands at 135.0 83.9 -505.0 (mis-border.ppst). How
-  the game picks a guard's point is not known; each state is one mission start (gameplay-re, PPSSPP RAM). Under `people`.

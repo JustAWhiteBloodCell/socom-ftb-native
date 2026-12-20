@@ -314,7 +314,16 @@ std::optional<Vector> standingPlace(const Mission::Group &group, const std::arra
 	// than about 1 above it (docs/re/people.md). Without such a floor, as over water that carries boats or where the floor has no
 	// collision, they stay as high as the group is.
 	const auto support = ground.stand(x, z, group.height + kOver);
-	return Vector{x, support ? support->feet : group.height, z};
+	if (!support) {
+		return Vector{x, group.height, z};
+	}
+	// Nor on an edge, nor in a wall: of the game's 143 people at cells none stood so, and the engine put RIVERBED's thirtieth 6.5
+	// into a sloped wall 21 under its group (ours; docs/re/people.md).
+	const Vector feet{x, support->feet, z};
+	if (const auto push = ground.clear(feet); !support->face || std::hypot(push[0], push[1]) > rules::kBeside / 2) {
+		return std::nullopt;
+	}
+	return feet;
 }
 
 formats::Placing placingOf(const Mission::Named &one, const formats::Regions &regions) {
