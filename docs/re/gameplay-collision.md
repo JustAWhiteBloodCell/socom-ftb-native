@@ -153,7 +153,7 @@ not pushed out of its front once over. The engine leaves out a face the body was
 | Standing 3 or 5 from that face on either side, the player is not pushed off it | confirmed for Fireteam Bravo 1, one run each |
 | Fireteam Bravo 2 the same: in MOUNTAIN_SP's arena a wall 300 wide built 12 ahead of the player walking on stops it 6.3 off; the same wall with its corners in the other order, so that the player comes at its back, it walks through and on | confirmed, a one-off with `contact_arena.py`'s `face` and `Arena.walk`, one run each way |
 | Fireteam Bravo 2's teammate the same: with the player 10 beyond a built wall walking on, the teammate 14 before it stops 5.4 off its front, as at *The teammate at walls*; with the wall's corners in the other order it walks through and on, 72 past in 3 s. The engine's probe ahead (`probeWall`) meets a face only from its front | confirmed, a one-off after `watch_gameplay_mate_walls.py`, head on, one run each way |
-| Fireteam Bravo 1's teammate the same | guess: not run |
+| Fireteam Bravo 1's teammate the same: after `watch_ftb1_mate_walls.py`, head on, it first stops 5.0 off the built wall's front; with both triangles' corners in the other order it walks through and on, 118 past in 5 s | confirmed, a one-off, one run each way |
 
 ## Materials walked through
 
