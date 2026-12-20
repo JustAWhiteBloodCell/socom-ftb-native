@@ -41,7 +41,7 @@ tells which layout it has (`tools/re/check_actions.py` on all of them: confirmed
 | 24 | Name of a script, or 0: 410 of the 424 that are not 0 are in the directory's ZANM | likely |
 | 34 | Low half BEEF. Bits 16 to 19: the way of use, as FTB2's 3C; the doors' records have 0, as FTB2's, and those without a script A | likely, by the texts at 54 |
 | 3C, 40 | How near, along the ground and up (-1: as may be), as FTB2's 44 and 48 | likely |
-| 44, 48 | FFFFFFFF: anyone may use it, as FTB2's 4C | confirmed static that both are; likely the meaning |
+| 44, 48 | FFFFFFFF in all, so who uses it is not said here; the way says it (below) | confirmed static |
 | 50 | Flags as FTB2's 58: bit 27, starts hidden, is in none | likely |
 | 54 | The text that says what is done, itself, to the record's end, where FTB2 has a hash | confirmed static |
 | 18, 2C, 30 | Values that look like what was in memory when the file was written: addresses and pieces of text | guess |
@@ -60,6 +60,14 @@ which seven guards' starting scripts wait for before they set off. So those guar
 before. In the game that script is one that waits to be called, and it had not started 5 to 30 s after the mission's restart (state
 `o52-restart0`, its state word read every 5 s, one run, the player not moving); the engine keeps the record, as its script sets a
 variable another script looks at (`sim::meaningful`), and starts the script when it is used.
+
+FTB1's ways by the texts at 54, over the 439 records of the disc's 116-byte entries: 0, USE DOOR (96); 2, the player's (PLACE SATCHEL,
+TRIGGER ALARM, OBTAIN ..., 41); 3, what the teammate does on an order (SABOTAGE 252, DEFUSE BOMB 14, DISABLE GENERATOR, TRUCK, RADIO or
+EQUIPMENT 7); 4, PLANT BOMB (14); 10, photographs (15). That way 3 is the teammate's is confirmed for CHILE_VILLAGE's generator: in
+PPSSPP (one run) its hint says to order the teammate; held circle with the crosshair on it gave the order DISABLE GENERATOR, and its script
+27c5f287 started 70 s later (the teammate's walk), after which five more guards moved; the player's square did nothing. The rest of way 3
+is likely, by the hint ("explosives, or equipment like this generator") and the texts. The engine reads way 3 as FTB2's way 2 with only
+the teammate's side (`parseUsables`).
 
 ## The rule
 

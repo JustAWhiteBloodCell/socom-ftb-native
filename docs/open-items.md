@@ -165,9 +165,8 @@
   back, trying again: on these faces it slides as the player does (contact.md, state 5, likely), so how far it gets depends on
   steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide:
   `sim::slideDown` with `Person::slide` (movement), to be called from `go()` (ai). Not verified at the real places (the reader's WATER_RIG state did not have it follow).
-- **O61** Who disables CHILE_VILLAGE's generator in FTB1. Its ACTN record starts script 27c5f287, which sets 4e3791c4 and so sends seven
-  guards off ([re/actions.md](re/actions.md)). In PPSSPP (`ftb1-play`, the player put 15 west of it, one run) the game's hint says the
-  teammate does it, ordered by holding circle with the reticle on it; square from the player did nothing, and a hold of circle aimed at the
-  wall beside it gave a move order, after which 27c5f287 had not started in 90 s. Whether the order starts it was not seen, as the harness
-  could not aim (turning by the stick did not follow; writing the facing was not tried). The engine likely lets the player use it with
-  square, where the game wants the teammate ordered; not checked in `socom_play`.
+- **O61** The teammate's order at CHILE_VILLAGE's generator (FTB1) is not offered by the engine. In the game, held circle with the
+  crosshair on it orders the teammate, whose use starts script 27c5f287 and sends guards off ([re/actions.md](re/actions.md), FTB1's ways).
+  The engine reads the record as the teammate's, but its generator is part of the level's own polygons, with no node of its own, so the
+  crosshair is on no node and `sim::plantable` finds nothing (`socom_play --at 3115 15.5 1919 120`). Fix: `plantable` also takes such a
+  usable by its place, as `toPlant` does (missions, with the order in `ai`); how near the game wants the crosshair was not measured.

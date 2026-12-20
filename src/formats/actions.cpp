@@ -24,9 +24,12 @@ struct Layout {
 	std::size_t near, sides, flags;
 	std::optional<std::size_t> text;  // a hash of the text; FTB1 has the text itself
 	bool satchels;                    // whether bit 40000 of the way's word says a satchel is taken
+	// FTB1 says by the way, not by the sides, what only the teammate does on an order; it is read as FTB2's way 2 for the teammate.
+	std::optional<std::uint32_t> mateWay;
 };
-constexpr Layout kSecondDisc{100, 0x14, 0x24, 0x3C, 0, 0x44, 0x4C, 0x58, 0x5C, true};
-constexpr Layout kFirstDisc{116, 0x20, 0x24, 0x34, 16, 0x3C, 0x44, 0x50, std::nullopt, false};
+constexpr Layout kSecondDisc{100, 0x14, 0x24, 0x3C, 0, 0x44, 0x4C, 0x58, 0x5C, true, std::nullopt};
+constexpr Layout kFirstDisc{116, 0x20, 0x24, 0x34, 16, 0x3C, 0x44, 0x50, std::nullopt, false, 3};
+constexpr std::uint32_t kOrderedWay = 2, kTeammates = 0x200000;
 
 Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "actions: " + what}; }
 
@@ -96,16 +99,17 @@ std::expected<std::vector<Usable>, Error> parseUsables(std::span<const std::byte
 	const Layout &l = all->layout;
 	for (const std::size_t record : all->at) {
 		const std::uint32_t way = le32(entry, record + l.way);
+		const bool ordered = l.mateWay && ((way >> l.wayShift) & 15) == *l.mateWay;
 		const Usable one{le32(entry, record + 8),
 						 le32(entry, record + l.variable),
-						 (way >> l.wayShift) & 15,
+						 ordered ? kOrderedWay : (way >> l.wayShift) & 15,
 						 std::bit_cast<float>(le32(entry, record + l.near)),
 						 std::bit_cast<float>(le32(entry, record + l.near + 4)),
 						 le32(entry, record + l.script),
 						 l.satchels && (way & kSatchel) != 0,
 						 l.text ? le32(entry, record + *l.text) : 0,
 						 le32(entry, record + 0xC),
-						 le32(entry, record + l.sides)};
+						 ordered ? kTeammates : le32(entry, record + l.sides)};
 		if (one.node == 0 || one.variable == 0) {
 			continue;
 		}

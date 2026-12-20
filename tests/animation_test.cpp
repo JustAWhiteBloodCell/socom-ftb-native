@@ -8,6 +8,7 @@
 #include <string>
 
 #include "convert/motion.h"
+#include "formats/actions.h"
 #include "formats/animset.h"
 #include "formats/names.h"
 
@@ -789,8 +790,32 @@ void testSkeleton() {
 
 }  // namespace
 
+// FTB1's records of way 3 are what the teammate does on an order: FTB2's way 2, for the teammate only (actions.md).
+void testOrdered() {
+	Bytes entry(0x14 + 8 + 2 * 116);
+	put(entry, 0, 0x14);
+	put(entry, 4, 0x1C);
+	put(entry, 8, 0x1C);
+	for (std::uint32_t i = 0; i < 2; ++i) {
+		const std::size_t at = 0x1C + 116 * i;
+		put(entry, 0x14 + 4 * i, static_cast<std::uint32_t>(at));
+		put(entry, at + 8, 1 + i);
+		put(entry, at + 0x20, 7 + i);
+		put(entry, at + 0x24, 9);
+		put(entry, at + 0x34, (i == 0 ? 3u : 2u) << 16 | 0xBEEF);
+		putFloat(entry, at + 0x3C, 20);
+		putFloat(entry, at + 0x40, -1);
+		put(entry, at + 0x44, 0xFFFFFFFF);
+	}
+	const auto usables = formats::parseUsables(entry);
+	check(usables && usables->size() == 2, "both read");
+	check(usables && (*usables)[0].how == 2 && (*usables)[0].sides == 0x200000, "way 3: the teammate's, on an order");
+	check(usables && (*usables)[1].how == 2 && (*usables)[1].sides == 0xFFFFFFFF, "way 2 as it is");
+}
+
 int main() {
 	testNames();
+	testOrdered();
 	testParse();
 	testSet();
 	testSetHostile();
