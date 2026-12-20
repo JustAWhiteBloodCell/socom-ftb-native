@@ -152,9 +152,8 @@ Flat probeWall(const Ground &ground, const Vector &feet, const Flat &step, float
 		return step;
 	}
 	const Flat n{hit->normal[0] / level, hit->normal[2] / level};
-	// How far the probe's end is behind the wall, through the point it met.
-	const float depth = (1 - hit->part) * ((to[0] - from[0]) * n[0] + (to[2] - from[2]) * n[1]);
-	return depth < 0 ? Flat{step[0] - depth * n[0], step[1] - depth * n[1]} : step;
+	const float into = step[0] * n[0] + step[1] * n[1];
+	return into < 0 ? Flat{step[0] - into * n[0], step[1] - into * n[1]} : step;
 }
 
 Vector slideAlong(const Ground &ground, const Vector &feet, const Flat &way, float wall) {

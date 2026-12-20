@@ -772,13 +772,13 @@ void testGround() {
 		body = slideAlong(ground, body, {1, 0.5f}, 2);
 		check(close(body[0], 48, 0.01f) && close(body[2], 0.5f, 0.01f), "and along it with the rest: " + std::to_string(body[2]));
 	}
-	// The game's teammate at a wall, by probeWall: its probe's end rests on the wall, so it keeps 4.9 times the cosine of its way
-	// to the wall's normal from it, and goes on with the part of the step along the wall.
+	// The game's teammate at a wall, by probeWall: it stops at the last place whose probe did not reach the wall, from 4.9 to 4.9 and
+	// a step times the cosine of its way to the wall's normal from it, and goes on with the part of the step along the wall.
 	{
 		const Ground ground(ledge(50, 14));
-		const auto walk = [&](float degrees, int steps) {
+		const auto walk = [&](float from, float degrees, int steps) {
 			const float a = degrees * std::numbers::pi_v<float> / 180;
-			Vector body{40, 0, 0};
+			Vector body{from, 0, 0};
 			std::array<float, 2> last{};
 			for (int i = 0; i < steps; ++i) {
 				last = probeWall(ground, body, {std::cos(a), std::sin(a)});
@@ -786,14 +786,18 @@ void testGround() {
 			}
 			return std::pair{body, last};
 		};
-		const auto [ahead, stopped] = walk(0, 30);
-		check(close(ahead[0], 50 - 4.9f, 0.01f) && close(stopped[0], 0, 0.001f), "head on it stops 4.9 from a wall: " + std::to_string(ahead[0]));
-		const auto [slanted, along] = walk(45, 30);
-		check(close(50 - slanted[0], 4.9f * std::numbers::sqrt2_v<float> / 2, 0.01f) && close(along[1], std::numbers::sqrt2_v<float> / 2, 0.001f) && close(along[0], 0, 0.001f),
-			  "at 45 degrees 3.46 from it, going on along it: " + std::to_string(50 - slanted[0]));
-		const auto [shallow, crept] = walk(10, 30);
-		check(close(crept[1], std::sin(10 * std::numbers::pi_v<float> / 180), 0.001f) && close(crept[0], 0, 0.001f), "at 10 degrees only the sine of the step is left");
+		const auto [ahead, stopped] = walk(40, 0, 30);
+		const auto [later, alsoStopped] = walk(40.5f, 0, 30);
+		check(close(ahead[0], 45, 0.001f) && close(later[0], 44.5f, 0.001f) && stopped[0] == 0 && alsoStopped[0] == 0,
+			  "head on it stops where its probe first meets the wall, 5 or 5.5 from it by where it began: " + std::to_string(ahead[0]) + ", " + std::to_string(later[0]));
+		const auto [slanted, along] = walk(40, 45, 30);
+		const float half = std::numbers::sqrt2_v<float> / 2;
+		check(50 - slanted[0] >= 4.9f * half && 50 - slanted[0] < 5.9f * half && close(along[1], half, 0.001f) && along[0] == 0,
+			  "at 45 degrees from 3.46 to 4.17 from it, going on along it: " + std::to_string(50 - slanted[0]));
+		const auto [shallow, crept] = walk(40, 10, 30);
+		check(close(crept[1], std::sin(10 * std::numbers::pi_v<float> / 180), 0.001f) && crept[0] == 0, "at 10 degrees only the sine of the step is left");
 		check(probeWall(ground, {40, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0} && probeWall(ground, {40, 0, 0}, {}) == std::array<float, 2>{}, "away from walls the step is whole");
+		check(probeWall(ground, {46, 0, 0}, {-1, 0}) == std::array<float, 2>{-1, 0}, "and away from a wall");
 		const Ground low(ledge(50, 5));
 		check(probeWall(low, {46, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0}, "what is under the probe does not stop it");
 	}

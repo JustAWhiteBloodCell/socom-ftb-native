@@ -3,9 +3,9 @@
 
 Takes an FTB2 ISO, the state mission-stand.ppst that watch_gameplay_state.py makes, and the extracted file of the first mission's
 level (ISLAND_M.ZDB). A wall 300 wide and 40 high is built 12 ahead, turned so many degrees; the player is put 10 beyond it walking
-on, the teammate 14 before it. Every frame for 3 s this reads the teammate's distance from the wall's plane and its velocity. Where
-it first stops coming nearer, a probe 4.9 past its step along its way has its end on the wall: the distance is (4.9 + the step)
-times the cosine of its way to the wall's normal. Prints what it measured, and checks what it claims.
+on, the teammate 14 before it. Every frame for 3 s this reads the teammate's distance from the wall's plane and its velocity. It
+first stops where its probe, 4.9 past its step along its way, first meets the wall: from 4.9 to 4.9 and a step times the cosine of
+its way to the wall's normal. Prints what it measured, and checks what it claims.
 """
 import pathlib
 import struct
@@ -47,14 +47,15 @@ def run(psp, stand, a, turned):
 
 
 def rest(rows, n):
-    """The first frame it moved before and then came no nearer, within reach of the wall; and the law's distance there."""
+    """The first frame it moved before and then came no nearer, within reach of the wall: the frame, the distance over the cosine,
+    and the step before it."""
     off = rows[:, 0]
     for k in range(2, len(rows) - 2):
         step = rows[k - 1, 1:]
         size = float(np.hypot(*step))
         towards = -float(step @ n) / size if size > 0.05 else 0.0
         if off[k] < REACH + 1 and towards > 0.1 and off[k - 1] - off[k] < 0.01 and off[k] - off[k + 2] < 0.01 and off[k - 2] - off[k - 1] > 0.02:
-            return k, float(off[k]), (REACH + size) * towards
+            return k, float(off[k]) / towards, size
     return None
 
 
@@ -69,12 +70,12 @@ def main(disc, stand, level):
         for turned in TURNS:
             rows, n = run(psp, stand, a, turned)
             found[turned] = rest(rows, n)
-            print(f"turned {turned}: nearest {rows[:, 0].min():.2f}; rest (frame, distance, law) {found[turned]}; "
+            print(f"turned {turned}: nearest {rows[:, 0].min():.2f}; first stop (frame, distance over the cosine, step) {found[turned]}; "
                   f"distance every 0.25 s {np.round(rows[::15, 0], 2).tolist()}")
     met = {t: r for t, r in found.items() if r}
-    claims.check(len(met) >= 3 and all(abs(r[1] - r[2]) < 0.2 for r in met.values()),
-                 f"where it stops at a wall, its distance is (4.9 + its step) times the cosine to the wall's normal: "
-                 f"{ {t: (round(r[1], 2), round(r[2], 2)) for t, r in met.items()} }")
+    claims.check(len(met) >= 3 and all(REACH - 0.02 <= r[1] < REACH + r[2] + 0.02 for r in met.values()),
+                 f"it first stops at a wall from 4.9 to 4.9 and a step times the cosine to the wall's normal (over the cosine, and the step): "
+                 f"{ {t: (round(r[1], 2), round(r[2], 3)) for t, r in met.items()} }")
     return claims.done()
 
 

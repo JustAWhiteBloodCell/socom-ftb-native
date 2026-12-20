@@ -103,19 +103,20 @@ pass: a leftover of 0.1 or less is not moved.
 At 0.3 of the stick (8.2 a second) the game's player stops 3 to 4 short of where the engine's does at walls turned 30 and 45,
 before and after this change; why is not known.
 
-**The teammate at walls.** It is not held by walls as the player is: it has no spheres. Each frame it sends one level probe from
-its feet raised 6.5 to where its step takes it and 4.9 on along its way (1.4 × 3.5; 1.4 × 8 prone in some acts, 1.4 in move mode 11).
-Where the probe meets a face less up than cos 40 (0.766), that face counts as a wall by its normal made level. If the probe's end
-is behind it, the step gets back that depth along the normal: what was along the wall is kept, with no drop under 0.1 and one
-pass. So the probe's end rests on the wall, and the teammate stops (4.9 + its step) × cos(its way to the wall's normal) from it,
-about 5 head on and 3.5 at 45 degrees, and creeps along at the sine of that angle. Near a wall it re-plans
-([gameplay-ai.md](gameplay-ai.md), *On edges, steps and walls*, has how it follows). The engine has it as `sim::probeWall`.
+**The teammate at walls.** It is not held by walls as the player is: it has no spheres. Each frame, in both games, it sends one
+level probe from its feet raised 6.5 to where its step takes it and 4.9 on along its way (1.4 × 3.5; 1.4 × 8 prone in some acts,
+1.4 in move mode 11), then cuts its step, then moves, all in that frame. Where the probe meets a face less up than cos 40 (0.766),
+that face counts as a wall by its normal made level, and the step loses all of its part into the wall; what was along it is kept,
+with no drop under 0.1 and one pass. So the teammate stops at the last place whose probe had not reached the wall: from 4.9 to 4.9
+and one step times the cosine of its way to the wall's normal from it, where in that range depends on where it began. It then
+creeps along at the sine of that angle, and near a wall re-plans ([gameplay-ai.md](gameplay-ai.md), *On edges, steps and walls*,
+has how it follows). The engine has it as `sim::probeWall`.
 
 | Finding | Confidence |
 |---|---|
-| The probe, its height, reach and wall slope, and the step cut by the depth: Fireteam Bravo 2's mover and contact pass | the reader's notes, from the code and a harness run (`likely`) |
-| A wall 300 wide and 40 high built 12 ahead, turned 0, 20 and 45 degrees, the player put 10 beyond it walking on, the teammate 14 before it: it first stops 5.36, 5.02 and 3.75 from it, where (4.9 + its step) × the cosine gives 5.47, 5.14 and 3.87, about 0.11 over in each. At 70 degrees it walks nearly along the wall, comes to 0.96 of it and is never stopped. After the first stop it goes to and fro along the wall, 1.98 from it at the nearest, as it re-plans | confirmed, `tools/harness/watch_gameplay_mate_walls.py`, every frame, two runs alike; the 0.11 not explained |
-| The first disc builds the same reach (1.4 × 1, 3.5 or 8). Walls built 12 ahead in CHILE_VILLAGE the same way: it came to 3.82 of one head on and 1.62 of one turned 10 degrees; at 45 degrees it walked through the wall, which reaches past the node's own box (the player's walls there were built near it). Its contact pass is not mapped | the reach from the reader (`likely`); the walls two runs alike, `tools/harness/watch_ftb1_mate_walls.py`; through the wall not looked into; 3.82 head on is not 4.9 (`guess`: its probe hits sooner, or not at 6.5) |
+| The probe, its height, reach and wall slope, the order of a frame, and the step's whole part into the wall taken away: Fireteam Bravo 2's mover and contact pass, and Fireteam Bravo 1's mover (the same 1.4 × 3.5) | the reader's notes, from the code and harness breakpoints (`likely`); Fireteam Bravo 1's cut from the code only |
+| Fireteam Bravo 2: a wall 300 wide and 40 high built 12 ahead, turned 0, 20 and 45 degrees, the player put 10 beyond it walking on, the teammate 14 before it: it first stops at 5.36, 5.34 and 5.30 times the cosine, with a step of about 0.57, so in 4.9 to 5.47. At 70 degrees it walks nearly along the wall, comes to 0.96 of it and is never stopped. After the first stop it goes to and fro along the wall, 1.98 from it at the nearest, as it re-plans | confirmed, `tools/harness/watch_gameplay_mate_walls.py`, every frame |
+| Fireteam Bravo 1: walls built 12 ahead in CHILE_VILLAGE the same way, turned 0, 10 and 20 degrees: it first stops at 5.02, 5.01 and 4.99 times the cosine, with a step of 0.632, so in 4.9 to 5.53. Its later 3.82 head on is after a re-plan. At 45 degrees it walked through the built wall, which reaches past the node's own box (the player's walls there were built near it) | confirmed, `tools/harness/watch_ftb1_mate_walls.py`, every frame; through the wall not looked into. Its contact pass also scales something by (1 + n·d)/2, not traced |
 
 ## Materials walked through
 

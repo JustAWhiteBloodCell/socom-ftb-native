@@ -461,8 +461,8 @@ struct State {
 // Where a body at feet that moves by way along x and z ends: out of the walls to `wall` from them, along them with what they leave
 // of the step if that is over 0.1, and shorter where another wall is ahead along them (gameplay-collision.md, "Along a wall").
 [[nodiscard]] Vector slideAlong(const Ground &ground, const Vector &feet, const std::array<float, 2> &way, float wall);
-// The game's teammate's step along x and z, cut where a probe `reach` past it along its way ends behind a wall: by that depth, along
-// the wall's level normal, so the probe's end rests on it (gameplay-collision.md, "The teammate at walls").
+// The game's teammate's step along x and z, without its part into a wall that a probe `reach` past it along its way meets, by the
+// wall's level normal (gameplay-collision.md, "The teammate at walls").
 [[nodiscard]] std::array<float, 2> probeWall(const Ground &ground, const Vector &feet, const std::array<float, 2> &step, float reach = rules::kProbeReach);
 
 // A player who stands at a place, or on what is below it.

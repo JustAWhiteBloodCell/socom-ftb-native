@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""How Fireteam Bravo 1's teammate meets a wall (docs/re/gameplay-ai.md, "On edges, steps and walls"), as
+"""How Fireteam Bravo 1's teammate meets a wall (docs/re/gameplay-collision.md, "The teammate at walls"), as
 watch_gameplay_mate_walls.py does for the second game.
 
 From the free state of the first mission a wall is built of two of the level's triangles 12 ahead of the player, turned so
-many degrees; the player is put 10 beyond it walking on, the teammate 14 before it. Every 50 ms for 6 s this reads the
-teammate's distance from the wall's plane and how far along it it has gone.
+many degrees; the player is put 10 beyond it walking on, the teammate 14 before it. Every frame for 5 s this reads the
+teammate's distance from the wall's plane. It first stops where its probe, 4.9 past its step along its way, first meets the
+wall: from 4.9 to 4.9 and a step times the cosine of its way to the wall's normal.
 
 usage: watch_ftb1_mate_walls.py FTB1_ISO EXTRACTED_FTB1 [STATE]
 STATE is a saved state in WORK/states with the player free in CHILE_VILLAGE at (1985, -70.5, 2435) (qa-ftb1-o39-free.ppst).
@@ -29,7 +30,9 @@ from check_gameplay_collision import word  # noqa: E402
 # Where writing a position moves them, in that state: the player's, and the teammate's 0x6D40 after it.
 PLAYER, MATE = 0x09B72FC8, 0x09B79D08
 NEAR = 12.0
-TURNS = (0.0, 10.0, 45.0)
+TURNS = (0.0, 10.0, 20.0)
+REACH = 4.9
+FRAME = 16_667
 
 
 def at(psp, address):
@@ -38,6 +41,20 @@ def at(psp, address):
 
 def put(psp, address, place):
     psp.write(address, struct.pack("<3f", *map(float, place)))
+
+
+def first_stop(places, foot, n):
+    """The first frame it moved before and then came no nearer, within reach of the wall: the frame, the distance over the cosine
+    of its way to the wall's normal, and its step before."""
+    off = (places - foot) @ n
+    for k in range(2, len(places) - 2):
+        step = places[k - 1] - places[k - 2]
+        step[1] = 0
+        size = float(np.linalg.norm(step))
+        towards = -float(step @ n) / size if size > 0.05 else 0.0
+        if off[k] < REACH + 1 and towards > 0.1 and off[k - 1] - off[k] < 0.01 and off[k] - off[k + 2] < 0.01 and off[k - 2] - off[k - 1] > 0.02:
+            return k, round(float(off[k]) / towards, 3), round(size, 3)
+    return None
 
 
 def main(disc, extracted, state):
@@ -80,22 +97,17 @@ def main(disc, extracted, state):
             put(psp, PLAYER, (beyond[0], ground(beyond), beyond[2]))
             put(psp, MATE, (before[0], ground(before), before[2]))
             stick(psp, 0, 1)
-            rows = []
-            for _ in range(120):
-                psp.run_for(50_000)
-                p = at(psp, MATE)
-                rows.append((float((p - foot) @ n), float((p - foot) @ side)))
+            places = []
+            for _ in range(300):
+                psp.run_for(FRAME)
+                places.append(at(psp, MATE))
             stick(psp)
-            rows = np.array(rows)
-            off = rows[:, 0]
-            near = np.where(off < 2.6)[0]
-            close = rows[near[0]:][rows[near[0]:, 0] < 2.6] if len(near) else rows[:0]
-            seen[turned] = (round(float(off.min()), 2), float(np.ptp(close[:, 1])) if len(close) else 0.0)
-            print(f"turned {turned}: nearest {seen[turned][0]}, along it within 2.6 of it {seen[turned][1]:.1f}; "
-                  f"(off, along) every 0.5 s {[tuple(np.round(row, 2)) for row in rows[::10]]}")
+            seen[turned] = first_stop(np.array(places), foot, n)
+            print(f"turned {turned}: first stop (frame, distance over the cosine, step) {seen[turned]}")
     # At 45 degrees it walks through the built wall: past the node's own box, which the teammate's look at the ground may keep to.
-    nearest = [seen[t][0] for t in (0.0, 10.0)]
-    claims.check(0 < min(nearest) < 2.0 and max(nearest) < 4, f"head on and at 10 degrees it comes far nearer than the player's 6.2: {nearest}")
+    met = {t: r for t, r in seen.items() if r}
+    claims.check(len(met) == len(TURNS) and all(REACH - 0.02 <= r[1] < REACH + r[2] + 0.02 for r in met.values()),
+                 f"it first stops at a wall from 4.9 to 4.9 and a step times the cosine to the wall's normal: {met}")
     return claims.done()
 
 
