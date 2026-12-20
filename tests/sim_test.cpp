@@ -156,6 +156,13 @@ void testSupport() {
 		most = d < 36 ? std::max(most, y + std::sqrt(36 - d) - 6) : most;
 	}
 	check(ridge.support(3, -2, 100) && close(ridge.support(3, -2, 100)->feet, most, 0.02f), "on an edge that goes up");
+	// The top of a face of ny 0.7, 5 over a floor: beside it the sphere would rest 4.2 up on its edge, but stands on the floor.
+	const Ground steep(std::vector{plane(0), up({{{-50, 5, 0}, {0, -97.02f, 100}, {50, 5, 0}}, kPlain})});
+	const auto below = steep.support(0, -3, 60);
+	check(below && close(below->feet, 0) && below->face, "not on the edge of a face too steep to stand on");
+	const Ground lone(std::vector{plane(-20), up({{{-50, 5, 0}, {0, -97.02f, 100}, {50, 5, 0}}, kPlain})});
+	const auto seam = lone.support(0, -3, 60);
+	check(seam && close(seam->feet, 5 + std::sqrt(27.0f) - 6, 0.02f) && !seam->face, "but on it with nothing within a step below");
 	const Ground water(std::vector{plane(0), plane(3, 0, kBig, rules::kWater)});
 	check(close(water.support(0, 0, 60)->feet, 0), "through water");
 	const Ground only(std::vector{plane(3, 0, kBig, rules::kWater)});

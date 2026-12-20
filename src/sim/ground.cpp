@@ -190,15 +190,16 @@ void Ground::near(float lowX, float lowZ, float highX, float highZ, F &&f) const
 
 std::optional<Ground::Support> Ground::support(float x, float z, float highest) const {
 	constexpr float r = rules::kBody;
-	std::optional<Support> best, water;
+	std::optional<Support> best, water, ridge;
 	near(x - r, z - r, x + r, z + r, [&](const Triangle &triangle) {
 		if (triangle.normal[1] < rules::kHolds) {
 			return;
 		}
-		auto &found = triangle.material == rules::kWater ? water : best;
+		const bool wet = triangle.material == rules::kWater, steep = triangle.normal[1] < rules::kGround;
 		const float sink = triangle.material == rules::kSoft ? rules::kSink : 0;
 		// The sphere's middle is at height y when it touches a point of the triangle.
 		const auto touch = [&](float y, const Vector &point, bool face) {
+			auto &found = wet ? water : steep && !face ? ridge : best;
 			const float feet = y - r - sink;
 			if (feet > highest || (found && (feet < found->feet - kSame || (feet < found->feet + kSame && (found->face || !face))))) {
 				return;
@@ -236,6 +237,11 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 			}
 		}
 	});
+	// An edge of faces too steep to stand on holds only where nothing that can be stood on is within a step below it, as on the seam
+	// of a steep ridge (gameplay-collision.md, "Rules").
+	if (ridge && (!best || best->feet < ridge->feet - rules::kClimb)) {
+		return ridge;
+	}
 	return best ? best : water;
 }
 
