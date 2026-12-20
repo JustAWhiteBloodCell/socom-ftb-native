@@ -45,6 +45,9 @@ inline constexpr float kTilt = 1.5707963f;  // how quickly the slope that counts
 inline constexpr float kClimb = 6.5f;       // how high a step is: the game's teammate goes up 6.5 and not 6.6 (re/gameplay-ai.md, "On edges, steps and walls")
 // Along a wall the game looks ahead by the step and this, and keeps its skin from what it sees (re/gameplay-collision.md, "Along a wall").
 inline constexpr float kLookAhead = 10, kSkin = 0.1f;
+// The teammate's probe ahead: from its feet raised 6.5, 1.4 times 3.5 past its step; what it meets less up than cos 40 is a wall
+// (gameplay-collision.md, "The teammate at walls").
+inline constexpr float kProbeHeight = 6.5f, kProbeReach = 1.4f * 3.5f, kProbeWall = 0.766f;
 inline constexpr float kLeastAlong = 0.1f;  // shortest step a wall leaves the player that is taken (re/gameplay-collision.md, "Along a wall")
 inline constexpr float kFriction = 0.8f, kFrictionless = 0.695f;  // what is less up than that has none
 inline constexpr float kSlide = 170;        // ours: the fastest down what is too steep

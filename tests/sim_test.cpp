@@ -758,7 +758,7 @@ void testGround() {
 		check(near(whole) > 100 && near(whole - 0.1f) > 50 && lengths.back() == 0, "along a bending wall, then shorter by the skin: " + std::to_string(near(whole)) + " and " + std::to_string(near(whole - 0.1f)));
 		check(close(fromBend, 6.3f, 0.01f) && close(50 - p[0], 6.3f, 0.05f) && p[2] < at, "stops at the bend: " + std::to_string(fromBend) + ", " + std::to_string(50 - p[0]));
 	}
-	// Anyone's walk by slideAlong, at their own distance from walls: here 2, the game's teammate's (gameplay-ai.md).
+	// Anyone's walk by slideAlong, at their own distance from walls: here 2.
 	{
 		const Ground ground(ledge(50, 14));
 		Vector body{40, 0, 0};
@@ -771,6 +771,31 @@ void testGround() {
 		check(body == before, "and goes no way along a wall that leaves under 0.1");
 		body = slideAlong(ground, body, {1, 0.5f}, 2);
 		check(close(body[0], 48, 0.01f) && close(body[2], 0.5f, 0.01f), "and along it with the rest: " + std::to_string(body[2]));
+	}
+	// The game's teammate at a wall, by probeWall: its probe's end rests on the wall, so it keeps 4.9 times the cosine of its way
+	// to the wall's normal from it, and goes on with the part of the step along the wall.
+	{
+		const Ground ground(ledge(50, 14));
+		const auto walk = [&](float degrees, int steps) {
+			const float a = degrees * std::numbers::pi_v<float> / 180;
+			Vector body{40, 0, 0};
+			std::array<float, 2> last{};
+			for (int i = 0; i < steps; ++i) {
+				last = probeWall(ground, body, {std::cos(a), std::sin(a)});
+				body = {body[0] + last[0], 0, body[2] + last[1]};
+			}
+			return std::pair{body, last};
+		};
+		const auto [ahead, stopped] = walk(0, 30);
+		check(close(ahead[0], 50 - 4.9f, 0.01f) && close(stopped[0], 0, 0.001f), "head on it stops 4.9 from a wall: " + std::to_string(ahead[0]));
+		const auto [slanted, along] = walk(45, 30);
+		check(close(50 - slanted[0], 4.9f * std::numbers::sqrt2_v<float> / 2, 0.01f) && close(along[1], std::numbers::sqrt2_v<float> / 2, 0.001f) && close(along[0], 0, 0.001f),
+			  "at 45 degrees 3.46 from it, going on along it: " + std::to_string(50 - slanted[0]));
+		const auto [shallow, crept] = walk(10, 30);
+		check(close(crept[1], std::sin(10 * std::numbers::pi_v<float> / 180), 0.001f) && close(crept[0], 0, 0.001f), "at 10 degrees only the sine of the step is left");
+		check(probeWall(ground, {40, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0} && probeWall(ground, {40, 0, 0}, {}) == std::array<float, 2>{}, "away from walls the step is whole");
+		const Ground low(ledge(50, 5));
+		check(probeWall(low, {46, 0, 0}, {1, 0}) == std::array<float, 2>{1, 0}, "what is under the probe does not stop it");
 	}
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};

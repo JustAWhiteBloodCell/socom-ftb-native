@@ -135,6 +135,28 @@ void reachAlong(const Ground &ground, Vector &position, const Vector &before, fl
 
 }  // namespace
 
+Flat probeWall(const Ground &ground, const Vector &feet, const Flat &step, float reach) {
+	const float length = std::hypot(step[0], step[1]);
+	if (length <= 0) {
+		return step;
+	}
+	const Vector from{feet[0], feet[1] + rules::kProbeHeight, feet[2]};
+	const float ahead = 1 + reach / length;
+	const Vector to{from[0] + step[0] * ahead, from[1], from[2] + step[1] * ahead};
+	const auto hit = ground.met(from, to);
+	if (!hit || hit->normal[1] >= rules::kProbeWall) {
+		return step;
+	}
+	const float level = std::hypot(hit->normal[0], hit->normal[2]);
+	if (level <= 0) {
+		return step;
+	}
+	const Flat n{hit->normal[0] / level, hit->normal[2] / level};
+	// How far the probe's end is behind the wall, through the point it met.
+	const float depth = (1 - hit->part) * ((to[0] - from[0]) * n[0] + (to[2] - from[2]) * n[1]);
+	return depth < 0 ? Flat{step[0] - depth * n[0], step[1] - depth * n[1]} : step;
+}
+
 Vector slideAlong(const Ground &ground, const Vector &feet, const Flat &way, float wall) {
 	Vector at = feet;
 	at[0] += way[0];

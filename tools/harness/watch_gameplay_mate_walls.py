@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""How the teammate meets a wall, head on and at a slant (docs/re/gameplay-ai.md, "On edges, steps and walls").
+"""How the teammate meets a wall at 0, 20, 45 and 70 degrees (docs/re/gameplay-collision.md, "The teammate at walls").
 
 Takes an FTB2 ISO, the state mission-stand.ppst that watch_gameplay_state.py makes, and the extracted file of the first mission's
 level (ISLAND_M.ZDB). A wall 300 wide and 40 high is built 12 ahead, turned so many degrees; the player is put 10 beyond it walking
-on, the teammate 14 before it. Every 50 ms for 6 s this reads the teammate's distance from the wall's plane and how far along it
-it has gone. Prints what it measured, and checks what it claims.
+on, the teammate 14 before it. Every frame for 3 s this reads the teammate's distance from the wall's plane and its velocity. Where
+it first stops coming nearer, a probe 4.9 past its step along its way has its end on the wall: the distance is (4.9 + the step)
+times the cosine of its way to the wall's normal. Prints what it measured, and checks what it claims.
 """
 import pathlib
 import struct
@@ -19,13 +20,15 @@ from psp import launch
 from watch_gameplay_mate_edges import mate, put, where
 
 NEAR = 12.0
-TURNS = (0.0, 5.0, 10.0, 20.0, 45.0)
+TURNS = (0.0, 20.0, 45.0, 70.0)
+REACH = 4.9
+FRAME = 16_667
+VELOCITY = 0x390  # of the character, a frame's step after walls
 
 
 def run(psp, stand, a, turned):
     corners, n = arena.face(distance=NEAR, turned=turned, low=-40, high=40)
     foot = arena.GROUND + arena.AHEAD * NEAR
-    side = np.array([n[2], 0, -n[0]])
     game.buttons(psp)
     game.start(psp, stand, 250_000)
     a.build([corners])
@@ -34,45 +37,44 @@ def run(psp, stand, a, turned):
     put(psp, who, arena.GROUND + arena.AHEAD * (NEAR - 14))
     game.stick(psp, 0, 1)
     rows = []
-    for _ in range(120):
-        psp.run_for(50_000)
+    for _ in range(180):
+        psp.run_for(FRAME)
         p = where(psp, who)
-        rows.append((float((p - foot) @ n), float((p - foot) @ side)))
+        v = np.array(struct.unpack("<3f", psp.read(who + VELOCITY, 12)))
+        rows.append((float((p - foot) @ n), v[0], v[2]))
     game.stick(psp)
-    return np.array(rows)
+    return np.array(rows), np.array([n[0], n[2]]) / np.hypot(n[0], n[2])
+
+
+def rest(rows, n):
+    """The first frame it moved before and then came no nearer, within reach of the wall; and the law's distance there."""
+    off = rows[:, 0]
+    for k in range(2, len(rows) - 2):
+        step = rows[k - 1, 1:]
+        size = float(np.hypot(*step))
+        towards = -float(step @ n) / size if size > 0.05 else 0.0
+        if off[k] < REACH + 1 and towards > 0.1 and off[k - 1] - off[k] < 0.01 and off[k] - off[k + 2] < 0.01 and off[k - 2] - off[k - 1] > 0.02:
+            return k, float(off[k]), (REACH + size) * towards
+    return None
 
 
 def main(disc, stand, level):
     claims = game.Claims()
-    seen, held = {}, {}
+    found = {}
     with launch(disc, stopped=True, graphics="null") as psp:
         psp.run_for(1_000_000)
         game.start(psp, stand, 300_000)
         _, _, base = collision.loaded_level(psp, level.parent)
         a = arena.Arena(psp, level, base)
         for turned in TURNS:
-            rows = run(psp, stand, a, turned)
-            off, along = rows[:, 0], rows[:, 1]
-            near = np.where(off < 2.1)[0]
-            if len(near):
-                span = rows[near[0]:]
-                close = span[span[:, 0] < 2.1]
-                held[turned] = (float(np.ptp(close[:, 1])), float(close[:, 0].max()))
-            else:
-                held[turned] = (0.0, 99.0)
-            touching = np.where(off < 7)[0]
-            first = int(touching[0]) if len(touching) else None
-            steps = np.abs(np.diff(along))[first:] if first is not None else np.array([])
-            seen[turned] = dict(nearest=round(float(off.min()), 2), along=round(float(along[-1] - along[first]) if first is not None else 0.0, 2),
-                                speed=round(float(np.median(steps)) * 20, 2) if len(steps) else 0.0, still=int((steps < 0.01).sum()))
-            print(f"turned {turned}: nearest {seen[turned]['nearest']}, along the wall from first touch {seen[turned]['along']}, "
-                  f"median speed along {seen[turned]['speed']}/s, still reads {seen[turned]['still']} of {len(steps)}; "
-                  f"(off, along) every 0.5 s {[tuple(np.round(r, 2)) for r in rows[::10]]}")
-    nearest = min(seen[t]["nearest"] for t in TURNS)
-    claims.check(abs(nearest - 2.0) < 0.05 and all(seen[t]["nearest"] < 3.2 for t in TURNS),
-                 f"it comes to 2.0 of a wall, far nearer than the player's 6.3: {[seen[t]['nearest'] for t in TURNS]}")
-    slid = held[45.0]
-    claims.check(slid[0] > 12 and slid[1] < 2.1, f"at 45 degrees it goes along the wall, at most 2.1 from it: {slid[0]:.1f} along, the farthest {slid[1]:.2f}")
+            rows, n = run(psp, stand, a, turned)
+            found[turned] = rest(rows, n)
+            print(f"turned {turned}: nearest {rows[:, 0].min():.2f}; rest (frame, distance, law) {found[turned]}; "
+                  f"distance every 0.25 s {np.round(rows[::15, 0], 2).tolist()}")
+    met = {t: r for t, r in found.items() if r}
+    claims.check(len(met) >= 3 and all(abs(r[1] - r[2]) < 0.2 for r in met.values()),
+                 f"where it stops at a wall, its distance is (4.9 + its step) times the cosine to the wall's normal: "
+                 f"{ {t: (round(r[1], 2), round(r[2], 2)) for t, r in met.items()} }")
     return claims.done()
 
 

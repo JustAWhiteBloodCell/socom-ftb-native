@@ -81,6 +81,8 @@ public:
 		std::uint32_t node = 0;  // what it is of, of those apart
 	};
 	[[nodiscard]] std::optional<Struck> struck(const Vector &from, const Vector &to) const;
+	// The first thing in the way that a body meets: not water, nor what is walked through.
+	[[nodiscard]] std::optional<Struck> met(const Vector &from, const Vector &to) const;
 
 	std::size_t triangles() const { return triangles_.size(); }
 
