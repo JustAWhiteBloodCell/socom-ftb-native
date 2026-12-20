@@ -2,7 +2,8 @@
 """usage: check_ui_hud_ftb1.py DIRECTORY
 
 Check the claims marked confirmed and static in docs/re/ui-hud-ftb1.md on Fireteam Bravo 1's KEYSTONE.ZDB: where the HUD's model is,
-how its nodes are laid out, which nodes it has under which, which have meshes, and where its lines of text stand.
+how its nodes are laid out, which nodes it has under which, which have meshes, and where its lines of text stand; and on every AIMm
+entry, where a map's lines are.
 Reads layouts only. It never decodes an image or a mesh.
 """
 import collections
@@ -64,6 +65,30 @@ def key(name):
 
 def near(a, b):
     return all(abs(x - y) < 0.01 for x, y in zip(a, b))
+
+
+def check_lines(root, claim):
+    """A map's lines are a vector at B4 of its record, 40 after its routes; their points are in the map's box."""
+    for path in sorted(root.rglob("*")):
+        if path.suffix.upper() != ".ZDB":
+            continue
+        for _, entry in entries(path.read_bytes(), b"AIMm"):
+            top, first, last = u32(entry, 0), u32(entry, 0x28), u32(entry, 0x2C)
+            for i in range((last - first) // 0x20 if first <= last <= len(entry) else 0):
+                low = struct.unpack_from("<3f", entry, first + 0x20 * i + 8)
+                high = struct.unpack_from("<3f", entry, first + 0x20 * i + 20)
+                at = u32(entry, top + 0x14 + 4 * i)
+                begin, end = (u32(entry, at + 0xB4), u32(entry, at + 0xB8)) if at + 0xBC <= len(entry) else (1, 0)
+                claim(begin <= end <= len(entry) and (end - begin) % 0x18 == 0, "a map's lines are a vector of 18-byte records at B4")
+                for line in range(begin, end, 0x18) if begin <= end <= len(entry) and (end - begin) % 0x18 == 0 else ():
+                    p0, p1 = u32(entry, line), u32(entry, line + 4)
+                    fits = p0 <= p1 <= len(entry) and (p1 - p0) % 8 == 0
+                    claim(fits, "a line's points are a vector of 8-byte records")
+                    for p in range(p0, p1, 8) if fits else ():
+                        cell, part = u32(entry, p), u32(entry, p + 4)
+                        x = low[0] + ((cell >> 6 & 0x1FFF) + (part & 15) / 10) * 10
+                        z = low[2] + ((cell >> 19) + (part >> 4 & 15) / 10) * 10
+                        claim(low[0] - 1 <= x <= high[0] + 11 and low[2] - 1 <= z <= high[2] + 11, "a line's points lie in its map's box")
 
 
 def main():
@@ -141,6 +166,8 @@ def main():
         claim(meshes(("teammateInfoBox", f"teammate{n}", "healthmeter")) == 1, "each teammate's box has a health meter of one mesh")
     claim(near(place(("teammateInfoBox", "teammate1", "text")), (80.14, -86.71)) and near(place(("teammateInfoBox", "teammate2", "text")), (80.14, -102.96)),
           "the names stand at x 80.14, y -86.71 and -102.96")
+
+    check_lines(pathlib.Path(sys.argv[1]), claim)
 
     for what, n in seen.items():
         print(f"  {'BAD' if bad[what] else 'ok '} {what}: {n - bad[what]} of {n}")

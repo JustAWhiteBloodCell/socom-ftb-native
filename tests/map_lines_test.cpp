@@ -31,7 +31,7 @@ void putFloat(Bytes &out, std::size_t at, float value) { put(out, at, std::bit_c
 constexpr std::uint32_t kBoxes = 0x48, kTop = 0x80, kMap = 0xA0, kLines = 0x180, kPoints = 0x1C0;
 
 // Two lines of one map.
-Bytes make() {
+Bytes make(std::size_t lines = 0xC4) {
 	Bytes out(0x200);
 	put(out, 0, kTop);
 	put(out, 0x28, kBoxes);
@@ -42,8 +42,8 @@ Bytes make() {
 	}
 	put(out, kTop, 1);
 	put(out, kTop + 0x14, kMap);
-	put(out, kMap + 0xC4, kLines);
-	put(out, kMap + 0xC8, kLines + 0x30);
+	put(out, kMap + lines, kLines);
+	put(out, kMap + lines + 4, kLines + 0x30);
 	put(out, kLines, kPoints);
 	put(out, kLines + 4, kPoints + 0x10);
 	put(out, kLines + 0x10, 0xC002);
@@ -64,7 +64,17 @@ bool near(float a, float b) { return std::abs(a - b) < 0.01f; }
 
 }  // namespace
 
+// Fireteam Bravo 1's maps have their lines at B4, 40 after its routes at 74.
+void testFirstGame() {
+	const formats::RegionsLayout first{.routes = 0x74, .regions = 0x40};
+	const auto maps = formats::readLineMaps(make(0xB4), first);
+	check(maps && maps->size() == 1 && (*maps)[0].lines.size() == 2 && (*maps)[0].lines[1].number == 0x65, "the first game's lines at B4");
+	const auto other = formats::parseLineMaps(make(0xB4));
+	check(!other || (*other)[0].lines.empty(), "not where the second game has them");
+}
+
 int main() {
+	testFirstGame();
 	const Bytes good = make();
 	const auto maps = formats::parseLineMaps(good);
 	check(maps && maps->size() == 1 && (*maps)[0].lines.size() == 2, maps ? "a map" : maps.error().message);

@@ -9,7 +9,7 @@ namespace socom::formats {
 
 namespace {
 
-constexpr std::size_t kBoxes = 0x28, kBox = 0x20, kMostMaps = 64, kList = 0x14, kLines = 0xC4, kLine = 0x18, kPoint = 8;
+constexpr std::size_t kBoxes = 0x28, kBox = 0x20, kMostMaps = 64, kList = 0x14, kAfterRoutes = 0x40, kLine = 0x18, kPoint = 8;
 constexpr float kCell = 10;
 constexpr std::uint32_t kType = 0xF, kFilled = 0x2000;
 constexpr std::size_t kObjectives = 0x2C, kTasks = 0x3C, kObjective = 0xA0, kTask = 0xF0;
@@ -21,7 +21,10 @@ Error corrupt(const std::string &what) { return Error{ErrorCode::Corrupt, "tacti
 
 }  // namespace
 
-std::expected<std::vector<LineMap>, Error> parseLineMaps(std::span<const std::byte> entry) {
+std::expected<std::vector<LineMap>, Error> parseLineMaps(std::span<const std::byte> entry) { return readLineMaps(entry, RegionsLayout{}); }
+
+std::expected<std::vector<LineMap>, Error> readLineMaps(std::span<const std::byte> entry, RegionsLayout layout) {
+	const std::size_t linesAt = layout.routes + kAfterRoutes;
 	if (entry.size() < kBoxes + 8) {
 		return std::unexpected(corrupt("shorter than its header"));
 	}
@@ -45,10 +48,10 @@ std::expected<std::vector<LineMap>, Error> parseLineMaps(std::span<const std::by
 			}
 		}
 		const std::size_t at = le32(entry, top + kList + 4 * i);
-		if (!node::fits(entry, at, kLines + 8)) {
+		if (!node::fits(entry, at, linesAt + 8)) {
 			return std::unexpected(corrupt("map outside the entry"));
 		}
-		const std::size_t first = le32(entry, at + kLines), last = le32(entry, at + kLines + 4);
+		const std::size_t first = le32(entry, at + linesAt), last = le32(entry, at + linesAt + 4);
 		if (first > last || last > entry.size() || (last - first) % kLine != 0 || (last - first) / kLine > lineBudget) {
 			return std::unexpected(corrupt("lines"));
 		}

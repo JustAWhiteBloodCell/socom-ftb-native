@@ -118,6 +118,20 @@ The reader's account of the program (2026-12-07, *ftb1-hud-navpoints*), which fi
 
 In the engine `hud::ftb1Slots` chooses so, with the player's yaw for the camera's facing (a guess: the camera looks where the player does).
 
+## Tactical map
+
+Select opens it, as in FTB2 ([ui-hud.md](ui-hud.md), *Tactical map*). PPSSPP's frame at CHILE_VILLAGE's start
+(`.harness/hud1/map.py`): `tacmap`'s frame meshes, the objectives listed at the left, the current one green, and the map at the right.
+
+| Claim | Evidence | Confidence |
+|---|---|---|
+| The map's lines are FTB2's records (a vector of 18-byte lines, each a vector of 8-byte points as cells and tenths of the map's box), at B4 of a map: 40 after its routes at 74, as FTB2's are at C4, 40 after its routes at 84 | `check_ui_hud_ftb1.py`: 414 maps, 10,531 lines, every point in its map's box; C4 fails on every map | confirmed, static |
+| The game draws them each frame as flat rectangles of one texture (725 at the start), and the water as triangles of another | the draws | one-off |
+| The page's title, TACTICAL MAP, and its keys' help are in the program alone, as are the pause menu's words (RESUME, AIM PITCH, RESTART MISSION, ABORT MISSION): in memory, in no file of the disc | the words found in memory and not in the extracted files; BOOT.BIN is empty and EBOOT.BIN encrypted | confirmed |
+| The objectives' names are the mission's (`OBJECTIVES`, each `NAME`, [missions-ftb1.md](missions-ftb1.md)) | the names drawn match those of P331 | one-off |
+
+In the engine `formats::readLineMaps` takes the game's map layout. The page is not drawn yet (O54).
+
 ## Not known
 
 - What chooses each piece by state: stance and order signs, the meter's width, scopes, the reticle by weapon, the threats, the timers.

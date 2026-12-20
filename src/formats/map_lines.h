@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "disc/disc.h"
+#include "formats/mission.h"
 
 namespace socom::formats {
 
@@ -26,6 +27,9 @@ struct LineMap {
 	std::vector<MapLine> lines;
 };
 
+// The lines sit 40 after a map's routes in both games (ui-hud-ftb1.md, "Tactical map").
+[[nodiscard]] std::expected<std::vector<LineMap>, Error> readLineMaps(std::span<const std::byte> entry, RegionsLayout layout);
+// The same for Fireteam Bravo 2's layout.
 [[nodiscard]] std::expected<std::vector<LineMap>, Error> parseLineMaps(std::span<const std::byte> entry);
 
 // What an MSNd entry tells of an objective. Texts are hashes of the disc's table, 0 for none.
