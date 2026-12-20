@@ -93,7 +93,7 @@ nodes' meshes and GLOBAL.ZDB's font, and draws them as above, over the mission's
 | The teammate's sign on the dial is `objective_1` in `objective_bravo.tif`, white, placed as FTB2's blip: distance clamped to 30..300, times 23/300, at the yaw less the bearing | confirmed: same probe, the sign's place against the teammate's at each yaw |
 | The other `objective_1` on the dial (a star, at a bearing of 72.6° at CHILE_VILLAGE's start) is not drawn | its target is not known; by bearing, near the mark DELTA (guess) |
 | A waypoint is drawn in a slot as *Which marks* says: `indicator1` at the mark's point on the screen, 2 m above its place, the distance in metres (10 units a metre) centred 24 pixels above and its name centred 11 below, white at alpha 11/15; the chevron and its words fade in together from 15 to 20 m | likely for the offsets and colours (one frame) and the metre (CHARLIE 70 m against the game's 71, DELTA 119 in both); that the words fade with the chevron is a guess, and the chevron's size, which the game caps at 0.75 near, is not done |
-| The map, pause menu, team menu, weapon selection, messages and update box are not drawn | not built yet (O54) |
+| The map's objectives, the pause menu, team menu, weapon selection, messages and update box are not drawn | not built yet (O54) |
 
 ## Which marks
 
@@ -126,11 +126,16 @@ Select opens it, as in FTB2 ([ui-hud.md](ui-hud.md), *Tactical map*). PPSSPP's f
 | Claim | Evidence | Confidence |
 |---|---|---|
 | The map's lines are FTB2's records (a vector of 18-byte lines, each a vector of 8-byte points as cells and tenths of the map's box), at B4 of a map: 40 after its routes at 74, as FTB2's are at C4, 40 after its routes at 84 | `check_ui_hud_ftb1.py`: 414 maps, 10,531 lines, every point in its map's box; C4 fails on every map | confirmed, static |
-| The game draws them each frame as flat rectangles of one texture (725 at the start), and the water as triangles of another | the draws | one-off |
+| The game draws them each frame as single 2D line segments (725 at the start), and the filled areas as triangle fans, in FTB2's colours by line type (white 15/15, 887711 4/15, 997755 6/15, water 5577BB 7/15) | the draws, by primitive and colour (`.harness/hud1/mapdraws.py`) | one-off |
+| A point (x, z) is drawn at 0.2 pixels a unit, +x right and +z down, as FTB2's: at the start the map is centred on the player, at (343.5, 129.5) | 118 of 131 sampled points on a drawn segment's end with that fit, `.harness/hud1/mapfit.py`; the player's sign SEAL_1 placed at (85.5, 5.4) in the scene, which is that pixel | one-off |
+| The window is (216, 44) to (467, 212): lines are cut there | the frame's inner edge and the farthest drawn map pixels in the screenshot | likely |
+| Draw order: 737F0D43, `tacmap`, its child 2414ED60 (the window's frame), SEAL_1 (F0AA2F) at the player, the lines and areas, then 7340144E, the view's cone, at the player turned by the facing | the draws | one-off |
 | The page's title, TACTICAL MAP, and its keys' help are in the program alone, as are the pause menu's words (RESUME, AIM PITCH, RESTART MISSION, ABORT MISSION): in memory, in no file of the disc | the words found in memory and not in the extracted files; BOOT.BIN is empty and EBOOT.BIN encrypted | confirmed |
 | The objectives' names are the mission's (`OBJECTIVES`, each `NAME`, [missions-ftb1.md](missions-ftb1.md)) | the names drawn match those of P331 | one-off |
 
-In the engine `formats::readLineMaps` takes the game's map layout. The page is not drawn yet (O54).
+In the engine `formats::readLineMaps` takes the game's map layout, and Select shows the page with the frame, the lines, the player's sign
+and the view's cone, opened on the player; the mission waits meanwhile, as FTB2's does, which was not watched in FTB1. The objectives' list
+and marks, moving and zooming the map, and the page's sounds are not done (O54).
 
 ## Not known
 

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "hud/map.h"
+
 // What Fireteam Bravo 1's HUD shows while playing: which nodes of its model HUD.mb are drawn and which lines stand at which nodes
 // (docs/re/ui-hud-ftb1.md). Plain data in and out; where they are drawn is the model's.
 namespace socom::hud {
@@ -25,6 +27,7 @@ struct Ftb1Facts {
 	};
 	std::optional<Ammo> ammo;  // of what is in the hands, if it is a gun
 	float yaw = 0;  // of the player, from +z to +x
+	std::array<float, 2> at{};  // x and z of the player
 	std::optional<std::array<float, 2>> toMate;  // x and z from the player
 	// A waypoint: its name, how far it is in units, and where on the screen, in pixels of the PSP's, if it is in front.
 	struct Mark {
@@ -65,10 +68,15 @@ struct Ftb1Line {
 struct Ftb1Shown {
 	std::vector<Ftb1Piece> pieces;  // in the order they are drawn
 	std::vector<Ftb1Line> lines;    // after all pieces
+	std::size_t underMap = 0;       // of the pieces, the first that are drawn before a map's lines
 };
 
 // The playing HUD: the teammates' boxes, the weapon's box and counts, the rifle's reticle, the compass and the waypoints.
 [[nodiscard]] Ftb1Shown ftb1Playing(const Ftb1Facts &facts);
+// The tactical map page: tacmap's frame, and the player's sign and view where they are on the map (ui-hud-ftb1.md, "Tactical map").
+[[nodiscard]] Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view);
+// The map's window and where its centre is, in pixels, measured in one frame; its lines are FTB2's, at FTB2's scale.
+inline constexpr MapWindow kFtb1Map{{216, 44, 467, 212}, {343.5f, 129.5f}};
 // The magazines the weapon box counts: all of them, the loaded one among them while it has rounds, as the game's list
 // (docs/re/missions-ftb1.md, Magazines). rounds: in the loaded one; spare: the rest's rounds, which the engine keeps as one pool;
 // takes: what a magazine takes.

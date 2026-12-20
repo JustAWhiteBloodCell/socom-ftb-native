@@ -155,6 +155,23 @@ void testSlots() {
 
 }  // namespace
 
+// The map page: frame, then the player's sign and view where the player is, as at CHILE_VILLAGE's start, where the map opens on them.
+void testMap() {
+	hud::Ftb1Facts facts = playing();
+	facts.at = {1985, 2435};
+	facts.yaw = std::numbers::pi_v<float> / 2;
+	const hud::Ftb1Shown shown = hud::ftb1Map(facts, {facts.at, 0.2f});
+	const std::uint32_t tacmap = nameHash("tacmap");
+	check(shown.underMap == 4 && shown.pieces.size() == 5 && shown.pieces[1].path == std::vector{tacmap} && shown.pieces[2].path == std::vector{tacmap, 0x2414ED60u}, "the frame, then the sign, under the lines");
+	const auto *sign = find(shown, {tacmap, nameHash("SEAL_1")});
+	check(sign != nullptr && sign->at == std::array<float, 2>{343.5f, 129.5f}, "the player at the middle");
+	const auto *cone = find(shown, {tacmap, 0x7340144Eu});
+	check(cone != nullptr && cone->at == sign->at && std::abs(std::cos(cone->turn)) < 1e-6f, "the view turned a quarter, to the right");
+	// 100 units to the east is 20 pixels right.
+	check(hud::onMap({facts.at, 0.2f}, {2085, 2435}, hud::kFtb1Map) == std::array<float, 2>{363.5f, 129.5f}, "0.2 pixels a unit");
+	check(shown.lines.empty(), "no words: the page's own are the program's");
+}
+
 int main() {
 	testCounts();
 	testBoxes();
@@ -163,5 +180,6 @@ int main() {
 	testMarks();
 	testMagazines();
 	testSlots();
+	testMap();
 	return failures == 0 ? 0 : 1;
 }

@@ -358,7 +358,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 	gather();
 	// Only where there is a mission.
 	std::unique_ptr<apps::HudView> hud;
-	std::unique_ptr<apps::Ftb1HudView> model;  // Fireteam Bravo 1's, which is a model and no movies: only the playing HUD
+	std::unique_ptr<apps::Ftb1HudView> model;  // Fireteam Bravo 1's, which is a model and no movies
 	if (showHud && seed && !story.mission.objectives.empty()) {
 		switch ((*profile)->title()) {
 		case game::Title::Ftb2: {
@@ -371,7 +371,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 			break;
 		}
 		case game::Title::Ftb1: {
-			auto view = apps::Ftb1HudView::open(library);
+			auto view = apps::Ftb1HudView::open(library, *levelFile);
 			if (!view) {
 				return fail(view.error());
 			}
@@ -380,6 +380,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		}
 		}
 	}
+	// The pages of whichever HUD there is.
+	const auto paged = [&]() -> apps::Paged * { return hud ? static_cast<apps::Paged *>(hud.get()) : model.get(); };
 	apps::Character character(library, std::move(*person));
 	// With the second weapon, and what can be thrown: only if they are on the disc.
 	std::optional<apps::Character> armed;
@@ -873,8 +875,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 		} else {
 			play();
 		}
-		if (hud && page != hud::Page::Playing) {
-			hud->show(page);
+		if (paged() && page != hud::Page::Playing) {
+			paged()->show(page);
 			for (int k = 0; k < 30; ++k) {
 				look({});
 			}
@@ -1076,8 +1078,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				continue;
 			}
-			if (hud) {
-				pages.mouse(event, hud->page(), mouseScale(event));
+			if (paged()) {
+				pages.mouse(event, paged()->page(), mouseScale(event));
 			}
 			for (const platform::Action action : actions) {
 				if (action == platform::Action::Help) {
@@ -1088,8 +1090,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 				pages.press(action);
 				switch (action) {
 				case platform::Action::Quit:
-					switch (leaving.press(hud && hud->page() != hud::Page::Playing)) {
-					case apps::Leaving::Quit::Closes: hud->close(); break;
+					switch (leaving.press(paged() && paged()->page() != hud::Page::Playing)) {
+					case apps::Leaving::Quit::Closes: paged()->close(); break;
 					case apps::Leaving::Quit::Asks: break;
 					case apps::Leaving::Quit::Leaves: return 0;
 					}
@@ -1148,31 +1150,33 @@ int runMission(MissionOptions options, platform::Window *given) {
 		// After a long pause, as of a window that is moved, it does not catch up.
 		owed += std::min(static_cast<float>(now - before) * 1e-9f, 0.1f) * speed;
 		before = now;
-		const bool playing = !hud || hud->page() == hud::Page::Playing;
+		apps::Paged *const onScreen = paged();
+		const bool playing = !onScreen || onScreen->page() == hud::Page::Playing;
 		wasPlaying = wasPlaying && playing && !helping && !leaving.open();
 		controls->steady(state.player);
 		controls->aim(playing);
-		controls->capture(!helping && !leaving.open() && (!hud || hud->page() == hud::Page::Playing || hud->page() == hud::Page::Team));
+		controls->capture(!helping && !leaving.open() && (playing || onScreen->page() == hud::Page::Team));
 		if (helping || leaving.open()) {
 			owed = 0;
 		}
-		if (hud && hud->page() == hud::Page::Playing) {
+		if (onScreen && playing) {
 			(void)pages.read(controls->layout(), controls->held());
-			if (pages.takePause()) {
-				hud->show(hud::Page::Pause);
-			} else if (pages.takeMap()) {
-				hud->show(hud::Page::Map);
-			} else if (pages.takeTeam() && !state.player.binoculars && state.player.gun.modeHeld < sim::rules::kModeHeld && state.player.health > 0 && story.teammate != 0) {
-				hud->show(hud::Page::Team);
+			// A button whose page the HUD does not have is not taken.
+			if (onScreen->offers(hud::Page::Pause) && pages.takePause()) {
+				onScreen->show(hud::Page::Pause);
+			} else if (onScreen->offers(hud::Page::Map) && pages.takeMap()) {
+				onScreen->show(hud::Page::Map);
+			} else if (onScreen->offers(hud::Page::Team) && pages.takeTeam() && !state.player.binoculars && state.player.gun.modeHeld < sim::rules::kModeHeld && state.player.health > 0 && story.teammate != 0) {
+				onScreen->show(hud::Page::Team);
 			}
-		} else if (hud) {
+		} else if (onScreen) {
 			const bool mapButton = pages.takeMap(), pauseButton = pages.takePause(), teamButton = pages.takeTeam();
-			if (hud->page() == hud::Page::Map ? mapButton : hud->page() == hud::Page::Team ? teamButton : pauseButton) {
-				hud->close();
+			if (onScreen->page() == hud::Page::Map ? mapButton : onScreen->page() == hud::Page::Team ? teamButton : pauseButton) {
+				onScreen->close();
 			}
 		}
 		for (; owed >= sim::rules::kStep; owed -= sim::rules::kStep) {
-			wasPlaying = wasPlaying && (!hud || hud->page() == hud::Page::Playing);
+			wasPlaying = wasPlaying && (!paged() || paged()->page() == hud::Page::Playing);
 			// The team menu takes the buttons, and the mission goes on. It waits while another page is there.
 			if (hud && hud->page() == hud::Page::Team) {
 				const sim::Input all = controls->read();
@@ -1220,7 +1224,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 				}
 				continue;
 			}
-			if (!hud || hud->page() == hud::Page::Playing) {
+			if (!paged() || paged()->page() == hud::Page::Playing) {
 				// What was pressed on a page is not for what comes after it.
 				if (!std::exchange(wasPlaying, true)) {
 					controls->forget();
@@ -1250,8 +1254,8 @@ int runMission(MissionOptions options, platform::Window *given) {
 					hud->close();
 				}
 			}
-			if (hud && hud->takeClosed()) {
-				hud->show(hud::Page::Playing);
+			if (paged() && paged()->takeClosed()) {
+				paged()->show(hud::Page::Playing);
 			}
 		}
 		if (std::exchange(again, false)) {

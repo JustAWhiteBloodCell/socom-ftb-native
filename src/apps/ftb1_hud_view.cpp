@@ -59,8 +59,10 @@ std::set<std::pair<std::vector<std::uint32_t>, std::uint32_t>> wanted() {
 			facts.ammo = hud::Ftb1Facts::Ammo{};
 			facts.toMate = std::array<float, 2>{0, 1};
 			facts.marks.push_back({});
-			for (const hud::Ftb1Piece &piece : hud::ftb1Playing(facts).pieces) {
-				out.emplace(piece.path, piece.texture);
+			for (const hud::Ftb1Shown &shown : {hud::ftb1Playing(facts), hud::ftb1Map(facts, {})}) {
+				for (const hud::Ftb1Piece &piece : shown.pieces) {
+					out.emplace(piece.path, piece.texture);
+				}
 			}
 		}
 	}
@@ -88,8 +90,13 @@ std::expected<assets::Texture, std::string> textureOf(cache::Store store, std::s
 
 }  // namespace
 
-std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(assets::Library &library) {
+std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(assets::Library &library, const std::string &level) {
 	std::unique_ptr<Ftb1HudView> out(new Ftb1HudView());
+	auto maps = library.lineMaps(level);
+	if (!maps) {
+		return std::unexpected(maps.error().message);
+	}
+	out->maps_ = std::move(*maps);
 	vfs::Tree &tree = library.tree();
 	const auto entry = entryOf(tree, kModels, "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(formats::Error{disc::ErrorCode::OutOfRange, entry.error()});
@@ -150,8 +157,18 @@ std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(asset
 	return out;
 }
 
+void Ftb1HudView::show(hud::Page page) {
+	if (!offers(page)) {
+		return;
+	}
+	page_ = page;
+	// It opens on the player (ui-hud-ftb1.md, "Tactical map").
+	view_ = {facts_.at, hud::MapView{}.scale};
+}
+
 void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story) {
 	facts_.yaw = state.player.yaw;
+	facts_.at = {state.player.position[0], state.player.position[2]};
 	facts_.toMate.reset();
 	if (mate != nullptr) {
 		facts_.toMate = std::array<float, 2>{mate->position[0] - state.player.position[0], mate->position[2] - state.player.position[2]};
@@ -207,6 +224,15 @@ std::expected<void, render::Error> Ftb1HudView::prepare(render::Renderer &render
 }
 
 void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) {
+	if (page_ == hud::Page::Map) {
+		const hud::Ftb1Shown shown = hud::ftb1Map(facts_, view_);
+		const std::span<const hud::Ftb1Piece> pieces(shown.pieces);
+		drawPieces(pieces.first(shown.underMap), vertices, indices, batches);
+		drawMapLines(vertices, indices, batches);
+		drawPieces(pieces.subspan(shown.underMap), vertices, indices, batches);
+		drawLines(shown.lines, vertices, indices, batches);
+		return;
+	}
 	facts_.marks.clear();
 	std::vector<std::array<float, 3>> places;
 	for (const auto &mark : marks_) {
@@ -222,7 +248,37 @@ void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::u
 		}
 	}
 	const hud::Ftb1Shown shown = hud::ftb1Playing(facts_);
-	for (const hud::Ftb1Piece &piece : shown.pieces) {
+	drawPieces(shown.pieces, vertices, indices, batches);
+	drawLines(shown.lines, vertices, indices, batches);
+}
+
+void Ftb1HudView::drawMapLines(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const {
+	const auto &at = facts_.at;
+	const auto map = std::ranges::find_if(maps_, [&](const formats::LineMap &one) { return at[0] >= one.low[0] && at[1] >= one.low[1] && at[0] <= one.high[0] && at[1] <= one.high[1]; });
+	if (map == maps_.end()) {
+		return;
+	}
+	render::Batch batch;
+	batch.first = static_cast<std::uint32_t>(indices.size());
+	batch.material.blend = render::Blend::Mix;
+	batch.material.writeDepth = false;
+	batch.material.flat = true;
+	// In twentieths of a pixel, as movies are.
+	constexpr float kUnits = 20;
+	for (const ui::Draw &draw : hud::drawMap(map->lines, view_, {}, hud::kFtb1Map)) {
+		for (const ui::Vertex &v : draw.vertices) {
+			indices.push_back(static_cast<std::uint32_t>(vertices.size()));
+			vertices.push_back({{v.x / kUnits / kWide * 2 - 1, v.y / kUnits / kHigh * 2 - 1, 0}, draw.color, {}});
+		}
+	}
+	batch.count = static_cast<std::uint32_t>(indices.size()) - batch.first;
+	if (batch.count > 0) {
+		batches.push_back(batch);
+	}
+}
+
+void Ftb1HudView::drawPieces(std::span<const hud::Ftb1Piece> pieces, std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const {
+	for (const hud::Ftb1Piece &piece : pieces) {
 		const auto found = models_.find(std::pair{piece.path, piece.texture});
 		if (found == models_.end() || !found->second.drawable) {
 			continue;
@@ -260,6 +316,9 @@ void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::u
 			batches.push_back(batch);
 		}
 	}
+}
+
+void Ftb1HudView::drawLines(std::span<const hud::Ftb1Line> lines, std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const {
 	if (!pagesDrawn_) {
 		return;
 	}
@@ -275,7 +334,7 @@ void Ftb1HudView::draw(std::vector<render::Vertex> &vertices, std::vector<std::u
 	batch.material.blend = render::Blend::Mix;
 	batch.material.writeDepth = false;
 	batch.material.flat = true;
-	for (const hud::Ftb1Line &line : shown.lines) {
+	for (const hud::Ftb1Line &line : lines) {
 		float atX = 0, top = 0;
 		if (line.at) {
 			atX = (*line.at)[0];

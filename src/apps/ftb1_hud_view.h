@@ -9,17 +9,25 @@
 #include "drawable.h"
 #include "formats/font.h"
 #include "hud/ftb1_hud.h"
+#include "paged.h"
 #include "sim/combat.h"
 #include "sim/story.h"
 
 namespace socom::apps {
 
 // Fireteam Bravo 1's HUD over a mission: the model HUD.mb of KEYSTONE.ZDB and the lines of GLOBAL.ZDB's font
-// (docs/re/ui-hud-ftb1.md). Only looks at the state. It has the playing HUD only: no map, pause or team menu.
-class Ftb1HudView final : public Covering {
+// (docs/re/ui-hud-ftb1.md). Only looks at the state. Its pages: the map, and not yet the pause or team menu.
+class Ftb1HudView final : public Covering, public Paged {
 public:
-	// library must not go before it.
-	[[nodiscard]] static std::expected<std::unique_ptr<Ftb1HudView>, std::string> open(assets::Library &library);
+	// level: the file with the mission's level. library must not go before it.
+	[[nodiscard]] static std::expected<std::unique_ptr<Ftb1HudView>, std::string> open(assets::Library &library, const std::string &level);
+
+	[[nodiscard]] hud::Page page() const override { return page_; }
+	[[nodiscard]] bool offers(hud::Page page) const override { return page == hud::Page::Playing || page == hud::Page::Map; }
+	void show(hud::Page page) override;
+	void close() override { page_ = hud::Page::Playing; }
+	// It closes only when told to.
+	[[nodiscard]] bool takeClosed() override { return false; }
 
 	// One step: what the HUD shows of the state. mate: who is the teammate, if there is one; arsenal and story: the mission's, if it has them.
 	void step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story);
@@ -40,6 +48,9 @@ private:
 		std::optional<Drawable> drawable;
 	};
 	Ftb1HudView() = default;
+	void drawPieces(std::span<const hud::Ftb1Piece> pieces, std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const;
+	void drawLines(std::span<const hud::Ftb1Line> lines, std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const;
+	void drawMapLines(std::vector<render::Vertex> &vertices, std::vector<std::uint32_t> &indices, std::vector<render::Batch> &batches) const;
 
 	std::map<std::pair<std::vector<std::uint32_t>, std::uint32_t>, Model> models_;  // of the nodes that can be drawn, by path and texture
 	std::map<std::vector<std::uint32_t>, formats::node::Matrix> places_;  // of every node, by path
@@ -50,6 +61,9 @@ private:
 	std::vector<std::pair<std::string, sim::Vector>> marks_;  // of the story, by name and place
 	sim::Vector from_{};  // the player
 	render::Matrix seen_{};
+	hud::Page page_ = hud::Page::Playing;
+	std::vector<formats::LineMap> maps_;
+	hud::MapView view_;
 };
 
 // Releases it, if there still is one, when it goes. To be declared after the renderer it is prepared for.

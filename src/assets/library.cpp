@@ -696,6 +696,18 @@ std::expected<Library::Population, Error> Library::mission(const std::string &le
 	return Population{std::move(*people), std::move(*regions)};
 }
 
+std::expected<std::vector<formats::LineMap>, Error> Library::lineMaps(const std::string &level) {
+	const auto files = missionFiles(level);
+	const auto maps = files ? ofType(files->mission, "AIMm") : std::unexpected(files.error());
+	if (!maps) {
+		return std::unexpected(maps.error());
+	}
+	if (maps->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no maps"});
+	}
+	return formats::readLineMaps(maps->front(), game_.regions);
+}
+
 namespace {
 
 // The stream that is heard as a sound. Of those in three voices the last, the one that was: what chooses is not known.

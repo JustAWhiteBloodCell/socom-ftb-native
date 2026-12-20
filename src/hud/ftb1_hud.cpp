@@ -121,4 +121,20 @@ Ftb1Shown ftb1Playing(const Ftb1Facts &facts) {
 	return out;
 }
 
+Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view) {
+	// Unnamed nodes of tacmap: the window's frame and the view's cone (docs/re/ui-hud-ftb1.md).
+	constexpr std::uint32_t kFrame = 0x2414ED60, kCone = 0x7340144E;
+	constexpr std::array<std::uint8_t, 4> kPlayerSign{0xF0, 0xAA, 0x2F, 255};
+	const std::uint32_t tacmap = nameHash("tacmap");
+	Ftb1Shown out;
+	add(out, {kEveryState});
+	add(out, {tacmap});
+	add(out, {tacmap, kFrame});
+	const std::array<float, 2> self = onMap(view, facts.at, kFtb1Map);
+	out.pieces.push_back({{tacmap, nameHash("SEAL_1")}, 1, kPlayerSign, {}, 0, self, 0});
+	out.underMap = out.pieces.size();
+	out.pieces.push_back({{tacmap, kCone}, 1, std::nullopt, {}, std::numbers::pi_v<float> + facts.yaw, self, 0});
+	return out;
+}
+
 }  // namespace socom::hud

@@ -11,6 +11,7 @@
 #include "formats/map_lines.h"
 #include "hud/hud.h"
 #include "hud/messages.h"
+#include "paged.h"
 #include "screen.h"
 #include "sim/action.h"
 #include "sim/combat.h"
@@ -25,7 +26,7 @@ namespace socom::apps {
 [[nodiscard]] std::optional<std::array<float, 2>> objectivePlace(const sim::Story &story, const sim::State &state, std::size_t number, const formats::ObjectiveText &text);
 
 // The HUD of a mission over its picture. Only looks at the state.
-class HudView final : public Covering {
+class HudView final : public Covering, public Paged {
 public:
 	// level: the file with the mission's level. library must not go before it.
 	[[nodiscard]] static std::expected<std::unique_ptr<HudView>, std::string> open(cache::Store store, assets::Library &library, const std::string &level);
@@ -53,9 +54,10 @@ public:
 	[[nodiscard]] std::expected<void, std::string> step(const sim::State &state, const Seen &seen);
 
 	// The page on the screen. While it is not the one of playing, the mission waits.
-	hud::Page page() const { return state_.page; }
-	void close() { hud::Hud::close(state_); }
-	void show(hud::Page page) { hud::Hud::show(state_, page, state_.facts); }
+	[[nodiscard]] hud::Page page() const override { return state_.page; }
+	[[nodiscard]] bool offers(hud::Page) const override { return true; }
+	void close() override { hud::Hud::close(state_); }
+	void show(hud::Page page) override { hud::Hud::show(state_, page, state_.facts); }
 	enum class Choice { Resume, Restart, Abort, Invert };
 	// Of the pause menu, once.
 	[[nodiscard]] std::optional<Choice> takeChoice();
@@ -64,7 +66,7 @@ public:
 	[[nodiscard]] std::vector<std::uint32_t> takeSounds() { return std::exchange(state_.heard, {}); }
 	// Of a page, once: whether it is over. And of the team menu, what was chosen in it.
 	enum class Order { FireAtWill, HoldFire, Follow, HoldPosition, MoveTo, Cover, Plant, Deploy };
-	[[nodiscard]] bool takeClosed() { return std::exchange(state_.closed, false); }
+	[[nodiscard]] bool takeClosed() override { return std::exchange(state_.closed, false); }
 	[[nodiscard]] std::optional<Order> takeOrder();
 	// Of Deploy, the place of what is to be thrown among what the teammate carries.
 	[[nodiscard]] std::size_t deployed() const { return deployed_; }

@@ -29,19 +29,19 @@ constexpr std::uint8_t kObjective = 6;
 constexpr formats::Color kChosen{176, 60, 161, 8 * 17};
 
 // How far a point is inside an edge of the window.
-float inside(const Point &p, std::size_t edge) {
+float inside(const Point &p, std::size_t edge, const std::array<float, 4> &box) {
 	const float v = p[edge % 2];
-	return edge < 2 ? v - kMapWindow[edge] : kMapWindow[edge] - v;
+	return edge < 2 ? v - box[edge] : box[edge] - v;
 }
 
 Point between(const Point &a, const Point &b, float t) { return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t}; }
 
-std::vector<Point> cut(std::vector<Point> polygon) {
+std::vector<Point> cut(std::vector<Point> polygon, const std::array<float, 4> &box) {
 	for (std::size_t edge = 0; edge < 4 && !polygon.empty(); ++edge) {
 		std::vector<Point> out;
 		for (std::size_t i = 0; i < polygon.size(); ++i) {
 			const Point &a = polygon[i], &b = polygon[(i + 1) % polygon.size()];
-			const float da = inside(a, edge), db = inside(b, edge);
+			const float da = inside(a, edge, box), db = inside(b, edge, box);
 			if (da >= 0) {
 				out.push_back(a);
 			}
@@ -54,9 +54,9 @@ std::vector<Point> cut(std::vector<Point> polygon) {
 	return polygon;
 }
 
-bool cut(Point &a, Point &b) {
+bool cut(Point &a, Point &b, const std::array<float, 4> &box) {
 	for (std::size_t edge = 0; edge < 4; ++edge) {
-		const float da = inside(a, edge), db = inside(b, edge);
+		const float da = inside(a, edge, box), db = inside(b, edge, box);
 		if (da < 0 && db < 0) {
 			return false;
 		}
@@ -73,11 +73,11 @@ ui::Vertex vertex(float x, float y) { return {x * kUnits, y * kUnits, 0, 0}; }
 
 }  // namespace
 
-Point onMap(const MapView &view, const Point &place) {
-	return {kMapMiddle[0] + (place[0] - view.centre[0]) * view.scale, kMapMiddle[1] + (place[1] - view.centre[1]) * view.scale};
+Point onMap(const MapView &view, const Point &place, const MapWindow &window) {
+	return {window.middle[0] + (place[0] - view.centre[0]) * view.scale, window.middle[1] + (place[1] - view.centre[1]) * view.scale};
 }
 
-std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view, std::span<const std::uint32_t> chosen) {
+std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const MapView &view, std::span<const std::uint32_t> chosen, const MapWindow &window) {
 	std::vector<ui::Draw> out;
 	for (const bool areas : {true, false}) {
 		for (const formats::MapLine &line : lines) {
@@ -88,7 +88,7 @@ std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const 
 			const formats::Color color = objective ? kChosen : areas ? kLooks[line.type].area : kLooks[line.type].line;
 			std::vector<Point> points;
 			for (const Point &p : line.points) {
-				points.push_back(onMap(view, p));
+				points.push_back(onMap(view, p, window));
 			}
 			if (color[3] == 0 || points.size() < 2) {
 				continue;
@@ -97,7 +97,7 @@ std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const 
 			if (areas) {
 				// As the game has it, a fan from the first.
 				for (std::size_t i = 2; i < points.size(); ++i) {
-					const auto part = cut(std::vector<Point>{points[0], points[i - 1], points[i]});
+					const auto part = cut(std::vector<Point>{points[0], points[i - 1], points[i]}, window.box);
 					for (std::size_t k = 2; k < part.size(); ++k) {
 						for (const Point &p : {part[0], part[k - 1], part[k]}) {
 							draw.vertices.push_back(vertex(p[0], p[1]));
@@ -108,7 +108,7 @@ std::vector<ui::Draw> drawMap(const std::vector<formats::MapLine> &lines, const 
 				for (std::size_t i = 1; i < points.size(); ++i) {
 					Point a = points[i - 1], b = points[i];
 					const float length = std::hypot(b[0] - a[0], b[1] - a[1]);
-					if (!(length > 0) || !cut(a, b)) {
+					if (!(length > 0) || !cut(a, b, window.box)) {
 						continue;
 					}
 					// A pixel wide.
