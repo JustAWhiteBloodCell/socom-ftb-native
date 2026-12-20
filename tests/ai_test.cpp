@@ -1331,6 +1331,39 @@ void testMateSight() {
 	check(fired(221.4f, 188.6f, rules::kMateSight) > 0 && fired(221.4f, 188.6f, first) == 0, "at 44 degrees and 290: within the second game's cone, not the first's");
 }
 
+// Put just over a face too steep to stand on (normal y 0.648) and going nowhere, the teammate drops onto it and slides down at once,
+// as the game's does (gameplay-collision.md, "The teammate on steep ground"); on a flat floor it stays.
+void testRestsOnSteep() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	constexpr float kRise = 1.176f;  // tan of the face's slope
+	const std::vector<formats::CollisionPolygon> faces{{{{-500, 500 * kRise, -500}, {-500, -500 * kRise, 500}, {500, -500 * kRise, 500}, {500, 500 * kRise, -500}}, 12}};
+	const Ground steep(faces);
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	Person mate = someone(0, 0, 0, kMate);
+	mate.name = kName;
+	mate.position[1] = 0.3f;
+	State state = start(steep, {0, 400 * kRise, -400}, 0);
+	state.people = {mate};
+	arm(kScatter, arsenal, state);
+	for (int i = 0; i < 80; ++i) {
+		think(steep, all, arsenal, state, {}, kName);
+	}
+	const Vector &at = state.people[0].position;
+	check(at[2] > 5 && std::abs(at[1] + at[2] * kRise) < 1, "slides down the face, on it: " + std::to_string(at[1]) + " at z " + std::to_string(at[2]));
+
+	State flatOne = start(flat(), {0, 0, -300}, 0);
+	Person still = someone(0, 0, 0, kMate);
+	still.name = kName;
+	flatOne.people = {still};
+	arm(kScatter, arsenal, flatOne);
+	for (int i = 0; i < 80; ++i) {
+		think(flat(), all, arsenal, flatOne, {}, kName);
+	}
+	check(flatOne.people[0].position == Vector{0, 0, 0}, "and stays on a floor");
+}
+
 void testStaysAtUse() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground ground = flat(0, 2000);
@@ -2073,6 +2106,7 @@ int main() {
 	testLeash();
 	testStaysAtUse();
 	testUnderFire();
+	testRestsOnSteep();
 	testMateSight();
 	testBlows();
 	testMate();
