@@ -296,12 +296,13 @@ void testMatePaces() {
 // A teammate with no ground within 1 under them is told of, and how deep under the ground if it is over them; one on it is not.
 void testMateUnground() {
 	const sim::Ground ground = floor();
-	const auto told = [&](const sim::Vector &at) {
+	const auto told = [&](const sim::Vector &at, float fall = 0) {
 		sim::State state = sim::start(ground, {5, 0, 175}, 0);
 		sim::Person mate;
 		mate.name = 7;
 		mate.health = 1;
 		mate.position = at;
+		mate.fall = fall;
 		state.people = {mate};
 		fuzz::Watch watch(ground, std::nullopt, 7);
 		std::string said;
@@ -314,7 +315,7 @@ void testMateUnground() {
 		return said;
 	};
 	check(told({5, 0, 5}).empty() && told({5, 0.8f, 5}).empty(), "a teammate on the ground, or less than 1 over it");
-	check(told({5, 12, 5}).find("no ground under") != std::string::npos, "one 12 over it");
+	check(told({5, 12, 5}).find("no ground under") != std::string::npos && told({5, 12, 5}, -20).empty(), "one 12 over it, unless falling");
 	check(told({900, 0, 5}).find("no ground under") != std::string::npos, "one off the level");
 	check(told({5, -12, 5}).find("12.0 under the ground") != std::string::npos, "one 12 under it: " + told({5, -12, 5}));
 }

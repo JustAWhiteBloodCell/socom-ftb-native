@@ -283,6 +283,23 @@ void fallen(const Ground &ground, const Arsenal &arsenal, State &state) {
 	}
 }
 
+// Who falls goes down faster each step until they are on what is under them, or stays where they were if nothing is.
+void drop(const Ground &ground, State &state) {
+	for (Person &person : state.people) {
+		if (person.fall >= 0) {
+			continue;
+		}
+		const float from = person.position[1];
+		person.fall = std::max(person.fall - rules::kGravity * rules::kStep, -rules::kFastest);
+		person.position[1] = from + person.fall * rules::kStep;
+		const auto under = ground.stand(person.position[0], person.position[2], from + 0.01f);
+		if (!under || person.position[1] <= under->feet) {
+			person.position[1] = under ? under->feet : from;
+			person.fall = 0;
+		}
+	}
+}
+
 bool taken(const State &state, std::size_t who, const Vector &at) {
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		const Person &other = state.people[i];
@@ -422,7 +439,7 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		support = higher;
 	}
 	// Not up a face that holds nobody whose top, the first flatter face ahead, is over a low step; up steep faces that hold (O60);
-	// down any drop at once (the fall is ours). (gameplay-ai.md, "On edges, steps and walls")
+	// off any drop. (gameplay-ai.md, "On edges, steps and walls")
 	// Followed up the face itself, a probe at a time, so a floor overhead is not taken for its top.
 	const auto ends = [&] {
 		float last = support->feet;
@@ -445,7 +462,14 @@ void go(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, S
 		mind.going = false;
 		return;
 	}
-	to[1] = support->feet;
+	// Down more than a step they fall, as the player does; the game's teammate walks off a drop of 5 to 40 and falls to the
+	// ground below (gameplay-ai.md, "On edges, steps and walls").
+	if (person.fall < 0 || support->feet < person.position[1] - rules::kClimb) {
+		to[1] = person.position[1];
+		person.fall = std::min(person.fall, -rules::kGravity * rules::kStep);
+	} else {
+		to[1] = support->feet;
+	}
 	// No step goes deeper into a wall than a push of 4, nearer than 2.3 to it; the game's teammate came to 2.35 of one. Who stands
 	// so far in, as between two walls, is not held where they are. What has a top within a step is not a wall but a step: the
 	// game's teammate walks up to the riser of one 5 or 6 high and is on its top at once, and does not go up 7 (re/gameplay-ai.md,
@@ -973,6 +997,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 	const auto mate = static_cast<std::size_t>(named - state.people.begin());
 	wake(arsenal, waking, state);
 	fallen(ground, arsenal, state);
+	drop(ground, state);
 	std::vector<Shot> shots;
 	for (std::size_t i = 0; i < state.people.size(); ++i) {
 		if (i == mate) {

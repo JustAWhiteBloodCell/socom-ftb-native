@@ -1180,6 +1180,41 @@ void testUnstick() {
 	check(mind.sidestep > 0 && mind.sideways >= 0 && mind.tries == 1 && out > 3 && out <= rules::kSidestepTo + 0.01f, "a way back while held is a step aside: " + std::to_string(out) + " away");
 }
 
+// Off a ledge higher than a step the teammate falls, faster and faster, as the player does; down one lower it is on the floor at once
+// (gameplay-ai.md, "On edges, steps and walls").
+void testDrop() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const auto frames = [&](float high) {
+		std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12},
+													 {{{-500, high, -500}, {-500, high, 0}, {500, high, 0}, {500, high, -500}}, 12},
+													 {{{-500, high, 0}, {-500, 0, 0}, {500, 0, 0}, {500, high, 0}}, 12}};
+		const Ground ledge(faces);
+		Arsenal arsenal = makeArsenal();
+		arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+		const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+		Person mate = someone(0, -30, 0, kMate);
+		mate.name = kName;
+		mate.position[1] = high;
+		State state = start(ledge, {0, 0, 100}, 0);
+		state.people = {mate};
+		arm(kScatter, arsenal, state);
+		int between = 0, fell = 0;
+		for (int i = 0; i < 600 && state.people[0].position[1] > 0; ++i) {
+			state.player.velocity = {0, -10};
+			state.player.position[2] += 10.0f / 60;
+			const Person &one = state.people[0];
+			fell = std::max(fell, one.fall < 0 ? 1 : 0);
+			think(ledge, all, arsenal, state, {}, kName);
+			between += one.position[1] > 0 && one.position[1] < high - 0.01f ? 1 : 0;
+		}
+		return std::pair{state.people[0].position[1] == 0 && state.people[0].fall == 0, between};
+	};
+	const auto [down, falling] = frames(20);
+	check(down && falling >= 18 && falling <= 30, "off a ledge of 20 it falls for about 0.4 s: " + std::to_string(falling) + " frames between");
+	const auto [stepped, at] = frames(5);
+	check(stepped && at == 0, "down a step of 5 it is on the floor at once: " + std::to_string(at) + " frames between");
+}
+
 // Behind a face that looks the way they go, as from inside something whose faces look out: the push of the face once they are
 // past it is along their way, not a wall across it, and they go on out (MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806,
 // fuzz seeds 1 to 3). The game does not push from behind a face (re/gameplay-collision.md).
@@ -1893,6 +1928,7 @@ int main() {
 	testSlopes();
 	testPost();
 	testUnstick();
+	testDrop();
 	testBlows();
 	testMate();
 	testFriends();

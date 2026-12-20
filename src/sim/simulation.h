@@ -217,6 +217,7 @@ struct Person {
 	Concealment concealment{};
 	std::uint8_t deployed = 0;  // what of their body's throws they have thrown, a bit each
 	float slide = 0;            // down what is too steep, along it, as the player's
+	float fall = 0;             // how fast they fall, up as positive; 0 on the ground
 	bool operator==(const Person &) const = default;
 };
 inline constexpr std::size_t kMostPeople = 256;

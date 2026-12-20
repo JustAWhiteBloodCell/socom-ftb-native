@@ -260,10 +260,10 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 			}
 		}
 	}
-	// The teammate with no ground within 1 under their feet, as over a hole, off the level or deep in it: the game's teammate stands
+	// The teammate with no ground within 1 under their feet, not falling, as over a hole, off the level or deep in it: the game's teammate stands
 	// on the collision mesh and a move with no ground under it is refused (gameplay-ai.md, "On edges, steps and walls"). Told once.
 	if (const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);
-		mate != state.people.end() && !unground_ && mate->health > 0 && finite(mate->position) && state.tick % 60 == 0 && state.tick > *first_ + 60) {
+		mate != state.people.end() && !unground_ && mate->health > 0 && mate->fall >= 0 && finite(mate->position) && state.tick % 60 == 0 && state.tick > *first_ + 60) {
 		const sim::Vector &m = mate->position;
 		if (const auto rest = ground_->stand(m[0], m[2], m[1] + 0.5f); !rest || rest->feet < m[1] - 1) {
 			unground_ = true;
