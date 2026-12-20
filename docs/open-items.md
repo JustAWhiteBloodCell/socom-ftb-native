@@ -182,3 +182,6 @@
   The game ends a slide by a second, sphere-shaped look at the ground that only answers near some edges, and treats an edge it
   meets as level; what it answers, and how high, is not yet known well enough to build. A first engine rule (the sphere's rest
   within 6 of an edge shared with ground stood on) fixed the 0.68 face and made the 0.648 face worse, so it is not in.
+- **O68** Enemies still walk by go()'s old push walk, not the teammate's probe, slide and stall test, and in FTB1's fuzz two guards
+  end 5 into a wall (POLAND_MINE 3 at 501.5 127.8 1521.1, BANG_VILLAGE 3). Moving them over breaks ten ai_test cases built on
+  the push walk; whether the game's enemies use the teammate's 4.9-ahead probe and stall test is not known (asked of the reader).
