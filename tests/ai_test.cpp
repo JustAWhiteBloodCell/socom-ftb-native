@@ -1353,6 +1353,19 @@ void testRestsOnSteep() {
 	const Vector &at = state.people[0].position;
 	check(at[2] > 5 && std::abs(at[1] + at[2] * kRise) < 1, "slides down the face, on it: " + std::to_string(at[1]) + " at z " + std::to_string(at[2]));
 
+	// Steeper than what the body rests on (normal y 0.605): the feet go on its plane, and it slides down all the same.
+	constexpr float kSteeper = 1.3159f;
+	const std::vector<formats::CollisionPolygon> steeper{{{{-500, 500 * kSteeper, -500}, {-500, -500 * kSteeper, 500}, {500, -500 * kSteeper, 500}, {500, 500 * kSteeper, -500}}, 12}};
+	const Ground cliff(steeper);
+	State onCliff = start(cliff, {0, 400 * kSteeper, -400}, 0);
+	onCliff.people = {mate};
+	arm(kScatter, arsenal, onCliff);
+	for (int i = 0; i < 80; ++i) {
+		think(cliff, all, arsenal, onCliff, {}, kName);
+	}
+	const Vector &down = onCliff.people[0].position;
+	check(down[2] > 5 && std::abs(down[1] + down[2] * kSteeper) < 0.1f, "and down one steeper still, its feet on it: " + std::to_string(down[1]) + " at z " + std::to_string(down[2]));
+
 	State flatOne = start(flat(), {0, 0, -300}, 0);
 	Person still = someone(0, 0, 0, kMate);
 	still.name = kName;

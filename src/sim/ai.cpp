@@ -284,6 +284,16 @@ void fallen(const Ground &ground, const Arsenal &arsenal, State &state) {
 }
 
 // Who falls goes down faster each step until they are on what is under them, or stays where they were if nothing is.
+constexpr float kOnPlane = 0.05f;  // ours: how far over a steep face's plane the feet may already be
+
+// What holds someone at x and z: what they stand on, no higher than highest, or else a face too steep for that no higher than the
+// feet, on whose plane the feet go as the game's teammate's do, 0 to 0.02 over it (gameplay-collision.md, "The teammate on steep
+// ground"). Nobody is lifted onto such a face.
+std::optional<Ground::Support> holds(const Ground &ground, float x, float z, float highest, float feet) {
+	const auto on = ground.stand(x, z, highest);
+	return on ? on : ground.face(x, z, std::min(highest, feet + kOnPlane));
+}
+
 void drop(const Ground &ground, State &state) {
 	for (Person &person : state.people) {
 		if (person.fall >= 0) {
@@ -292,7 +302,7 @@ void drop(const Ground &ground, State &state) {
 		const float from = person.position[1];
 		person.fall = std::max(person.fall - rules::kGravity * rules::kStep, -rules::kFastest);
 		person.position[1] = from + person.fall * rules::kStep;
-		const auto under = ground.stand(person.position[0], person.position[2], from + 0.01f);
+		const auto under = holds(ground, person.position[0], person.position[2], from + 0.01f, from);
 		if (!under || person.position[1] <= under->feet) {
 			person.position[1] = under ? under->feet : from;
 			person.fall = 0;
@@ -300,32 +310,35 @@ void drop(const Ground &ground, State &state) {
 	}
 }
 
-// Who does not go anywhere falls where nothing within a step holds them, and slides down a face too steep to stand on, with friction
-// on all, as the game's teammate put on one does at once (gameplay-collision.md, "The teammate on steep ground").
-void rest(const Ground &ground, State &state) {
-	for (Person &person : state.people) {
-		if (person.health <= 0 || person.fall < 0 || person.mind.going) {
-			continue;
-		}
-		const auto on = ground.stand(person.position[0], person.position[2], person.position[1] + rules::kClimb);
-		if (!on || on->feet < person.position[1] - rules::kClimb) {
-			person.fall = -rules::kGravity * rules::kStep;
-			continue;
-		}
-		if (!on->face || on->normal[1] >= rules::kGround) {
-			person.slide = 0;
-			person.position[1] = on->feet;
-			continue;
-		}
-		const auto step = slideDown(person.slide, on->normal, {0, 0}, 0);
-		const Vector to{person.position[0] + step[0], person.position[1], person.position[2] + step[1]};
-		const auto under = ground.stand(to[0], to[2], on->feet + rules::kClimb);
-		if (under && under->feet >= on->feet - rules::kClimb) {
-			person.position = {to[0], under->feet, to[2]};
-		} else {
-			person.position = to;
-			person.fall = -rules::kGravity * rules::kStep;
-		}
+// The teammate, going nowhere, falls where nothing within a step holds it, and slides down a face too steep to stand on, with
+// friction on all, as the game's put on one does at once (gameplay-collision.md, "The teammate on steep ground"). Not others: the
+// missions put some on such faces, and whether they slide is not known.
+void rest(const Ground &ground, State &state, std::size_t mate) {
+	if (mate >= state.people.size()) {
+		return;
+	}
+	Person &person = state.people[mate];
+	if (person.health <= 0 || person.fall < 0 || person.mind.going) {
+		return;
+	}
+	const auto on = holds(ground, person.position[0], person.position[2], person.position[1] + rules::kClimb, person.position[1]);
+	if (!on || on->feet < person.position[1] - rules::kClimb) {
+		person.fall = -rules::kGravity * rules::kStep;
+		return;
+	}
+	if (!on->face || on->normal[1] >= rules::kGround) {
+		person.slide = 0;
+		person.position[1] = on->feet;
+		return;
+	}
+	const auto step = slideDown(person.slide, on->normal, {0, 0}, 0);
+	const Vector to{person.position[0] + step[0], person.position[1], person.position[2] + step[1]};
+	const auto under = holds(ground, to[0], to[2], on->feet + rules::kClimb, on->feet);
+	if (under && under->feet >= on->feet - rules::kClimb) {
+		person.position = {to[0], under->feet, to[2]};
+	} else {
+		person.position = to;
+		person.fall = -rules::kGravity * rules::kStep;
 	}
 }
 
@@ -1257,7 +1270,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 	if (mate < state.people.size()) {
 		accompany(ground, grid, shut, arsenal, state, mate, shots, underFire, sight);
 	}
-	rest(ground, state);
+	rest(ground, state, mate);
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
 	hear(arsenal, waking, state);
 }
