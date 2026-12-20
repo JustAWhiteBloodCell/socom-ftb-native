@@ -5,7 +5,9 @@
 #include <random>
 #include <string>
 
+#include "dsl/zrdr.h"
 #include "formats/map_lines.h"
+#include "formats/names.h"
 
 using namespace socom;
 using Bytes = std::vector<std::byte>;
@@ -73,8 +75,33 @@ void testFirstGame() {
 	check(!other || (*other)[0].lines.empty(), "not where the second game has them");
 }
 
+// FTB1's objective list, made-up: one always shown with its lines and place, a sub-objective shown by a variable.
+void testObjectiveNames() {
+	using formats::ZrdrNode;
+	formats::Zrdr tree;
+	tree.strings = {"OBJECTIVES", "NAME", "Go There", "LINE_IDS", "LOCATION", "VALVE", "V1", "Then This", "DISPLAY_VALVE", "Shows", "ISSUB_OBJECTIVE"};
+	const auto text = [](std::uint32_t i) { return ZrdrNode{3, 0, i, {}}; };
+	const auto list = [](std::vector<ZrdrNode> children) { return ZrdrNode{4, 0, 0, std::move(children)}; };
+	const ZrdrNode first = list({text(1), list({text(2)}), text(3), list({ZrdrNode{1, 7, 0, {}}}), text(4), list({ZrdrNode{2, std::bit_cast<std::uint32_t>(12.5f), 0, {}}, ZrdrNode{2, std::bit_cast<std::uint32_t>(-3.0f), 0, {}}}), text(5), list({text(6)})});
+	const ZrdrNode second = list({text(1), list({text(7)}), text(5), list({text(6)}), text(8), list({text(9)}), text(10), list({})});
+	tree.top = list({text(0), list({first, second})});
+	const Bytes bytes = dsl::writeZrdr(tree);
+	const auto read = formats::readObjectiveNames(bytes);
+	check(read && read->size() == 2, read ? "two objectives" : read.error().message);
+	if (read && read->size() == 2) {
+		const auto &a = (*read)[0], &b = (*read)[1];
+		check(a.name == "Go There" && a.shownBy == 0 && !a.sub && a.areas == std::vector<std::uint32_t>{7} && a.at == std::array{12.5f, -3.0f}, "always shown, with its line and place");
+		check(b.name == "Then This" && b.shownBy == formats::nameHash("Shows") && b.sub && b.areas.empty() && !b.at, "shown by a variable, under the first");
+	}
+	for (std::size_t size = 0; size < bytes.size(); size += 7) {
+		(void)formats::readObjectiveNames(std::span(bytes).first(size));
+	}
+	check(!formats::readObjectiveNames(std::span(bytes).first(bytes.size() / 2)), "half of it is refused");
+}
+
 int main() {
 	testFirstGame();
+	testObjectiveNames();
 	const Bytes good = make();
 	const auto maps = formats::parseLineMaps(good);
 	check(maps && maps->size() == 1 && (*maps)[0].lines.size() == 2, maps ? "a map" : maps.error().message);

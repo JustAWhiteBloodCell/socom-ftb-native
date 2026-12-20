@@ -170,6 +170,10 @@ void testMap() {
 	// 100 units to the east is 20 pixels right.
 	check(hud::onMap({facts.at, 0.2f}, {2085, 2435}, hud::kFtb1Map) == std::array<float, 2>{363.5f, 129.5f}, "0.2 pixels a unit");
 	check(shown.lines.empty(), "no words: the page's own are the program's");
+	facts.objectives = {{"First", false, true}, {"Under it", true, false}, {"Next", false, false}};
+	const hud::Ftb1Shown listed = hud::ftb1Map(facts, {facts.at, 0.2f});
+	check(listed.lines.size() == 3 && listed.lines[0].at == std::array{14.0f, 48.0f} && listed.lines[0].color == std::array<std::uint8_t, 4>{0x44, 0xBB, 0x44, 255}, "the current one first, green");
+	check(listed.lines.size() == 3 && listed.lines[1].at == std::array{24.0f, 60.0f} && listed.lines[2].at == std::array{14.0f, 72.0f} && listed.lines[2].color[1] == 255, "a sub-objective further in, the next white");
 }
 
 int main() {

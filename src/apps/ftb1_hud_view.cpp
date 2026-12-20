@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <utility>
 
 #include "formats/hud_scene.h"
 #include "formats/mesh.h"
@@ -97,6 +98,11 @@ std::expected<std::unique_ptr<Ftb1HudView>, std::string> Ftb1HudView::open(asset
 		return std::unexpected(maps.error().message);
 	}
 	out->maps_ = std::move(*maps);
+	auto objectives = library.objectiveNames(level);
+	if (!objectives) {
+		return std::unexpected(objectives.error().message);
+	}
+	out->objectives_ = std::move(*objectives);
 	vfs::Tree &tree = library.tree();
 	const auto entry = entryOf(tree, kModels, "ASST");
 	const auto parts = entry ? formats::parseParts(*entry) : std::unexpected(formats::Error{disc::ErrorCode::OutOfRange, entry.error()});
@@ -183,6 +189,19 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 			continue;
 		}
 		marks_.emplace_back(place.name, sim::Vector{place.position[0], place.position[1] + hud::kFtb1MarkAbove, place.position[2]});
+	}
+	// Those shown, by their variable if they have one; the first not done nor failed is the current one, as FTB1's objectives
+	// have no variable that makes them active (ui-hud-ftb1.md, "Tactical map").
+	facts_.objectives.clear();
+	bool current = false;
+	for (std::size_t i = 0; i < objectives_.size(); ++i) {
+		const formats::ObjectiveName &objective = objectives_[i];
+		if (objective.shownBy != 0 && sim::value(state, objective.shownBy) == 0) {
+			continue;
+		}
+		const auto standing = story != nullptr && i < story->mission.objectives.size() ? std::optional(sim::standing(*story, state, i)) : std::nullopt;
+		const bool open = standing != sim::Standing::Done && standing != sim::Standing::Failed;
+		facts_.objectives.push_back({objective.name, objective.sub, open && !std::exchange(current, true)});
 	}
 	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};
 	facts_.mate.reset();

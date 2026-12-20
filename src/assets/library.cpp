@@ -708,6 +708,18 @@ std::expected<std::vector<formats::LineMap>, Error> Library::lineMaps(const std:
 	return formats::readLineMaps(maps->front(), game_.regions);
 }
 
+std::expected<std::vector<formats::ObjectiveName>, Error> Library::objectiveNames(const std::string &level) {
+	const auto files = missionFiles(level);
+	const auto lists = files ? ofType(files->mission, "ZRDR", "objective_list.rdr") : std::unexpected(files.error());
+	if (!lists) {
+		return std::unexpected(lists.error());
+	}
+	if (lists->empty()) {
+		return std::unexpected(Error{ErrorCode::Unsupported, files->mission + ": no objective_list.rdr"});
+	}
+	return formats::readObjectiveNames(lists->front());
+}
+
 namespace {
 
 // The stream that is heard as a sound. Of those in three voices the last, the one that was: what chooses is not known.

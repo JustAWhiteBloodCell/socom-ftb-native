@@ -18,7 +18,7 @@ constexpr std::array<const char *, 3> kStances{"stand", "crouch", "prone"};
 constexpr std::uint32_t kEveryState = 0x737F0D43, kDot = 0xCA825A56;
 // The colors the game draws these with, not the meshes' own (docs/re/ui-hud-ftb1.md).
 constexpr std::array<std::uint8_t, 4> kMeter{0, 255, 0, 255}, kDotColor{255, 216, 0, 255}, kRay{224, 224, 224, 255};
-constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};  // the counts
+constexpr std::array<std::uint8_t, 4> kWhite{255, 255, 255, 255};  // the counts, and the map's list
 
 void add(Ftb1Shown &out, std::vector<std::uint32_t> path, float across = 1, std::optional<std::array<std::uint8_t, 4>> color = std::nullopt) {
 	out.pieces.push_back({std::move(path), across, color, {}, 0, std::nullopt, 0});
@@ -134,6 +134,14 @@ Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view) {
 	out.pieces.push_back({{tacmap, nameHash("SEAL_1")}, 1, kPlayerSign, {}, 0, self, 0});
 	out.underMap = out.pieces.size();
 	out.pieces.push_back({{tacmap, kCone}, 1, std::nullopt, {}, std::numbers::pi_v<float> + facts.yaw, self, 0});
+	// The list's rows, measured in one frame: tops 12 apart from 48, a sub-objective 10 further right.
+	constexpr float kLeft = 14, kSubLeft = 24, kTop = 48, kRow = 12;
+	constexpr std::array<std::uint8_t, 4> kCurrent{0x44, 0xBB, 0x44, 255};
+	float top = kTop;
+	for (const Ftb1Facts::Listed &objective : facts.objectives) {
+		out.lines.push_back({{}, objective.name, objective.current ? kCurrent : kWhite, std::array{objective.sub ? kSubLeft : kLeft, top}, false});
+		top += kRow;
+	}
 	return out;
 }
 

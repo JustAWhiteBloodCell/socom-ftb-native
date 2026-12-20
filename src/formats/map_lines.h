@@ -3,7 +3,9 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "disc/disc.h"
@@ -42,5 +44,16 @@ struct ObjectiveText {
 };
 
 [[nodiscard]] std::expected<std::vector<ObjectiveText>, Error> parseObjectiveTexts(std::span<const std::byte> entry);
+
+// What Fireteam Bravo 1's objective_list.rdr tells the map page of an objective (missions-ftb1.md), in the list's order.
+struct ObjectiveName {
+	std::string name;
+	std::uint32_t shownBy = 0;  // DISPLAY_VALVE: the variable that shows it, as hashed by name; 0: always shown
+	bool sub = false;           // listed under the one before
+	std::vector<std::uint32_t> areas;  // LINE_IDS: numbers of lines of the map
+	std::optional<std::array<float, 2>> at;  // LOCATION: x and z
+	bool operator==(const ObjectiveName &) const = default;
+};
+[[nodiscard]] std::expected<std::vector<ObjectiveName>, Error> readObjectiveNames(std::span<const std::byte> entry);
 
 }  // namespace socom::formats

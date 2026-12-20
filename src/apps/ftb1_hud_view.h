@@ -63,6 +63,7 @@ private:
 	render::Matrix seen_{};
 	hud::Page page_ = hud::Page::Playing;
 	std::vector<formats::LineMap> maps_;
+	std::vector<formats::ObjectiveName> objectives_;
 	hud::MapView view_;
 };
 

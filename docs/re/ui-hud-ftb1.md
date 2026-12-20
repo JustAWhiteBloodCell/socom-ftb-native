@@ -132,10 +132,16 @@ Select opens it, as in FTB2 ([ui-hud.md](ui-hud.md), *Tactical map*). PPSSPP's f
 | Draw order: 737F0D43, `tacmap`, its child 2414ED60 (the window's frame), SEAL_1 (F0AA2F) at the player, the lines and areas, then 7340144E, the view's cone, at the player turned by the facing | the draws | one-off |
 | The page's title, TACTICAL MAP, and its keys' help are in the program alone, as are the pause menu's words (RESUME, AIM PITCH, RESTART MISSION, ABORT MISSION): in memory, in no file of the disc | the words found in memory and not in the extracted files; BOOT.BIN is empty and EBOOT.BIN encrypted | confirmed |
 | The objectives' names are the mission's (`OBJECTIVES`, each `NAME`, [missions-ftb1.md](missions-ftb1.md)) | the names drawn match those of P331 | one-off |
+| The list has the objectives with no `DISPLAY_VALVE` and those whose variable is not 0, in the file's order: at CHILE_VILLAGE's start the five without one, every `DISPLAY_VALVE` variable being 0 | the drawn rows against the file, and the variables read in PPSSPP (`.harness/hud1/shown.py`) | one-off |
+| Rows are 12 pixels apart, the first's glyphs from (14, 48); an `ISSUB_OBJECTIVE` one starts at 24, not with spaces | the text draws' first glyphs (17 glyphs for "Infiltrate Village", 14 for "Avoid Detection") | one-off |
+| The current one is 44BB44 (4444 colour F4B4), the others white; at the start it is the first, not yet done | the draws; which one is current when the first is done was not seen | one-off; the rule a guess |
 
 In the engine `formats::readLineMaps` takes the game's map layout, and Select shows the page with the frame, the lines, the player's sign
-and the view's cone, opened on the player; the mission waits meanwhile, as FTB2's does, which was not watched in FTB1. The objectives' list
-and marks, moving and zooming the map, and the page's sounds are not done (O54).
+and the view's cone, opened on the player; the mission waits meanwhile, as FTB2's does, which was not watched in FTB1.
+`formats::readObjectiveNames` reads the list's names, `DISPLAY_VALVE`, `ISSUB_OBJECTIVE`, `LINE_IDS` and `LOCATION`; the current one is
+taken to be the first shown that is neither done nor failed. At CHILE_VILLAGE's start the engine's scripts have `SOBJ2Show` at 1 from the
+first step, where the game's is 0, so the engine lists "Have LONESTAR Breach a Door" too. The objectives' marks, moving and zooming the
+map, the descriptions and the page's sounds are not done (O54).
 
 ## Not known
 

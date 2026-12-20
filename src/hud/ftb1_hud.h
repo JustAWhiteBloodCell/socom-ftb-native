@@ -38,6 +38,14 @@ struct Ftb1Facts {
 		bool operator==(const Mark &) const = default;
 	};
 	std::vector<Mark> marks;
+	// An objective the map page lists, and whether it is the one now to do.
+	struct Listed {
+		std::string name;
+		bool sub = false;
+		bool current = false;
+		bool operator==(const Listed &) const = default;
+	};
+	std::vector<Listed> objectives;
 	bool operator==(const Ftb1Facts &) const = default;
 };
 
@@ -73,7 +81,8 @@ struct Ftb1Shown {
 
 // The playing HUD: the teammates' boxes, the weapon's box and counts, the rifle's reticle, the compass and the waypoints.
 [[nodiscard]] Ftb1Shown ftb1Playing(const Ftb1Facts &facts);
-// The tactical map page: tacmap's frame, and the player's sign and view where they are on the map (ui-hud-ftb1.md, "Tactical map").
+// The tactical map page: tacmap's frame, the objectives' list, and the player's sign and view where they are on the map
+// (ui-hud-ftb1.md, "Tactical map").
 [[nodiscard]] Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view);
 // The map's window and where its centre is, in pixels, measured in one frame; its lines are FTB2's, at FTB2's scale.
 inline constexpr MapWindow kFtb1Map{{216, 44, 467, 212}, {343.5f, 129.5f}};

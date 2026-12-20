@@ -197,6 +197,8 @@ public:
 	[[nodiscard]] std::expected<Population, Error> mission(const std::string &level);
 	// The lines of the tactical map of the mission's level, each map of it as its game lays them out.
 	[[nodiscard]] std::expected<std::vector<formats::LineMap>, Error> lineMaps(const std::string &level);
+	// What the map page lists of the mission's objectives, where they are in objective_list.rdr (FTB1's, missions-ftb1.md).
+	[[nodiscard]] std::expected<std::vector<formats::ObjectiveName>, Error> objectiveNames(const std::string &level);
 	// Where in a level people can go.
 	[[nodiscard]] std::expected<formats::AiGrid, Error> ways(const std::string &level);
 	// What a mission's characters and its level give to how well they are hidden: the level's part, and each character's by its name, the player's first.

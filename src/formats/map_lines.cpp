@@ -1,9 +1,12 @@
 #include "formats/map_lines.h"
 
+#include <bit>
 #include <cmath>
 #include <string>
 
+#include "formats/names.h"
 #include "formats/node.h"
+#include "formats/zrdr.h"
 
 namespace socom::formats {
 
@@ -115,6 +118,51 @@ std::expected<std::vector<ObjectiveText>, Error> parseObjectiveTexts(std::span<c
 			}
 		}
 		out.push_back(std::move(one));
+	}
+	return out;
+}
+
+std::expected<std::vector<ObjectiveName>, Error> readObjectiveNames(std::span<const std::byte> entry) {
+	const auto tree = readZrdr(entry);
+	if (!tree) {
+		return std::unexpected(Error{ErrorCode::Corrupt, "objective list: " + tree.error()});
+	}
+	const auto textOf = [&](const ZrdrNode &node) -> const std::string * {
+		return node.kind() == ZrdrNode::Kind::String && node.string < tree->strings.size() ? &tree->strings[node.string] : nullptr;
+	};
+	const std::vector<ZrdrNode> &top = tree->top.children;
+	if (top.size() != 2 || textOf(top[0]) == nullptr || *textOf(top[0]) != "OBJECTIVES" || top[1].kind() != ZrdrNode::Kind::List) {
+		return std::unexpected(Error{ErrorCode::Corrupt, "objective list: not OBJECTIVES and a list of them"});
+	}
+	std::vector<ObjectiveName> out;
+	for (const ZrdrNode &one : top[1].children) {
+		if (one.kind() != ZrdrNode::Kind::List || one.children.size() % 2 != 0) {
+			return std::unexpected(Error{ErrorCode::Corrupt, "objective list: an objective that is not keys and their values"});
+		}
+		ObjectiveName &named = out.emplace_back();
+		for (std::size_t i = 0; i < one.children.size(); i += 2) {
+			const std::string *key = textOf(one.children[i]);
+			const std::vector<ZrdrNode> &values = one.children[i + 1].children;
+			if (key == nullptr) {
+				return std::unexpected(Error{ErrorCode::Corrupt, "objective list: a key that is not a text"});
+			}
+			const std::string *first = values.size() == 1 ? textOf(values.front()) : nullptr;
+			if (*key == "NAME" && first != nullptr) {
+				named.name = *first;
+			} else if (*key == "DISPLAY_VALVE" && first != nullptr) {
+				named.shownBy = nameHash(*first);
+			} else if (*key == "ISSUB_OBJECTIVE") {
+				named.sub = true;
+			} else if (*key == "LINE_IDS") {
+				for (const ZrdrNode &id : values) {
+					if (id.kind() == ZrdrNode::Kind::Integer) {
+						named.areas.push_back(id.value);
+					}
+				}
+			} else if (*key == "LOCATION" && values.size() == 2 && values[0].kind() == ZrdrNode::Kind::Float && values[1].kind() == ZrdrNode::Kind::Float) {
+				named.at = std::array{std::bit_cast<float>(values[0].value), std::bit_cast<float>(values[1].value)};
+			}
+		}
 	}
 	return out;
 }
