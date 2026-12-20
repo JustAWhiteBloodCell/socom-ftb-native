@@ -118,6 +118,15 @@ has how it follows). The engine has it as `sim::probeWall`.
 | Fireteam Bravo 2: a wall 300 wide and 40 high built 12 ahead, turned 0, 20 and 45 degrees, the player put 10 beyond it walking on, the teammate 14 before it: it first stops at 5.36, 5.34 and 5.30 times the cosine, with a step of about 0.57, so in 4.9 to 5.47. At 70 degrees it walks nearly along the wall, comes to 0.96 of it and is never stopped. After the first stop it goes to and fro along the wall, 1.98 from it at the nearest, as it re-plans | confirmed, `tools/harness/watch_gameplay_mate_walls.py`, every frame |
 | Fireteam Bravo 1: walls built 12 ahead in CHILE_VILLAGE the same way, turned 0, 10 and 20 degrees: it first stops at 5.02, 5.01 and 4.99 times the cosine, with a step of 0.632, so in 4.9 to 5.53. Its later 3.82 head on is after a re-plan. At 45 degrees it walked through the built wall, which reaches past the node's own box (the player's walls there were built near it) | confirmed, `tools/harness/watch_ftb1_mate_walls.py`, every frame; through the wall not looked into. Its contact pass also scales something by (1 + n·d)/2, not traced |
 
+**The teammate on steep ground.** It slides down a face too steep to hold it, as the player does (*Rules*), down to the same 0.44
+up. In Fireteam Bravo 1 it slides exactly as the player. In Fireteam Bravo 2 its slide gains 235 (sin − 0.8 ny) a second each
+second on every such face, the friction that the player has only from 0.695 up, so it slides slower than the player below that.
+
+| Finding | Confidence |
+|---|---|
+| Fireteam Bravo 2: faces of ny 0.80 to 0.44 built 25 ahead, someone put on each 40 up, first the player, then the teammate with the player at the face's foot. At 0.80 both stand. At 0.70, 0.60, 0.50 and 0.44 the teammate's slide gains 35, 75, 107 and 123 a second each second, against 36, 75, 110 and 128 by 235 (sin − 0.8 ny); the player's 175, 208 and 224 at 0.60 to 0.44, without friction (188, 204, 211). From 0.60 on both are at the foot within 1.5 s | confirmed, `tools/harness/watch_gameplay_mate_steep.py`, every frame, two runs alike |
+| Fireteam Bravo 1: faces built in memory hold nobody there (who is put on one drops to the level's ground below in a frame), so the level's own were used: the three largest within 150 of CHILE_VILLAGE's start that are 0.45 to 0.74 up and over 12 high (ny 0.65, 0.60 and 0.68). Put at the middle of each, the player and the teammate go the same way downhill, within 0.14 for 2/3 s, 6.9 to 9.9 of it | confirmed, `tools/harness/watch_ftb1_mate_steep.py`, two runs alike |
+
 ## Materials walked through
 
 Whoever moves, player or teammate alike, walks through a polygon whose word 0C has bit 19 set, or whose material's

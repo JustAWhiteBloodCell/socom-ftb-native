@@ -1373,6 +1373,13 @@ void testSlideDown() {
 		(void)slideDown(slide, n, {});
 	}
 	check(slide == rules::kSlide, "no faster than the fastest slide");
+	// Fireteam Bravo 2's teammate has friction on every face: on one 0.6 up it gains 235 (0.8 - 0.8 * 0.6) a second each second.
+	const float m = 0.6f;
+	const Vector steeper{-std::sqrt(1 - m * m), m, 0};
+	float player = 0, mate = 0;
+	(void)slideDown(player, steeper, {});
+	(void)slideDown(mate, steeper, {}, 0);
+	check(close(player, rules::kGravity * 0.8f / 60, 0.001f) && close(mate, rules::kGravity * (0.8f - rules::kFriction * m) / 60, 0.001f), "the teammate's friction on every face");
 }
 
 int main() {

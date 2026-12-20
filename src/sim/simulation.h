@@ -456,8 +456,9 @@ struct State {
 [[nodiscard]] Vector standingAt(const Ground &ground, const Vector &place);
 // One step of 1/60 s on a face too steep to stand on (normal y under rules::kGround): the step along x and z to take for one
 // meant to be `way`. Its part up the face is cut, the more the faster `slide`, the speed down the face, which grows to
-// rules::kSlide. Off such faces the caller sets slide to 0 (gameplay-collision.md).
-[[nodiscard]] std::array<float, 2> slideDown(float &slide, const Vector &normal, const std::array<float, 2> &way);
+// rules::kSlide. Off such faces the caller sets slide to 0 (gameplay-collision.md). Faces less up than `frictionless` have no
+// friction: the player's; Fireteam Bravo 2's teammate has it on all, 0 (gameplay-collision.md, "The teammate on steep ground").
+[[nodiscard]] std::array<float, 2> slideDown(float &slide, const Vector &normal, const std::array<float, 2> &way, float frictionless = rules::kFrictionless);
 // Where a body at feet that moves by way along x and z ends: out of the walls to `wall` from them, along them with what they leave
 // of the step if that is over 0.1, and shorter where another wall is ahead along them (gameplay-collision.md, "Along a wall").
 [[nodiscard]] Vector slideAlong(const Ground &ground, const Vector &feet, const std::array<float, 2> &way, float wall);

@@ -212,10 +212,10 @@ void walk(const Ground &ground, Player &player, const Flat &way, float wall) {
 }  // namespace
 
 // Going up what is too steep soon stops, going down or across does not.
-Flat slideDown(float &slide, const Vector &n, const Flat &way) {
+Flat slideDown(float &slide, const Vector &n, const Flat &way, float frictionless) {
 	const OnSlope on = onSlope(way, n);
 	const float steep = std::sqrt(n[0] * n[0] + n[2] * n[2]);
-	const float gain = rules::kGravity * (steep - (n[1] < rules::kFrictionless ? 0 : rules::kFriction) * n[1]);
+	const float gain = rules::kGravity * (steep - (n[1] < frictionless ? 0 : rules::kFriction) * n[1]);
 	const float going = std::max(on.part, -rules::kRunUp / (1 + slide) * rules::kStep);
 	slide = std::min(slide + gain * rules::kStep, rules::kSlide);
 	const float change = (going + slide * rules::kStep) * n[1] - on.part;

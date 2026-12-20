@@ -165,7 +165,9 @@
   in the reader's arena (one run each), the game's teammate goes up the first, and on the other two gets 2.3 and 3.6 up and slides
   back, trying again: on these faces it slides as the player does (contact.md, state 5, likely), so how far it gets depends on
   steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide:
-  `sim::slideDown` with `Person::slide` (movement), to be called from `go()` (ai). Not verified at the real places (the reader's WATER_RIG state did not have it follow).
+  `sim::slideDown` with `Person::slide` (movement), to be called from `go()` (ai): as the player's in Fireteam Bravo 1, and with friction on
+  every face (`frictionless` 0) in Fireteam Bravo 2 ([re/gameplay-collision.md](re/gameplay-collision.md), *The teammate on steep ground*).
+  Not verified at the real places (the reader's WATER_RIG state did not have it follow).
 - **O63** FTB1's top speed is slowed by the weight carried ([re/gameplay-player.md](re/gameplay-player.md), *The weight carried*); the
   engine counts weapons' weights only. P341 carries 55 in the game, 5 more than its weapon records: the reader finds a second kind of
   record with weights (a float at 24, in thousandths) that is not yet mapped, so the engine has 1 there and the game 0.99.
