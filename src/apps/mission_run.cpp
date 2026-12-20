@@ -755,7 +755,13 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const long every = std::getenv("SOCOM_TRACE") != nullptr ? std::atol(std::getenv("SOCOM_TRACE")) : 0;
 		long traced = 0;
 		const auto play = [&] {
-			for (const auto &[count, input] : script) {
+			for (std::size_t part = 0; part < script.size(); ++part) {
+				const auto &[count, input] = script[part];
+				for (const auto &[before, order] : options.orders) {
+					if (before == part) {
+						sim::tell(ground, state, story.teammate, order, sim::plantable(ground, story, state));
+					}
+				}
 				for (int i = 0; i < count; ++i) {
 					advance(input);
 					if (watch) {

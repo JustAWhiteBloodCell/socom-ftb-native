@@ -13,6 +13,7 @@
 #include "platform/bindings.h"
 #include "platform/window.h"
 #include "render/types.h"
+#include "sim/ai.h"
 #include "sim/simulation.h"
 #include "sounds.h"
 
@@ -35,6 +36,8 @@ struct MissionOptions {
 	platform::Scheme scheme = platform::Scheme::Modern;
 	sim::Assist assist = sim::Assist::Game;  // of a run with a script; one that is played has the player's, of the controls
 	std::vector<std::pair<int, sim::Input>> script;  // what is done before a picture
+	// Orders to the teammate, each given before the part of the script of that number, as the team menu gives them.
+	std::vector<std::pair<std::size_t, sim::Order>> orders;
 	// QA: play so many steps of seeded input in place of the script for each seed from fuzz to fuzzLast, each from the state the mission
 	// began with, and say what goes wrong (apps/fuzz.h). One load serves them all, as loading costs more than a run.
 	std::optional<std::uint64_t> fuzz;

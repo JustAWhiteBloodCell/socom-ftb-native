@@ -1,10 +1,12 @@
 // Walks about in a level. Fireteam Bravo 2 only.
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 #include "mission_run.h"
 
@@ -18,7 +20,7 @@ int fail(const std::string &message) {
 }
 
 const char *const kUsage =
-	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED[-LAST] [STEPS]] [--fuzz-place [SEED]] [--fuzz-out PREFIX] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
+	"usage: socom_play IMAGE LEVEL [--at X Y Z DEGREES] [--character FILE MESH] [--people SEED|none] [--dynamic] [--items HASH,...] [--fuzz SEED[-LAST] [STEPS]] [--fuzz-place [SEED]] [--fuzz-out PREFIX] [--replay FILE] [--sidekick 0|1|2] [--mode accurate|enhanced] [--controls modern|legacy] [--assist off|light|game] [--overlay] [--no-hud] [--no-sound] [--volume-effects|--volume-music|--volume-speech PERCENT]... [--result FILE] [--page map|pause|team|controls|quit] [--frames N] [--bench N] [--phases] [--order NAME]... [--do STEPS,X,Y,BUTTONS[,RIGHT,UP]]... [--picture OUT.ppm] [--overrides DIR] [--no-overrides] [--strict-overrides]\n"
 	"  LEVEL is any part of the path of a file with a level, FILE of one with characters. Without --character it is the mission's player,\n"
 	"  and without --at they stand where the mission starts, or somewhere if that is not known.\n"
 	"  Who else is there is chosen by SEED, a number; 1 without --people. --dynamic plays a mission that is made up by it.\n"
@@ -34,6 +36,8 @@ const char *const kUsage =
 	"  --overlay starts with the details on, --no-hud is without the HUD, --no-sound keeps quiet, --page map|pause|team|controls|quit shows one in the picture.\n"
 	"  Files of the player's are taken in place of the disc's, see docs/design/overrides.md. --overrides looks for them in DIR, --no-overrides plays the disc alone,\n"
 	"  and --strict-overrides ends if a set of them is refused.\n"
+	"  --order gives the teammate an order before the --do that follows it, as the team menu does: fire, hold-fire, follow, hold, move, cover or plant;\n"
+	"  the last three are about what the crosshair is on, plant also at a place of use, such as one the teammate is to disable.\n"
 	"  --bench draws N pictures without a window, a step and a turn of 2 degrees each after what --do says, and prints how long their parts take, in ms.\n"
 	"  --phases prints that of a window's pictures at the end.\n"
 	"  --result writes what a won mission hands back to the menus.\n"
@@ -41,6 +45,9 @@ const char *const kUsage =
 	"  --picture draws one picture without a window, after what --do says: so many steps of 1/60 s with the stick at X and Y, -1 to 1,\n"
 	"  up and right being positive, and buttons of L (aside), R (lock), T (stance), D (look around), X (fire), S (reload), O (circle), I and U (zoom in and out) and F (mode of firing, or longer, the wheel), or - for none.\n"
 	"  With RIGHT and UP, degrees in each step, it looks by them and the stick is as in the modern scheme. It prints where the player is and how many others there are.\n";
+
+constexpr std::array<std::pair<std::string_view, sim::Order>, 7> kOrders{{{"fire", sim::Order::FireAtWill}, {"hold-fire", sim::Order::HoldFire}, {"follow", sim::Order::Follow},
+	{"hold", sim::Order::HoldPosition}, {"move", sim::Order::MoveTo}, {"cover", sim::Order::Cover}, {"plant", sim::Order::Plant}}};
 
 // A part of what --do says.
 std::optional<std::pair<int, sim::Input>> parseStep(const char *text) {
@@ -164,6 +171,13 @@ int main(int argc, char **argv) {
 				return fail(std::string("--do ") + argv[i] + ": not STEPS,X,Y,BUTTONS or STEPS,X,Y,BUTTONS,RIGHT,UP\n" + kUsage);
 			}
 			out.script.push_back(*step);
+		} else if (arg == "--order" && i + 1 < argc) {
+			const std::string_view name = argv[++i];
+			const auto found = std::ranges::find(kOrders, name, &std::pair<std::string_view, sim::Order>::first);
+			if (found == kOrders.end()) {
+				return fail(std::string("--order ") + argv[i] + ": not fire, hold-fire, follow, hold, move, cover or plant\n" + kUsage);
+			}
+			out.orders.emplace_back(out.script.size(), found->second);
 		} else if (arg == "--picture" && i + 1 < argc) {
 			out.picture = argv[++i];
 		} else if (arg == "--mode" && i + 1 < argc) {
