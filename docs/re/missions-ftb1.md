@@ -125,6 +125,23 @@ run, `.harness` script not kept). In `socom_play` with the engine's own sticks f
 player crossing x 2540: the game between 0.1 and 1.4 s (read every 0.1 s on the way, then every 0.5 s), the engine
 between 0.5 and 1.0 s (`SOCOM_TRACE_VARIABLE=15108ea6`); a second game run was hit three times, to 0.76 (one run each).
 
+**MOROCCO_CONVOY's first steps.** From `ftb1-start-p313.ppst` (the mission's start) the stick held ahead for 14 s, read every
+0.5 s, against `socom_play MOROCCO_CONVOY --do 1200,0,1,-` with `SOCOM_TRACE=30` (one run each):
+
+| | Game | Engine |
+|---|---|---|
+| The player's way | south, bending south-west as the camera turns, to x 4335 at 10 s | the same bend, 2 to 8.5 from the game's at each read; 2 ahead at 0.5 s, 7 ahead from 4 s |
+| Where the player ends | (4316.1, -150, 4789.2) | (4316.2, -150, 4789.2) |
+| How they get there | 9.4 a second to 11 s, then 3.4 a second along what holds them, there at 14 s | 9.4 a second, then stops dead at 11.5 s |
+| The teammate starts | after 1.0 s | after 1.0 s |
+| The teammate's place at rest | 34 behind the player, at (4350, 4790) | 17 behind, at (4333.4, 4790.3), 2.3 over the ground below as at the start |
+| On the way | 5 to 35 behind | 12 to 50 behind |
+
+From 1.5 to 4.0 s the game's teammate reads (3982.4, -187.3, 4830.0), 500 from anyone, then is beside the player again at
+4.5 s: the address holds something else while they get up (`guess`). The game's creep along the wall moves about 0.06 a
+frame, less than the 0.1 that *Along a wall* says is not taken, so that rule does not hold at every angle (O59). At 14 s a
+hint paused the game, which eight presses of cross did not end.
+
 ## Routes
 
 FTB1's guards patrol by routes, as FTB2's do ([gameplay-ai.md](gameplay-ai.md), *Patrols*); only where a map keeps them differs.

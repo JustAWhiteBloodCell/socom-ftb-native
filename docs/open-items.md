@@ -153,7 +153,8 @@
 - **O59** Along a wall, what is left of a step under 0.1 is not gone, for the player only ([re/gameplay-collision.md](re/gameplay-collision.md),
   *Along a wall*); whether the teammate and others have it is not known. At 0.3 of the stick the game's player stops 3 to 4 short of
   the engine's at walls turned 30 and 45, why is not known. Under the harness the game's frames are shorter than the engine's step, so
-  walks along a wall at 6 to 7.4 a second differ there.
+  walks along a wall at 6 to 7.4 a second differ there. In MOROCCO_CONVOY the game's player creeps along a wall at 3.4 a second,
+  0.06 a frame, where the engine's stops dead (missions-ftb1.md, *MOROCCO_CONVOY's first steps*).
 - **O60** The game's teammate stops at a face steeper than 40 degrees (normal under 0.766 up) taller than 1 to 2
   ([re/gameplay-ai.md](re/gameplay-ai.md), "On edges, steps and walls", the reader's arena, one run each). The engine (`go()` in
   `src/sim/ai.cpp`) stops only where that face holds nobody (under 0.643 up); it walks up faces 0.643 to 0.766 up however tall.
