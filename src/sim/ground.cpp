@@ -212,7 +212,8 @@ std::optional<Ground::Support> Ground::support(float x, float z, float highest) 
 			const float py = c[0][1] - (n[0] * (px - c[0][0]) + n[2] * (pz - c[0][2])) / n[1];
 			touch(py + r * n[1], {px, py, pz}, true);
 		}
-		for (std::size_t i = 0; i < 3; ++i) {
+		// Only edges of what can be stood on hold: a ridge of steep faces does not (gameplay-collision.md, "Rules").
+		for (std::size_t i = 0; i < 3 && n[1] >= rules::kGround; ++i) {
 			// On an edge the sphere is as high as the highest point over it that it can have: where the
 			// way up along the edge and the way down around the sphere are equally steep.
 			const Vector &a = c[i], d = sub(c[(i + 1) % 3], a);
