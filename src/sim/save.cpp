@@ -110,6 +110,7 @@ void fields(Archive &archive, S &state) {
 	archive(p.nearer);
 	archive(p.climb);
 	archive(p.climbing);
+	archive(p.burden);
 	archiveConcealment(archive, p.concealment);
 	archive.length(state.people, kMostPeople);
 	for (auto &person : state.people) {

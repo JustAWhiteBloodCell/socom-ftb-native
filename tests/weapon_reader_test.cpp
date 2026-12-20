@@ -84,6 +84,7 @@ Bytes makeFtb1() {
 	put(out, kAmmunition + 0x2C, 700 | 1000u << 16);
 	put(out, kAmmunition + 0x34, kRoundModel);
 	put(out, kWeapon + 0x18, kParameters);
+	put(out, kWeapon + 0x158, 50000u << 16);  // its weight, inside the attachment's record here, at a place it does not read
 	put(out, kParameters, kParameters);
 	put(out, kParameters + 4, 0);
 	put(out, kParameters + 8, 1500);
@@ -133,6 +134,7 @@ void testFtb1() {
 	check(gun.name == kName && gun.sort == kSort && gun.ammunition == 0 && near(gun.damage, 1.5f), "the firearm");
 	check(gun.magazines == 6 && gun.rounds == 30 && gun.modes == 5 && near(gun.interval, 0.08f), "its magazines and modes");
 	check(gun.farthest == 300 && gun.effective == 150 && gun.lock == 60 && gun.settle == 0, "its ranges, and no wait");
+	check(std::abs(gun.weight - 50) < 1e-3f, "its weight, in thousandths");
 	check(gun.accuracy[0] == 200.0f / 255 && gun.accuracy[1] == 209.0f / 255 && gun.wander == 0.22f, "its accuracy, lowest first");
 	const Firearm::Cone &crouched = gun.cones[1];
 	check(crouched.base == 1 && crouched.most == 25 && crouched.kick == 7 && crouched.opens == 60 && crouched.recovery == 52, "crouching: the stance's bytes");

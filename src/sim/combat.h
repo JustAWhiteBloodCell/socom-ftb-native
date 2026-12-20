@@ -69,6 +69,7 @@ struct Arsenal {
 	std::map<std::uint32_t, Grenade> bombs{};        // what scripts can fire, by name
 	std::uint8_t medkits = 0;
 	std::uint32_t medkitText = 0;
+	float burden = 1;  // the player's top speed is times, for what they carry (Rules::load)
 	std::uint8_t mines = 0;                   // Claymores
 	std::uint32_t mineName = 0, mineText = 0;
 	Body player;

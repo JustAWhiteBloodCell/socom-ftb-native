@@ -119,6 +119,7 @@ struct Player {
 	Concealment concealment{};
 	Vector home{};              // where the mission began them, and their way then: where a fall into nothing takes them back to
 	float homeYaw = 0;
+	float burden = 1;           // what their top speed is times, for what they carry
 	bool operator==(const Player &) const = default;
 };
 

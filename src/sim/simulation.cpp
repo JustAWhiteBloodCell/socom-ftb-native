@@ -245,7 +245,7 @@ Flat wanted(const Rules &r, const Player &player, const Input &input) {
 	}
 	const rules::Speeds &speeds = r.speeds[of(player.stance)];
 	const float most = speeds.side + ((way[1] > 0 ? speeds.back : speeds.forward) - speeds.side) * fromAside(way) / 90;
-	const float speed = most * (input.lock ? r.locked : 1);
+	const float speed = most * (input.lock ? r.locked : 1) * player.burden;
 	if (player.stance == Stance::Prone) {
 		return player.across ? Flat{way[0] * speed, 0} : Flat{0, way[1] * speed};
 	}

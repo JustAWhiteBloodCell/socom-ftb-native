@@ -1191,6 +1191,22 @@ void testArsenal() {
 		arm(kScatter, ruled, state);
 		check(state.player.gun.rounds == ruled.weapon->rounds && state.player.gun.reserve == 19 * ruled.weapon->rounds, "and begins with one of them loaded, the rest besides");
 	}
+	{
+		// The first game's load: one weapon of 50 and no second, which counts 20, is 70 of 50 to 150: 0.96 of the top speed.
+		formats::Firearms heavy = firearms;
+		heavy.weapons[0].weight = 50;
+		firstGame.load = rules::Load{50, 150, 0.2f, 50, 20};
+		const Arsenal loaded = arsenal(characters, heavy, side, firstGame);
+		check(close(loaded.burden, 0.96f) && arsenal(characters, heavy, side).burden == 1, "what the player carries slows them, in a game where it does");
+		heavy.weapons[0].weight = 200;
+		check(close(arsenal(characters, heavy, side, firstGame).burden, 0.8f), "by at most its share");
+		heavy.weapons[0].weight = 0;
+		check(arsenal(characters, heavy, side, firstGame).burden == 1, "and nothing under the lightest");
+		State state;
+		arm(kScatter, loaded, state);
+		check(close(state.player.burden, 0.96f), "the player is armed with it");
+		firstGame.load.reset();
+	}
 	check(ruled.player.hits == firstGame.playerArmour && ruled.bodies.at(14).hits == firstGame.theirArmour && ruled.bodies.at(13).hits == firstGame.theirArmour, "or a game's: the player's, and everybody else's");
 	// A side that is not the first of the table, as FTB1's: its player first.
 	const std::vector<std::uint32_t> later{14, 13};

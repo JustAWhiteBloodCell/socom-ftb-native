@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 // Numbers of the game, from docs/re/. Distances in level units, times in seconds, angles in radians. Those marked as ours
@@ -121,6 +122,14 @@ struct ShotStart {
 	bool operator==(const ShotStart &) const = default;
 };
 inline constexpr std::array<ShotStart, 3> kShotStarts{{{15.90f, 3.50f}, {9.20f, 3.50f}, {4.00f, 4.54f}}};
+
+// The top speed by the weight carried: whole up to `lightest`, less by up to `slowest` at `heaviest` and over, an empty first or
+// second weapon's place counting as `noFirst` or `noSecond` (gameplay-player.md, "Top speed").
+struct Load {
+	float lightest = 0, heaviest = 0, slowest = 0;
+	float noFirst = 0, noSecond = 0;
+	bool operator==(const Load &) const = default;
+};
 
 // gameplay-ai.md
 inline constexpr float kAwake = 600;  // ours, for those who are not against the player
@@ -332,6 +341,8 @@ struct Rules {
 	std::uint8_t loadout;
 	// How far the player is kept from a wall: Fireteam Bravo 1's stops 6.2 from one (gameplay-collision.md, "Along a wall").
 	float wall;
+	// How what the player carries slows them; none for a game where it does not.
+	std::optional<rules::Load> load;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -340,7 +351,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout, kWall};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout, kWall, {}};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

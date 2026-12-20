@@ -10,7 +10,7 @@ namespace socom::formats {
 namespace {
 
 // FTB1's records, as much of each as is read. docs/re/missions-ftb1.md
-constexpr std::size_t kWeapon = 0x40, kAttachment = 0x168, kOther = 0x20, kPoint = 0x20, kAmmunition = 0x3C;
+constexpr std::size_t kWeapon = 0x40, kWeight = 0x158, kAttachment = 0x168, kOther = 0x20, kPoint = 0x20, kAmmunition = 0x3C;
 // A weapon's parameters: to the end of the third stance's record.
 constexpr std::size_t kStances = 0x5C, kStance = 24, kParameters = kStances + 3 * kStance;
 constexpr float kFarthest = 1000;  // from the weapon, of a point
@@ -113,6 +113,11 @@ std::expected<Firearms, Error> Weapons004::firearms(std::span<const std::byte> e
 		Firearm weapon;
 		weapon.name = le32(entry, at + 4);
 		weapon.sort = le32(entry, at + 0x20);
+		// In thousandths, the upper half of the word.
+		if (!node::fits(entry, at, kWeight + 4)) {
+			return std::unexpected(corrupt("weight of a weapon"));
+		}
+		weapon.weight = static_cast<float>(le32(entry, at + kWeight) >> 16) * kThousandth;
 		weapon.ammunition = le32(entry, p + 4);
 		weapon.damage = low(entry, p + 8);
 		weapon.magazines = static_cast<std::uint16_t>(le32(entry, p + 0xC) & 0x7FFF);

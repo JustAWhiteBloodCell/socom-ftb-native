@@ -41,6 +41,7 @@ struct Firearm {
 	std::uint32_t title = 0, about = 0;  // what the armory's more info says of it, of the table: its sort and name, and a description; or 0
 	std::uint32_t cost = 0;       // in command equity
 	std::uint32_t influence = 0;  // that is needed for it
+	float weight = 0;             // carried: FTB1's, 0 where the game has none (gameplay-player.md, Top speed)
 };
 inline constexpr std::uint32_t kGrenade = 0x55A51DAB, kEquipment = 0x97FACB6C;  // sorts, CRC-32 of texts that are not known
 inline constexpr std::uint8_t kSingle = 1, kBurst = 4, kAutomatic = 8;

@@ -139,8 +139,8 @@ between 0.5 and 1.0 s (`SOCOM_TRACE_VARIABLE=15108ea6`); a second game run was h
 
 From 1.5 to 4.0 s the game's teammate reads (3982.4, -187.3, 4830.0), 500 from anyone, then is beside the player again at
 4.5 s: the address holds something else while they get up (`guess`). The game's creep along the wall is its look ahead along a wall
-([gameplay-collision.md](gameplay-collision.md), *Along a wall*); the engine is 7 ahead from 4 s as its top speed is 65,
-the game's 61.79 there (O63). At 14 s a
+([gameplay-collision.md](gameplay-collision.md), *Along a wall*); the engine was 7 ahead from 4 s as its top speed was 65,
+the game's 61.79 there; by the weight carried ([gameplay-player.md](gameplay-player.md)) it is now 61.80. At 14 s a
 hint paused the game, which eight presses of cross did not end.
 
 ## Routes

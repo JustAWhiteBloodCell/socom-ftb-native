@@ -1083,6 +1083,15 @@ Arsenal arsenal(const formats::Characters &characters, const formats::Firearms &
 			++weapons;
 		}
 	}
+	if (const auto &load = rules.load) {
+		float carried = (out.weapon ? 0 : load->noFirst) + (out.second ? 0 : load->noSecond);
+		for (const std::uint32_t item : player.items) {
+			const auto found = std::ranges::find(firearms.weapons, item, &formats::Firearm::name);
+			carried += found != firearms.weapons.end() ? found->weight : 0;
+		}
+		const float over = load->heaviest > load->lightest ? std::clamp((carried - load->lightest) / (load->heaviest - load->lightest), 0.0f, 1.0f) : 0;
+		out.burden = 1 - load->slowest * over;
+	}
 	// After five things the attachments: two of the first weapon, one of the second.
 	constexpr std::size_t kThings = 5, kOfFirst = 2, kOfSecond = 1;
 	for (std::size_t i = kThings; i < std::min(player.items.size(), kThings + kOfFirst + kOfSecond); ++i) {
@@ -1117,6 +1126,7 @@ void arm(const Scatter &scatter, const Arsenal &arsenal, State &state) {
 	player.other = loaded(arsenal.second);
 	player.grenades = {arsenal.grenades[0].count, arsenal.grenades[1].count};
 	player.medkits = arsenal.medkits;
+	player.burden = arsenal.burden;
 	player.rockets = arsenal.rounds[2].speed > 0 ? arsenal.rounds[2].count : std::uint8_t{0};
 	player.mines = arsenal.mines;
 	player.parts = arsenal.player.whole;
