@@ -66,6 +66,7 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	rules.wall = 6.2f;             // the player stops 6.2 from a wall (gameplay-collision.md, Along a wall)
 	rules.load = sim::rules::Load{50, 150, 0.2f, 50, 20};  // gameplay-player.md, Top speed
 	rules.frictionless = 0;  // the player's slide has friction on every face (gameplay-collision.md, Rules)
+	rules.feetOnFace = true;  // who slides down a steep face keeps the feet on its plane (gameplay-collision.md, Rules)
 	// Everyone starts crouched and stands at their second update, unless their team was made dormant before it (animsets.md,
 	// Kinds of character).
 	rules.asleepCrouch = true;

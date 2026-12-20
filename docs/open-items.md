@@ -172,7 +172,3 @@
   into kind 11 from below, where the game's teammate cannot climb. RIVERBED's teammate stood so (fuzz seeds 1, 3) until the leash
   brought it back. Needs the height and step in `parseAiGrid`, its checker and spec, then the rule in the search
   ([re/gameplay-ai.md](re/gameplay-ai.md), "Finding the way").
-
-- **O65** Fireteam Bravo 1's profile does not yet set `rules.frictionless = 0` and `rules.feetOnFace = true` (re/gameplay-collision.md,
-  *Rules*): `src/game/profile.cpp` is under `games`, which mission-dsl holds and will add them. Until then its player slides down
-  steep faces as Fireteam Bravo 2's, too fast and held off the face.
