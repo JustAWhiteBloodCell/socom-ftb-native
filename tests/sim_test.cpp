@@ -732,6 +732,27 @@ void testGround() {
 		}
 		check(close(state.player.position[0], 50 - 6.2f, 0.02f), "a wall stops at the game's distance: " + std::to_string(state.player.position[0]));
 	}
+	// A wall that bends 5 degrees towards the player, as MOROCCO_CONVOY's at (4316.9, 4783): along the first part the step is
+	// whole until the bend is within the look ahead, then shorter by the skin, and it stops 6.3 from the second part.
+	{
+		const float bend = 5 * std::numbers::pi_v<float> / 180, at = 60;
+		const Vector u{-std::sin(bend), 0, std::cos(bend)};
+		const auto upright = [](Vector a, Vector b) { return CollisionPolygon{{{a[0], 0, a[2]}, {b[0], 0, b[2]}, {b[0], 40, b[2]}, {a[0], 40, a[2]}}, kPlain}; };
+		const Ground bent(std::vector{plane(0), upright({50, 0, -kBig}, {50, 0, at}), upright({50, 0, at}, {50 + u[0] * 300, 0, at + u[2] * 300})});
+		state = start(bent, {0, 0, 0}, kAlongX - 8.8f * std::numbers::pi_v<float> / 180);
+		std::vector<float> lengths;
+		for (int i = 0; i < 600; ++i) {
+			const Vector was = state.player.position;
+			steps(bent, state, kForward, 1);
+			lengths.push_back(std::hypot(state.player.position[0] - was[0], state.player.position[2] - was[2]));
+		}
+		const float whole = lengths[200];
+		const auto near = [&](float length) { return std::ranges::count_if(lengths, [&](float l) { return close(l, length, 0.003f); }); };
+		const Vector &p = state.player.position;
+		const float fromBend = (p[0] - 50) * -std::cos(bend) + (p[2] - at) * -std::sin(bend);
+		check(near(whole) > 100 && near(whole - 0.1f) > 50 && lengths.back() == 0, "along a bending wall, then shorter by the skin: " + std::to_string(near(whole)) + " and " + std::to_string(near(whole - 0.1f)));
+		check(close(fromBend, 6.3f, 0.01f) && close(50 - p[0], 6.3f, 0.05f) && p[2] < at, "stops at the bend: " + std::to_string(fromBend) + ", " + std::to_string(50 - p[0]));
+	}
 	// Into a corner of two walls.
 	std::vector<CollisionPolygon> room{plane(0), wall(50, 0, 40)};
 	room.push_back({{{-kBig, 0, 30}, {-kBig, 40, 30}, {kBig, 40, 30}, {kBig, 0, 30}}, kPlain});

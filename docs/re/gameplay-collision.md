@@ -85,6 +85,21 @@ of a frame's step is not gone if it is shorter than 0.1**: met nearly head on, t
 | FTB1's player stops **6.20** from an upright wall, not FTB2's 6.3: at all 13 built walls, and 6.2 from a face of the level at x 2125.8 in CHILE_VILLAGE. The engine has it by game (`Rules::wall`) | confirmed, the same watch |
 | Whether the same limit holds for the teammate and other people is not known; the engine gives it to the player only | open |
 
+**Looking ahead along a wall.** The game moves a body by a swept sphere of radius 6.1 (FTB1) with a skin of 0.1, which is
+why it rests 6.2 from a wall. What a wall leaves of a step is moved along it in a second pass, and that pass looks ahead along
+the slide by its length and 10 more. If the sphere would meet another face within that, the slide becomes
+min(slide - 0.1, along - 0.1 / (across + 0.001) - 0.001), `along` how far the sphere goes before it touches and `across`
+how squarely the face meets the way; what is then left of the slide is dropped, as it is 0.1 or less. So along a wall that
+bends towards the player each step is 0.1 shorter, and they stop 6.2 from the second face. The 0.1 limit above is the same
+pass: a leftover of 0.1 or less is not moved.
+
+| Finding | Confidence |
+|---|---|
+| In FTB1's MOROCCO_CONVOY, held ahead from the start, the player slides along an upright face A (normal -0.153, 0, 0.988) at 0.157 a frame, the whole of the step's part along it. A bends 5 degrees into face B at (4316.9, 4783). From the frame where the player is 7.0 from B's plane (B's polygon still 11 away), every step is the whole minus 0.1, within 0.0003 over 156 frames (a scale of it fits ten times worse), until they stop 6.2 from B | confirmed, `tools/harness/watch_ftb1_creep.py` |
+| With B made material 5 in memory (walked through), no step is shorter; moved 3 away, none is before the corner | confirmed for walked through, the same watch; moved one run |
+| The radius 6.1, skin 0.1, the look ahead of 10, the formula and at most 4 passes, each going on only while what is left is over 0.1 long | likely: the reader's notes from the code (resolver, FTB1) |
+| The engine looks ahead along what the wall leaves (`Ground::reach`) and takes the same min; faces it already slides along, by their plane, are left out. MOROCCO_CONVOY in `socom_play`: shorter steps from x 4325, as the game's, stopping at (4316.3, 4789.2) against the game's (4316.12, 4789.17) | likely, one run; the FTB2 course is the same before and after |
+
 At 0.3 of the stick (8.2 a second) the game's player stops 3 to 4 short of where the engine's does at walls turned 30 and 45,
 before and after this change; why is not known.
 

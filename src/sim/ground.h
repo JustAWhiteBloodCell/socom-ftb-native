@@ -62,6 +62,14 @@ public:
 	// How far to move a body along x and z so that it is clear of walls. Two of them may take several calls.
 	[[nodiscard]] std::array<float, 2> clear(const Vector &feet, float radius = rules::kWall) const;
 
+	// How far the body goes from feet along way, level and of length 1, up to length, until a wall comes within radius of it, and
+	// how squarely that wall meets the way. Walls already within reach of at are left out: they are what it slides along.
+	struct Reach {
+		float along = 0;
+		float across = 0;
+	};
+	[[nodiscard]] std::optional<Reach> reach(const Vector &feet, const std::array<float, 2> &way, float length, float radius, const Vector &at) const;
+
 	// The part of the way from one point to another, 0 to 1, that nothing is in that stops a shot.
 	[[nodiscard]] float open(const Vector &from, const Vector &to) const;
 

@@ -42,6 +42,8 @@ inline constexpr std::uint32_t kWater = 15, kSoft = 21;  // materials
 inline constexpr float kSink = 0.8f;        // into the soft one
 inline constexpr float kTilt = 1.5707963f;  // how quickly the slope that counts for speed becomes the one that is there, per second
 inline constexpr float kClimb = 6.5f;       // how high a step is: the game's teammate goes up 6.5 and not 6.6 (re/gameplay-ai.md, "On edges, steps and walls")
+// Along a wall the game looks ahead by the step and this, and keeps its skin from what it sees (re/gameplay-collision.md, "Along a wall").
+inline constexpr float kLookAhead = 10, kSkin = 0.1f;
 inline constexpr float kLeastAlong = 0.1f;  // shortest step a wall leaves the player that is taken (re/gameplay-collision.md, "Along a wall")
 inline constexpr float kFriction = 0.8f, kFrictionless = 0.695f;  // what is less up than that has none
 inline constexpr float kSlide = 170;        // ours: the fastest down what is too steep

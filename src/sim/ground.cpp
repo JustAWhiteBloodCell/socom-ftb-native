@@ -321,6 +321,64 @@ std::array<float, 2> Ground::clear(const Vector &feet, float radius) const {
 	return move;
 }
 
+namespace {
+
+constexpr float kTouching = 0.005f;  // ours: what is this near the wall's distance is being slid along
+
+}  // namespace
+
+std::optional<Ground::Reach> Ground::reach(const Vector &feet, const std::array<float, 2> &way, float length, float radius, const Vector &at) const {
+	std::optional<Reach> out;
+	const Vector d{way[0], 0, way[1]};
+	const float lowX = std::min(feet[0], feet[0] + way[0] * length) - radius, highX = std::max(feet[0], feet[0] + way[0] * length) + radius;
+	const float lowZ = std::min(feet[2], feet[2] + way[1] * length) - radius, highZ = std::max(feet[2], feet[2] + way[1] * length) + radius;
+	near(lowX, lowZ, highX, highZ, [&](const Triangle &triangle) {
+		const Vector &n = triangle.normal;
+		const float across = -dot(n, d);
+		if (triangle.material == rules::kWater || triangle.walkedThrough || n[1] >= rules::kHolds || n[1] < rules::kCeiling || across <= 0) {
+			return;
+		}
+		for (const float height : rules::kWallHeights) {
+			const Vector start{feet[0], feet[1] + height, feet[2]}, now{at[0], at[1] + height, at[2]};
+			const auto off = [&](float t) {
+				const Vector c{start[0] + d[0] * t, start[1], start[2] + d[2] * t};
+				const Vector away = sub(c, closestOnTriangle(triangle.corners, n, c));
+				return std::sqrt(dot(away, away));
+			};
+			// By the plane, so that the other triangles of what is slid along are left out too.
+			if (dot(n, sub(start, triangle.corners[0])) <= 0 || dot(n, sub(now, triangle.corners[0])) <= radius + rules::kSkin + kTouching) {
+				continue;
+			}
+			// The distance from a point going straight to a triangle falls, then rises: its least, then where it first is radius.
+			float low = 0, high = length;
+			for (int i = 0; i < 40; ++i) {
+				const float a = low + (high - low) / 3, b = high - (high - low) / 3;
+				if (off(a) < off(b)) {
+					high = b;
+				} else {
+					low = a;
+				}
+			}
+			if (off(low) > radius) {
+				continue;
+			}
+			float before = 0, touch = low;
+			for (int i = 0; i < 40; ++i) {
+				const float mid = (before + touch) / 2;
+				if (off(mid) > radius) {
+					before = mid;
+				} else {
+					touch = mid;
+				}
+			}
+			if (!out || touch < out->along) {
+				out = Reach{touch, across};
+			}
+		}
+	});
+	return out;
+}
+
 template <typename F>
 void Ground::crossed(const Vector &from, const Vector &to, F &&f) const {
 	const Vector way = sub(to, from);

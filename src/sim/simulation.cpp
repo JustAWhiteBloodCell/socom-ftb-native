@@ -116,6 +116,24 @@ float wading(const Rules &r, const Ground &ground, const Vector &feet) {
 bool tooSteep(const Ground::Support &support) { return support.face && support.normal[1] < rules::kGround; }
 
 // Moves along x and z by a short way, not into walls.
+// A wall ahead along the slide shortens it by the skin, and by more close to that wall (gameplay-collision.md, "Along a wall").
+void reachAlong(const Ground &ground, Vector &position, const Vector &before, float wall) {
+	const Flat slid{position[0] - before[0], position[2] - before[2]};
+	const float length = std::sqrt(slid[0] * slid[0] + slid[1] * slid[1]);
+	if (length <= 0) {
+		return;
+	}
+	const Flat way{slid[0] / length, slid[1] / length};
+	const auto ahead = ground.reach(before, way, length + rules::kLookAhead, wall - rules::kSkin, position);
+	if (!ahead) {
+		return;
+	}
+	constexpr float kSquare = 0.001f;
+	const float taken = std::max(0.0f, std::min(length - rules::kSkin, ahead->along - (rules::kSkin / (ahead->across + kSquare) + kSquare)));
+	position[0] = before[0] + way[0] * taken;
+	position[2] = before[2] + way[1] * taken;
+}
+
 void moveAside(const Ground &ground, Player &player, const Flat &way, float wall) {
 	const Vector before = player.position;
 	player.position[0] += way[0];
@@ -135,6 +153,9 @@ void moveAside(const Ground &ground, Player &player, const Flat &way, float wall
 	if (met && length(Flat{player.position[0] - before[0], player.position[2] - before[2]}) < rules::kLeastAlong) {
 		player.position = before;
 		return;
+	}
+	if (met) {
+		reachAlong(ground, player.position, before, wall);
 	}
 	// Where walls come together nobody gets in, or is thrown out backwards. Who was in one already may be.
 	const Flat moved{player.position[0] - before[0], player.position[2] - before[2]};
