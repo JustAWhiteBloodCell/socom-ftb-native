@@ -1215,6 +1215,29 @@ void testDrop() {
 	check(stepped && at == 0, "down a step of 5 it is on the floor at once: " + std::to_string(at) + " frames between");
 }
 
+// Following, further than 800 from the player the teammate is put where the player was a moment before; at 700 it is not
+// (gameplay-ai.md, "Following").
+void testLeash() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const Ground ground = flat(0, 2000);
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto after = [&](float away) {
+		Person mate = someone(0, -away, 0, kMate);
+		mate.name = kName;
+		State state = start(ground, {0, 0, 0}, 0);
+		state.people = {mate};
+		arm(kScatter, arsenal, state);
+		state.player.velocity = {0, -65};
+		think(ground, all, arsenal, state, {}, kName);
+		return std::hypot(state.people[0].position[0] - state.player.position[0], state.people[0].position[2] - state.player.position[2]);
+	};
+	const float far = after(850), near = after(700);
+	check(far >= 20 && far <= 35, "850 away it is put 20 to 35 behind the player: " + std::to_string(far));
+	check(near > 690, "700 away it is not: " + std::to_string(near));
+}
+
 // Behind a face that looks the way they go, as from inside something whose faces look out: the push of the face once they are
 // past it is along their way, not a wall across it, and they go on out (MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806,
 // fuzz seeds 1 to 3). The game does not push from behind a face (re/gameplay-collision.md).
@@ -1710,7 +1733,7 @@ void testMate() {
 	check(state.people[1].health <= 0, "and kills");
 	// Enemies see the teammate as well as the player, and the nearer one first.
 	state = begin({someone(20, 60, 180)});
-	state.player.position = {0, 0, -900};
+	state.player.position = {0, 0, -790};  // out of sight, within the leash
 	state.people[1].asleep = false;
 	run(state, 1);
 	state.player.position = {0, 0, -300};
@@ -1929,6 +1952,7 @@ int main() {
 	testPost();
 	testUnstick();
 	testDrop();
+	testLeash();
 	testBlows();
 	testMate();
 	testFriends();

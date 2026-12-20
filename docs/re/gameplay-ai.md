@@ -283,6 +283,7 @@ touched; enemies near the start are dead.
 | Resting, it starts again only while the player goes, from about 30 away (30, 32, 41 here; 31 to 53 by hand), or when walked into | confirmed |
 | It stops when its place is nearer than 18.75 (by the routine; 5 to 25 seen) and rests 6 to 52 away from the player (33 most often) | confirmed for within 50 in 10 of 12 |
 | With its place within 67.5 (by the routine) it goes at 1.2 times the player's speed, at least a quarter of the full 65: 15.9 a second when they stand. Beyond, it runs, up to 67 | confirmed for the standing player and that it runs; 1.2 from the routine |
+| **A leash**: following, further than 800 from the player (over x and z; 640000 kept as the square), it is put at once where the player was a moment before, 20 to 35 behind one who walks (the reader: the follow step, 0x08ACEE08, by 0x089F6EAC). In RIVERBED, written ahead of a walking player 646, 727 or 767 away it walked back; 847 away it moved 851 in a frame, 1350 away 1300 | confirmed in the second disc (the reader's runs, one each); likely in the first, where it went about 1000 and 1650 at once from over 1000 away and not from 650 to 700 |
 | It runs upright. At rest it takes the player's stance, 2 to 2.5 s after they do, also lying | confirmed, three stances |
 | At rest it looks elsewhere, often away from where the player does | one-off |
 

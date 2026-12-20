@@ -174,6 +174,9 @@ inline constexpr float kFightGivesUp = 4;  // ours: seconds on the way to a plac
 // The teammate: how far from the player they follow, first and then; where to; when they are there; and how they go.
 inline constexpr float kMateBegins = 57, kMateFollows = 30, kMateBehind = 20, kMateAside = 20, kMateAhead = 0.65f, kMateThere = 18.75f, kMateWalks = 67.5f, kMateFaster = 1.2f, kMateRuns = 67;
 inline constexpr float kMateStance = 2.25f, kAnswers = 1.35f;
+// Further than this from the player, following, the teammate is put where the player was a moment before, 20 to 35 behind one who
+// walks (gameplay-ai.md, "Following"). How long before is ours, from those 20 to 35 at a walk.
+inline constexpr float kLeash = 800, kLeashBack = 0.4f;
 inline constexpr float kMateAims = 0.15f;
 inline constexpr float kSentThere = 10, kSentNear = 20, kSentRuns = 55;  // ours, within what was seen
 // Until the script of a place begins, whose own countdown it then is; until a place without a script goes off; and until who planted it runs.

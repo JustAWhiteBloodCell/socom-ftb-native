@@ -797,7 +797,18 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
 	}
-	if (mind.stays) {
+	if (!foe && !mind.stays && !mind.sent && mind.plants == 0 && !mind.fled && away > rules::kLeash) {
+		const float ahead = -player.velocity[1], right = player.velocity[0];
+		const float x = player.position[0] - (ahead * s - right * c) * rules::kLeashBack, z = player.position[2] - (ahead * c + right * s) * rules::kLeashBack;
+		const auto under = ground.stand(x, z, player.position[1] + rules::kClimb);
+		mate.position = {x, under ? under->feet : player.position[1], z};
+		mate.fall = 0;
+		mind.going = mind.placed = false;
+		mind.plan = 0;
+		mind.stuck = mind.sidestep = 0;
+		mind.tries = 0;
+		mind.hasWalked = false;
+	} else if (mind.stays) {
 		mind.placed = false;
 	} else if (!mind.placed && goes && away > (mind.counted ? rules::kMateFollows : rules::kMateBegins)) {
 		mind.placed = mind.counted = true;
