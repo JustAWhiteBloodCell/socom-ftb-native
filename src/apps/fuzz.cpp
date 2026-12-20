@@ -16,6 +16,7 @@ namespace socom::apps::fuzz {
 namespace {
 
 constexpr int kFire = 1, kReload = 2, kMode = 4, kCircle = 8, kStance = 16, kStrafe = 32, kLock = 64, kFreeLook = 128, kZoomIn = 256, kZoomOut = 512, kTwoSticks = 1024;
+constexpr float kHighest = 1e4f;  // over any level, to find the ground over one deep in it
 
 int bitsOf(const sim::Input &input) {
 	return (input.fire ? kFire : 0) | (input.reload ? kReload : 0) | (input.mode ? kMode : 0) | (input.circle ? kCircle : 0) | (input.stance ? kStance : 0) | (input.strafe ? kStrafe : 0) |
@@ -257,6 +258,23 @@ std::vector<std::string> Watch::look(const sim::State &state) {
 				std::snprintf(what, sizeof what, " is %.1f under the ground", static_cast<double>(over->feet - person.position[1]));
 				say((person.name == mate_ && mate_ != 0 ? std::string("the teammate") : "person " + std::to_string(i)) + what, person.position);
 			}
+		}
+	}
+	// The teammate with no ground within 1 under their feet, as over a hole, off the level or deep in it: the game's teammate stands
+	// on the collision mesh and a move with no ground under it is refused (gameplay-ai.md, "On edges, steps and walls"). Told once.
+	if (const auto mate = mate_ == 0 ? state.people.end() : std::ranges::find(state.people, mate_, &sim::Person::name);
+		mate != state.people.end() && !unground_ && mate->health > 0 && finite(mate->position) && state.tick % 60 == 0 && state.tick > *first_ + 60) {
+		const sim::Vector &m = mate->position;
+		if (const auto rest = ground_->stand(m[0], m[2], m[1] + 0.5f); !rest || rest->feet < m[1] - 1) {
+			unground_ = true;
+			const auto over = ground_->stand(m[0], m[2], m[1] + kHighest);
+			char what[96];
+			if (over && over->feet > m[1] + 0.5f) {
+				std::snprintf(what, sizeof what, "the teammate is %.1f under the ground, with none under them", static_cast<double>(over->feet - m[1]));
+			} else {
+				std::snprintf(what, sizeof what, "the teammate has no ground under them");
+			}
+			say(what, m);
 		}
 	}
 	// The teammate who does not come, far from the player, for twenty seconds.

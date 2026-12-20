@@ -59,6 +59,7 @@ private:
 	bool paced_ = false;
 	std::set<std::uint32_t> inWalls_;  // places among the people that were reported
 	std::set<std::uint32_t> inGround_;  // as well
+	bool unground_ = false;             // the teammate was told of with no ground under them
 	std::set<std::uint32_t> inAir_;    // as well, and the player as kNobody
 	std::map<std::uint32_t, sim::Vector> onEdge_;  // who rested on an edge at the last look, and where
 	std::uint64_t outsideAt_ = 0;
