@@ -127,6 +127,14 @@ r = (state & 7FFFFFFF) / 2^31, from a state the whole game shares (confirmed: th
 CHILE_VILLAGE 40 of 40 predicted picks were the game's, styles 0 and 2 of a record with 11 and records of two clips). Its
 fallbacks and binding of files are the same code as FTB2's (likely: from the code).
 
+Which style a character has, and when a clip is drawn (FTB2):
+
+| Finding | Confidence |
+|---|---|
+| A character's style is a signed 16-bit number at +604 of the character, not read from its record on disc. It changes only to a style of 0 or more that differs from the one it has, and a change starts the playing clip anew | likely: the reader, from the code |
+| What sets it, by the hash of a style's name: the script command `ai::SETANIMSET` (95), a change of stance (one style for each of five), being in water deeper than about 10.5, and an AI task. Two other places set it back to 0. Command 96 (`ai::SETANIMSTATE`) was not read | likely: from the code |
+| A clip is drawn when an action starts or the style changes, not each time it loops: in 4 s of walking (state `mission-stand`) the starts came 2 to 4 times a record, at uneven times. The same pick is also asked 2 to 4 times a frame for each record, and every one of those steps the shared generator, as does the teammate stepping aside when stuck, so the game's draws cannot be matched one for one | likely: from the code, timing one run |
+
 The engine has the pick and the fallbacks, but no character plays by style yet: each plays its record's own clip (open-items O16).
 
 ## Clip numbers

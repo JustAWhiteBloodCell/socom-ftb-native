@@ -39,7 +39,8 @@
 - **O16** Animations: events, when the game changes to another one, and what it turns by itself are unknown. How it changes was watched on
   the player only; the engine's own steps were not compared with the game frame by frame. What an
   action plays is read, and how FTB2 picks a clip by weight ([re/animsets.md](re/animsets.md)), but no character in the engine
-  plays by style: which style a character has and which events start a clip are not known. The engine binds the files of clips a single player
+  plays by style. A character's style and when a clip is drawn are read (likely), but not what SETANIMSTATE does or which
+  style names the stances and water ask for. The engine binds the files of clips a single player
   mission does, in the game's order. Blends by speed are read and mixed, but the turns of blends that stay in
   place were not watched, so swimming goes round in a thirtieth of a second. 227 of 367 clips, 181 of 317 actions
   and 22 of 39 styles have no name.
