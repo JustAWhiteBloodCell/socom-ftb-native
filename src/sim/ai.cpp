@@ -786,18 +786,21 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw), speed = std::hypot(player.velocity[0], player.velocity[1]);
 	const bool goes = speed > rules::kLoudSpeed;
+	// At what it was ordered to use until that use's script, which runs for it, ends (missions-ftb1.md, Scripts).
+	const auto forMate = static_cast<std::uint32_t>(who) + 2;
+	const bool uses = std::ranges::any_of(state.scripts.threads, [&](const script::Thread &one) { return one.who == forMate && one.run != 0; });
 	const float away = std::hypot(player.position[0] - mate.position[0], player.position[2] - mate.position[2]);
 	if (state.satchels.empty()) {
 		mind.fled = false;
 	} else if (!mind.fled) {
 		flee(ground, grid, state, who);
 	}
-	if (goes && !mind.sent && mind.plants == 0 && !mind.fled) {
+	if (goes && !mind.sent && mind.plants == 0 && !uses && !mind.fled) {
 		// Behind them and to their right, and ahead by how they go.
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
 	}
-	if (!foe && !mind.stays && !mind.sent && mind.plants == 0 && !mind.fled && away > rules::kLeash) {
+	if (!foe && !mind.stays && !mind.sent && mind.plants == 0 && !uses && !mind.fled && away > rules::kLeash) {
 		const float ahead = -player.velocity[1], right = player.velocity[0];
 		const float x = player.position[0] - (ahead * s - right * c) * rules::kLeashBack, z = player.position[2] - (ahead * c + right * s) * rules::kLeashBack;
 		const auto under = ground.stand(x, z, player.position[1] + rules::kClimb);
@@ -842,6 +845,8 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		}
 	} else if (mind.fled) {
 		mind.going = false;
+	} else if (uses) {
+		mind.going = mind.placed = false;
 	} else if (mind.placed) {
 		const float left = std::hypot(mind.place[0] - mate.position[0], mind.place[1] - mate.position[2]);
 		if (left < rules::kMateThere) {

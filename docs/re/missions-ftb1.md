@@ -87,8 +87,12 @@ IFs with IFs and WHILEs with WHILEs, and so reads the mission; before, it refuse
 
 The engine's INSTATE of `Rules::usingState` (11 in FTB1's profile; FTB2's is not known, so it is still skipped there) is true of the
 teammate from an order to use something until that use's script, which runs for the teammate, ends. At the generator, with `socom_play
---order plant`, the script now sets 4e3791c4, on which ten guards' own scripts send them off by GOTO; they do not go, as FTB1's guards
-there are asleep in the engine, where the game moves them by their team's dormancy (open-items O52).
+--order plant`, the script now sets 4e3791c4, on which guards' own scripts send them off by GOTO; with the team commands run
+([gameplay-ai.md](gameplay-ai.md), *Who is awake*) five of them come to the generator.
+The teammate stays where it is while that run lasts, not following the player nor put behind them (`accompany()` in `sim/ai.cpp`,
+`testStaysAtUse`). In the engine the generator's run lasts 29 s, its own waits (5, 5, 5 and 15 s); in the PPSSPP run the
+task lasted about 19 s from the teammate's arrival. Which is so was not resolved: the arrival was read once a second, and whether all
+those waits run in the game was not watched.
 
 ## Regions
 

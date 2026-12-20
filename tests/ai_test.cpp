@@ -1238,6 +1238,33 @@ void testLeash() {
 	check(near > 690, "700 away it is not: " + std::to_string(near));
 }
 
+// While the script of what it was ordered to use runs for it, the teammate stays there: not put behind the player, nor after one
+// who walks (missions-ftb1.md, Scripts).
+void testStaysAtUse() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const Ground ground = flat(0, 2000);
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto moved = [&](float away, std::uint32_t forWhom) {
+		Person mate = someone(0, -away, 0, kMate);
+		mate.name = kName;
+		State state = start(ground, {0, 0, 0}, 0);
+		state.people = {mate};
+		arm(kScatter, arsenal, state);
+		state.scripts.threads.push_back({});
+		state.scripts.threads.back().who = forWhom;
+		state.scripts.threads.back().run = 1;
+		state.player.velocity = {0, -65};
+		for (int i = 0; i < 30; ++i) {
+			think(ground, all, arsenal, state, {}, kName);
+		}
+		return std::abs(state.people[0].position[2] + away);
+	};
+	check(moved(850, 2) < 0.01f && moved(200, 2) < 0.01f, "it stays, far or near");
+	check(moved(850, 1) > 100 && moved(200, 1) > 0.5f, "where the script is the player's, it follows");
+}
+
 // Behind a face that looks the way they go, as from inside something whose faces look out: the push of the face once they are
 // past it is along their way, not a wall across it, and they go on out (MOROCCO_CONVOY's teammate stopped so at 2934.5 -270 4806,
 // fuzz seeds 1 to 3). The game does not push from behind a face (re/gameplay-collision.md).
@@ -1953,6 +1980,7 @@ int main() {
 	testUnstick();
 	testDrop();
 	testLeash();
+	testStaysAtUse();
 	testBlows();
 	testMate();
 	testFriends();
