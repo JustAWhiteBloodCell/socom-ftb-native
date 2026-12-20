@@ -760,7 +760,44 @@ bool aims(const Person &person, const Foe &foe) { return apart(bearing(person.po
 // The teammate: stays near the player, and shoots at those who fight once one of them has hit either. In their mind placed is whether they
 // follow, place where they go to, counted whether they ever have, stay how long the player has had another stance, and alarmed whether they
 // have had to shoot back. theirs: the shots of enemies in this step, to which the teammate's are added.
-void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const Arsenal &arsenal, State &state, std::size_t who, std::vector<Shot> &theirs) {
+// How far a shot passes from a place: from the nearest point of its line.
+float passes(const Shot &shot, const Vector &at) {
+	const Vector way{shot.to[0] - shot.from[0], shot.to[1] - shot.from[1], shot.to[2] - shot.from[2]};
+	const float length = way[0] * way[0] + way[1] * way[1] + way[2] * way[2];
+	const float part = length > 0 ? std::clamp(((at[0] - shot.from[0]) * way[0] + (at[1] - shot.from[1]) * way[1] + (at[2] - shot.from[2]) * way[2]) / length, 0.0f, 1.0f) : 0;
+	return between(at, {shot.from[0] + way[0] * part, shot.from[1] + way[1] * part, shot.from[2] + way[2] * part});
+}
+
+// Where the teammate goes out from under fire: of the 8 ways along the grid, the one most toward the shooter, as far as 3 walked
+// cells go on along it; where it stands if the first is not (gameplay-ai.md, "Under fire").
+std::array<float, 2> refugeFrom(const formats::AiGrid &grid, const Vector &at, const Vector &threat) {
+	const float tx = threat[0] - at[0], tz = threat[2] - at[2];
+	int best = 0;
+	float most = -1e9f;
+	for (int way = 0; way < 8; ++way) {
+		const float angle = static_cast<float>(way) * std::numbers::pi_v<float> / 4;
+		const float dx = std::round(std::sin(angle)), dz = std::round(std::cos(angle));
+		const float along = (tx * dx + tz * dz) / std::hypot(dx, dz);
+		if (along > most) {
+			most = along;
+			best = way;
+		}
+	}
+	const float angle = static_cast<float>(best) * std::numbers::pi_v<float> / 4;
+	const float dx = std::round(std::sin(angle)) * formats::AiGrid::kCell, dz = std::round(std::cos(angle)) * formats::AiGrid::kCell;
+	std::array<float, 2> to{at[0], at[2]};
+	for (int cell = 1; cell <= rules::kRefugeCells; ++cell) {
+		const Vector next{at[0] + dx * static_cast<float>(cell), at[1], at[2] + dz * static_cast<float>(cell)};
+		if (!walkedAt(grid, next).value_or(false)) {
+			break;
+		}
+		to = {next[0], next[2]};
+	}
+	return to;
+}
+
+void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &doors, const Arsenal &arsenal, State &state, std::size_t who, std::vector<Shot> &theirs,
+			   bool underFire) {
 	Person &mate = state.people[who];
 	Mind &mind = mate.mind;
 	const Player &player = state.player;
@@ -773,6 +810,29 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		return;
 	}
 	mind.wait = std::max(mind.wait - rules::kStep, 0.0f);
+	const auto forMate = static_cast<std::uint32_t>(who) + 2;
+	if (underFire) {
+		// Not while it fights already, as the game's task of fighting is not interrupted (ours: alarmed stands for it).
+		const bool fights = mind.alarmed;
+		mind.fire *= std::pow(rules::kFireFades, rules::kStep);
+		std::optional<Vector> threat;
+		for (const Shot &shot : theirs) {
+			if (shot.by < state.people.size() && shot.by != who && (state.people[shot.by].side & kEnemy) != 0) {
+				const float d = passes(shot, over(mate.position, rules::kTheirMuzzle));
+				if (d < rules::kNearShot) {
+					mind.fire += rules::kNearShotAdds * (1 - d / rules::kNearShot);
+					threat = state.people[shot.by].position;
+				}
+			}
+		}
+		if (mind.pinned <= 0 && !fights && threat && mind.fire > rules::kUnderFire) {
+			mind.pinned = rules::kPinnedFor;
+			mind.refuge = refugeFrom(grid, mate.position, *threat);
+			mind.plan = 0;
+			// It drops what it was ordered to use: that use's script ends.
+			std::erase_if(state.scripts.threads, [&](const script::Thread &one) { return one.who == forMate; });
+		}
+	}
 	for (const Shot &shot : theirs) {
 		if (shot.who == kThePlayer || shot.who == who) {
 			mind.wait = mind.alarmed ? mind.wait : rules::kAnswers;
@@ -795,6 +855,9 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 			foe->hits = rules::kMateHits;
 		}
 	}
+	if (mind.pinned > 0) {
+		foe.reset();
+	}
 	if (foe && !mind.alarmed) {
 		mind.alarmed = true;
 		mind.wait = rules::kMateAims;
@@ -808,7 +871,6 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 	const float s = std::sin(player.yaw), c = std::cos(player.yaw), speed = std::hypot(player.velocity[0], player.velocity[1]);
 	const bool goes = speed > rules::kLoudSpeed;
 	// At what it was ordered to use until that use's script, which runs for it, ends (missions-ftb1.md, Scripts).
-	const auto forMate = static_cast<std::uint32_t>(who) + 2;
 	const bool uses = std::ranges::any_of(state.scripts.threads, [&](const script::Thread &one) { return one.who == forMate && one.run != 0; });
 	const float away = std::hypot(player.position[0] - mate.position[0], player.position[2] - mate.position[2]);
 	if (state.satchels.empty()) {
@@ -821,7 +883,7 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		const float ahead = -player.velocity[1] * rules::kMateAhead - rules::kMateBehind, right = player.velocity[0] * rules::kMateAhead + rules::kMateAside;
 		mind.place = {player.position[0] + ahead * s - right * c, player.position[2] + ahead * c + right * s};
 	}
-	if (!foe && !mind.stays && !mind.sent && mind.plants == 0 && !uses && !mind.fled && away > rules::kLeash) {
+	if (!foe && mind.pinned <= 0 && !mind.stays && !mind.sent && mind.plants == 0 && !uses && !mind.fled && away > rules::kLeash) {
 		const float ahead = -player.velocity[1], right = player.velocity[0];
 		const float x = player.position[0] - (ahead * s - right * c) * rules::kLeashBack, z = player.position[2] - (ahead * c + right * s) * rules::kLeashBack;
 		const auto under = ground.stand(x, z, player.position[1] + rules::kClimb);
@@ -838,7 +900,18 @@ void accompany(const Ground &ground, const formats::AiGrid &grid, const Doors &d
 		mind.placed = mind.counted = true;
 		mind.plan = 0;
 	}
-	if (foe) {
+	if (mind.pinned > 0) {
+		mind.pinned -= rules::kStep;
+		if (mind.pinned <= 0 || mind.fire <= rules::kUnderFireEnds) {
+			mind.pinned = 0;
+			mind.fire = 0;
+			mind.going = mind.placed = false;
+		} else if (std::hypot(mind.refuge[0] - mate.position[0], mind.refuge[1] - mate.position[2]) >= rules::kThere) {
+			go(ground, grid, doors, state, who, {mind.refuge[0], mate.position[1], mind.refuge[1]}, rules::kPinnedSpeed, true);
+		} else {
+			mind.going = false;
+		}
+	} else if (foe) {
 		mind.going = false;
 		turnTo(mate, bearing(mate.position, foe->feet));
 	} else if (mind.sent) {
@@ -1029,7 +1102,7 @@ float noticingTime(float distance) { return line(distance, 45, 120, 0.05f, 0.5f)
 float aimingTime(float distance) { return line(distance, 45, 90, 0.15f, 1.5f); }
 
 void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &arsenal, State &state, std::span<const formats::Regions::Route> routes, std::uint32_t mateName, std::span<const std::uint32_t> shut,
-		   const rules::Waking &waking) {
+		   const rules::Waking &waking, bool underFire) {
 	const auto named = mateName == 0 ? state.people.end() : std::ranges::find(state.people, mateName, &Person::name);
 	const auto mate = static_cast<std::size_t>(named - state.people.begin());
 	wake(arsenal, waking, state);
@@ -1135,7 +1208,7 @@ void think(const Ground &ground, const formats::AiGrid &grid, const Arsenal &ars
 		}
 	}
 	if (mate < state.people.size()) {
-		accompany(ground, grid, shut, arsenal, state, mate, shots);
+		accompany(ground, grid, shut, arsenal, state, mate, shots, underFire);
 	}
 	state.shots.insert(state.shots.end(), shots.begin(), shots.end());
 	hear(arsenal, waking, state);

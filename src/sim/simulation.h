@@ -178,6 +178,9 @@ struct Mind {
 	float sidestep = 0;         // left of a step aside out of where a wall held them
 	std::int8_t sideways = -1;  // the last of 8 ways they stepped aside, or -1
 	std::uint8_t tries = 0;     // steps aside and fresh ways since nothing held them
+	float fire = 0;                  // the teammate: how much shots of the other side have come near it
+	float pinned = 0;                // left of its move out from under fire, or 0
+	std::array<float, 2> refuge{};  // where that goes, along x and z
 };
 
 // Bits of whose side someone is on. Those that stand for neither have both.

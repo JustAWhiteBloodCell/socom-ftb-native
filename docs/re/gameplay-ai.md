@@ -303,6 +303,30 @@ touched; enemies near the start are dead.
 | It does not join in when the player shoots near or wounds an enemy that does not shoot (16 runs) | one-off |
 | Enemies shoot at it: put before one, it is hit after 0.2 to 2.6 s, and answers 2.1 s after it was put there, having to turn by 150 degrees | one-off, 10 runs |
 
+### Under fire
+
+Fireteam Bravo 1's teammate keeps a level of how much it is under fire (AI +0x7A8, the AI at character +0xD0), 0 at first. Each
+frame its think (0x08987F74) puts a task 19 on top of its tasks when the level is over 1.5, unless 19 or 30 (fighting) is on top
+already. That interrupts what is on top: over an ordered use (11), the use's script ends. From the reader's notes
+(`answers/task19.md`), from the code and one harness run at CHILE_VILLAGE's generator (`gen-ordered.ppst`), sampled each 0.1 s.
+
+| Finding | Confidence |
+|---|---|
+| An enemy's shot that passes within 70 adds 2 (1 − d / 70); friends' are not counted (0x0897DC28 from 0x0897AC78). Seen: at 15.0, 34.5 and 18.3, +1.57, +1.01 and +1.48 | likely |
+| A shot heard adds 2.5 (from 0x08998084, a test of where it stands against 300 or 125) | guess: what is heard and from where is not known; not built |
+| The level falls to about 0.86 of itself a second (3% each 0.2 s) | measured, one run; the code not read |
+| The first near shot, at 86.40 s, took it to 1.57, and task 19 was on top in that frame; the level then rose to 37 as shots kept coming, which neither ended nor lengthened the task | likely, one run |
+| Task 19 ranks the 8 ways along the grid by how well each lines up with the line to where the shooter was (kept at task +0x58), and goes up to 3 cells along the best, each on the grid, with a node, of a kind other than 0, 8, 9 or 10 (0x08979F08, 0x089A3C00, loop 0x089AA780). No draw, and no test for cover. In the run that was toward the shooter: it went 26 at about 150 degrees with the shooter at 160, 164 then 127 from it | likely |
+| It ends 2.5 s after it starts to move (AI +0x460 stamped then), or once the level is 0.75 or less (0x08C40F0C); then the level is 0. In the run: it stood 1.8 s, walked, and the task ended at 90.0 s, 3.6 s after it began, the level still about 7 | likely, one run |
+| It did not shoot meanwhile: 13 shots reached anyone's near-shot test from 86.45 to 90.05 s, all the guard's. Its first shot back was at 90.37 s, 8 shots 0.1 s apart, then single ones | one run |
+| Fireteam Bravo 2 has the same: a level at AI +0x27C from the same adder, 2.5, 2.0 and 1.5 at 0x08D61B28, its think testing the level over 1.5 and the top task against 0x12 (likely its task 18, its numbers one lower than Fireteam Bravo 1's). Written to 1.6 with no shot behind it, the level was 0 in a frame and nothing was put on top | from the code; not seen working |
+
+In the engine (`accompany()`, `Mind::fire`, `pinned`, `refuge`; Rules::underFire, meant for Fireteam Bravo 1 only, as the second
+game's is not seen and its teammate's answering a hit 1.1 to 1.6 s later is; no profile sets it yet, open-items O65): near shots and the fall are the game's; heard shots are
+not counted. Over 1.5 it goes at once to the refuge at 15 a second (the run's 26 in about 1.7 s), for 3.5 s at most or until the
+level is 0.75, then the level is 0; ours where the game stood 1.8 s first and ends 2.5 s after it moves. Not while it is alarmed,
+which stands in for fighting (ours). It does not shoot meanwhile. Test "it goes 3 cells toward the shooter".
+
 ### Reloading, and blows
 
 | Finding | Confidence |

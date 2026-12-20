@@ -167,6 +167,10 @@ void fields(Archive &archive, S &state) {
 		archive(person.mind.sidestep);
 		archive(person.mind.sideways);
 		archive(person.mind.tries);
+		archive(person.mind.fire);
+		archive(person.mind.pinned);
+		archive(person.mind.refuge[0]);
+		archive(person.mind.refuge[1]);
 		archive(person.mind.turning);
 		archive(person.mind.alarmed);
 		archive(person.mind.fell);

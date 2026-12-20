@@ -206,6 +206,12 @@ inline constexpr float kTheirReach = 21, kTheirBlow = 1.65f, kTheirBlows = 3.3f,
 // way; it gives up after 15 (gameplay-ai.md, "Finding the way"). Ours: tries are forgotten after 2 s with no stall.
 inline constexpr float kSidestep = 0.75f, kSidestepTo = 5, kStuckForgets = 2;
 inline constexpr std::uint8_t kMostTries = 15;
+// Under fire (gameplay-ai.md, "Under fire"): a shot of the other side passing within 70 adds 2 (1 - d / 70); what is so added falls
+// to 0.86 of itself a second. Over 1.5 the teammate goes up to 3 cells the way most toward the shooter, at 15 a second, for 3.5 s or
+// until it falls to 0.75, and it is 0 again after. The 15 and the 3.5 are of one run.
+inline constexpr float kNearShot = 70, kNearShotAdds = 2, kFireFades = 0.86f, kUnderFire = 1.5f, kUnderFireEnds = 0.75f;
+inline constexpr float kPinnedFor = 3.5f, kPinnedSpeed = 15;
+inline constexpr int kRefugeCells = 3;
 inline constexpr float kNearEnough = 30, kPlans = 0.5f, kThere = 2;  // ours but for the first: where one stops who runs
 inline constexpr float kBeside = 8;  // ours: how near they come to one another
 inline constexpr std::int32_t kOffWay = 3;  // ours: cells
@@ -360,6 +366,9 @@ struct Rules {
 	// Whether who slides down a face too steep to stand on keeps the feet on its plane, however steep, as Fireteam Bravo 1 does;
 	// otherwise the sphere rests on it, and under rules::kHolds they fall (gameplay-collision.md, Rules).
 	bool feetOnFace;
+	// Whether shots of the other side near the teammate drive it out from under them, ending what it was ordered to use: Fireteam
+	// Bravo 1's (gameplay-ai.md, "Under fire").
+	bool underFire;
 	bool operator==(const Rules &) const = default;
 };
 
@@ -368,7 +377,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless, false};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, {}, kLoadout, kWall, {}, kFrictionless, false, false};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

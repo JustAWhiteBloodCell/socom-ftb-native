@@ -1247,6 +1247,59 @@ void testLeash() {
 
 // While the script of what it was ordered to use runs for it, the teammate stays there: not put behind the player, nor after one
 // who walks (missions-ftb1.md, Scripts).
+// FTB1: shots of the other side passing near the teammate drive it out from under them, ending what it was ordered to use: up to 3
+// cells the way most toward the shooter, for 3.5 s at most (gameplay-ai.md, "Under fire").
+void testUnderFire() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	const Ground open = flat();
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto shotAt = [&](bool underFire) {
+		Person mate = someone(20, -20, 0, kMate);
+		mate.name = kName;
+		State state = start(open, {0, 1, -300}, 0);
+		state.people = {mate, someone(20, 60, 180)};
+		state.people[1].asleep = false;
+		state.people[1].mind.alarmed = true;
+		arm(kScatter, arsenal, state);
+		state.scripts.threads.push_back({});
+		state.scripts.threads.back().who = 2;  // the teammate's ordered use
+		state.scripts.threads.back().run = 1;
+		struct Seen {
+			int pinned = -1, ended = -1;
+			std::array<float, 2> refuge{};
+			State state;
+		} seen;
+		for (int i = 0; i < 600 && seen.ended < 0; ++i) {
+			state.people[0].health = 1;
+			state.people[0].parts = arsenal.bodies[kMate].whole;
+			state.shots.clear();
+			think(open, all, arsenal, state, {}, kName, {}, rules::kWaking, underFire);
+			if (seen.pinned < 0 && state.people[0].mind.pinned > 0) {
+				seen.pinned = i;
+				seen.refuge = state.people[0].mind.refuge;
+				check(state.scripts.threads.empty(), "the use ends at once");
+			} else if (seen.pinned >= 0 && state.people[0].mind.pinned <= 0) {
+				seen.ended = i;
+				seen.state = state;
+			}
+		}
+		seen.state = seen.ended >= 0 ? seen.state : state;
+		return seen;
+	};
+	const auto pinned = shotAt(true);
+	check(pinned.pinned >= 0, "shot at, it is under fire");
+	check(std::abs(pinned.refuge[0] - 20) < 0.01f && std::abs(pinned.refuge[1] - 10) < 0.01f, "it goes 3 cells toward the shooter: " + std::to_string(pinned.refuge[0]) + " " +
+		  std::to_string(pinned.refuge[1]));
+	const int lasted = pinned.ended - pinned.pinned;
+	check(lasted > 0 && lasted <= 211, "for 3.5 s at most: " + std::to_string(lasted));
+	check(pinned.state.people[0].mind.fire == 0 && std::hypot(pinned.state.people[0].position[0] - 20, pinned.state.people[0].position[2] - 10) < formats::AiGrid::kCell, "in that cell, and calm again: " + std::to_string(pinned.state.people[0].mind.fire) + " at " +
+		  std::to_string(pinned.state.people[0].position[0]) + " " + std::to_string(pinned.state.people[0].position[2]));
+	const auto not1 = shotAt(false);
+	check(not1.pinned < 0 && not1.state.scripts.threads.size() == 1, "not in the second game");
+}
+
 void testStaysAtUse() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground ground = flat(0, 2000);
@@ -1988,6 +2041,7 @@ int main() {
 	testDrop();
 	testLeash();
 	testStaysAtUse();
+	testUnderFire();
 	testBlows();
 	testMate();
 	testFriends();
