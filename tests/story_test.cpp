@@ -1430,6 +1430,40 @@ void testRestrainedState() {
 	check(asks(0x17, 0x17) && !asks(0x16, 0x17), "and the first's, by its rules");
 }
 
+// INSTATE of the task the teammate does on an order to use something: true from the order until that use's script ends (missions-ftb1.md, Scripts).
+void testUsing() {
+	sim::Story story = storyOf();
+	story.teammate = formats::nameHash("mate");
+	story.program.scripts[0].symbols[9] = story.teammate;
+	story.program.scripts[0].blocks = {{10, true, when(made(Op::InState, Words{0, 11, 9u << 16 | 1, 0xFFFFFFFF}), set(3, 1))}};
+	story.program.scripts.push_back({50, false, {300}, {{0, true, made(Op::Wait, {0, bits(1)})}}});
+	story.usables = {{7, 300, 2, 20, -1, 50, false, 0, 0, 0x200000}};
+	sim::Rules rules = kRules;
+	rules.usingState = 11;
+	const auto asks = [&](const std::function<void(sim::State &)> &how, std::size_t steps = 1) {
+		sim::State state;
+		state.people = {someone("guard"), someone("mate")};
+		sim::begin(story, state);
+		how(state);
+		sim::Skipped skipped;
+		for (std::size_t i = 0; i < steps; ++i) {
+			state.scripts.set(103, 0);
+			sim::step(story, rules, state, skipped);
+		}
+		return state.scripts.variable(103) == 1;
+	};
+	check(!asks([](sim::State &) {}), "not while it follows");
+	check(asks([](sim::State &s) { s.people[1].mind.plants = 7; }), "sent to it");
+	check(asks([&](sim::State &s) { sim::use(story, s, 0, 3); }), "while the use's script runs for it");
+	check(!asks([&](sim::State &s) { sim::use(story, s, 0, 3); }, 90), "not once that has ended");
+	check(!asks([&](sim::State &s) { sim::use(story, s, 0, 1); }), "nor for the player's use");
+	story.program.scripts[0].symbols[9] = formats::nameHash("guard");
+	check(!asks([](sim::State &s) { s.people[0].mind.plants = 7; }), "only of the teammate");
+	story.program.scripts[0].symbols[9] = story.teammate;
+	rules.usingState.reset();
+	check(!asks([](sim::State &s) { s.people[1].mind.plants = 7; }), "nor where the game's number is not known");
+}
+
 void testGoTo() {
 	const auto go = [](std::uint32_t flags, const Words &cells, float speed = 0.5f, const Words &who = {9u << 16 | 1, 0xFFFFFFFF}) { return made(Op::GoTo, Words{0} + who + Words{bits(speed), flags} + cells); };
 	constexpr std::uint32_t kGo = 1, kPut = 0x10000, kAlong = 0x20000;
@@ -1648,6 +1682,7 @@ int main() {
 	testPaint();
 	testFalse();
 	testRestrainedState();
+	testUsing();
 	testTold();
 	testObjectives();
 	testEarned();

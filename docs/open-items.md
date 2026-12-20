@@ -166,12 +166,6 @@
   back, trying again: on these faces it slides as the player does (contact.md, state 5, likely), so how far it gets depends on
   steepness and the speed it comes with, with no single height. Fix: the teammate's walk on such faces taking the player's slide:
   `sim::slideDown` with `Person::slide` (movement), to be called from `go()` (ai). Not verified at the real places (the reader's WATER_RIG state did not have it follow).
-- **O62** INSTATE (87) of state 11 is not known, so CHILE_VILLAGE's generator sends no guards in the engine. Ordered there
-  (`socom_play CHILE_VILLAGE --at 3115 15.5 1919 120 --do 30,0,0,- --order plant --do 3600,0,0,- --picture OUT`), the teammate walks
-  from its start in 30 s and its use starts 27c5f287, which sets its first variable; then the script asks INSTATE of state 11 of the
-  character 62cf6a4e before each of the next two, and the engine counts that as skipped, so false: 4e3791c4 stays 0 and nobody moves. In
-  the game the guards moved 6 s after the script began (PPSSPP, one run). What state 11 is, and who 62cf6a4e is, was not looked into
-  ([re/gameplay-ai.md](re/gameplay-ai.md), INSTATE).
 - **O63** FTB1's top speed is slowed by the weight carried ([re/gameplay-player.md](re/gameplay-player.md), *The weight carried*); the
   engine counts weapons' weights only. P341 carries 55 in the game, 5 more than its weapon records: the reader finds a second kind of
   record with weights (a float at 24, in thousandths) that is not yet mapped, so the engine has 1 there and the game 0.99.

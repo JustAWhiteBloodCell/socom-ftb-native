@@ -360,6 +360,9 @@ public:
 			if (operand(command, 1) == rules_->restrainedState) {
 				return who && *who != 0 && state_->people[*who - 1].restrained;
 			}
+			if (rules_->usingState && operand(command, 1) == *rules_->usingState) {
+				return who && *who != 0 && usingNow(*who);
+			}
 		}
 		if (command.is(Op::InView)) {
 			const auto viewer = target(script, operand(command, 3), operand(command, 4)), who = target(script, operand(command, 5), operand(command, 6));
@@ -930,6 +933,13 @@ private:
 		return true;
 	}
 
+	// Whether the teammate, the one of this target number, is going to or doing a use it was ordered to: until that use's script ends.
+	[[nodiscard]] bool usingNow(std::size_t target) const {
+		const Person &person = state_->people[target - 1];
+		const auto forIt = static_cast<std::uint32_t>(target + 1);
+		return person.name == story_->teammate && (person.mind.plants != 0 || std::ranges::any_of(state_->scripts.threads, [&](const script::Thread &one) { return one.who == forIt && one.run != 0; }));
+	}
+
 	void mark(const Command &command) {
 		constexpr std::size_t kLetters = 32;
 		std::string name;
@@ -1277,14 +1287,13 @@ std::set<std::uint32_t> unseen(const Story &story, const State &state) {
 	return out;
 }
 
-void use(const Story &story, State &state, std::size_t usable) {
+void use(const Story &story, State &state, std::size_t usable, std::uint32_t forWhom) {
 	if (usable >= story.usables.size()) {
 		return;
 	}
-	constexpr std::uint32_t kByPlayer = 1;  // whom a script of what is used is for
 	const formats::Usable &one = story.usables[usable];
 	const script::Runner runner(story.program);
-	if (one.script == 0 || !runner.start(state.scripts, one.script, one.variable, kByPlayer)) {
+	if (one.script == 0 || !runner.start(state.scripts, one.script, one.variable, forWhom)) {
 		state.scripts.set(one.variable, 1);
 	}
 }

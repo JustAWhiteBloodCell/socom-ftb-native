@@ -512,14 +512,18 @@ void act(const Ground &ground, const Rules &r, const Story &story, State &state,
 	for (Satchel &satchel : state.satchels) {
 		// Since the step before.
 		if (satchel.left == rules::kSatchel) {
-			begins(story, state, satchel.node);
-			// What the teammate only uses has that done to it now.
+			// What the teammate only uses has that done to it now, its script running for the teammate (missions-ftb1.md, Scripts).
 			const auto usable = std::ranges::find(story.usables, satchel.node, &formats::Usable::node);
 			if (usable != story.usables.end() && !forSatchel(*usable)) {
+				const auto mate = std::ranges::find(state.people, story.teammate, &Person::name);
+				if (usable->script != 0) {
+					use(story, state, static_cast<std::size_t>(usable - story.usables.begin()), mate == state.people.end() ? 1 : static_cast<std::uint32_t>(mate - state.people.begin()) + 2);
+				}
 				satchel.node = 0;
 				satchel.left = 0;
 				continue;
 			}
+			begins(story, state, satchel.node);
 		}
 		satchel.left -= rules::kStep;
 		if (satchel.left <= 0) {

@@ -74,6 +74,7 @@ FTB2's commands.
 | IF, ELSEIF and WHILE are as FTB2's, conditions 8 bytes in (11,067, 2,430 and 6,206 of as many) | static, all |
 | How often FTB1 looks again in a WAIT_UNTIL was not looked at (every frame, likely) | guess |
 | **INSTATE asks state 17 where FTB2 asks 16, restrained.** FTB1's INSTATE (its 7E) asks 17 hexadecimal 123 times and 16 never. In CHILE_VILLAGE, the block that says a terrorist is secured for questioning, a secondary objective, waits on any of the enemies being in 17; three other blocks wait on the drunk and the two civilians being in it | likely: static, the uses; not watched in the game. The engine asks `Rules::restrainedState`, 16 unless a game's profile says otherwise |
+| **INSTATE 11 asks whether the teammate is at what it was ordered to use.** INSTATE without the top bit asks the id of the task on top of the target's AI, true for 0 where it has none (the reader, from the code, likely). In CHILE_VILLAGE the generator's use script (27c5f287) asks 11 of able2, the teammate, before each wave of guards. Watched each second from an order at the generator: the teammate's tasks were 9 before the order (following, likely), 11 above 9 from the order through its 65 s walk, the script started on its arrival at about 70 s, and at about 89 s the 11 went and the script ended with it. The reader: the task ends when that script ends (so its length is the script's waits), and starts it once the teammate faces what it uses | confirmed, PPSSPP, one run; the ending from the code, likely |
 
 The other claims of `check_gameplay_script.py` hold on FTB1 but one nesting of IF and WHILE in one block of 36,047, and the ACTN entries, whose
 layout is not FTB2's (0 of 61).
@@ -83,6 +84,11 @@ then the IF's ENDIF inside the loop, then END_WHILE. The words the game marks th
 carry IF depth 1, the WHILE carries F8, where its END_WHILE is, and the END_WHILE A8, where its WHILE is, as in FTB2. So the IF, false,
 goes to its ENDIF in the loop, and the loop runs either way (static, the one block; how the game runs it was not watched). The engine matches
 IFs with IFs and WHILEs with WHILEs, and so reads the mission; before, it refused it as commands that do not nest.
+
+The engine's INSTATE of `Rules::usingState` (11 in FTB1's profile; FTB2's is not known, so it is still skipped there) is true of the
+teammate from an order to use something until that use's script, which runs for the teammate, ends. At the generator, with `socom_play
+--order plant`, the script now sets 4e3791c4, on which ten guards' own scripts send them off by GOTO; they do not go, as FTB1's guards
+there are asleep in the engine, where the game moves them by their team's dormancy (open-items O52).
 
 ## Regions
 

@@ -334,6 +334,9 @@ struct Rules {
 	rules::Waking waking;
 	// The state that INSTATE asks of one who is restrained, which games number otherwise (missions-ftb1.md, Scripts).
 	std::uint32_t restrainedState;
+	// The task INSTATE asks of the teammate while it does what it was ordered to use, until that use's script ends; none where
+	// it is not known (missions-ftb1.md, Scripts).
+	std::optional<std::uint32_t> usingState;
 	// Whether who is asleep and has never woken crouches where they stand. Ours until the game's reason is known (open-items O52):
 	// Fireteam Bravo 2's all did, most of Fireteam Bravo 1's stood.
 	bool asleepCrouch;
@@ -354,7 +357,7 @@ namespace rules {
 [[nodiscard]] inline Rules all() {
 	return {kSpeeds, kTurn, kTurnMoving, kStillLinear, kStillFifth, kStillMost, {kTurnPoints.begin(), kTurnPoints.end()}, kStanceChange, kGain, kGainNear, kLocked, kBacking, kNotBacking,
 			kWading, kSlowestWading, kAcross, kPitchRate, kPitchLow, kPitchHigh, {kCrouchedMoving.begin(), kCrouchedMoving.end()},
-			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, true, {}, kLoadout, kWall, {}};
+			{kEyePoints.begin(), kEyePoints.end()}, {}, kShotStarts, kOpening, kTheirArmour, kPlayerArmour, kMateDown, kWaking, kRestrainedState, std::nullopt, true, {}, kLoadout, kWall, {}};
 }
 // Whether a step at the fastest, sliding too, is shorter than the body, so that nothing is passed through.
 [[nodiscard]] inline bool fits(const Rules &r) {

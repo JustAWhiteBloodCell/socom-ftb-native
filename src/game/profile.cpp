@@ -60,6 +60,7 @@ std::expected<sim::Rules, Error> Ftb1::rules() const {
 	// docs/re/gameplay-ai.md, "Who is awake": whoever hears a shot wakes, with no limit of 8, and nobody sleeps again.
 	rules.waking = {true, false};
 	rules.restrainedState = 0x17;  // INSTATE asks 17 of one restrained (missions-ftb1.md, Scripts)
+	rules.usingState = 11;
 	rules.loadout = 2;             // the SEALs begin with twice their weapons' magazines (missions-ftb1.md, Magazines)
 	rules.wall = 6.2f;             // the player stops 6.2 from a wall (gameplay-collision.md, Along a wall)
 	rules.load = sim::rules::Load{50, 150, 0.2f, 50, 20};  // gameplay-player.md, Top speed

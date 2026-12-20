@@ -47,7 +47,8 @@ struct Story {
 [[nodiscard]] std::vector<Ground::Turn> turns(const Story &story, const State &state);
 
 // Has an object used: its script sees to the rest, its variable too.
-void use(const Story &story, State &state, std::size_t usable);
+// For: whom its script runs for, as scripts number them: 1 the player, 2 and on the people from the first.
+void use(const Story &story, State &state, std::size_t usable, std::uint32_t forWhom = 1);
 
 // Of what a level has, what a mission is about or what its scripts look at.
 [[nodiscard]] std::vector<formats::Usable> meaningful(const formats::Mission &mission, const formats::Program &program, std::vector<formats::Usable> all);
