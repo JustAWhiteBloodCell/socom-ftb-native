@@ -184,7 +184,10 @@
   within 6 of an edge shared with ground stood on) fixed the 0.68 face and made the 0.648 face worse, so it is not in.
 - **O68** Enemies still walk by go()'s old push walk, not the teammate's probe, slide and stall test, and in FTB1's fuzz two guards
   end 5 into a wall (POLAND_MINE 3 at 501.5 127.8 1521.1, BANG_VILLAGE 3). Moving them over breaks ten ai_test cases built on
-  the push walk; whether the game's enemies use the teammate's 4.9-ahead probe and stall test is not known (asked of the reader).
+  the push walk. The reader showed by harness that enemies run the teammate's 4.9-ahead probe in both games, and that an enemy walking
+  a route passes the stall test's gates and starts the same unstick task (sidestep, then a fresh way) when the stall is forced
+  (FTB2 task 15, FTB1 task 16). Neither a natural stall nor the sidestep's motion was seen. Those ten cases drive guards; the
+  teammate gets past each in testMateGetsPast, so they are to be rebuilt for walk(), not dropped.
 - **O69** FTB2 guards placed where the game has nobody, 12 of the 23 FTB2 fuzz anomalies (seeds 1-4, every seed). RIVERBED's
   person 30 is placed at 4249.12 79.31 2555.24, inside a sloped wall (faces of ny 0.26 at 92.8 and 50.6 under it). The game's list
   (0x08D58910, mis-riverbed.ppst) has nobody within 85; a placement-like record holds 4249.12 100.43 2545.24, 21 higher and 10 off

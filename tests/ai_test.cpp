@@ -1384,6 +1384,75 @@ void testRestsOnSteep() {
 	check(flatOne.people[0].position == Vector{0, 0, 0}, "and stays on a floor");
 }
 
+// The teammate following the player past what stands in its way: a post met head on, a slab met aslant (POPPY_FIELD's, the user's
+// report), a riser 6 high, and plates with nothing under their edge up to 11.5 high. It gets past each as the game's teammate does (re/gameplay-ai.md,
+// "On edges, steps and walls").
+void testMateGetsPast() {
+	constexpr std::uint32_t kMate = 8, kName = 77;
+	Arsenal arsenal = makeArsenal();
+	arsenal.bodies[kMate] = {{7, 7, 7, 140, 7, 7}, {}, false, Arsenal::Gun{42, 450, 800, 0.1f, 0}};
+	const formats::AiGrid all = gridOf([](auto, auto) { return true; });
+	const auto block = [](float x0, float z0, float x1, float z1, float high) {
+		std::vector<formats::CollisionPolygon> faces{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12}};
+		const std::array<Vector, 4> top{{{x0, high, z0}, {x0, high, z1}, {x1, high, z1}, {x1, high, z0}}};
+		faces.push_back({{top[0], top[1], top[2], top[3]}, 12});
+		for (std::size_t i = 0; i < 4; ++i) {
+			const Vector &a = top[i], &b = top[(i + 1) % 4];
+			faces.push_back({{a, b, {b[0], 0, b[2]}, {a[0], 0, a[2]}}, 12});
+			faces.push_back({{{a[0], 0, a[2]}, {b[0], 0, b[2]}, b, a}, 12});
+		}
+		return faces;
+	};
+	// Follows a player standing at to for some seconds, from from; gives each place it stood.
+	const auto follow = [&](const Ground &ground, const Vector &from, const Vector &to, float seconds) {
+		Person mate = someone(from[0], from[2], 0, kMate);
+		mate.name = kName;
+		mate.position[1] = from[1];
+		State state = start(ground, to, 0);
+		state.people = {mate};
+		arm(kScatter, arsenal, state);
+		std::vector<Vector> path;
+		for (int i = 0; i < static_cast<int>(seconds * 60); ++i) {
+			// The teammate keeps up with a player on the move; this one paces to and fro on the spot.
+			state.player.velocity = {(i / 60) % 2 == 0 ? 10.0f : -10.0f, 0};
+			think(ground, all, arsenal, state, {}, kName);
+			path.push_back(state.people[0].position);
+		}
+		return path;
+	};
+
+	const Ground post(block(-5, 9, 5, 11, 28));
+	float farthest = -100;
+	for (const Vector &at : follow(post, {0, 0, -40}, {0, 1, 100}, 12)) {
+		farthest = std::max(farthest, at[2]);
+	}
+	check(farthest > 40, "the teammate goes round a post met head on: as far as " + std::to_string(farthest));
+
+	const Ground slab(block(0, 20, 3.4f, 80, 11));
+	float nearest = 1000;
+	for (const Vector &at : follow(slab, {40, 0, 100}, {-60, 1, -20}, 15)) {
+		nearest = std::min(nearest, std::hypot(at[0] + 60, at[2] + 20));
+	}
+	check(nearest < 40, "round a slab met aslant: nearest the player " + std::to_string(nearest));
+
+	const Ground riser(block(0, -20, 40, 20, 6));
+	float most = -100, highest = 0;
+	for (const Vector &at : follow(riser, {-40, 0, 0}, {120, 1, 0}, 12)) {
+		most = std::max(most, at[0]);
+		if (at[0] > 2 && at[0] < 38) {
+			highest = std::max(highest, at[1]);
+		}
+	}
+	check(most > 60 && highest > 5.9f, "up a riser 6 high and over: as far as " + std::to_string(most) + ", as high as " + std::to_string(highest));
+
+	for (const float high : {3.0f, 9.0f, 11.0f, 14.0f}) {
+		const Ground plate(std::vector<formats::CollisionPolygon>{{{{-2000, 0, -2000}, {-2000, 0, 2000}, {2000, 0, 2000}, {2000, 0, -2000}}, 12},
+																 {{{10, high, -2000}, {10, high, 2000}, {2000, high, 2000}, {2000, high, -2000}}, 12}});
+		const Vector at = follow(plate, {-40, 0, 0}, {120, high + 1, 0}, 12).back();
+		check(at[0] > 40 && (std::abs(at[1] - high) < 0.1f) == (high <= 11.5f), "onto a plate with nothing under its edge up to 11.5, " + std::to_string(high) + " high: at " + std::to_string(at[0]) + " " + std::to_string(at[1]));
+	}
+}
+
 void testStaysAtUse() {
 	constexpr std::uint32_t kMate = 8, kName = 77;
 	const Ground ground = flat(0, 2000);
@@ -2127,6 +2196,7 @@ int main() {
 	testStaysAtUse();
 	testUnderFire();
 	testRestsOnSteep();
+	testMateGetsPast();
 	testMateSight();
 	testBlows();
 	testMate();

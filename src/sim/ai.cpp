@@ -438,7 +438,8 @@ Vector walk(const Ground &ground, State &state, Person &person, const Vector &to
 	}
 	Vector next{person.position[0] + step[0], to[1], person.position[2] + step[1]};
 	if (person.fall >= 0) {
-		const auto under = ground.stand(next[0], next[2], person.position[1] + rules::kClimb);
+		// Up to what go() found the step goes onto, as a plate with nothing under its edge up to 11.5 over the feet.
+		const auto under = ground.stand(next[0], next[2], std::max(person.position[1] + rules::kClimb, to[1] + 0.01f));
 		if (!under || under->feet < person.position[1] - rules::kClimb) {
 			next[1] = person.position[1];
 			person.fall = std::min(person.fall, -rules::kGravity * rules::kStep);
