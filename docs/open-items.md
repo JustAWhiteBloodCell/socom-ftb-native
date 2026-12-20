@@ -176,3 +176,7 @@
   capability was held when it landed). Nor does a shot heard raise its level in the engine. The game adds 2.5 from a test of where it
   stands against a radius of 300 or 125 (the reader, from the code: 0x08998084, 0x08A6627C), but what is heard, from where, and why
   the guard's shots at 140 did not add it in the one run are not known ([re/gameplay-ai.md](re/gameplay-ai.md), "Under fire").
+- **O67** Fireteam Bravo 1's player slides down CHILE_VILLAGE's three steep faces as the game does for their first 50 frames,
+  within 0.5 along the way, but stops at another place at their foot: 3 past the game's on the face of 0.648, 3.4 short on 0.68,
+  and on 0.605 at 22 where the game goes on down the next face to 32 ([re/gameplay-collision.md](re/gameplay-collision.md),
+  *Rules*). What the game does where a steep face meets what is under it is not yet watched.
