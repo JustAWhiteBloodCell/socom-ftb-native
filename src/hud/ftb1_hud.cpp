@@ -121,6 +121,21 @@ Ftb1Shown ftb1Playing(const Ftb1Facts &facts) {
 	return out;
 }
 
+MapView ftb1MoveMap(MapView view, const Buttons &buttons, const std::array<float, 2> &player, const std::optional<std::array<float, 2>> &objective) {
+	// Measured in PPSSPP at 0.2: pixels a second at a full stick, scale a second, and its bounds; the wheel's click is ours.
+	constexpr float kPan = 195, kZoom = 0.1f, kFarthest = 0.15f, kNearest = 0.4f, kRate = 60, kClick = 0.25f;
+	view.scale = std::clamp(view.scale + (static_cast<float>(buttons.zoomIn) - static_cast<float>(buttons.zoomOut)) * kZoom / kRate + buttons.wheel * kZoom * kClick, kFarthest, kNearest);
+	view.centre[0] += (buttons.right * kPan / kRate - buttons.dragged[0]) / view.scale;
+	view.centre[1] += (buttons.down * kPan / kRate - buttons.dragged[1]) / view.scale;
+	if ((buttons.pressed & ui::kSquare) != 0) {
+		view.centre = player;
+	}
+	if ((buttons.pressed & ui::kCircle) != 0 && objective) {
+		view.centre = *objective;
+	}
+	return view;
+}
+
 Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view) {
 	// Unnamed nodes of tacmap: the window's frame and the view's cone (docs/re/ui-hud-ftb1.md).
 	constexpr std::uint32_t kFrame = 0x2414ED60, kCone = 0x7340144E;

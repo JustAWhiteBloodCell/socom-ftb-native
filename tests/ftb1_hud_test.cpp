@@ -179,6 +179,36 @@ void testMap() {
 	check(listed.lines.size() == 3 && listed.lines[1].at == std::array{24.0f, 60.0f} && listed.lines[2].at == std::array{14.0f, 72.0f} && listed.lines[2].color[1] == 255, "a sub-objective further in, the next white");
 }
 
+// The map's buttons: 195 pixels a second at a full stick, 0.1 of scale a second between 0.15 and 0.4, and the two snaps.
+void testMoveMap() {
+	const hud::MapView start{{1000, 2000}, 0.2f};
+	hud::Buttons buttons;
+	buttons.right = 1;
+	hud::MapView view = start;
+	for (int i = 0; i < 60; ++i) {
+		view = hud::ftb1MoveMap(view, buttons, {0, 0}, std::nullopt);
+	}
+	check(std::abs(view.centre[0] - (1000 + 195 / 0.2f)) < 0.1f && view.centre[1] == 2000, "a second right is 195 pixels");
+	buttons = {};
+	buttons.zoomIn = true;
+	for (int i = 0; i < 600; ++i) {
+		view = hud::ftb1MoveMap(view, buttons, {0, 0}, std::nullopt);
+	}
+	check(std::abs(view.scale - 0.4f) < 1e-6f, "no nearer than 0.4");
+	buttons = {};
+	buttons.zoomOut = true;
+	for (int i = 0; i < 600; ++i) {
+		view = hud::ftb1MoveMap(view, buttons, {0, 0}, std::nullopt);
+	}
+	check(std::abs(view.scale - 0.15f) < 1e-6f, "no farther than 0.15");
+	buttons = {};
+	buttons.pressed = ui::kSquare;
+	check(hud::ftb1MoveMap(start, buttons, {5, 6}, std::nullopt).centre == std::array<float, 2>{5, 6}, "square: the player");
+	buttons.pressed = ui::kCircle;
+	check(hud::ftb1MoveMap(start, buttons, {5, 6}, std::array<float, 2>{7, 8}).centre == std::array<float, 2>{7, 8}, "circle: the objective");
+	check(hud::ftb1MoveMap(start, buttons, {5, 6}, std::nullopt).centre == start.centre, "circle without a place does nothing");
+}
+
 int main() {
 	testCounts();
 	testBoxes();
@@ -188,5 +218,6 @@ int main() {
 	testMagazines();
 	testSlots();
 	testMap();
+	testMoveMap();
 	return failures == 0 ? 0 : 1;
 }

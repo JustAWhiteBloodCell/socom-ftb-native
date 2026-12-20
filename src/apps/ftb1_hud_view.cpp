@@ -172,6 +172,12 @@ void Ftb1HudView::show(hud::Page page) {
 	view_ = {facts_.at, hud::MapView{}.scale};
 }
 
+void Ftb1HudView::press(const hud::Buttons &buttons) {
+	if (page_ == hud::Page::Map) {
+		view_ = hud::ftb1MoveMap(view_, buttons, facts_.at, chosenAt_);
+	}
+}
+
 void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story) {
 	facts_.yaw = state.player.yaw;
 	facts_.at = {state.player.position[0], state.player.position[2]};
@@ -194,6 +200,7 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 	// have no variable that makes them active (ui-hud-ftb1.md, "Tactical map").
 	facts_.objectives.clear();
 	chosen_.clear();
+	chosenAt_.reset();
 	bool current = false;
 	for (std::size_t i = 0; i < objectives_.size(); ++i) {
 		const formats::ObjectiveName &objective = objectives_[i];
@@ -205,6 +212,7 @@ void Ftb1HudView::step(const sim::State &state, const sim::Person *mate, const s
 		facts_.objectives.push_back({objective.name, objective.sub, open && !std::exchange(current, true)});
 		if (facts_.objectives.back().current) {
 			chosen_ = objective.areas;
+			chosenAt_ = objective.at;
 		}
 	}
 	facts_.player = {state.player.health, static_cast<int>(state.player.stance), false};

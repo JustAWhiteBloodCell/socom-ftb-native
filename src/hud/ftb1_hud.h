@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "hud/hud.h"
 #include "hud/map.h"
 
 // What Fireteam Bravo 1's HUD shows while playing: which nodes of its model HUD.mb are drawn and which lines stand at which nodes
@@ -86,6 +87,9 @@ struct Ftb1Shown {
 [[nodiscard]] Ftb1Shown ftb1Map(const Ftb1Facts &facts, const MapView &view);
 // The map's window and where its centre is, in pixels, measured in one frame; its lines are FTB2's, at FTB2's scale.
 inline constexpr MapWindow kFtb1Map{{216, 44, 467, 212}, {343.5f, 129.5f}};
+// One step of the map page's buttons (ui-hud-ftb1.md, "Tactical map"): the stick moves it, R and L zoom about the window's middle,
+// square goes back to the player and circle to the current objective's place, if it has one. The mouse's are ours, as FTB2's.
+[[nodiscard]] MapView ftb1MoveMap(MapView view, const Buttons &buttons, const std::array<float, 2> &player, const std::optional<std::array<float, 2>> &objective);
 // The magazines the weapon box counts: all of them, the loaded one among them while it has rounds, as the game's list
 // (docs/re/missions-ftb1.md, Magazines). rounds: in the loaded one; spare: the rest's rounds, which the engine keeps as one pool;
 // takes: what a magazine takes.

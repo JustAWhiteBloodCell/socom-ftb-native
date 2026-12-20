@@ -460,6 +460,7 @@ int runMission(MissionOptions options, platform::Window *given) {
 		const auto mate = std::ranges::find(state.people, kTeammateName, &sim::Person::name);
 		if (model) {
 			model->step(state, mate == state.people.end() ? nullptr : &*mate, &arsenal, &story);
+			model->press(buttons);
 		}
 		if (!hud) {
 			return;

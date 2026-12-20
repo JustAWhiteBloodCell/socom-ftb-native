@@ -31,6 +31,8 @@ public:
 
 	// One step: what the HUD shows of the state. mate: who is the teammate, if there is one; arsenal and story: the mission's, if it has them.
 	void step(const sim::State &state, const sim::Person *mate, const sim::Arsenal *arsenal, const sim::Story *story);
+	// What is pressed on a page, once a step, after step.
+	void press(const hud::Buttons &buttons);
 	// What the picture is seen with, for the waypoints in it.
 	void see(const render::Matrix &seen) { seen_ = seen; }
 	[[nodiscard]] const hud::Ftb1Facts &facts() const { return facts_; }
@@ -65,6 +67,7 @@ private:
 	std::vector<formats::LineMap> maps_;
 	std::vector<formats::ObjectiveName> objectives_;
 	std::vector<std::uint32_t> chosen_;  // the current objective's areas of the map
+	std::optional<std::array<float, 2>> chosenAt_;  // and its place
 	hud::MapView view_;
 };
 
