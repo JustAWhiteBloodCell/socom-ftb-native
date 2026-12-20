@@ -175,3 +175,9 @@
 - **O63** FTB1's top speed is 65 times a factor of the character at +0x404 when it is under 1: 0.96 at MOROCCO_CONVOY's start, 1 or more
   in `ftb1-play.ppst`, where 64.37 was read ([re/gameplay-player.md](re/gameplay-player.md), *Fireteam Bravo 1*). What sets it is not known, so the
   engine runs at 65 and is 4% fast there.
+- **O64** A grid cell of kind 11 is entered only from a cell as high or higher (the reader, from the code: the planner's and the
+  follower's per-cell tests compare the map's base plus its step times the cell's 10-bit height; likely, as runs across RIVERBED's
+  diagonal of kind 11 did not move the game's teammate). The engine does not read a cell's height or a map's step, so its search goes
+  into kind 11 from below, where the game's teammate cannot climb. RIVERBED's teammate stood so (fuzz seeds 1, 3) until the leash
+  brought it back. Needs the height and step in `parseAiGrid`, its checker and spec, then the rule in the search
+  ([re/gameplay-ai.md](re/gameplay-ai.md), "Finding the way").
